@@ -1,0 +1,67 @@
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { resolve, join } from 'node:path'
+
+const [mode, host, ref, ...selection] = process.argv.slice(2)
+const catalog = {
+  clock: ['dial.ts'],
+  glass: ['glass.ts'],
+  materials: ['finishes.ts'],
+  human: ['human.ts'],
+  objects: ['objects.js', 'materials.js', 'dial.ts', 'glass.ts', 'finishes.ts']
+}
+if (!host || !['check','update','verify'].includes(mode)) throw Error('sync.js verify HOST | check/update HOST vX.Y.Z [modules...]')
+const git = (...args) => execFileSync('git', args, {cwd: import.meta.dirname})
+const hash = data => createHash('sha256').update(data).digest('hex')
+const parent = resolve(host, 'src')
+const folder = join(parent, 'realism-foundry-3d')
+const lock = 'foundry.lock.json'
+const filesFor = modules => [...new Set(['LICENSE', ...modules.flatMap(name => {
+  if (!Object.hasOwn(catalog, name)) throw Error('Unknown module ' + name)
+  return catalog[name]
+})])].sort()
+const present = path => lstatSync(path, {throwIfNoEntry:false})
+if (!present(parent)?.isDirectory()) throw Error('Expected host/src directory')
+let old
+if (present(folder)) {
+  if (!present(folder).isDirectory()) throw Error('Expected a real directory')
+  for (const name of readdirSync(folder)) {
+    if (!lstatSync(join(folder,name)).isFile()) throw Error('Unexpected non-file: ' + name)
+  }
+  old = JSON.parse(readFileSync(join(folder, lock)))
+  const expected = filesFor(old.modules)
+  if (JSON.stringify(readdirSync(folder).sort()) !== JSON.stringify([...expected,lock].sort())) throw Error('Unexpected or missing file')
+  for (const name of expected) {
+    if (hash(readFileSync(join(folder,name))) !== old.files[name]) throw Error('Local change in ' + name + '. Contribute it upstream before syncing.')
+  }
+  console.log('Verified', old.version, old.commit)
+}
+if (mode === 'verify') {
+  if (!old) throw Error('No installed snapshot')
+  process.exit(0)
+}
+if (!/^v\d+\.\d+\.\d+$/.test(ref)) throw Error('Expected a release tag')
+const commit = git('rev-parse','--verify','refs/tags/'+ref+'^{commit}').toString().trim()
+if (old && !/^[a-f0-9]{40}$/.test(old.commit)) throw Error('Invalid pin')
+if (old) git('merge-base','--is-ancestor',old.commit,commit)
+const modules = [...new Set([...(old?.modules ?? []), ...selection])].sort()
+if (!modules.length) throw Error('Choose modules: ' + Object.keys(catalog).join(', '))
+const data = filesFor(modules).map(name => [name,git('show',commit+':'+(name==='LICENSE'?'':'src/')+name)])
+const files = Object.fromEntries(data.map(([name,bytes]) => [name,hash(bytes)]))
+const next = { upstream: 'https://github.com/solwation/realism-foundry-3d', version:ref, commit, modules, files }
+if (old && JSON.stringify(next) === JSON.stringify(old)) process.exit(0)
+console.log('Available', ref, commit, 'changed:', Object.keys(files).filter(name=>old?.files[name]!==files[name]))
+if (mode === 'check') process.exit(3)
+const stage = mkdtempSync(join(parent,'.foundry-'))
+const backup = stage+'-old'
+try {
+  for (const [name,bytes] of data) writeFileSync(join(stage,name),bytes)
+  writeFileSync(join(stage,lock),JSON.stringify(next,null,2)+'\n')
+  if (old) renameSync(folder,backup)
+  try { renameSync(stage,folder) }
+  catch (error) { if (old) renameSync(backup,folder); throw error }
+  if (old) rmSync(backup,{recursive:true})
+} finally {
+  if (existsSync(stage)) rmSync(stage,{recursive:true})
+}

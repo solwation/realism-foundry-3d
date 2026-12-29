@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, Vector3, SRGBColorSpace } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clock, glass } from '../src/objects.js'
+import { material } from '../src/materials.js'
+import { GLASS_SHAPES, pourGlassFor, rimOf } from '../src/glass.ts'
+import { handAngles, dialGeometry } from '../src/dial.ts'
+import { parseObj, parseTarget, mix, macroWeights, cutHead, morphOffsets } from '../src/human.ts'
+
+const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-6, [a,b].join(' vs '))
+test('clock contact, pivot angles, quiet option and invalid sizes', () => {
+  const {root,setTime} = clock({diameter:.45,depth:.03,rim:'walnut',ticks:12,second:null})
+  setTime(15,30)
+  near(root.getObjectByName('Hour').rotation.z,-3.5*Math.PI/6)
+  near(root.getObjectByName('Minute').rotation.z,-Math.PI)
+  assert.equal(root.getObjectByName('Second'),undefined)
+  const bounds = new Box3().setFromObject(root,true)
+  near(bounds.min.z,0)
+  near(bounds.max.z,.03)
+  near(bounds.max.x,.225)
+  assert.throws(()=>clock({diameter:-1}))
+  assert.throws(()=>clock({rim:'unknown'}))
+  assert.equal(handAngles(0,null).second,null)
+  assert.equal(dialGeometry(.2).index.count,480)
+})
+for (const shape of Object.keys(GLASS_SHAPES)) test('vessel '+shape, () => {
+  const bounds = new Box3().setFromObject(glass({shape,height:.2}).root,true)
+  near(bounds.min.y,0)
+  near(bounds.max.y,.2)
+  const {shape:s,level} = pourGlassFor(shape,330,10)
+  assert.ok(level > s.floor && level < rimOf(s))
+})
+test('repeatable colour and separate linear roughness', () => {
+  for (const name of ['brass','walnut','velvet']) {
+    const a=material(name,{resolution:64}), b=material(name,{resolution:64})
+    assert.equal(a.map.colorSpace,SRGBColorSpace)
+    assert.notEqual(a.roughnessMap.colorSpace,SRGBColorSpace)
+    assert.deepEqual(a.map.image.data,b.map.image.data)
+    assert.ok(a.roughnessMap.image.data.some((v,i)=>i%4===1 && v>0))
+  }
+})
+test('synthetic morph, head topology, metres and target weights', () => {
+  const base = parseObj('g body\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3')
+  const points = mix(base.vertices,new Map([['a',.5]]),()=>parseTarget('0 0 0 1'))
+  assert.deepEqual(base.vertices[0],[0,0,0])
+  const eyes={l:{centre:[-.3,0,0]},r:{centre:[.3,0,0]}}
+  const head = v=>cutHead(v,base.faces,eyes)
+  near(morphOffsets(head(base.vertices),head(points),[0])[2],.05)
+  const weights=macroWeights({male:true,age:.5,muscle:.5,weight:.5,height:.5,ethnic:{african:1,asian:0,caucasian:0}})
+  assert.equal(weights.get('universal-male-young-averagemuscle-averageweight'),1)
+})
+for (const [file,recipe] of [['clock',clock()],['walnut',clock({diameter:.45,rim:'walnut',ticks:12,second:null})],['goblet',glass({shape:'belgian'})]]) {
+  test('portable GLB '+file, async () => {
+    const bytes=readFileSync(new URL('../examples/'+file+'.glb',import.meta.url))
+    const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
+    const size = root=>new Box3().setFromObject(root,true).getSize(new Vector3())
+    near(size(scene).distanceTo(size(recipe.root)),0)
+  })
+}
