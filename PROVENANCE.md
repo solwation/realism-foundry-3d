@@ -13,6 +13,7 @@ The original projects retain their own terms.
 | Shaker and jigger | Project-authored turning profiles from UntappdBolaget mixing-tools.ts and bar-tools.ts at 6f04a3564. Excludes product labels, scene and character logic. |
 | Coffee mug, creamware and celadon | New Foundry work for issue 8. Geometry written from the listed illustrative dimensions. No imported models, scenes, graphics or scans. |
 | timber.js and board | New Foundry work for issue #9. Original procedural pattern and shader code, written from general knowledge of sawn timber and checked on synthetic boards only. No host code, scans, photographs or textures. |
+| mannequin.js, body-shape.js, foot-contact.js and mannequin.glb | New Foundry work for issue 7. The body is generated from section tables written by hand as artistic estimates. No scans, likenesses, rigs, datasets, MakeHuman data or host code. |
 | voice.sh | New implementation of the project's documented offline speech processing recipe. No voices or binaries. |
 | Studio, registry, tools, 3D clock and examples | New Foundry work. GLBs generated from the recipes below. Studio image captured locally with procedural lighting. The Pages build serves selected Three.js modules with their MIT license (three-LICENSE.txt). |
 
@@ -24,6 +25,7 @@ node tools/make.js jigger jigger.glb
 node tools/make.js mug mug.glb
 node tools/make.js glass goblet.glb '{"shape":"belgian"}'
 node tools/make.js board board.glb '{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}'
+node tools/make.js mannequin mannequin.glb
 ```
 
 Three.js is installed separately. FFmpeg and Piper are optional local tools.

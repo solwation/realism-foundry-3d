@@ -20,7 +20,8 @@ The app must have a src directory. Import from src/realism-foundry-3d and
 commit the entire generated directory including LICENSE and foundry.lock.json.
 The lock records the upstream commit, tag, modules and SHA-256 of each file.
 The host supplies Three.js and a TypeScript-capable build. The human module
-is standalone. Select objects for the full interactive factories and registry.
+is standalone. The mannequin module is plain JavaScript and includes the body
+shaping and foot contact files, which need no Three.js on their own. Select objects for the full interactive factories and registry.
 Clock alone selects the lightweight canvas dial. Materials alone selects
 the texture generators. Timber selects the weathered board finish and
 needs only Three.js. A static art pipeline can instead keep a recipe and

@@ -83,11 +83,22 @@
         "segments":{"integer":true,"min":12,"max":256,"default":64},
         "finish":{"type":"finish","default":"glass"}
       }
+    },
+    "mannequin": {
+      "origin":"ground below the pelvis, on Y=0, face toward +Z",
+      "example":{"height":1.75,"build":0.5,"stand":"step"},
+      "parameters":{
+        "height":{"min":1.2,"max":2.1,"default":1.75},
+        "build":{"min":-0.6,"max":1.2,"default":0,"unit":"ratio"},
+        "stand":{"enum":["flat","ramp","step"],"default":"flat"},
+        "finish":{"enum":["ivory","linen","graphite"],"default":"ivory"}
+      }
     }
   },
   "saved":[
     {"name":"Brass clock","path":"examples/clock.glb","kind":"clock","options":{"diameter":0.32}},
     {"name":"Walnut clock","path":"examples/walnut.glb","kind":"clock","options":{"diameter":0.45,"rim":"walnut","numbers":"roman","ticks":60,"second":37}},
+    {"name":"Neutral mannequin","path":"examples/mannequin.glb","kind":"mannequin","options":{}},
     {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","options":{"shape":"belgian","height":0.153}},
     {"name":"Weathered board","path":"examples/board.glb","kind":"board","options":{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}},
     {"name":"Cocktail shaker","path":"examples/shaker.glb","kind":"shaker","options":{}},

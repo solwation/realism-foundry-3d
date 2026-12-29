@@ -199,3 +199,89 @@ mesh, about 30,000 vertices or 1.3 MB for the example. Keep both when optimizing
 finer than about 1 mm and local differences in roughness are lost. To get them
 back, load the file, call `markBoard(mesh.geometry, { seed })` and give the mesh
 a new material from `weathered`.
+
+## Mannequin, body width and grounded feet
+
+A neutral display mannequin without face or identity. It stands on Y=0 and faces
++Z, with the origin on the ground below the pelvis. All proportions are artistic
+estimates, not body measurements.
+
+```sh
+npm run make -- mannequin figure.glb '{"height":1.75,"build":0}'
+npm run make -- mannequin stairs.glb '{"height":1.68,"build":0.6,"stand":"step","finish":"linen"}'
+```
+
+- **height** is the stature from sole to crown, 1.2–2.1 m, default 1.75.
+- **build** is a signed shape gain, −0.6 to 1.2, default 0. Negative narrows and
+  positive widens. The waist is 216 mm wide at −0.6, 267 mm at 0 and about 370 mm
+  at 1.2. Head, hands and feet never change.
+- **stand** is `flat`, `ramp` (12°) or `step` (one foot on an 18 cm tread). The last
+  two add a separate `Ground` mesh. The ramp lifts the whole figure about 9 cm.
+- **finish** is `ivory`, `linen` or `graphite`.
+
+The GLB contains the shaped mesh, about 21,000 vertices and 750 kB, with one
+material. It has no UVs, skeleton or animation.
+
+The two modules behind it have no dependencies and run unbuilt in a browser or in
+Node. Use them with your own character. They need no Foundry mesh.
+
+### Shape a body before skinning
+
+[body-shape.js](src/body-shape.js) scales a trunk by height and limbs about their
+axes, in the bind pose. Units are metres, +Y up, front +Z. Growth is relative:
+`width: .3` adds 30% at gain 1.
+
+```js
+import { bodyShape, shapeBody, attachShape } from './src/body-shape.js'
+const shape = bodyShape({
+  trunk: [{ y: .9, width: .17, depth: .24 }, { y: 1.1, width: .3, depth: .45 }, { y: 1.4, width: 0, depth: 0 }],
+  limbs: [{ from: [.09, .9, 0], to: [.1, .49, 0], girth: .15 }]
+})
+// CPU: new arrays, the inputs stay intact.
+const { position, normal } = shapeBody(shape, .5, { position: p, normal: n, weight: w })
+// GPU: the same math in the vertex shader, before morphing and skinning.
+geometry.setAttribute('shapeWeight', new BufferAttribute(w, 3))
+const control = attachShape(material, shape, .5)
+control.setGain(-.3)
+```
+
+`shapeWeight` holds trunk amount, limb amount and limb index for each vertex. Let
+the two amounts sum to 1 at most, and fade between them. Both zero means the vertex
+never moves. `attachShape` keeps an existing `onBeforeCompile` hook and its cache
+key. Set your own hook first. Attach the shape to `customDepthMaterial` too if the
+mesh casts shadows. A gain that would shrink any part below a tenth is rejected.
+`mannequin().neutral()` returns a weighted example mesh with its shape.
+
+`node tools/measure-shape.js` compares CPU and GPU in a browser, with a tolerance
+of 0.05 mm on every vertex and width.
+
+### Keep feet on the ground
+
+[foot-contact.js](src/foot-contact.js) corrects ankle targets for uneven ground.
+Distances are metres, angles radians and time seconds. Heading 0 faces +Z.
+
+```js
+import { footPlanter } from './src/foot-contact.js'
+const planter = footPlanter({ ease: .2 })
+const { feet, hip } = planter.update({
+  dt, enabled: true, root: rootHeight, scale: 1,
+  ground: (x, z) => heightAt(x, z), // null where there is nothing to stand on
+  feet: [{ ankle: [x, y, z], contact: 1, heading: 0 }, { ankle: [x2, y2, z2], contact: 0, heading: 0 }]
+})
+```
+
+Ankle x and z are world positions. Ankle y is the intended height above the root.
+Contact runs from 0 (swing) to 1 (planted). Add each `offset` to the ankle's world
+position, turn the foot by `rotation.x = -pitch` (positive lifts the toes), and
+move the pelvis by `hip`. Then run your own leg solver. Never feed the result back
+into the gait. `solveFeet` is the same calculation without easing or memory.
+
+- A planted foot follows its tread exactly while the root rises. Only switching
+  `enabled` and losing or finding support ease, over `ease` seconds.
+- A continuous slope up to about 35° tilts the sole. Across a stair edge the sole
+  stays level on the tread that carries most of the foot.
+- Ground more than 0.5 m above or below the root, times scale, gives no support.
+- Foot size, slope limits and the 2 cm of spare leg reach are `options`. See
+  `footDefaults` for names and values.
+- The foot rolls neither sideways nor over its toes, and a swinging foot is not
+  lifted over obstacles.
