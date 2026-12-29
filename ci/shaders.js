@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { listen, preview } from './preview.js'
 
-const cases = { timber }
+const cases = { timber, mannequin }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -94,6 +94,57 @@ async function timber({ T, gpu, against, difference, drawn, mergeGeometries }) {
   const plain = lit(steel())
   if (!drawn(plain) || !plain.some((n, i) => i % 4 < 3 && n > .1)) throw Error('The metal is not lit')
   rows.push(['unmarked metal against the untouched material', difference(plain, lit(weathered(steel()))), 0])
+  return rows
+}
+
+// Body shaping runs in the vertex shader. Each vertex is drawn as one pixel that holds
+// its position or normal, through an existing hook, and the outlines are measured too.
+async function mannequin({ T, gpu, drawn }) {
+  const { mannequin } = await import('/src/mannequin.js'), { attachShape, shapeBody } = await import('/src/body-shape.js')
+  const { geometry, shape } = mannequin().neutral(), { position, normal, shapeWeight } = geometry.attributes, { count } = position
+  const columns = 400, lines = 240, read = { value: 0 }, material = new T.MeshNormalMaterial(), rows = []
+  if (count > columns * lines) throw Error('More vertices than pixels')
+  material.onBeforeCompile = shader => {
+    shader.uniforms.readNormal = read
+    shader.vertexShader = 'varying vec3 vRead;\nuniform float readNormal;\n' + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vRead = readNormal > .5 ? objectNormal : transformed;
+      gl_PointSize = 1.;
+      gl_Position = vec4((vec2(gl_VertexID % ${columns}, gl_VertexID / ${columns}) + .5) / vec2(${columns}, ${lines}) * 2. - 1., 0., 1.);`)
+    shader.fragmentShader = 'varying vec3 vRead;\n' + shader.fragmentShader.replace(/}\s*$/, 'gl_FragColor = vec4(vRead, 1.);}')
+  }
+  const control = attachShape(material, shape), points = new T.Points(geometry, material)
+  points.frustumCulled = false
+  // Width or depth of the trunk near one height, from vertices that belong to it.
+  const extent = (data, stride, axis, y) => {
+    let low = Infinity, high = -Infinity
+    for (let i = 0; i < count; i++) if (Math.abs(position.getY(i) - y) < .008 && shapeWeight.getX(i) > .5) {
+      low = Math.min(low, data[i * stride + axis])
+      high = Math.max(high, data[i * stride + axis])
+    }
+    return high - low
+  }
+  const widths = []
+  for (const [name, gain] of [['narrow', -.6], ['neutral', 0], ['wide', 1.2]]) {
+    control.setGain(gain)
+    const cpu = shapeBody(shape, gain, { position: position.array, normal: normal.array, weight: shapeWeight.array })
+    for (const [part, flag] of [['position', 0], ['normal', 1]]) {
+      read.value = flag
+      const data = gpu([points])
+      if (!drawn(data)) throw Error('Nothing drawn')
+      let most = 0
+      for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) most = Math.max(most, Math.abs(data[i * 4 + k] - cpu[part][i * 3 + k]))
+      // Five hundredths of a millimetre at full size.
+      rows.push([`${name} ${part}`, most, 5e-5])
+      if (flag) continue
+      for (const [what, axis, y] of [['waist width', 0, 1.085], ['waist depth', 2, 1.085], ['hip width', 0, .93]]) {
+        const measured = extent(data, 4, axis, y), expected = extent(cpu.position, 3, axis, y)
+        if (!(measured > .1)) throw Error('No ' + what)
+        if (what === 'waist width') widths.push(measured)
+        rows.push([`${name} ${what} ${(measured * 1000).toFixed(1)} mm`, Math.abs(measured - expected), 5e-5])
+      }
+    }
+  }
+  if (!(widths[0] < widths[1] * .9 && widths[2] > widths[1] * 1.2)) throw Error('The gain does not change the waist: ' + widths)
   return rows
 }
 

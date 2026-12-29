@@ -134,7 +134,7 @@ function fields(){
         generate(false)
       }
     }else{
-      const share=p.unit==='ratio',k=p.integer?1:share?100:1000,unit=p.integer?'':share?' %':' mm'
+      const k=p.integer?1:1000
       input.type='range'
       input.step=key==='height' && kind==='shaker' ? .5 : kind==='mug' && p.max<.03 ? .1 : kind==='mug' && !p.integer ? .5 : p.unit==='ratio' ? 10 : kind==='board' && p.max<=.03 ? .5 : 1
       input.min=p.min*k

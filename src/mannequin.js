@@ -5,7 +5,7 @@ import { footDefaults, solveFeet } from './foot-contact.js'
 // A neutral display mannequin without face, sex or identity. All proportions are
 // artistic estimates written for this file. It is modelled at a stature of 1.75 m
 // as smoothly joined volumes, then meshed, shaped and scaled.
-const STATURE = 1.75, CELL = .0105, STEP = .18, RAMP = Math.tan(12 * Math.PI/180)
+const STATURE = 1.75, CELL = .009, STEP = .18, RAMP = Math.tan(12 * Math.PI/180)
 const clamp = t => Math.min(1, Math.max(0, t))
 const ease = (a, b, x) => { const t = clamp((x - a)/(b - a)); return t*t*(3 - 2*t) }
 
@@ -20,11 +20,11 @@ export const mannequinFinishes = {
 const TORSO = [[.875,.1625,.110,-.015],[.91,.163,.110,-.015],[.95,.159,.108,-.013],[1.01,.145,.098,-.006],
   [1.085,.133,.091,.001],[1.16,.138,.096,.004],[1.25,.153,.107,.005],[1.32,.163,.107,.001],[1.38,.163,.090,-.008],
   [1.42,.128,.073,-.013],[1.46,.080,.061,-.012],[1.51,.056,.055,-.006],[1.58,.052,.055,.004]]
-const THIGH = [[0,.084,.092,0],[.25,.083,.089,.002],[.6,.068,.073,.004],[.85,.056,.061,.003],[1,.053,.057,0]]
-const SHANK = [[0,.053,.057,0],[.12,.052,.057,-.004],[.3,.054,.060,-.011],[.5,.047,.053,-.010],[.75,.035,.040,-.004],[1,.031,.037,0]]
+const THIGH = [[0,.084,.092,0],[.25,.083,.089,.002],[.6,.068,.073,.004],[.85,.0552,.0595,.0022],[1,.053,.057,0]]
+const SHANK = [[0,.053,.057,0],[.12,.0515,.0555,-.0018],[.3,.054,.060,-.011],[.5,.047,.053,-.010],[.75,.035,.040,-.004],[1,.031,.037,0]]
 const UPPER = [[0,.054,.057,0],[.3,.049,.053,0],[.65,.041,.045,.001],[1,.036,.038,0]]
 const LOWER = [[0,.036,.038,0],[.25,.038,.041,0],[.65,.029,.033,0],[1,.021,.027,0]]
-const HAND = [[0,.020,.027,0],[.22,.018,.036,.001],[.45,.0165,.041,.002],[.65,.0145,.038,.001],[.85,.0125,.030,-.002],[1,.009,.017,-.004]]
+const HAND = [[0,.020,.027,0],[.22,.018,.036,.001],[.45,.0165,.041,.002],[.65,.0155,.038,.001],[.85,.0145,.031,-.002],[1,.0125,.021,-.004]]
 const FOOT = [[0,.026,.038,0],[.12,.031,.046,0],[.3,.033,.047,0],[.5,.038,.040,0],[.7,.044,.032,0],[.86,.042,.027,0],[1,.029,.021,0]]
 
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
@@ -124,7 +124,7 @@ function volumes({ lift, sides }) {
     const upper = tube(shoulder, elbow, UPPER, X), lower = tube(elbow, wrist, LOWER, X)
     const palm = tube(wrist, tip, HAND, X)
     const base = add(add(wrist, sub(tip, wrist), .2), [-side*.004, 0, .022])
-    const thumb = tube(base, add(base, [-side*.008, -.062, .036]), [[0,.015,.017,0],[.6,.0125,.0135,0],[1,.0095,.0105,0]], X)
+    const thumb = tube(base, add(base, [-side*.008, -.062, .036]), [[0,.015,.017,0],[.6,.0135,.015,0],[1,.0125,.0135,0]], X)
     return {
       leg: (x, y, z) => join(thigh(x, y, z), shank(x, y, z), kneeBend),
       foot(x, y, z) {
@@ -204,7 +204,7 @@ function mesh(field, low, high) {
     for (let i = 0; i < points.length; i++) points[i] = .35*points[i] + .65*sum[i]/count[i/3|0]
   }
   const position = Float64Array.from(points), normal = new Float32Array(points.length), e = .0015
-  const slope = (x, y, z) => [field(x+e, y, z) - field(x-e, y, z), field(x, y+e, z) - field(x, y-e, z), field(x, y, z+e) - field(x, y, z-e)]
+  const slope = (x, y, z, s = e) => [field(x+s, y, z) - field(x-s, y, z), field(x, y+s, z) - field(x, y-s, z), field(x, y, z+s) - field(x, y, z-s)]
   for (let i = 0; i < position.length; i += 3) {
     let [x, y, z] = position.subarray(i, i+3)
     for (let n = 0; n < 4; n++) {
@@ -213,7 +213,8 @@ function mesh(field, low, high) {
       x -= g[0]*f*move; y -= g[1]*f*move; z -= g[2]*f*move
     }
     position.set([x, y, z], i)
-    normal.set(unit(slope(x, y, z)), i)
+    // A wider sample softens the shading where straight limbs meet.
+    normal.set(unit(slope(x, y, z, .007)), i)
   }
   return { position: new Float32Array(position), normal, index }
 }
@@ -262,7 +263,7 @@ function template(stand, scale) {
   const key = stand + (stand === 'step' ? scale : '')
   if (templates.has(key)) return templates.get(key)
   const joints = pose(stand, scale), parts = volumes(joints), shape = shapeFor(joints), top = STATURE + joints.lift
-  const { position, normal, index } = mesh(parts.field, [-46*CELL, -.03, -.34], [46*CELL, top + .03, .44])
+  const { position, normal, index } = mesh(parts.field, [-54*CELL, -.03, -.34], [54*CELL, top + .03, .44])
   // Close the last fraction of a millimetre so that the crown meets the stated height.
   let crown = 0
   for (let i = 1; i < position.length; i += 3) crown = Math.max(crown, position[i])

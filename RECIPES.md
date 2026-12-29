@@ -213,13 +213,13 @@ npm run make -- mannequin stairs.glb '{"height":1.68,"build":0.6,"stand":"step",
 
 - **height** is the stature from sole to crown, 1.2–2.1 m, default 1.75.
 - **build** is a signed shape gain, −0.6 to 1.2, default 0. Negative narrows and
-  positive widens. The waist is 216 mm wide at −0.6, 267 mm at 0 and about 370 mm
+  positive widens. The waist is 216 mm wide at −0.6, 266 mm at 0 and about 367 mm
   at 1.2. Head, hands and feet never change.
 - **stand** is `flat`, `ramp` (12°) or `step` (one foot on an 18 cm tread). The last
   two add a separate `Ground` mesh. The ramp lifts the whole figure about 9 cm.
 - **finish** is `ivory`, `linen` or `graphite`.
 
-The GLB contains the shaped mesh, about 21,000 vertices and 750 kB, with one
+The GLB contains the shaped mesh, about 28,000 vertices and 1.0 MB, with one
 material. It has no UVs, skeleton or animation.
 
 The two modules behind it have no dependencies and run unbuilt in a browser or in
@@ -252,8 +252,8 @@ key. Set your own hook first. Attach the shape to `customDepthMaterial` too if t
 mesh casts shadows. A gain that would shrink any part below a tenth is rejected.
 `mannequin().neutral()` returns a weighted example mesh with its shape.
 
-`node tools/measure-shape.js` compares CPU and GPU in a browser, with a tolerance
-of 0.05 mm on every vertex and width.
+[ci/shaders.js](ci/shaders.js) compares CPU and GPU in a browser for a narrow, a
+neutral and a wide body, with a tolerance of 0.05 mm on every vertex and width.
 
 ### Keep feet on the ground
 
