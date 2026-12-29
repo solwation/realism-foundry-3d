@@ -24,6 +24,21 @@
         "second":{"integer":true,"min":0,"max":59,"nullable":true,"default":30}
       }
     },
+    "board": {
+      "origin":"centre of lower edge, on Y=0, grain along X, wide faces along Z",
+      "example":{"length":1.5,"width":0.2,"thickness":0.04},
+      "parameters":{
+        "length":{"min":0.1,"max":3,"default":1},
+        "width":{"min":0.03,"max":0.4,"default":0.1},
+        "thickness":{"min":0.008,"max":0.12,"default":0.04},
+        "grain":{"min":0.002,"max":0.03,"default":0.006},
+        "fade":{"unit":"ratio","min":0,"max":1,"default":0.85},
+        "wearWidth":{"min":0,"max":0.03,"default":0.006},
+        "wear":{"unit":"ratio","min":0,"max":1,"default":0.6},
+        "roughness":{"unit":"ratio","min":0.3,"max":1,"default":0.82},
+        "seed":{"integer":true,"min":0,"max":65535,"default":1}
+      }
+    },
     "shaker": {
       "origin":"centre of base, on Y=0",
       "example":{"height":0.2165,"finish":"steel"},
@@ -74,6 +89,7 @@
     {"name":"Brass clock","path":"examples/clock.glb","kind":"clock","options":{"diameter":0.32}},
     {"name":"Walnut clock","path":"examples/walnut.glb","kind":"clock","options":{"diameter":0.45,"rim":"walnut","numbers":"roman","ticks":60,"second":37}},
     {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","options":{"shape":"belgian","height":0.153}},
+    {"name":"Weathered board","path":"examples/board.glb","kind":"board","options":{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}},
     {"name":"Cocktail shaker","path":"examples/shaker.glb","kind":"shaker","options":{}},
     {"name":"Double jigger","path":"examples/jigger.glb","kind":"jigger","options":{}},
     {"name":"Coffee mug","path":"examples/mug.glb","kind":"mug","options":{}}

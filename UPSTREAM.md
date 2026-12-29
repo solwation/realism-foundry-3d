@@ -22,7 +22,8 @@ The lock records the upstream commit, tag, modules and SHA-256 of each file.
 The host supplies Three.js and a TypeScript-capable build. The human module
 is standalone. Select objects for the full interactive factories and registry.
 Clock alone selects the lightweight canvas dial. Materials alone selects
-the texture generators. A static art pipeline can instead keep a recipe and
+the texture generators. Timber selects the weathered board finish and
+needs only Three.js. A static art pipeline can instead keep a recipe and
 regenerate the GLB with the pinned release.
 
 ## Pick up collective improvements

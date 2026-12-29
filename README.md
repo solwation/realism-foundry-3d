@@ -18,7 +18,7 @@ Ask your agent to read [AGENTS.md](AGENTS.md) and [catalog.json](catalog.json).
 For example, “Make a 28 cm walnut wall clock with 12 marks and no second hand.
 Export a GLB and verify the dimensions.”
 
-- [Local recipes and tools](RECIPES.md) cover clocks, nine glass profiles, bar tools, a coffee mug, materials, head generation and voice processing.
+- [Local recipes and tools](RECIPES.md) cover clocks, nine glass profiles, bar tools, a coffee mug, weathered timber boards, materials, head generation and voice processing.
 - [Downstream agent instructions](DOWNSTREAM.md) explain how to adopt each new stable release promptly.
 - [Contribute](CONTRIBUTING.md) to improve the shared recipes. Maintainers use [Dirigenten and Issueflow](.orchestra/project.md).
 

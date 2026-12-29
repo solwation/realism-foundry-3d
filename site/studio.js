@@ -4,11 +4,12 @@ import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
 import { clock, glass, shaker, jigger } from './src/objects.js'
 import { mug } from './src/mug.js'
+import { board } from './src/timber.js'
 import { validate } from './validate.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,glass,shaker,jigger,mug}
+const factories={clock,board,glass,shaker,jigger,mug}
 let catalog,kind,params,root,active,renderer
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -119,7 +120,7 @@ function fields(){
     }
     const choices=p.type==='finish'?catalog.finishes:p.enum
     const label=document.createElement('label')
-    label.textContent=key==='ticks'?'Minute marks':key.charAt(0).toUpperCase()+key.slice(1)
+    label.textContent=key==='ticks'?'Minute marks':(key.charAt(0).toUpperCase()+key.slice(1)).replace(/(?<=.)[A-Z]/g,c=>' '+c.toLowerCase())
     const input=document.createElement(choices?'select':'input')
     input.id='option-'+key
     if(choices){
@@ -134,7 +135,7 @@ function fields(){
     }else{
       const k=p.integer?1:1000
       input.type='range'
-      input.step=key==='height' && kind==='shaker' ? .5 : kind==='mug' && p.max<.03 ? .1 : kind==='mug' && !p.integer ? .5 : 1
+      input.step=key==='height' && kind==='shaker' ? .5 : kind==='mug' && p.max<.03 ? .1 : kind==='mug' && !p.integer ? .5 : p.unit==='ratio' ? 10 : kind==='board' && p.max<=.03 ? .5 : 1
       input.min=p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
       input.value=value===null?-1:value*k
@@ -142,7 +143,7 @@ function fields(){
       label.htmlFor=input.id
       label.append(output)
       container.append(label,input)
-      const show=()=>{output.textContent=input.value==='-1'?'Off':input.value+(p.integer?'':' mm')}
+      const show=()=>{output.textContent=input.value==='-1'?'Off':p.unit==='ratio'?input.value/10+' %':input.value+(p.integer?'':' mm')}
       show()
       input.oninput=()=>{
         params[key]=input.value==='-1'?null:Number(input.value)/k

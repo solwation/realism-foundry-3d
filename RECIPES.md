@@ -145,3 +145,57 @@ In an app, select the `mug` module and call the factory.
 import { mug } from './src/realism-foundry-3d/mug.js'
 scene.add(mug({ glaze: 'celadon' }).root)
 ```
+
+### Weathered timber
+
+The timber finish is for outdoor boards: silvered wood with growth rings, end
+grain, drying splits, the odd knot and paler worn edges. Every feature is sized
+in metres in the board's own space, so a wide board shows more rings, not wider ones.
+
+```sh
+npm run make -- board deck.glb '{"length":1.5,"width":0.2,"thickness":0.04,"seed":3}'
+```
+
+The board's grain runs along X, its wide faces look along ±Z and its lower edge
+rests on Y=0, centred in X and Z.
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| `length`, `width`, `thickness` | 1, 0.1, 0.04 m | 0.1–3, 0.03–0.4, 0.008–0.12 | Outer size |
+| `grain` | 0.006 m | 0.002–0.03 | Mean distance between growth rings across the wide face |
+| `fade` | 0.85 | 0–1 | From fresh brown wood to silver grey |
+| `wearWidth` | 0.006 m | 0–0.03 | How far wear reaches from the long edges, varied by about 30% |
+| `wear` | 0.6 | 0–1 | Strength of that wear |
+| `roughness` | 0.82 | 0.3–1 | Surface roughness |
+| `seed` | 1 | integer 0–65535 | Another piece of wood. The same seed always gives the same board |
+
+In a Three.js app, extend a material and mark your own geometry instead. Mark
+each board once, before you rotate, move or merge it.
+
+```js
+import { markBoard, markPlain, weathered } from './src/timber.js'
+const plank = markBoard(new BoxGeometry(1.5, .2, .04), { grain: 'x', seed: 3 })
+const post = markBoard(new BoxGeometry(.07, 1, .07), { grain: 'y', seed: 4 }).rotateZ(.1)
+const wood = weathered(new MeshStandardMaterial({ color: 0x9c7049 }), { fade: .9 })
+scene.add(new Mesh(mergeGeometries([plank, post]), wood))
+```
+
+- `markBoard` reads the size from the geometry's bounds and adds the attributes
+  `timberPlace` and `timberBoard`. Vertex positions do not change.
+- `material.color` is the wood before weathering. On marked parts the finish
+  replaces textures, vertex colours and roughness. Unmarked parts keep the
+  material as it was. Use `markPlain` on a part that has to be merged with boards.
+- An existing `onBeforeCompile` hook runs first and its cache key is kept. Call
+  `weathered` again to change settings live, and after `material.clone()`,
+  because Three.js does not copy hooks.
+- It works with the built-in Standard, Physical, Lambert, Phong and Basic
+  materials in WebGLRenderer. WebGPURenderer does not run these hooks.
+- `board({ shader: true })` returns a light mesh with the live surface.
+- Instances that share a geometry show the same piece of wood.
+
+A shader cannot travel in a GLB. The exported board, which is also what the
+studio shows, stores the same pattern in COLOR_0 and in the normals of a denser
+mesh, about 30,000 vertices or 1.3 MB for the example. Keep both when optimizing. Fibres
+finer than about 1 mm and local differences in roughness are lost. To get them
+back, load the file, call `markBoard(mesh.geometry, { seed })` and give the mesh
+a new material from `weathered`.

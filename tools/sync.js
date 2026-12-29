@@ -10,6 +10,7 @@ const catalog = {
   materials: ['finishes.ts'],
   human: ['human.ts'],
   mug: ['mug.js', 'materials.js', 'finishes.ts'],
+  timber: ['timber.js'],
   objects: ['objects.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'finishes.ts']
 }
 if (!host || !['check','update','verify'].includes(mode)) throw Error('sync.js verify HOST | check/update HOST vX.Y.Z [modules...]')
