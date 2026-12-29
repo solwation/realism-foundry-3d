@@ -3,11 +3,12 @@ import { OrbitControls } from './addons/controls/OrbitControls.js'
 import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
 import { clock, glass, shaker, jigger } from './src/objects.js'
+import { mug } from './src/mug.js'
 import { validate } from './validate.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,glass,shaker,jigger}
+const factories={clock,glass,shaker,jigger,mug}
 let catalog,kind,params,root,active,renderer
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -65,11 +66,33 @@ function describe(){
   $('copy').textContent='Copy JSON'
   for(const [i,b] of [...$('saved').children].entries())b.setAttribute('aria-pressed',String(catalog.saved[i]===active))
 }
+const hint='Drag to orbit · Scroll or pinch to zoom'
 function generate(reset=true){
   validate(catalog,kind,params)
+  let made
+  try{made=factories[kind](params).root}
+  catch(e){
+    // Sizes that do not fit together. Keep the last model and its recipe.
+    if(!(e instanceof RangeError))throw e
+    status.textContent=e.message
+    return
+  }
+  status.textContent=hint
   active=null
-  mount(factories[kind](params).root,reset)
+  mount(made,reset)
   describe()
+}
+// Move the options that a limit depends on along with the slider.
+function follow(p,value){
+  const [end,extra]=value<p.default?[p.min,p.minWith]:[p.max,p.maxWith]
+  for(const key of Object.keys({...p.minWith,...p.maxWith})){
+    const start=catalog.recipes[kind].parameters[key].default
+    const x=start+((extra?.[key]??start)-start)*(value-p.default)/(end-p.default)
+    params[key]=Math.round(x*1e4)/1e4
+    const input=$('option-'+key)
+    input.value=params[key]*1000
+    input.previousElementSibling.querySelector('output').textContent=input.value+' mm'
+  }
 }
 function fields(){
   const container=$('fields')
@@ -111,7 +134,7 @@ function fields(){
     }else{
       const k=p.integer?1:1000
       input.type='range'
-      input.step=key==='height' && kind==='shaker' ? .5 : 1
+      input.step=key==='height' && kind==='shaker' ? .5 : kind==='mug' && p.max<.03 ? .1 : kind==='mug' && !p.integer ? .5 : 1
       input.min=p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
       input.value=value===null?-1:value*k
@@ -128,6 +151,7 @@ function fields(){
           depth.max=Math.floor(params.diameter*500)
           if(params.depth>params.diameter/2){params.depth=Number(depth.value)/1000;depth.previousElementSibling.querySelector('output').textContent=depth.value+' mm'}
         }
+        if(kind==='mug' && key==='height')follow(p,params.height)
         show()
         generate(false)
       }
@@ -227,7 +251,7 @@ async function start(){
   selected=0
   navigate()
   $('download').disabled=false
-  status.textContent='Drag to orbit · Scroll or pinch to zoom'
+  status.textContent=hint
   new ResizeObserver(resize).observe(canvas)
 }
 start().catch(e=>{console.error(e);status.textContent='Preview unavailable. Check WebGL or download the GLBs from GitHub.'})

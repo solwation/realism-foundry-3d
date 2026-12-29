@@ -10,6 +10,8 @@ export const finishes = {
   ink: { color: 0x152122, metalness: 0, roughness: .46 },
   steel: { color: 0xa2adb2, metalness: 1, roughness: .31 },
   enamel: { color: 0xac2c1c, metalness: 0, roughness: .26 },
+  creamware: { color: 0xe6dcc6, metalness: 0, roughness: .3 },
+  celadon: { color: 0x7fa08c, metalness: 0, roughness: .2 },
   glass: { color: 0xfaffff, metalness: 0, roughness: .055, transmission: .98, ior: 1.51, thickness: .002 }
 }
 

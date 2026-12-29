@@ -85,15 +85,22 @@ async function check(browser, view, options) {
       const control = page.locator('#option-' + key)
       step = `${kind} ${key}`
       if (!await control.count()) { note('no control'); continue }
-      const start = await control.inputValue()
-      const values = await control.evaluate(e => e.tagName === 'SELECT' ? [...e.options].map(o => o.value) : [e.min, e.max])
-      for (const value of [...values, start]) {
+      const set = (name, value) => page.locator('#option-' + name).evaluate((e, value) => {
+        e.value = value
+        e.dispatchEvent(new Event('input', { bubbles: true }))
+        e.dispatchEvent(new Event('change', { bubbles: true }))
+      }, String(value))
+      const start = await control.inputValue(), before = {}
+      for (const other of Object.keys({ ...p.minWith, ...p.maxWith })) before[other] = await page.locator('#option-' + other).inputValue() / 1000
+      const values = await control.evaluate(e => e.tagName === 'SELECT' ? [...e.options].map(o => [o.value]) : [[e.min, 'minWith'], [e.max, 'maxWith']])
+      for (const [value, extra] of [...values, [start, 'start']]) {
         step = `${kind} ${key}=${value}`
-        await control.evaluate((e, value) => {
-          e.value = value
-          e.dispatchEvent(new Event('input', { bubbles: true }))
-          e.dispatchEvent(new Event('change', { bubbles: true }))
-        }, value)
+        // Sizes that depend on each other pass through states that do not fit, so set the value last.
+        for (const [other, size] of Object.entries(extra === 'start' ? before : p[extra] ?? {})) await set(other, size * 1000)
+        await set(key, value)
+        if (extra === 'start') for (const [other, size] of Object.entries(before)) await set(other, size * 1000)
+        const status = await page.locator('#status').textContent()
+        if (!status.startsWith('Drag to orbit')) note('the studio says "' + status + '"')
         const used = JSON.parse(await page.locator('#recipe').textContent()).options[key]
         const shown = typeof used === 'number' && !p.integer && !p.enum ? used * 1000 : used
         if (typeof used === 'number' ? Math.abs(shown - value) > 1e-6 : shown !== value) note('the recipe says ' + used)

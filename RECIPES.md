@@ -41,8 +41,8 @@ scene.add(cup.root)
   sour, snifter or taster. Height scales the whole vessel including the wall.
   [The profile library](src/glass.ts) uses millimetres and millilitres internally.
   Use pourGlassFor and pourProfiles when matching a pour to a serving size.
-- **Materials** include brass, walnut, velvet, steel, porcelain, ink, enamel
-  and glass. [The registry](src/materials.js) supplies editable starting points.
+- **Materials** include brass, walnut, velvet, steel, porcelain, ink, enamel,
+  creamware, celadon and glass. [The registry](src/materials.js) supplies editable starting points.
   Brass, walnut and velvet accept generated colour and roughness maps at
   64–1024 pixels in powers of two. Use environment lighting for metal and
   transmission. Dispose of geometries, maps and materials when retiring an object.
@@ -99,4 +99,49 @@ measures.
 ```sh
 npm run make -- shaker shaker.glb '{"height":0.23,"finish":"steel"}'
 npm run make -- jigger measure.glb '{"height":0.108,"finish":"brass"}'
+```
+
+### Coffee mug
+
+A turned ceramic body with a round rim, a foot ring, an open cavity and a
+handle that blends into the wall. The base centre is at the origin, +Y is up
+and the handle points toward +X. All sizes are in metres.
+
+```sh
+npm run make -- mug mug.glb '{"glaze":"celadon"}'
+npm run make -- mug espresso.glb '{"height":0.06,"radius":0.031,"handle":0.015,"tube":0.005,"attachment":0.033}'
+```
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| height | 0.09 | 0.06–0.16 | Base to rim |
+| radius | 0.04 | 0.03–0.06 | Outside of the rim |
+| taper | 0.0032 | 0–0.012 | How much smaller the base radius is |
+| wall | 0.004 | 0.002–0.008 | Thickness across the wall |
+| floor | 0.004 | 0.002–0.015 | Height of the cavity floor |
+| handle | 0.026 | 0.014–0.029 | Radius of the handle's half circle |
+| tube | 0.007 | 0.003–0.009 | Radius of the handle's cross-section |
+| attachment | 0.0495 | 0.025–0.12 | Height of the middle of the handle |
+| glaze, interior | creamware | any finish | Outside with handle, and cavity |
+| segments | 96 | 24–256 | Steps around the body. Use a multiple of four for exact width. |
+
+The handle's centre lies 2 mm outside the rim, so the mug reaches
+radius + 0.002 + handle + tube from its axis: 75 mm at the defaults.
+Some sizes depend on each other. The handle with its blend has to end below the
+rim and above the base, and the tube may be at most half the handle radius.
+Other combinations stop with an error that says what to change. Below 87 mm in
+height, choose a smaller handle too. `minWith` and `maxWith` in
+[the catalog](catalog.json) give values that fit at the limits.
+
+Creamware has a roughness of 0.30 and celadon 0.20. `Body`, `Base` and `Handle`
+share one material and `Cavity` has its own, so each can be replaced after
+loading. On `Body`, U runs once around from behind the handle and V from base to
+rim, ready for a wrapped decoration. Give `Body` its own material first, or the
+decoration also lands on the handle.
+
+In an app, select the `mug` module and call the factory.
+
+```js
+import { mug } from './src/realism-foundry-3d/mug.js'
+scene.add(mug({ glaze: 'celadon' }).root)
 ```

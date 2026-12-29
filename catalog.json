@@ -5,7 +5,7 @@
   "entry": "AGENTS.md",
   "test": "npm test",
   "generate": ["node","tools/make.js","<kind>","<new-output.glb>","<options-json>"],
-  "finishes": ["brass","walnut","velvet","porcelain","ink","steel","enamel","glass"],
+  "finishes": ["brass","walnut","velvet","porcelain","ink","steel","enamel","creamware","celadon","glass"],
   "recipes": {
     "clock": {
       "origin": "back centre, face toward +Z",
@@ -42,6 +42,23 @@
         "finish":{"type":"finish","default":"steel"}
       }
     },
+    "mug": {
+      "origin":"centre of base, on Y=0, handle toward +X",
+      "example":{"glaze":"celadon","interior":"creamware"},
+      "parameters":{
+        "height":{"min":0.06,"max":0.16,"default":0.09,"minWith":{"handle":0.015,"tube":0.005,"attachment":0.033},"maxWith":{"attachment":0.088}},
+        "radius":{"min":0.03,"max":0.06,"default":0.04},
+        "taper":{"min":0,"max":0.012,"default":0.0032},
+        "wall":{"min":0.002,"max":0.008,"default":0.004},
+        "floor":{"min":0.002,"max":0.015,"default":0.004},
+        "handle":{"min":0.014,"max":0.029,"default":0.026},
+        "tube":{"min":0.003,"max":0.009,"default":0.007},
+        "attachment":{"min":0.025,"max":0.12,"default":0.0495,"minWith":{"height":0.06,"handle":0.015,"tube":0.005},"maxWith":{"height":0.16}},
+        "glaze":{"type":"finish","default":"creamware"},
+        "interior":{"type":"finish","default":"creamware"},
+        "segments":{"integer":true,"min":24,"max":256,"default":96}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0",
       "example":{"shape":"belgian","height":0.18},
@@ -58,7 +75,8 @@
     {"name":"Walnut clock","path":"examples/walnut.glb","kind":"clock","options":{"diameter":0.45,"rim":"walnut","numbers":"roman","ticks":60,"second":37}},
     {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","options":{"shape":"belgian","height":0.153}},
     {"name":"Cocktail shaker","path":"examples/shaker.glb","kind":"shaker","options":{}},
-    {"name":"Double jigger","path":"examples/jigger.glb","kind":"jigger","options":{}}
+    {"name":"Double jigger","path":"examples/jigger.glb","kind":"jigger","options":{}},
+    {"name":"Coffee mug","path":"examples/mug.glb","kind":"mug","options":{}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},
