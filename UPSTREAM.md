@@ -27,19 +27,12 @@ regenerate the GLB with the pinned release.
 
 ## Pick up collective improvements
 
-Run this in a scheduled host check with both repositories checked out and
-full upstream history. Use the reviewed local sync tool. Fetching tags
-does not execute scripts from a new version.
-
-```sh
-git fetch origin --tags
-version=$(git tag --list 'v*' --sort=-v:refname | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-node tools/sync.js check ../my-app "$version"
-```
+Follow [the downstream agent workflow](DOWNSTREAM.md) on every stable release.
+Use the latest published stable release from GitHub, never an arbitrary tag.
 
 Exit 0 means current. Exit 3 means an update is available. Other failures
 need investigation. On 3, have a worker review the release and run
-`node tools/sync.js update ../my-app "$version"` in an isolated checkout.
+`node tools/sync.js update ../my-app "$tag"` in an isolated checkout.
 Inspect the diff and run host tests and a visual comparison before committing.
 The selected modules carry forward. The tool checks Git ancestry and stops on
 local edits, unexpected files or a divergent history. This moves the dependency

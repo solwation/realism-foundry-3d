@@ -1,6 +1,6 @@
 {
   "name": "realism-foundry-3d",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -10,7 +10,8 @@
   "scripts": {
     "test": "node --test",
     "make": "node tools/make.js",
-    "preview": "node tools/preview.js"
+    "preview": "node tools/preview.js",
+    "build": "node tools/build.js"
   },
   "peerDependencies": {
     "three": ">=0.170.0 <0.189.0"

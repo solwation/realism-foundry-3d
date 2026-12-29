@@ -59,3 +59,18 @@ for (const [file,recipe] of [['clock',clock()],['walnut',clock({diameter:.45,rim
     near(size(scene).distanceTo(size(recipe.root)),0)
   })
 }
+
+import catalog from '../catalog.json' with {type:'json'}
+import {validate} from '../tools/validate.js'
+import {finishes} from '../src/materials.js'
+
+test('agent catalog matches the live generators and rejects invalid instructions',()=>{
+  assert.deepEqual(catalog.finishes,Object.keys(finishes))
+  assert.deepEqual(catalog.recipes.glass.parameters.shape.enum,Object.keys(GLASS_SHAPES))
+  for(const entry of catalog.saved) validate(catalog,entry.kind,entry.options)
+  for(const [kind,recipe] of Object.entries(catalog.recipes))validate(catalog,kind,recipe.example)
+  for(const bad of [{diameter:28},{depth:.21},{rim:'foil'},{ticks:11},{second:1.5},{bogus:true}])assert.throws(()=>validate(catalog,'clock',bad))
+  const line=readFileSync('AGENTS.md','utf8').split('\n').find(x=>x.includes('wall.glb'))
+  const [, ,kind,,opts]=JSON.parse(line.split('`')[1])
+  validate(catalog,kind,JSON.parse(opts))
+})

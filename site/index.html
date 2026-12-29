@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Realism Foundry 3D · Object studio</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./three/three.module.js"}}</script>
+</head>
+<body>
+<header><strong><svg width="32" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 2 30 10V24L16 32 2 24V10ZM2 10 16 18 30 10M16 18V32M9 14 23 6M23 14 9 6"/></svg>Realism Foundry 3D</strong>
+<nav><a href="https://github.com/solwation/realism-foundry-3d/blob/main/AGENTS.md">Agent guide ↗</a><a href="https://github.com/solwation/realism-foundry-3d">GitHub ↗</a></nav></header>
+<main>
+<section id="stage" aria-label="Interactive 3D preview">
+<canvas tabindex="0" aria-label="Drag to rotate, scroll to zoom, or use the arrow keys"></canvas>
+<div class="caption"><small id="source">GENERATED</small><h1 id="title">Wall clock</h1></div>
+<button id="reset" title="Reset camera">↺ &nbsp; Reset view</button>
+<p id="status" role="status">Loading 3D viewer…</p>
+</section>
+<aside>
+<small>01 &nbsp; / &nbsp; MODEL LIBRARY</small>
+<div id="saved"></div>
+<small>02 &nbsp; / &nbsp; CUSTOMIZE</small>
+<label>Object<select id="kind"><option value="clock">Wall clock</option><option value="glass">Drinking glass</option></select></label>
+<div id="fields"></div>
+<button id="download" disabled>Download GLB &nbsp; ↓</button>
+<details><summary>Recipe for agents</summary><pre id="recipe"></pre><button id="copy">Copy JSON</button></details>
+</aside>
+</main>
+<footer><span>Realism Foundry 3D &nbsp; · &nbsp; <a href="./LICENSE.txt">MIT</a></span><a href="./catalog.json">JSON catalog</a><a href="./three-LICENSE.txt">Three.js license</a></footer>
+<script type="module" src="./studio.js"></script>
+</body></html>

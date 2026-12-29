@@ -1,0 +1,186 @@
+import * as T from 'three'
+import { OrbitControls } from './addons/controls/OrbitControls.js'
+import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
+import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
+import { clock, glass } from './src/objects.js'
+import { validate } from './validate.js'
+
+const $ = id=>document.getElementById(id)
+const canvas=document.querySelector('canvas'),status=$('status')
+const factories={clock,glass}
+let catalog,kind,params,root,active,renderer
+const camera=new T.PerspectiveCamera(36,1,.001,80)
+const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
+controls.enablePan=false
+controls.zoomSpeed=.65
+function draw(){if(root)renderer.render(scene,camera)}
+controls.addEventListener('change',draw)
+canvas.onkeydown=e=>{
+  const delta={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowDown:[0,.12],ArrowUp:[0,-.12]}[e.key]
+  if(!delta)return
+  e.preventDefault()
+  const orbit=new T.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
+  orbit.theta+=delta[0];orbit.phi+=delta[1]
+  camera.position.setFromSpherical(orbit.makeSafe()).add(controls.target)
+  controls.update()
+}
+function frame(){
+  const bounds=new T.Box3().setFromObject(root,true)
+  const size=bounds.getSize(new T.Vector3())
+  bounds.getCenter(controls.target)
+  const d=Math.max(size.y,size.x/camera.aspect,size.z)*2.65
+  camera.position.copy(controls.target).add(new T.Vector3(-.32,.19,1).multiplyScalar(d))
+  controls.minDistance=.35*d;controls.maxDistance=4*d
+  controls.update()
+  draw()
+}
+$('reset').onclick=frame
+function resize(){
+  renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
+  camera.aspect=canvas.clientWidth/canvas.clientHeight
+  camera.updateProjectionMatrix()
+  if(root)frame()
+}
+function mount(object,reset=true){
+  if(root){
+    scene.remove(root)
+    root.traverse(m=>{m.geometry?.dispose();m.material?.dispose()})
+  }
+  root=object
+  scene.add(root)
+  scene.background=kind==='glass'?new T.Color(0x364b51):null
+  $('stage').style.color=kind==='glass'?'white':''
+  $('reset').style.color='#232822'
+  $('source').style.color=kind==='glass'?'#ffd4ad':''
+  if(reset)frame();else draw()
+}
+function describe(){
+  $('kind').value=kind
+  $('title').textContent=active?.name ?? (kind==='clock'?'Wall clock':'Drinking glass')
+  $('source').textContent=active?'SAVED GLB':'GENERATED'
+  $('recipe').textContent=JSON.stringify({kind,options:params},null,2)
+  $('copy').textContent='Copy JSON'
+  for(const [i,b] of [...$('saved').children].entries())b.setAttribute('aria-pressed',String(catalog.saved[i]===active))
+}
+function generate(reset=true){
+  validate(catalog,kind,params)
+  active=null
+  mount(factories[kind](params).root,reset)
+  describe()
+}
+function fields(){
+  const container=$('fields')
+  container.replaceChildren()
+  const defs=catalog.recipes[kind].parameters
+  for(const [key,p] of Object.entries(defs)){
+    const value=params[key]===undefined?p.default:params[key]
+    const choices=p.type==='finish'?catalog.finishes:p.enum
+    const label=document.createElement('label')
+    label.textContent=key.charAt(0).toUpperCase()+key.slice(1)
+    const input=document.createElement(choices?'select':'input')
+    input.id='option-'+key
+    if(choices){
+      for(const choice of choices)input.add(new Option(String(choice),choice))
+      input.value=value
+      label.append(input)
+      container.append(label)
+      input.onchange=()=>{
+        params[key]=typeof choices[0]==='number'?Number(input.value):input.value
+        generate(false)
+      }
+    }else{
+      const k=p.integer?1:1000
+      input.type='range'
+      input.min=p.nullable?-1:p.min*k
+      input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
+      input.value=value===null?-1:value*k
+      const output=document.createElement('output')
+      label.htmlFor=input.id
+      label.append(output)
+      container.append(label,input)
+      const show=()=>{output.textContent=input.value==='-1'?'Off':input.value+(p.integer?'':' mm')}
+      show()
+      input.oninput=()=>{
+        params[key]=input.value==='-1'?null:Number(input.value)/k
+        if(key==='diameter'){
+          const depth=$('option-depth')
+          depth.max=Math.floor(params.diameter*500)
+          if(params.depth>params.diameter/2){params.depth=Number(depth.value)/1000;depth.previousElementSibling.querySelector('output').textContent=depth.value+' mm'}
+        }
+        show()
+        generate(false)
+      }
+      if(!p.integer)input.onchange=frame
+    }
+  }
+}
+$('kind').onchange=()=>{
+  kind=$('kind').value
+  params=kind==='clock'?{diameter:.32}:{shape:'ipa',height:.17}
+  fields()
+  generate()
+}
+$('download').onclick=async()=>{
+  try{
+    const link=document.createElement('a')
+    if(active)link.href=active.path
+    else{
+      const bytes=await new GLTFExporter().parseAsync(root,{binary:true})
+      link.href=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}))
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+    }
+    link.download=active?.path.split('/').pop() ?? kind+'.glb'
+    link.click()
+  }catch{status.textContent='Export failed. Try another recipe.'}
+}
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('recipe').textContent);$('copy').textContent='Copied'}
+  catch{$('copy').textContent='Select the JSON above to copy'}
+}
+async function start(){
+  catalog=await (await fetch('./catalog.json')).json()
+  renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+  renderer.toneMapping=T.ACESFilmicToneMapping
+  const room=new T.Scene()
+  room.background=new T.Color(.35,.38,.42)
+  for(const [x,y,z,w,h,power] of [[-3,1,2,1.5,5,7],[2,4,0,4,3,5],[2,0,-3,1,4,3],[0,-3,1,6,2,.07]]){
+    const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(power,power,power)}))
+    panel.position.set(x,y,z);panel.lookAt(0,0,0);room.add(panel)
+  }
+  const generator=new T.PMREMGenerator(renderer)
+  scene.environment=generator.fromScene(room,.03).texture
+  generator.dispose()
+  const key=new T.DirectionalLight(0xfff5e1,1.7)
+  key.position.set(-1,2,3);scene.add(key)
+  resize()
+  const loader=new GLTFLoader()
+  const saved=await Promise.all(catalog.saved.map(entry=>loader.loadAsync(entry.path)))
+  for(const [i,entry] of catalog.saved.entries()){
+    const choose=()=>{
+      kind=entry.kind;params={...entry.options};active=entry
+      // Parse from the saved model, keeping the pristine template for future visits.
+      const copy=saved[i].scene.clone()
+      copy.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=m.material.clone()}})
+      mount(copy)
+      fields()
+      describe()
+    }
+    choose()
+    const img=new Image()
+    img.alt=''
+    const thumb=document.createElement('canvas')
+    thumb.width=thumb.height=180
+    const side=Math.min(canvas.width,canvas.height)*.78
+    thumb.getContext('2d').drawImage(canvas,(canvas.width-side)/2,(canvas.height-side)/2,side,side,0,0,180,180)
+    img.src=thumb.toDataURL()
+    const button=document.createElement('button')
+    button.append(img,entry.name);button.onclick=choose
+    $('saved').append(button)
+  }
+  $('saved').firstChild.click()
+  $('download').disabled=false
+  status.textContent='Drag to orbit · Scroll or pinch to zoom'
+  new ResizeObserver(resize).observe(canvas)
+}
+start().catch(e=>{console.error(e);status.textContent='Preview unavailable. Check WebGL or download the GLBs from GitHub.'})

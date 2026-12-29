@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "units": "metres",
+  "up": "+Y",
+  "entry": "AGENTS.md",
+  "test": "npm test",
+  "generate": ["node","tools/make.js","<kind>","<new-output.glb>","<options-json>"],
+  "finishes": ["brass","walnut","velvet","porcelain","ink","steel","enamel","glass"],
+  "recipes": {
+    "clock": {
+      "origin": "back centre, face toward +Z",
+      "example": {"diameter":0.32,"rim":"brass","ticks":60},
+      "parameters": {
+        "diameter":{"min":0.08,"max":3,"default":0.32},
+        "depth":{"min":0.005,"maxRatioOfDiameter":0.5,"default":0.04},
+        "rim":{"type":"finish","default":"brass"},
+        "face":{"type":"finish","default":"porcelain"},
+        "hands":{"type":"finish","default":"ink"},
+        "accent":{"type":"finish","default":"enamel"},
+        "ticks":{"enum":[12,60],"default":60},
+        "hour":{"integer":true,"min":0,"max":23,"default":10},
+        "minute":{"integer":true,"min":0,"max":59,"default":10},
+        "second":{"integer":true,"min":0,"max":59,"nullable":true,"default":30}
+      }
+    },
+    "glass": {
+      "origin":"centre of base, on Y=0",
+      "example":{"shape":"belgian","height":0.18},
+      "parameters":{
+        "shape":{"enum":["default","stout","lager","weizen","ipa","belgian","sour","snifter","taster"],"default":"ipa"},
+        "height":{"min":0.04,"max":0.5,"default":"native profile height"},
+        "segments":{"integer":true,"min":12,"max":256,"default":64},
+        "finish":{"type":"finish","default":"glass"}
+      }
+    }
+  },
+  "saved":[
+    {"name":"Brass clock","path":"examples/clock.glb","kind":"clock","options":{"diameter":0.32}},
+    {"name":"Walnut clock","path":"examples/walnut.glb","kind":"clock","options":{"diameter":0.45,"rim":"walnut","ticks":12,"second":null}},
+    {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","options":{"shape":"belgian","height":0.153}}
+  ],
+  "localOnly": {
+    "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},
+    "voice":{"argv":["bash","tools/voice.sh","<authorized.wav>","<new.mp3>"]}
+  }
+}

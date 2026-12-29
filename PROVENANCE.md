@@ -11,7 +11,7 @@ The original projects retain their own terms.
 | finishes.ts | UntappdBolaget surfaces.ts, 62752cee7. Procedural grain, brushed metal and fabric only. |
 | human.ts | UntappdBolaget people-build.ts, c768d6011. Project-written math and file readers. No MakeHuman software, data or generated faces. |
 | voice.sh | New implementation of the project's documented offline speech processing recipe. No voices or binaries. |
-| Studio, registry, tools, 3D clock and examples | New Foundry work. GLBs generated from the recipes below. Studio image captured locally with Three.js procedural lighting. |
+| Studio, registry, tools, 3D clock and examples | New Foundry work. GLBs generated from the recipes below. Studio image captured locally with procedural lighting. The Pages build serves selected Three.js modules with their MIT license (three-LICENSE.txt). |
 
 ```sh
 node tools/make.js clock clock.glb

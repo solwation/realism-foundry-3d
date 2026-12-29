@@ -1,0 +1,26 @@
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
+import { dirname } from 'node:path'
+import catalog from '../catalog.json' with { type: 'json' }
+
+rmSync('dist',{recursive:true,force:true})
+function copy(file,dest=file){
+  mkdirSync(dirname('dist/'+dest),{recursive:true})
+  copyFileSync(file,'dist/'+dest)
+}
+copy('catalog.json')
+copy('LICENSE','LICENSE.txt')
+copy('node_modules/three/LICENSE','three-LICENSE.txt')
+for (const name of ['index.html','studio.js','style.css']) copy('site/'+name,name)
+for (const {path} of catalog.saved) copy(path)
+for(const name of ['three.module.js','three.core.js']) copy('node_modules/three/build/'+name,'three/'+name)
+for(const name of ['controls/OrbitControls','exporters/GLTFExporter','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils']) {
+  copy('node_modules/three/examples/jsm/'+name+'.js','addons/'+name+'.js')
+}
+copy('tools/validate.js','validate.js')
+mkdirSync('dist/src',{recursive:true})
+for (const file of ['objects.js','materials.js','dial.ts','glass.ts','finishes.ts']) {
+  let text=readFileSync('src/'+file,'utf8')
+  if(file.endsWith('.ts'))text=stripTypeScriptTypes(text)
+  writeFileSync('dist/src/'+file.replace('.ts','.js'),text.replaceAll(".ts'",".js'"))
+}

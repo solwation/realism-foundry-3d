@@ -1,14 +1,16 @@
-import { createServer } from 'node:http'
-import { readFileSync } from 'node:fs'
-import { stripTypeScriptTypes } from 'node:module'
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {extname} from 'node:path'
+import './build.js'
 
-const paths = ['/examples/studio.html', '/node_modules/three/build/three.module.js',
-  '/node_modules/three/build/three.core.js', '/node_modules/three/examples/jsm/environments/RoomEnvironment.js',
-  ...['objects.js','materials.js','finishes.ts','dial.ts','glass.ts'].map(f=>'/src/'+f)]
-createServer((req,res)=>{
-  const path = req.url === '/' ? paths[0] : req.url
-  if (!paths.includes(path)) return res.writeHead(404).end()
-  const file = readFileSync(new URL('..'+path,import.meta.url),'utf8')
-  res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':'text/javascript')
-  res.end(path.endsWith('.ts') ? stripTypeScriptTypes(file) : file)
-}).listen(4187,'127.0.0.1',()=>console.log('http://127.0.0.1:4187'))
+const port=Number(process.env.PORT ?? 4187)
+const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.json':'application/json','.glb':'model/gltf-binary','.txt':'text/plain'}
+createServer(async(req,res)=>{
+  const path=req.url==='/'?'/index.html':req.url
+  if(!/^\/[a-zA-Z0-9_./-]+$/.test(path)||path.includes('..'))return res.writeHead(400).end()
+  try {
+    const data=await readFile('dist'+path)
+    res.setHeader('Content-Type', types[extname(path)] ?? 'application/octet-stream')
+    res.end(data)
+  } catch {res.writeHead(404).end()}
+}).listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port))
