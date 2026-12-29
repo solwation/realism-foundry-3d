@@ -88,3 +88,15 @@ the hand. The hands are separate meshes. Call `setTime(h,m,s)` from your
 own time source to animate them. A GLB captures the chosen time.
 The walnut frame uses continuous vertex colours for grain. Keep COLOR_0
 when optimizing for a target engine.
+
+### Bar tools
+
+The three-piece shaker has a tin, shoulder and removable cap. The double
+jigger has a rolled lip. Both stand at Y=0 with their axis pointing up.
+Changing height scales the whole model. These visual props are not calibrated
+measures.
+
+```sh
+npm run make -- shaker shaker.glb '{"height":0.23,"finish":"steel"}'
+npm run make -- jigger measure.glb '{"height":0.108,"finish":"brass"}'
+```

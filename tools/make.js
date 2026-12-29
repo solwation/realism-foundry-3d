@@ -2,7 +2,7 @@ import catalog from '../catalog.json' with {type:'json'}
 import { validate } from './validate.js'
 import { writeFile } from 'node:fs/promises'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { clock, glass } from '../src/objects.js'
+import { clock, glass, shaker, jigger } from '../src/objects.js'
 
 // GLTFExporter reads two binary Blobs through the browser FileReader interface.
 globalThis.FileReader ??= class {
@@ -13,9 +13,9 @@ globalThis.FileReader ??= class {
 }
 
 const [kind, path, json = '{}'] = process.argv.slice(2)
-const factory = { clock, glass }
+const factory = { clock, glass, shaker, jigger }
 if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
-  throw Error('Usage: npm run make -- clock|glass output.glb [JSON options]')
+  throw Error('Usage: npm run make -- clock|glass|shaker|jigger output.glb [JSON options]')
 }
 const options = JSON.parse(json)
 validate(catalog,kind,options)

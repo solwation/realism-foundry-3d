@@ -2,12 +2,12 @@ import * as T from 'three'
 import { OrbitControls } from './addons/controls/OrbitControls.js'
 import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
-import { clock, glass } from './src/objects.js'
+import { clock, glass, shaker, jigger } from './src/objects.js'
 import { validate } from './validate.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,glass}
+const factories={clock,glass,shaker,jigger}
 let catalog,kind,params,root,active,renderer
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -56,7 +56,7 @@ function mount(object,reset=true){
 }
 function describe(){
   $('kind').value=kind
-  $('title').textContent=active?.name ?? (kind==='clock'?'Wall clock':'Drinking glass')
+  $('title').textContent=active?.name ?? $('kind').selectedOptions[0].textContent
   $('source').textContent=active?'SAVED GLB':'GENERATED'
   $('recipe').textContent=JSON.stringify({kind,options:params},null,2)
   $('copy').textContent='Copy JSON'
@@ -108,6 +108,7 @@ function fields(){
     }else{
       const k=p.integer?1:1000
       input.type='range'
+      input.step=key==='height' && kind==='shaker' ? .5 : 1
       input.min=p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
       input.value=value===null?-1:value*k
@@ -133,7 +134,7 @@ function fields(){
 }
 $('kind').onchange=()=>{
   kind=$('kind').value
-  params=kind==='clock'?{diameter:.32}:{shape:'ipa',height:.17}
+  params=kind==='glass'?{shape:'ipa',height:.17}:{}
   fields()
   generate()
 }

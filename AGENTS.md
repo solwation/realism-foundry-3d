@@ -10,9 +10,9 @@ Choose your task first.
 
 1. Read [catalog.json](catalog.json). Select an existing saved asset or a recipe by kind. Check schemaVersion, allowed parameters and origin. Convert millimetres to metres. Keep missing values at their documented defaults. Reject unknown options. Never silently clamp a requested size.
 2. Use Node 24 and the locked dependencies from npm ci --ignore-scripts. Build an argument array, with the options serialized as one JSON argument. Never interpolate user text into a shell. For example, “28 cm walnut clock, twelve marks, no seconds” becomes
-   `["node","tools/make.js","clock","out/wall.glb","{\"diameter\":0.28,\"rim\":\"walnut\",\"ticks\":12,\"second\":null}"]`.
+   `["node","tools/make.js","clock","out/wall.glb","{\"diameter\":0.28,\"rim\":\"walnut\",\"numbers\":\"none\",\"ticks\":12,\"second\":null}"]`.
    Create the output directory first. Pick a fresh filename. Studio JSON has kind and options. Pass only options as the last argument.
-3. Reload the result with GLTFLoader using the example in test/recipes.test.js. Measure Box3 in metres with precise=true. Check clock width, depth and rear plane or glass height, base and cavity. Reject non-finite vertices and missing materials. Render close and at target distance for visual requests. Report measurements separately from visual observations.
+3. Reload the result with GLTFLoader using the example in test/recipes.test.js. Measure Box3 in metres with precise=true. Check clock width, depth and rear plane or vessel height, base and cavity. Check that the shaker retains its three named parts. Reject non-finite vertices and missing materials. Render close and at target distance for visual requests. Report measurements separately from visual observations.
 4. Return the asset path, tag or SHA, exact recipe, measured bounds, checks performed, rights assumptions and any unverified details. Never claim that a unit test proves photorealism.
 5. For character or speech requests follow [RECIPES.md](RECIPES.md). Use only authorized local inputs. An absent input is a dependency to report. Keep outputs private unless redistribution is verified.
 ## Working on realistic assets

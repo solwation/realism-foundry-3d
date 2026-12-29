@@ -1,5 +1,5 @@
 import { numerals, walnutFrame } from './clock-detail.js'
-import { Group, Mesh, Vector2, LatheGeometry, CylinderGeometry, TorusGeometry, BoxGeometry } from 'three'
+import { DoubleSide, Group, Mesh, Vector2, LatheGeometry, CylinderGeometry, TorusGeometry, BoxGeometry } from 'three'
 import { GLASS_SHAPES, glassProfile, rimOf } from './glass.ts'
 import { handAngles } from './dial.ts'
 import { material } from './materials.js'
@@ -78,4 +78,36 @@ export function glass({ shape = 'ipa', height, finish = 'glass', segments = 64 }
   root.name = shape
   part(root, 'Vessel', new LatheGeometry(points, range(segments, 12, 256)), material(finish))
   return { root }
+}
+
+// Lathed in metres, with each removable piece pivoting at its lower edge.
+function barware(name, finish, segments, ratio, pieces) {
+  if (!Number.isInteger(segments)) throw RangeError('Integer segments required')
+  const root=new Group()
+  root.name=name
+  const metal=material(finish)
+  metal.side=DoubleSide
+  for(const [label,y,profile] of pieces){
+    const points=profile.map(([x,h])=>new Vector2(x*ratio,h*ratio))
+    const mesh=part(root,label,new LatheGeometry(points,range(segments,12,256)),metal)
+    mesh.position.y=y*ratio
+  }
+  return {root}
+}
+
+export function jigger({height=.108, finish='steel', segments=64}={}){
+  const waist=.044, rim=.0205, base=.108
+  return barware('Double jigger',finish,segments,range(height,.06,.18)/base,[
+    ['Measure',0,[[.0172, .003], [.0186, 0], [.019, .002], [.0186, .01], [.008, waist - .004], [.0065, waist], [.0085, waist + .005],
+    [.0195, base - .014], [rim, base - .002], [rim, base], [rim - .0012, base], [.018, base - .016], [.0072, waist + .009], [0, waist + .007]]]
+  ])
+}
+
+export function shaker({height=.2165, finish='steel', segments=64}={}){
+  const tin=.128, radius=.043, lip=.184, neck=.0205, cap=.176
+  return barware('Cocktail shaker',finish,segments,range(height,.12,.36)/.2165,[
+    ['Tin',0,[[0, .001], [.0285, 0], [.03, .002], [.0365, .06], [radius, tin - .004], [radius + .0008, tin], [radius - .0016, tin - .001], [.034, .06], [.028, .006], [0, .005]]],
+    ['Shoulder',tin,[[radius - .003, -.012], [radius - .002, 0], [radius + .0018, .001], [radius + .0012, .006], [.036, .026], [.026, .04], [neck, lip - tin - .012], [neck, lip - tin], [neck - .0015, lip - tin], [neck - .002, lip - tin - .006], [0, lip - tin - .006]]],
+    ['Cap',cap,[[neck + .0022, 0], [neck + .0026, .002], [neck + .0012, .026], [.015, .036], [.006, .04], [0, .0405]]]
+  ])
 }

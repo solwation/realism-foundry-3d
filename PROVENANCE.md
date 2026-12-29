@@ -10,12 +10,15 @@ The original projects retain their own terms.
 | glass.ts | UntappdBolaget glass-profile.ts, 19dbed128. Local ID union and standalone profiles. |
 | finishes.ts | UntappdBolaget surfaces.ts, 62752cee7. Procedural grain, brushed metal and fabric only. |
 | human.ts | UntappdBolaget people-build.ts, c768d6011. Project-written math and file readers. No MakeHuman software, data or generated faces. |
+| Shaker and jigger | Project-authored turning profiles from UntappdBolaget mixing-tools.ts and bar-tools.ts at 6f04a3564. Excludes product labels, scene and character logic. |
 | voice.sh | New implementation of the project's documented offline speech processing recipe. No voices or binaries. |
 | Studio, registry, tools, 3D clock and examples | New Foundry work. GLBs generated from the recipes below. Studio image captured locally with procedural lighting. The Pages build serves selected Three.js modules with their MIT license (three-LICENSE.txt). |
 
 ```sh
 node tools/make.js clock clock.glb
-node tools/make.js clock walnut.glb '{"diameter":0.45,"rim":"walnut","ticks":12,"second":null}'
+node tools/make.js clock walnut.glb '{"diameter":0.45,"rim":"walnut","numbers":"roman","ticks":60,"second":37}'
+node tools/make.js shaker shaker.glb
+node tools/make.js jigger jigger.glb
 node tools/make.js glass goblet.glb '{"shape":"belgian"}'
 ```
 

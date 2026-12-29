@@ -90,3 +90,20 @@ test('dial choices, minute marks and grain are independent',()=>{
   }
   assert.throws(()=>clock({numbers:'unknown'}))
 })
+
+import { shaker, jigger } from '../src/objects.js'
+for(const [kind,factory,height,pieces] of [['shaker',shaker,.2165,3],['jigger',jigger,.108,1]]){
+  test(kind+' seats on its base and preserves all parts on export',async()=>{
+    const bytes=readFileSync(new URL('../examples/'+kind+'.glb',import.meta.url))
+    const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
+    for(const [object,h] of [[scene,height],[factory({height:height*.8}).root,height*.8]]){
+      const bounds=new Box3().setFromObject(object,true)
+      near(bounds.min.y,0)
+      near(bounds.max.y,h)
+      let count=0
+      object.traverse(m=>{if(m.isMesh)count++})
+      assert.equal(count,pieces)
+    }
+    assert.throws(()=>factory({height:-1}))
+  })
+}

@@ -24,6 +24,24 @@
         "second":{"integer":true,"min":0,"max":59,"nullable":true,"default":30}
       }
     },
+    "shaker": {
+      "origin":"centre of base, on Y=0",
+      "example":{"height":0.2165,"finish":"steel"},
+      "parameters":{
+        "height":{"min":0.12,"max":0.36,"default":0.2165},
+        "segments":{"integer":true,"min":12,"max":256,"default":64},
+        "finish":{"type":"finish","default":"steel"}
+      }
+    },
+    "jigger": {
+      "origin":"centre of base, on Y=0",
+      "example":{"height":0.108,"finish":"steel"},
+      "parameters":{
+        "height":{"min":0.06,"max":0.18,"default":0.108},
+        "segments":{"integer":true,"min":12,"max":256,"default":64},
+        "finish":{"type":"finish","default":"steel"}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0",
       "example":{"shape":"belgian","height":0.18},
@@ -38,7 +56,9 @@
   "saved":[
     {"name":"Brass clock","path":"examples/clock.glb","kind":"clock","options":{"diameter":0.32}},
     {"name":"Walnut clock","path":"examples/walnut.glb","kind":"clock","options":{"diameter":0.45,"rim":"walnut","numbers":"roman","ticks":60,"second":37}},
-    {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","options":{"shape":"belgian","height":0.153}}
+    {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","options":{"shape":"belgian","height":0.153}},
+    {"name":"Cocktail shaker","path":"examples/shaker.glb","kind":"shaker","options":{}},
+    {"name":"Double jigger","path":"examples/jigger.glb","kind":"jigger","options":{}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},
