@@ -9,7 +9,7 @@ const catalog = {
   glass: ['glass.ts'],
   materials: ['finishes.ts'],
   human: ['human.ts'],
-  objects: ['objects.js', 'materials.js', 'dial.ts', 'glass.ts', 'finishes.ts']
+  objects: ['objects.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'finishes.ts']
 }
 if (!host || !['check','update','verify'].includes(mode)) throw Error('sync.js verify HOST | check/update HOST vX.Y.Z [modules...]')
 const git = (...args) => execFileSync('git', args, {cwd: import.meta.dirname})
@@ -30,7 +30,8 @@ if (present(folder)) {
     if (!lstatSync(join(folder,name)).isFile()) throw Error('Unexpected non-file: ' + name)
   }
   old = JSON.parse(readFileSync(join(folder, lock)))
-  const expected = filesFor(old.modules)
+  // The lock describes the installed release. This tool's module lists may be newer.
+  const expected = Object.keys(old.files)
   if (JSON.stringify(readdirSync(folder).sort()) !== JSON.stringify([...expected,lock].sort())) throw Error('Unexpected or missing file')
   for (const name of expected) {
     if (hash(readFileSync(join(folder,name))) !== old.files[name]) throw Error('Local change in ' + name + '. Contribute it upstream before syncing.')
