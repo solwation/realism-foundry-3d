@@ -1,0 +1,79 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recipes:
+    name: Recipes, Three.js ${{ matrix.three }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version in peerDependencies, and the locked newest one.
+        three: ['0.170.0', locked]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
+      - if: matrix.three != 'locked'
+        run: npm install --no-save --ignore-scripts --no-audit --no-fund "three@$THREE"
+        env:
+          THREE: ${{ matrix.three }}
+      - run: npm test
+      - run: node --test ci/recipes.js
+  consumer:
+    name: Install in a consumer project
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
+      - run: node --test ci/consumer.js
+  browser:
+    name: Studio on desktop and phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
+      - run: npx --prefix ci playwright install --with-deps --only-shell chromium
+      - run: node ci/browser.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-screenshots
+          path: out/browser
+          retention-days: 14
+  docs:
+    name: Documentation links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 .orchestra/shared/scripts/check-links.py

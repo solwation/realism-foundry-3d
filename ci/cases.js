@@ -1,0 +1,30 @@
+// Every catalog recipe at its default, its example, each limit and each choice.
+// A new recipe in catalog.json is covered without editing this file.
+import catalog from '../catalog.json' with { type: 'json' }
+
+export { catalog }
+export const limitOf = (parameters, p) => p.maxRatioOfDiameter ? parameters.diameter.default * p.maxRatioOfDiameter : p.max
+export const choicesOf = p => p.type === 'finish' ? catalog.finishes : p.enum
+
+export function casesFor(kind) {
+  const { parameters, example } = catalog.recipes[kind]
+  const cases = [{ name: 'default', options: {} }, { name: 'example', options: example }]
+  for (const [key, p] of Object.entries(parameters)) {
+    const values = choicesOf(p) ?? [p.min, limitOf(parameters, p)]
+    for (const value of p.nullable ? [...values, null] : values) {
+      cases.push({ name: key + '=' + value, key, value, options: { [key]: value }, isDefault: value === p.default })
+    }
+  }
+  return cases
+}
+
+export function rejectedFor(kind) {
+  const { parameters } = catalog.recipes[kind]
+  const cases = [{ bogus: 1 }]
+  for (const [key, p] of Object.entries(parameters)) {
+    if (choicesOf(p)) cases.push({ [key]: 'no-such-choice' })
+    else cases.push({ [key]: p.min - Math.max(1e-6, Math.abs(p.min) * .01) }, { [key]: limitOf(parameters, p) * 1.01 + 1e-6 }, { [key]: 'wide' })
+    if (!p.nullable) cases.push({ [key]: null })
+  }
+  return cases
+}

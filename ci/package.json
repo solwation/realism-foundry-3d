@@ -1,0 +1,13 @@
+{
+  "name": "realism-foundry-3d-ci",
+  "private": true,
+  "description": "Tools for the continuous checks. Generating models does not need them.",
+  "type": "module",
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "esbuild": "0.28.2",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2"
+  }
+}

@@ -1,0 +1,116 @@
+// node --test ci/consumer.js
+// Installs each sync module from this commit into an empty project, the way a consumer does.
+import test, { after, before } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { build } from 'esbuild'
+import { catalog } from './cases.js'
+
+const root = join(import.meta.dirname, '..'), dir = mkdtempSync(join(tmpdir(), 'foundry-consumer-')), clone = join(dir, 'foundry')
+after(() => rmSync(dir, { recursive: true, force: true }))
+const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim()
+const run = (cwd, ...args) => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd, encoding: 'utf8' })
+  return { status, text: stdout + stderr }
+}
+const ok = result => { assert.equal(result.status, 0, result.text); return result.text }
+const next = 'v9999.0.0'
+let latest, modules
+
+const sync = (tool, mode, path, ...args) => run(clone, 'tools/' + tool, mode, path, ...args)
+const moduleNames = (tool, tag) => sync(tool, 'update', host('list-' + tool), tag).text.match(/Error: Choose modules: (.+)/)[1].split(', ')
+
+// Test the working tree, committed or not, under a release tag that exists only in this copy.
+before(() => {
+  git(dir, 'clone', '-q', root, clone)
+  const files = git(root, 'ls-files', '-co', '--exclude-standard').split('\n').filter(file => existsSync(join(root, file)))
+  for (const file of files) cpSync(join(root, file), join(clone, file))
+  git(clone, 'add', '-A')
+  git(clone, 'commit', '-q', '--allow-empty', '-m', 'candidate')
+  latest = git(clone, 'tag', '-l', 'v*', '--merged', 'HEAD', '--sort=-v:refname').split('\n')[0]
+  git(clone, 'tag', next)
+  modules = moduleNames('sync.js', next)
+})
+
+function host(name) {
+  const path = join(dir, name)
+  mkdirSync(join(path, 'src'), { recursive: true })
+  mkdirSync(join(path, 'node_modules/@types'), { recursive: true })
+  symlinkSync(join(root, 'node_modules/three'), join(path, 'node_modules/three'))
+  symlinkSync(join(import.meta.dirname, 'node_modules/@types/three'), join(path, 'node_modules/@types/three'))
+  writeFileSync(join(path, 'package.json'), '{"type":"module"}')
+  return path
+}
+const snapshot = path => join(path, 'src/realism-foundry-3d')
+const sources = path => readdirSync(snapshot(path)).filter(name => /\.[jt]s$/.test(name))
+
+// Import the files in Node, call each catalog factory they export, and bundle them for a browser.
+async function use(path) {
+  const files = sources(path)
+  assert.ok(files.length)
+  writeFileSync(join(path, 'src/app.js'), `
+    const kinds = ${JSON.stringify(Object.keys(catalog.recipes))}, made = []
+    for (const lib of [${files.map((_, i) => 'm' + i)}]) {
+      if (!Object.keys(lib).length) throw Error('Empty module')
+      for (const kind of kinds) if (typeof lib[kind] === 'function') {
+        let meshes = 0
+        lib[kind]().root.traverse(part => {
+          if (!part.isMesh) return
+          meshes++
+          const { position, normal } = part.geometry.attributes
+          if (!position.array.every(Number.isFinite)) throw Error(kind + ' ' + part.name + ' has non-finite vertices')
+          // The glTF exporter repairs normals, so look at them before export.
+          for (let i = 0; i < normal.count; i++) {
+            const length = Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))
+            if (!(Math.abs(length - 1) < .01)) throw Error(kind + ' ' + part.name + ' has a normal of length ' + length)
+          }
+        })
+        if (!meshes) throw Error(kind + ' is empty')
+        made.push(kind)
+      }
+    }
+    console.log(made.join(' '))
+  `.replace('\n', files.map((name, i) => `import * as m${i} from './realism-foundry-3d/${name}'\n`).join('')))
+  const made = ok(run(path, 'src/app.js')).trim()
+  await build({ absWorkingDir: path, entryPoints: ['src/app.js'], bundle: true, format: 'esm', platform: 'browser', outfile: 'bundle.mjs', logLevel: 'silent' })
+  assert.equal(ok(run(path, 'bundle.mjs')).trim(), made)
+  return made.split(' ').filter(Boolean)
+}
+function typecheck(path) {
+  const files = sources(path).filter(name => name.endsWith('.ts'))
+  if (!files.length) return
+  writeFileSync(join(path, 'tsconfig.json'), JSON.stringify({
+    compilerOptions: { strict: true, noEmit: true, skipLibCheck: true, target: 'esnext', module: 'esnext', moduleResolution: 'bundler', allowImportingTsExtensions: true, lib: ['esnext', 'dom'], types: [] },
+    files: files.map(name => 'src/realism-foundry-3d/' + name)
+  }))
+  ok(run(path, join(import.meta.dirname, 'node_modules/typescript/bin/tsc'), '-p', path))
+}
+
+test('each module installs, type-checks, runs in Node and bundles for a browser', async t => {
+  const made = new Set()
+  for (const name of modules) await t.test(name, async () => {
+    const path = host('module-' + name)
+    ok(sync('sync.js', 'update', path, next, name))
+    ok(sync('sync.js', 'verify', path))
+    typecheck(path)
+    for (const kind of await use(path)) made.add(kind)
+  })
+  assert.deepEqual(Object.keys(catalog.recipes).filter(kind => !made.has(kind)), [], 'recipes that no sync module delivers')
+})
+
+test('a consumer on the latest release can move to this commit', async () => {
+  assert.ok(latest, 'no release tag. Fetch the full history with tags.')
+  writeFileSync(join(clone, 'tools/sync-released.js'), git(clone, 'show', latest + ':tools/sync.js'))
+  const path = host('update'), installed = moduleNames('sync-released.js', latest)
+  ok(sync('sync-released.js', 'update', path, latest, ...installed))
+  ok(sync('sync.js', 'verify', path))
+  assert.equal(sync('sync.js', 'check', path, next).status, 3)
+  ok(sync('sync.js', 'update', path, next))
+  ok(sync('sync.js', 'verify', path))
+  assert.equal(JSON.parse(readFileSync(join(snapshot(path), 'foundry.lock.json'))).version, next)
+  typecheck(path)
+  await use(path)
+})

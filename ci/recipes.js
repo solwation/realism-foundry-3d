@@ -1,0 +1,84 @@
+// node --test ci/recipes.js
+import test, { after } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { availableParallelism, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { REVISION } from 'three'
+import project from '../package.json' with { type: 'json' }
+import { casesFor, catalog, rejectedFor } from './cases.js'
+import { inspect } from './glb.js'
+
+const root = join(import.meta.dirname, '..'), out = mkdtempSync(join(tmpdir(), 'foundry-recipes-'))
+after(() => rmSync(out, { recursive: true, force: true }))
+let serial = 0
+async function make(kind, options) {
+  const path = join(out, ++serial + '.glb')
+  try { await promisify(execFile)(process.execPath, ['tools/make.js', kind, path, JSON.stringify(options)], { cwd: root }) }
+  catch (error) { return { path, error: error.stderr || String(error) } }
+  return { path, bytes: readFileSync(path) }
+}
+async function each(items, work) {
+  const queue = [...items]
+  await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
+    while (queue.length) await work(queue.shift())
+  }))
+}
+const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-5, `${what}: ${a} instead of ${b}`)
+
+for (const kind of Object.keys(catalog.recipes)) {
+  test(kind + ' generates a sound file at every limit and choice', async () => {
+    const { origin } = catalog.recipes[kind], problems = []
+    const plain = await make(kind, {})
+    assert.ok(plain.bytes, plain.error)
+    await each(casesFor(kind), async ({ name, key, value, options, isDefault }) => {
+      const { bytes, error } = await make(kind, options)
+      if (!bytes) return problems.push(name + ': ' + error)
+      const { problems: found, bounds, size } = await inspect(bytes)
+      problems.push(...found.map(text => name + ': ' + text))
+      // The same recipe gives the same file. Any other value has to change it.
+      if (!key || isDefault) {
+        if (name !== 'example' && !bytes.equals(plain.bytes)) problems.push(name + ': output is not repeatable')
+      } else if (bytes.equals(plain.bytes)) problems.push(name + ': has no effect')
+      if (/Y=0/.test(origin) && Math.abs(bounds.min.y) > 1e-5) problems.push(name + ': base at ' + bounds.min.y)
+      for (const [param, axis] of [['height', 'y'], ['diameter', 'x']]) {
+        if (key === param && Math.abs(size[axis] - value) > 1e-5) problems.push(`${name}: measures ${size[axis]}`)
+      }
+    })
+    assert.deepEqual(problems, [])
+  })
+
+  test(kind + ' refuses invalid options and writes nothing', async () => {
+    const accepted = []
+    await each(rejectedFor(kind), async options => {
+      const { path, bytes } = await make(kind, options)
+      if (bytes || existsSync(path)) accepted.push(options)
+    })
+    assert.deepEqual(accepted, [])
+  })
+}
+
+// Three.js itself shapes some parts, so saved files belong to the locked version.
+const skip = REVISION !== project.devDependencies.three.split('.')[1] && 'made with the locked Three.js'
+for (const { name, path, kind, options } of catalog.saved) {
+  test('saved model is current: ' + name, { skip }, async () => {
+    const [saved, fresh] = await Promise.all([readFileSync(join(root, path)), (await make(kind, options)).bytes].map(inspect))
+    assert.deepEqual(saved.problems, [])
+    assert.deepEqual(saved.meshes.map(m => m.name), fresh.meshes.map(m => m.name))
+    for (const [i, mesh] of saved.meshes.entries()) {
+      const next = fresh.meshes[i]
+      assert.deepEqual(Object.keys(mesh.geometry.attributes), Object.keys(next.geometry.attributes), mesh.name)
+      for (const [key, { array }] of Object.entries(mesh.geometry.attributes)) {
+        const other = next.geometry.attributes[key].array
+        assert.equal(array.length, other.length, mesh.name + ' ' + key)
+        for (let k = 0; k < array.length; k++) if (Math.abs(array[k] - other[k]) > 1e-5) assert.fail(`${mesh.name} ${key} differs. Regenerate ${path}.`)
+      }
+      mesh.matrixWorld.elements.forEach((n, k) => close(n, next.matrixWorld.elements[k], mesh.name + ' placement'))
+      assert.equal(mesh.material.name, next.material.name)
+      assert.equal(mesh.material.color.getHex(), next.material.color.getHex())
+      for (const key of ['roughness', 'metalness']) close(mesh.material[key], next.material[key], mesh.name + ' ' + key)
+    }
+  })
+}

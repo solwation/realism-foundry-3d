@@ -48,10 +48,13 @@ function mount(object,reset=true){
   }
   root=object
   scene.add(root)
-  scene.background=kind==='glass'?new T.Color(0x364b51):null
-  $('stage').style.color=kind==='glass'?'white':''
+  // Transmission needs something behind the model to refract.
+  let clear=false
+  root.traverse(m=>{if(m.material?.transmission)clear=true})
+  scene.background=clear?new T.Color(0x364b51):null
+  $('stage').style.color=clear?'white':''
   $('reset').style.color='#232822'
-  $('source').style.color=kind==='glass'?'#ffd4ad':''
+  $('source').style.color=clear?'#ffd4ad':''
   if(reset)frame();else draw()
 }
 function describe(){

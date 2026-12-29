@@ -86,7 +86,8 @@ function barware(name, finish, segments, ratio, pieces) {
   const root=new Group()
   root.name=name
   const metal=material(finish)
-  metal.side=DoubleSide
+  // glTF volumes must stay single-sided. Opaque shells show their inside.
+  if(!metal.transmission)metal.side=DoubleSide
   for(const [label,y,profile] of pieces){
     const points=profile.map(([x,h])=>new Vector2(x*ratio,h*ratio))
     const mesh=part(root,label,new LatheGeometry(points,range(segments,12,256)),metal)

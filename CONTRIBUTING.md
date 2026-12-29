@@ -14,5 +14,33 @@
 4. Add an offline test, a recipe and a provenance row. Run npm test and reload
    exported files. Submit the small change here before updating consuming apps.
    Include only work you are authorized to distribute under MIT.
-5. Maintainers release a versioned tag and explain visual changes and migration.
+5. Maintainers set the version in package.json and start the
+   [release workflow](.github/workflows/release.yml), which publishes only if
+   every check passes on that commit. Explain visual changes and migration in
+   the notes. Do not create release tags by hand.
    Every consumer can then [update the same source](UPSTREAM.md).
+
+## Automatic checks
+
+GitHub runs [the checks](.github/workflows/checks.yml) on every pull request,
+before the studio is published and before a release. They read catalog.json, so
+a new recipe is covered as soon as it is listed there.
+
+| Check | What it proves |
+| --- | --- |
+| [ci/recipes.js](ci/recipes.js) | Each recipe is generated at every limit, choice and finish with the oldest and newest supported Three.js. The files reload, pass the Khronos glTF validator, sit on their base, have the requested size and react to each option. Invalid options write nothing. Saved models equal a fresh build. |
+| [ci/consumer.js](ci/consumer.js) | Each sync module installs in an empty project, type-checks, runs in Node and bundles for a browser. A project on the latest release can update. |
+| [ci/browser.js](ci/browser.js) | Every saved model, control and export works in the built studio on desktop and phone, without console errors and with something to see. |
+
+Run them locally after `npm ci`. The tools have their own folder, so generating
+models does not need them.
+
+```sh
+npm ci --prefix ci --ignore-scripts
+npx --prefix ci playwright install --only-shell chromium
+npm test && node --test ci/recipes.js ci/consumer.js && node ci/browser.js
+```
+
+If a recipe changes on purpose, regenerate its saved model with the options from
+catalog.json. The checks do not judge realism. Look at the screenshots, which
+each run keeps for 14 days.
