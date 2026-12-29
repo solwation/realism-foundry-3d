@@ -24,13 +24,15 @@
 
 GitHub runs [the checks](.github/workflows/checks.yml) on every pull request,
 before the studio is published and before a release. They read catalog.json, so
-a new recipe is covered as soon as it is listed there.
+a new recipe is covered as soon as it is listed there. A new shader module needs
+its own case in ci/shaders.js.
 
 | Check | What it proves |
 | --- | --- |
 | [ci/recipes.js](ci/recipes.js) | Each recipe is generated at every limit, choice and finish with the oldest and newest supported Three.js. The files reload, pass the Khronos glTF validator, sit on their base, have the requested size and react to each option. Invalid options write nothing. Saved models equal a fresh build. |
 | [ci/consumer.js](ci/consumer.js) | Each sync module installs in an empty project, type-checks, runs in Node and bundles for a browser. A project on the latest release can update. |
-| [ci/browser.js](ci/browser.js) | Every saved model, control and export works in the built studio on desktop and phone, without console errors and with something to see. |
+| [ci/browser.js](ci/browser.js) | Every saved model, control and export works in the built studio on desktop and phone, without console errors and with something to see. Pass `desktop` or `phone` to run one of them. |
+| [ci/shaders.js](ci/shaders.js) | A module that has the same math on the CPU and in a shader gives the same result in both. Merged parts equal separate ones, unmarked materials stay as they were and an existing shader hook still runs. |
 
 Run them locally after `npm ci`. The tools have their own folder, so generating
 models does not need them.
@@ -38,7 +40,7 @@ models does not need them.
 ```sh
 npm ci --prefix ci --ignore-scripts
 npx --prefix ci playwright install --only-shell chromium
-npm test && node --test ci/recipes.js ci/consumer.js && node ci/browser.js
+npm test && node --test ci/recipes.js ci/consumer.js && node ci/browser.js && node ci/shaders.js
 ```
 
 If a recipe changes on purpose, regenerate its saved model with the options from

@@ -48,9 +48,13 @@ jobs:
       - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
       - run: node --test ci/consumer.js
   browser:
-    name: Studio on desktop and phone
+    name: Studio on ${{ matrix.view }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        view: [desktop, phone]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,13 +65,30 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
       - run: npx --prefix ci playwright install --with-deps --only-shell chromium
-      - run: node ci/browser.js
+      - run: node ci/browser.js "$VIEW"
+        env:
+          VIEW: ${{ matrix.view }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: studio-screenshots
+          name: studio-screenshots-${{ matrix.view }}
           path: out/browser
           retention-days: 14
+  shaders:
+    name: Shaders match the CPU
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
+      - run: npx --prefix ci playwright install --with-deps --only-shell chromium
+      - run: node ci/shaders.js
   docs:
     name: Documentation links
     runs-on: ubuntu-latest

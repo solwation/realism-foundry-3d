@@ -43,7 +43,7 @@ const attach = (geometry, place, board) => geometry
   .setAttribute('timberBoard', new Float32BufferAttribute(board, 4))
 
 // The pattern exists twice, for the CPU and for the shader. Keep both in step:
-// test/timber.test.js pins the CPU values and the browser check compares them.
+// ci/shaders.js renders both and fails when colour, roughness or relief differ.
 const mix = (a, b, t) => a + (b - a) * t
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n))
 const smooth = (a, b, n) => { const t = clamp((n - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }

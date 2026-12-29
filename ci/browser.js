@@ -1,32 +1,29 @@
-// node ci/browser.js [screenshot folder]
+// node ci/browser.js [desktop|phone|both] [screenshot folder]
 // Opens the built studio, tries every saved model, control and export, and looks at the pixels.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { chromium } from 'playwright'
 import { catalog } from './cases.js'
 import { inspect } from './glb.js'
+import { listen, preview, root } from './preview.js'
 
-const shots = process.argv[2] ?? 'out/browser'
+const [wanted = 'both', shots = 'out/browser'] = process.argv.slice(2)
 const views = {
   desktop: { viewport: { width: 1280, height: 800 } },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
 }
-const root = join(import.meta.dirname, '..'), folder = join(root, shots)
+const names = wanted === 'both' ? Object.keys(views) : [wanted]
+if (!names.every(name => Object.hasOwn(views, name))) throw Error('Choose desktop, phone or both')
+const folder = join(root, shots)
 mkdirSync(folder, { recursive: true })
-const port = process.env.PORT ?? '4197'
-const server = spawn(process.execPath, ['tools/preview.js'], { cwd: root, env: { ...process.env, PORT: port }, stdio: ['ignore', 'pipe', 'inherit'] })
 
-async function check(browser, view, options) {
-  const page = await (await browser.newContext({ ...options, acceptDownloads: true })).newPage()
+async function check(browser, base, view) {
+  const page = await (await browser.newContext({ ...views[view], acceptDownloads: true })).newPage()
   page.setDefaultTimeout(30000)
   const problems = []
   let step = 'start'
   const note = text => problems.push(step + ': ' + text)
-  page.on('pageerror', error => note(String(error)))
-  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning' && !/GPU stall|GL Driver Message/.test(m.text())) note(m.text()) })
-  page.on('response', r => { if (r.status() >= 400) note(r.status() + ' ' + r.url()) })
+  listen(page, note)
 
   // The canvas has no fixed background, so a visible model shows as opaque, varied pixels.
   const look = () => page.evaluate(() => {
@@ -55,7 +52,6 @@ async function check(browser, view, options) {
     return result
   }
   const shoot = name => page.screenshot({ path: join(folder, view + '-' + name + '.png') })
-  const base = 'http://127.0.0.1:' + port
 
   step = 'library'
   await page.goto(base)
@@ -117,18 +113,4 @@ async function check(browser, view, options) {
   console.log(view, 'studio passed:', catalog.saved.length, 'saved models and', offered.length, 'recipes')
 }
 
-let browser
-try {
-  await new Promise((resolve, reject) => {
-    server.stdout.once('data', resolve)
-    server.once('exit', code => reject(Error('Preview stopped with ' + code)))
-  })
-  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
-  const results = await Promise.allSettled(Object.entries(views).map(([view, options]) => check(browser, view, options)))
-  const failed = results.filter(r => r.status === 'rejected')
-  for (const { reason } of failed) console.error(reason)
-  process.exitCode = failed.length ? 1 : 0
-} finally {
-  await browser?.close()
-  server.kill()
-}
+await preview(names, check)
