@@ -74,13 +74,30 @@ function fields(){
   const defs=catalog.recipes[kind].parameters
   for(const [key,p] of Object.entries(defs)){
     const value=params[key]===undefined?p.default:params[key]
+    if(key==='second'){
+      const toggle=document.createElement('label')
+      toggle.textContent='Second hand'
+      const check=document.createElement('input')
+      check.type='checkbox'
+      check.id='second-hand'
+      check.checked=value!==null
+      check.onchange=()=>{
+        params.second=check.checked?p.default:null
+        fields()
+        generate(false)
+        $('second-hand').focus()
+      }
+      toggle.append(check)
+      container.append(toggle)
+      if(!check.checked)continue
+    }
     const choices=p.type==='finish'?catalog.finishes:p.enum
     const label=document.createElement('label')
-    label.textContent=key.charAt(0).toUpperCase()+key.slice(1)
+    label.textContent=key==='ticks'?'Minute marks':key.charAt(0).toUpperCase()+key.slice(1)
     const input=document.createElement(choices?'select':'input')
     input.id='option-'+key
     if(choices){
-      for(const choice of choices)input.add(new Option(String(choice),choice))
+      for(const choice of choices)input.add(new Option(key==='ticks'?(choice===60?'On':'Off'):String(choice),choice))
       input.value=value
       label.append(input)
       container.append(label)
@@ -91,7 +108,7 @@ function fields(){
     }else{
       const k=p.integer?1:1000
       input.type='range'
-      input.min=p.nullable?-1:p.min*k
+      input.min=p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
       input.value=value===null?-1:value*k
       const output=document.createElement('output')

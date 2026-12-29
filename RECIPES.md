@@ -78,3 +78,13 @@ echo 'Good morning' | bash tools/voice.sh /path/to/authorized.onnx line-two.mp3
 Check the rights to each voice, dataset and output before sharing. The
 [license](LICENSE) covers this project's own contributions. See
 [provenance](PROVENANCE.md) and [instructions for coding assistants](AGENTS.md).
+
+### Clock faces
+
+Set `numbers` to `arabic`, `roman` or `none`. Use `ticks: 60` for the
+minute track or `ticks: 12` to show only the selected hour style. With
+no numerals the hour marks remain. Set `second` to 0–59 or null to remove
+the hand. The hands are separate meshes. Call `setTime(h,m,s)` from your
+own time source to animate them. A GLB captures the chosen time.
+The walnut frame uses continuous vertex colours for grain. Keep COLOR_0
+when optimizing for a target engine.

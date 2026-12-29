@@ -17,6 +17,7 @@
         "face":{"type":"finish","default":"porcelain"},
         "hands":{"type":"finish","default":"ink"},
         "accent":{"type":"finish","default":"enamel"},
+        "numbers":{"enum":["arabic","roman","none"],"default":"arabic"},
         "ticks":{"enum":[12,60],"default":60},
         "hour":{"integer":true,"min":0,"max":23,"default":10},
         "minute":{"integer":true,"min":0,"max":59,"default":10},
@@ -36,7 +37,7 @@
   },
   "saved":[
     {"name":"Brass clock","path":"examples/clock.glb","kind":"clock","options":{"diameter":0.32}},
-    {"name":"Walnut clock","path":"examples/walnut.glb","kind":"clock","options":{"diameter":0.45,"rim":"walnut","ticks":12,"second":null}},
+    {"name":"Walnut clock","path":"examples/walnut.glb","kind":"clock","options":{"diameter":0.45,"rim":"walnut","numbers":"roman","ticks":60,"second":37}},
     {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","options":{"shape":"belgian","height":0.153}}
   ],
   "localOnly": {

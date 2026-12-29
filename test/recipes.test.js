@@ -74,3 +74,19 @@ test('agent catalog matches the live generators and rejects invalid instructions
   const [, ,kind,,opts]=JSON.parse(line.split('`')[1])
   validate(catalog,kind,JSON.parse(opts))
 })
+
+test('dial choices, minute marks and grain are independent',()=>{
+  const {root}=clock({rim:'walnut',numbers:'roman',ticks:12})
+  assert.ok(root.getObjectByName('Numerals'))
+  assert.ok(root.getObjectByName('Second'))
+  assert.ok(!root.getObjectByName('Index-0'))
+  const colors=root.getObjectByName('Walnut frame').geometry.attributes.color
+  assert.ok(new Set(colors.array).size>500)
+  for(const [ticks,count] of [[12,12],[60,60]]){
+    const plain=clock({numbers:'none',ticks,second:null}).root
+    assert.equal(plain.children.filter(x=>x.name.startsWith('Index-')).length,count)
+    assert.ok(!plain.getObjectByName('Numerals'))
+    assert.ok(!plain.getObjectByName('Second'))
+  }
+  assert.throws(()=>clock({numbers:'unknown'}))
+})
