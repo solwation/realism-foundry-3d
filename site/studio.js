@@ -156,14 +156,16 @@ async function start(){
   resize()
   const loader=new GLTFLoader()
   const saved=await Promise.all(catalog.saved.map(entry=>loader.loadAsync(entry.path)))
+  let selected=0
+  let draft={kind:'clock',options:{diameter:.32}}
   for(const [i,entry] of catalog.saved.entries()){
     const choose=()=>{
+      selected=i
       kind=entry.kind;params={...entry.options};active=entry
       // Parse from the saved model, keeping the pristine template for future visits.
       const copy=saved[i].scene.clone()
       copy.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=m.material.clone()}})
       mount(copy)
-      fields()
       describe()
     }
     choose()
@@ -178,7 +180,31 @@ async function start(){
     button.append(img,entry.name);button.onclick=choose
     $('saved').append(button)
   }
-  $('saved').firstChild.click()
+  function navigate(){
+    const tools=location.hash==='#tools'
+    if(!active)draft={kind,options:{...params}}
+    $('collection').hidden=tools
+    $('generator').hidden=!tools
+    for(const a of document.querySelectorAll('.sections a')){
+      if(a.hash===(tools?'#tools':'#library'))a.setAttribute('aria-current','page')
+      else a.removeAttribute('aria-current')
+    }
+    if(tools){
+      kind=draft.kind
+      params={...draft.options}
+      fields()
+      generate()
+    }else $('saved').children[selected].click()
+    window.scrollTo(0,0)
+  }
+  $('customize').onclick=()=>{
+    draft={kind,options:{...params}}
+    location.hash='tools'
+  }
+  $('customize').disabled=false
+  window.addEventListener('hashchange',navigate)
+  selected=0
+  navigate()
   $('download').disabled=false
   status.textContent='Drag to orbit · Scroll or pinch to zoom'
   new ResizeObserver(resize).observe(canvas)

@@ -1,16 +1,16 @@
 # Realism Foundry 3D
 
-**[Open the 3D studio](https://solwation.github.io/realism-foundry-3d/)** · [Agent instructions](AGENTS.md) · [Machine-readable catalog](catalog.json) · [Latest release](https://github.com/solwation/realism-foundry-3d/releases/latest)
+**[Model library](https://solwation.github.io/realism-foundry-3d/#library)** · **[Tools](https://solwation.github.io/realism-foundry-3d/#tools)** · [Agent instructions](AGENTS.md) · [Machine-readable catalog](catalog.json) · [Latest release](https://github.com/solwation/realism-foundry-3d/releases/latest)
 
 I started this library for my own worlds and for anyone who wants to build
 a believable place. When someone improves the rim of a glass or the way
 brass reflects light, every project using that recipe should benefit.
 
-In the studio, turn a saved model around, change its dimensions and materials,
-then download the result as GLB. Copy its JSON recipe to give the same task to
+In the library, rotate, inspect and download saved models. Open Tools to create
+a new object or customize a copy and export it as GLB. Copy its JSON recipe to give the same task to
 an AI assistant. The studio runs in your browser.
 
-[![Interactive clock designer with saved 3D models](examples/studio.png)](https://solwation.github.io/realism-foundry-3d/)
+[![Interactive library of saved 3D models](examples/studio.png)](https://solwation.github.io/realism-foundry-3d/)
 
 ## Build with an agent
 
