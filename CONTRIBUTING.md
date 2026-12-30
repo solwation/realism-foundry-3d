@@ -33,6 +33,12 @@
 
 ## Automatic checks
 
+On main, a new push cancels earlier checks and tests the combined changes.
+Frequent pushes can delay publication until one run has time to finish.
+After all checks pass, [the delivery workflow](.github/workflows/deliver.yml)
+checks that the tested commit still heads main. Once publication starts,
+the release and Pages deployment finish together while newer checks can run.
+
 GitHub runs [the checks](.github/workflows/checks.yml) on every pull request,
 before the studio and a release are published. They read catalog.json, so
 a new recipe is covered as soon as it is listed there. A new shader module needs

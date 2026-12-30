@@ -7,56 +7,24 @@ permissions:
   contents: read
   pages: write
   id-token: write
-concurrency:
-  group: pages
-  # Let a release finish. GitHub keeps only the newest push waiting, and its run releases them all.
-  cancel-in-progress: false
 jobs:
   checks:
+    # Each main push includes the previous changes. Manual reruns must
+    # never displace checks for a newer push.
+    concurrency:
+      group: studio-checks-${{ github.event_name == 'push' && github.run_attempt == 1 && github.ref || github.run_id }}
+      cancel-in-progress: true
     permissions:
       contents: read
     uses: ./.github/workflows/checks.yml
-  release:
-    # Every green push to main that changes what a project installs is a release. See ci/release.js.
+  deliver:
     needs: checks
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: |
-          set -eu
-          VERSION=$(node ci/release.js notes.md models.json)
-          [ -n "$VERSION" ] || { echo "Nothing new for a project"; exit 0; }
-          gh release create "v$VERSION" models.json examples/*.glb --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
-        env:
-          GH_TOKEN: ${{ github.token }}
-  publish:
-    needs: checks
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run build
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deliver.yml

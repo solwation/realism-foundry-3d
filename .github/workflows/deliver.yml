@@ -1,0 +1,73 @@
+name: Publish a tested revision
+on:
+  workflow_call:
+jobs:
+  current:
+    # The branch may have advanced while this run waited to publish.
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.head.outputs.ready }}
+    steps:
+      - id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$GITHUB_SHA" = "$latest" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping $GITHUB_SHA because main is now at $latest"
+          fi
+  release:
+    # Every green push to main that changes what a project installs is a release. See ci/release.js.
+    needs: current
+    if: needs.current.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          set -eu
+          VERSION=$(node ci/release.js notes.md models.json)
+          [ -n "$VERSION" ] || { echo "Nothing new for a project"; exit 0; }
+          gh release create "v$VERSION" models.json examples/*.glb --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+  publish:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    needs: current
+    if: needs.current.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
