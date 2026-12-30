@@ -289,6 +289,61 @@ Turn a parent about Y to choose the side. Select the `spoon` module.
 | Espresso | 0.095 | 0.038 | 0.0164 | -0.001 | -0.099 |
 | Large latte | 0.125 | 0.0595 | 0.021 | -0.0125 | -0.053 |
 
+### Tap tower
+
+Select the `taps` module for one counter-mounted tower. The dimensions come from
+the bar model at its own scale. The 214 mm spacing, walnut grips, polished
+faucets, ribbed tray and twin glass rinsers stay the same as the column grows.
+Use an environment light for the brass and the glazed pulls. The model is
+intended for views across a counter (about 1–2 m) and close views around 0.45 m.
+
+```sh
+npm run make -- taps tower.glb
+npm run make -- taps small.glb '{"count":2,"height":0.5,"finish":"steel","lever":"round","glaze":"green","detail":"low"}'
+```
+
+| Option | Default | Choices |
+| --- | --- | --- |
+| count | 3 | 1–6 taps |
+| height | 0.467 m | 0.45–0.65 m to the top of the highest pull at rest |
+| finish | brass | brass, steel |
+| lever | mixed | mixed (tall in the middle), round, tall |
+| glaze | ivory | ivory, green, wine, blue |
+| tags | mixed | mixed, none, card, star, clock, barrel, glass |
+| detail | high | high, low for phones |
+
+The centre of the column foot sits at the origin, Y up. Guests look from +Z.
+The default [tower](examples/taps.glb) measures 0.704 × 0.467 × 0.249 m.
+Facing the signs, read taps left to right. The factory returns `points` in
+that order and the GLB stores them on the `Taps` node in `userData.points`.
+Each entry gives three [x, y, z] positions in tower metres. The pivot stays
+fixed while the lever turns around X. The knob is the hand position at rest.
+The spout is the centre of the open lip on the server's side. On the middle
+tap these are [0, 0.247, 0], [0, 0.43, 0] and [0, 0.184, −0.091].
+
+```js
+import { taps } from './src/realism-foundry-3d/taps.js'
+
+const { root, points, levers } = taps({ count: 2 }, {
+  plate: '7 8',
+  labels: ['7', '8'],
+  hangers: [[{ shape: 'card', face: 'A' }, { shape: 'star', face: '7' }], []]
+})
+levers[0].rotation.x = -.3
+const hanger = root.getObjectByName('Hanger-1-2')
+```
+
+The optional second argument is for the application. Use short text or a
+Three.js texture for the curved `Plate`, each oval `Label-1` and each hanging
+`Tag-1-1`. The built-in lettering uses capitals A–Z, ÅÄÖ, digits, spaces,
+period, slash, plus and minus. For other lettering supply an sRGB texture
+with `flipY = false` and its top at v=0. Allow 320 × 128 for the plate, a
+square cropped to an oval for a label and a square clipped to the casting
+for a tag. Use up to four tags on each `Lever-1`, with cards first and up
+to two castings last. Each `Hanger-1-1` turns at the loop and carries its
+chain and tag. An empty array on a lever leaves it bare. The host chooses
+the signs and handles movement, pouring and the rights to any supplied art.
+
 ### Espresso machine, grinder and milk jug
 
 A low machine with one or two groups, steam wands, a drip tray, a pressure gauge, a

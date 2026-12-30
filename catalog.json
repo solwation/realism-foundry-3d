@@ -95,6 +95,19 @@
         "segments":{"integer":true,"min":16,"max":128,"default":48}
       }
     },
+    "taps": {
+      "origin":"centre of column foot on Y=0, guest toward +Z, spouts toward -Z",
+      "example":{"count":2,"height":0.5,"finish":"steel","lever":"round","glaze":"green","detail":"low"},
+      "parameters":{
+        "count":{"integer":true,"min":1,"max":6,"default":3},
+        "height":{"min":0.45,"max":0.65,"default":0.467},
+        "finish":{"enum":["brass","steel"],"default":"brass"},
+        "lever":{"enum":["mixed","round","tall"],"default":"mixed"},
+        "glaze":{"enum":["ivory","green","wine","blue"],"default":"ivory"},
+        "tags":{"enum":["mixed","none","card","star","clock","barrel","glass"],"default":"mixed"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "espresso": {
       "origin":"centre of base, on Y=0, the barista toward +Z",
       "example":{"width":0.32,"groups":1,"style":"plain","panel":"creamware"},
@@ -202,6 +215,7 @@
     {"name":"Cappuccino cup","path":"examples/cappuccino.glb","kind":"mug","options":{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}},
     {"name":"Cappuccino saucer","path":"examples/saucer.glb","kind":"saucer","options":{"well":0.027}},
     {"name":"Teaspoon","path":"examples/spoon.glb","kind":"spoon","options":{}},
+    {"name":"Tap tower","path":"examples/taps.glb","kind":"taps","options":{}},
     {"name":"Espresso machine","path":"examples/espresso.glb","kind":"espresso","options":{}},
     {"name":"Coffee grinder","path":"examples/grinder.glb","kind":"grinder","options":{}},
     {"name":"Milk jug","path":"examples/jug.glb","kind":"jug","options":{}}

@@ -6,6 +6,7 @@ import { clock, glass, shaker, jigger } from './src/objects.js'
 import { GLASS_SHAPES, rimOf } from './src/glass.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
+import { taps } from './src/taps.js'
 import { espresso, grinder, jug } from './src/espresso.js'
 import { spoon } from './src/spoon.js'
 import { board } from './src/timber.js'
@@ -15,7 +16,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,mug,saucer,espresso,grinder,jug,spoon}
+const factories={clock,board,glass,human,shaker,jigger,mug,saucer,taps,espresso,grinder,jug,spoon}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -61,7 +62,8 @@ function resize(){
 function mount(object,reset=true){
   if(root){
     scene.remove(root)
-    root.traverse(m=>{m.geometry?.dispose();if(m.name==='Skin')m.material.map?.dispose();m.material?.dispose()})
+    const tower=root.getObjectByName('Taps')
+    root.traverse(m=>{m.geometry?.dispose();if(m.name==='Skin'||tower)m.material?.map?.dispose();m.material?.dispose()})
   }
   root=object
   scene.add(root)
@@ -190,7 +192,7 @@ function fields(){
         show()
         generate(false)
       }
-      if(!p.integer)input.onchange=frame
+      if(!p.integer || key==='count')input.onchange=frame
     }
   }
   enable()

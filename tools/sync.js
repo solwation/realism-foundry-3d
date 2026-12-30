@@ -12,6 +12,7 @@ const catalog = {
   mug: ['mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   saucer: ['saucer.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   spoon: ['spoon.js', 'handle.ts', 'materials.js', 'finishes.ts'],
+  taps: ['taps.js', 'tap-signs.js', 'materials.js', 'finishes.ts'],
   espresso: ['espresso.js', 'materials.js', 'finishes.ts'],
   timber: ['timber.js'],
   people: ['people.js', 'skeleton.js', 'hair.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'foot-contact.js'],

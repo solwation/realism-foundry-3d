@@ -1,0 +1,186 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { material } from './materials.js'
+import { sign, hangTags } from './tap-signs.js'
+
+const PITCH = .214, PIVOT = .247, KNOB = .43
+const SPOUT_TIP = { y: .184, z: -.091 }, SPOUT_LENGTH = .068
+const turned = (profile, sides) => new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), sides)
+
+function add(parent, name, geometry, finish) {
+  const mesh = new THREE.Mesh(geometry, finish)
+  mesh.name = name
+  parent.add(mesh)
+  return mesh
+}
+
+// The bar's crossbar, extended equally at either end for each additional tap.
+function crossbar(sides, count) {
+  const extra = (count - 3) * PITCH / 2
+  return turned([
+    [0, -.352], [.025, -.346], [.03, -.33], [.044, -.326], [.044, -.316],
+    [.039, -.312], [.039, .312], [.044, .316], [.044, .326], [.03, .33],
+    [.025, .346], [0, .352],
+  ].map(([r, x]) => [r, x + Math.sign(x) * extra]), sides).rotateZ(Math.PI / 2).translate(0, .242, 0)
+}
+
+// Back through the crossbar to the server. Give the open tip a lip and an inner wall.
+function tapOutlet(sides) {
+  return [
+    turned([[.02, .03], [.02, .046], [.012, .052], [.012, .074], [.009, .08], [0, .08]], sides).rotateX(-Math.PI / 2).translate(0, PIVOT, 0),
+    turned([
+      [0, .042], [.007, .04], [.007, .002], [.008, 0], [.01, 0], [.011, .006],
+      [.011, .046], [.018, .062], [.018, .069], [.015, .072], [.016, .076], [.016, .13], [.014, .145], [.009, .154], [0, .158],
+    ], sides).scale(1, SPOUT_LENGTH / .132, 1).rotateX(.28).translate(0, SPOUT_TIP.y, SPOUT_TIP.z),
+  ]
+}
+
+// Ribbed steel tray from the bar, with a star rinser either side of the foot.
+const RINSER = { x: .142, z: -.068, top: .021 }
+const DRIP_TRAY = { back: -.085, front: .135, foot: .109, bars: .0255, rim: .046 }
+function trayPlate(half, steps) {
+  const { back, front, rim } = DRIP_TRAY, corner = .012, plate = new THREE.Shape()
+  // Where the bulge round a rinser leaves the straight edge.
+  const out = Math.sqrt(rim ** 2 - (RINSER.z - back) ** 2), open = Math.asin((RINSER.z - back) / rim)
+  plate.moveTo(-half + corner, -front).lineTo(half - corner, -front).quadraticCurveTo(half, -front, half, -front + corner)
+    .lineTo(half, -back - corner).quadraticCurveTo(half, -back, half - corner, -back)
+  for (const side of [1, -1]) {
+    plate.lineTo(side * RINSER.x + out, -back)
+    plate.absarc(side * RINSER.x, -RINSER.z, rim, open, Math.PI - open, false)
+  }
+  plate.lineTo(-half + corner, -back).quadraticCurveTo(-half, -back, -half, -back - corner)
+    .lineTo(-half, -front + corner).quadraticCurveTo(-half, -front, -half + corner, -front)
+  // The foot reaches beyond the back edge. Run the plate under it to avoid a cutout crossing that edge.
+  return new THREE.ExtrudeGeometry(plate, { depth: .008, bevelEnabled: false, curveSegments: steps })
+    .rotateX(-Math.PI / 2)
+}
+
+/** The grate's bar at `x`: from where to where (z) it runs, round the foot and the rinsers. */
+function grateBars(x) {
+  const { back, front, foot, rim } = DRIP_TRAY, edge = .007
+  const gaps = [{ x: 0, z: 0, r: foot + .005 }, ...[-1, 1].map(side => ({ x: side * RINSER.x, z: RINSER.z, r: rim + .003 }))]
+    .filter(round => Math.abs(x - round.x) < round.r)
+    .map(round => { const h = Math.sqrt(round.r ** 2 - (x - round.x) ** 2); return [round.z - h, round.z + h] }).sort((a, b) => a[0] - b[0])
+  const bars = []
+  let from = back + edge
+  for (const [a, b] of gaps) {
+    if (a - from > .012) bars.push([from, a])
+    from = Math.max(from, b)
+  }
+  if (front - edge - from > .012) bars.push([from, front - edge])
+  return bars
+}
+
+function tray(count, sides) {
+  const half = .28 + Math.max(0, count - 3) * PITCH / 2
+  const parts = []
+  function steel(g, tint) {
+    if (g.index) g = g.toNonIndexed()
+    const c = new THREE.Color(tint), rgb = new Float32Array(g.attributes.position.count * 3)
+    for (let i = 0; i < rgb.length; i += 3) c.toArray(rgb, i)
+    parts.push(g.setAttribute('color', new THREE.BufferAttribute(rgb, 3)))
+  }
+  steel(trayPlate(half, sides / 4), 0xb8b8b8)
+  const bars = Math.floor((half - .012) / DRIP_TRAY.bars)
+  for (let i = -bars; i <= bars; i++) {
+    const x = i * DRIP_TRAY.bars
+    for (const [from, to] of grateBars(x)) {
+      steel(new THREE.BoxGeometry(.004, .004, to - from).translate(x, .01, (from + to) / 2), 0x8e8e8e)
+    }
+  }
+  for (const x of [-RINSER.x, RINSER.x]) {
+    steel(turned([[DRIP_TRAY.rim, .008], [.0455, .0125], [.043, .0125], [.0415, .01], [.012, .0165],
+      [.007, .018], [.006, .025], [0, .028]], sides).translate(x, 0, RINSER.z), 0xc4c4c8)
+    for (let k = 0; k < 3; k++) steel(new THREE.BoxGeometry(.078, .004, .005)
+      .rotateY(k * Math.PI / 3).translate(x, RINSER.top - .002, RINSER.z), 0x9a9a9e)
+  }
+  return mergeGeometries(parts)
+}
+
+function leverParts(tall, sides) {
+  const waist = tall ? .0255 : .0305
+  return {
+    stem: mergeGeometries([
+      turned([[.026, 0], [.026, .044], [.017, .051], [.011, .056], [.011, .156],
+        [.018, .157], [.017, .164], [0, .166]], sides).translate(0, .24 - PIVOT, 0),
+      turned([[waist - .002, .426], [waist, .427], [waist, .432], [waist - .002, .433]], sides).translate(0, -PIVOT, 0)
+    ]),
+    pull: turned(tall
+      ? [[.015, 0], [.024, .012], [.026, .054], [.023, .062], [0, .065]]
+      : [[.015, 0], [.023, .007], [.029, .018], [.03, .028], [.028, .038], [.022, .047], [.013, .053], [0, .055]],
+    sides).translate(0, .402 - PIVOT, 0)
+  }
+}
+
+/** Metres from the foot, guest at +Z. Artwork is a separate, optional runtime input. */
+export function taps({
+  count = 3, height = .467, finish = 'brass', lever = 'mixed', glaze = 'ivory', detail = 'high', tags = 'mixed'
+} = {}, { plate, labels = [], hangers = [] } = {}) {
+  if (!Number.isInteger(count) || count < 1 || count > 6) throw RangeError('Expected 1 to 6 taps')
+  if (!Number.isFinite(height) || height < .45 || height > .65) throw RangeError('Expected height from .45 to .65 m')
+  if (!['mixed', 'round', 'tall'].includes(lever)) throw RangeError('Unknown lever shape')
+  if (!['brass', 'steel'].includes(finish)) throw RangeError('Unknown finish')
+  if (!['low', 'high'].includes(detail)) throw RangeError('Unknown detail')
+  if (!['mixed', 'none', 'card', 'star', 'clock', 'barrel', 'glass'].includes(tags)) throw RangeError('Unknown tags')
+  const glazes = { ivory: 0xffe6bc, green: 0x115044, wine: 0x802137, blue: 0x21395a }
+  if (!Object.hasOwn(glazes, glaze)) throw RangeError('Unknown glaze')
+  const low = detail === 'low', sides = low ? 12 : 32
+  const offsets = Array.from({ length: count }, (_, i) => PITCH * (i - (count - 1) / 2))
+  const tall = offsets.map(x => lever === 'tall' || (lever === 'mixed' && Math.abs(x) < PITCH))
+  // Lift only the faucet assembly. Preserve the pulls, plate and tray at their physical sizes.
+  const lift = height - (tall.includes(true) ? .467 : .457)
+  const root = new THREE.Group()
+  root.name = 'Taps'
+  const metal = material(finish, finish === 'brass' ? { color: 0xe7a44d, metalness: .94, roughness: .235 } : {})
+  const walnut = material('walnut', { color: 0x572717, metalness: .05, roughness: .28 })
+  const porcelain = material('porcelain', { color: glazes[glaze], roughness: .19 })
+  const brass = [turned([
+    [0, 0], [.111, 0], [.114, .006], [.114, .01], [.107, .014], [.105, .021], [.065, .027],
+    [.058, .034], [.057, .045], [.046, .049], [.046, .167], [.056, .172],
+    [.056, .183], [.047, .19], [.047, .23 + lift], [0, .23 + lift]
+  ], sides), crossbar(sides, count).translate(0, lift, 0)]
+  for (const y of [.054, .063, .154, .163]) {
+    brass.push(turned([[.046, 0], [.049, .002], [.049, .005], [.046, .007]], sides).translate(0, y, 0))
+  }
+  add(root, 'Tray', tray(count, low ? 12 : 24), material('steel', { vertexColors: true, color: 0xffffff, roughness: .22 }))
+  add(root, 'Sleeve', new THREE.CylinderGeometry(.047, .047, .104, sides, 1, true).translate(0, .109, 0), walnut)
+  const radius = .0486, arc = 1.5
+  const plaque = new THREE.LatheGeometry([[radius - .003, -.015], [radius, -.0138], [radius, .0138], [radius - .003, .015]]
+    .map(([r, y]) => new THREE.Vector2(r, .109 + y)), low ? 10 : 24, -arc / 2, arc)
+  const { uv, position } = plaque.attributes
+  for (let i = 0; i < uv.count; i++) uv.setY(i, .5 - (position.getY(i) - .109) / .03)
+  add(root, 'Plate', plaque, sign('plate', plate ?? offsets.map((_, i) => i + 1).join(' ')))
+
+  const chrome = [], levers = [], points = []
+  const parts = new Map()
+  const grip = turned([[.015, 0], [.018, .01], [.021, .049], [.017, .058]], sides).translate(0, .336 - PIVOT, 0)
+  for (const [i, x] of offsets.entries()) {
+    const n = i + 1, y = PIVOT + lift
+    chrome.push(turned([[.034, 0], [.034, .048], [.026, .054], [.026, .073], [.038, .08]], sides)
+      .rotateX(Math.PI / 2).translate(x, y, 0))
+    chrome.push(...tapOutlet(low ? 10 : 24).map(part => part.translate(x, lift, 0)))
+    brass.push(turned([[0, 0], [.092, .003], [.099, .008], [.099, .016], [.095, .021], [.088, .021]], low ? 24 : 48)
+      .rotateX(Math.PI / 2).scale(1, .74, 1).translate(x, y, .069))
+    const disc = new THREE.CircleGeometry(.09, low ? 24 : 48).scale(1, .74, 1)
+    const uv = disc.attributes.uv
+    for (let j = 0; j < uv.count; j++) uv.setY(j, 1 - uv.getY(j))
+    add(root, 'Label-' + n, disc, sign('label', labels[i] ?? String(n), i)).position.set(x, y, .091)
+    const arm = new THREE.Group()
+    arm.name = 'Lever-' + n
+    arm.position.set(x, y, 0)
+    root.add(arm)
+    levers.push(arm)
+    if (!parts.has(tall[i])) parts.set(tall[i], leverParts(tall[i], sides))
+    const { stem, pull } = parts.get(tall[i])
+    add(arm, 'Stem-' + n, stem, metal)
+    add(arm, 'Grip-' + n, grip, walnut)
+    add(arm, 'Pull-' + n, pull, porcelain)
+    const shape = tags === 'mixed' ? ['star', 'barrel', 'clock', 'glass', 'card'][i % 5] : tags
+    hangTags(arm, n, hangers[i] ?? (shape === 'none' ? [] : [{ shape, face: String(n) }]), low, metal)
+    points.push({ pivot: arm.position.toArray(), knob: [x, KNOB + lift, 0], spout: [x, SPOUT_TIP.y + lift, SPOUT_TIP.z] })
+  }
+  add(root, 'Tower', mergeGeometries(brass), metal)
+  add(root, 'Faucets', mergeGeometries(chrome), material('steel', { color: 0xd5dfe6, metalness: .95, roughness: .17 }))
+  root.userData.points = points
+  return { root, points, levers }
+}
