@@ -601,6 +601,7 @@ Everything is in the `espresso` module.
 npm run make -- espresso machine.glb '{"width":0.32,"groups":1,"style":"plain","panel":"creamware"}'
 npm run make -- grinder grinder.glb '{"height":0.32,"body":"enamel"}'
 npm run make -- jug jug.glb '{"height":0.11,"radius":0.04}'
+npm run make -- bean bean.glb '{"length":0.012,"roast":"medium"}'
 ```
 
 | Machine | Default | Range | Meaning |
@@ -618,6 +619,9 @@ npm run make -- jug jug.glb '{"height":0.11,"radius":0.04}'
 | grinder body, trim, metal, hopper | ink, brass, steel, glass | any finish |
 | jug height, to the lip | 0.08 | 0.07–0.15, at least twice the radius |
 | jug radius | 0.031 | 0.028–0.055 |
+| bean length | 0.0105 | 0.006–0.02 |
+| bean roast | dark | light, medium, dark |
+| bean segments | 24 | 8–64. 8 is enough for beans on a drink seen across a table. |
 
 **Parts that move** have a node of their own: `Portafilter-1`, `Paddle-1` (turn it about
 Z), `Wand-1` (swings about its joint), `Needle` (rotation.z from 2.2 at rest to -2.2 at
@@ -630,6 +634,9 @@ return them, a saved GLB has them in `userData.points`, and `espressoPoints(opti
 gives them without building anything. `portafilter()` makes a loose handle whose
 origin is the middle of its basket's rim. The jug returns its `lip` and the radius
 `inside(y)` for the milk.
+
+A **bean** lies along X on its round back with the crease up. Turn it over for the back.
+Three of them, each turned 120° about Y, garnish an espresso martini.
 
 ```js
 import { espresso, grinder, jug, portafilter } from './src/realism-foundry-3d/espresso.js'

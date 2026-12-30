@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, DoubleSide, FrontSide, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { espresso, espressoPoints, grinder, jug, portafilter } from '../src/espresso.js'
+import { bean, espresso, espressoPoints, grinder, jug, portafilter } from '../src/espresso.js'
 import { mug } from '../src/mug.js'
 
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b)
@@ -134,4 +134,35 @@ test('the grinder\'s chute is an open metal pipe seen from below, never see-thro
     // It is a pipe, not a plug: the eye gets into it.
     assert.ok(into > 20, into + ' looks into the bore')
   }
+})
+
+for (const options of [{}, { segments: 8 }, { length: .02, roast: 'light', segments: 64 }]) {
+  test('coffee bean ' + JSON.stringify(options) + ' lies on its back, closed, with a crease in its flat face', () => {
+    const { length = .0105 } = options, { root } = bean(options), { min, max } = box(root), mesh = root.getObjectByName('Bean')
+    near(max.x - min.x, length)
+    near(min.y, 0, length / 100)
+    assert.ok(max.z - min.z > .6 * length && max.z - min.z < .75 * length && max.y > .28 * length && max.y < .36 * length)
+    const { index, attributes: { position, normal } } = mesh.geometry, at = i => new Vector3().fromBufferAttribute(position, i)
+    // Every edge has two faces, and every face looks outward.
+    const edges = new Map(), key = i => at(i).toArray().map(n => Math.round(n * 1e8)).join()
+    let volume = 0
+    for (let i = 0; i < index.count; i += 3) {
+      const corners = [0, 1, 2].map(k => index.getX(i + k)), [a, b, c] = corners.map(at)
+      volume += a.dot(b.cross(c)) / 6
+      for (let k = 0; k < 3; k++) { const edge = [key(corners[k]), key(corners[(k + 1) % 3])].sort().join('|'); edges.set(edge, (edges.get(edge) ?? 0) + 1) }
+    }
+    assert.ok([...edges.values()].every(n => n === 2))
+    assert.ok(volume > .25 * length ** 3 * .4 && volume < length ** 3 * .2, volume / length ** 3)
+    for (let i = 0; i < normal.count; i++) near(new Vector3().fromBufferAttribute(normal, i).length(), 1, 1e-5)
+    // The crease: across the middle, its floor is well under the face on both sides.
+    root.updateMatrixWorld(true)
+    const height = z => new Raycaster(new Vector3(0, 1, z * length), new Vector3(0, -1, 0)).intersectObject(mesh)[0].point.y / length
+    const line = Array.from({ length: 61 }, (_, i) => height((i - 30) / 100)), low = Math.min(...line.slice(20, 41))
+    assert.ok(Math.max(...line.slice(0, 25)) - low > .05 && Math.max(...line.slice(36)) - low > .05)
+  })
+}
+test('coffee bean refuses bad options', () => {
+  assert.throws(() => bean({ length: .03 }), RangeError)
+  assert.throws(() => bean({ roast: 'burnt' }), RangeError)
+  assert.throws(() => bean({ segments: 8.5 }), RangeError)
 })

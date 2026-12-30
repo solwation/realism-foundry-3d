@@ -383,6 +383,61 @@ export function jug(options = {}) {
   // The inside radius at a height below the neck, for the milk in it.
   return { root, lip, inside: y => side(y) - wall }
 }
+
+// ── A roasted bean ──
+
+const ROASTS = { light: [0x5c381c, .62], medium: [0x3a1f10, .5], dark: [0x2a1509, .36] }
+// Metres, lying along X on the middle of its round back, the flat face with the crease up.
+export function bean(options = {}) {
+  const { length = .0105, roast = 'dark', segments = 24 } = options
+  check({ length, segments }, { length: [.006, .02], segments: [8, 64] })
+  if (!Object.hasOwn(ROASTS, roast)) throw RangeError('Unknown roast')
+  // Laid out for a length of 1.
+  const half = .36, back = .225, face = .1, fold = .085, rows = segments, side = Math.max(6, Math.ceil(segments / 2)), under = Math.max(6, Math.ceil(segments / 2)), around = 2 * side + under
+  const at = (i, j) => {
+    const x = -Math.cos(Math.PI * i / rows), c = Math.sin(Math.PI * i / rows), wide = half * c * (1 - .05 * x)
+    // The crease wanders a little across the face and closes at the ends.
+    const middle = .13 * Math.sin(2.6 * x + .3), t = j % around
+    if (t > 2 * side) {
+      const a = Math.PI * (t - 2 * side) / under
+      return [x / 2, back - back * c * Math.sin(a), wide * Math.cos(a)]
+    }
+    // Over the face from -Z to +Z, closest together in the crease.
+    const k = t / side - 1, u = middle + Math.sign(k) * (1 - Math.sign(k) * middle) * Math.abs(k) ** 1.7
+    const cut = Math.exp(-(((u - middle) * wide / .038) ** 2)) * (1 - x ** 10) * Math.min(1, c * 3)
+    return [x / 2, back + face * c ** .6 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 3.4)) - fold * cut, wide * u]
+  }
+  const position = [], uv = [], index = []
+  for (let i = 0; i <= rows; i++) for (let j = 0; j <= around; j++) {
+    position.push(...at(i, j).map(n => n * length))
+    uv.push(j / around, i / rows)
+    if (i === rows || j === around) continue
+    const a = i * (around + 1) + j, b = a + around + 1
+    if (i) index.push(a, a + 1, b)
+    if (i < rows - 1) index.push(a + 1, b + 1, b)
+  }
+  const shape = new BufferGeometry()
+  shape.setAttribute('position', new Float32BufferAttribute(position, 3))
+  shape.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  shape.setIndex(index)
+  shape.computeVertexNormals()
+  // The same normal on both sides of the seam, and one for each end.
+  const n = shape.attributes.normal, last = rows * (around + 1)
+  for (let i = 0; i <= rows; i++) {
+    const a = i * (around + 1), b = a + around, m = v(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize()
+    n.setXYZ(a, ...m.toArray())
+    n.setXYZ(b, ...m.toArray())
+  }
+  for (let j = 0; j <= around; j++) {
+    n.setXYZ(j, -1, 0, 0)
+    n.setXYZ(last + j, 1, 0, 0)
+  }
+  const [color, roughness] = ROASTS[roast], root = new Group(), mesh = new Mesh(shape, coat('walnut', 'Bean', { color, roughness }))
+  root.name = 'Coffee bean'
+  mesh.name = 'Bean'
+  root.add(mesh)
+  return { root }
+}
 const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 // New normals after the shape was moved, the same on both sides of the seam.
 function weld(g, segments, rows) {

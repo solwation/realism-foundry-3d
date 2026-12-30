@@ -235,6 +235,15 @@
         "segments":{"integer":true,"min":16,"max":128,"default":48}
       }
     },
+    "bean": {
+      "origin":"lowest point of the round back, on Y=0, lying along X with the crease up",
+      "example":{"length":0.012,"roast":"medium"},
+      "parameters":{
+        "length":{"min":0.006,"max":0.02,"default":0.0105},
+        "roast":{"enum":["light","medium","dark"],"default":"dark"},
+        "segments":{"integer":true,"min":8,"max":64,"default":24}
+      }
+    },
     "stool": {
       "origin":"centre of feet on Y=0, sitter faces +Z",
       "example":{"height":0.65,"radius":0.175,"upholstery":"green","metal":"steel","detail":"low"},
@@ -415,6 +424,7 @@
     {"name":"Espresso machine","path":"examples/espresso.glb","kind":"espresso","options":{}},
     {"name":"Coffee grinder","path":"examples/grinder.glb","kind":"grinder","options":{}},
     {"name":"Milk jug","path":"examples/jug.glb","kind":"jug","options":{}},
+    {"name":"Coffee bean","path":"examples/bean.glb","kind":"bean","options":{"segments":48}},
     {"name":"Bar stool","path":"examples/stool.glb","kind":"stool","options":{}},
     {"name":"Tufted banquette","path":"examples/banquette.glb","kind":"banquette","options":{}},
     {"name":"Lounge table","path":"examples/lounge-table.glb","kind":"loungeTable","options":{}},
