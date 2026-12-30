@@ -119,18 +119,17 @@ A link keeps the recipe or saved file and always opens at rest.
   gramophone. In Tools, a dog has extra controls such as breathing and,
   when standing, walking in place. A human with a humanoid skeleton can
   turn or nod its head. Demos never add animation tracks to a GLB.
-- **Live cloth** is interactive. Try [Walker](examples/walker.glb), the
-  [Fir wreath](examples/wreath.glb) or a bow in Tools. Select **Drag model**
-  and drag across the preview with a pointer or one finger. Reverse quickly,
-  then let go. The fabric swings and settles while the model stays in place.
-  With focus on the preview, the arrow keys move the model too. Scroll or
-  pinch to zoom. **Stop**, Escape or a second tap on **Drag model** restores
-  the original position and returns to camera orbit. **Reset view** resets
-  both. The GLB keeps the [cloth attachments](#cloth-motion). The gesture
-  and live displacement stay in the studio.
+- Pan to see loose fabric move. Try [Walker](examples/walker.glb), the
+  [Fir wreath](examples/wreath.glb) or a bow in Tools. Hold **Space** and
+  drag, slide two fingers or focus the preview and hold **Space** while
+  pressing an arrow key. Reverse direction and let go. The fabric trails
+  the movement and settles. Dragging with one pointer or pressing an arrow
+  key alone orbits the camera. Scroll or pinch to zoom. **Reset view**
+  restores the camera. The GLB keeps the [cloth attachments](#cloth-motion).
+  The camera and fabric displacement stay in the studio.
 - **No animations** means that this selection has no clips or available
   demonstrations. Nothing plays automatically. Reduced motion disables
-  light and flame demos as well as live cloth.
+  light and flame demos as well as fabric movement.
 
 ## Sharing a model
 
@@ -1633,6 +1632,10 @@ function tick(seconds) {
 
 Use one controller per instance. Take a `SkeletonUtils.clone` of the original
 scene for each actor. Pass elapsed seconds after posing and before drawing.
+If a viewer pans the camera, `cloth.update(seconds, shift)` can also add
+the apparent motion of the object since the previous frame. Pass a world-space
+`Vector3` in metres, opposite the movement of the camera target. Leave out
+zoom and changes already applied to the model.
 Zero pauses. A gap over 200 ms settles the fabric at the new pose, so a hidden
 tab can resume without a kick. After 2.5 seconds at rest, `cloth.sleeping`
 becomes true. Further updates only check the attachments and return false

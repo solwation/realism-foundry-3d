@@ -35,7 +35,7 @@ let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
 // OrbitControls handles two-finger pan and pinch as a single gesture.
-// Capture Space + primary drag before orbit or fabric drag takes the pointer.
+// Capture Space + primary drag before orbit takes the pointer.
 controls.touches.TWO=T.TOUCH.DOLLY_PAN
 let space=false, panPointer=null
 function endPan(){
@@ -76,12 +76,23 @@ for(const type of ['pointercancel','lostpointercapture']){
 controls.zoomSpeed=.65
 const player=playback($('stage'),draw,controls)
 function draw(){if(root)renderer.render(scene,camera)}
-controls.addEventListener('change',draw)
+// The apparent model translation is the opposite of the pan. Normalise
+// by the distance before each change so opposite finger movements in a
+// pinch cancel even when OrbitControls changes the zoom between events.
+const target=controls.target.clone(), shift=new T.Vector3()
+let lastDistance=controls.getDistance()
+controls.addEventListener('change',()=>{
+  shift.subVectors(target,controls.target)
+  const pan=root && !exportsPending && lastDistance && shift.lengthSq()>1e-14 && player.pan(shift.divideScalar(lastDistance))
+  target.copy(controls.target)
+  lastDistance=controls.getDistance()
+  if(!pan)draw()
+})
 canvas.onkeydown=e=>{
   const delta={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowDown:[0,.12],ArrowUp:[0,-.12]}[e.key]
   if(!delta)return
   e.preventDefault()
-  if(player.drag.active)return player.drag.nudge(Math.sign(delta[0]),Math.sign(delta[1]))
+  if(space)return controls.pan(Math.sign(delta[0])*24,Math.sign(delta[1])*24)
   const orbit=new T.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
   orbit.theta+=delta[0];orbit.phi+=delta[1]
   camera.position.setFromSpherical(orbit.makeSafe()).add(controls.target)
@@ -89,7 +100,7 @@ canvas.onkeydown=e=>{
 }
 function frame(){
   endPan()
-  if(player.drag.active)player.stop()
+  player.resetPan()
   const bounds=new T.Box3().setFromObject(root,true)
   const size=bounds.getSize(new T.Vector3())
   bounds.getCenter(controls.target)
@@ -112,6 +123,7 @@ function frame(){
   const view=kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
   camera.position.copy(controls.target).add(view.multiplyScalar(d))
   controls.minDistance=.35*d;controls.maxDistance=4*d
+  target.copy(controls.target)
   controls.update()
   draw()
 }
@@ -419,7 +431,7 @@ $('kind').onchange=()=>{
 $('download').onclick=async()=>{
   player.stop()
   exportsPending++
-  $('drag').disabled=$('play').disabled=true
+  $('play').disabled=true
   try{
     const link=document.createElement('a')
     link.download=active?.path.split('/').pop() ?? kind+'.glb'
@@ -436,7 +448,7 @@ $('download').onclick=async()=>{
     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
     link.click()
   }catch{status.textContent='Export failed. Try another recipe.'}
-  finally{$('drag').disabled=$('play').disabled=--exportsPending>0}
+  finally{$('play').disabled=--exportsPending>0}
 }
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('recipe').textContent);$('copy').textContent='Copied'}

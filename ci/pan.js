@@ -3,8 +3,6 @@ import assert from 'node:assert/strict'
 // Sample the opaque clock in CSS pixels, independently of pixel ratio.
 export async function checkPan(page, phone, capture = async () => {}) {
   const canvas = page.locator('#stage canvas')
-  const box = await canvas.boundingBox()
-  const x = Math.round(box.x + box.width/2), y = Math.round(box.y + box.height/2)
   const sample = () => canvas.evaluate(from => {
     const to = document.createElement('canvas')
     to.width = from.clientWidth
@@ -23,6 +21,28 @@ export async function checkPan(page, phone, capture = async () => {}) {
   })
   const before = await sample()
   await capture('initial')
+  let moved
+  await pan(page, phone, async () => {
+    if (phone) await page.waitForTimeout(120)
+    moved = await sample()
+    const [dx, dy] = phone ? [24, 17] : [72, 40]
+    assert(Math.abs(moved.x-before.x-dx)<3 && Math.abs(moved.y-before.y-dy)<3, JSON.stringify({before,moved}))
+  })
+  if (phone) {
+    await page.waitForTimeout(120)
+    const zoom = await sample()
+    assert(zoom.count > moved.count*1.1 && zoom.x > moved.x && zoom.y > moved.y, JSON.stringify({moved,zoom}))
+  }
+  await capture('panned')
+  await page.click('#reset')
+  const reset = await sample()
+  assert(Math.abs(reset.x-before.x)<1 && Math.abs(reset.y-before.y)<1 && Math.abs(reset.count/before.count-1)<.01)
+}
+
+export async function pan(page, phone, moved) {
+  const canvas = page.locator('#stage canvas')
+  const box = await canvas.boundingBox()
+  const x = Math.round(box.x + box.width/2), y = Math.round(box.y + box.height/2)
   if (phone) {
     const session = await page.context().newCDPSession(page)
     const touch = (type, dx, dy, radius) => session.send('Input.dispatchTouchEvent', {
@@ -30,14 +50,9 @@ export async function checkPan(page, phone, capture = async () => {}) {
     })
     await touch('touchStart', 0, 0, 50)
     await touch('touchMove', 24, 17, 50)
-    await page.waitForTimeout(120)
-    const moved = await sample()
-    assert(Math.abs(moved.x-before.x-24)<3 && Math.abs(moved.y-before.y-17)<3, JSON.stringify({before,moved}))
+    await moved?.()
     await touch('touchMove', 36, 24, 60)
     await touch('touchEnd')
-    await page.waitForTimeout(120)
-    const zoom = await sample()
-    assert(zoom.count > moved.count*1.1 && zoom.x > moved.x && zoom.y > moved.y, JSON.stringify({moved,zoom}))
     await session.detach()
   } else {
     await canvas.focus()
@@ -48,11 +63,6 @@ export async function checkPan(page, phone, capture = async () => {}) {
     await page.keyboard.up('Space')
     await page.mouse.move(x+95, y+65)
     await page.mouse.up()
-    const moved = await sample()
-    assert(Math.abs(moved.x-before.x-72)<3 && Math.abs(moved.y-before.y-40)<3, JSON.stringify({before,moved}))
+    await moved?.()
   }
-  await capture('panned')
-  await page.click('#reset')
-  const reset = await sample()
-  assert(Math.abs(reset.x-before.x)<1 && Math.abs(reset.y-before.y)<1 && Math.abs(reset.count/before.count-1)<.01)
 }

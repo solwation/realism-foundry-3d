@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { catalog } from './cases.js'
 import { checkSharing } from './sharing.js'
-import { checkPan } from './pan.js'
+import { checkPan, pan } from './pan.js'
 import { inspect } from './glb.js'
 import { listen, preview, root } from './preview.js'
 
@@ -89,7 +89,7 @@ async function check(browser, base, view) {
   const shoot = (name, where = page) => where.screenshot({ path: join(folder, view + '-' + name + '.png') })
 
   step = 'library'
-  for (const path of ['studio.js', 'site/playback.js', 'site/drag.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
+  for (const path of ['studio.js', 'site/playback.js', 'src/cloth.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
   await page.goto(base)
   await page.waitForFunction(() => !document.getElementById('download').disabled, null, { timeout: 120000 })
   assert.equal(await page.locator('#saved button').count(), catalog.saved.length)
@@ -112,35 +112,36 @@ async function check(browser, base, view) {
   assert.equal(await page.getAttribute('#stage', 'data-playing'), 'false')
   assert.equal(await page.textContent('#animation-source'), 'No animations')
   assert.equal(await page.isVisible('#play'), false)
-  step = 'live cloth'
+  step = 'cloth follows pan'
+  const active = async expected => assert.equal(await page.getAttribute('#stage', 'data-playing'), String(expected))
+  await active(false)
+  assert.equal(await page.locator('#drag').count(), 0)
   await page.getByRole('button', { name: 'Walker', exact: true }).click()
   assert.match(await page.textContent('#animation-source'), /GLB clip/)
   const rest = await pixels()
-  await page.click('#drag')
-  assert.equal(await page.getAttribute('#stage', 'data-playing'), 'true')
-  assert.equal(await page.isVisible('#play'), false)
-  const box = await page.locator('#stage canvas').boundingBox()
-  const x = box.x + box.width / 2, y = box.y + box.height / 2
-  if (view === 'phone') {
-    const client = await page.context().newCDPSession(page)
-    for (const [type, touchPoints] of [['touchStart', [{ x, y }]], ['touchMove', [{ x: x + 40, y }]], ['touchEnd', []]]) {
-      await client.send('Input.dispatchTouchEvent', { type, touchPoints })
-    }
-    await client.detach()
-  } else {
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    await page.mouse.move(x + 80, y)
-    await page.mouse.up()
-  }
-  await page.waitForFunction(() => document.getElementById('animation-source').textContent.includes('At rest'))
-  assert.ok(await pixels() !== rest, 'the released model stays where it was moved')
+  // Catch even one moving frame on a slow software renderer.
+  const wake = page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'true')
+  await pan(page, view === 'phone')
+  await wake
+  assert.ok(await page.isVisible('#play'))
+  await page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'false')
+  assert.ok(await pixels() !== rest, 'pan persists after settling')
+  await page.click('#reset')
+  assert.ok(await pixels() === rest, 'reset restores the pose and camera')
+  await page.click('#play')
+  await pan(page, view === 'phone')
+  await active(true)
   await page.click('#stop')
-  assert.ok(await pixels() === rest, 'stop restores the model and cloth without orbiting the camera')
-  await page.click('#drag')
+  await active(false)
+  const canvas = page.locator('#stage canvas')
+  await canvas.press('ArrowLeft')
+  await active(false)
+  await canvas.press('Space+ArrowRight')
+  await active(true)
   await page.getByRole('button', { name: 'Stemmed goblet' }).click()
-  assert.equal(await page.getAttribute('#stage', 'data-playing'), 'false')
-  assert.equal(await page.isVisible('#drag'), false)
+  await active(false)
+  await canvas.press('Space+ArrowRight')
+  await active(false)
   step = 'share a model'
   await checkSharing(browser, page, views[view], shoot, note)
   if (process.argv[4] === '--sharing') {

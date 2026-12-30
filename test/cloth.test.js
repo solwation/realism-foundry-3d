@@ -161,3 +161,42 @@ test('a new panel can share the controller and twist about a stationary support'
   assert.ok(positions(panel).getZ(3) > .001)
   assert.ok(positions(panel).getZ(2) < -.001)
 })
+
+test('camera pans and model translations give the same lag, including during playback', async () => {
+  const { scene, animations: clips } = await load('walker')
+  const bow = winter({ piece: 'bow' })
+  for (const [model, name] of [[bow.root, 'Velvet'], [scene, 'Shirt']]) {
+    const fixed = clone(model), moving = clone(model)
+    const at = fixed.position.clone(), original = part(fixed, name).geometry
+    const a = clothMotion(fixed), b = clothMotion(moving)
+    assert.throws(() => a.update(1/60, new Vector3(NaN, 0, 0)), RangeError)
+    const walk = (root, cloth) => model === scene ? animations('human', {}, { root, clips }, false, cloth)[0] : null
+    const pan = walk(fixed, a), move = walk(moving, b)
+    pan?.sample(0)
+    move?.sample(0)
+    for (const [i, x] of [.03, .05, -.06, 0, 0].entries()) {
+      const shift = new Vector3(x, x / 3, x / 2)
+      moving.position.add(shift)
+      if (pan) {
+        pan.sample((i+1)/60, shift)
+        move.sample((i+1)/60)
+      } else {
+        a.update(1/60, shift)
+        b.update(1/60)
+      }
+      assert.deepEqual(fixed.position, at)
+      const visible = positions(part(fixed, name)).array, actual = positions(part(moving, name)).array
+      assert.ok(visible.every((v, i) => Math.abs(v - actual[i]) < 1e-6))
+      if (!i) assert.ok(visible.some((v, i) => v < original.attributes.position.array[i] - .002))
+    }
+    if (pan) pan.reset()
+    else {
+      a.update(1)
+      assert.ok(a.sleeping)
+      assert.equal(a.update(1/60, new Vector3()), false)
+      assert.ok(a.update(1/60, new Vector3(.02, 0, 0)))
+      a.reset()
+    }
+    assert.equal(part(fixed, name).geometry, original)
+  }
+})

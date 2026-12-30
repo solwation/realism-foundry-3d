@@ -1,7 +1,6 @@
-import { fabricDrag } from './drag.js'
 import { rackMotion } from '../src/bar-tools.js'
 import { clothMotion } from '../src/cloth.js'
-import { AnimationMixer } from 'three'
+import { AnimationMixer, Vector3 } from 'three'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
 // Studio demonstrations live only here and never enter either animation list.
@@ -167,10 +166,10 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
     let previous
     return {
       ...motion,
-      sample(seconds) {
+      sample(seconds, shift) {
         motion.sample(seconds)
         if (previous == null || seconds < previous) cloth.reset()
-        else cloth.update(seconds - previous)
+        else cloth.update(seconds - previous, shift)
         previous = seconds
       },
       reset() {
@@ -187,62 +186,81 @@ export function playback(stage, draw, controls) {
   const panel = stage.querySelector('#animations'), select = panel.querySelector('select')
   const play = panel.querySelector('#play'), stopButton = panel.querySelector('#stop')
   const description = panel.querySelector('#animation-source')
-  const toggle = panel.querySelector('#drag')
-  const drag = fabricDrag(stage, controls, draw, phase => { description.textContent = 'Live cloth · ' + phase })
-  let list = [], playing, frame, root, cloth, empty
+  const shift = new Vector3()
+  let list = [], playing, frame, start, last, cloth, empty
   function state() {
-    stage.dataset.playing = String(!!playing || drag.active)
-    toggle.hidden = !cloth
-    toggle.setAttribute('aria-pressed', String(drag.active))
-    select.hidden = play.hidden = drag.active || !list.length
+    stage.dataset.playing = String(!!playing || frame != null)
+    select.hidden = play.hidden = stopButton.hidden = !list.length
     play.textContent = playing ? 'Replay' : 'Play'
-    stopButton.hidden = !drag.active && !list.length
-    stopButton.disabled = !playing && !drag.active
-    if (drag.active) return
+    stopButton.disabled = !playing
     const selected = list[select.selectedIndex]
     description.textContent = selected
       ? selected.source + (playing ? ' · Playing' : ' · ' + (select.selectedIndex + 1) + ' of ' + list.length)
       : empty
   }
-  function stop() {
-    if (!playing && !drag.active) return
-    if (drag.active) drag.stop()
-    else {
-      cancelAnimationFrame(frame)
-      playing.reset()
-      playing = null
+  // Combine all pointer changes in a frame, then step the cloth once,
+  // after posing. A large drag must stay below the solver's teleport limit.
+  function step(now) {
+    shift.multiplyScalar(controls.getDistance()).clampLength(0, .35)
+    let settling = false
+    if (playing) {
+      start ??= now
+      playing.sample((now - start) / 1000, shift)
+    } else {
+      // A symmetric pinch cancels out. A fresh drag after a long gap
+      // starts a new step instead of being mistaken for idle time.
+      const moving = shift.lengthSq() > 1e-14
+      if (last != null || moving) {
+        const elapsed = last == null ? 1/60 : (now - last) / 1000
+        cloth.update(moving && elapsed > .2 ? 1/60 : elapsed, shift)
+        settling = !cloth.sleeping
+      }
     }
+    shift.setScalar(0)
+    draw()
+    if (playing || settling) {
+      last = now
+      frame = requestAnimationFrame(step)
+    } else {
+      last = frame = null
+      state()
+    }
+  }
+  function pan(delta) {
+    if (!cloth) return false
+    shift.add(delta)
+    if (frame == null) {
+      frame = requestAnimationFrame(step)
+      state()
+    }
+    return true
+  }
+  function stop() {
+    if (!playing && frame == null && !cloth?.sleeping) return
+    cancelAnimationFrame(frame)
+    if (playing) playing.reset()
+    else cloth.reset()
+    playing = frame = start = last = null
+    shift.setScalar(0)
     state()
     draw()
   }
-  toggle.onclick = () => {
-    if (drag.active) return stop()
-    stop()
-    drag.start(root, cloth)
-    state()
+  function resetPan() {
+    shift.setScalar(0)
+    if (!playing) stop()
   }
-  stage.addEventListener('keydown', e => {
-    if (drag.active && e.key === 'Escape') stop()
-  })
   play.onclick = () => {
     stop()
     playing = list[select.selectedIndex]
-    state()
-    let start
-    function step(now) {
-      start ??= now
-      playing.sample((now - start) / 1000)
-      draw()
-      frame = requestAnimationFrame(step)
-    }
     frame = requestAnimationFrame(step)
+    state()
   }
   stopButton.onclick = stop
   select.onchange = () => { stop(); state() }
   function clear() {
     stop()
     list = []
-    root = cloth = null
+    cloth = null
     empty = ''
     select.replaceChildren()
     panel.hidden = true
@@ -250,8 +268,7 @@ export function playback(stage, draw, controls) {
   }
   function load(kind, options, model, reduced) {
     clear()
-    root = model.root
-    cloth = clothMotion(root, { reducedMotion: reduced })
+    cloth = clothMotion(model.root, { reducedMotion: reduced })
     list = animations(kind, options, model, reduced, cloth)
     for (const { name, source } of list) {
       let group = select.lastElementChild
@@ -262,10 +279,10 @@ export function playback(stage, draw, controls) {
       }
       group.append(new Option(name))
     }
-    empty = cloth ? 'Move to see the fabric settle' : 'No animations'
+    empty = 'No animations'
     if (!cloth && kind === 'human' && options.skeleton === 'none') empty += ' · Choose a humanoid skeleton in Tools to try a head turn'
     panel.hidden = false
     state()
   }
-  return { load, clear, stop, drag }
+  return { load, clear, stop, pan, resetPan }
 }

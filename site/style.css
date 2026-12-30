@@ -125,18 +125,10 @@ body{--player:76px}
 #animations button{font-weight:600;min-height:44px}
 #play{background:#223c33;border-color:#223c33;color:white;width:84px;flex-shrink:0}
 #play:hover{background:#305644}
-#drag{flex-shrink:0;line-height:1.15;padding-block:6px}
-#drag span{display:block;color:#894320;font-size:12px;margin-bottom:3px}
-#drag[aria-pressed=true]{background:#ffe8d8;border-color:#864425}
 @media(max-width:500px){
 #animations{padding-inline:10px;gap:6px}
 #animations button,#animation{font-size:14px;padding-inline:8px}
 #play{width:70px}
-#animations:has(#drag:not([hidden])){padding-inline:6px;gap:4px}
-#animations:has(#drag:not([hidden])) button{padding-inline:6px;font-size:13px}
-#animations:has(#drag:not([hidden])) #play{width:58px}
-#animations:has(#drag:not([hidden])) #animation-source{font-size:11px}
-#animations:has(#drag:not([hidden])) #animation{padding:5px;font-size:13px}
 }
 body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 main,aside,#stage{min-height:0;min-width:0}
