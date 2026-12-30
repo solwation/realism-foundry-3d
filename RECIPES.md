@@ -2259,3 +2259,46 @@ Use only cleared imagery for exports. Natural material uses vertex shading
 with rough wool and linen, smoother leather, glazed stoneware and satin.
 Matte and polished override roughness. Low detail reduces tessellation,
 fringe count or small print for a phone viewport.
+
+## Waterfront
+
+These are the dimensions of the projected models on the bar's window, in
+metres. A storey at roughly 300 m appears 45 mm tall on the painting. Inspect
+from +Z at 0.6–2 m for an individual vessel and about 8–12 m for the panorama.
+The base centre is at the origin before motion, +Y is up and +X is forward.
+
+```sh
+npm run make -- waterfront ferry.glb
+npm run make -- waterfront yacht.glb '{"item":"sailboat","colour":"ivory","light":"day","detail":"low"}'
+npm run make -- waterfront quay.glb '{"item":"quay","light":"day"}'
+npm run make -- waterfront harbour.glb '{"item":"harbour","motion":"passing","size":1.75}'
+```
+
+The ferry spans 530 mm at its deck, the sailboat 158 mm. Both draw 16 mm.
+The side profiles come from the bar's shader. Beam and underwater sections
+are estimates. Painted hulls are smoother than the deckhouses. The mast,
+cabin windows and ferry navigation lights emit in the evening. The 7.82 ×
+2.04 m painted quay has fixed street silhouettes and a seeded pattern of
+windows and reflections. Day and evening are baked states. Low detail halves
+both texture dimensions, cuts moorings from eight to four and omits stays or
+rails. Colour, size and motion affect the main vessel in a harbour.
+
+Sync `waterfront`. The app supplies absolute seconds and an optional wind
+strength from 0 to 1. The waterline pivot heaves and rolls. Passing vessels
+cross +X at 0.115 m/s and wrap clear of the panel. Keep visibility, route
+scheduling, live weather and camera placement in the host.
+
+```js
+import { waterfront, waterfrontMotion } from './src/realism-foundry-3d/waterfront.js'
+const { root, sample } = waterfront({ item: 'harbour', motion: 'passing', size: 1.75 })
+scene.add(root)
+sample(elapsedSeconds, 0.35)
+sample(null) // restore the export pose
+const driveSaved = waterfrontMotion(gltf.scene)
+driveSaved(elapsedSeconds)
+```
+
+The controller reads attachment data from the saved model. Studio uses the
+same clock interface. The GLB contains the rest pose and those attachments.
+The bar can access the rank-coded RGBA painting, skyline and lamp positions
+through `paintWaterfront(random)` in `quay.js` for its own weather shader.

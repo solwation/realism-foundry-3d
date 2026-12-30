@@ -15,6 +15,7 @@ import { stool, banquette, loungeTable } from './src/furniture.js'
 import { loftBed } from './src/loft-bed.js'
 import { belongings } from './src/belongings.js'
 import { oktoberfest } from './src/oktoberfest.js'
+import { waterfront } from './src/waterfront.js'
 import { summer } from './src/summer.js'
 import { winter } from './src/winter.js'
 import { gramophone } from './src/gramophone.js'
@@ -34,7 +35,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -124,7 +125,7 @@ function frame(){
   }
   const lying=kind==='spoon'||kind==='scoop'
   const flat=(kind==='belongings'&&(['napkin','phone','bowl'].includes(params.item)||params.hanging==='no'))||kind==='coaster'||kind==='strainer'||(kind==='toolMat'&&params.layout==='bare')
-  const view=kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
+  const view=kind==='waterfront'&&['quay','harbour'].includes(params.item)?new T.Vector3(0,0,.81):kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
   camera.position.copy(controls.target).add(view.multiplyScalar(d))
   controls.minDistance=.35*d;controls.maxDistance=4*d
   target.copy(controls.target)
@@ -541,6 +542,7 @@ async function start(){
     ['Bar','Snacks','snacks'],
     ['Bar','Bar tools','shaker jigger strainer scoop corkscrew coaster toolMat'],
     ['Bar','Equipment','fridge glassShelf taps bell chalkboard'],
+    ['Exterior','Waterfront','waterfront'],
     ['Interior','Furniture','stool banquette loungeTable loftBed belongings'],
     ['Interior','Plants','palm'],
     ['Interior','Decor & lighting','clock lamp winter summer oktoberfest gramophone'],

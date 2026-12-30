@@ -1,3 +1,4 @@
+import { waterfrontMotion } from '../src/waterfront.js'
 import { rackMotion } from '../src/bar-tools.js'
 import { clothMotion } from '../src/cloth.js'
 import { AnimationMixer, Vector3 } from 'three'
@@ -46,6 +47,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
   }
   const sin = Math.sin, tau = 2 * Math.PI
   const matching = pattern => root.getObjectsByProperty('isObject3D', true).filter(node => pattern.test(node.name))
+  if (kind === 'waterfront' && options.item !== 'quay') demo('Swell and passage', waterfrontMotion(root))
   if (kind === 'clock') {
     // Speed up the minute hand when the second hand is absent.
     const seconds = find('Second')

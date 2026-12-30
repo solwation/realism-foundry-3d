@@ -1,0 +1,243 @@
+import { Box3, BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute,
+  Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
+import { quayMap, WINDOW_SPAN, WATERLINE } from './quay.js'
+
+// Pane metres, as in UntappdBolaget boats.ts. Positive X is the bow.
+// Convert the shader's slabs to sections with a beam, retaining the forefoot,
+// transom, house footprints and window pitch in the side elevation.
+const HULL = { draught: .016, deck: .017, heave: .0011 }
+/** The ferry by the quay, in its own size (the crossing one's is `CROSSING.scale`). */
+const FERRY = { half: .27, top: .115, draught: .016, deck: .034, heave: .0008, roll: .0035 }
+/** How much more everything moves in a full storm. */
+const STORM = 1.6
+const swell = (time, pace, phase) =>
+  (.7 + .3 * Math.sin(.23 * pace * time + 2.1 * phase))
+  * (.68 * Math.sin(pace * time + phase) + .32 * Math.sin(1.618 * pace * time + 2.7 * phase))
+const paint = { navy: 0x254872, red: 0x9b3024, pine: 0x1d5751, ivory: 0xf0ebd8 }
+const white = new Color(.83,.83,.8), dark = new Color(.07,.09,.11)
+
+// Packet of solid fittings with one draw per finish, even for the saloon windows.
+function batch() {
+  const positions = [], normals = [], colours = []
+  function add(g, colour) {
+    const { position, normal } = g.attributes
+    for (let j = 0; j < g.index.count; j++) {
+      const i = g.index.getX(j)
+      positions.push(position.getX(i), position.getY(i), position.getZ(i))
+      normals.push(normal.getX(i), normal.getY(i), normal.getZ(i))
+      colours.push(colour.r, colour.g, colour.b)
+    }
+  }
+  function block(x0, y0, x1, y1, depth, colour, z = 0) {
+    add(new BoxGeometry(x1-x0, y1-y0, depth).translate((x0+x1)/2, (y0+y1)/2, z), colour)
+  }
+  function mesh(name, options) {
+    const g = new BufferGeometry()
+    for (const [key, values] of [['position',positions],['normal',normals],['color',colours]]) {
+      g.setAttribute(key, new Float32BufferAttribute(values, 3))
+    }
+    const result = new Mesh(g, new MeshStandardMaterial({ vertexColors:true, ...options }))
+    result.name = name
+    return result
+  }
+  return { add, block, mesh }
+}
+
+function hull(ferry, half, low, colour, evening) {
+  const { deck, draught } = ferry ? FERRY : HULL
+  const beam = ferry ? .057 : .022, stern = ferry ? .01-half : -half
+  const levels = low ? [-draught,.011,deck] : [-draught,-.009,0,.011,deck]
+  const segments = low ? 6 : 16
+  const position = [], index = [], colours = []
+  for (let j = 0; j < levels.length; j++) {
+    const y = levels[j], drop = deck-y
+    const fore = half - (ferry ? .8 : .45)*drop, aft = stern + (ferry ? 0 : .15)*drop
+    const tint = colour
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments
+      const x = aft + t*(fore-aft)
+      const width = beam * (.8 + .2*Math.sin(Math.PI * t)) * (1-.97*t**5) * (1-.61*(drop/(deck+draught))**3)
+      for (const s of [-1,1]) {
+        const n = position.length/3
+        position.push(x,y,s*width)
+        colours.push(tint.r,tint.g,tint.b)
+        if (!i) continue
+        if (s < 0) {
+          if (!j) index.push(n-2,n,n+1,n-2,n+1,n-1)
+          if (j === levels.length-1) index.push(n-2,n+1,n,n-2,n-1,n+1)
+        }
+        if (j) {
+          const m = n-2*(segments+1)
+          if (s > 0) index.push(m-2,m,n,m-2,n,n-2)
+          else index.push(m-2,n,m,m-2,n-2,n)
+        }
+      }
+    }
+    if (j) {
+      const a = j*2*(segments+1), b = a+2*segments, p = a-2*(segments+1)
+      index.push(p,p+1,a+1,p,a+1,a, a-2,b,b+1,a-2,b+1,a-1)
+    }
+  }
+  const g = new BufferGeometry()
+  g.setIndex(index)
+  g.setAttribute('position',new Float32BufferAttribute(position,3))
+  g.setAttribute('color',new Float32BufferAttribute(colours,3))
+  const faces = g.toNonIndexed()
+  faces.computeVertexNormals()
+  // Keep the boot stripe sharp and smooth the curved sides only. The deck,
+  // flat bottom and transom have separate normals at the sheer.
+  const smooth = new Map(), v = new Vector3()
+  const { normal, color, position: points } = faces.attributes
+  for (let i = 0; i < normal.count; i += 3) {
+    const pale = ferry && Math.max(points.getY(i), points.getY(i+1), points.getY(i+2)) > .011001
+    for (let k=i; k<i+3; k++) {
+      if (pale) color.setXYZ(k,white.r,white.g,white.b)
+      if (Math.abs(normal.getZ(k)) < .01) continue
+      const vertex = index[k]
+      if (!smooth.has(vertex)) smooth.set(vertex,new Vector3())
+      smooth.get(vertex).add(v.fromBufferAttribute(normal,k))
+    }
+  }
+  for (let k=0; k<normal.count; k++) if (Math.abs(normal.getZ(k)) >= .01) {
+    v.copy(smooth.get(index[k])).normalize()
+    normal.setXYZ(k,v.x,v.y,v.z)
+  }
+  const mesh = new Mesh(faces,new MeshStandardMaterial({ vertexColors:true, roughness:.38,
+    color:evening ? 0x898894 : 0xffffff }))
+  mesh.name = 'Hull'
+  return mesh
+}
+
+function boat(ferry, colour, low, evening) {
+  const root = new Group(), body = batch(), glass = batch()
+  const half = ferry ? FERRY.half : .079
+  const { block } = body
+  const lamp = (x,y,z,r,c) => {
+    const g = new CylinderGeometry(r,r,2*r,low ? 4 : 10).translate(x,y,z)
+    const m = new Mesh(g,new MeshStandardMaterial({ color:c, emissive:c, emissiveIntensity:evening ? 2.4 : 0 }))
+    m.name = z === 0 ? x < 0 ? 'SternLight' : 'Masthead' : z > 0 ? 'Starboard' : 'Port'
+    root.add(m)
+  }
+  function windows(start, bottom, end, top, width, beam, brightness) {
+    for (let x = start, i = 0; x < end; x += .0245, i++) {
+      const some = brightness*(.7+.3*Math.sin(i*2.4))
+      const tint = evening ? new Color(some,.66*some,.32*some) : dark
+      for (const side of [-1,1]) glass.block(x,bottom,Math.min(end,x+width),top,.001,tint,side*beam)
+    }
+  }
+  if (ferry) {
+    block(.075,.08,.079,FERRY.top,.004,dark)
+    block(-.105,.07,-.06,.098,.034,new Color(.42,.06,.035))
+    block(-.105,.098,-.06,.104,.034,new Color(.05,.05,.05))
+    block(.05,.06,.125,.09,.068,white)
+    block(-.19,.058,.1,.08,.062,white.clone().multiplyScalar(.9))
+    block(-.225,.03,.165,.059,.084,white)
+    block(-.225,.0565,.165,.059,.089,white.clone().multiplyScalar(.55))
+    windows(-.212,.041,.155,.053,.0165,.042,1)
+    windows(-.178,.065,.04,.075,.0155,.031,.8)
+    for (const sign of [-1,1]) glass.block(.07,.074,.123,.084,.001,evening ? new Color(.15,.21,.2) : dark,sign*.034)
+    lamp(.077,.114,0,.004,0xffefd5)
+    lamp(-.257,.0395,0,.0035,0xffefd5)
+    lamp(.127,.066,.034,.004,0x33ff75)
+    lamp(.127,.066,-.034,.004,0xff3420)
+    if (!low) {
+      for (const sign of [-1,1]) {
+        for (let i=0;i<19;i++) {
+          const x = -.218 + i*.021
+          block(x,.059,x+.001,.063,.001,white,sign*.043)
+        }
+        block(-.218,.063,.161,.064,.001,white,sign*.043)
+      }
+    }
+  } else {
+    const mast = .185
+    body.add(new CylinderGeometry(.0016,.002,mast,low?5:12).translate(.12*half,mast/2,0),white)
+    body.add(new CylinderGeometry(.0035,.0035,.84*half,low?5:12)
+      .rotateZ(Math.PI/2).translate(-.3*half,.0375,0),new Color(.62,.6,.55))
+    block(-.5*half,.01,.42*half,.025,.026,white)
+    for (const sign of [-1,1]) glass.block(-.36*half,.017,.3*half,.022,.001,evening ? new Color(1,.62,.27) : dark,.013*sign)
+    lamp(.12*half,mast+.004,0,.004,0xffecd4)
+    if (!low) for (const x of [-.88*half,.88*half]) {
+      const top = new Vector3(.12*half,mast,0), base = new Vector3(x,HULL.deck,0)
+      const v = top.clone().sub(base)
+      body.add(new CylinderGeometry(.00034,.00034,v.length(),5)
+        .rotateZ(-Math.atan2(v.x,v.y)).translate((x+top.x)/2,(mast+base.y)/2,0),dark)
+    }
+  }
+  root.add(hull(ferry,half,low,new Color(paint[colour]),evening),
+    body.mesh('Deckhouse',{roughness:.58, color:evening ? 0x898894 : 0xffffff}),
+    glass.mesh('CabinLights',{roughness:.17,emissive:evening ? 0xe9b46b : 0}))
+  return root
+}
+
+// Restore the controller from glTF extras. Sampling an app clock never
+// accumulates a delta or overwrites the placement chosen by the caller.
+export function waterfrontMotion(root) {
+  const vessels = []
+  root.traverse(node => { if (node.userData.voyage) vessels.push(node) })
+  return function sample(seconds, wind = .35) {
+    if (!(seconds === null || Number.isFinite(seconds)) || !Number.isFinite(wind) || wind < 0 || wind > 1)
+      throw RangeError('Check time and wind')
+    for (const vessel of vessels) {
+      const { home, ferry, passing, phase } = vessel.userData.voyage
+      vessel.position.fromArray(home)
+      vessel.rotation.z = 0
+      if (seconds === null) continue
+      const much = 1 + STORM*wind
+      const pace = ferry ? .9 : 1.8
+      const heave = ferry ? FERRY.heave * swell(seconds, passing ? 1.1 : pace, passing ? 0 : phase)
+        : HULL.heave * swell(seconds, .8*pace, phase+1.9)
+      const lean = ferry ? FERRY.roll * (passing ? swell(seconds,.9,2) : .6*swell(seconds,.8*pace,phase+2))
+        : .028*swell(seconds,pace,phase)
+      vessel.position.y += heave * much * vessel.scale.y
+      vessel.rotation.z = -lean * much
+      if (passing) {
+        const travel = seconds * .115, span = WINDOW_SPAN.width + 2
+        vessel.position.x += travel - span * Math.round(travel/span)
+      }
+    }
+  }
+}
+
+export function waterfront({
+  item = 'ferry', colour = 'navy', size = 1, motion = 'moored', light = 'evening', detail = 'high'
+} = {}) {
+  if (!['ferry','sailboat','quay','harbour'].includes(item) || !Object.hasOwn(paint,colour)
+    || !['day','evening'].includes(light) || !['low','high'].includes(detail)
+    || !['moored','passing'].includes(motion) || !Number.isFinite(size) || size < .5 || size > 2)
+    throw RangeError('Check waterfront options')
+  const root = new Group(), frame = new Group(), low = detail === 'low', evening = light === 'evening'
+  root.name = 'Waterfront'
+  root.add(frame)
+  const scene = item === 'harbour' || item === 'quay'
+  if (scene) {
+    const map = quayMap(!evening,low)
+    const panel = new Mesh(new BoxGeometry(WINDOW_SPAN.width, WINDOW_SPAN.height, .012),
+      new MeshStandardMaterial({ color:0, emissive:0xffffff, emissiveMap:map, roughness:1 }))
+    panel.name = 'Quay'
+    panel.position.y = WINDOW_SPAN.height * (.5-WATERLINE)
+    frame.add(panel)
+  }
+  function launch(name, ferry, scale, x, y, z, passing, phase, tint) {
+    const vessel = boat(ferry,tint,low,evening)
+    vessel.name = name
+    vessel.position.set(x,y,z)
+    vessel.scale.setScalar(scale)
+    vessel.userData.voyage = { home:[x,y,z], ferry, passing, phase }
+    frame.add(vessel)
+  }
+  if (item !== 'quay') {
+    const ferry = item !== 'sailboat', passing = motion === 'passing'
+    launch(ferry ? 'Ferry' : 'Sailboat', ferry, size, 0, scene ? -.082 : 0, scene ? .19 : 0, passing, 1.3, colour)
+    if (scene) {
+      const berths = low ? [.61,1.94,5.08,6.81] : [.61,1.94,2.18,4.82,5.08,5.34,6.81,7.06]
+      berths.forEach((at,i) => launch('Mooring-'+i,false,.8+.2*Math.sin(i),at-WINDOW_SPAN.width/2,
+        -.028,.045,false,i*2.7,i%3 ? 'ivory' : 'pine'))
+    }
+  }
+  const bounds = new Box3().setFromObject(root,true)
+  bounds.getCenter(frame.position).negate()
+  frame.position.y = -bounds.min.y
+  root.updateMatrixWorld(true)
+  return { root, sample:waterfrontMotion(root) }
+}

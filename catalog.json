@@ -284,6 +284,18 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "waterfront": {
+      "origin":"base centre, +Y up, bow +X, waterfront faces +Z",
+      "example":{"item":"harbour","motion":"passing","size":1.75},
+      "parameters":{
+        "item":{"enum":["ferry","sailboat","quay","harbour"],"default":"ferry"},
+        "colour":{"enum":["navy","red","pine","ivory"],"default":"navy","when":{"item":["ferry","sailboat","harbour"]}},
+        "size":{"unit":"ratio","min":0.5,"max":2,"default":1,"when":{"item":["ferry","sailboat","harbour"]}},
+        "motion":{"enum":["moored","passing"],"default":"moored","when":{"item":["ferry","sailboat","harbour"]}},
+        "light":{"enum":["day","evening"],"default":"evening"},
+        "detail":{"enum":["high","low"],"default":"high"}
+      }
+    },
     "belongings": {
       "origin":"base centre, +Y up, Grip at attachment",
       "example":{"item":"umbrella","colour":"navy"},
@@ -576,6 +588,8 @@
     {"name":"Bar stool","path":"examples/stool.glb","kind":"stool","options":{}},
     {"name":"Tufted banquette","path":"examples/banquette.glb","kind":"banquette","options":{}},
     {"name":"Lounge table","path":"examples/lounge-table.glb","kind":"loungeTable","options":{}},
+    {"name":"Archipelago ferry","path":"examples/ferry.glb","kind":"waterfront","options":{}},
+    {"name":"Evening harbour","path":"examples/harbour.glb","kind":"waterfront","options":{"item":"harbour","motion":"passing","size":1.75}},
     {"name":"Leather handbag","path":"examples/belongings.glb","kind":"belongings","options":{}},
     {"name":"Loft bed","path":"examples/loft-bed.glb","kind":"loftBed","options":{}},
     {"name":"Furnished loft bed","path":"examples/loft-bed-furnished.glb","kind":"loftBed","options":{"computer":"desktop","lamp":"table","books":"stack","headphones":"stand","bedding":"unmade"}},
