@@ -7,6 +7,7 @@ The original projects retain their own terms.
 
 | Component | Origin and changes |
 | --- | --- |
+| belongings.js and belongings.glb | Issue 39. Selected project-authored patterns, folds, fittings and tableware from UntappdBolaget 3739f920f, bar/belongings.ts, umbrella.ts and bartender-geometry.ts. Lunden 88cf3de2a contributed the rounded display from src/avatarphone.js, three-lens option and napkin colours from src/config.js. The hanging wardrobe coats and wire fruit basket serve different uses. The grant above covers these contributions only. No app, owner, hand, screen content or third-party assets. |
 | dial.ts | UntappdBolaget wall-clock.ts, revision 1bc2b07b2. Separated drawing and geometry from the application clock, audio and camera. |
 | glass.ts | UntappdBolaget glass-profile.ts, 19dbed128. Local ID union and standalone profiles. |
 | Irish glass and handle.ts | New Foundry work for issue 24. The footed glass has proportions estimated from general knowledge of glasses for hot drinks. No product was measured or copied. The handle joint was moved out of mug.js, unchanged. |
@@ -85,6 +86,7 @@ node tools/make.js bean bean.glb '{"segments":48}'
 node tools/make.js stool stool.glb
 node tools/make.js banquette banquette.glb
 node tools/make.js loungeTable lounge-table.glb
+node tools/make.js belongings belongings.glb
 node tools/make.js loftBed loft-bed.glb
 node tools/make.js loftBed loft-bed-furnished.glb '{"computer":"desktop","lamp":"table","books":"stack","headphones":"stand","bedding":"unmade"}'
 node tools/make.js winter wreath.glb '{"piece":"wreath"}'

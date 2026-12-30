@@ -1869,3 +1869,42 @@ into the gait. `solveFeet` is the same calculation without easing or memory.
   `footDefaults` for names and values.
 - The foot rolls neither sideways nor over its toes, and a swinging foot is not
   lifted over obstacles.
+
+## Guest belongings and tableware
+
+Generate one object at a time. The saved leather handbag has a 280 mm body and
+a rolled handle. All dimensions are illustrative estimates from the host scenes
+for viewing at about 0.5–2 m. The origin is at the centre of the base in metres,
+with +Y up. The nominal dimensions below precede the uniform `size` multiplier.
+
+```sh
+npm run make -- belongings folded.glb '{"item":"coat","hanging":"no","colour":"navy"}'
+npm run make -- belongings hook.glb '{"item":"umbrella","material":"matte","detail":"low"}'
+npm run make -- belongings mobile.glb '{"item":"phone","face":"up","lenses":3}'
+```
+
+| Item | Placement at size 1 |
+| --- | --- |
+| handbag | Set the base down or suspend from the handle at 244 mm. |
+| umbrella | Hook under the crook, 640 mm from grip to tip. Set `hanging` to `no` to lay it down. |
+| coat, scarf | Suspend by the gathered end or lay the folds on a seat with `hanging` set to `no`. Cuts are 460 and 330 mm long before fringe. |
+| phone | 150 × 72 × 8 mm case, camera bump above the back. Defaults to face down. |
+| menu, napkin, bowl | Stand the double-sided card in its 112 mm block, lay the 122 mm folded linen flat or use the 120 mm hollow stoneware bowl. Add food separately. |
+
+Sync the `belongings` module. Place the returned root in the parent's frame.
+For a hook at a known position in that frame, subtract the transformed grip
+offset after applying any desired rotation. The bar supplies the guest and motion.
+
+```js
+import { belongings } from './src/realism-foundry-3d/belongings.js'
+const { root, pivot } = belongings({ item: 'umbrella' })
+root.position.copy(hookPosition).sub(pivot.position.clone().applyQuaternion(root.quaternion))
+const mobile = belongings({ item: 'phone', face: 'up' }, { screen: portraitTexture })
+```
+
+The optional Three.js texture is supplied by the caller. It covers the emissive
+`Screen` mesh with the top toward the camera island. The CLI leaves it dark.
+Use only cleared imagery for exports. Natural material uses vertex shading
+with rough wool and linen, smoother leather, glazed stoneware and satin.
+Matte and polished override roughness. Low detail reduces tessellation,
+fringe count or small print for a phone viewport.

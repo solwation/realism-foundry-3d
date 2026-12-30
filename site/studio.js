@@ -13,6 +13,7 @@ import { bean, espresso, espressoPoints, grinder, jug } from './src/espresso.js'
 import { spoon } from './src/spoon.js'
 import { stool, banquette, loungeTable } from './src/furniture.js'
 import { loftBed } from './src/loft-bed.js'
+import { belongings } from './src/belongings.js'
 import { winter } from './src/winter.js'
 import { gramophone } from './src/gramophone.js'
 import { bell } from './src/bell.js'
@@ -28,7 +29,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,winter,gramophone,bell,chalkboard,dog}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,gramophone,bell,chalkboard,dog}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -106,7 +107,7 @@ function frame(){
     d=.62/Math.min(1,camera.aspect)
   }
   const lying=kind==='spoon'||kind==='scoop'
-  const flat=kind==='coaster'||kind==='strainer'||(kind==='toolMat'&&params.layout==='bare')
+  const flat=(kind==='belongings'&&(['napkin','phone','bowl'].includes(params.item)||params.hanging==='no'))||kind==='coaster'||kind==='strainer'||(kind==='toolMat'&&params.layout==='bare')
   const view=kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
   camera.position.copy(controls.target).add(view.multiplyScalar(d))
   controls.minDistance=.35*d;controls.maxDistance=4*d
@@ -137,11 +138,13 @@ function mount(model,reset=true){
     root.traverse(m=>{
       if(m.isInstancedMesh)m.dispose()
       m.geometry?.dispose()
-      m.material?.map?.dispose()
-      m.material?.roughnessMap?.dispose()
-      m.material?.normalMap?.dispose()
-      m.material?.emissiveMap?.dispose()
-      m.material?.dispose()
+      for(const material of [m.material].flat()){
+        material?.map?.dispose()
+        material?.roughnessMap?.dispose()
+        material?.normalMap?.dispose()
+        material?.emissiveMap?.dispose()
+        material?.dispose()
+      }
     })
   }
   root=model.root
@@ -478,7 +481,7 @@ async function start(){
     ['Bar','Drinks & glasses','glass bottle'],
     ['Bar','Bar tools','shaker jigger strainer scoop corkscrew coaster toolMat'],
     ['Bar','Equipment','fridge glassShelf taps bell chalkboard'],
-    ['Interior','Furniture','stool banquette loungeTable loftBed'],
+    ['Interior','Furniture','stool banquette loungeTable loftBed belongings'],
     ['Interior','Decor & lighting','clock lamp winter gramophone'],
     ['Interior','Materials','board'],
     ['Characters','People','human'],

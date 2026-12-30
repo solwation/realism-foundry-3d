@@ -284,6 +284,20 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "belongings": {
+      "origin":"base centre, +Y up, Grip at attachment",
+      "example":{"item":"umbrella","colour":"navy"},
+      "parameters":{
+        "item":{"enum":["handbag","umbrella","coat","scarf","phone","menu","napkin","bowl"],"default":"handbag"},
+        "colour":{"enum":["original","wine","navy","linen","sky","ochre"],"default":"original"},
+        "material":{"enum":["natural","matte","polished"],"default":"natural"},
+        "size":{"unit":"ratio","min":0.65,"max":1.35,"default":1},
+        "hanging":{"enum":["yes","no"],"default":"yes","when":{"item":["umbrella","coat","scarf"]}},
+        "face":{"enum":["down","up"],"default":"down","when":{"item":["phone"]}},
+        "lenses":{"enum":[2,3],"default":2,"when":{"item":["phone"]}},
+        "detail":{"enum":["high","low"],"default":"high"}
+      }
+    },
     "loftBed": {
       "origin":"centre of footprint on Y=0, X along mattress, open front toward +Z",
       "example":{"mattress":0.1,"computer":"laptop","bedding":"unmade","detail":"low"},
@@ -486,6 +500,7 @@
     {"name":"Bar stool","path":"examples/stool.glb","kind":"stool","options":{}},
     {"name":"Tufted banquette","path":"examples/banquette.glb","kind":"banquette","options":{}},
     {"name":"Lounge table","path":"examples/lounge-table.glb","kind":"loungeTable","options":{}},
+    {"name":"Leather handbag","path":"examples/belongings.glb","kind":"belongings","options":{}},
     {"name":"Loft bed","path":"examples/loft-bed.glb","kind":"loftBed","options":{}},
     {"name":"Furnished loft bed","path":"examples/loft-bed-furnished.glb","kind":"loftBed","options":{"computer":"desktop","lamp":"table","books":"stack","headphones":"stand","bedding":"unmade"}},
     {"name":"Fir wreath","path":"examples/wreath.glb","kind":"winter","options":{"piece":"wreath"}},
