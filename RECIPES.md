@@ -977,6 +977,39 @@ directly. The latter preserves Foundry's folds and both endpoints.
 | Clear desk | 12 | 20,158 | 5,658 | 1,025,708 |
 | Furnished | 35 | 29,998 | 9,938 | 1,431,192 |
 
+### Oktoberfest
+
+Choose Oktoberfest in Tools or sync the `oktoberfest` module. The saved
+[lidded stein](examples/stein.glb) rests at its foot and stands 205 mm high. To open it, rotate
+`root.getObjectByName('Lid').rotation.z` from zero towards −1 radian.
+
+- **piece** selects `stein` (default), `hops` with leaves and cone
+  clusters, `arch` with five gathered swags, `banner` with a wooden rod and
+  swallowtail, or `bunting` with two swags per 1.2 m.
+- For hanging hearts, use the shared `snacks({food:"heart", word:"Prost"})` recipe. Its 200 mm heart takes up to 12 characters. Choose a blue, red or green ribbon.
+- **size** scales from 0.5 to 2, default 1. **colour** changes the accent
+  from `original` to `wine`, `gold` or `pine`. **seed** (0–65535, default
+  4791) varies hop growth. **detail** defaults to `high`. Choose `low`
+  for a phone. Pieces face +Z and sit on Y = 0 by default.
+
+```sh
+npm run make -- oktoberfest heart.glb '{"text":"Skål!","colour":"wine"}'
+npm run make -- oktoberfest flag.glb '{"piece":"banner","detail":"low"}'
+```
+
+JavaScript callers can supply **points** for hops or bunting, in metres
+in the parent's frame. Use 2–65 points at least 5 mm apart, up to 12 m
+of chords. The supports stay in place when size changes. The first
+point is the Support pivot. Run fabric across a span with room to drop.
+
+```js
+import { oktoberfest } from './src/realism-foundry-3d/oktoberfest.js'
+
+const { root } = oktoberfest({
+  piece: 'hops', seed: 54, points: [[0, 2, 0], [.6, 1.85, 0], [1.2, 2, 0]]
+})
+```
+
 ### Spring and summer decorations
 
 Choose **Spring and summer decorations** in the studio or sync the `summer`

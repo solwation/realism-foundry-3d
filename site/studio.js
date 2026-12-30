@@ -14,6 +14,7 @@ import { spoon } from './src/spoon.js'
 import { stool, banquette, loungeTable } from './src/furniture.js'
 import { loftBed } from './src/loft-bed.js'
 import { belongings } from './src/belongings.js'
+import { oktoberfest } from './src/oktoberfest.js'
 import { summer } from './src/summer.js'
 import { winter } from './src/winter.js'
 import { gramophone } from './src/gramophone.js'
@@ -33,7 +34,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -110,7 +111,7 @@ function frame(){
   const dogs=kind==='dog'
   // A long suspension leaves little of the shade visible at the usual distance.
   const tallPendant=kind==='lamp' && (params.style??'pendant')==='pendant' && size.y>4*size.x
-  const strand=(kind==='winter'&&['lights','garland'].includes(params.piece)) || (kind==='summer'&&['flags','garland'].includes(params.piece))
+  const strand=(kind==='oktoberfest'&&['hops','bunting','arch'].includes(params.piece)) || (kind==='winter'&&['lights','garland'].includes(params.piece)) || (kind==='summer'&&['flags','garland'].includes(params.piece))
   const distance=kind==='human'||strand?1.95:tallPendant?1.8:2.65
   let d=dogs?Math.max(size.y,(size.z*.75+size.x*.65)/camera.aspect)*1.95:Math.max(size.y,size.x/camera.aspect,size.z)*distance
   const eyes=root.getObjectByName('Eyes')
@@ -410,7 +411,7 @@ function fields(){
           $('option-top').focus()
         }
         enable()
-        generate(natural || newStyle || (['winter','summer'].includes(kind) && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || (kind==='snacks' && ['food','serving'].includes(key)) || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
+        generate(natural || newStyle || (['winter','summer','oktoberfest'].includes(kind) && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || (kind==='snacks' && ['food','serving'].includes(key)) || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
       }
     }else{
       const k=p.integer?1:1000
@@ -542,7 +543,7 @@ async function start(){
     ['Bar','Equipment','fridge glassShelf taps bell chalkboard'],
     ['Interior','Furniture','stool banquette loungeTable loftBed belongings'],
     ['Interior','Plants','palm'],
-    ['Interior','Decor & lighting','clock lamp winter summer gramophone'],
+    ['Interior','Decor & lighting','clock lamp winter summer oktoberfest gramophone'],
     ['Interior','Materials','board'],
     ['Characters','People','human'],
     ['Characters','Animals','dog']

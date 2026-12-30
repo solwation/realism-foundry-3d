@@ -21,6 +21,7 @@ const catalog = {
   furniture: ['furniture.js', 'cushions.js', 'materials.js', 'finishes.ts'],
   belongings: ['belongings.js', 'patches.js'],
   loftBed: ['loft-bed.js', 'loft-parts.js', 'bedding.js', 'loft-desk.js', 'lamp.js', 'materials.js', 'finishes.ts', 'timber.js'],
+  oktoberfest: ['oktoberfest.js', 'decor.js'],
   summer: ['summer.js', 'decor.js', 'finishes.ts'],
   winter: ['winter.js', 'decor.js', 'cloth.js', 'winter-tree.js', 'lamp.js', 'materials.js', 'finishes.ts'],
   gramophone: ['gramophone.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
