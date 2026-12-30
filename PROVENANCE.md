@@ -16,6 +16,8 @@ The original projects retain their own terms.
 | Coffee mug, creamware and celadon | New Foundry work for issue 8. Geometry written from the listed illustrative dimensions. No imported models, scenes, graphics or scans. |
 | Round bowl of the mug | New Foundry work for issue 15. An ellipse on a foot ring, with proportions estimated from general knowledge of cappuccino cups. No product was measured or copied. |
 | saucer.js and saucer.glb | New Foundry work for issue 16. A turned profile with proportions estimated from general knowledge of coffee saucers. No product was measured or copied. |
+| spoon.js and spoon.glb | New Foundry work for issue 25. Proportions estimated from general knowledge of teaspoons. No product was measured or copied. |
+| espresso.js, espresso.glb, grinder.glb and jug.glb | Written for UntappdBolaget (coffee-machine.ts at 2a03f497), moved here and refined for issue 23. The stepped crest and brass bars are general Art Deco motifs. No maker's machine was measured or copied, and it has no lettering or marks. |
 | timber.js and board | New Foundry work for issue #9. Original procedural pattern and shader code, written from general knowledge of sawn timber and checked on synthetic boards only. No host code, scans, photographs or textures. |
 | body-shape.js and foot-contact.js | New Foundry work for issue 7. No host code or datasets. The mannequin made for the same issue was replaced by the human below. |
 | human-data.js | Derived from MakeHuman's base mesh hm08, macro and head targets, default rig and weights at makehumancommunity/makehuman a8bc2d54ff0ac92e78ff71431b1023eda42bf482, CC0 1.0 by its LICENSE.md, section C. Read as data. No MakeHuman program code, which is AGPL. |
@@ -35,6 +37,10 @@ node tools/make.js jigger jigger.glb
 node tools/make.js mug mug.glb
 node tools/make.js mug cappuccino.glb '{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}'
 node tools/make.js saucer saucer.glb '{"well":0.027}'
+node tools/make.js spoon spoon.glb
+node tools/make.js espresso espresso.glb
+node tools/make.js grinder grinder.glb
+node tools/make.js jug jug.glb
 node tools/make.js glass goblet.glb '{"shape":"belgian"}'
 node tools/make.js glass irish.glb '{"shape":"irish"}'
 node tools/make.js board board.glb '{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}'

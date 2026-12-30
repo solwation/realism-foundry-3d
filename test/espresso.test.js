@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { espresso, espressoPoints, grinder, jug, portafilter } from '../src/espresso.js'
+import { mug } from '../src/mug.js'
+
+const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b)
+const box = object => new Box3().setFromObject(object, true)
+const espressoCup = { height: .06, radius: .032, bowl: .8, wall: .003, handle: .014, tube: .004, attachment: .036 }
+
+for (const [name, options] of [['default', {}], ['single', { width: .28, groups: 1, style: 'plain' }], ['largest', { width: .9, height: .32 }], ['lowest', { width: .4, height: .21 }]]) {
+  test(name + ' machine stands on its feet, with room for a cup under each group', () => {
+    const { root, points } = espresso(options), { width = .44, height = .232, groups = 2 } = options, all = box(root)
+    near(all.min.y, 0)
+    near(box(root.getObjectByName('Housing')).max.y, height)
+    assert.ok(all.max.x < width / 2 + .004 && all.min.x > -width / 2 - .004)
+    assert.equal(points.groups.length, groups)
+    root.updateMatrixWorld(true)
+    const holders = points.groups.map((_, i) => root.getObjectByName('Portafilter-' + (i + 1)))
+    for (const [i, { handle, cup, spout }] of points.groups.entries()) {
+      assert.deepEqual(holders[i].position.toArray(), handle)
+      const { root: made } = mug(espressoCup), filled = box(holders[i])
+      made.position.set(...cup)
+      made.rotation.y = Math.PI / 2
+      assert.ok(box(made).max.y < filled.min.y - .003, 'the cup meets the spouts')
+      near(filled.min.y, spout[1], .004)
+      near(box(root.getObjectByName('Housing')).max.y, height)
+    }
+    // The grate carries the cup. Nothing of the machine is higher where it stands.
+    const p = root.getObjectByName('Housing').geometry.attributes.position
+    let grate = 0
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) > .04 && p.getY(i) < .06) grate = Math.max(grate, p.getY(i))
+    near(grate, points.groups[0].cup[1])
+    // Wands hang clear of the portafilters and end where they say.
+    for (const [i, at] of points.wands.entries()) {
+      const wand = box(root.getObjectByName('Wand-' + (i + 1)))
+      near(wand.min.y, at[1], .0015)
+      for (const holder of holders) assert.ok(!wand.intersectsBox(box(holder)))
+    }
+  })
+}
+
+test('points need no geometry and equal those of the machine', () => {
+  for (const options of [{}, { groups: 1, width: .3 }, { height: .3, width: .7 }]) assert.deepEqual(espresso(options).root.userData.points, JSON.parse(JSON.stringify(espressoPoints(options))))
+})
+test('a narrow machine has one group', () => assert.equal(espressoPoints({ width: .3 }).groups.length, 1))
+test('machine refuses sizes that are impossible alone or together', () => {
+  for (const bad of [{ width: .27 }, { width: NaN }, { height: .33 }, { groups: 3 }, { style: 'baroque' }, { segments: 20.5 }, { body: 'foil' }]) assert.throws(() => espresso(bad), RangeError, JSON.stringify(bad))
+  assert.throws(() => espresso({ width: .39, groups: 2 }), /Two groups/)
+})
+test('a portafilter locks under the group and rests in the fork of the grinder', () => {
+  const holder = portafilter().root, reach = box(holder)
+  near(reach.max.z, .149, .001)
+  const { root, points } = espresso(), group = box(root.getObjectByName('Housing'))
+  assert.ok(group.max.y > points.groups[0].handle[1])
+  for (const height of [.24, .26, .4]) {
+    const { root: made, points: { handle, chute } } = grinder({ height })
+    near(box(made).max.y, height)
+    holder.position.set(...handle)
+    holder.updateMatrixWorld(true)
+    const bowl = box(holder.getObjectByName('Bowl')), p = made.getObjectByName('Metal').geometry.attributes.position, column = box(made.getObjectByName('Column'))
+    // The fork ends just under the bowl's rim, the chute over it, the column behind it.
+    let fork = -1, over = 1
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) > handle[2] - .01) p.getY(i) < handle[1] ? fork = Math.max(fork, p.getY(i)) : over = Math.min(over, p.getY(i))
+    assert.ok(fork < handle[1] - .012 && fork > handle[1] - .03, 'fork at ' + fork)
+    near(over, chute[1], .003)
+    assert.ok(over > handle[1] + .004)
+    assert.ok(bowl.min.z > column.max.z - .002)
+  }
+})
+for (const options of [{}, { height: .11, radius: .04 }, { height: .15, radius: .055 }]) {
+  test('milk jug ' + JSON.stringify(options) + ' has a lip, an even wall and a clear cavity', () => {
+    const { height = .08, radius = .031 } = options, { root, lip, inside } = jug(options), all = box(root)
+    near(all.min.y, 0)
+    near(all.max.y, height)
+    near(-all.min.x, lip[0], .001)
+    assert.ok(all.max.x > radius + .01)
+    for (const y of [.01, height / 2, height * .8]) assert.ok(inside(y) > radius * .8 && inside(y) < radius + .001)
+    // No part of the body lies inside the milk.
+    const p = root.getObjectByName('Body').geometry.attributes.position, at = new Vector3()
+    for (let i = 0; i < p.count; i++) {
+      at.fromBufferAttribute(p, i)
+      if (at.y > .004 && at.y < height * .5) assert.ok(Math.hypot(at.x, at.z) > inside(at.y) - 1e-5)
+    }
+  })
+}
+test('jug and grinder refuse bad sizes', () => {
+  assert.throws(() => jug({ radius: .055 }), /too low/)
+  assert.throws(() => jug({ height: .16 }), RangeError)
+  assert.throws(() => grinder({ height: .23 }), RangeError)
+  assert.throws(() => grinder({ hopper: 'foil' }), RangeError)
+})
+test('saved machine reloads with its moving parts and points', async () => {
+  const bytes = readFileSync(new URL('../examples/espresso.glb', import.meta.url))
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  for (const name of ['Portafilter-1', 'Portafilter-2', 'Paddle-1', 'Paddle-2', 'Wand-1', 'Wand-2', 'Needle', 'Lamp']) assert.ok(scene.getObjectByName(name), name)
+  near(scene.getObjectByName('Espresso_machine').userData.points.groups[1].handle[0], .44 * .2273)
+})

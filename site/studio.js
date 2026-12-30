@@ -5,6 +5,8 @@ import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
 import { clock, glass, shaker, jigger } from './src/objects.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
+import { espresso, grinder, jug } from './src/espresso.js'
+import { spoon } from './src/spoon.js'
 import { board } from './src/timber.js'
 import { human } from './src/people.js'
 import { validate } from './validate.js'
@@ -12,7 +14,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,mug,saucer}
+const factories={clock,board,glass,human,shaker,jigger,mug,saucer,espresso,grinder,jug,spoon}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -151,7 +153,7 @@ function fields(){
     }else{
       const k=p.integer?1:1000
       input.type='range'
-      input.step=key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && p.max<.03 ? .1 : (kind==='mug' || kind==='saucer') && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
+      input.step=key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && p.max<.03 ? .1 : ['mug','saucer','jug','spoon'].includes(kind) && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
       input.min=p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
       input.value=value===null?-1:value*k

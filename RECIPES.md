@@ -238,6 +238,83 @@ root.add(cup)
 scene.add(root)
 ```
 
+### Spoon
+
+One closed surface with a hollow bowl, even thickness and round edges. It lies on
+Y=0 on the bottom of its bowl and the tip of its handle, bowl toward -Z and handle
+toward +Z. The bowl is 0.24 of the length wide.
+
+```sh
+npm run make -- spoon spoon.glb '{"length":0.1,"finish":"brass"}'
+```
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| length | 0.125 | 0.09–0.22 | Tip to tip. 0.1 is a coffee spoon, 0.125 a teaspoon, 0.2 a tablespoon. |
+| finish | steel | any finish | Steel, brass and porcelain all work |
+| segments | 48 | 16–128 | Steps around a section, and half the rows along it |
+
+On a [saucer](#saucer) it rests on the plate at both ends, beside the cup. With
+`rotation.order = 'YXZ'`, place it at x, y, 0 with this pitch about X and roll about Z.
+Turn a parent about Y to choose the side. Select the `spoon` module.
+
+| Saucer for | length | x | y | pitch | roll |
+| --- | --- | --- | --- | --- | --- |
+| Cappuccino | 0.115 | 0.052 | 0.0192 | -0.006 | -0.073 |
+| Espresso | 0.095 | 0.038 | 0.0164 | -0.001 | -0.099 |
+| Large latte | 0.125 | 0.0595 | 0.021 | -0.0125 | -0.053 |
+
+### Espresso machine, grinder and milk jug
+
+A low machine with one or two groups, steam wands, a drip tray, a pressure gauge, a
+pilot lamp and a rail for warm cups, and the grinder and the jug that go with it.
+Base centre at the origin, +Y up, the barista toward +Z. All sizes are in metres.
+Everything is in the `espresso` module.
+
+```sh
+npm run make -- espresso machine.glb '{"width":0.32,"groups":1,"style":"plain","panel":"creamware"}'
+npm run make -- grinder grinder.glb '{"height":0.32,"body":"enamel"}'
+npm run make -- jug jug.glb '{"height":0.11,"radius":0.04}'
+```
+
+| Machine | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| width | 0.44 | 0.28–0.9 | Two groups need 0.4. The depth is always 0.46. |
+| height | 0.232 | 0.21–0.32 | Table to the plate where cups warm. The rail adds 24 mm. |
+| groups | 2, or 1 under 0.4 wide | 1 or 2 | |
+| style | deco | deco, plain | Deco adds a stepped crest and bars on the ends |
+| body, panel, trim, grip | steel, ink, brass, ink | any finish | |
+| segments | 32 | 12–96 | Steps around the round parts. 16 is enough across a room. |
+
+| Grinder and jug | Default | Range |
+| --- | --- | --- |
+| grinder height | 0.26 | 0.24–0.4 |
+| grinder body, trim, metal, hopper | ink, brass, steel, glass | any finish |
+| jug height, to the lip | 0.08 | 0.07–0.15, at least twice the radius |
+| jug radius | 0.031 | 0.028–0.055 |
+
+**Parts that move** have a node of their own: `Portafilter-1`, `Paddle-1` (turn it about
+Z), `Wand-1` (swings about its joint), `Needle` (rotation.z from 2.2 at rest to -2.2 at
+16 bar) and `Lamp`. The other meshes are one for each finish, so a machine that
+stands still can be drawn in few calls.
+
+**Points** say where things go: each group's `handle`, `cup` and `spout`, the `wands`,
+`paddles`, the `rack` for cups and the grinder's `handle` and `chute`. The factories
+return them, a saved GLB has them in `userData.points`, and `espressoPoints(options)`
+gives them without building anything. `portafilter()` makes a loose handle whose
+origin is the middle of its basket's rim. The jug returns its `lip` and the radius
+`inside(y)` for the milk.
+
+```js
+import { espresso, grinder, jug, portafilter } from './src/realism-foundry-3d/espresso.js'
+import { mug } from './src/realism-foundry-3d/mug.js'
+const { root, points } = espresso()
+const cup = mug({ height: .06, radius: .032, bowl: .8, wall: .003, handle: .014, tube: .004, attachment: .036 }).root
+cup.position.set(...points.groups[0].cup)
+root.add(cup)
+scene.add(root)
+```
+
 ### Weathered timber
 
 The timber finish is for outdoor boards: silvered wood with growth rings, end

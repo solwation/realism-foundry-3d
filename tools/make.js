@@ -5,13 +5,15 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { clock, glass, shaker, jigger } from '../src/objects.js'
 import { mug } from '../src/mug.js'
 import { saucer } from '../src/saucer.js'
+import { espresso, grinder, jug } from '../src/espresso.js'
+import { spoon } from '../src/spoon.js'
 import { board } from '../src/timber.js'
 import { human } from '../src/people.js'
 import { installCanvas } from './node-canvas.js'
 
 installCanvas()
 const [kind, path, json = '{}'] = process.argv.slice(2)
-const factory = { clock, board, glass, human, shaker, jigger, mug, saucer }
+const factory = { clock, board, glass, human, shaker, jigger, mug, saucer, espresso, grinder, jug, spoon }
 if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
   throw Error('Usage: npm run make -- ' + Object.keys(factory).join('|') + ' output.glb [JSON options]')
 }

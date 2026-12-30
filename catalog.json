@@ -86,6 +86,52 @@
         "segments":{"integer":true,"min":24,"max":256,"default":96}
       }
     },
+    "spoon": {
+      "origin":"middle of its length, lying on Y=0, bowl toward -Z and handle toward +Z",
+      "example":{"length":0.1,"finish":"brass"},
+      "parameters":{
+        "length":{"min":0.09,"max":0.22,"default":0.125},
+        "finish":{"type":"finish","default":"steel"},
+        "segments":{"integer":true,"min":16,"max":128,"default":48}
+      }
+    },
+    "espresso": {
+      "origin":"centre of base, on Y=0, the barista toward +Z",
+      "example":{"width":0.32,"groups":1,"style":"plain","panel":"creamware"},
+      "parameters":{
+        "width":{"min":0.28,"max":0.9,"default":0.44},
+        "height":{"min":0.21,"max":0.32,"default":0.232,"measure":"Housing"},
+        "groups":{"enum":[1,2],"default":2},
+        "style":{"enum":["deco","plain"],"default":"deco"},
+        "body":{"type":"finish","default":"steel"},
+        "panel":{"type":"finish","default":"ink"},
+        "trim":{"type":"finish","default":"brass"},
+        "grip":{"type":"finish","default":"ink"},
+        "segments":{"integer":true,"min":12,"max":96,"default":32}
+      }
+    },
+    "grinder": {
+      "origin":"centre of base, on Y=0, the fork toward +Z",
+      "example":{"height":0.32,"body":"enamel"},
+      "parameters":{
+        "height":{"min":0.24,"max":0.4,"default":0.26},
+        "body":{"type":"finish","default":"ink"},
+        "trim":{"type":"finish","default":"brass"},
+        "metal":{"type":"finish","default":"steel"},
+        "hopper":{"type":"finish","default":"glass"},
+        "segments":{"integer":true,"min":12,"max":96,"default":32}
+      }
+    },
+    "jug": {
+      "origin":"centre of base, on Y=0, handle toward +X and lip toward -X",
+      "example":{"height":0.11,"radius":0.04},
+      "parameters":{
+        "height":{"min":0.07,"max":0.15,"default":0.08},
+        "radius":{"min":0.028,"max":0.055,"default":0.031,"maxWith":{"height":0.12}},
+        "finish":{"type":"finish","default":"steel"},
+        "segments":{"integer":true,"min":16,"max":128,"default":48}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"shape":"belgian","height":0.18},
@@ -147,7 +193,11 @@
     {"name":"Double jigger","path":"examples/jigger.glb","kind":"jigger","options":{}},
     {"name":"Coffee mug","path":"examples/mug.glb","kind":"mug","options":{}},
     {"name":"Cappuccino cup","path":"examples/cappuccino.glb","kind":"mug","options":{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}},
-    {"name":"Cappuccino saucer","path":"examples/saucer.glb","kind":"saucer","options":{"well":0.027}}
+    {"name":"Cappuccino saucer","path":"examples/saucer.glb","kind":"saucer","options":{"well":0.027}},
+    {"name":"Teaspoon","path":"examples/spoon.glb","kind":"spoon","options":{}},
+    {"name":"Espresso machine","path":"examples/espresso.glb","kind":"espresso","options":{}},
+    {"name":"Coffee grinder","path":"examples/grinder.glb","kind":"grinder","options":{}},
+    {"name":"Milk jug","path":"examples/jug.glb","kind":"jug","options":{}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},

@@ -1,0 +1,372 @@
+import {
+  BufferGeometry, CatmullRomCurve3, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group,
+  LatheGeometry, Matrix4, Mesh, Quaternion, Shape, SphereGeometry, TubeGeometry, Vector2, Vector3
+} from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { material } from './materials.js'
+
+const FULL = 2 * Math.PI, UP = new Vector3(0, 1, 0)
+const v = (x, y, z) => new Vector3(x, y, z)
+
+// ── Building blocks. Every one is indexed and has the same attributes, so they can be merged. ──
+
+// A box with bevelled edges. The bevels share the normals of the faces beside them, so they shade as round.
+function slab(w, h, d, x, y, z, bevel = .0015) {
+  const half = [w / 2, h / 2, d / 2], b = Math.min(bevel, ...half.map(n => n * .8)), position = [], normal = [], uv = [], index = []
+  const corner = (sx, sy, sz, axis) => (sx > 0 ? 12 : 0) + (sy > 0 ? 6 : 0) + (sz > 0 ? 3 : 0) + axis
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) for (const axis of [0, 1, 2]) {
+    const s = [sx, sy, sz], p = s.map((n, i) => n * (half[i] - (i === axis ? 0 : b)))
+    position.push(p[0] + x, p[1] + y + h / 2, p[2] + z)
+    normal.push(...s.map((n, i) => i === axis ? n : 0))
+    uv.push(.5 + p[(axis + 1) % 3] / Math.max(w, h, d), .5 + p[(axis + 2) % 3] / Math.max(w, h, d))
+  }
+  const face = (points, out) => {
+    const at = points.map(i => v(...position.slice(3 * i, 3 * i + 3)))
+    const turned = at[1].clone().sub(at[0]).cross(at[2].clone().sub(at[0])).dot(v(...out)) < 0
+    const [a, c, e, g] = turned ? [...points].reverse() : points
+    index.push(a, c, e)
+    if (g !== undefined) index.push(a, e, g)
+  }
+  const signs = [-1, 1]
+  for (const axis of [0, 1, 2]) {
+    const pick = (s, a, c) => { const p = []; p[axis] = s; p[(axis + 1) % 3] = a; p[(axis + 2) % 3] = c; return p }
+    for (const s of signs) face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => corner(...pick(s, a, c), axis)), pick(s, 0, 0))
+    for (const a of signs) for (const c of signs) {
+      const one = (axis + 1) % 3, two = (axis + 2) % 3, from = pick(-1, a, c), to = pick(1, a, c)
+      face([corner(...from, one), corner(...to, one), corner(...to, two), corner(...from, two)], pick(0, a, c))
+    }
+  }
+  for (const sx of signs) for (const sy of signs) for (const sz of signs) face([0, 1, 2].map(axis => corner(sx, sy, sz, axis)), [sx, sy, sz])
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(position, 3))
+  g.setAttribute('normal', new Float32BufferAttribute(normal, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  g.setIndex(index)
+  return g
+}
+const turned = (profile, sides) => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides)
+// A round bar from a to b, thicker or thinner at its far end.
+function rod(a, b, radius, sides = 10, end = radius) {
+  const along = b.clone().sub(a)
+  return new CylinderGeometry(end, radius, along.length(), sides)
+    .applyQuaternion(new Quaternion().setFromUnitVectors(UP, along.clone().normalize()))
+    .translate(...a.clone().add(b).multiplyScalar(.5).toArray())
+}
+const ball = (p, radius, sides = 12) => new SphereGeometry(radius, sides, Math.ceil(sides * .6)).translate(p.x, p.y, p.z)
+const pipe = (points, radius, steps, sides = 8, closed = false) => new TubeGeometry(new CatmullRomCurve3(points, closed, 'centripetal'), steps, radius, sides, closed)
+// A bead along points in one plane, with a ring at each point so that small corners stay round.
+function bead(points, flat, radius, sides, closed = false) {
+  const position = [], normal = [], uv = [], index = [], rows = closed ? points.length + 1 : points.length, n = points.length
+  const near = i => closed ? points[(i + n) % n] : points[Math.min(n - 1, Math.max(0, i))]
+  for (let i = 0; i < rows; i++) {
+    const out = near(i + 1).clone().sub(near(i - 1)).normalize().cross(flat)
+    for (let j = 0; j <= sides; j++) {
+      const a = FULL * j / sides, q = out.clone().multiplyScalar(Math.cos(a)).addScaledVector(flat, Math.sin(a))
+      position.push(...near(i).clone().addScaledVector(q, radius).toArray())
+      normal.push(...q.toArray())
+      uv.push(i / (rows - 1), j / sides)
+      if (!i || !j) continue
+      const c = i * (sides + 1) + j, b = c - sides - 1
+      index.push(b - 1, c - 1, b, b, c - 1, c)
+    }
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(position, 3))
+  g.setAttribute('normal', new Float32BufferAttribute(normal, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  g.setIndex(index)
+  return g
+}
+// A profile turned about +Y, laid over so that its top faces +Z.
+const facing = (profile, sides, x, y, z) => turned(profile, sides).rotateX(Math.PI / 2).translate(x, y, z)
+
+// Collects geometry by finish and makes one mesh of each.
+function parts() {
+  const kept = new Map()
+  return {
+    add(name, ...shapes) { kept.set(name, [...kept.get(name) ?? [], ...shapes]) },
+    into(root, coats) {
+      for (const [name, shapes] of kept) {
+        const all = shapes.map(g => g.index ? g : g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)))
+        const mesh = new Mesh(mergeGeometries(all), coats[name])
+        mesh.name = name
+        root.add(mesh)
+        for (const g of shapes) g.dispose()
+      }
+      return root
+    }
+  }
+}
+function coat(finish, name, options) {
+  const made = material(finish, options)
+  made.name = name + ' ' + finish
+  return made
+}
+function check(options, limits) {
+  for (const [name, [low, high]] of Object.entries(limits)) {
+    const value = options[name]
+    if (!Number.isFinite(value) || value < low || value > high) throw RangeError(`Expected ${name} from ${low} to ${high}`)
+  }
+  if (!Number.isInteger(options.segments)) throw RangeError('Integer segments required')
+}
+
+// ── The machine ──
+
+const DEPTH = .459, GRATE = .039, GROUP_Z = .087, BROW = .129, BACK = -.228, FACE = .012
+const machineOf = ({ width = .44, height = .232, groups = width < .4 ? 1 : 2, style = 'deco', body = 'steel', panel = 'ink', trim = 'brass', grip = 'ink', segments = 32 } = {}) =>
+  ({ width, height, groups, style, body, panel, trim, grip, segments })
+
+// Where things go, in metres from the middle of its base with +Z toward the barista.
+// The same options as the machine. It builds no geometry, so an app can call it freely.
+export function espressoPoints(options = {}) {
+  const given = machineOf(options), { width: w, height: top, groups } = given
+  check(given, { width: [.28, .9], height: [.21, .32], segments: [12, 96] })
+  if (![1, 2].includes(groups)) throw RangeError('Expected 1 or 2 groups')
+  if (!['deco', 'plain'].includes(given.style)) throw RangeError('Unknown style')
+  if (groups === 2 && w < .4) throw RangeError('Two groups need a width of 0.4 or more')
+  const across = groups === 1 ? [0] : [-w * .2273, w * .2273], face = top - .084, wand = w / 2 - .024
+  return {
+    // The middle of a locked portafilter's basket rim, and where a cup stands under it.
+    groups: across.map(x => ({ handle: [x, face, GROUP_Z], cup: [x, GRATE, GROUP_Z], spout: [x, face - .021, GROUP_Z] })),
+    paddles: across.map(x => [x, top - .029, BROW + .011]),
+    wands: [-wand, wand].map(x => [x, top - .107, .16]),
+    // The upper face, where cups warm inside the rail.
+    rack: { y: top, x: w / 2 - .036, z: [-.196, -.02] },
+    needle: [groups === 1 ? -.075 : 0, top - .029, BROW + .0098],
+    lamp: [groups === 1 ? .075 : .055, top - .029, BROW + .0055]
+  }
+}
+
+// Metres, base centre on the origin, +Y up, the barista at +Z.
+export function espresso(options = {}) {
+  const points = espressoPoints(options), { width: w, height: top, style, body, panel, trim, grip, segments: n } = machineOf(options)
+  const deco = style === 'deco', under = top - .06, face = top - .084, few = Math.max(8, Math.round(n / 2)), least = Math.max(6, Math.round(n / 3))
+  const root = new Group(), all = parts()
+  root.name = 'Espresso machine'
+
+  // Four feet and the base with its drip tray.
+  for (const x of [-1, 1]) for (const z of [-.196, .2]) all.add('Trim', turned([[0, 0], [.015, 0], [.016, .001], [.016, .006], [.011, .009], [.011, .014]], few).translate(x * (w / 2 - .03), 0, z))
+  all.add('Housing', slab(w, .018, DEPTH - .004, 0, .012, 0, .003))
+  all.add('Trim', slab(w + .004, .004, DEPTH, 0, .027, 0, .0012))
+  all.add('Tray', slab(w - .03, .003, .19, 0, .0302, .118, .0008))
+  const bars = 13, reach = .18
+  for (let i = 0; i < bars; i++) all.add('Housing', slab(w - .034, .0032, .0062, 0, GRATE - .0032, .118 + reach * (i / (bars - 1) - .5), .0012))
+  for (const x of [-1, 0, 1]) all.add('Housing', slab(.005, .003, reach, x * (w / 2 - .024), GRATE - .0058, .118, .0008))
+
+  // The boiler's housing, its top plate, and the brow over the groups.
+  all.add('Housing', slab(w - .028, top - .035, FACE - BACK, 0, .031, (FACE + BACK) / 2, .003), slab(w - .028, .004, BROW - BACK, 0, top - .004, (BROW + BACK) / 2, .0015))
+  all.add('Panels', slab(w - .028, .056, BROW - FACE + .004, 0, under, (BROW + FACE) / 2, .005))
+  for (const y of [under - .001, top - .012]) all.add('Trim', slab(w - .022, .004, .012, 0, y, BROW - .003, .0012))
+  // Its ends: one cut-out plate each, open before the wands, with a rounded edge moulding.
+  const [z0, z1, z2, low] = [BACK, .064, .089, .031], ends = new Shape()
+  ends.moveTo(-z0, low)
+  ends.lineTo(-z2, low)
+  ends.lineTo(-z2, top - .052)
+  ends.quadraticCurveTo(-z2, top - .036, -z1 - .009, top - .03)
+  ends.quadraticCurveTo(-z1, top - .024, -z1, top - .012)
+  ends.quadraticCurveTo(-z1, top, -z1 + .014, top)
+  ends.lineTo(-z0 - .014, top)
+  ends.quadraticCurveTo(-z0, top, -z0, top - .014)
+  ends.lineTo(-z0, low)
+  const edge = ends.getPoints(6).slice(1)
+  for (const side of [-1, 1]) {
+    const x = side * (w / 2 - .007), plate = new ExtrudeGeometry(ends, { depth: .0116, bevelSize: .0012, bevelThickness: .0012, bevelOffset: -.0012, bevelSegments: 2, curveSegments: 6 })
+    all.add('Panels', plate.rotateY(Math.PI / 2).translate(x - .0058, 0, 0))
+    // Laid on the outer corner of the plate, from the front of the base over the top to the back.
+    all.add('Trim', bead(edge.map(p => v(side * (w / 2 - .0006), p.y, -p.x)), v(1, 0, 0), .0021, 6))
+    if (deco) for (const z of [-.156, -.106, -.056, -.006]) all.add('Trim', slab(.004, .12, .006, side * (w / 2), .07, z, .0015))
+  }
+  // Three steps over the brow, as the towers of the time were built.
+  if (deco) for (const [i, wide] of [.21, .14, .07].entries()) all.add(i === 1 ? 'Panels' : 'Trim', slab(Math.min(wide, w * .5 - .07 * i), .012, .014, 0, top + .012 * i, BROW - .012, .0015))
+
+  // The groups: a bell on a neck out of the brow, with a collar the portafilter locks into.
+  for (const { handle: [x, , z] } of points.groups) {
+    const dy = face
+    all.add('Housing', turned([[0, dy + .0015], [.0315, dy + .0015], [.0325, dy], [.036, dy], [.0378, dy + .002], [.038, dy + .006], [.038, dy + .018], [.0365, dy + .0225], [.0325, dy + .0245], [.032, dy + .034]], n).translate(x, 0, z))
+    all.add('Trim', turned([[.0378, dy + .0055], [.0402, dy + .007], [.0408, dy + .0105], [.0402, dy + .014], [.0378, dy + .0155]], n).translate(x, 0, z))
+  }
+  // Knobs for the steam, each on a ring.
+  const eyes = top - .029
+  for (const [x] of points.wands) {
+    const at = x + Math.sign(x) * -.004
+    all.add('Trim', facing([[0, 0], [.0145, 0], [.0145, .003], [.0125, .0045], [0, .0045]], few, at, eyes, BROW))
+    all.add('Grips', facing([[0, .004], [.0118, .004], [.0128, .0055], [.0132, .0165], [.0115, .019], [0, .0195]], few, at, eyes, BROW))
+    all.add('Trim', facing([[0, .019], [.0085, .019], [.0085, .0205], [.0075, .0212], [0, .0212]], few, at, eyes, BROW))
+  }
+  // The gauge: a bezel, a pale dial with a red end of the scale.
+  const [gx, gy] = points.needle
+  all.add('Trim', facing([[0, -.002], [.0225, -.002], [.0235, .001], [.023, .0085], [.0215, .0105], [.0196, .0098], [.0192, .0075]], n, gx, gy, BROW))
+  all.add('Dial', new CircleGeometry(.0194, n).translate(gx, gy, BROW + .0078))
+  for (let i = 0; i <= 10; i++) {
+    const a = 2.2 - i * .44, long = i % 5 ? .0148 : .0135, out = (r, z) => v(gx - r * Math.sin(a), gy + r * Math.cos(a), BROW + z)
+    all.add(i > 7 ? 'Red marks' : 'Marks', rod(out(long, .0081), out(.0175, .0081), i % 5 ? .0004 : .0007, 4))
+  }
+  const [lx, ly] = points.lamp
+  all.add('Trim', facing([[0, -.002], [.0085, -.002], [.0088, .002], [.0078, .0048], [.0064, .0048], [.0062, .0035]], few, lx, ly, BROW))
+
+  // The rail round the top. Its posts stand on the plate.
+  const { x: rx, z: [from, to] } = points.rack, r = .012, rail = []
+  for (const [x, z, a] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= 4; i++) {
+    const t = (a + i / 4) * Math.PI / 2
+    rail.push(v(x * (rx + .016 - r) + r * Math.cos(t), top + .021, (z > 0 ? to + .016 - r : from - .016 + r) + r * Math.sin(t)))
+  }
+  all.add('Trim', bead(rail, UP, .0028, 8, true))
+  for (const x of [-1, 0, 1]) for (const z of [from - .016, to + .016]) all.add('Trim', turned([[.006, 0], [.006, .0015], [.0034, .003], [.0034, .021]], least).translate(x * (rx - .004), top, z))
+
+  const black = coat(grip, 'Grips'), steel = coat(body, 'Housing'), brass = coat(trim, 'Trim')
+  all.into(root, {
+    Housing: steel, Panels: coat(panel, 'Panels'), Trim: brass, Tray: coat('ink', 'Tray'), Grips: black,
+    Dial: coat('porcelain', 'Dial'), Marks: coat('ink', 'Marks'), 'Red marks': coat('enamel', 'Red marks')
+  })
+
+  // ── What moves. Each is a group or mesh of its own, turned about its own origin. ──
+  const move = (name, [x, y, z], build, coats) => {
+    const group = new Group(), own = parts()
+    group.name = name
+    group.position.set(x, y, z)
+    build(own.add)
+    root.add(own.into(group, coats))
+    return group
+  }
+  points.groups.forEach(({ handle }, i) => {
+    const { root: holder } = portafilter({ finish: body, collar: trim, grip, segments: n })
+    holder.name = 'Portafilter-' + (i + 1)
+    holder.position.set(...handle)
+    root.add(holder)
+  })
+  // Turn a paddle about Z to let the water through.
+  points.paddles.forEach((at, i) => move('Paddle-' + (i + 1), at, add => {
+    add('Paddle hub', facing([[0, -.013], [.0092, -.013], [.0092, -.001], [.0078, .0012], [0, .0018]], few, 0, 0, 0))
+    add('Paddle lever', rod(v(.006, .001, -.004), v(.027, .0045, .001), .0032, least, .0042), ball(v(.027, .0045, .001), .0044, least))
+  }, { 'Paddle hub': brass, 'Paddle lever': black }))
+  // A wand swings about its ball joint under the brow.
+  points.wands.forEach(([x, y, z], i) => {
+    const joint = [x, under - .002, .112], tip = v(0, y - joint[1], z - joint[2])
+    move('Wand-' + (i + 1), joint, add => {
+      add('Wand', ball(v(0, 0, 0), .0088, few), pipe([v(0, -.004, .001), v(0, -.0105, .018), v(0, -.0165, .036), v(0, -.03, .0455), v(0, tip.y + .012, tip.z - .0006)], .0038, 16, least),
+        rod(v(0, tip.y + .013, tip.z - .0006), v(0, tip.y + .004, tip.z), .0052, few), ball(v(0, tip.y + .0052, tip.z), .0052, few))
+    }, { Wand: steel })
+  })
+  const needle = new Group()
+  needle.name = 'Needle'
+  needle.position.set(...points.needle)
+  // Nine bar on a scale to sixteen. Its turn is 2.2 at rest and -2.2 at the end of the scale.
+  needle.rotation.z = 2.2 - 4.4 * 9 / 16
+  const hand = new Mesh(mergeGeometries([rod(v(0, -.006, 0), v(0, .0165, 0), .0008, 4, .0004), rod(v(0, 0, -.001), v(0, 0, .0012), .0024, least)]), coat('enamel', 'Needle'))
+  hand.name = 'Pointer'
+  needle.add(hand)
+  root.add(needle)
+  const lamp = new Mesh(new SphereGeometry(.0062, few, 4, 0, FULL, 0, Math.PI / 2).scale(1, .45, 1).rotateX(Math.PI / 2), coat('enamel', 'Lamp', { emissive: 0xff8a2a, emissiveIntensity: 1 }))
+  lamp.name = 'Lamp'
+  lamp.position.set(lx, ly, BROW + .0038)
+  root.add(lamp)
+  root.userData.points = points
+  return { root, points }
+}
+
+// A portafilter with its basket. The origin is the middle of the basket's rim, +Y is up and the grip points to +Z.
+// The grip reaches 149 mm out. 13 mm of ground coffee fits under the rim.
+export function portafilter({ finish = 'steel', collar = 'brass', grip = 'ink', segments = 24 } = {}) {
+  check({ segments }, { segments: [12, 96] })
+  const root = new Group(), all = parts(), few = Math.max(8, Math.round(segments / 2))
+  root.name = 'Portafilter'
+  all.add('Bowl', turned([[0, -.0145], [.016, -.0145], [.0245, -.0115], [.0288, -.0065], [.0296, -.0012], [.0305, -.0008], [.0305, 0], [.0282, 0], [.0274, -.0008], [.0268, -.0126], [0, -.0128]], segments))
+  // Two lugs lock it in the group, and two spouts share the coffee.
+  for (const s of [-1, 1]) {
+    all.add('Bowl', slab(.007, .004, .012, s * .0315, -.0045, 0, .0012))
+    all.add('Bowl', pipe([v(0, -.0166, 0), v(s * .004, -.0166, 0), v(s * .0098, -.0172, 0), v(s * .011, -.0212, 0)], .0036, 8, few))
+  }
+  all.add('Bowl', rod(v(0, -.0045, .026), v(0, -.0075, .059), .0062, few, .0054))
+  all.add('Collar', rod(v(0, -.0075, .056), v(0, -.0082, .065), .0106, few, .0112))
+  const tail = turned([[0, 0], [.0092, 0], [.0098, .004], [.0088, .016], [.0094, .034], [.0118, .058], [.0125, .073], [.0112, .081], [.006, .0852], [0, .086]], few)
+  all.add('Grip', tail.applyMatrix4(new Matrix4().makeRotationX(Math.PI / 2 + .042).setPosition(0, -.008, .063)))
+  return { root: all.into(root, { Bowl: coat(finish, 'Bowl'), Collar: coat(collar, 'Collar'), Grip: coat(grip, 'Grip') }) }
+}
+
+// ── The grinder ──
+
+// Metres, base centre on the origin, +Y up, the fork toward +Z. `points.handle` is where a portafilter's
+// basket rim is held under the chute, and `points.chute` where the coffee falls from.
+export function grinder(options = {}) {
+  const { height = .26, body = 'ink', trim = 'brass', metal = 'steel', hopper = 'glass', segments = 32 } = options
+  check({ height, segments }, { height: [.24, .4], segments: [12, 96] })
+  const root = new Group(), all = parts(), up = height - .26, few = Math.max(8, Math.round(segments / 2))
+  root.name = 'Coffee grinder'
+  const y = n => n + up
+  all.add('Trim', turned([[0, 0], [.051, 0], [.053, .0015], [.054, .006], [.0525, .0105], [.047, .0135], [.045, .018]], segments))
+  all.add('Column', turned([[.045, .018], [.0415, .032], [.039, .05], [.037, y(.12)], [.0372, y(.14)], [.0405, y(.168)], [.0405, y(.176)], [.038, y(.178)], [0, y(.178)]], segments))
+  for (const h of [.05, .056, y(.162)]) all.add('Trim', turned([[.0372, h - .0005], [.0408, h + .0003], [.0413, h + .002], [.0408, h + .0037], [.0372, h + .0045]], segments))
+  // The ring that sets how fine it grinds.
+  all.add('Metal', turned([[.03, y(.178)], [.036, y(.178)], [.0368, y(.179)], [.0368, y(.1845)], [.036, y(.1855)], [.029, y(.1855)]], segments))
+  for (let i = 0; i < 24; i++) {
+    const a = FULL * i / 24
+    all.add('Metal', slab(.0016, .0045, .0016, .0368 * Math.cos(a), y(.1796), .0368 * Math.sin(a), .0004))
+  }
+  all.add('Hopper', turned([[.0275, y(.185)], [.0305, y(.187)], [.0485, y(.211)], [.049, y(.214)], [.049, y(.238)], [.0476, y(.238)], [.0476, y(.2145)], [.0471, y(.2125)], [.0295, y(.189)], [.0265, y(.187)]], segments))
+  all.add('Beans', turned([[0, y(.1865)], [.0262, y(.1868)], [.0288, y(.1895)], [.0463, y(.213)], [.0466, y(.215)], [.0466, y(.2275)], [.03, y(.2305)], [0, y(.2315)]], segments))
+  // Single beans in the surface and along the wall.
+  const golden = Math.PI * (3 - Math.sqrt(5)), bean = (p, a, b) => new SphereGeometry(1, 7, 5).scale(.0042, .0024, .003).rotateX(b).rotateY(a).translate(...p)
+  for (let i = 0; i < 70; i++) {
+    const r = .0445 * Math.sqrt((i + .5) / 70), a = i * golden
+    all.add('Beans', bean([r * Math.cos(a), y(.2315 - .004 * r / .0445), r * Math.sin(a)], 1.7 * i, .5 * Math.sin(3 * i)))
+  }
+  all.add('Trim', turned([[0, y(.2375)], [.0496, y(.2375)], [.0505, y(.2385)], [.0505, y(.2425)], [.049, y(.244)], [.022, y(.2485)], [.0085, y(.2495)], [.0062, y(.251)], [.0062, y(.2525)], [.0085, y(.2545)], [.0088, y(.257)], [.0068, y(.2592)], [0, y(.26)]], segments))
+  // The chute, and the fork a portafilter rests in.
+  const points = { handle: [0, y(.148), .078], chute: [0, y(.16), .072] }
+  all.add('Metal', pipe([v(0, y(.1735), .026), v(0, y(.1735), .05), v(0, y(.17), .066), v(0, y(.1605), .072)], .0105, 14, few))
+  for (const s of [-1, 1]) all.add('Metal', pipe([v(s * .021, y(.126), .03), v(s * .021, y(.126), .06), v(s * .021, y(.126), .084), v(s * .021, y(.1295), .09)], .0028, 10, 6), ball(v(s * .021, y(.1297), .0902), .0032, 8))
+  all.add('Trim', facing([[0, 0], [.0088, 0], [.0088, .002], [.0072, .0032], [0, .0036]], few, 0, y(.112), .0358))
+  root.userData.points = points
+  return {
+    root: all.into(root, {
+      Trim: coat(trim, 'Trim'), Column: coat(body, 'Column'), Metal: coat(metal, 'Metal'), Hopper: coat(hopper, 'Hopper'),
+      Beans: coat('walnut', 'Beans', { color: 0x2c170c, roughness: .45 })
+    }),
+    points
+  }
+}
+
+// ── The milk jug ──
+
+// Metres, base centre on the origin, +Y up, the handle toward +X and the lip toward -X, `lip` out and up.
+export function jug(options = {}) {
+  const { height: tip = .08, radius = .031, finish = 'steel', segments = 48 } = options
+  check({ height: tip, radius, segments }, { height: [.07, .15], radius: [.028, .055], segments: [16, 128] })
+  if (tip < 2 * radius) throw RangeError('The jug is too low for its width. Raise it or make it narrower.')
+  // The lip rises 2 mm over the rim.
+  const root = new Group(), wall = .001, height = tip - .002, k = height / .08
+  root.name = 'Milk jug'
+  // Outside, round the rim, and down inside. Its belly narrows to a neck under the rim.
+  const side = y => radius + .001 * Math.sin(Math.PI * Math.min(1, y / (.046 * k))) - .0045 * smooth(y, .036 * k, .064 * k) + .001 * smooth(y, .068 * k, .08 * k)
+  const heights = Array.from({ length: 15 }, (_, i) => .003 + (height - .0045) * i / 14)
+  const profile = [[0, 0], [radius - .003, 0], [radius - .0008, .0008], ...heights.map(y => [side(y), y]), [side(height) - .0002, height - .0003], [side(height) - .0008, height], [side(height) - .0014, height - .0004],
+    ...heights.toReversed().map(y => [side(y) - wall - .0006 * smooth(y, height - .006, height), y]), [radius - .0045, .0016], [0, .0014]]
+  const shell = turned(profile, segments), p = shell.attributes.position, lip = [radius + .0065, tip]
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z)
+    // Drawn out to a lip toward -X.
+    const pull = smooth(y, .55 * height, height) ** 1.4 * Math.max(0, -x / Math.max(r, 1e-6)) ** 10
+    if (r > radius * .5) p.setXYZ(i, x - pull * (lip[0] - side(height) + .0008), y + pull * (lip[1] - height), z * (1 - .3 * pull))
+  }
+  weld(shell, segments, profile.length)
+  const neck = side(.86 * height), belly = side(.27 * height), out = radius + .55 * radius
+  const loop = pipe([v(neck + .0001, .885 * height, 0), v(neck + .009, .89 * height, 0), v(out + .003, .83 * height, 0), v(out + .003, .62 * height, 0), v(out - .003, .4 * height, 0), v(belly + .004, .27 * height, 0), v(belly, .262 * height, 0)], .0028, 28, 8).scale(1, 1, 1.5)
+  const all = parts()
+  all.add('Body', shell)
+  all.add('Handle', loop)
+  const metal = coat(finish, 'Jug')
+  all.into(root, { Body: metal, Handle: metal })
+  // The inside radius at a height below the neck, for the milk in it.
+  return { root, lip, inside: y => side(y) - wall }
+}
+const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+// New normals after the shape was moved, the same on both sides of the seam.
+function weld(g, segments, rows) {
+  g.computeVertexNormals()
+  const n = g.attributes.normal
+  for (let j = 0; j < rows; j++) {
+    const a = j, b = segments * rows + j, m = v(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize()
+    n.setXYZ(a, ...m.toArray())
+    n.setXYZ(b, ...m.toArray())
+  }
+}
