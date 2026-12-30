@@ -312,12 +312,25 @@ export function bindEdges(root, mesh, { top, height }) {
   })
 }
 
-// The lining closes the inside of a hem. Sharing the exact rim vertices
-// keeps it closed even as the legs turn at the hips. The outer normals stay.
+// A flat fan can cut across the neck or through a bent thigh. Follow the
+// fabric 1 mm inside, carrying its exact skin weights, and sew the rims.
 export function lineHems(mesh) {
-  const g = mesh.geometry, index = [...g.index.array]
-  for (const ring of rims(g.index.array)) {
-    for (let i = 1; i+1 < ring.length; i++) index.push(ring[0], ring[i+1], ring[i])
+  const g = mesh.geometry, index = [...g.index.array], n = g.attributes.position.count
+  const normals = g.attributes.normal.array
+  for (const [name, { array, itemSize, normalized }] of Object.entries(g.attributes)) {
+    const data = new array.constructor(2*array.length)
+    data.set(array)
+    data.set(array, array.length)
+    for (let i = 0; i < array.length; i++) {
+      if (name === 'position') data[array.length + i] -= .001*normals[i]
+      if (name === 'normal') data[array.length + i] *= -1
+    }
+    g.setAttribute(name, new BufferAttribute(data, itemSize, normalized))
+  }
+  for (let i = index.length - 1; i >= 0; i--) index.push(n + index[i])
+  for (const ring of rims(g.index.array)) for (const [i, a] of ring.entries()) {
+    const b = ring[(i+1)%ring.length]
+    index.push(b, a, n+a, b, n+a, n+b)
   }
   g.setIndex(index)
 }

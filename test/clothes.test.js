@@ -116,8 +116,9 @@ test('none removes each outer garment independently and leaves opaque, closed sp
     for (const [i, key] of Object.keys(layers).entries()) if (mask & 1 << i) options[key] = 'none'
     const { root } = human(options)
     for (const name of ['Shirt', 'Tailoring', 'Sleeves']) assert.equal(!!part(root, name), !(mask & 1))
-    for (const name of ['Arms', 'Midriff', 'SportsTop']) assert.equal(!!part(root, name), !!(mask & 1))
+    for (const name of ['Arms', 'Midriff', 'Shoulders', 'SportsTop']) assert.equal(!!part(root, name), !!(mask & 1))
     assert.equal(!!part(root, 'Trousers'), !(mask & 2))
+    assert.equal(!!part(root, 'Tuck'), (mask & 3) === 1)
     for (const name of ['Legs', 'Briefs']) assert.equal(!!part(root, name), !!(mask & 2))
     for (const name of ['Shoes', 'Soles']) assert.equal(!!part(root, name), !(mask & 4))
     assert.equal(!!part(root, 'Feet'), !!(mask & 4))
@@ -135,6 +136,66 @@ test('none removes each outer garment independently and leaves opaque, closed sp
       }
       assert.equal(edges.size, 0)
     }
+  }
+})
+
+test('the waist, leg openings and ankle seams stay sewn through a change of pose', () => {
+  for (const shape of [
+    { figure: 0, skin: 'porcelain', muscle: 1, weight: -1 },
+    { figure: .89, skin: 'bronze', muscle: -1, weight: 1, stand: 'seat', shoes: 'black' },
+    { figure: .9, skin: 'brown', muscle: 1, weight: 1, stand: 'step' },
+    { figure: 1, skin: 'deep', muscle: -1, weight: -1, stand: 'seat' }
+  ]) {
+    const { root } = human({ ...layers, skeleton: 'humanoid', ...shape })
+    const legs = part(root, 'Legs'), feet = part(root, shape.shoes ? 'Ankles' : 'Feet')
+    for (const mesh of [legs, feet]) {
+      assert.equal(mesh.material.name, 'skin')
+      assert.ok(mesh.material.color.equals(part(root, 'Midriff').material.color))
+      assert.equal(mesh.material.map, null)
+    }
+    const rim = mesh => {
+      const { index } = mesh.geometry, edges = new Map()
+      for (let i = 0; i < index.count; i += 3) for (let k = 0; k < 3; k++) {
+        const a = index.getX(i+k), b = index.getX(i+(k+1)%3)
+        if (!edges.delete(b + ',' + a)) edges.set(a + ',' + b, a)
+      }
+      return [...edges.values()]
+    }
+    const { position } = legs.geometry.attributes, midriff = part(root, 'Midriff')
+    const edges = rim(legs), waist = rim(midriff).filter(i => midriff.geometry.attributes.position.getY(i) < 1.05)
+    const upper = edges.filter(i => position.getY(i) > .5).map(i => position.getY(i))
+    assert.ok(upper.length < edges.length && Math.max(...upper) - Math.min(...upper) > .08)
+    assert.ok(waist.length > 20)
+    part(root, 'leftUpperLeg').rotateX(.21)
+    part(root, 'rightFoot').rotateX(-.14)
+    root.updateMatrixWorld(true)
+    const key = (attribute, i) => new Vector3().fromBufferAttribute(attribute, i).toArray().join()
+    const seams = new Map()
+    for (const mesh of [part(root, 'Briefs'), feet]) {
+      const p = mesh.geometry.attributes.position
+      for (let i = 0; i < p.count; i++) seams.set(key(p, i), [mesh, i])
+    }
+    for (const [skin, points] of [[legs, edges], [midriff, waist]]) for (const i of points) {
+      const [mesh, j] = seams.get(key(skin.geometry.attributes.position, i))
+      if (mesh === feet) assert.equal(key(skin.geometry.attributes.normal, i), key(mesh.geometry.attributes.normal, j))
+      const here = skin.getVertexPosition(i, new Vector3()), there = mesh.getVertexPosition(j, new Vector3())
+      assert.ok(here.distanceTo(there) < 1e-6)
+    }
+  }
+})
+
+test('increasing muscle fills out the exposed thighs and calves on the same topology', () => {
+  for (const figure of [0, 1]) {
+    const [lean, strong] = [-1, 1].map(muscle => part(human({ ...layers, figure, muscle }).root, 'Legs').geometry)
+    assert.deepEqual(strong.index.array, lean.index.array)
+    const depth = ({ attributes: { position } }, y) => {
+      const z = []
+      for (let i = 0; i < position.count; i++) {
+        if (position.getX(i) > 0 && Math.abs(position.getY(i)-y) < .045) z.push(position.getZ(i))
+      }
+      return Math.max(...z) - Math.min(...z)
+    }
+    for (const y of [.68, .38]) assert.ok(depth(strong, y) - depth(lean, y) > .01)
   }
 })
 
@@ -160,7 +221,7 @@ test('sportswear and bare feet share the seated pose, skeleton and hand placemen
   rig.updateMatrixWorld(true)
   assert.ok(part(rig, 'leftGrip') && !part(rig, 'rightGrip'))
   assert.ok(Math.abs(bounds(part(fixed, 'Briefs')).min.y - (.45 - .012)) < .004)
-  for (const name of ['SportsTop', 'Arms', 'Midriff', 'Briefs', 'Legs', 'Feet', 'Skin']) {
+  for (const name of ['SportsTop', 'Shoulders', 'Arms', 'Midriff', 'Briefs', 'Legs', 'Feet', 'Skin']) {
     const mesh = part(rig, name), still = part(fixed, name)
     assert.equal(mesh.skeleton, part(rig, 'Skin').skeleton)
     for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
@@ -195,7 +256,7 @@ test('shirt None changes coverage at Figure 90% and restoring a T-shirt leaves n
     }
     const clothed = human({ ...options, shirt: 'teal', top: 't-shirt' }).root
     assert.ok(part(clothed, 'Shirt') && part(clothed, 'Briefs'))
-    for (const name of ['SportsTop', 'Chest', 'Arms', 'Midriff']) assert.ok(!part(clothed, name))
+    for (const name of ['SportsTop', 'Shoulders', 'Chest', 'Arms', 'Midriff']) assert.ok(!part(clothed, name))
   }
 })
 

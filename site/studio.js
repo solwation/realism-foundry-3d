@@ -263,7 +263,7 @@ function follow(p,value){
 }
 // Options that need another choice first, such as the height of a seat, rest until it is made.
 function enable(){
-  if(kind==='human')$('shirt-help').hidden=params.shirt!=='none'
+  if(kind==='human')for(const key of ['shirt','trousers'])$(key+'-help').hidden=params[key]!=='none'
   const defs=catalog.recipes[kind].parameters
   for(const [key,{when={}}] of Object.entries(defs)){
     const input=$('option-'+key)
@@ -349,10 +349,12 @@ function fields(){
       input.value=value
       label.append(input)
       container.append(label)
-      if(kind==='human' && key==='shirt'){
+      if(kind==='human' && (key==='shirt'||key==='trousers')){
         const help=document.createElement('div')
-        help.id='shirt-help'
-        help.textContent=`With no shirt, Figure shows a sports top below ${bareChestFrom*100}% and a bare chest from ${bareChestFrom*100}%.`
+        help.id=key+'-help'
+        help.textContent=key==='trousers'
+          ? 'Fitted briefs stay on. Muscle shapes the exposed thighs and calves.'
+          : `With no shirt, Figure shows a sports bra below ${bareChestFrom*100}% and a bare chest from ${bareChestFrom*100}%.`
         input.setAttribute('aria-describedby',help.id)
         container.append(help)
       }

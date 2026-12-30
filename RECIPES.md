@@ -1729,10 +1729,12 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
 - Choose **None** (`"none"`) for **shirt**, **trousers** or **shoes** independently.
   With **shirt** set to `none`, **figure** below 0.9 (90% in the studio) wears an
-  opaque navy sports top. From 0.9 through 1, including the default male figure,
+  opaque navy sports bra. From 0.9 through 1, including the default male figure,
   the chest is bare. Coverage switches at 0.9 so the top stays opaque across
   intermediate builds. Body shape changes continuously. Without trousers every
-  figure wears opaque charcoal boxer briefs. Without shoes the feet are bare.
+  figure wears opaque charcoal briefs. Their curved leg openings follow the
+  hips from women’s to men’s builds. **Muscle** shapes the quadriceps,
+  hamstrings and calves on the exposed legs. Without shoes the feet are bare.
   The studio disables **top** and **pattern** while **shirt** is `none` and
   restores both choices when a shirt colour is selected.
 - **top** defaults to `t-shirt`. Choose `polo` for short sleeves with ribbed bands and
@@ -1797,10 +1799,13 @@ hair is cut out with an alpha test, so it needs no sorting. Light a scene for
 skin and not for metal: the studio lowers its exposure to 0.62 for people.
 
 Choosing `none` swaps `Shirt` and any tailoring for `Arms`, `Midriff` and either
-`SportsTop` or `Chest`. The latter uses 1,316 triangles from the same body.
+`SportsTop` with `Shoulders` or `Chest`. The latter uses 1,316 triangles from the same body.
 Nipple relief and tint follow the existing skin vertices and their bone weights.
 The other choices swap `Trousers` for `Briefs` and `Legs`, or `Shoes` and `Soles` for `Feet`. A figure with
-bare legs and classic shoes also has `Ankles`. The top and briefs have a closed lining.
+bare legs and classic shoes also has `Ankles`. The bra and briefs have a closed
+lining. The waist and leg openings share positions and bone weights with the
+midriff and thighs. The data contains no pelvic skin under the briefs.
+With trousers and no shirt, `Tuck` extends the midriff inside the waistband.
 Additional skin surfaces use the selected skin tone. The face map stays on `Skin`.
 The exposed toes move together on each foot's existing toe bone.
 
@@ -1998,7 +2003,7 @@ The plain example grows from 1,454,916 to 1,593,672 bytes.
 
 | Surface | Treatment |
 | --- | --- |
-| T-shirt, polo, sports top and briefs | Knit loops, opaque even in Plain |
+| T-shirt, polo, sports bra and briefs | Knit loops, opaque even in Plain |
 | Button-up, sleeves and trainer uppers | Crossed yarns |
 | Trousers | Diagonal twill |
 | Felt hat, tree skirt, velvet bows, ribbons, wine and green upholstery | Short pile over the existing shaping and welts |

@@ -141,11 +141,11 @@ const exposed = ids => ids.some(i => aboveCollar(i) > -.075 && limb(i) < .5 || a
 part('skin', body.filter(exposed), bareVertex)
 
 // Cut the all-over layer where every field is positive. A cut edge gets a new vertex between its ends.
-function tailor(name, fields, fit) {
+function tailor(name, fields, fit, surface = group('helper-tights')) {
   const corners = [], keys = new Map()
   const corner = of => { const key = JSON.stringify(of); if (!keys.has(key)) { keys.set(key, corners.length); corners.push(of) } return keys.get(key) }
   const value = (f, of) => of.reduce((sum, [i, w]) => sum + w*f(i), 0)
-  let polygons = group('helper-tights').map(ids => ids.map(i => corner([[i, 1]])))
+  let polygons = surface.map(ids => ids.map(i => corner([[i, 1]])))
   for (const f of fields) polygons = polygons.flatMap(ids => {
     const out = []
     ids.forEach((a, k) => {
@@ -159,7 +159,11 @@ function tailor(name, fields, fit) {
     })
     return out.length < 3 ? [] : out.length > 4 ? [out.slice(0, 4), [out[0], ...out.slice(3)]] : [out]
   })
-  part(name, polygons, v => ({ of: corners[v], fit, gap: value(fit.gap, corners[v]) }))
+  part(name, polygons, v => {
+    const of = corners[v]
+    const distance = fit?.sewn && Math.min(...fields.map(f => value(f, of)))
+    return { of, fit, gap: fit && (fit.sewn ? .004*ease(.0001, .018, distance) : value(fit.gap, of)) }
+  })
 }
 const torso = i => limb(i) > .4 ? 1 : 0
 tailor('shirt', [i => rest[i][1] - HEM + 9*torso(i), i => -aboveCollar(i) + 9*torso(i), i => SLEEVE - alongArm(i)],
@@ -186,24 +190,38 @@ for (const name of ['shoes', 'soles']) {
   parts.push({ name, first, count: vertices.length - first, index })
 }
 
-// Optional cuts on the same body. The pelvis under the briefs is never included.
-// Skin extends a little into the hems.
-const band = hipLine + .190, thigh = hipLine - .184, ankle = usualJoint('foot.L')[1]
-tailor('sportsTop', [i => rest[i][1] - band + 9*torso(i), i => -aboveCollar(i) + 9*torso(i), i => .30 - alongArm(i)],
-  { passes: 26, gap: () => .007 })
-tailor('briefs', [i => WAIST - rest[i][1] - 99*torso(i), i => rest[i][1] - thigh],
-  { passes: 25, gap: () => .006 })
+// A scoop neck and two armholes leave wide straps over the shoulders.
+const band = hipLine + .213, ankle = usualJoint('foot.L')[1]
+const neck = i => hipLine + .391 + .20*ease(.015, .110, Math.abs(rest[i][0])) - rest[i][1]
+const armhole = i => .147 - Math.abs(rest[i][0]) - .025*ease(.355, .465, rest[i][1] - hipLine)
+  + .032*ease(.382, .340, rest[i][1] - hipLine) - .070*limb(i)
+tailor('sportsTop', [i => rest[i][1] - band - torso(i), neck, armhole],
+  { passes: 9, gap: () => .005 })
 const armPatch = ids => !exposed(ids) && ids.some(i => alongArm(i) > .14)
-const midriff = ids => ids.every(i => !torso(i) && rest[i][1] > hipLine && rest[i][1] < band + .065)
+const midriff = ids => ids.every(i => !torso(i) && rest[i][1] > hipLine && rest[i][1] < band + .042)
+const chestPatch = ids => ids.every(i => rest[i][1] > hipLine) && !exposed(ids) && !armPatch(ids) && !midriff(ids)
+part('shoulders', body.filter(ids => chestPatch(ids) && ids.some(i => neck(i) < .035 || armhole(i) < .030)), bareVertex)
 part('arms', body.filter(armPatch), bareVertex)
-part('midriff', body.filter(midriff), bareVertex)
+// The waistband meets the midriff exactly. Only looser trousers need a
+// continuation inside them when the figure sits.
+const waist = i => WAIST - rest[i][1]
+tailor('midriff', [i => -waist(i)], null, body.filter(midriff))
+tailor('tuck', [waist], null, body.filter(midriff))
+
+// One curved cut gives the briefs and thighs exactly the same rim vertices
+// and weights. Rise at the outside hip but keep full coverage at the back.
+// Only the smoothed garment is kept above this cut, never the underlying skin.
 const below = ids => ids.some(i => rest[i][1] < ankle + .04)
-part('legs', body.filter(ids => !below(ids) && ids.every(i => !torso(i) && rest[i][1] < thigh + .075)), bareVertex)
+const lower = body.filter(ids => !below(ids) && ids.every(i => !torso(i) && rest[i][1] < WAIST + .1))
+const opening = i => rest[i][1] - hipLine + .103 -
+  .096*ease(.024, .158, Math.abs(rest[i][0]))*(.18 + .82*ease(-.096, .026, rest[i][2]))
+tailor('briefs', [opening, waist], { passes: 28, sewn: true }, lower)
+tailor('legs', [i => -opening(i)], null, lower)
 part('ankles', body.filter(ids => below(ids) && ids.every(i => rest[i][1] > ankle - .046)), bareVertex)
 part('feet', body.filter(below), bareVertex)
 // Fill only the gap between the existing patches. These two central quads in
 // hm08 locate the nipples even as the ribcage changes shape.
-const chest = part('chest', body.filter(ids => ids.every(i => rest[i][1] > hipLine) && !exposed(ids) && !armPatch(ids) && !midriff(ids)), bareVertex)
+const chest = part('chest', body.filter(chestPatch), bareVertex)
 const nipples = [[1789, 1781], [8461, 8453]].map(([a, b]) =>
   body.find(ids => ids.includes(a) && ids.includes(b)).map(i => chest.get(i) - parts.at(-1).first))
 
@@ -227,6 +245,7 @@ function drape(layer, index, gap, passes) {
   for (const [key, n] of edges) if (n === 1) { const [a, b] = key.split(' ').map(Number); rim[a].add(b); rim[b].add(a) }
   let points = layer.map((p, i) => p.map((v, k) => v + gap[i]*normal[i][k]))
   for (let pass = 0; pass < passes; pass++) points = points.map((p, i) => {
+    if (!gap[i]) return p // Sewn to skin.
     const list = [...rim[i].size ? rim[i] : near[i]], q = p.map((v, k) => .5*v + .5*list.reduce((s, n) => s + points[n][k], 0)/list.length)
     const d = dot(sub(q, layer[i]), normal[i])
     return d < gap[i] ? q.map((v, k) => v + (gap[i] - d)*normal[i][k]) : q
@@ -281,7 +300,9 @@ function lastOf(points, side, marks) {
 for (const shape of shapes) {
   const out = vertices.map(v => v.of && mixed(shape.points, v.of))
   for (const { name, first, count, index } of parts) if (vertices[first].fit) {
-    drape(out.slice(first, first + count), index.map(i => i - first), vertices.slice(first, first + count).map(v => v.gap), vertices[first].fit.passes).forEach((p, i) => { out[first + i] = p })
+    drape(out.slice(first, first + count), index.map(i => i - first), vertices.slice(first, first + count).map(v => v.gap), vertices[first].fit.passes).forEach((p, i) => {
+      out[first + i] = p
+    })
   }
   const last = { 1: lastOf(shape.points, 1, shape.marks), [-1]: lastOf(shape.points, -1, shape.marks) }
   vertices.forEach((v, i) => { if (v.shoe) out[i] = last[v.shoe[0]](v.part, v.shoe[1], v.shoe[2]) })
@@ -308,7 +329,7 @@ for (const v of vertices) {
     // A shoe creases across the ball of the foot, about seven tenths of the way to its tip.
     const toes = ease(.60, .82, v.shoe[1]/(RINGS - 1)), side = v.shoe[0] > 0 ? 'left' : 'right'
     give(bone[side + 'Foot'], 1 - toes); give(bone[side + 'Toes'], toes)
-  } else for (const [i, w] of v.fit ? under(mixed(base.vertices, v.of)) : v.of) for (const [name, part] of weights.get(i) ?? [['root', 1]]) {
+  } else for (const [i, w] of v.fit && !v.fit.sewn ? under(mixed(base.vertices, v.of)) : v.of) for (const [name, part] of weights.get(i) ?? [['root', 1]]) {
     // The hem hangs from the hips, so a thigh that lifts goes up behind it.
     const n = ownerOf(name)
     give(v.part === 'shirt' && /UpperLeg/.test(humanoid[n][0]) ? bone.hips : n, w*part)

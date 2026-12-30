@@ -48,7 +48,7 @@ export const humanRanges = {
   smile: [0, 1, 0], speech: [0, 1, 0], blink: [0, 1, 0]
 }
 
-/** Shirt → None keeps the sports top until the last tenth of the Figure slider. */
+/** Shirt → None keeps the sports bra until the last tenth of the Figure slider. */
 export const bareChestFrom = .9
 
 const holds = { none: [], left: ['left'], right: ['right'], both: ['left', 'right'], 'left-mug': ['left'], 'right-mug': ['right'] }, rigs = { none: false, humanoid: true }
@@ -103,6 +103,39 @@ function mixBody({ figure, age, weight, muscle }) {
   const points = out.subarray(marks*3), mark = i => [...out.subarray(3*i, 3*i + 3)]
   return { points, eyes: [mark(0), mark(1)], nose: mark(2), mouth: mark(3),
     joints: load().bones.map((_, i) => mark(12 + i)) }
+}
+
+// Local relief on the same hm08 vertices, in the unscaled rest pose. The
+// underlying muscle targets also change fat distribution and hip width.
+function legDetail(points, parts, joints, number, { muscle, weight }) {
+  const legs = ['left', 'right'].map(side => ['UpperLeg', 'LowerLeg', 'Foot'].map(name => joints[number(side + name)]))
+  const tone = (.35 + .65*muscle)*(1 - .5*Math.max(0, weight))
+  for (const { name, first, count } of parts) if (name === 'legs' || name === 'briefs') {
+    for (let i = 3*first; i < 3*(first+count); i += 3) {
+      const x = points[i], y = points[i+1], z = points[i+2], side = Math.sign(x)
+      const [hip, knee, ankle] = legs[Number(x < 0)]
+      const thigh = y >= knee[1], a = thigh ? hip : knee, b = thigh ? knee : ankle
+      const t = (a[1] - y)/(a[1] - b[1])
+      // Leave both ends at the original size, including the ankle seam.
+      const fade = thigh ? ease(t, .35, .55) : ease(t, .78, .55)
+      if (!fade) continue
+      const dx = x - a[0] - t*(b[0] - a[0]), dz = z - a[2] - t*(b[2] - a[2])
+      const r = Math.hypot(dx, dz) || 1, out = side*dx/r, front = dz/r
+      // Centre and direction of a muscle belly around the limb.
+      const swell = (at, length, lateral, forward) => bump(t-at, length)*Math.max(0, lateral*out + forward*front)**4
+      // The medial quadriceps head ends lower than the lateral head.
+      // Both calf heads taper to the Achilles, with a ridge beside the shin.
+      const mm = thigh
+        ? 12*swell(.61, .22, .96, .28) + 10*swell(.79, .13, -.81, .58) +
+          14*swell(.57, .25, 0, 1) + 12*swell(.57, .20, 0, -1)
+        : 14*swell(.36, .20, -.60, -.80) + 13*swell(.29, .20, .66, -.75) +
+          7*swell(.31, .26, .72, .69) + 4*swell(.28, .18, -.95, -.31)
+      const patella = 3*bump(y-knee[1], .026)*Math.max(0, front)**5
+      const lift = fade*(tone*mm + patella)/1000
+      points[i] += lift*dx/r
+      points[i+2] += lift*dz/r
+    }
+  }
 }
 
 // The palette as light skin really reflects: the fairest tones are never white.
@@ -301,10 +334,13 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   const shirt = o.shirt !== 'none', trousers = o.trousers !== 'none', shoes = o.shoes !== 'none'
   const classic = shoes && o.shoeStyle === 'classic'
   const chest = !shirt && o.figure >= bareChestFrom
-  const worn = { skin: true, shirt, trousers, shoes: classic, soles: classic, chest, sportsTop: !shirt && !chest, arms: !shirt, midriff: !shirt,
+  const worn = { skin: true, shirt, trousers, shoes: classic, soles: classic, chest,
+    sportsTop: !shirt && !chest, shoulders: !shirt && !chest, arms: !shirt, midriff: !shirt, tuck: !shirt && trousers,
     briefs: !trousers, legs: !trousers, ankles: !trousers && classic, feet: !classic }
   const { parts: cuts, bones: list, carried } = load(), parts = cuts.filter(p => worn[p.name])
   const body = mixBody(o), { points } = body, skin = parts[0], look = face(body, o, skin)
+  const number = name => list.findIndex(b => b[0] === name)
+  if (!trousers) legDetail(points, parts, body.joints, number, o)
   let low = Infinity, crown = -Infinity
   for (const { first, count } of parts) for (let i = 3*first+1; i < 3*(first+count); i += 3) {
     low = Math.min(low, points[i]); crown = Math.max(crown, points[i])
@@ -316,7 +352,6 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   const torso = parts.find(p => p.name === (shirt ? 'shirt' : chest ? 'chest' : 'sportsTop'))
   const tint = chest && chestDetail(points, torso)
   const hair = growHair(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), age: o.age, figure: o.figure })
-  const number = name => list.findIndex(b => b[0] === name)
   const joints = body.joints.map(([x, y, z]) => [x*scale, (y - low)*scale, z*scale])
   const footwear = shoes && !classic && fitShoes(o, clothColours[o.shoes], points, parts, scale, joints, number)
   const normals = normalsOf(points, parts.flatMap(part => [...part.index]))
@@ -335,7 +370,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
       for (const i of positions) normals.set(n, i)
     }
   }
-  if (!shirt) join('skin', 'arms', 'chest', 'midriff')
+  if (!shirt) join('skin', 'arms', 'chest', 'shoulders', 'midriff', 'tuck')
   if (!trousers) join('legs', classic ? 'ankles' : 'feet')
   const strands = bristles(points, normals, skin, o)
   // Bones are only needed when the figure leaves its rest pose or keeps them.
