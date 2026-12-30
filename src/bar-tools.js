@@ -1,7 +1,9 @@
 import {
-  Box3, BoxGeometry, CatmullRomCurve3, Color, CylinderGeometry, DataTexture, ExtrudeGeometry,
-  Group, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, Path, Shape, SRGBColorSpace, TubeGeometry, Vector2, Vector3
+  Box3, Color, CylinderGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter,
+  Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3
 } from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { TEETH, bar, cutPlate, gearOutline, mesher, rackLine, rounded, turnedMetal, wire } from './metalwork.js'
 import { material, steelUV } from './materials.js'
 
 function group(name, parent) {
@@ -18,10 +20,6 @@ function add(root, name, geometry, finish) {
   return mesh
 }
 
-function turned(profile, n) {
-  return new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), n)
-}
-
 function compact(detail) {
   if (!['low', 'high'].includes(detail)) throw RangeError('Check detail')
   return detail === 'low'
@@ -32,92 +30,197 @@ function metal(finish, low = true) {
   return material(finish, finish === 'steel' && !low ? { resolution: 128 } : {})
 }
 
-// A gap in both the spring and the plate leaves room for the spoon on the -X side.
+const TAU = 2 * Math.PI
+
+// The dome of the pressed sheet. Beyond `flat` it is level, where it rests on the glass.
+const SHEET = { thick: .0013, crown: .0015, flat: .0312, disc: .0358, reach: .0445 }
+const crown = r => r < SHEET.flat ? SHEET.crown * (1 - (r / SHEET.flat) ** 2) ** 2 : 0
+const crownSlope = r => r < SHEET.flat ? -4 * SHEET.crown * r / SHEET.flat ** 2 * (1 - (r / SHEET.flat) ** 2) : 0
+
+// The disc with two wide ears, two by the opening for the spoon, and the one that the grip is fixed to.
+function sheetOutline(low) {
+  const { disc, reach } = SHEET, line = []
+  const at = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]
+  function ear(angle, half, out, soft) {
+    const root = Math.sqrt(disc ** 2 - half ** 2)
+    line.push([...at(root, -half, angle), .0012], [...at(out, -half, angle), soft], [...at(out, half, angle), soft], [...at(root, half, angle), .0012])
+  }
+  // Corners round an arc that touch it, so their fillets are the arc.
+  function rim(from, to) {
+    const parts = low ? 1 : 2, half = (to - from) / parts / 2
+    for (let i = 0; i < parts; i++) line.push([...at(disc / Math.cos(half), 0, from + half * (2 * i + 1)), disc])
+  }
+  const front = Math.PI - .26, wide = .0045
+  ear(0, .0064, .043, .001)
+  rim(.23, Math.PI / 2 - .23)
+  ear(Math.PI / 2, .0065, reach, .0026)
+  rim(Math.PI / 2 + .23, front - .175)
+  ear(front, wide, .04453, .0024)
+  line.push([-.0328, .0032, .0022], [-.0328, -.0032, .0022])
+  ear(-front, wide, .04453, .0024)
+  rim(-front + .175, -Math.PI / 2 - .23)
+  ear(-Math.PI / 2, .0065, reach, .0026)
+  rim(-Math.PI / 2 + .23, -.23)
+  return rounded(line, { closed: true, miss: low ? 3e-4 : 1.5e-5 })
+}
+
+// Rings of holes. Each hole sits in its own cell, so no long triangle crosses the dome and bends its reflection.
+function punchedSheet(low) {
+  const m = mesher(), { thick, flat } = SHEET, hole = .0021, gap = .0002
+  const rings = low ? [[.0100, 6], [.0185, 11], [.0268, 16]] : [[.0100, 8], [.0185, 14], [.0268, 21]]
+  const edges = [.0058, .01425, .02265, flat], across = low ? 2 : 5, along = low ? 1 : 5, n = 2 * (across + along)
+  const outline = sheetOutline(low), rims = []
+  for (const face of [1, -1]) {
+    const flip = row => face > 0 ? row : row.slice().reverse()
+    const put = (x, y) => {
+      const r = Math.hypot(x, y), s = crownSlope(r)
+      return m.put([x, y, crown(r) + (face > 0 ? thick : 0)], r ? [-face * s * x / r, -face * s * y / r, face] : [0, 0, face])
+    }
+    const link = (inner, outer) => {
+      const from = m.index.length
+      m.zip(inner, outer)
+      if (face < 0) for (let i = from; i < m.index.length; i += 3) [m.index[i], m.index[i + 1]] = [m.index[i + 1], m.index[i]]
+    }
+    const circle = (r, count) => Array.from({ length: count + 1 }, (_, i) => [put(r * Math.cos(TAU * i / count), r * Math.sin(TAU * i / count)), TAU * i / count])
+    let last = circle(edges[0] - gap, low ? 6 : 24)
+    link(last.map(([, a]) => [last.centre ??= put(0, 0), a]), last)
+    rings.forEach(([r, count], k) => {
+      const inner = [], outer = [], from = edges[k] + gap, to = edges[k + 1] - (k < 2 ? gap : 0)
+      for (let i = 0; i < count; i++) {
+        const a = TAU * (i + .5) / count, half = Math.PI / count, cell = []
+        for (let j = 0; j < across; j++) cell.push([to, a - half + 2 * half * j / across])
+        for (let j = 0; j < along; j++) cell.push([to + (from - to) * j / along, a + half])
+        for (let j = 0; j < across; j++) cell.push([from, a + half - 2 * half * j / across])
+        for (let j = 0; j < along; j++) cell.push([from + (to - from) * j / along, a - half])
+        const ids = cell.map(([d, t]) => put(d * Math.cos(t), d * Math.sin(t)))
+        // The corner of the cell that the first point is in, seen from the hole.
+        const turn = a + Math.atan2(-to * Math.sin(half), to * Math.cos(half) - r), x = r * Math.cos(a), y = r * Math.sin(a)
+        const lip = cell.map((_, j) => [x + hole * Math.cos(turn + TAU * j / n), y + hole * Math.sin(turn + TAU * j / n)])
+        const ring = lip.map(([u, v]) => put(u, v))
+        m.strip(flip([...ids, ids[0]]), flip([...ring, ring[0]]))
+        if (face > 0) {
+          const wall = [0, thick].map(z => lip.map(([u, v]) => m.put([u, v, crown(Math.hypot(u, v)) + z], [x - u, y - v, 0])))
+          m.strip(...wall.map(row => [...row, row[0]].reverse()))
+        }
+        for (let j = 0; j <= across; j++) {
+          const t = a - half + 2 * half * j / across
+          if (j < across || i === count - 1) {
+            outer.push([ids[j], t])
+            inner.push([ids[(2 * across + along - j) % n], t])
+          }
+        }
+      }
+      link(last, inner)
+      last = outer
+    })
+    // From the last ring to the cut edge, level all the way.
+    const soft = low ? 0 : .00025, start = outline.findIndex(([x, y], i) => x > 0 && y >= 0 && outline.at(i - 1)[1] < 0)
+    const line = [...outline.slice(start), ...outline.slice(0, start + 1)]
+    const lip = line.map(([x, y, u, v], i) => {
+      const a = Math.atan2(y, x)
+      return [put(x - u * soft, y - v * soft), i && a < 1e-9 || i === line.length - 1 ? a + TAU : a < 0 ? a + TAU : a]
+    })
+    const shift = last.findIndex(([, a]) => a >= 0), around = [...last.slice(shift), ...last.slice(1, shift + 1).map(([id, a]) => [id, a + TAU])]
+    link(around, lip)
+    const wall = line.map(([x, y, u, v]) => m.put([x, y, face > 0 ? thick - soft : soft], [u, v, 0]))
+    if (soft) m.strip(...(face > 0 ? [wall, lip.map(p => p[0])] : [lip.map(p => p[0]), wall]))
+    rims.push(wall)
+  }
+  m.strip(rims[1], rims[0])
+  return m.geometry().rotateX(-Math.PI / 2)
+}
+
+// A gap in the spring, between two ears, leaves room for the spoon on the -X side.
 export function strainer({ detail = 'high', finish = 'steel' } = {}) {
-  const low = compact(detail), root = group('Strainer'), surface = metal(finish, low)
-  const plate = new Shape(), gap = .19, radius = .0445
-  const sides = low ? 24 : 64
-  for (let i = 0; i <= sides; i++) {
-    const a = gap - Math.PI + (2 * Math.PI - 2 * gap) * i / sides
-    const x = radius * Math.cos(a), y = radius * Math.sin(a)
-    if (i) plate.lineTo(x, y)
-    else plate.moveTo(x, y)
-  }
-  plate.lineTo(-.034, .005)
-  plate.absarc(-.034, 0, .005, Math.PI / 2, -Math.PI / 2, true)
-  plate.closePath()
-  // Stagger the rings so triangulation never joins three collinear hole edges.
-  for (const [r, holes] of [[.012, 8], [.021, 14], [.030, 19]]) {
-    for (let i = 0; i < holes; i++) {
-      const a = (i + .23) / holes * 2 * Math.PI
-      if (r > .025 && Math.abs(a - Math.PI) < .35) continue
-      const hole = new Path()
-      hole.absarc(r * Math.cos(a), r * Math.sin(a), .0021, 0, 2 * Math.PI, true)
-      // A full arc ends a few ulps from its start. Older extruders keep
-      // both points and build zero-area triangles when rounded to Float32.
-      // Let the polygon close itself, using each sample exactly once.
-      plate.holes.push(new Path(hole.getPoints(low ? 3 : 6).slice(0, -1)))
-    }
-  }
-  // Sample the bar's shallow crown on the punched sheet.
-  const sheet = new ExtrudeGeometry(plate, { depth: .0013, curveSegments: low ? 3 : 6, bevelEnabled: false })
-  sheet.rotateX(-Math.PI / 2)
-  const { position: p, normal } = sheet.attributes
-  for (let i = 0; i < p.count; i++) {
-    const r = Math.hypot(p.getX(i), p.getZ(i))
-    const y = r < .012 ? .003 + r / 24 : .0035 - .0015 * Math.min(1, (r - .012) / .0305)
-    p.setY(i, p.getY(i) + y - .002)
-    // Use the crown's slope, independent of how the holes triangulate.
-    if (Math.abs(normal.getY(i)) > .99) {
-      const slope = r < .012 ? -1 / 24 : .0015 / .0305
-      const up = Math.sign(normal.getY(i)) / Math.hypot(1, slope)
-      normal.setXYZ(i, up * slope * p.getX(i) / r, up, up * slope * p.getZ(i) / r)
-    }
-  }
-  add(root, 'Plate', sheet, surface)
-  const handle = new BoxGeometry(.05, .0018, .013).translate(.066, .0009, 0)
-  add(root, 'Grip', handle, surface)
-  const turns = low ? 32 : 52, steps = turns * (low ? 6 : 10)
-  const path = new CatmullRomCurve3(Array.from({ length: steps + 1 }, (_, i) => {
-    const a = gap - Math.PI + (2 * Math.PI - 2 * gap) * i / steps
-    const phase = turns * 2 * Math.PI * i / steps, r = .0365 + .0021 * Math.cos(phase)
-    return new Vector3(r * Math.cos(a), -.00215 + .0021 * Math.sin(phase), r * Math.sin(a))
-  }))
-  const spring = new TubeGeometry(path, steps, .0006, low ? 4 : 6)
-  add(root, 'Spring', spring, surface)
+  const low = compact(detail), root = group('Strainer'), surface = metal(finish, low), gap = .19
+  add(root, 'Plate', punchedSheet(low), surface)
+  // One flat bar over the ear, pressed hollow along the middle.
+  const grip = mesher()
+  bar(grip, low ? [0, .02, .38, .88, .98, 1] : 22, low ? 6 : 28, t => {
+    const x = .0405 + .0505 * t, neck = Math.sin(Math.PI * Math.min(1, t / .75)) ** 2
+    const ends = Math.min(1, Math.sqrt(1 - Math.max(0, (t - .87) / .13) ** 2), Math.sqrt(1 - Math.max(0, (.03 - t) / .03) ** 2))
+    return [x, .00125, (.0068 - .0013 * neck) * ends, .00115 * Math.min(1, ends * 2)]
+  }, { power: low ? 3 : 5, dish: (t, u) => low ? 0 : .0007 * Math.max(0, 1 - (u / .62) ** 2) ** 2 * Math.max(0, 1 - ((t - .52) / .36) ** 4) ** 2 })
+  add(root, 'Grip', grip.geometry(), surface)
+  // The coil is wound through the edge of the sheet, half inside and half outside it. Its ends stay under the ears.
+  const turns = low ? 24 : 62, each = low ? 6 : 11, coil = mesher(), middle = .0355, wound = low ? .0034 : .0031, height = -.00102
+  wire(coil, Array.from({ length: turns * each + 1 }, (_, i) => {
+    const a = gap - Math.PI + (TAU - 2 * gap) * i / (turns * each), t = TAU * i / each + Math.PI, c = Math.cos(t), s = Math.sin(t)
+    const r = middle + wound * c, lean = (TAU - 2 * gap) / turns / TAU * r / wound, l = Math.hypot(1, lean)
+    return [[r * Math.cos(a), height + wound * s, r * Math.sin(a)],
+      [(-s * Math.cos(a) - lean * Math.sin(a)) / l, c / l, (-s * Math.sin(a) + lean * Math.cos(a)) / l], [c * Math.cos(a), s, c * Math.sin(a)]]
+  }), .0006, low ? 3 : 6)
+  add(root, 'Spring', coil.geometry(), surface)
   // The axis is the centre of the spring. The plate rests on the glass at Y=seat.
-  if (surface.map) for (const mesh of root.children) steelUV(mesh.geometry)
+  for (const mesh of root.children) steelUV(mesh.geometry)
   const seat = -new Box3().setFromObject(root, true).min.y
   for (const mesh of root.children) mesh.position.y = seat
   return { root, seat }
 }
 
-// Lay the scoop open side up, on the end of the handle and the heel of the pan.
+// A round-backed pan with a rolled rim, and a mounting plate for the turned handle. It lies open side up, on the end of the handle and the heel of the pan.
 export function scoop({ length = .122, finish = 'steel', detail = 'high' } = {}) {
   if (!Number.isFinite(length) || length < .06 || length > .18) throw RangeError('Check length')
-  const root = group('Ice scoop'), low = compact(detail), n = low ? 12 : 32
-  const surface = metal(finish, low), handle = .105, radius = .028
-  const grip = turned([[0, 0], [.0065, .002], [.0075, .012], [.0058, .03], [.0058, .08],
-    [.005, handle - .004], [.009, handle], [0, handle]], n)
+  const root = group('Ice scoop'), low = compact(detail), surface = metal(finish, low)
+  const handle = .105, radius = .028, sheet = .0012, roll = .0012, lip = .0008, heel = .007
+  const grip = turnedMetal([[0, 0], [.0069, 0, .0045], [.0077, .014, .014], [.0058, .034, .05], [.0058, .078, .03], [.0063, .0965, .012], [.0094, .102, .002, 24], [.0094, .1048], [0, .1048]], low ? 9 : 36)
   add(root, 'Grip', grip.rotateX(Math.PI / 2), surface)
-  const pan = new Shape(), back = new Shape()
-  for (const shape of [pan, back]) shape.absarc(0, 0, radius, Math.PI, 2 * Math.PI)
-  pan.absarc(0, 0, radius - .0013, 0, -Math.PI, true)
-  for (const [name, shape, depth] of [['Pan', pan, length], ['Back', back, .0014]]) {
-    const g = new ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: n / 2 })
-    // Keep the cut edges flat and the curved inner and outer walls smooth.
-    const { position, normal } = g.attributes
-    for (let i = 0; i < position.count; i++) {
-      if (Math.abs(normal.getZ(i)) > .5) continue
-      const x = position.getX(i), y = position.getY(i), r = Math.hypot(x, y)
-      const facing = x * normal.getX(i) + y * normal.getY(i)
-      if (Math.abs(facing) > .9 * r) normal.setXYZ(i, Math.sign(facing) * x / r, Math.sign(facing) * y / r, 0)
-    }
-    add(root, name, g.translate(0, 0, handle), surface)
+
+  // Round the pan from rim to rim, with the front edge drawn back toward both rims.
+  const m = mesher(), half = Math.acos(roll / radius), columns = low ? 8 : 40, drawn = .009
+  const round = Array.from({ length: columns + 1 }, (_, i) => {
+    const a = Math.PI * (i / columns - .5), s = Math.sin(a), t = Math.sign(s) * Math.abs(s) ** (2 / 2.6)
+    return { angle: half * t, front: handle + length - lip - drawn * (1 - Math.max(0, Math.cos(a)) ** (2 / 2.6)) }
+  })
+  // From the front edge along the wall, round the heel and up the back: distance from the axis, z and the normal.
+  const bends = low ? 1 : 7, line = [[radius, null, 1, 0], ...Array.from({ length: bends + 1 }, (_, i) => {
+    const a = Math.PI / 2 * i / bends, c = Math.cos(a), s = Math.sin(a)
+    return [radius - heel + heel * c, handle + heel - heel * s, c, -s]
+  }), ...(low ? [] : [[.0155, handle, 0, -1]]), [.004, handle, 0, -1]]
+  const spot = ([r, z, out, along], { angle, front }, deep = 0) => {
+    const x = Math.sin(angle), y = -Math.cos(angle), d = r - deep * out
+    return [[d * x, d * y, (z ?? front) - deep * along], [out * x, out * y, along]]
   }
+  for (const [deep, face] of [[0, 1], [sheet, -1]]) {
+    const rows = line.map(row => round.map(at => { const [p, n] = spot(row, at, deep); return m.put(p, n.map(x => face * x)) }))
+    for (let i = 1; i < rows.length; i++) m.strip(...(face > 0 ? [rows[i], rows[i - 1]] : [rows[i - 1], rows[i]]))
+  }
+  // Roll the edge inward all the way round, thinner where the front digs in and where it goes under the plate.
+  const back = row => row[0] > .005 ? roll : .6 * sheet
+  const edge = [...line.slice(1).reverse().map(row => [spot(row, round[0]), back(row)]),
+    ...round.map((at, i) => [spot(line[0], at), lip + (roll - lip) * Math.abs(2 * i / columns - 1) ** 3]), ...line.slice(1).map(row => [spot(row, round[columns]), back(row)])]
+  let last
+  edge.forEach(([[p, n], b], i) => {
+    const [from] = edge[Math.max(0, i - 1)][0], [to] = edge[Math.min(edge.length - 1, i + 1)][0], d = new Vector3(...to).sub(new Vector3(...from))
+    const up = new Vector3(...n), out = d.cross(up).normalize(), steps = low ? 2 : 9, end = TAU - Math.acos(1 - sheet / b)
+    const ring = Array.from({ length: steps + 1 }, (_, k) => {
+      const a = (low ? Math.PI : end) * k / steps, normal = up.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a))
+      return m.put(p.map((x, j) => x - b * n[j] + b * normal.getComponent(j)), normal.toArray())
+    })
+    if (last) m.strip(last, ring)
+    last = ring
+  })
+  add(root, 'Pan', m.geometry(), surface)
+  const plate = mesher(), mount = rounded([[-.0165, -.0125, .012], [.0165, -.0125, .012], [.0165, 0, .004], [.0115, .0105, .01], [-.0115, .0105, .01], [-.0165, 0, .004]], { closed: true, miss: low ? 1e-3 : 3e-5 })
+  cutPlate(plate, mount, handle - .0006, handle + sheet + .0005, { edge: low ? 0 : .0004 })
+  add(root, 'Back', plate.geometry(), surface)
   if (surface.map) for (const mesh of root.children) steelUV(mesh.geometry, 'length')
-  const pitch = -Math.atan((radius - .0065) / (handle - .002))
-  for (const mesh of root.children) mesh.geometry.rotateX(pitch)
+
+  // Tip it until handle and pan are equally low.
+  const lowest = (mesh, angle) => {
+    const { position: p } = mesh.geometry.attributes, c = Math.cos(angle), s = Math.sin(angle)
+    let y = Infinity
+    for (let i = 0; i < p.count; i++) y = Math.min(y, p.getY(i) * c - p.getZ(i) * s)
+    return y
+  }
+  const [knob, pan] = root.children
+  let from = -.5, to = 0
+  for (let i = 0; i < 40; i++) {
+    const middle = (from + to) / 2
+    if (lowest(knob, middle) > lowest(pan, middle)) to = middle
+    else from = middle
+  }
+  for (const mesh of root.children) mesh.geometry.rotateX(from)
   const { min, max } = new Box3().setFromObject(root, true)
   for (const mesh of root.children) mesh.geometry.translate(0, -min.y, -(max.z + min.z) / 2)
   return { root }
@@ -125,43 +228,15 @@ export function scoop({ length = .122, finish = 'steel', detail = 'high' } = {})
 
 // A rack between grip and worm: grooved all round, so it can turn while the arms hold it. At drive 0
 // the arms hang and the worm waits inside the bell; at 1 they stand up and it is `travel` further down.
-const PITCH = .013, RACK = { length: .052, travel: .049, swing: 2.5, tooth: .0028 }
-
-function rackShaft(low, n) {
-  const { length, tooth } = RACK, count = Math.floor((length - .004) / tooth)
-  const profile = [[0, -.003], [.0042, -.003], [.0047, -.001], [.0047, .001]]
-  for (let i = 0; i < count; i++) {
-    const y = .001 + tooth * i
-    if (low) profile.push([.0055, y + tooth * .5], [.0045, y + tooth])
-    else profile.push([.0055, y + tooth * .3], [.0055, y + tooth * .55], [.0045, y + tooth * .85], [.0045, y + tooth])
-  }
-  profile.push([.0045, length], [0, length])
-  // Hard edges between the flanks, or the teeth smear into one another.
-  const g = turned(profile, n), at = g.attributes.position, whole = []
-  for (let i = 0; i < g.index.count; i += 3) {
-    const [a, b, c] = [0, 1, 2].map(k => new Vector3().fromBufferAttribute(at, g.index.getX(i + k)))
-    // Half of the quads round the axis are flat.
-    if (b.sub(a).cross(c.sub(a)).length() > 1e-12) whole.push(...[0, 1, 2].map(k => g.index.getX(i + k)))
-  }
-  return edged(g.setIndex(whole).toNonIndexed())
-}
-
-// Flat along the axis, round about it.
-function edged(g) {
-  g.computeVertexNormals()
-  const { position: p, normal } = g.attributes
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z), out = Math.hypot(normal.getX(i), normal.getZ(i))
-    if (r > 1e-6 && out > 1e-6) normal.setXYZ(i, out * x / r, normal.getY(i), out * z / r)
-  }
-  return g
-}
+// The gears roll on the rack without slipping, so their radius follows from the travel and the swing.
+const PITCH = .013, RACK = { length: .052, travel: .049, swing: 2.5, radius: .0034 }
+const HINGE = .059, REST = .065
 
 // Use the same movement on generated parts and nodes loaded from a GLB.
 export function rackMotion(worm, arms) {
   // `turned` is how much of the way in it has been screwed. Hold it at 1 while the arms press the cork out.
   return function pose(drive, turned = drive) {
-    worm.position.y = .065 - RACK.travel * drive
+    worm.position.y = REST - RACK.travel * drive
     worm.rotation.y = -turned * RACK.travel / PITCH * 2 * Math.PI
     arms.forEach((arm, i) => { arm.rotation.z = (i ? 1 : -1) * RACK.swing * drive })
   }
@@ -171,38 +246,62 @@ export function rackMotion(worm, arms) {
 export function corkscrew({ detail = 'high', handle = 'walnut', shaft = 'none', drive = 0 } = {}) {
   if (!['none', 'rack'].includes(shaft)) throw RangeError('Check shaft')
   if (!Number.isFinite(drive) || drive < 0 || drive > 1) throw RangeError('Check drive')
-  const low = compact(detail), n = low ? 12 : 32, root = group('Corkscrew'), rack = shaft === 'rack'
-  const steel = material('steel'), wood = handle === 'walnut' ? material('walnut', { color: 0x4a2614, roughness: .45 }) : metal(handle)
-  const worm = group('Worm', root), reach = rack ? .062 : .052
-  worm.position.y = .065
-  const steps = rack ? 43 : 36, turns = rack ? reach / PITCH : 4
-  const helix = new CatmullRomCurve3(Array.from({ length: steps + 1 }, (_, i) => {
-    const a = i / steps * (2 * turns) * Math.PI, r = .0032 * Math.min(1, (steps - i) / 5)
-    return new Vector3(r * Math.cos(a), -reach * i / steps, r * Math.sin(a))
-  }))
-  add(worm, 'Spiral', new TubeGeometry(helix, (low ? 40 : 72) + (rack ? 12 : 0), .0011, low ? 5 : 8), steel)
-  const grip = turned([[0, -.002], [.0045, -.002], [.0055, 0], [.0055, .012], [.0075, .014],
-    [.0125, .026], [.0148, .05], [.0135, .078], [.009, .095], [.004, .1], [0, .1]], n)
-  if (rack) {
-    add(worm, 'Rack', rackShaft(low, n), steel)
-    grip.translate(0, RACK.length, 0)
+  const low = compact(detail), n = low ? 10 : 48, root = group('Corkscrew'), rack = shaft === 'rack'
+  const steel = metal('steel', low), wood = handle === 'walnut' ? material('walnut', { color: 0x4a2614, roughness: .45 }) : metal(handle, low)
+  const mm = (corners, sides = n) => turnedMetal(corners.map(([r, y, f = 0, from]) => [r / 1000, y / 1000, f / 1000, from]), sides)
+  const wheel = rack ? RACK.travel / RACK.swing : .018 - RACK.radius, hinge = wheel + RACK.radius
+  const worm = group('Worm', root), reach = rack ? .062 : .052, top = rack ? RACK.length : 0, below = -.0125
+  worm.position.y = REST
+  // The wire leaves the middle of the shaft, winds down and ends in a point.
+  const steps = low ? 32 : 84, helix = mesher(), long = reach + below
+  const spot = i => {
+    const y = below - long * i / steps, a = -y / PITCH * TAU, out = Math.min(1, (below - y) / .008), r = (.0012 + .002 * Math.max(0, out * out * (3 - 2 * out))) * Math.min(1, .5 + (steps - i) / steps * 6)
+    return [r * Math.cos(a), y, r * Math.sin(a)]
   }
-  add(worm, 'Grip', grip, wood)
-  add(root, 'Bell', turned([[.016, 0], [.018, 0], [.0185, .002], [.017, .005], [.016, .012],
-    [.015, .014], [.013, .014], [.013, .011], [.016, 0]], n), steel)
-  add(root, 'Bridge', turned([[.006, .055], [.016, .055], [.017, .058], [.016, .063],
-    [.013, .065], [.006, .065], [.006, .055]], n), steel)
+  wire(helix, Array.from({ length: steps + 1 }, (_, i) => {
+    const p = spot(i), a = spot(i - .5), b = spot(i + .5), d = b.map((x, k) => x - a[k]), l = Math.hypot(...d)
+    // The same side of the wire always faces out.
+    const t = d.map(x => x / l), r = Math.hypot(p[0], p[2]), out = [p[0] / r, 0, p[2] / r], lean = t[0] * out[0] + t[2] * out[2], o = Math.sqrt(1 - lean * lean)
+    return [p, t, out.map((x, k) => (x - lean * t[k]) / o)]
+  }), i => .0011 * Math.min(1, .04 + (steps - i) / steps * 7), low ? 4 : 8)
+  // Grooves, then a ferrule that holds the grip and stops on the bridge.
+  const grooved = turnedMetal([[0, below - .0008], [.0021, below - .0008, .0008], [RACK.radius - TEETH.in, below + .0004, .0005],
+    ...rackLine(RACK.radius, below + .0005, top + .002, HINGE - REST), [RACK.radius - TEETH.in, top + .0025], [.0042, top + .0027], [.0054, top + .003, .0003],
+    [.0075, top + .0054, .0006], [.0075, top + .0088, .0005], [0, top + .0088]], low ? 7 : 32)
+  if (rack) {
+    add(worm, 'Spiral', helix.geometry(), steel)
+    add(worm, 'Rack', grooved, steel)
+  } else add(worm, 'Spiral', mergeGeometries([helix.geometry(), grooved]), steel)
+  const grip = mm([[0, 8.6], [6.4, 8.6], [8.4, 9.6, .8, 24], [8.4, 11.8, .8, 24], [6.5, 13.4, 1.4], [8.2, 17, 8], [13.6, 31, 26], [14.8, 45, 40], [14.8, 59, 40],
+    [13.2, 80, 40], [9.6, 95.6, 13], [4.5, 100, 7], [0, 100]])
+  add(worm, 'Grip', grip.translate(0, top, 0), wood)
+  add(root, 'Bell', mm([[16.6, 0], [18.5, 0, 1], [18.5, 4, 1.4], [17.3, 5.6, 1.2], [17.3, 14, 1.1], [13, 14, .8], [13, 10.6, 1.5], [16.2, 0, .3], [16.6, 0]]), steel)
+  // Two cheeks hold the pins. The gears turn between them, clear of the rack that runs through the middle.
+  const side = hinge * 1000, inside = 5.6, outside = 8.2, bridge = mesher()
+  const cheek = rounded([[-side - 6, 53, 6], [side + 6, 53, 6], [side + 6, 65, 6], [9.4, 65, 1.5], [8, 68, 1.2], [-8, 68, 1.2], [-9.4, 65, 1.5], [-side - 6, 65, 6]]
+    .map(([x, y, f]) => [x / 1000, y / 1000, f / 1000]), { closed: true, miss: low ? 6e-4 : 2e-5 })
+  for (const [from, to] of [[inside, outside], [-outside, -inside]]) cutPlate(bridge, cheek, from / 1000, to / 1000, { edge: low ? 0 : .0004, centre: [0, .059], dome: [8, 75] })
+  add(root, 'Bridge', bridge.geometry(), steel)
+  const swept = rack ? Math.ceil(RACK.swing * wheel / TEETH.pitch) : 9
+  const teeth = gearOutline({ radius: wheel, angle: Math.PI, first: -swept, last: 2, hub: .0062, flank: low ? 1 : 3, round: low ? .6 : .16 })
   const arms = [-1, 1].map(side => {
-    add(root, 'Rail', new BoxGeometry(.004, .047, .007).translate(side * .014, .034, 0), steel)
-    const arm = group(side < 0 ? 'Left' : 'Right', root)
-    arm.position.set(side * .018, .059, 0)
-    add(arm, 'Hinge', new CylinderGeometry(.006, .006, .009, n).rotateX(Math.PI / 2), steel)
-    add(arm, 'Pin', new CylinderGeometry(.0025, .0025, .011, n).rotateX(Math.PI / 2), wood)
-    const wing = turned([[0, -.056], [.004, -.055], [.005, -.052], [.004, -.042], [.003, -.019],
-      [.0035, -.003], [0, 0]], n)
-    add(arm, 'Lever', wing.rotateZ(side * .23), steel)
+    const rail = mesher(), column = rounded([[-.0017, -.0014, .0014], [.0017, -.0014, .0014], [.0017, .0014, .0014], [-.0017, .0014, .0014]], { closed: true, miss: low ? 1e-3 : 5e-5 })
+    for (const z of [-1, 1]) cutPlate(rail, column.map(([x, y, u, v]) => [x + side * .0133, y + z * .0069, u, v]), -.0545, -.0125, { centre: [side * .0133, z * .0069] })
+    add(root, 'Rail', rail.geometry().rotateX(Math.PI / 2), steel)
+    const arm = group(side < 0 ? 'Left' : 'Right', root), turn = side < 0 ? Math.PI : 0
+    arm.position.set(side * hinge, HINGE, 0)
+    const gear = mesher(), lever = mesher()
+    cutPlate(gear, teeth, -.0045, .0045, { edge: low ? 0 : .0003, dome: [18, 18] })
+    add(arm, 'Hinge', gear.geometry().rotateY(turn), steel)
+    add(arm, 'Pin', turnedMetal([[0, -.0094], [.0021, -.0094, .0006], [.0028, -.0082], [.0028, .0082], [.0021, .0094, .0006], [0, .0094]], low ? 6 : 20).rotateX(Math.PI / 2), handle === 'walnut' ? steel : wood)
+    bar(lever, low ? [0, .02, .5, .92, .99, 1] : 22, low ? 6 : 18, t => {
+      const x = .004 + .052 * t, wide = t * t * (3 - 2 * t), end = Math.sqrt(1 - Math.max(0, (t - .91) / .09, 1 - t / .06) ** 2)
+      return [x, 0, (.0036 - .0008 * wide) * end, (.0036 + .0014 * wide) * end]
+    }, { power: 2.6 })
+    add(arm, 'Lever', lever.geometry().rotateZ(.23 - Math.PI / 2).rotateY(turn), steel)
     return arm
   })
+  for (const { geometry } of root.getObjectsByProperty('isMesh', true)) steelUV(geometry, geometry.parameters?.points ? 'turned' : 'sheet')
   if (!rack) return { root, arms, worm }
   const pose = rackMotion(worm, arms)
   pose(drive)

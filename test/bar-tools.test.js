@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, Vector3 } from 'three'
+import { pixelRows } from '../ci/pixels.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { bottle, coaster, corkscrew, scoop, spoon, strainer, toolMat } from '../src/objects.js'
 import { GLASS_SHAPES, innerRadius } from '../src/glass.ts'
@@ -63,9 +64,9 @@ for (const detail of ['low', 'high']) {
     const { root: sieve, seat } = strainer({ detail })
     near(bounds(sieve).min.y, 0)
     near(bounds(sieve.getObjectByName('Plate')).min.y, seat)
-    const { normal, position: vertices } = sieve.getObjectByName('Plate').geometry.attributes
-    const vertex = i => new Vector3().fromBufferAttribute(vertices, i)
-    for (let i = 0; i < vertices.count; i += 3) {
+    const { index, attributes: { normal, position: vertices } } = sieve.getObjectByName('Plate').geometry
+    const vertex = i => new Vector3().fromBufferAttribute(vertices, index.getX(i))
+    for (let i = 0; i < index.count; i += 3) {
       const centre = vertex(i)
       assert.ok(vertex(i + 1).sub(centre).cross(vertex(i + 2).sub(centre)).lengthSq() > 0, 'flat triangle at ' + i)
     }
@@ -75,7 +76,7 @@ for (const detail of ['low', 'high']) {
 
 test('the arms pivot apart and the worm turns independently, also in the saved GLB', async () => {
   const bytes = readFileSync(new URL('../examples/corkscrew.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   for (const root of [scene, corkscrew().root]) {
     near(bounds(root).min.y, 0)
     const worm = root.getObjectByName('Worm')

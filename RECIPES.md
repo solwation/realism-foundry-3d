@@ -293,9 +293,11 @@ respectively. Omitting the glass saves 3,648 triangles and one mesh.
 ### Bar tools
 
 The three-piece shaker has a tin, shoulder and removable cap. The double
-jigger has a rolled lip. Both stand at Y=0 with their axis pointing up.
-Changing height scales the whole model. These visual props are not calibrated
-measures.
+jigger has rolled rims and, from 32 segments, measure lines inside both cups. Both
+stand at Y=0 with their axis pointing up. Changing height scales the whole
+model. These visual props are not calibrated measures. `segments` sets the sides
+and how finely the curves of the profile are followed, up to 64. Past 64 only
+the sides grow.
 
 ```sh
 npm run make -- shaker shaker.glb '{"height":0.23,"finish":"steel"}'
@@ -312,10 +314,10 @@ spoon, glass, jigger and shaker.
 | Recipe | Size and options | Placement |
 | --- | --- | --- |
 | [Mixing glass](examples/mixing.glb) | `glass({ shape: 'mixing' })`, 86 mm body, 3.5 mm wall and 14 mm floor | Stand at X = −0.07 on the mat and turn −1.2 radians about Y |
-| [Strainer](examples/strainer.glb) | `strainer()`, 89 mm plate. Choose steel (default) or brass for `finish` | Centre of the spring, grip along +X. Subtract the returned `seat` from rim height to set it on a glass |
+| [Strainer](examples/strainer.glb) | `strainer()`, a Hawthorne strainer 89 mm across its ears, with a coil spring round the edge. Choose steel (default) or brass for `finish` | Centre of the spring, grip along +X. Subtract the returned `seat` from rim height to set it on a glass |
 | [Bar spoon](examples/bar-spoon.glb) | `spoon({ style: 'bar' })` has an eleven-turn shaft and a counterweight. See [spoon](#spoon) | Bowl up, handle toward +Z. Turn about Y by π/2 to lie across the mat with 15 mm overhang at either end |
-| [Ice scoop](examples/scoop.glb) | `scoop()`, 105 mm grip and 56 mm wide pan. Pan `length` 0.06–0.18 m, default 0.122. Steel (default) or brass `finish` | Open pan toward +Z. Turn about Y by π/2 to lie along the mat |
-| [Corkscrew](examples/corkscrew.glb) | `corkscrew()`, 165 mm tall. Choose walnut (default), brass or steel for `handle`. `shaft: 'rack'` makes it work in a cork, see [below](#drawing-a-cork) | Bell on the counter. Rotate the two arms about local Z and the worm about Y |
+| [Ice scoop](examples/scoop.glb) | `scoop()`, 105 mm grip and 56 mm wide pan with a rolled rim. Pan `length` 0.06–0.18 m, default 0.122. Steel (default) or brass `finish` | Open pan toward +Z. Turn about Y by π/2 to lie along the mat |
+| [Corkscrew](examples/corkscrew.glb) | `corkscrew()`, 165 mm tall, with geared arms. Choose walnut (default), brass or steel for `handle`. `shaft: 'rack'` makes it work in a cork, see [below](#drawing-a-cork) | Bell on the counter. Rotate the two arms about local Z and the worm about Y |
 | [Dash bottle](examples/dash.glb) | `bottle({ shape: 'dash', liquid: 'amber' })`. See [bottles](#bottles-and-cans) | Stand upright with the paper facing +Z |
 | [Coaster](examples/coaster.glb) | `coaster()`, 96 × 3 mm. `wet` from 0 (dry default) to 1 spreads a darker, glossier ring across the gold print. A normal map shows the swelling without moving the contact plane. `print: 'none'` leaves white paper for your own map and paints no pixels. `segments` 8–128 sets the sides, otherwise 40, or 16 at low detail | Stand a glass at Y = 0.003 |
 | [Bar mat](examples/tool-mat.glb) | `toolMat()`, 260 × 130 mm. `layout` is `set` by default, or `bare` | Centre of the rubber base. Set tools at the returned `top` of 0.008 m |
@@ -357,8 +359,10 @@ and worm, so the worm goes down through a cork while the arms rise.
 | 0 (default) | 0.065 m | 2 mm above it | 0, hanging | 217 mm |
 | 1 | 0.016 m | 46 mm | ±2.5 radians, up | 168 mm |
 
-Everything between is linear. The bell's foot stays at Y = 0, so put the root
-on the bottle's lip. The factory also returns `travel` (0.049 m) and
+Everything between is linear. The teeth of the arms roll on the rack without
+slipping, so their gears are larger here and the hinges stand at X = ±23 mm instead
+of ±18 mm. Read the arms' positions from the nodes. The bell's foot stays at
+Y = 0, so put the root on the bottle's lip. The factory also returns `travel` (0.049 m) and
 `pose(drive, turned)`:
 
 ```js

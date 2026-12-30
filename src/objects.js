@@ -1,11 +1,12 @@
 import { numerals, walnutFrame, turned, dial, crystal, hand } from './clock-detail.js'
-import { Uint8BufferAttribute, Box3, DoubleSide, Group, Mesh, Vector2, LatheGeometry, CylinderGeometry, MeshStandardMaterial, BoxGeometry } from 'three'
+import { Uint8BufferAttribute, Box3, DoubleSide, Group, Mesh, CylinderGeometry, MeshStandardMaterial, BoxGeometry } from 'three'
 import { GLASS_SHAPES, glassHandle, rimOf, vesselGeometry } from './glass.ts'
 import { handleGeometry } from './handle.ts'
 import { handAngles } from './dial.ts'
 import { material, steelUV } from './materials.js'
 import { rubberMat } from './rubber-mat.js'
 import { strainer } from './bar-tools.js'
+import { turnedMetal } from './metalwork.js'
 import { spoon } from './spoon.js'
 
 export { strainer, scoop, corkscrew, coaster } from './bar-tools.js'
@@ -132,37 +133,45 @@ export function glass({ shape = 'ipa', height, finish = 'glass', segments = 64 }
   return { root }
 }
 
-// Lathed in metres, with each removable piece pivoting at its lower edge.
+// Turned from corners of [radius, height, fillet, fewest segments] in millimetres, with each removable piece pivoting at its lower edge.
 function barware(name, finish, segments, ratio, pieces) {
   if (!Number.isInteger(segments)) throw RangeError('Integer segments required')
+  range(segments,12,256)
   const root=new Group()
   root.name=name
   const metal=material(finish, finish === 'steel' && segments > 24 ? { resolution: 128, polish: 'polished' } : {})
   // glTF volumes must stay single-sided. Opaque shells show their inside.
   if(!metal.transmission)metal.side=DoubleSide
-  for(const [label,y,profile] of pieces){
-    const points=profile.map(([x,h])=>new Vector2(x*ratio,h*ratio))
-    const mesh=part(root,label,new LatheGeometry(points,range(segments,12,256)),metal)
+  for(const [label,y,corners] of pieces){
+    const mesh=part(root,label,turnedMetal(corners,segments,{scale:ratio/1000}),metal)
     if (metal.map) steelUV(mesh.geometry, 'turned')
-    mesh.position.y=y*ratio
+    mesh.position.y=y*ratio/1000
   }
   return {root}
 }
 
+// A measure line pressed into a wall that runs from one [radius, height] to another.
+function line([r, y], [r2, y2], height, deep) {
+  const at = h => r + (r2 - r) * (h - y) / (y2 - y), step = Math.sign(y2 - y) * .3
+  return [[at(height - step), height - step, 0, 32], [at(height) + deep, height, 0, 32], [at(height + step), height + step, 0, 32]]
+}
+
+// Two spun cups, back to back, with rims rolled outward. The bottoms are round and the walls steep: a straight cone leans so far
+// that it mirrors the dark floor of a room as one hard band from the waist to the rim.
 export function jigger({height=.108, finish='steel', segments=64}={}){
-  const waist=.044, rim=.0205, base=.108
-  return barware('Double jigger',finish,segments,range(height,.06,.18)/base,[
-    ['Measure',0,[[.0172, .003], [.0186, 0], [.019, .002], [.0186, .01], [.008, waist - .004], [.0065, waist], [.0085, waist + .005],
-    [.0195, base - .014], [rim, base - .002], [rim, base], [rim - .0012, base], [.018, base - .016], [.0072, waist + .009], [0, waist + .007]]]
+  const small=[[12.1,33.5],[17.2,9]], large=[[18.6,98],[13.4,55]]
+  return barware('Double jigger',finish,segments,range(height,.06,.18)/.108,[
+    ['Measure',0,[[0,38.6],[9.4,38.6,3],[12.1,33.5,9],...line(...small,20,.35),[17.2,9,14,32],[17.2,0,.9],[19,0,.9],[19,1.8,.9],[18.1,1.8],
+      [18.1,9.5,20,32],[12.8,34.4,12],[6.8,44,3],[14,53.6,12],[19.6,99,60,32],[19.6,106.2],[20.5,106.2,.9],[20.5,108,.9],[18.7,108,.9],
+      [18.7,98,60,32],...line(...large,86,.35),...line(...large,74,.35),[13.2,54.4,11],[10,50.6,3],[0,50.6]]]
   ])
 }
 
 export function shaker({height=.2165, finish='steel', segments=64}={}){
-  const tin=.128, radius=.043, lip=.184, neck=.0205, cap=.176
   return barware('Cocktail shaker',finish,segments,range(height,.12,.36)/.2165,[
-    ['Tin',0,[[0, .001], [.0285, 0], [.03, .002], [.0365, .06], [radius, tin - .004], [radius + .0008, tin], [radius - .0016, tin - .001], [.034, .06], [.028, .006], [0, .005]]],
-    ['Shoulder',tin,[[radius - .003, -.012], [radius - .002, 0], [radius + .0018, .001], [radius + .0012, .006], [.036, .026], [.026, .04], [neck, lip - tin - .012], [neck, lip - tin], [neck - .0015, lip - tin], [neck - .002, lip - tin - .006], [0, lip - tin - .006]]],
-    ['Cap',cap,[[neck + .0022, 0], [neck + .0026, .002], [neck + .0012, .026], [.015, .036], [.006, .04], [0, .0405]]]
+    ['Tin',0,[[0,1.2],[25.8,1.2,.6,32],[26.8,0,.6],[30,0,2.4],[36.5,60,400,32],[42.9,126.4,0,32],[43.8,126.4,.8],[43.8,128,.8],[42.1,128,.8],[35.6,60,400,32],[28.8,6,4],[0,6]]],
+    ['Shoulder',128,[[39.8,-12],[40.6,0],[43.9,0,.6],[44.8,.9,.6],[44.8,3.4,1],[43.8,4.2,0,32],[42.6,12,40],[34,29.5,40],[23.5,41.5,16],[20.5,44.5,3],[20.5,56,.6],[19.1,56,.6],[18.6,50,.8,32],[0,50]]],
+    ['Cap',176,[[21.6,1.4,0,32],[21.6,0,.6],[23.1,0,.6],[23.1,2.8,.7,32],[22.3,3.2,.3,32],[21.5,28.5,24],[17.2,37.2,13],[7.5,40.5,24],[0,40.5]]]
   ])
 }
 
