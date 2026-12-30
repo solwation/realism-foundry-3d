@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, Matrix4, Mesh, Vector3 } from 'three'
 import { readFileSync } from 'node:fs'
+import { pixelRows } from '../ci/pixels.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { DecorBatch, surface } from '../src/decor.js'
@@ -63,7 +64,7 @@ test('seeded hops repeat and the saved stein retains its lid', async () => {
   assert.deepEqual(positions(hops),positions(hops))
   assert.notDeepEqual(positions(hops),positions({...hops,seed:124}))
   const bytes = readFileSync(new URL('../examples/stein.glb',import.meta.url))
-  const {scene} = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
+  const {scene} = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer,'')
   assert.ok(scene.getObjectByName('Lid'))
   near(box(scene).getSize(new Vector3()).y,box(oktoberfest().root).getSize(new Vector3()).y)
   near(box(scene).min.y,0)

@@ -3,7 +3,7 @@ import { Box3, DoubleSide, Group, Mesh, Vector2, LatheGeometry, CylinderGeometry
 import { GLASS_SHAPES, glassHandle, rimOf, vesselGeometry } from './glass.ts'
 import { handleGeometry } from './handle.ts'
 import { handAngles } from './dial.ts'
-import { material } from './materials.js'
+import { material, steelUV } from './materials.js'
 import { rubberMat } from './rubber-mat.js'
 import { strainer } from './bar-tools.js'
 import { spoon } from './spoon.js'
@@ -94,12 +94,13 @@ function barware(name, finish, segments, ratio, pieces) {
   if (!Number.isInteger(segments)) throw RangeError('Integer segments required')
   const root=new Group()
   root.name=name
-  const metal=material(finish)
+  const metal=material(finish, finish === 'steel' && segments > 24 ? { resolution: 128, polish: 'polished' } : {})
   // glTF volumes must stay single-sided. Opaque shells show their inside.
   if(!metal.transmission)metal.side=DoubleSide
   for(const [label,y,profile] of pieces){
     const points=profile.map(([x,h])=>new Vector2(x*ratio,h*ratio))
     const mesh=part(root,label,new LatheGeometry(points,range(segments,12,256)),metal)
+    if (metal.map) steelUV(mesh.geometry, 'turned')
     mesh.position.y=y*ratio
   }
   return {root}

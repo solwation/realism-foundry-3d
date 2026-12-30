@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, Group, Mesh, SphereGeometry, TubeGeometry, Vector3 } from 'three'
-import { material } from './materials.js'
+import { material, steelUV } from './materials.js'
 import { grid } from './handle.ts'
 
 const limits = { length: [.09, .35], segments: [16, 128] }
@@ -56,7 +56,7 @@ export function spoon(options = {}) {
     const d = a1.map((n, k) => n - a0[k]), f = b1.map((n, k) => n - b0[k])
     return [place, [f[1] * d[2] - f[2] * d[1], f[2] * d[0] - f[0] * d[2], f[0] * d[1] - f[1] * d[0]].map(n => -n), uv]
   })
-  const metal = material(finish)
+  const metal = material(finish, bar && finish === 'steel' && segments > 24 ? { resolution: 128 } : {})
   metal.name = 'Spoon ' + finish
   const mesh = new Mesh(shape, metal), root = new Group()
   mesh.name = 'Spoon body'
@@ -74,6 +74,7 @@ export function spoon(options = {}) {
     knob.name = 'Counterweight'
     knob.position.set(0, .0048, length / 2 - .0048)
     root.add(shaft, knob)
+    if (metal.map) for (const part of root.children) steelUV(part.geometry, 'length')
   }
   return { root }
 }

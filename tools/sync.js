@@ -24,7 +24,7 @@ const catalog = {
   belongings: ['belongings.js', 'patches.js'],
   bedLinen: ['bedding.js', 'loft-parts.js', 'finishes.ts'],
   loftBed: ['loft-bed.js', 'loft-parts.js', 'bedding.js', 'loft-desk.js', 'lamp.js', 'materials.js', 'finishes.ts', 'timber.js'],
-  oktoberfest: ['oktoberfest.js', 'decor.js'],
+  oktoberfest: ['oktoberfest.js', 'decor.js', 'materials.js', 'finishes.ts'],
   summer: ['summer.js', 'decor.js', 'finishes.ts'],
   newYear: ['new-year.js', 'decor.js', 'neon.js', 'chalk-hand.js', 'fireworks.js', 'firework-sky.js'],
   winter: ['winter.js', 'decor.js', 'cloth.js', 'winter-tree.js', 'lamp.js', 'materials.js', 'finishes.ts'],

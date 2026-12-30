@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { material } from './materials.js'
+import { material, steelUV } from './materials.js'
 import { sign, hangTags } from './tap-signs.js'
 
 const PITCH = .214, PIVOT = .247, KNOB = .43
@@ -159,7 +159,9 @@ export function taps({
   for (const y of [.054, .063, .154, .163]) {
     brass.push(turned([[.046, 0], [.049, .002], [.049, .005], [.046, .007]], sides).translate(0, y, 0))
   }
-  add(root, 'Tray', tray(count, low ? 12 : 24), material('steel', { vertexColors: true, color: 0xffffff, roughness: .22 }))
+  const trayGeometry = tray(count, low ? 12 : 24)
+  if (!low) steelUV(trayGeometry, 'length')
+  add(root, 'Tray', trayGeometry, material('steel', { vertexColors: true, color: 0xffffff, ...(low ? { roughness: .22 } : { resolution: 128 }) }))
   add(root, 'Sleeve', new THREE.CylinderGeometry(.047, .047, .104, sides, 1, true).translate(0, .109, 0), walnut)
   const radius = .0486, arc = 1.5
   const plaque = new THREE.LatheGeometry([[radius - .003, -.015], [radius, -.0138], [radius, .0138], [radius - .003, .015]]

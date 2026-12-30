@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, Vector3, SRGBColorSpace } from 'three'
+import { pixelRows } from '../ci/pixels.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clock, glass } from '../src/objects.js'
 import { material } from '../src/materials.js'
@@ -54,7 +55,7 @@ test('synthetic morph, head topology, metres and target weights', () => {
 for (const [file,recipe] of [['clock',clock()],['walnut',clock({diameter:.45,rim:'walnut',ticks:12,second:null})],['goblet',glass({shape:'belgian'})]]) {
   test('portable GLB '+file, async () => {
     const bytes=readFileSync(new URL('../examples/'+file+'.glb',import.meta.url))
-    const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
+    const {scene}=await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer,'')
     const size = root=>new Box3().setFromObject(root,true).getSize(new Vector3())
     near(size(scene).distanceTo(size(recipe.root)),0)
   })
@@ -95,7 +96,7 @@ import { shaker, jigger } from '../src/objects.js'
 for(const [kind,factory,height,pieces] of [['shaker',shaker,.2165,3],['jigger',jigger,.108,1]]){
   test(kind+' seats on its base and preserves all parts on export',async()=>{
     const bytes=readFileSync(new URL('../examples/'+kind+'.glb',import.meta.url))
-    const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')
+    const {scene}=await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer,'')
     for(const [object,h] of [[scene,height],[factory({height:height*.8}).root,height*.8]]){
       const bounds=new Box3().setFromObject(object,true)
       near(bounds.min.y,0)

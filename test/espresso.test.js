@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, DoubleSide, FrontSide, Raycaster, Vector3 } from 'three'
+import { pixelRows } from '../ci/pixels.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { bean, espresso, espressoPoints, grinder, jug, portafilter } from '../src/espresso.js'
 import { mug } from '../src/mug.js'
@@ -146,7 +147,7 @@ test('jug and grinder refuse bad sizes', () => {
 })
 test('saved machine reloads with its moving parts and points', async () => {
   const bytes = readFileSync(new URL('../examples/espresso.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   for (const name of ['Portafilter-1', 'Portafilter-2', 'Paddle-1', 'Paddle-2', 'Wand-1', 'Wand-2', 'Needle', 'Lamp', 'Gauge-glass']) assert.ok(scene.getObjectByName(name), name)
   const { material: glaze } = scene.getObjectByName('Gauge-glass')
   assert.ok(glaze.transparent && !glaze.depthWrite)

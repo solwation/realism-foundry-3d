@@ -2,7 +2,7 @@ import {
   Box3, BoxGeometry, CatmullRomCurve3, Color, CylinderGeometry, DataTexture, ExtrudeGeometry,
   Group, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, Path, Shape, SRGBColorSpace, TubeGeometry, Vector2, Vector3
 } from 'three'
-import { material } from './materials.js'
+import { material, steelUV } from './materials.js'
 
 function group(name, parent) {
   const part = new Group()
@@ -27,14 +27,14 @@ function compact(detail) {
   return detail === 'low'
 }
 
-function metal(finish) {
+function metal(finish, low = true) {
   if (!['steel', 'brass'].includes(finish)) throw RangeError('Check finish')
-  return material(finish)
+  return material(finish, finish === 'steel' && !low ? { resolution: 128 } : {})
 }
 
 // A gap in both the spring and the plate leaves room for the spoon on the -X side.
 export function strainer({ detail = 'high', finish = 'steel' } = {}) {
-  const low = compact(detail), root = group('Strainer'), surface = metal(finish)
+  const low = compact(detail), root = group('Strainer'), surface = metal(finish, low)
   const plate = new Shape(), gap = .19, radius = .0445
   const sides = low ? 24 : 64
   for (let i = 0; i <= sides; i++) {
@@ -86,6 +86,7 @@ export function strainer({ detail = 'high', finish = 'steel' } = {}) {
   const spring = new TubeGeometry(path, steps, .0006, low ? 4 : 6)
   add(root, 'Spring', spring, surface)
   // The axis is the centre of the spring. The plate rests on the glass at Y=seat.
+  if (surface.map) for (const mesh of root.children) steelUV(mesh.geometry)
   const seat = -new Box3().setFromObject(root, true).min.y
   for (const mesh of root.children) mesh.position.y = seat
   return { root, seat }
@@ -95,7 +96,7 @@ export function strainer({ detail = 'high', finish = 'steel' } = {}) {
 export function scoop({ length = .122, finish = 'steel', detail = 'high' } = {}) {
   if (!Number.isFinite(length) || length < .06 || length > .18) throw RangeError('Check length')
   const root = group('Ice scoop'), low = compact(detail), n = low ? 12 : 32
-  const surface = metal(finish), handle = .105, radius = .028
+  const surface = metal(finish, low), handle = .105, radius = .028
   const grip = turned([[0, 0], [.0065, .002], [.0075, .012], [.0058, .03], [.0058, .08],
     [.005, handle - .004], [.009, handle], [0, handle]], n)
   add(root, 'Grip', grip.rotateX(Math.PI / 2), surface)
@@ -114,6 +115,7 @@ export function scoop({ length = .122, finish = 'steel', detail = 'high' } = {})
     }
     add(root, name, g.translate(0, 0, handle), surface)
   }
+  if (surface.map) for (const mesh of root.children) steelUV(mesh.geometry, 'length')
   const pitch = -Math.atan((radius - .0065) / (handle - .002))
   for (const mesh of root.children) mesh.geometry.rotateX(pitch)
   const { min, max } = new Box3().setFromObject(root, true)

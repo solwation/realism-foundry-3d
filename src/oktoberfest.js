@@ -1,3 +1,4 @@
+import { material, steelUV } from './materials.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { DecorBatch, pointAt, surface, supportsFor } from './decor.js'
@@ -213,7 +214,7 @@ function stein(decor, at, scale, yaw) {
   const frame = new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(vec(0, 1, 0), yaw), vec(scale, scale, scale))
   const put = (g, mat, color) => decor.place(g.applyMatrix4(frame), mat, color)
   const turned = (profile) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides)
-  const GREY = 0xb3aea2, COBALT = 0x1f3f8f, PEWTER = 0xa9aeb4
+  const GREY = 0xb3aea2, COBALT = 0x1f3f8f, PEWTER = decor.gloss.map ? 0xffffff : 0xa9aeb4
   put(turned([[0, 0], [.05, 0], [.053, .006], [.051, .014], [.048, .02], [.047, .08], [.045, .135], [.047, .14], [.047, .146], [.042, .147]]), decor.ceramic, GREY)
   for (const y of [.024, .042, .108, .126]) put(turned([[.0476, y - .0035], [.0492, y], [.0476, y + .0035]]), decor.ceramic, COBALT)
   const band = lozenges((u, v) => vec(.0485 * Math.sin(2 * Math.PI * u), .047 + .056 * v, .0485 * Math.cos(2 * Math.PI * u)), compact ? 9 : 12, 2, vec(0, 0, 0), false)
@@ -361,6 +362,7 @@ export function oktoberfest({
       !['low', 'high'].includes(detail) ||
       (points !== undefined && !strand)) throw RangeError('Check Oktoberfest piece, path, lettering and finish')
   const d = new Festival(seed, detail === 'low')
+  if (piece === 'stein' && !d.compact) d.gloss = material('steel', { resolution: 128, polish: 'polished', side: THREE.DoubleSide, vertexColors: true })
   d.tint = colours[colour]
   const path = points === undefined ? [vec(-.6, 0, 0), vec(0, piece === 'hops' ? -.12 : 0, 0), vec(.6, 0, 0)]
     : supportsFor(points).map(p => p.divideScalar(size))
@@ -372,6 +374,9 @@ export function oktoberfest({
   if (strand) holder.position.copy(path[0])
   root.add(holder)
   for (const [material, parts] of d.parts) {
+    if (material === d.gloss && material.map) {
+      for (const g of parts) steelUV(g, g.type === 'LatheGeometry' ? 'turned' : 'loop', size)
+    }
     const mesh = new THREE.Mesh(mergeGeometries(parts), material)
     const pivot = material === d.gloss ? vec(.05, .146, 0) : holder.position
     mesh.geometry.translate(-pivot.x, -pivot.y, -pivot.z)

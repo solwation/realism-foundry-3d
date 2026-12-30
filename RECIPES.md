@@ -47,8 +47,11 @@ scene.add(cup.root)
   Use pourGlassFor and pourProfiles when matching a pour to a serving size.
 - **Materials** include brass, gilt, walnut, mahogany, velvet, steel, porcelain, ink, enamel,
   creamware, celadon and glass. [The registry](src/materials.js) supplies editable starting points.
-  Brass, walnut, mahogany and velvet accept generated colour and roughness maps at
-  64–1024 pixels in powers of two. Use environment lighting for metal and
+  Brass, steel, walnut, mahogany and velvet accept generated colour and roughness maps at
+  64–1024 pixels in powers of two. For stainless steel use
+  `material('steel', { resolution: 128, polish: 'brushed' })` or `polish: 'polished'`.
+  The brush runs along U. The bar tools and coffee equipment use a 64 mm repeat
+  at full detail. Resolution zero keeps the original untextured finish. Use environment lighting for metal and
   transmission. Dispose of geometries, maps and materials when retiring an object.
 
 ### Choose a glass

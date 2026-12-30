@@ -3,7 +3,7 @@ import {
   InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Matrix4, Mesh, ShaderMaterial, Quaternion, Shape, SphereGeometry, TubeGeometry, Vector2, Vector3
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { material } from './materials.js'
+import { material, steelUV } from './materials.js'
 
 const FULL = 2 * Math.PI, UP = new Vector3(0, 1, 0)
 const v = (x, y, z) => new Vector3(x, y, z)
@@ -109,6 +109,7 @@ function parts() {
     into(root, coats) {
       for (const [name, shapes] of kept) {
         const all = shapes.map(g => g.index ? g : g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)))
+        if (coats[name].metalnessMap) for (const g of all) steelUV(g, g.type === 'LatheGeometry' ? 'turned' : name === 'Handle' ? 'loop' : 'sheet')
         const mesh = new Mesh(mergeGeometries(all), coats[name])
         mesh.name = name
         root.add(mesh)
@@ -321,7 +322,7 @@ export function espresso(options = {}) {
   all.add('Trim', bead(rail, UP, .0028, far ? 6 : 8, true))
   for (const x of [-1, 0, 1]) for (const z of [from - .016, to + .016]) all.add('Trim', turned([[.006, 0], [.006, .0015], [.0034, .003], [.0034, .021]], least).translate(x * (rx - .004), top, z))
 
-  const black = coat(grip, 'Grips'), steel = coat(body, 'Housing'), brass = coat(trim, 'Trim')
+  const black = coat(grip, 'Grips'), steel = coat(body, 'Housing', body === 'steel' && !far ? { resolution: 128 } : {}), brass = coat(trim, 'Trim')
   // A thin pane: a faint mirror over a sharp scale. Transmission would blur the scale and draw the whole scene twice for so small a part.
   const glaze = coat('glass', 'Gauge', { transmission: 0, metalness: 1, transparent: true, opacity: .16, depthWrite: false })
   all.into(root, {
@@ -471,7 +472,7 @@ export function jug(options = {}) {
   const all = parts()
   all.add('Body', shell)
   all.add('Handle', loop)
-  const metal = coat(finish, 'Jug')
+  const metal = coat(finish, 'Jug', finish === 'steel' && segments >= FAR ? { resolution: 128 } : {})
   all.into(root, { Body: metal, Handle: metal })
   // The inside radius at a height below the neck, for the milk in it.
   return { root, lip, inside: y => side(y) - wall }
