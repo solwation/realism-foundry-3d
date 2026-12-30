@@ -78,15 +78,48 @@ function marble({ base, cloud, vein, strength }, seed) {
     return base.map((n, c) => 255 * mix(mix(n, cloud[c], clamp(.75 * mist + .8 * body, 0, 1)), vein[c], veins) * crystal)
   }
 }
-// Speckled stone: flecks of a few millimetres over a slow cloud.
-function speckled({ base, fleck }, seed) {
-  const s = 900 + 131 * seed
+// Polished terrazzo. Each cell holds one rotated fragment inside its boundary.
+// Coordinates in metres keep the same cut when a worktop is resized.
+function speckled({ base, chips }, seed) {
+  const layers = [.032, .014, .006].map((pitch, i) => {
+    const salt = 131 * seed + 17 * i
+    // Keep only the most recent row in each column during rasterisation.
+    const cells = []
+    function fragment(col, row) {
+      const rand = k => pick(col, row, salt + k)
+      if (rand(0) < .16) return { row }
+      const angle = Math.PI * rand(1), c = Math.cos(angle), s = Math.sin(angle)
+      return { row, c, s, dx: .18 * (rand(2) - .5), dz: .18 * (rand(3) - .5),
+        stretch: 1.05 + .85 * rand(4), r: .23 + .15 * rand(5),
+        mineral: chips[Math.floor(rand(6) * chips.length)], shade: .9 + .2 * rand(7) }
+    }
+    return (x, z) => {
+      const col = Math.floor(x / pitch), row = Math.floor(z / pitch)
+      if (cells[col]?.row !== row) cells[col] = fragment(col, row)
+      const { mineral, shade, c, s, dx, dz, stretch, r } = cells[col]
+      if (!mineral) return
+      const u = x / pitch - col - .5 + dx, v = z / pitch - row - .5 + dz
+      const a = u * c + v * s, b = (v * c - u * s) * stretch
+      // Round the corners of a broken, asymmetric shard.
+      const edge = Math.max(.83 * Math.sqrt(a * a + b * b), a + .29 * b, -.81 * a + .62 * b, -.68 * a - .78 * b, .84 * b, -.94 * b)
+      const cover = smooth(r - edge, -.0009 / pitch, .0009 / pitch)
+      if (cover) return { cover, mineral, shade: shade + .09 * a }
+    }
+  })
   return (x, z) => {
-    x += 20
-    z += 20
-    const a = sheet(x / .0045, z / .0045, s), b = sheet(x / .0028, z / .0028, s + 1), slow = sheet(5 * x, 5 * z, s + 2)
-    const k = 1 + fleck * (1.1 * (a - .5) + .9 * smooth(b, .72, .95) - 1.25 * smooth(b, .3, .08) + .35 * (slow - .5))
-    return [255 * base[0] * k, 255 * base[1] * k, 255 * base[2] * k]
+    const cloud = 1 + .09 * (sheet(9 * x, 9 * z, seed) - .5) + .045 * (sheet(130 * x, 130 * z, seed + 1) - .5)
+    const rgb = [base[0] * cloud, base[1] * cloud, base[2] * cloud, 0]
+    // Drift across the cut so neighbouring chips do not line up in rows.
+    const u = x + .04 + .026 * (sheet(13 * x, 12 * z, seed + 2) - .5)
+    const v = z + .04 + .026 * (sheet(12 * x, 13 * z, seed + 3) - .5)
+    for (const layer of layers) {
+      const chip = layer(u, v)
+      if (!chip) continue
+      for (let c = 0; c < 3; c++) rgb[c] = mix(rgb[c], chip.mineral[c] * chip.shade, chip.cover)
+      rgb[3] = chip.cover
+      break
+    }
+    return rgb
   }
 }
 const RED_WALNUT = 0xbb9386
@@ -98,7 +131,9 @@ const SLABS = {
     light: { base: [.91, .87, .8], cloud: [.76, .665, .54], vein: [.5, .37, .24], strength: .85 },
     dark: { base: [.06, .058, .062], cloud: [.15, .145, .148], vein: [.86, .83, .78], strength: .9 } },
   stone: { paint: speckled, rough: .16,
-    natural: { base: [.5, .495, .49], fleck: .8 }, light: { base: [.761, .757, .733], fleck: .17 }, dark: { base: [.12, .12, .127], fleck: 1.1 } }
+    natural: { base: [139, 137, 131], chips: [[68, 73, 75], [202, 195, 178], [104, 100, 92], [174, 151, 129]] },
+    light: { base: [205, 200, 187], chips: [[153, 145, 127], [238, 234, 224], [174, 177, 175], [211, 176, 144]] },
+    dark: { base: [42, 43, 46], chips: [[22, 23, 26], [90, 94, 97], [68, 60, 53], [119, 108, 93]] } }
 }
 export const surfaceFinishes = [...Object.keys(floors), ...Object.keys(SLABS)]
 
@@ -109,29 +144,42 @@ const PART = 1.68
 function paint(finish, tone, seed, width, depth, size) {
   const w = Math.min(PART, width), d = Math.min(PART, depth), k = size / Math.max(w, d), columns = Math.round(w * k), rows = Math.round(d * k)
   const at = SLABS[finish].paint(SLABS[finish][tone], seed), fine = size < 1024 ? 2 : 1, data = new Uint8Array(columns * rows * 4)
+  const coverage = finish === 'stone' && size === 1024 ? new Uint8Array(columns * rows) : null
   for (let y = 0, i = 0; y < rows; y++) for (let x = 0; x < columns; x++, i += 4) {
     // A small map averages four points, or fibres finer than its pixels turn into patterns.
-    const sum = [0, 0, 0]
+    const sum = [0, 0, 0, 0]
     for (let k = 0; k < fine * fine; k++) at((x + (k % fine + .5) / fine) / columns * w, (y + (Math.floor(k / fine) + .5) / fine) / rows * d).forEach((n, c) => { sum[c] += n / fine / fine })
     for (let c = 0; c < 3; c++) data[i + c] = clamp(Math.round(sum[c]), 0, 255)
+    if (coverage) coverage[i / 4] = Math.round(255 * sum[3])
     data[i + 3] = 255
   }
   const map = pixels(data, columns, rows, true)
   if (finish !== 'varnish') map.wrapS = MirroredRepeatWrapping
   map.wrapT = MirroredRepeatWrapping
-  return { map, tile: [w, d] }
+  // Sample the same mirrored tile on the separate whole-slab wear UVs.
+  function mirror(t, count) {
+    const i = Math.floor(t * count) % (2 * count)
+    return i < count ? i : 2 * count - 1 - i
+  }
+  const mineral = coverage && ((x, z) => coverage[mirror(z / d, rows) * columns + mirror(x / w, columns)] / 255)
+  return { map, tile: [w, d], mineral }
 }
 
 /** How hands, sleeves and glasses have left the polish of a whole slab, seen from above with
  * the user's edge at +Z: roughness in green, full blue. wear 0.5 is a well-kept bar.
  * wiped is a patch { x, z, rx, rz } in metres that somebody polishes. */
-export function wornPolish({ width, depth, rough = .13, wear = .5, seed = 1, wiped }) {
+export function wornPolish(options) {
+  return polishMap(options)
+}
+
+function polishMap({ width, depth, rough = .13, wear = .5, seed = 1, wiped }, mineralAt) {
   const random = noise(4381 + seed), broad = lattice(9, random), fine = lattice(160, random)
   const pixel = Math.max(.0013, Math.max(width, depth) / 2560), columns = Math.max(8, Math.round(width / pixel)), rows = Math.max(8, Math.round(depth / pixel)), px = columns / width
   const field = new Float32Array(columns * rows)
   for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
     const u = (x + .5) / columns, v = (y + .5) / rows, wx = (u - .5) * width, wz = (v - .5) * depth
     let r = rough + .035 * (broad(u, v) - .5) + .02 * (fine(u, v) - .5)
+    if (mineralAt) r += rough * (.12 - .34 * mineralAt(u * width, v * depth))
     const dist = wiped ? Math.hypot((wx - wiped.x) / wiped.rx, (wz - wiped.z) / wiped.rz) : 1
     if (dist < 1) {
       const dx = wx - wiped.x, dz = wz - wiped.z, k = (1 - dist) ** .7
@@ -260,7 +308,7 @@ export function slab({ finish = 'herringbone', tone = 'natural', width = 1.5, de
   if (Object.hasOwn(floors, finish)) made = floor(options, Math.min(.001, ease), worn)
   else {
     const geometry = mergeGeometries([new PlaneGeometry(width - 2 * ease, depth - 2 * ease).rotateX(-Math.PI / 2).translate(0, thickness, 0), edge(width, depth, thickness, ease)])
-    const { map, tile } = paint(finish, tone, seed, width + 2 * thickness, depth + 2 * thickness, low ? 512 : 1024), { position: p, normal: n, uv } = geometry.attributes, { rough, metalness = 0, [tone]: { color = 0xffffff } } = SLABS[finish]
+    const { map, tile, mineral } = paint(finish, tone, seed, width + 2 * thickness, depth + 2 * thickness, low ? 512 : 1024), { position: p, normal: n, uv } = geometry.attributes, { rough, metalness = 0, [tone]: { color = 0xffffff } } = SLABS[finish]
     const uv1 = new Float32Array(2 * p.count)
     for (let i = 0; i < p.count; i++) {
       // The figure runs on down the edge.
@@ -272,7 +320,7 @@ export function slab({ finish = 'herringbone', tone = 'natural', width = 1.5, de
     if (low) made = { geometry, material: new MeshStandardMaterial({ ...base, metalness: 0, roughness: Math.min(1, polish + .1) }) }
     else {
       geometry.setAttribute('uv1', new BufferAttribute(uv1, 2))
-      const roughnessMap = wornPolish({ width, depth, rough: polish, wear, seed, wiped })
+      const roughnessMap = polishMap({ width, depth, rough: polish, wear, seed, wiped }, mineral && ((x, z) => mineral(x + thickness, z + thickness)))
       made = { geometry, material: new MeshStandardMaterial({ ...base, metalness, roughness: 1, roughnessMap, metalnessMap: roughnessMap }) }
     }
   }

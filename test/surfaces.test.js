@@ -183,3 +183,24 @@ test('sizes that do not fit and unknown choices are refused', () => {
     assert.throws(() => make(options), RangeError)
   }
 })
+
+test('terrazzo chips keep their polish and colour together over mirrored repeats', () => {
+  const { map, roughnessMap } = sheet(slab({ finish: 'stone', width: 3.36, depth: .5, wear: 0 }).root).material
+  const { width, height, data } = roughnessMap.image
+  assert.ok(map.generateMipmaps && roughnessMap.generateMipmaps)
+  assert.equal(map.image.width, 1024)
+  for (const half of [0, 1]) {
+    const groups = [[], []]
+    for (let y = 50; y < height - 50; y += 3) for (let x = half * width / 2; x < (half + 1) * width / 2; x += 3) {
+      const u = ((x + .5) * 3.36 / width + .02) / 1.68
+      const v = ((y + .5) * .5 / height + .02) / .54
+      const i = Math.floor((1 - Math.abs(1 - u)) * map.image.width)
+      const j = Math.floor(v * map.image.height)
+      const red = map.image.data[4 * (j * map.image.width + i)]
+      const delta = Math.abs(red - 139)
+      if (delta < 5 || delta > 45) groups[Number(delta > 45)].push(data[4 * (y * width + x) + 1])
+    }
+    const [binder, chip] = groups.map(values => values.reduce((a, b) => a + b, 0) / values.length)
+    assert.ok(binder > chip + 6, [binder, chip])
+  }
+})

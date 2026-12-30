@@ -1992,7 +1992,7 @@ npm run make -- cofferedCeiling ceiling.glb '{"width":4.6,"depth":3.8,"coffer":1
 | strips | Three-strip oak boards along X | 200 × 2200 mm |
 | varnish | Varnished walnut for a counter top | Figure repeats after 1.68 m |
 | marble | Veined, polished stone | Main veins about 0.34 m apart |
-| stone | Speckled granite or composite worktop | Flecks of 3–5 mm |
+| stone | Polished terrazzo, with smoother mineral chips in a satin binder | Approx. 2–25 mm chips |
 
 - `tone` is `light`, `natural` (default) or `dark`. On oak that is white-stained,
   plain or red-brown. On marble it is cream, white or black.
