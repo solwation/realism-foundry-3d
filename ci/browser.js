@@ -187,6 +187,47 @@ async function check(browser, base, view) {
   await active(true)
   await page.click('#stop')
   await active(false)
+  step = 'rest after an action that plays once'
+  const upright = await pixels()
+  // Count what WebGL draws, not what the player says.
+  await page.evaluate(() => {
+    const gl = document.querySelector('#stage canvas').getContext('webgl2')
+    window.draws = 0
+    for (const name of ['drawElements', 'drawArrays']) {
+      const draw = gl[name]
+      gl[name] = function (...args) { window.draws++; return draw.apply(this, args) }
+    }
+  })
+  const drawn = () => page.evaluate(async () => {
+    const before = window.draws
+    await new Promise(done => setTimeout(done, 400))
+    return window.draws - before
+  })
+  const rested = () => page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'false')
+  await action.selectOption({ label:'Sit' })
+  await active(true)
+  await rested()
+  const seated = await pixels()
+  assert.ok(seated !== upright, 'the last pose stays')
+  assert.equal(await drawn(), 0, 'nothing is drawn at rest')
+  assert.ok(await page.isEnabled('#stop'))
+  const woken = page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'true')
+  await pan(page, view === 'phone')
+  await woken
+  await rested()
+  assert.equal(await drawn(), 0, 'clothes rest again after a pan')
+  await page.locator('#stage canvas').press('ArrowLeft')
+  assert.ok(await page.evaluate(() => window.draws) > 0)
+  assert.ok(await pixels() !== seated, 'the camera still turns')
+  await page.click('#play') // Replay
+  await active(true)
+  await page.click('#stop')
+  await active(false)
+  await page.click('#reset')
+  assert.ok(await pixels() === rest, 'Stop and reset return the first pose and camera')
+  await action.selectOption({ label:'Idle' })
+  assert.ok(await drawn() > 0, 'a loop plays on')
+  await page.click('#stop')
   const canvas = page.locator('#stage canvas')
   await canvas.press('ArrowLeft')
   await active(false)

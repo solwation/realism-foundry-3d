@@ -200,9 +200,10 @@ export function playback(stage, draw, controls) {
   const play = panel.querySelector('#play'), stopButton = panel.querySelector('#stop')
   const description = panel.querySelector('#animation-source')
   const shift = new Vector3()
-  let list = [], playing, frame, start, last, cloth
+  // `held` is the time at which an action that plays once came to rest. Its last pose stays without redrawing.
+  let list = [], playing, frame, start, last, held, cloth
   function state() {
-    stage.dataset.playing = String(!!playing || frame != null)
+    stage.dataset.playing = String(frame != null)
     stopButton.disabled = !playing
     panel.hidden = !list.length
     if (panel.hidden) return
@@ -217,10 +218,16 @@ export function playback(stage, draw, controls) {
   // after posing. A large drag must stay below the solver's teleport limit.
   function step(now) {
     shift.multiplyScalar(controls.getDistance()).clampLength(0, .35)
-    let settling = false
+    let settling = false, resting = false
     if (playing) {
+      // A pan can wake the clothes later. Go on from where the action rested, without a jump in time.
+      if (held != null) start = now - (held + 1/60) * 1000
+      held = null
       start ??= now
-      playing.sample((now - start) / 1000, shift)
+      const seconds = (now - start) / 1000
+      playing.sample(seconds, shift)
+      resting = playing.loop === false && seconds >= playing.duration && (!cloth || cloth.sleeping)
+      if (resting) held = seconds
     } else {
       // A symmetric pinch cancels out. A fresh drag after a long gap
       // starts a new step instead of being mistaken for idle time.
@@ -233,7 +240,7 @@ export function playback(stage, draw, controls) {
     }
     shift.setScalar(0)
     draw()
-    if (playing || settling) {
+    if (playing && !resting || settling) {
       last = now
       frame = requestAnimationFrame(step)
     } else {
@@ -255,7 +262,7 @@ export function playback(stage, draw, controls) {
     cancelAnimationFrame(frame)
     if (playing) playing.reset()
     else cloth.reset()
-    playing = frame = start = last = null
+    playing = frame = start = last = held = null
     shift.setScalar(0)
     state()
     draw()
