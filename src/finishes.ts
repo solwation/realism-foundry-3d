@@ -207,3 +207,21 @@ export function textileTangents(geometry: THREE.BufferGeometry, channel: number)
     tangent.setXYZW(i, t.x, t.y, t.z, 1)
   }
 }
+
+/** Pebbled hide and alternating warp/weft. One repeat spans 32 mm. */
+export function hideDetail(size: number) {
+  const grain = lattice(22, noise(174))
+  return pair(size, 335, (u, v, random) => {
+    const crease = Math.abs(grain(u, v) - .5)
+    const raised = Math.min(1, crease * 12)
+    return [.8 + .15 * raised + .05 * random(), .58 - .21 * raised + .08 * random()]
+  })
+}
+
+export function linenDetail(size: number) {
+  return pair(size, 736, (u, v, random) => {
+    const warp = Math.cos(64 * Math.PI * u), weft = Math.cos(64 * Math.PI * v)
+    const thread = (warp + weft) * .5
+    return [.9 + .08 * thread + .02 * random(), .83 - .07 * thread]
+  })
+}

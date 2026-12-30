@@ -50,3 +50,27 @@ test('the phone can show a supplied portrait texture without changing it', () =>
   assert.ok(uv.array.every(v => v >= -1e-6 && v <= 1.000001))
   assert.throws(() => belongings({ size: 2 }), RangeError)
 })
+
+test('full detail retains the original prop envelopes in millimetres', () => {
+  for (const [item, dimensions] of Object.entries({
+    handbag: [280, 253.330, 105.511], umbrella: [89.643, 709.069, 52.756],
+    phone: [150, 10.6, 72], napkin: [125.605, 12.599, 125.605], menu: [112, 152, 34]
+  })) {
+    assert.ok(measure({ item }).size.multiplyScalar(1000).distanceTo(new Vector3(...dimensions)) < .001, item)
+  }
+})
+
+test('hardware and grain stay on their own patches and low detail skips the maps', () => {
+  const finishes = (item, detail) => {
+    const mesh = belongings({ item, detail }).root.getObjectByName(item)
+    return Object.fromEntries([].concat(mesh.material).map(m => [m.name, m]))
+  }
+  for (const [item, name] of [['handbag', 'hide'], ['napkin', 'weave'], ['menu', 'grain']]) {
+    const surface = finishes(item)[name]
+    assert.ok(surface.map && surface.roughnessMap)
+    assert.ok(Object.values(finishes(item, 'low')).every(m => !m.map))
+  }
+  assert.ok(finishes('handbag').brass.metalness > .8)
+  assert.ok(finishes('phone').lens.roughness < .1)
+  assert.ok(finishes('phone').alloy.metalness > .8)
+})

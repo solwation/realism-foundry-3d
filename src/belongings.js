@@ -1,5 +1,6 @@
 import { Box3, BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Float32BufferAttribute,
-  Group, Mesh, MeshStandardMaterial, Shape, ShapeGeometry, Vector3 } from 'three'
+  Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector3 } from 'three'
+import { hideDetail, linenDetail, lacquerDetail } from './finishes.ts'
 import { Form } from './patches.js'
 
 // UntappdBolaget patterns cut in mm. Smooth coincident poles within a patch
@@ -116,7 +117,7 @@ function handbag({ accent, trim }, simple) {
     const [a, b] = [rings[Math.max(1, at)], rings[at + 1]]
     return (a[2] + (b[2] - a[2]) * (b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0)) * depth / 2
   }
-  const flap = (inset, off, tint, light) => shape.patch(tint, simple ? 8 : 14, simple ? 5 : 8, (u, v) => {
+  const flap = (inset, off, tint, light) => shape.patch(tint, simple ? 8 : 36, simple ? 5 : 16, (u, v) => {
     const s = 2 * u - 1
     const half = (0.42 - 0.03 * v) * width - inset
     // Its lower edge hangs lowest in the middle.
@@ -127,20 +128,50 @@ function handbag({ accent, trim }, simple) {
   })
   flap(0, 2.4, dark, 1)
   flap(5, 3.6, leather, 1.12)
-  lookOf(looks, shape.count, 'leather')
+  if (!simple) {
+    // Roll the flap edge and follow its curved cut with short saddle stitches.
+    const edge = (s, inset) => {
+      const y = height - 118 + 34 * Math.abs(s) ** 3 + inset
+      return [s * (.39 * width - inset), y + 1, front(y) + 4.8]
+    }
+    shape.stroke(dark, Array.from({ length: 25 }, (_, i) => edge(i / 12 - 1, 0)), 1.35, 0, 1, 8)
+    for (let i = 0; i < 44; i++) shape.patch(0xe4b486, 1, 1, (u, v) => {
+      const [x, y, z] = edge((i + .76 * u) / 22 - 1, 8)
+      return [x, y + .85 * v, z + .3]
+    })
+    for (const sign of [-1, 1]) {
+      shape.patch(dark, 12, 1, (u, v) => {
+        const [x, z] = squared(u, 4)
+        return [sign * 64 + 10 * x, height - 9 + 17 * v, 4 + 8 * z]
+      })
+    }
+  }
+  lookOf(looks, shape.count, simple ? 'leather' : 'hide')
   // The clasp.
-  shape.patch(0xc99a4c, 10, 3, (u, v) => {
+  shape.patch(0xc99a4c, simple ? 10 : 36, 3, (u, v) => {
     const [x, y] = squared(u, 4)
     const r = [1, 1, 0.8, 0][Math.round(3 * v)], z = [0, 5, 7, 7][Math.round(3 * v)]
-    return [x * 15 * r, height - 104 + y * 9 * r, front(height - 104) + 3 + z, 0.85 + 0.35 * v]
+    return [x * 15 * r, height - 104 + y * 9 * r, front(height - 104) + 3 + z * (simple ? 1 : .68), 0.85 + 0.35 * v]
   })
-  lookOf(looks, shape.count, 'satin')
+  if (!simple) {
+    // A rotating bar stands proud of the recessed plate within its old depth.
+    shape.patch(0xe6b55e, 24, 3, (u, v) => {
+      const [x, y] = squared(u, 3)
+      const r = [1, 1, .84, 0][Math.round(3 * v)]
+      return [x * 8 * r, 92 + y * 2.4 * r, front(92) + 7.5 + 2.5 * Math.min(1, v * 1.5)]
+    })
+    for (const sign of [-1, 1]) shape.patch(0xd7a352, 24, 8, (u, v) => {
+      const r = 9 + 2.2 * Math.cos(tau * v)
+      return [sign * 64 + r * Math.cos(tau * u), height + 12 + r * Math.sin(tau * u), 4 + 2.2 * Math.sin(tau * v)]
+    })
+  }
+  lookOf(looks, shape.count, simple ? 'satin' : 'brass')
   // Its handle, from ring to ring over the middle.
   const top = THINGS.handbag.grip + 4
   shape.stroke(trimmed(trim, dark), [[-66, height - 14, 4], [-62, height + 18, 3], [-40, top - 8, 1], [0, top, 0], [40, top - 8, 1], [62, height + 18, 3], [66, height - 14, 4]],
     5.4, 0, simple ? 2 : 3, simple ? 5 : 7)
-  lookOf(looks, shape.count, 'leather')
-  for (const s of [-1, 1]) shape.patch(0xc99a4c, 6, 1, (u, v) => {
+  lookOf(looks, shape.count, simple ? 'leather' : 'hide')
+  if (simple) for (const s of [-1, 1]) shape.patch(0xc99a4c, 6, 1, (u, v) => {
     const [x, z] = squared(u, 2)
     return [s * 64 + 8 * x, height - 4 + 9 * v, 4 + 8 * z]
   })
@@ -259,16 +290,30 @@ function phone({ accent }, lenses, simple) {
       return [at[0] + (r ? x * (half[0] - inset) : 0), at[1] + y * tall, at[2] + (r ? z * (half[1] - inset) : 0), y < 0.5 ? 0.6 : 1]
     })
   }
-  slab(cover, [0, 0, 0], [length / 2, width / 2], height, simple ? 16 : 28, 9)
+  const bevel = simple ? 0 : .35
+  slab(cover, [0, 0, 0], [length / 2 - bevel, width / 2 - bevel], height, simple ? 16 : 64, 9)
   slab(shade(0x2a2c33, 1), [length / 2 - 22, height, -width / 2 + 21], [15, 14], 1.6, simple ? 8 : 16, 5)
-  for (const [x, z] of lenses === 3 ? [[-6,-6], [6,0], [-6,6]] : [[-6,-5], [6,5]]) slab(0x07080b, [length / 2 - 22 + x, height + 1.6, -width / 2 + 21 + z], [4.6, 4.6], 0.8, simple ? 6 : 10, 2)
-  lookOf(looks, shape.count, 'leather')
+  const centres = lenses === 3 ? [[-6,-6], [6,0], [-6,6]] : [[-6,-5], [6,5]]
+  if (!simple) {
+    lookOf(looks, shape.count, 'satin')
+    slab(0x838991, [0, .6, 0], [75, 35.8], 6.7, 64, 9)
+    for (const [x, z] of centres) slab(0x959699, [53 + x, 9.6, -15 + z], [4.6, 4.6], .65, 32, 2)
+    for (const x of [12, 31]) slab(0x999ca4, [x, 3, 35.5], [7, .5], 2, 20, 4)
+    slab(0x999ca4, [23, 3, -35.5], [9, .5], 2, 20, 4)
+    lookOf(looks, shape.count, 'alloy')
+  }
+  for (const [x, z] of centres) {
+    const radius = simple ? 4.6 : 3.95
+    slab(0x070b14, [53 + x, 9.6, -15 + z], [radius, radius], simple ? .8 : .74, simple ? 6 : 32, 2)
+    if (!simple) slab(0x243b51, [53 + x, 10.32, -15 + z], [2.4, 2.4], .08, 24, 2)
+  }
+  lookOf(looks, shape.count, simple ? 'leather' : 'lens')
   return { shape, looks }
 }
 const CREAM = 0xf0e6d0, WINE = 0x7a1d22, INK = 0x4a3a30, GOLD = 0xb98a3e
 
 /** A table menu in its stand (mm): a card held upright in a walnut block, printed alike on both faces. */
-function menu(shape, accent, simple) {
+function menu(shape, accent, simple, looks) {
   const box = (tint, w, h, d, x, y, z, lean = 0) => {
     // Six faces, each its own patch, so its edges stay sharp.
     const faces = [
@@ -281,6 +326,7 @@ function menu(shape, accent, simple) {
     }))
   }
   box(accent, 112, 18, 34, 0, 0, 0)
+  if (!simple) lookOf(looks, shape.count, 'grain')
   box(CREAM, 98, 138, 2, 0, 14, 0)
   for (const s of [-1, 1]) {
     const line = (tint, w, h, x, y) => shape.patch(tint, 1, 1, (u, v) =>
@@ -301,7 +347,7 @@ function menu(shape, accent, simple) {
 /** A stoneware bowl (mm), 120 across. */
 function bowl(shape, tint, compact) {
   const profile = [[0, 0], [31, 0], [33, 3], [45, 11], [56, 27], [60, 40], [59, 42.5], [56.5, 42], [52, 28], [40, 14], [0, 11]]
-  shape.patch(tint, compact ? 16 : 32, profile.length - 1, (u, v) => {
+  shape.patch(tint, compact ? 16 : 96, profile.length - 1, (u, v) => {
     const i = Math.round(v * (profile.length - 1)), [r, y] = profile[i]
     return [r * Math.cos(tau * u), y, -r * Math.sin(tau * u), i > 7 ? 0.7 : 0.75 + 0.25 * y / 42]
   })
@@ -310,13 +356,21 @@ function bowl(shape, tint, compact) {
 function napkin(shape, accent, simple) {
   for (let leaf = 0; leaf < 3; leaf++) {
     const from = shape.count, skew = 0.03 * (leaf - 1)
-    shape.patch(accent, simple ? 8 : 14, simple ? 4 : 8, (u, v) => {
+    const sheet = (u, v) => {
       const s = 2 * u - 1, t = 2 * v - 1
       const x = 61 * s, z = 61 * t
       // Loose at the open corner, pressed along the folds, its rim down on the leaf under it.
       const loose = Math.max(0, s + t) ** 2 * (0.6 + 0.9 * leaf), rim = Math.max(Math.abs(s), Math.abs(t)) === 1
       return [x * Math.cos(skew) - z * Math.sin(skew), rim ? 2.1 * leaf + loose * 0.6 : 2.1 * leaf + 2.2 + loose, x * Math.sin(skew) + z * Math.cos(skew), 0.84 + 0.06 * leaf]
-    })
+    }
+    shape.patch(accent, simple ? 8 : 14, simple ? 4 : 8, sheet)
+    if (!simple) for (let side = 0; side < 4; side++) {
+      shape.patch(accent, 36, 4, (u, v) => {
+        const [x, y, z] = side < 2 ? sheet(u, side) : sheet(side - 2, u)
+        const roll = 1 - .006 * Math.sin(Math.PI * v)
+        return [x * roll, y + v * 1.25, z * roll, .54 + .23 * v]
+      })
+    }
     const stripe = new Color(WINE)
     shape.tone(from, (x, _y, _z, colour) => { if (x > 38 && x < 49) colour.lerp(stripe, 0.8) })
   }
@@ -337,6 +391,18 @@ function umbrellaShape(outfit, simple) {
   lookOf(looks, shape.count, 'satin')
   shape.stroke(0x8f9298, [[0, top + 4, 0], [0, (top + low) / 2, 0], [0, low, 0]], shaft * 0.7, 0, 1, 6)
   shape.stroke(0x9a9da3, [[0, low + 4, 0], [0, 8 - length, 0], [0, -length, 0]], 4, 0, 2, 6)
+  if (!simple) {
+    shape.patch(shade(outfit.accent, 1.9), 40, 4, (u, v) => {
+      const r = 24.7 + .7 * Math.sin(Math.PI * v)
+      return [r * Math.cos(tau * u), top + .3 * (low - top) + 18 * (v - .5), r * Math.sin(tau * u)]
+    })
+    lookOf(looks, shape.count, 'satin')
+    shape.patch(0x82858a, 20, 3, (u, v) => {
+      const r = [4, 6, 6, 4][Math.round(3 * v)]
+      return [r * Math.cos(tau * u), -length + v * 15, r * Math.sin(tau * u)]
+    })
+    lookOf(looks, shape.count, 'alloy')
+  }
   const wood = 0x5a3218
   const bow = Array.from({ length: 7 }, (_, i) => {
     const a = Math.PI * (1 - i / 6)
@@ -363,7 +429,9 @@ function display(simple, screen) {
   const { position, uv } = g.attributes
   for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + position.getX(i) / w, .5 + position.getY(i) / h)
   g.rotateZ(-Math.PI / 2).rotateX(Math.PI / 2).translate(0, -.0002, 0)
-  const face = new Mesh(g, new MeshStandardMaterial({
+  const Panel = simple ? MeshStandardMaterial : MeshPhysicalMaterial
+  const face = new Mesh(g, new Panel({
+    ...!simple && { clearcoat: 1, clearcoatRoughness: .035 },
     color: 0x040507, roughness: .12, emissive: screen ? 0xffffff : 0, emissiveMap: screen
   }))
   face.name = 'Screen'
@@ -383,19 +451,33 @@ function pattern(item, accent, simple, lenses) {
   if (item === 'phone') return phone(outfit, lenses, simple)
   const shape = new Pattern(), looks = []
   if (item === 'bowl') bowl(shape, accent, simple)
-  if (item === 'menu') menu(shape, accent, simple)
+  if (item === 'menu') menu(shape, accent, simple, looks)
   if (item === 'napkin') napkin(shape, accent, simple)
-  lookOf(looks, shape.count, { bowl: 'stoneware', napkin: 'linen', menu: 'walnut' }[item])
+  lookOf(looks, shape.count, { bowl: 'stoneware', napkin: simple ? 'linen' : 'weave', menu: 'walnut' }[item])
   return { shape, looks }
 }
 
 function finish({ shape, looks }, material) {
   const geometry = shape.geometry()
   const names = [...new Set(looks)]
+  const detail = { hide: hideDetail, grain: lacquerDetail, weave: linenDetail }
+  if (names.some(name => detail[name])) {
+    const uv = []
+    for (let i = 0; i < shape.count; i++) {
+      const [x, y, z] = shape.position.slice(i * 3, i * 3 + 3)
+      if (looks[i] === 'grain') uv.push((x + z) / .12, (y + z) / .04)
+      else uv.push((x + z * .4) / .032, (y + z) / .032)
+    }
+    geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  }
   const materials = names.map(name => {
-    const roughness = { leather: .46, wool: .91, satin: .31, stoneware: .25, linen: .84, walnut: .6 }[name]
+    const roughness = { hide: .46, weave: .84, grain: .4, brass: .23, lens: .06, alloy: .24, leather: .46, wool: .91, satin: .31, stoneware: .25, linen: .84, walnut: .6 }[name]
+    const maps = detail[name]?.(128)
+    const relief = material === 'natural' ? maps?.roughnessMap : null
     return new MeshStandardMaterial({ name, vertexColors: true, side: DoubleSide,
-      roughness: material === 'matte' ? .95 : material === 'polished' ? .18 : roughness })
+      metalness: name === 'brass' || name === 'alloy' ? .9 : 0,
+      roughness: material === 'matte' ? .95 : material === 'polished' ? .18 : detail[name] ? 1 : roughness,
+      map: maps?.map ?? null, roughnessMap: relief ?? null, metalnessMap: relief ?? null })
   })
   // Each patch has a single finish. Split at the original cloth changes.
   for (let start = 0, end; start < shape.index.length; start = end) {

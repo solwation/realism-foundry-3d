@@ -2812,8 +2812,11 @@ The optional Three.js texture is supplied by the caller. It covers the emissive
 `Screen` mesh with the top toward the camera island. The CLI leaves it dark.
 Use only cleared imagery for exports. Natural material uses vertex shading
 with rough wool and linen, smoother leather, glazed stoneware and satin.
-Matte and polished override roughness. Low detail reduces tessellation,
-fringe count or small print for a phone viewport.
+At full detail, 128 px tiles add grain to the hide and walnut stand and
+a weave to the folded linen. The phone has a clear coat on the screen.
+Matte and polished override the body roughness and retain the colour map.
+Low detail skips these tiles and fittings and reduces tessellation, fringe
+count or small print for a phone viewport.
 
 ## Waterfront
 
