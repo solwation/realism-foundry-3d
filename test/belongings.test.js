@@ -80,7 +80,7 @@ test('hardware and grain stay on their own patches and low detail skips the maps
   assert.ok(finishes('phone').alloy.metalness > .8)
 })
 
-const garments = ['coat', 'scarf'], details = ['high', 'low']
+const fits = ['original', 'adult'], garments = ['coat', 'scarf'], details = ['high', 'low']
 const meshesOf = root => root.getObjectByName('Grip').children
 
 test('the coat and scarf keep their size and their attachment', () => {
@@ -97,25 +97,60 @@ test('the coat and scarf keep their size and their attachment', () => {
   }
 })
 
+test('adult cuts fit a standing person and retain the millimetre weave', () => {
+  assert.deepEqual(measure({ item: 'phone', fit: 'adult' }), measure({ item: 'phone' }))
+  assert.throws(() => belongings({ item: 'coat', fit: 'unknown' }), RangeError)
+  for (const item of garments) for (const detail of details) {
+    const options = { item, detail, fit: 'adult' }
+    const { size, grip } = measure(options)
+    assert.ok(Math.abs(size.y - (item === 'coat' ? .84 : .914)) < .005)
+    assert.ok(Math.abs(size.y - grip.y) < .015)
+    const flat = measure({ ...options, hanging: 'no' })
+    assert.ok(Math.abs(flat.grip.y - .05) < .002 && flat.size.x < .47)
+    const [main, trim] = meshesOf(belongings(options).root)
+    const { position, uv } = main.geometry.attributes
+    if (item === 'scarf') {
+      // Both legs to the fringe tips plus the semicircle over the hook.
+      const depths = [0, 0]
+      for (let i = 0; i < position.count; i++) {
+        const leg = position.getY(i) > 0 ? 0 : 1
+        depths[leg] = Math.max(depths[leg], position.getX(i))
+      }
+      assert.ok(Math.abs(depths[0] + depths[1] + Math.PI * .0065 - 1.66) < .01)
+    }
+    if (detail === 'low') continue
+    const repeat = item === 'coat' ? .012 : .03
+    for (let i = 0; i < position.count; i++) {
+      assert.ok(Math.abs(uv.getY(i) * repeat + position.getX(i) + .88 * position.getY(i)) < 1e-6)
+    }
+    if (trim) {
+      // The first button is the only trim on the front at this height.
+      const p = trim.geometry.attributes.position, across = []
+      for (let i = 0; i < p.count; i++) if (p.getY(i) > 0 && Math.abs(p.getX(i) - .3774) < .01) across.push(p.getZ(i))
+      assert.ok(Math.abs(Math.max(...across) - Math.min(...across) - .017) < 1e-6)
+    }
+  }
+})
+
 test('low detail suits a full coat rack', () => {
   const cost = options => {
     const parts = meshesOf(belongings(options).root)
     return [parts.length, parts.reduce((sum, m) => sum + m.geometry.index.count / 3, 0), parts.some(m => m.material.normalMap)]
   }
-  for (const item of garments) for (const hanging of ['yes', 'no']) {
-    const [draws, triangles, woven] = cost({ item, hanging }), low = cost({ item, hanging, detail: 'low' })
-    assert.ok(woven && draws <= 2 && triangles < 8500)
+  for (const fit of fits) for (const item of garments) for (const hanging of ['yes', 'no']) {
+    const [draws, triangles, woven] = cost({ fit, item, hanging }), low = cost({ fit, item, hanging, detail: 'low' })
+    assert.ok(woven && draws <= 2 && triangles < (fit === 'adult' ? 14000 : 8500))
     assert.ok(!low[2] && low[0] === 1 && low[1] < triangles / 5, low.join())
   }
 })
 
 test('the coat has no gaps between its panels, also while it swings', () => {
   const ray = new Raycaster()
-  for (const detail of details) {
-    const { root, pivot } = belongings({ item: 'coat', detail }), cloth = clothMotion(root)
+  for (const fit of fits) for (const detail of details) {
+    const { root, pivot } = belongings({ item: 'coat', detail, fit }), cloth = clothMotion(root)
     const see = () => {
       root.updateMatrixWorld(true)
-      for (let y = -.075; y > -.44; y -= .0146) for (let across = -.1; across <= .1; across += .0083) {
+      for (let y = -.075; y > (fit === 'adult' ? -.81 : -.44); y -= .0146) for (let across = -.1; across <= .1; across += .0083) {
         ray.set(new Vector3(1, pivot.position.y + y, pivot.position.z + root.position.z - across), new Vector3(-1, 0, 0))
         assert.ok(ray.intersectObject(root).length, [detail, y, across].join())
       }
@@ -130,8 +165,8 @@ test('the coat has no gaps between its panels, also while it swings', () => {
 })
 
 test('the scarf is a closed knit with separate threads', () => {
-  for (const hanging of ['yes', 'no']) {
-    const { index } = meshesOf(belongings({ item: 'scarf', hanging }).root)[0].geometry
+  for (const fit of fits) for (const hanging of ['yes', 'no']) {
+    const { index } = meshesOf(belongings({ item: 'scarf', hanging, fit }).root)[0].geometry
     const parent = [], find = i => parent[i] === i ? i : parent[i] = find(parent[i]), edges = new Map()
     for (const i of index.array) parent[i] = i
     for (let t = 0; t < index.count; t += 3) for (let k = 0; k < 3; k++) {
@@ -150,8 +185,8 @@ test('the scarf is a closed knit with separate threads', () => {
 test('hanging cloth swings from its hook and comes back, live and exported', async () => {
   installCanvas()
   const point = new Vector3(), start = new Vector3()
-  for (const item of garments) for (const detail of details) for (const size of [.65, 1]) {
-    const live = belongings({ item, detail, size }).root
+  for (const item of garments) for (const detail of details) for (const [fit, size] of [['original', .65], ['original', 1], ['adult', 1]]) {
+    const live = belongings({ item, detail, size, fit }).root
     const bytes = await new GLTFExporter().parseAsync(live, { binary: true })
     const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
     for (const root of [live, scene]) {
@@ -182,5 +217,5 @@ test('hanging cloth swings from its hook and comes back, live and exported', asy
     }
   }
   // Folded on a seat it lies still.
-  for (const item of garments) assert.equal(clothMotion(belongings({ item, hanging: 'no' }).root), null)
+  for (const fit of fits) for (const item of garments) assert.equal(clothMotion(belongings({ item, fit, hanging: 'no' }).root), null)
 })

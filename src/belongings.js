@@ -424,10 +424,11 @@ function garment(pivot, item, accent, material, { size, ...way }) {
 
 export function belongings({
   item = 'handbag', colour = 'original', material = 'natural', size = 1, detail = 'high',
-  hanging = 'yes', face = 'down', lenses = 2
+  hanging = 'yes', fit = 'original', face = 'down', lenses = 2
 } = {}, { screen = null } = {}) {
   if (!Object.hasOwn(original, item) || !(colour === 'original' || Object.hasOwn(palette, colour)) ||
       !['natural','matte','polished'].includes(material) || !['high','low'].includes(detail) ||
+      !['original','adult'].includes(fit) ||
       !['yes','no'].includes(hanging) || !['up','down'].includes(face) || ![2,3].includes(lenses) ||
       !Number.isFinite(size) || size < .65 || size > 1.35 || screen && !screen.isTexture) throw RangeError('Check belongings options')
   const simple = detail === 'low'
@@ -439,7 +440,7 @@ export function belongings({
   pivot.scale.setScalar(size)
   const cloth = item === 'coat' || item === 'scarf'
   const mesh = cloth ? null : finish(pattern(item, accent, simple, lenses), material)
-  if (cloth) garment(pivot, item, accent, material, { size, simple, hanging: hanging === 'yes' })
+  if (cloth) garment(pivot, item, accent, material, { size, simple, adult: fit === 'adult', hanging: hanging === 'yes' })
   else {
     mesh.name = item
     pivot.add(mesh)

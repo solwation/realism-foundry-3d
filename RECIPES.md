@@ -2883,6 +2883,8 @@ for viewing at about 0.5–2 m. The origin is at the centre of the base in metre
 with +Y up. The nominal dimensions below precede the uniform `size` multiplier.
 
 ```sh
+npm run make -- belongings overcoat.glb '{"item":"coat","fit":"adult"}'
+npm run make -- belongings scarf.glb '{"item":"scarf","fit":"adult","detail":"low"}'
 npm run make -- belongings folded.glb '{"item":"coat","hanging":"no","colour":"navy"}'
 npm run make -- belongings hook.glb '{"item":"umbrella","material":"matte","detail":"low"}'
 npm run make -- belongings mobile.glb '{"item":"phone","face":"up","lenses":3}'
@@ -2896,6 +2898,24 @@ npm run make -- belongings mobile.glb '{"item":"phone","face":"up","lenses":3}'
 | scarf | Hangs over the hook with the shorter end behind, 362 mm long with its fringe. Set `hanging` to `no` for a scarf folded in four. |
 | phone | 150 × 72 × 8 mm case, camera bump above the back. Defaults to face down. |
 | menu, napkin, bowl | Stand the double-sided card in its 112 mm block, lay the 122 mm folded linen flat or use the 120 mm hollow stoneware bowl. Add food separately. |
+
+For a standing adult choose `fit: "adult"` at `size: 1`. The coat hangs 840 mm
+long and measures 582 mm across the sleeves. The scarf measures 1,600 mm along
+the knit plus about 27 mm of fringe at each end. It hangs 914 mm including
+fringe. On a seat, the folded coat and scarf take up 453 × 581 mm and
+428 × 175 mm respectively. The cuts keep the button size, thread gauge,
+weave and fold spacing. The separate `size` multiplier still scales the whole
+shape. Other items ignore `fit`. Omit it or use `"original"` for the table above.
+
+Adult pieces at default colour and material, high / low detail, binary export
+with the locked Three.js version:
+
+| Piece | Draws | Triangles | GLB bytes |
+| --- | ---: | ---: | ---: |
+| Coat on hook | 2 / 1 | 13,268 / 2,179 | 526,340 / 63,852 |
+| Coat on seat | 2 / 1 | 9,666 / 1,677 | 369,516 / 46,884 |
+| Scarf on hook | 1 / 1 | 11,112 / 1,256 | 453,676 / 36,616 |
+| Scarf on seat | 1 / 1 | 6,688 / 1,200 | 270,516 / 32,204 |
 
 Sync the `belongings` module. Place the returned root in the parent's frame.
 For a hook at a known position in that frame, subtract the transformed grip
@@ -2921,7 +2941,7 @@ count or small print for a phone viewport.
 A hanging coat or scarf swings when it moves. Sync `belongings` also brings
 `cloth.js`. Call `clothMotion(root)` once and `update(seconds)` after each move, as
 for [clothes](#cloth-motion). The part at the hook stays still, and a downloaded
-GLB swings the same way. Use low detail for a full coat rack: one draw call and
+GLB swings the same way. Use low detail for a full coat rack. The original cuts need one draw call and
 about 1,500 triangles for a coat or 1,000 for a scarf, without the woven relief.
 
 ## Waterfront
