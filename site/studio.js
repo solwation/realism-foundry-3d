@@ -90,7 +90,17 @@ const player=playback($('stage'),()=>{
   draw()
 },controls)
 const adviseSegments=segmentPanel(()=>({catalog,kind,params,root,make:factories[kind],camera,height:canvas.height}))
-function draw(){if(root)renderer.render(scene,camera);adviseSegments()}
+function draw(){
+  // Keep the markings distinct from the face even on a 3 m × 5 mm clock.
+  // At the closest zoom the rim is still over a third of the distance away.
+  const near=kind==='clock'?controls.getDistance()*.2:.001
+  if(camera.near!==near){
+    camera.near=near
+    camera.updateProjectionMatrix()
+  }
+  if(root)renderer.render(scene,camera)
+  adviseSegments()
+}
 // The apparent model translation is the opposite of the pan. Normalise
 // by the distance before each change so opposite finger movements in a
 // pinch cancel even when OrbitControls changes the zoom between events.

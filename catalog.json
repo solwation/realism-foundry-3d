@@ -17,6 +17,7 @@
         "face":{"type":"finish","default":"porcelain"},
         "hands":{"type":"finish","default":"ink"},
         "accent":{"type":"finish","default":"enamel"},
+        "glass":{"enum":["domed","none"],"default":"domed"},
         "numbers":{"enum":["arabic","roman","none"],"default":"arabic"},
         "ticks":{"enum":[12,60],"default":60},
         "hour":{"integer":true,"min":0,"max":23,"default":10},

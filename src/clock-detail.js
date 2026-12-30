@@ -1,4 +1,4 @@
-import { LatheGeometry, Vector2, Vector3, Float32BufferAttribute, TubeGeometry, CatmullRomCurve3 } from 'three'
+import { LatheGeometry, Vector2, Vector3, Float32BufferAttribute, TubeGeometry, CatmullRomCurve3, ExtrudeGeometry, Shape } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // A small original stroke alphabet. Coordinates run from cap line to baseline.
@@ -32,10 +32,62 @@ export function numerals(style,r,depth){
   return mergeGeometries(strokes)
 }
 
+// Turn a radial section around the clock's Z axis. The case and the hands
+// scale independently in Z, even for the thinnest 5 mm clock.
+export function turned(profile, r, depth, sides = 96) {
+  const section = profile.map(([x, z]) => new Vector2(x * r, z * depth))
+  return new LatheGeometry(section, sides).rotateX(Math.PI / 2)
+}
+
+// Shade the face under the rim and spindle. Seat the edge just inside the
+// wood, whose finer grain needs more segments around the same opening.
+export function dial(radius) {
+  const rings = [[1.001,.53],[.97,.78],[.91,.96],[.84,1],[.12,1],[.05,.82],[0,.68]]
+  const g = turned(rings.map(([x]) => [x, 0]), radius, 1)
+  const rgb = []
+  for (let i = 0; i < g.attributes.position.count; i++) {
+    const shade = rings[i % rings.length][1]
+    rgb.push(shade, shade, shade)
+  }
+  g.setAttribute('color', new Float32BufferAttribute(rgb, 3))
+  return g
+}
+
+// A shallow convex crystal, with a returned edge and 1.5 mm of glass on
+// the standard 40 mm case. Only the near face of the shell is drawn.
+export function crystal(radius, depth) {
+  const arc = Array.from({ length: 9 }, (_, i) => {
+    const x = .99 * i / 8
+    return [x, .99 - .15 * x * x]
+  })
+  return turned([
+    ...arc.map(([x, z]) => [x, z - .0375]),
+    [1, .813], [1, .834], ...arc.reverse()
+  ], radius, depth)
+}
+
+// Short tails and spear points. Bevel in dial coordinates first, so that
+// the bevel cannot swallow a thin tip on a deep case.
+export function hand(r, depth, width, length, tail, thickness) {
+  const w = width / 2, shoulder = length - width * 1.25
+  const outline = new Shape()
+  outline.moveTo(-w * .72, -tail)
+  outline.lineTo(w * .72, -tail)
+  outline.lineTo(w, .03)
+  outline.lineTo(w * .55, shoulder)
+  outline.lineTo(0, length)
+  outline.lineTo(-w * .55, shoulder)
+  outline.lineTo(-w, .03)
+  outline.closePath()
+  return new ExtrudeGeometry(outline, {
+    depth: .6, bevelThickness: .2, bevelSize: w * .1, bevelSegments: 1
+  }).translate(0, 0, -.3).scale(r, r, thickness * depth)
+}
+
 // Sample continuous grain in case coordinates. Vertex colours travel in the GLB
 // and keep the front and sides aligned without a texture seam or external image.
 export function walnutFrame(r,depth){
-  const profile=[[.83,.81],[.84,.89],[.86,.94],[.88,.95],[.94,.95],[.98,.91],[1,.82],[1,.06],[.98,0],[.83,0],[.83,.81]]
+  const profile=[[.83,.85],[.84,.91],[.86,.97],[.88,1],[.94,1],[.98,.96],[1,.87],[1,.06],[.98,0],[.83,0],[.83,.85]]
   const path=[]
   for(let i=1;i<profile.length;i++){
     const [x,y]=profile[i-1],[u,v]=profile[i]

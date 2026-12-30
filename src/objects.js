@@ -1,5 +1,5 @@
-import { numerals, walnutFrame } from './clock-detail.js'
-import { Uint8BufferAttribute, Box3, DoubleSide, Group, Mesh, Vector2, LatheGeometry, CylinderGeometry, TorusGeometry, BoxGeometry } from 'three'
+import { numerals, walnutFrame, turned, dial, crystal, hand } from './clock-detail.js'
+import { Uint8BufferAttribute, Box3, DoubleSide, Group, Mesh, Vector2, LatheGeometry, CylinderGeometry, MeshStandardMaterial, BoxGeometry } from 'three'
 import { GLASS_SHAPES, glassHandle, rimOf, vesselGeometry } from './glass.ts'
 import { handleGeometry } from './handle.ts'
 import { handAngles } from './dial.ts'
@@ -27,43 +27,59 @@ function part(root, name, geometry, finish, z = 0) {
 
 // Back flush to the wall at z=0. Read from +Z. Hands rotate about their own origin.
 export function clock({ diameter = .32, depth = .04, rim = 'brass', face = 'porcelain',
-  hands = 'ink', accent = 'enamel', ticks = 60, numbers = 'arabic', hour = 10, minute = 10, second = 30, resolution = 0 } = {}) {
+  hands = 'ink', accent = 'enamel', ticks = 60, numbers = 'arabic', glass = 'domed',
+  hour = 10, minute = 10, second = 30, resolution = 0 } = {}) {
   const r = range(diameter, .08, 3) / 2
   range(depth, .005, diameter / 2)
   if (!['arabic','roman','none'].includes(numbers)) throw RangeError('Unknown numeral style')
   if (![12, 60].includes(ticks)) throw RangeError('Expected 12 or 60 ticks')
+  if (!['domed', 'none'].includes(glass)) throw RangeError('Expected domed glass or none')
   const root = new Group()
   root.name = 'Wall clock'
   const metal = material(rim, { resolution }), ink = material(hands)
-  const disc = (rad, h) => new CylinderGeometry(rad, rad, h, 96).rotateX(Math.PI / 2)
-  const wood=rim==='walnut'
-  part(root, 'Case', disc(wood?.84*r:r, depth * .80), metal, depth * .4)
-  part(root, 'Dial', disc((wood?.85:.93)*r, depth*.04), material(face), depth*.82)
-  const bead = Math.min(r*.046, depth*.15)
-  if(wood) part(root,'Walnut frame',walnutFrame(r,depth),material('walnut',{vertexColors:true}))
-  else part(root, 'Bezel', new TorusGeometry(r-bead, bead, 12, 96), metal, depth*.80)
-  if(numbers!=='none')part(root,'Numerals',numerals(numbers,r,depth),ink,.846*depth)
+  const wood = rim === 'walnut', opening = r * (wood ? .83 : .91)
+  const trim = wood ? material('brass') : metal
+  const faceZ = depth * .35, back = depth * .08
+  part(root, 'Case', new CylinderGeometry(opening, opening, back, 96).rotateX(Math.PI / 2), metal, back / 2)
+  if (wood) part(root, 'Walnut frame', walnutFrame(r, depth), material('walnut', { vertexColors: true }))
+  else part(root, 'Bezel', turned([
+    [.91, 0], [.97, 0], [.985, .045], [.985, .13], [.974, .15], [.974, .18],
+    [.985, .2], [.985, .78], [1, .82], [1, .9], [.994, .95], [.98, .99],
+    [.964, 1], [.945, .99], [.93, .95], [.919, .88], [.91, .85], [.91, 0]
+  ], r, depth), metal)
+  part(root, 'Dial', dial(opening), material(face, { vertexColors: true }), faceZ)
+  // Keep the fine strokes distinct from the face on a wide, shallow clock.
+  // Limit the relief so the hour hand can sweep over the markings.
+  const markingDepth = Math.min(depth * 6, Math.max(depth, diameter * .01))
+  if (numbers !== 'none') part(root, 'Numerals', numerals(numbers, r, markingDepth), ink, faceZ + .004 * markingDepth)
   for (let i=0; i<ticks; i++) {
     const major = i % (ticks/12) === 0, a = i * 2*Math.PI/ticks
     if(major && numbers!=='none' && ticks===12)continue
     const l = r*(major ? (numbers==='none'?.115:.065) : .032)
-    const mark = part(root, 'Index-'+i, new BoxGeometry(r*(major ? .038 : .012), l, .01*depth), ink, .845*depth)
+    const mark = part(root, 'Index-'+i, new BoxGeometry(r*(major ? .038 : .012), l, .01*markingDepth), ink, faceZ + .005 * markingDepth)
     mark.rotation.z = -a
     mark.translateY((wood?.81:.89)*r - l/2)
   }
-  function pointer(name, width, length, z, finish) {
-    const geometry=new BoxGeometry(width*r, (length+.13)*r, depth*.02)
-    const p=geometry.attributes.position
-    for(let i=0;i<p.count;i++){
-      if(p.getY(i)>0)p.setX(i,p.getX(i)*(name==='Second' ? .65 : .26))
-    }
-    geometry.translate(0,(length-.13)*r/2,0)
-    return part(root,name,geometry,finish,depth*z)
+  const h = part(root, 'Hour', hand(r, depth, .065, .54, .1, .044), ink, depth * .45)
+  const m = part(root, 'Minute', hand(r, depth, .041, .79, .12, .036), ink, depth * .55)
+  const s = second === null ? null : part(root, 'Second',
+    hand(r, depth, .014, wood ? .8 : .85, .19, .025), material(accent), depth * .65)
+  const top = s ? .67 : .57
+  part(root, 'Arbor', turned([
+    [.055, .35], [.055, .376], [.049, .39], [.025, .39], [.02, .398], [.02, top]
+  ], r, depth, 40), trim)
+  part(root, 'Pivot', turned([
+    [0, 0], [.042, 0], [.048, .014], [.048, .04], [.043, .055], [.03, .065],
+    [.017, .068], [.013, .062], [.011, .072], [0, .074]
+  ], r, depth, 40), trim, depth * top)
+  if (glass === 'domed') {
+    // A single blended surface leaves the hands sharp and reflects the room
+    // without a transmission pass in either the host or a reloaded GLB.
+    part(root, 'Glass', crystal(opening, depth), new MeshStandardMaterial({
+      name: 'Clock glass', color: 0xc6deec, roughness: .045, metalness: .8,
+      transparent: true, opacity: .16, depthWrite: false
+    }))
   }
-  const h = pointer('Hour', .065, .54, .87, ink)
-  const m = pointer('Minute', .041, .79, .91, ink)
-  const s = second === null ? null : pointer('Second', .014, wood?.8:.85, .95, material(accent))
-  part(root, 'Pivot', disc(.048*r, depth*.16), wood ? material('brass') : metal, depth*.92)
   function setTime(hour, minute, second = 0) {
     if (![hour, minute, second].every(Number.isInteger)) throw RangeError("Expected integer clock time")
     const a = handAngles(range(hour, 0, 23) + range(minute, 0, 59)/60, range(second, 0, 59))

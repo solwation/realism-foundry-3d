@@ -261,13 +261,34 @@ Check the rights to each voice, dataset and output before sharing. The
 
 ### Clock faces
 
+Sync `objects` for the complete wall clock. The smaller `clock` module
+supplies dial drawing and hand angles for distant views.
+
 Set `numbers` to `arabic`, `roman` or `none`. Use `ticks: 60` for the
 minute track or `ticks: 12` to show only the selected hour style. With
 no numerals the hour marks remain. Set `second` to 0–59 or null to remove
 the hand. The hands are separate meshes. Call `setTime(h,m,s)` from your
 own time source to animate them. A GLB captures the chosen time.
-The walnut frame uses continuous vertex colours for grain. Keep COLOR_0
-when optimizing for a target engine.
+
+The case sits against the wall at Z=0 and faces +Z. On a 40 mm case the
+dial sits 14 mm from the wall. The hour, minute and second hands turn on
+the `Arbor` at 18, 22 and 26 mm, below the `Pivot` cap. These offsets scale
+with depth. Keep COLOR_0 for the dial shading and walnut grain.
+For very shallow clocks, keep the camera near plane close enough to
+the clock to resolve its markings. Studio uses one fifth of the distance
+to the orbit target.
+
+The default `glass` is `domed`, including on older links. The `Glass` mesh
+uses alpha blending and picks up reflections from the host environment
+map. It does not simulate refraction. Choose `none` for an open face.
+Both versions have the same outer dimensions.
+
+```sh
+npm run make -- clock open-clock.glb '{"glass":"none"}'
+```
+
+The saved brass and walnut clocks have 14,956 and 116,732 triangles
+respectively. Omitting the glass saves 3,648 triangles and one mesh.
 
 ### Bar tools
 
