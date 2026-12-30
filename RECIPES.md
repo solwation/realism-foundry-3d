@@ -189,6 +189,43 @@ Age spans 25–90. Weight, muscle and height are normalized 0–1. The output
 is untextured head geometry in metres. Clothing, hair, rigging and character
 identity remain separate. No human datasets or model weights are distributed.
 
+### Build a body and face offline
+
+Sync the standalone `human` module for work that needs the original hm08
+vertex numbers, such as expressions and contact poses. Use an authorized
+local data directory and run this TypeScript example from the consumer root
+with Node 24 and `HM_DATA` set to that directory.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { humanBuilder, parseObj, parseTarget, type Profile, type Target } from './src/realism-foundry-3d/human.ts'
+
+const read = (file: string) => readFile(join(process.env.HM_DATA!, file), 'utf8')
+const base = parseObj(await read('3dobjs/base.obj'))
+const cache = new Map<string, Target>()
+const build = humanBuilder(base, async name => parseTarget(await read(`targets/${name}.target`)), cache)
+const profile: Profile = { male: false, age: .5, muscle: .5, weight: .5, height: .5,
+  ethnic: { african: 1/3, asian: 1/3, caucasian: 1/3 } }
+const plain = await build(profile)
+const detailed = await build(profile, { 'head/head-fat-incr': .5 })
+```
+
+The loader returns a parsed `Target` or a promise for one. The optional
+cache belongs to one target set. Its keys are paths relative to `targets/`
+without the extension, including `macrodetails/` for the body. A height
+solver can reuse a loaded macro by looking up `macrodetails/` plus the
+name from `macroWeights`. Nonzero details are added after the body mix.
+
+Each result is a fresh array of points in decimetres, Y up, facing +Z.
+Keep `base.faces` for the original groups and use the same indices with
+`eyeOf`, `Pose` and the matching `parseSkeleton` and `parseWeights` data.
+Keep profiles, source files, animation and compression in the consumer's
+offline build. The module supplies no data and performs no file or network
+access. Foundry uses this same builder for its standard figures. To compare
+against the committed data with a populated local directory, run
+`NO_NETWORK=1 HM_DATA=/path/to/data node tools/human-data.js --check`.
+
 ## Speech clips
 
 [The voice recipe](tools/voice.sh) accepts a local WAV or UTF-8 text with a

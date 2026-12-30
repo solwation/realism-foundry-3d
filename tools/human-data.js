@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { boneShare, cross, eyeOf, idsOf, macroWeights, mix, parseObj, parseSkeleton, parseTarget, parseWeights, Pose, rotation, sub, dot, unit } from '../src/human.ts'
+import { boneShare, cross, eyeOf, humanBuilder, idsOf, parseObj, parseSkeleton, parseTarget, parseWeights, Pose, rotation, sub, dot, unit } from '../src/human.ts'
 
 const COMMIT = 'a8bc2d54ff0ac92e78ff71431b1023eda42bf482'
 const cache = process.env.HM_DATA ?? join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'realism-foundry-3d', COMMIT)
@@ -31,8 +31,7 @@ const base = parseObj(await source('3dobjs/base.obj'))
 const skeleton = parseSkeleton(await source('rigs/default.mhskel')), weights = parseWeights(await source('rigs/default_weights.mhw'))
 const group = name => base.faces.filter(f => f.group === name).map(f => f.ids)
 const eyeIds = ['l', 'r'].map(side => idsOf(base.faces.filter(f => f.group === `helper-${side}-eye`)))
-const targets = new Map()
-const load = async name => { if (!targets.has(name)) targets.set(name, parseTarget(await source(`targets/${name}.target`))) }
+const build = humanBuilder(base, async name => parseTarget(await source(`targets/${name}.target`)))
 
 // The rig in 52 bones with the names of VRM's humanoid, a parent before its children. Each
 // takes over the weights of the rig's own bones, and its joint is the head of the first.
@@ -53,15 +52,10 @@ const ownerOf = bone => { while (!owner.has(bone)) bone = parentOf.get(bone); re
 
 // The one mix of ancestry for everybody, so skin colour never decides a shape.
 const ethnic = { african: 1/3, asian: 1/3, caucasian: 1/3 }
-async function person({ male, age, muscle = .5, weight = .5 }) {
-  const macro = macroWeights({ male, age, muscle, weight, height: .5, ethnic })
-  for (const name of macro.keys()) await load('macrodetails/' + name)
-  const body = mix(base.vertices, macro, name => targets.get('macrodetails/' + name))
-  if (weight === .5) return body
+function person({ male, age, muscle = .5, weight = .5 }) {
   // The macro weight hardly touches a face, so a detail target follows it.
   const detail = 'head/head-fat-' + (weight ? 'incr' : 'decr')
-  await load(detail)
-  return mix(body, new Map([[detail, .8]]), name => targets.get(name))
+  return build({ male, age, muscle, weight, height: .5, ethnic }, weight === .5 ? {} : { [detail]: .8 })
 }
 // Two sexes by two ages by three weights, then two muscle shapes for each sex.
 const list = []

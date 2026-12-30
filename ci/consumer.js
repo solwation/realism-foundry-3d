@@ -54,6 +54,13 @@ async function use(path) {
   writeFileSync(join(path, 'src/app.js'), `
     const kinds = ${JSON.stringify(Object.keys(catalog.recipes))}, made = []
     const modules = [${files.map((_, i) => 'm' + i)}]
+    if (${files.includes('human.ts')}) {
+      const lib = modules.find(m => m.humanBuilder)
+      const build = lib.humanBuilder(lib.parseObj('v 0 0 0'), () => lib.parseTarget('0 1 0 0'))
+      const profile = { male: true, age: .5, muscle: .5, weight: .5, height: .5, ethnic: { african: 1, asian: 0, caucasian: 0 } }
+      const points = await build(profile, { 'head/feature': .5 })
+      if (points[0][0] !== 2.5) throw Error('Unexpected offline human mix')
+    }
     for (const lib of modules) {
       if (!Object.keys(lib).length) throw Error('Empty module')
       for (const kind of kinds) if (typeof lib[kind] === 'function') {
