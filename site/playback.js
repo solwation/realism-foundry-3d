@@ -1,6 +1,7 @@
 import { waterfrontMotion } from '../src/waterfront.js'
 import { rackMotion } from '../src/bar-tools.js'
 import { clothMotion } from '../src/cloth.js'
+import { humanActions } from '../src/human-actions.js'
 import { AnimationMixer, Vector3 } from 'three'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
@@ -124,6 +125,9 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     if (find('Hook')) demo('Swing on hook', turn('Board', 'rotateZ', t => .05 * sin(2 * t)))
   }
   if (kind === 'human' && find('head')?.isBone) {
+    for (const action of humanActions(root, { seat: options.seat, height: options.height, clips })) {
+      if (!list.some(item => item.name === action.name)) list.push({ ...action, source: 'Library action' })
+    }
     demo('Look around', turn('neck', 'rotateY', t => .18 * sin(t)), turn('head', 'rotateY', t => .43 * sin(t)))
     demo('Nod', turn('head', 'rotateX', t => .24 * sin(2 * t)))
   }

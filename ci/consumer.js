@@ -85,6 +85,16 @@ async function use(path) {
           const decor = room.build()
           if (!decor.bulbs.length || decor.wicks.length !== 7 || !lib.ribbonSections(path).length) throw Error('Incomplete winter module')
         }
+        if (kind === 'human') {
+          const rig = lib.human({ skeleton: 'humanoid' }).root
+          const actions = lib.humanActions(rig, { seat: .52 })
+          if (actions.map(a => a.name).join() !== 'Idle,Walk,Run,Sit') throw Error('Missing Human actions')
+          const hips = rig.getObjectByName('hips'), start = hips.position.clone()
+          for (const action of actions) action.sample(action.duration*.4)
+          if (!rig.getObjectByName('Seat') || hips.position.equals(start)) throw Error('Sit did not start')
+          actions.at(-1).reset()
+          if (rig.getObjectByName('Seat') || !hips.position.equals(start) || rig.animations.length) throw Error('Human did not reset')
+        }
         if (kind === 'human' || kind === 'winter') {
           const model = kind === 'human' ? root : lib.winter({ piece: 'bow' }).root
           const cloth = modules.find(m => m.clothMotion).clothMotion(model)

@@ -118,6 +118,9 @@ link keeps the recipe or saved file and always opens at rest.
 
 - **GLB clip** comes from the selected file. **Model clip** comes from the
   generated object's animation list.
+- **Library action** comes from the same [Human actions](#human-actions)
+  that projects can use. An embedded Walk clip takes precedence. **Sit**
+  settles on the seat and holds until you stop or change the selection.
 - **Studio demo** moves the object's own joints or lights for inspection.
   Try the door on Drinks fridge or the horn, record and crank on Horn
   gramophone. In Tools, a dog has extra controls such as breathing and,
@@ -1790,6 +1793,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   Existing recipes and links keep their original pose.
 
 The catalog's `when` rules also lock **seat** and **grip** until they apply.
+Studio also enables **seat** on a flat humanoid for the **Sit** action.
+A link keeps the selected height. The figure still opens standing.
 
 The default GLB has one mesh for each of `Skin`, `Shirt`, `Bindings`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
 `Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
@@ -1902,6 +1907,48 @@ function tick(seconds) {
 Pass `animations: root.animations` to Three.js's GLTFExporter. With GLTFLoader,
 take the clip from `gltf.animations` and use `gltf.scene.getObjectByName('Human')`
 for the root. Use `SkeletonUtils.clone` for independent copies.
+
+### Human actions
+
+The `people` sync module provides four actions on a **humanoid** skeleton
+standing on **flat** ground. A statue, step, ramp or already seated figure
+returns an empty list. Start with one action list per figure in its original
+pose. Nothing moves until you sample an action.
+
+```js
+import { human, humanActions } from './realism-foundry-3d/people.js'
+
+const { root } = human({ skeleton: 'humanoid', height: 1.7 })
+const actions = humanActions(root, { seat: .52 })
+const run = actions.find(action => action.name === 'Run')
+const sit = actions.find(action => action.name === 'Sit')
+run.sample(.18)            // absolute seconds since starting Run
+sit.sample(.65)            // automatically stops Run
+sit.sample(sit.duration)   // fully seated
+sit.reset()                // standing again, support removed
+```
+
+In your render loop pass elapsed seconds to `sample`. **Idle** raises the chest
+a few millimetres over a four-second breath. **Walk** uses the cycle above.
+**Run** takes two steps in 0.72 s with two short airborne phases. These three
+actions loop. Walk and Run expose `stride` in metres per cycle (1.16 and
+1.94 m at 1.75 m stature). For forward motion, advance the parent along
+local +Z by `action.stride * deltaSeconds / action.duration` each frame.
+
+**Sit** lasts 1.65 s and holds its final pose. The feet widen, the hips move
+back over a temporary round support and free hands settle on the thighs.
+A high stool can require a small hop. Feet beyond floor reach hang freely.
+The seat height is in metres, with the same range, default and 12 mm of
+compression as the seated recipe. The arm holding a prop keeps its grip.
+The motion assumes a level floor and clear space behind the figure.
+For loose clothing, update [cloth motion](#cloth-motion) after posing.
+
+With GLTFLoader, use `humanActions(gltf.scene, { clips: gltf.animations, seat: .52 })`
+for one intact Foundry figure. The helper uses the original Skin mesh to
+measure stature. Keep the rig, mesh names and binding intact. Only the
+explicit recipe option `animation: 'walk'` embeds a clip on a compatible
+figure. The actions never add clips. Call the active action's `reset()`
+before exporting to restore the initial pose and remove the temporary seat.
 
 ### Cloth motion
 

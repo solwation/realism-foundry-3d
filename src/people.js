@@ -1,9 +1,10 @@
 import { textile, textileTangents } from './finishes.ts'
-import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
+import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import { bindEdges, dressHuman, lineHems } from './clothes.js'
 import { poseCloth } from './cloth.js'
 import { fitShoes, shoeStyles } from './footwear.js'
+import { contacts, seatProp } from './body-contact.js'
 import { walk } from './walk.js'
 import { holdMug } from './mug-grip.js'
 import { holdVessel, vessel } from './grip.js'
@@ -12,7 +13,7 @@ import { cross, normalsOf, surfaceGeometry, unit } from './patches.js'
 import { humanData } from './human-data.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, growHair, hairStyles, jitter, lipLow, strandTexture } from './hair.js'
-import { buildBones, gripRange, headingOf, holdUp, placeFoot, poser, seatRange, sit } from './skeleton.js'
+import { buildBones, gripRange, headingOf, holdUp, placeFoot, poser, seatRange } from './skeleton.js'
 import { byteGain, gainByte, savedSkin, skinLayout, skinMap, skinNames, skinPlace, skinRanges } from './skin-map.js'
 
 // One generator for whole adults. Head, hands, clothes and shoes share a surface
@@ -31,6 +32,7 @@ export const clothColours = {
   white: 0xe8e8e0, charcoal: 0x3a3f4a, navy: 0x2a3650, blue: 0x2f6db5, teal: 0x2e8a90, green: 0x3c7a4e,
   sand: 0xb7a684, ochre: 0xc9912e, red: 0xa5382f, purple: 0x6a4a90, denim: 0x3f5673, black: 0x1f2125
 }
+export { humanActions } from './human-actions.js'
 export { beardStyles, hairStyles, savedSkin, skinLayout, skinMap, skinNames }
 
 /** Numbers as [least, most, default]. Shape and face values are 0 at the middle. */
@@ -269,24 +271,6 @@ function standOn(p, name, scale, fitted) {
   sides.forEach((side, i) => placeFoot(p, side, ankles[i], { heading: feet[i].heading, pitch: planted[i].pitch }))
 }
 
-// A point and a normal as the bones carry them. moves holds a matrix for each bone.
-function carry(position, normal, index, weight, moves) {
-  const out = { position: new Float32Array(position.length), normal: normal && new Float32Array(position.length) }
-  for (let i = 0; i < position.length/3; i++) {
-    const p = [0, 0, 0], n = [0, 0, 0], [x, y, z] = position.subarray(3*i, 3*i + 3)
-    for (let k = 0; k < 4; k++) {
-      const w = weight[4*i + k]/255, m = moves[index[4*i + k]]
-      if (w) for (let r = 0; r < 3; r++) {
-        p[r] += w*(m[r]*x + m[4 + r]*y + m[8 + r]*z + m[12 + r])
-        if (normal) n[r] += w*(m[r]*normal[3*i] + m[4 + r]*normal[3*i + 1] + m[8 + r]*normal[3*i + 2])
-      }
-    }
-    out.position.set(p, 3*i)
-    if (normal) out.normal.set(unit(n), 3*i)
-  }
-  return out
-}
-
 /**
  * A whole invented adult, dressed, facing +Z with the soles on Y=0. height is the
  * stature from floor to crown without hair. One body for every figure, age, weight
@@ -467,55 +451,9 @@ function takePose(root, bones, o, scale, glass) {
   const skeleton = new Skeleton(all)
   root.add(all[0])
   for (const mesh of meshes) mesh.bind(skeleton, new Matrix4())
-  const moves = () => all.map((bone, i) => new Matrix4().multiplyMatrices(bone.matrixWorld, skeleton.boneInverses[i]).elements)
-  const posed = mesh => { const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes; return carry(position.array, normal.array, skinIndex.array, skinWeight.array, moves()) }
-  const skin = root.getObjectByName('Skin').geometry.attributes, feel = {}, hand = side => {
-    const own = new Map(all.flatMap(({ name }, i) => name.startsWith(side) && /Hand|Thumb|Index|Middle|Ring|Little/.test(name) ? [[i, [name, []]]] : [])), ids = []
-    for (let i = 0; i < skin.position.count; i++) if (own.has(skin.skinIndex.array[4*i])) ids.push(i)
-    const pick = ({ array, itemSize }) => new array.constructor(ids.flatMap(i => [...array.subarray(itemSize*i, itemSize*(i + 1))]))
-    const every = [skin.position, skin.skinIndex, skin.skinWeight].map(pick), some = new Map()
-    // With names, only the points on those bones.
-    return names => {
-      const key = names?.join() ?? ''
-      if (!some.has(key)) {
-        const keep = ids.flatMap((_, i) => !names || names.includes(own.get(every[1][4*i])[0]) ? [i] : [])
-        some.set(key, every.map((array, k) => names ? new array.constructor(keep.flatMap(i => [...array.subarray((k ? 4 : 3)*i, (k ? 4 : 3)*(i + 1))])) : array))
-      }
-      const [position, index, weight] = some.get(key)
-      for (const [, points] of own.values()) points.length = 0
-      const { position: now } = carry(position, null, index, weight, moves())
-      for (let i = 0; i < position.length/3; i++) own.get(index[4*i])[1].push(now.subarray(3*i, 3*i + 3))
-      return [...own.values()].filter(([, points]) => points.length)
-    }
-  }
-  if (o.stand === 'seat') {
-    // Either trousers or the briefs and exposed thighs support the hands.
-    const surfaces = (o.trousers === 'none' ? ['Briefs', 'Legs'] : ['Trousers']).map(name => root.getObjectByName(name))
-    const shins = new Set(all.flatMap((b, i) => /LowerLeg|Foot|Toes/.test(b.name) ? [i] : []))
-    const lap = surfaces.map(({ geometry }) => {
-      const { skinIndex, skinWeight } = geometry.attributes
-      return Array.from({ length: skinIndex.count }, (_, i) => i).filter(i => !shins.has(skinIndex.array[4*i]) || skinWeight.array[4*i] < 100)
-    })
-    const points = () => surfaces.flatMap((mesh, n) => {
-      const { position } = posed(mesh)
-      return lap[n].map(i => [...position.subarray(3*i, 3*i + 3)])
-    })
-    let top, cloth
-    const gaps = side => {
-      cloth ??= surfaces.map(posed)
-      feel[side] ??= hand(side)
-      return new Map(feel[side]().map(([name, points]) => [name, Math.min(...points.map(p => {
-        let best = Infinity, at = 0, nearest
-        for (const surface of cloth) for (let i = 0; i < surface.position.length; i += 3) {
-          const d = (surface.position[i] - p[0])**2 + (surface.position[i+1] - p[1])**2 + (surface.position[i+2] - p[2])**2
-          if (d < best) { best = d; at = i; nearest = surface }
-        }
-        return [0, 1, 2].reduce((sum, k) => sum + (p[k] - nearest.position[at + k])*nearest.normal[at + k], 0)
-      }))]))
-    }
-    sit(p, o.seat, size, { hands: ['left', 'right'].filter(side => !holds[o.hold].includes(side)), under: () => Math.min(...points().map(q => q[1])),
-      gaps, over: (x, z) => { top ??= points(); return Math.max(...top.filter(q => Math.hypot(q[0] - x, q[2] - z) < .035*size).map(q => q[1])) } })
-  } else if (o.stand !== 'flat') standOn(p, o.stand, scale, o.shoes !== 'none' && o.shoeStyle !== 'classic')
+  const { posed, hand, settle } = contacts(root, skeleton)
+  if (o.stand === 'seat') settle(p, o.seat, size, holds[o.hold])
+  else if (o.stand !== 'flat') standOn(p, o.stand, scale, o.shoes !== 'none' && o.shoeStyle !== 'classic')
   for (const side of holds[o.hold]) {
     const grip = o.hold.endsWith('-mug') ? holdMug(p, side, size, hand(side)) : glass ? holdVessel(p, side, glass, size, hand(side), o.hold === 'both' ? glass.reach : 0) : holdUp(p, side, o.grip, size, hand(side), o.hold === 'both')
     root.add(grip)
@@ -537,9 +475,12 @@ function takePose(root, bones, o, scale, glass) {
     root.remove(all[0])
   }
   if (o.stand === 'flat') return
-  const seat = o.stand === 'seat', prop = new Mesh(seat ? new CylinderGeometry(.18, .18, o.seat, 48).translate(0, o.seat/2, .02) : groundProp(o.stand, scale), new MeshStandardMaterial({ name: 'ground', color: 0x8d8a83, roughness: .9 }))
-  prop.name = seat ? 'Seat' : 'Ground'
-  root.add(prop)
+  if (o.stand === 'seat') root.add(seatProp(o.seat))
+  else {
+    const prop = new Mesh(groundProp(o.stand, scale), new MeshStandardMaterial({ name: 'ground', color: 0x8d8a83, roughness: .9 }))
+    prop.name = 'Ground'
+    root.add(prop)
+  }
 }
 
 // Where every vertex of the skin lies on the base shape, in millimetres round the eyes, and on the map.

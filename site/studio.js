@@ -267,6 +267,11 @@ function enable(){
   const defs=catalog.recipes[kind].parameters
   for(const [key,{when={}}] of Object.entries(defs)){
     const input=$('option-'+key)
+    // The standing rig also uses the seat height in its temporary Sit action.
+    if(kind==='human' && key==='seat' && params.skeleton==='humanoid' && (params.stand??'flat')==='flat'){
+      input.disabled=false
+      continue
+    }
     if(input)input.disabled=Object.entries(when).some(([other,choices])=>!choices.includes(params[other]??defs[other].default))
   }
 }
