@@ -29,6 +29,40 @@ function checkPlaces(root, width, height, levels, rows, columns, pitch) {
   }
 }
 
+function checkPulls(root, height, finish) {
+  const door = root.getObjectByName('Door'), handle = door.getObjectByName('Handle')
+  const trim = root.getObjectByName('Fixed').getObjectByName('FixedBead')
+  assert.equal(trim.material, handle.material)
+  assert.equal(trim.material.name, finish)
+  // The fixed pull shares its mesh with the 2 mm glazing bead.
+  root.updateMatrixWorld(true)
+  const left = new Box3(), point = new Vector3()
+  const { position } = trim.geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    if (position.getZ(i) > .00201) left.expandByPoint(point.fromBufferAttribute(position, i).applyMatrix4(trim.matrixWorld))
+  }
+  const angle = door.rotation.y
+  door.rotation.y = 0
+  root.updateMatrixWorld(true)
+  const right = box(handle)
+  near(left.getCenter(point).x, -.04)
+  near(left.getCenter(point).y, height - .23)
+  near(left.max.x, -right.min.x)
+  near(left.min.x, -right.max.x)
+  near(left.min.y, right.min.y)
+  near(left.max.y, right.max.y)
+  near(left.max.z, right.max.z)
+  // Include Studio playback starting from the fully open recipe.
+  for (const turn of [0, .35, .7, 1.15, 1.85]) {
+    door.rotation.y = turn
+    root.updateMatrixWorld(true)
+    assert.ok(box(handle).min.x - left.max.x >= .056 - 1e-6)
+    near(box(trim).max.z, .434)
+  }
+  door.rotation.y = angle
+  root.updateMatrixWorld(true)
+}
+
 function checkDoor(root, open) {
   const door = root.getObjectByName('Door'), fixed = root.getObjectByName('Fixed')
   near(door.position.distanceTo(new Vector3(.42, 0, .325)), 0)
@@ -67,10 +101,21 @@ test('bar dimensions, shelf contacts and moving door survive a GLB round trip', 
         checkPlaces(model, .84, .88, [.11, .37, .58], [.235, .125], 11, .072)
         near(box(model).min.z, -.325)
         near(box(model).max.z, .434)
+        checkPulls(model, .88, 'brass')
         checkDoor(model, 0)
       } else {
         checkPlaces(model, .95, .066, [.066], [.0975, -.0025, -.0975], 9, .105)
         near(box(model.getObjectByName('Base')).max.z, .1525)
+      }
+    }
+  }
+})
+
+test('matching pulls clear the seam at both width limits and throughout the door swing', () => {
+  for (const detail of ['high', 'low']) {
+    for (const finish of ['brass', 'steel']) {
+      for (const [width, height] of [[.55, .68], [1.2, 1.2]]) {
+        checkPulls(fridge({ width, height, detail, finish, open: 1 }).root, height, finish)
       }
     }
   }

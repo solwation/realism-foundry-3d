@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { material } from './materials.js'
 import { rubberMat } from './rubber-mat.js'
 
@@ -71,6 +71,18 @@ function liner(half, ceiling, inner, floor) {
   return walls
 }
 
+const PULL_INSET = .04
+
+function pull(x, top, low) {
+  const y = top - .19, sides = low ? 8 : 20
+  const bars = [new THREE.CapsuleGeometry(.009, .282, low ? 2 : 5, sides).translate(x, y, .1)]
+  for (const mount of [y - .125, y + .125]) {
+    bars.push(new THREE.CylinderGeometry(.007, .007, .1, sides).rotateX(Math.PI / 2).translate(x, mount, .05))
+    if (!low) bars.push(new THREE.CylinderGeometry(.012, .012, .006, sides).rotateX(Math.PI / 2).translate(x, mount, .003))
+  }
+  return bars
+}
+
 // A glazed frame in the local coordinates of its right edge, facing +Z.
 function panel(part, width, top, metal, paint, pane, low, moving) {
   const a = -width + .045, b = -.045, foot = FLOOR + .065, head = top - .045
@@ -81,12 +93,15 @@ function panel(part, width, top, metal, paint, pane, low, moving) {
     slab(a, b, FLOOR, foot, -.03, 0, bevel),
     slab(a, b, head, top, -.03, 0, bevel),
   ], paint)
+  // Index the rounded trim so it can share a mesh with the indexed pull.
   const bead = [
     slab(a, a + .008, foot, head, -.015, .002, bevel),
     slab(b - .008, b, foot, head, -.015, .002, bevel),
     slab(a + .008, b - .008, foot, foot + .008, -.015, .002, bevel),
     slab(a + .008, b - .008, head - .008, head, -.015, .002, bevel),
-  ]
+  ].map(g => g.index ? g : mergeVertices(g))
+  // Hosts batch the fixed trim as one piece and use Door/Handle for the grip.
+  if (!moving) bead.push(...pull(-PULL_INSET, top, low))
   add(part, part.name + 'Bead', bead, metal)
   add(part, part.name + 'Pane', [slab(a, b, foot, head, -.021, -.015)], pane)
 }
@@ -100,13 +115,7 @@ function hardware(door, half, top, metal, seal, low) {
     slab(start, start + .012, y0 + .012, y1 - .012, -.035, -.03),
     slab(end - .012, end, y0 + .012, y1 - .012, -.035, -.03),
   ], seal)
-  const x = .04 - half, y = top - .19, sides = low ? 8 : 20
-  const bars = [new THREE.CapsuleGeometry(.009, .282, low ? 2 : 5, sides).translate(x, y, .1)]
-  for (const mount of [y - .125, y + .125]) {
-    bars.push(new THREE.CylinderGeometry(.007, .007, .1, sides).rotateX(Math.PI / 2).translate(x, mount, .05))
-    if (!low) bars.push(new THREE.CylinderGeometry(.012, .012, .006, sides).rotateX(Math.PI / 2).translate(x, mount, .003))
-  }
-  add(door, 'Handle', bars, metal)
+  add(door, 'Handle', pull(PULL_INSET - half, top, low), metal)
 }
 
 /** Under-counter display fridge. The bottom deck counts as the first shelf. */

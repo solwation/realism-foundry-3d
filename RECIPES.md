@@ -576,9 +576,11 @@ npm run make -- glassShelf rack.glb '{"width":0.74,"shelves":2,"height":0.4,"fin
 | detail | high (default) or low | high (default) or low |
 | open | 0 (shut, default) to 1 (0.7 radians) | — |
 
-The fridge cabinet is 0.65 deep. Its grip brings the closed depth to 0.759.
-The left panel is fixed. The `Door` group includes the right frame, gasket,
-glass and pull. Rotate it about local Y at the front right corner
+The fridge cabinet is 0.65 deep. The two pulls bring the closed depth to
+0.759. Their centres sit 0.04 to either side of the centre line. The left
+pull is part of `FixedBead` on the stationary `Fixed` panel. The right
+pull stays in `Door` as `Handle`, with the frame, gasket and glass.
+Rotate `Door` about local Y at the front right corner
 `[width / 2, 0, 0.325]`. An emissive strip and a shaded liner suggest the
 cool light. They do not cast light on items added by the host. Glass uses
 alpha blending. Check sorting against other transparent materials in the scene.
@@ -614,9 +616,9 @@ the number of columns while keeping the 0.072 bottle pitch or 0.105 glass
 pitch. The host chooses items that fit the spacing and clearance, manages
 stock and reach, and animates the door.
 
-The default fridge has 3,856 triangles across 15 meshes and the shelf 228
+The default fridge has 4,616 triangles across 15 meshes and the shelf 228
 across three. Low detail keeps the same places and reduces those counts
-to 744 and 36 triangles.
+to 888 and 36 triangles.
 
 ### Lamps
 
