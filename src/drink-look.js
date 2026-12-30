@@ -304,6 +304,7 @@ export const traceGlsl = light => `
 uniform vec3 drinkTake, drinkFoam, drinkTint;
 uniform vec4 drinkHaze; // haze, foam on top, fizz, how large a bubble
 uniform float drinkTime, drinkGlow, drinkSurge, drinkRush;
+uniform vec2 drinkShine; // how bright it is in this room, and how far the light has run in it at the wall
 uniform int drinkIce, drinkBalls;
 uniform vec4 drinkIceAt[${MOST_ICE}], drinkIceTurn[${MOST_ICE}], drinkBallAt[${MOST_BALLS}];
 uniform vec3 drinkBallTint[${MOST_BALLS}];
@@ -414,13 +415,13 @@ vec2 drinkBubble(vec3 p) {
 #endif
 // An eye gets used to a dim room and to a bright one, and to the colour of its lamps, so a drink is neither dull in the
 // first nor washed out in the second.
-vec3 drinkAdapt(vec3 light) { float bright = dot(light, vec3(.3, .6, .1)); return mix(light, vec3(bright), .6) * 1.45 / (.05 + bright); }
+vec3 drinkAdapt(vec3 light) { float bright = dot(light, vec3(.3, .6, .1)); return mix(light, vec3(bright), .6) * drinkShine.x / (.05 + bright); }
 // The light that a stretch of the drink sends to the eye. It came in through the wall, so near the wall there is more of
 // it and it is paler, and through the middle it has the full colour.
 vec3 drinkLit(vec3 at, float run) {
   float R = drinkWall(at.y), inside = clamp(R - length(at.xz), 0., R);
   vec3 loss = drinkTake + drinkGlow;
-  return exp(-drinkTake * (.011 + .75 * inside)) * (1.5 - .75 * inside / R) * drinkGlow / loss * (1. - exp(-loss * run));
+  return exp(-drinkTake * (drinkShine.y + .75 * inside)) * (1.5 - .75 * inside / R) * drinkGlow / loss * (1. - exp(-loss * run));
 }
 vec3 drinkLight(vec3 p, vec3 r) {
   vec3 seen = vec3(0.), pass = vec3(1.), sky = drinkRoom(vec3(0., 1., 0.), 1.);

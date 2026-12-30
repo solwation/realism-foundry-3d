@@ -609,16 +609,19 @@ export function drink(options = {}) {
 
   /**
    * Lets the drink move and light pass through it, in place of the still materials. `detail: 'light'` suits a phone.
+   * `bright` (.25–4) is how strongly it shines in the light of this room. `deep` (0–1) takes its full colour out to the
+   * glass, with less of the light scattered on the way.
    * Returns `update(seconds, { tilt, level, foam, age, frost })`, once a frame. The surface follows `root` by itself unless
    * `tilt` ([x, z], its slope) is given. `level` is the share that is left, `age` how many seconds it has stood.
    * `foam` is the share of the foam or crema that is there. With `seconds` at Infinity the drink lies still.
    */
-  function live({ detail = 'full' } = {}) {
+  function live({ detail = 'full', bright = 1, deep = 0 } = {}) {
     if (!['full', 'light'].includes(detail)) throw RangeError('Expected detail full or light')
+    for (const [name, value, low, high] of [['bright', bright, .25, 4], ['deep', deep, 0, 1]]) if (!(value >= low && value <= high)) throw RangeError(`Expected ${name} from ${low} to ${high}`)
     const low = detail === 'light', table = wallTable(cavity), wall = y => wallAt(table, floor, rim, y), n = n => Array.from({ length: n })
     const uniforms = {
       drinkWalls: { value: table }, drinkSpan: { value: new Vector4(floor, rim, 1, 0) }, drinkSurface: { value: new Vector3(level, 0, 0) },
-      drinkTake: { value: new Vector3(...absorption(tint, cavity.cup)) }, drinkGlow: { value: glowOf(tint, { fizz, haze }) }, drinkTint: { value: new Vector3(...body.toArray()) }, drinkTime: { value: 0 },
+      drinkTake: { value: new Vector3(...absorption(tint, cavity.cup)) }, drinkGlow: { value: glowOf(tint, { fizz, haze }) * (1 - .47 * deep) }, drinkShine: { value: new Vector2(1.45 * bright, .011 + .019 * deep) }, drinkTint: { value: new Vector3(...body.toArray()) }, drinkTime: { value: 0 },
       drinkSurge: { value: 0 }, drinkRush: { value: 0 }, drinkFoam: { value: new Vector3(...(COFFEE.has(top) ? new Color(froth) : new Color(froth)).toArray()) }, drinkHaze: { value: new Vector4(haze, cap ? 1 : 0, fizz, bead) },
       drinkIce: { value: blocks.length }, drinkIceAt: { value: n(5).map(() => new Vector4()) }, drinkIceTurn: { value: n(5).map(() => new Vector4(0, 0, 0, 1)) },
       drinkBalls: { value: 0 }, drinkBallAt: { value: n(3).map(() => new Vector4()) }, drinkBallTint: { value: n(3).map(() => new Vector3()) }

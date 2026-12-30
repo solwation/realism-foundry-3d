@@ -1768,6 +1768,9 @@ update(seconds, { level: .8 })
 - For a fresh pour, `rush` (0–1) is how much is left of its extra bubbles. `surge` (0–1) is how much is left of a nitro
   pour's: pale and creamy with its bubbles on their way down, it clears from the bottom up. You have the timing.
 - With `seconds` at `Infinity` it lies level and still, for a picture or for reduced motion.
+- `live({ bright, deep })` fits it to the light of your room. `bright` (.25–4, default 1) is how strongly it shines, for a
+  dim room or a tone mapping that dulls it. `deep` (0–1, default 0) takes its full colour out to the glass and scatters
+  less light, for a clear beer that looks milky under strong lamps.
 - Light comes from `scene.environment` and the scene's lamps, so the drink needs an environment.
   It shows the environment through the glass, not other objects behind it.
 - It is drawn before clear materials, so it shows in a transmissive glass and in one that is

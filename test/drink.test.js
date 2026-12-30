@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Color, Matrix4, Vector3 } from 'three'
+import { Box3, Color, Matrix4, ShaderLib, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
 import catalog from '../catalog.json' with { type: 'json' }
@@ -131,6 +131,18 @@ test('the surface leans, sinks and ages, and the drink never leaves its foam or 
   assert.throws(() => update(0, { level: 1.1 }), RangeError)
   for (const name of ['lace', 'surge', 'rush']) for (const n of [-.1, 1.1, NaN]) assert.throws(() => update(0, { [name]: n }), RangeError)
   assert.throws(() => drink().live({ detail: 'best' }), RangeError)
+  // How bright and deep it is in the light of its room is the app's to say, and nothing changes by itself.
+  const shine = options => {
+    const { root, live } = drink(), shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader }
+    live(options)
+    root.getObjectByName('Liquid').material.onBeforeCompile(shader)
+    assert.match(shader.fragmentShader, /uniform vec2 drinkShine/)
+    return [...shader.uniforms.drinkShine.value.toArray(), shader.uniforms.drinkGlow.value]
+  }
+  const [bright, wall, glow] = shine(), [brighter, deeper, clearer] = shine({ bright: 2, deep: 1 })
+  assert.deepEqual([bright, wall, glow], [1.45, .011, glowOf('#de9720', { fizz: .5 })])
+  assert.ok(brighter === 2.9 && deeper > 2 * wall && clearer < .6 * glow)
+  for (const bad of [{ bright: 0 }, { bright: 5 }, { bright: NaN }, { deep: -.1 }, { deep: 1.1 }, { deep: NaN }]) assert.throws(() => drink().live(bad), RangeError)
   // A glass that is being filled has no foam from a head above the drink.
   const film = root.getObjectByName('Lacing')
   for (const [state, shown] of [[{ level: .4, lace: 0 }, false], [{ level: .4 }, true]]) { update(3, state); assert.equal(film.visible, shown) }
