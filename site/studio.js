@@ -400,6 +400,53 @@ async function start(){
     copy.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=m.material.clone()}})
     mount({root:copy,clips:glb.animations})
   }
+  // Keep the catalog order and entry identity intact, even when filtered.
+  const groups=[
+    ['Kitchen','Coffee equipment','espresso grinder jug bean'],
+    ['Kitchen','Tableware','mug saucer spoon'],
+    ['Bar','Drinks & glasses','glass bottle'],
+    ['Bar','Bar tools','shaker jigger strainer scoop corkscrew coaster toolMat'],
+    ['Bar','Equipment','fridge glassShelf taps'],
+    ['Interior','Furniture','stool banquette loungeTable'],
+    ['Interior','Decor & lighting','clock lamp winter gramophone'],
+    ['Interior','Materials','board'],
+    ['Characters','People','human'],
+    ['Characters','Animals','dog']
+  ]
+  const paths=new Map(catalog.saved.map(entry=>[entry,
+    groups.find(([, ,kinds])=>kinds.split(' ').includes(entry.kind))??['Other','Unclassified']
+  ]))
+  const category=$('category'), sub=$('subcategory')
+  function choices(select,label,values){
+    select.replaceChildren(new Option(label,''),...[...new Set(values)].map(v=>new Option(v,v)))
+  }
+  choices(category,'All models',[...paths.values()].map(path=>path[0]))
+  function filter(){
+    for(const [i,button] of [...$('saved').children].entries()){
+      const [group,section]=paths.get(catalog.saved[i])
+      button.hidden=!!category.value && (category.value!==group || !!sub.value && sub.value!==section)
+    }
+    $('scroll-panel').scrollTop=0
+  }
+  category.onchange=()=>{
+    choices(sub,'All sections',[...paths.values()].filter(path=>path[0]===category.value).map(path=>path[1]))
+    sub.disabled=!category.value
+    filter()
+  }
+  category.onchange()
+  sub.onchange=filter
+  function locate(entry){
+    const [group,section]=paths.get(entry)
+    $('location').textContent=group+' › '+section+' › '+entry.name
+    const button=$('saved').children[catalog.saved.indexOf(entry)]
+    if(button.hidden){
+      category.value=group
+      category.onchange()
+      sub.value=section
+      filter()
+    }
+    button.scrollIntoView({block:'nearest'})
+  }
   function library(files){
     for(const [i,entry] of catalog.saved.entries()){
       show(entry,files[i])
@@ -416,6 +463,7 @@ async function start(){
         selected=entry
         show(entry,files[i])
         describe()
+        locate(entry)
       }
       $('saved').append(button)
     }
@@ -423,6 +471,8 @@ async function start(){
   function layout(next){
     page=next
     document.body.classList.toggle('viewer',page==='viewer')
+    $('customize').hidden=page!=='library'
+    $('scroll-panel').scrollTop=0
     $('collection').hidden=page!=='library'
     $('generator').hidden=page!=='tools'
     $('edit').hidden=page!=='viewer'
@@ -460,6 +510,7 @@ async function start(){
         show(entry,glb)
         status.textContent=hint
         describe(false)
+        if(gallery)locate(entry)
       }else{
         const recipe=model??draft
         kind=recipe.kind
@@ -495,14 +546,14 @@ async function start(){
     frame()
     camera.position.fromArray(previous.offset).multiplyScalar(controls.maxDistance).add(controls.target)
     controls.update()
-    window.scrollTo(0,previous.scroll)
+    $('scroll-panel').scrollTop=previous.scroll
   }
   watchUpdates(previous,()=>{
     if(photoSkin || draft.photo)return 'Väntar medan du använder en fotobaserad hud.'
     if(exportsPending)return 'Vänta på exporten.'
     if(invalid || $('download').disabled)return 'Välj en giltig modell först.'
   },()=>({
-    page,hash:new URL(link).hash,close,scroll:window.scrollY,
+    page,hash:new URL(link).hash,close,scroll:$('scroll-panel').scrollTop,
     offset:camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance).toArray()
   }))
   new ResizeObserver(resize).observe(canvas)

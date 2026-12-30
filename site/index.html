@@ -35,10 +35,15 @@
 </div>
 <div id="updated" lang="sv" role="status"></div>
 <aside>
+<div id="scroll-panel">
 <section id="collection">
-<small>SAVED MODELS</small>
+<div class="filters">
+<select id="category" aria-label="Category"></select>
+<select id="subcategory" aria-label="Subcategory"></select>
+</div>
+<p id="location" role="status"></p>
 <div id="saved"></div>
-<button id="customize" disabled>Customize a copy in Tools →</button>
+
 </section>
 <section id="generator" hidden>
 <small>MODEL GENERATOR</small>
@@ -47,8 +52,12 @@
 <p id="private" hidden>Sharing is unavailable for photo skins. Choose Remove photo skin to share the other settings.</p>
 <div id="fields"></div>
 </section>
-<button id="download" disabled>Download GLB &nbsp; ↓</button>
 <details><summary>Recipe for agents</summary><pre id="recipe"></pre><button id="copy">Copy JSON</button></details>
+</div>
+<div class="commands">
+<button id="customize" disabled>Customize</button>
+<button id="download" disabled>Download GLB &nbsp; ↓</button>
+</div>
 </aside>
 </main>
 <dialog id="manual-link" aria-labelledby="manual-title">

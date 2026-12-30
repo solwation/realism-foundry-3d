@@ -118,6 +118,25 @@ async function check(browser, base, view) {
     return
   }
   await page.click('.sections a[href="#library"]')
+  step = 'filtered library'
+  await page.selectOption('#category', 'Kitchen')
+  await page.selectOption('#subcategory', 'Coffee equipment')
+  const grinder = catalog.saved.find(entry => entry.kind === 'grinder')
+  const item = page.getByRole('button', { name: grinder.name, exact: true })
+  await item.focus()
+  await page.keyboard.press('Enter')
+  assert.equal(await page.locator('#title').textContent(), grinder.name)
+  for (const selector of ['footer', '#customize', '#download']) {
+    assert(await page.locator(selector).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1))
+  }
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')])
+  assert.deepEqual(readFileSync(await file.path()), readFileSync(join(root, grinder.path)))
+  await page.click('#customize')
+  assert.equal(await page.inputValue('#kind'), grinder.kind)
+  await page.click('.sections a[href="#library"]')
+  await page.waitForSelector('#customize:enabled')
+  assert.equal(await item.getAttribute('aria-pressed'), 'true')
+  await page.selectOption('#category', '')
   for (const [i, { name }] of catalog.saved.entries()) {
     step = 'saved ' + name
     await page.locator('#saved button').nth(i).click()
