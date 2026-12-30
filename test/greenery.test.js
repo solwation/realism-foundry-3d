@@ -27,6 +27,12 @@ for (const [recipe, piece, limit, batches] of [
     if (detail === 'low') assert.ok(triangles <= limit)
     const leaves = detail === 'high' && piece !== 'dill' && piece !== 'candlestick'
     assert.deepEqual(mask, new Set(leaves ? [.25, .75] : []))
+    if (piece === 'candlestick' && detail === 'high') {
+      // The four moving flames each gain a core. All candles share one wax batch.
+      const extra = names.filter(name => name === 'Hot core' || name === 'Wax')
+      assert.deepEqual(extra.sort(), ['Hot core', 'Hot core', 'Hot core', 'Hot core', 'Wax'])
+      return names.filter(name => !extra.includes(name)).sort()
+    }
     assert.equal(names.length, batches)
     return names.sort()
   })

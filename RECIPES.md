@@ -1601,7 +1601,7 @@ the host's bulbs and flames, and excludes the room itself.
 | Detail | Default foliage | Both options | Bulbs | Flames |
 | --- | ---: | ---: | ---: | ---: |
 | Low | 96,070 triangles | 66,077 triangles | 304 | 32 |
-| High | 407,321 triangles | 372,733 triangles | 465 | 32 |
+| High | 408,041 triangles | 373,453 triangles | 465 | 32 |
 
 Run `node --test test/winter-parts.test.js` to check the 72,000-triangle
 phone allowance, placement and GLB round trip. Different layouts, seeds
