@@ -158,7 +158,8 @@ test('the worm screws along its own thread, and is drawn out without turning', (
 test('a plain coaster has no picture, and its sides can be chosen', () => {
   for (const detail of ['low', 'high']) {
     const [printed] = coaster({ detail }).root.children, [plain] = coaster({ detail, print: 'none' }).root.children
-    assert.equal(plain.material.map, null)
+    for (const key of ['map', 'roughnessMap', 'normalMap', 'metalnessMap']) assert.equal(plain.material[key], null)
+    assert.equal(plain.geometry.attributes.uv1, undefined)
     for (const name of ['position', 'normal', 'uv']) assert.deepEqual(plain.geometry.attributes[name].array, printed.geometry.attributes[name].array)
     near(bounds(plain).max.y, .003)
   }
@@ -187,6 +188,37 @@ test('the wet ring leaves the underside dry and changes the print', () => {
   const pixels = mesh => mesh.material.map.image.data
   assert.deepEqual(pixels(dry).slice(0, 4), pixels(soaked).slice(0, 4))
   assert.notDeepEqual(pixels(dry), pixels(soaked))
+})
+
+test('printed board has antialiased gold, two cut plies and a growing wet footprint', () => {
+  for (const detail of ['low', 'high']) {
+    const [dry, damp, wet] = [0, .4, .8].map(wet => coaster({ wet, detail }).root.children[0])
+    const { map, normalMap, roughnessMap } = dry.material
+    assert.equal(map.channel, 1)
+    const { normal, uv1 } = dry.geometry.attributes
+    const sample = (texture, u, v, channel = 0) => {
+      const { width, height, data } = texture.image
+      return data[4 * (Math.floor(v * height) * width + Math.floor(u * width)) + channel]
+    }
+    const edge = []
+    for (let i = 0; i < uv1.count; i++) if (normal.getY(i) === 0) edge.push(uv1.getY(i))
+    const lo = Math.min(...edge), hi = Math.max(...edge)
+    const ply = t => sample(map, .1, lo + t * (hi - lo))
+    assert.ok(ply(.25) > ply(.5) && ply(.75) > ply(.5))
+    const reds = new Set()
+    for (let i = 0; i < map.image.width; i++) reds.add(sample(map, i / map.image.width, .5))
+    assert.ok(reds.size > 4, 'ink coverage between paper and solid gold')
+    const ring = m => sample(m.material.map, .82, .5)
+    assert.ok(ring(dry) > ring(damp) && ring(damp) > ring(wet))
+    const gloss = m => m.material.roughnessMap.image.data.filter((v, i) => i % 4 === 1 && v < 185).length
+    assert.equal(gloss(dry), 0)
+    assert.ok(gloss(damp) > 0 && gloss(wet) > gloss(damp))
+    assert.equal(sample(roughnessMap, .9, .5, 1), sample(wet.material.roughnessMap, .9, .5, 1))
+    assert.notDeepEqual(normalMap.image.data, wet.material.normalMap.image.data)
+    near(bounds(wet).min.y, 0)
+    near(bounds(wet).max.y, .003)
+    assert.equal(triangles(wet), (detail === 'low' ? 16 : 40) * 4)
+  }
 })
 
 test('phone detail reduces triangles and invalid settings fail', () => {

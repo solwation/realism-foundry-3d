@@ -296,7 +296,7 @@ spoon, glass, jigger and shaker.
 | [Ice scoop](examples/scoop.glb) | `scoop()`, 105 mm grip and 56 mm wide pan. Pan `length` 0.06–0.18 m, default 0.122. Steel (default) or brass `finish` | Open pan toward +Z. Turn about Y by π/2 to lie along the mat |
 | [Corkscrew](examples/corkscrew.glb) | `corkscrew()`, 165 mm tall. Choose walnut (default), brass or steel for `handle`. `shaft: 'rack'` makes it work in a cork, see [below](#drawing-a-cork) | Bell on the counter. Rotate the two arms about local Z and the worm about Y |
 | [Dash bottle](examples/dash.glb) | `bottle({ shape: 'dash', liquid: 'amber' })`. See [bottles](#bottles-and-cans) | Stand upright with the paper facing +Z |
-| [Coaster](examples/coaster.glb) | `coaster()`, 96 × 3 mm. `wet` from 0 (dry default) to 1 bakes a damp ring into the gold print. `print: 'none'` leaves white paper for your own map and paints no pixels. `segments` 8–128 sets the sides, otherwise 40, or 16 at low detail | Stand a glass at Y = 0.003 |
+| [Coaster](examples/coaster.glb) | `coaster()`, 96 × 3 mm. `wet` from 0 (dry default) to 1 spreads a darker, glossier ring across the gold print. A normal map shows the swelling without moving the contact plane. `print: 'none'` leaves white paper for your own map and paints no pixels. `segments` 8–128 sets the sides, otherwise 40, or 16 at low detail | Stand a glass at Y = 0.003 |
 | [Bar mat](examples/tool-mat.glb) | `toolMat()`, 260 × 130 mm. `layout` is `set` by default, or `bare` | Centre of the rubber base. Set tools at the returned `top` of 0.008 m |
 
 The assembled mat keeps the shaker at X = 0.07. In the glass frame the
@@ -304,6 +304,11 @@ jigger stands at X = 0.016 and the spoon tip at X = −0.021. Both rest on
 the floor. The spoon leans 0.112 radians through the opening in the
 strainer. Each tool stays separate for the host to move. The scoop,
 corkscrew, dash bottle and coaster are separate props for other stations.
+
+The printed coaster uses a 512 × 512 colour map (256 × 256 at low detail).
+The top and cut edge share this map on the second UV set. The normal and
+roughness maps use the first UV set at 128 × 128 (96 × 96 at low detail).
+The plain coaster keeps the original top UVs and carries no textures.
 
 ```js
 import { toolMat, corkscrew } from './src/realism-foundry-3d/objects.js'

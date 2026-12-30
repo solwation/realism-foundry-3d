@@ -209,42 +209,104 @@ export function corkscrew({ detail = 'high', handle = 'walnut', shaft = 'none', 
   return { root, arms, worm, travel: RACK.travel, pose }
 }
 
-// Bake the bar's linear damp-paper response into the print so it travels in the GLB.
-// Two rules and a rosette replace the host emblem. Only the top carries the print.
-function rosette(size, wet) {
-  const pixels = new Uint8Array(size * size * 4)
-  const sheen = [.045, .036, .024], ring = .32
-  const stock = new Color(0x171617).toArray(), gold = new Color(0xddae65).toArray()
-  const rgb = new Color(), out = []
-  function smoothstep(a, b, x) {
-    const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-    return t * t * (3 - 2 * t)
-  }
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const u = (x + .5) / size - .5, v = (y + .5) / size - .5, r = Math.hypot(u, v)
-    const petal = .5 + .5 * Math.cos(8 * Math.atan2(v, u))
-    const ink = Math.abs(r - .46) < .008 || Math.abs(r - .42) < .005 ||
-      Math.abs(r - .12 - .22 * petal) < .013 || Math.abs(r - .085 - .11 * petal) < .01 || r < .045
-    const base = ink ? gold : stock
-    const rim = 1 - smoothstep(0, .035, Math.abs(r - ring))
-    const inside = 1 - smoothstep(ring - .02, ring + .01, r)
-    const edge = 1 - smoothstep(0, .006, Math.abs(r - ring - .028))
-    const damp = wet * (.9 * rim + .25 * inside)
-    for (let i = 0; i < 3; i++) {
-      const look = Math.max(base[i] * .55, sheen[i])
-      out[i] = base[i] + (look - base[i]) * damp + sheen[i] * 1.4 * wet * edge
-    }
-    const p = (y * size + x) * 4
-    rgb.fromArray(out).convertLinearToSRGB()
-    pixels.set([Math.round(rgb.r * 255), Math.round(rgb.g * 255), Math.round(rgb.b * 255), 255], p)
-  }
-  const map = new DataTexture(pixels, size, size)
-  map.colorSpace = SRGBColorSpace
+// The bar's wet footprint, in fractions of the diameter. Water wicks out of
+// the contact band into the board, leaving less moisture under the foot.
+function dampness(u, v, r, wet) {
+  const d = r - .32, width = .016 + .044 * wet
+  const saturation = wet * (1.5 - .5 * wet)
+  if (!wet || d > width + .006) return 0
+  if (d < -width - .006) return .16 * saturation
+  const ripple = .003 * Math.sin(96 * u + 67 * v) + .002 * Math.sin(243 * v - 38 * u)
+  const t = Math.min(1, Math.abs(d + ripple) / width)
+  return saturation * (1 - (d + ripple < 0 ? .84 : 1) * t * t * (3 - 2 * t))
+}
+
+function paperMap(size) {
+  const map = new DataTexture(new Uint8Array(size * size * 4), size, size)
   map.magFilter = LinearFilter
   map.minFilter = LinearMipmapLinearFilter
   map.generateMipmaps = true
   map.needsUpdate = true
   return map
+}
+
+// Cover a pixel across each stroke. On the flanks of the petals the radial
+// distance changes faster than one texel per pixel, so include its angular slope.
+function inkAt(u, v, r, size) {
+  let d = Math.min(Math.abs(r - .46) - .008, Math.abs(r - .42) - .005, r - .045)
+  if (r > .06 && r < .37) {
+    // The original eight lobes are cos²(4θ).
+    const cos2 = (u * u - v * v) / (r * r)
+    const petal = (2 * cos2 * cos2 - 1) ** 2
+    const slope2 = 64 * petal * (1 - petal) / (r * r)
+    const outer = Math.abs(r - .12 - .22 * petal) - .013
+    const inner = Math.abs(r - .085 - .11 * petal) - .01
+    d = Math.min(outer / Math.sqrt(1 + .22 ** 2 * slope2), inner / Math.sqrt(1 + .11 ** 2 * slope2))
+  }
+  const t = Math.min(1, Math.max(0, .5 - .55 * d * size))
+  return t * t * (3 - 2 * t)
+}
+
+function rosette(size, wet) {
+  const map = paperMap(size), pixels = map.image.data
+  map.colorSpace = SRGBColorSpace
+  map.channel = 1
+  const stock = new Color(0x302d2c), gold = new Color(0xddae65), rgb = new Color()
+  // Encode the linear ink mixture without three powers per pixel.
+  const srgb = Uint8Array.from({ length: 4096 }, (_, i) =>
+    Math.round(255 * rgb.setScalar(i / 4095).convertLinearToSRGB().r))
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = (x + .5) / size, v = (y + .5) / size
+    const p = (y * size + x) * 4
+    if (u < .24 && v < .06) {
+      // The unused corner holds two cut plies between dark printed liners.
+      const h = Math.abs(v - .03)
+      const tone = h > .013 ? 43 : h < .002 ? 71 : 122 + 14 * Math.sin(1200 * v + Math.sin(312 * u))
+      pixels[p] = tone
+      pixels[p + 1] = tone * .82
+      pixels[p + 2] = tone * .64
+    } else {
+      const r = Math.sqrt((u - .5) ** 2 + (v - .5) ** 2)
+      const damp = dampness(u - .5, v - .5, r, wet)
+      rgb.copy(stock).lerp(gold, inkAt(u - .5, v - .5, r, size)).multiplyScalar(1 - .84 * damp)
+      pixels[p] = srgb[Math.round(rgb.r * 4095)]
+      pixels[p + 1] = srgb[Math.round(rgb.g * 4095)]
+      pixels[p + 2] = srgb[Math.round(rgb.b * 4095)]
+    }
+    pixels[p + 3] = 255
+  }
+  return map
+}
+
+// Heights in millimetres. Use the slope of the raised band for reflections
+// without tilting a glass or changing its 3 mm seating plane.
+function pulp(size, wet) {
+  const normalMap = paperMap(size), roughnessMap = paperMap(size)
+  const normals = normalMap.image.data, roughness = roughnessMap.image.data
+  const heights = new Float32Array(size * size)
+  let seed = 113
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = y * size + x, u = (x + .5) / size - .5, v = (y + .5) / size - .5
+    const damp = dampness(u, v, Math.hypot(u, v), wet)
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const fibre = (seed >>> 28) / 15 - .5
+    heights[i] = .23 * damp + .11 * fibre * (1 - damp)
+    roughness[i * 4 + 1] = Math.round(228 - 195 * damp)
+    roughness[i * 4 + 3] = 255
+  }
+  const pitch = 96 / size
+  const n = new Vector3()
+  for (let i = 0; i < heights.length; i++) {
+    const dx = i % size ? heights[i - 1] - heights[i] : 0
+    const dy = i >= size ? heights[i - size] - heights[i] : 0
+    n.set(dx, dy, pitch).normalize()
+    normals[i * 4] = Math.round(127.5 * (1 + n.x))
+    normals[i * 4 + 1] = Math.round(127.5 * (1 + n.y))
+    normals[i * 4 + 2] = Math.round(127.5 * (1 + n.z))
+    normals[i * 4 + 3] = 255
+  }
+  // Shared glTF metallic-roughness map. Blue stays zero on paper.
+  return { normalMap, roughnessMap, metalnessMap: roughnessMap }
 }
 
 // `print: 'none'` leaves white paper for the host's own map and paints nothing.
@@ -255,8 +317,22 @@ export function coaster({ detail = 'high', wet = 0, print = 'rosette', segments 
   const root = group('Coaster'), low = compact(detail)
   const disc = new CylinderGeometry(.048, .048, .003, segments ?? (low ? 16 : 40))
   const { normal, uv } = disc.attributes
+  const paper = new MeshStandardMaterial({ name: 'Paper', roughness: .8 })
+  if (print === 'rosette') {
+    // Keep the host UVs intact. Only the printed version wraps the cut edge.
+    disc.computeTangents()
+    const wrap = uv.clone()
+    for (let i = 0; i < uv.count; i++) {
+      if (normal.getY(i) === 0) wrap.setXY(i, .01 + .22 * uv.getX(i), .014 + .032 * uv.getY(i))
+      if (normal.getY(i) < 0) wrap.setXY(i, 1, 1)
+    }
+    disc.setAttribute('uv1', wrap)
+    paper.map = rosette(low ? 256 : 512, wet)
+    paper.roughness = 1
+    Object.assign(paper, pulp(low ? 96 : 128, wet))
+  }
   for (let i = 0; i < uv.count; i++) if (normal.getY(i) <= 0) uv.setXY(i, 0, 0)
   disc.rotateY(Math.PI / 2).translate(0, .0015, 0)
-  add(root, 'Print', disc, new MeshStandardMaterial({ name: 'Paper', map: print === 'none' ? null : rosette(low ? 128 : 512, wet), roughness: .8 }))
+  add(root, 'Print', disc, paper)
   return { root }
 }
