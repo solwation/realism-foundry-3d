@@ -53,7 +53,10 @@ export function strainer({ detail = 'high', finish = 'steel' } = {}) {
       if (r > .025 && Math.abs(a - Math.PI) < .35) continue
       const hole = new Path()
       hole.absarc(r * Math.cos(a), r * Math.sin(a), .0021, 0, 2 * Math.PI, true)
-      plate.holes.push(hole)
+      // A full arc ends a few ulps from its start. Older extruders keep
+      // both points and build zero-area triangles when rounded to Float32.
+      // Let the polygon close itself, using each sample exactly once.
+      plate.holes.push(new Path(hole.getPoints(low ? 3 : 6).slice(0, -1)))
     }
   }
   // Sample the bar's shallow crown on the punched sheet.

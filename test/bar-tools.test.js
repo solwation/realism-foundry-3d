@@ -63,7 +63,12 @@ for (const detail of ['low', 'high']) {
     const { root: sieve, seat } = strainer({ detail })
     near(bounds(sieve).min.y, 0)
     near(bounds(sieve.getObjectByName('Plate')).min.y, seat)
-    const { normal } = sieve.getObjectByName('Plate').geometry.attributes
+    const { normal, position: vertices } = sieve.getObjectByName('Plate').geometry.attributes
+    const vertex = i => new Vector3().fromBufferAttribute(vertices, i)
+    for (let i = 0; i < vertices.count; i += 3) {
+      const centre = vertex(i)
+      assert.ok(vertex(i + 1).sub(centre).cross(vertex(i + 2).sub(centre)).lengthSq() > 0, 'flat triangle at ' + i)
+    }
     for (let i = 0; i < normal.count; i++) near(new Vector3().fromBufferAttribute(normal, i).length(), 1)
   })
 }
