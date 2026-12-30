@@ -1,4 +1,7 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from 'three'
+import { jitter } from './patches.js'
+
+export { jitter }
 
 // Hair and beards for people.js. Millimetres around the middle of the eyes, y up, z
 // ahead. On the head a place is [a, arc]: a radians round from the front (+ is their
@@ -13,8 +16,6 @@ const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
 const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
 const unit = a => { const l = hypot(...a) || 1; return a.map(v => v/l) }
 const lerp = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
-/** The same number between 0 and 1 for the same i and salt. */
-export const jitter = (i, salt = 0) => { const x = sin(i*12.9898 + salt*78.233)*43758.5453; return x - Math.floor(x) }
 const hash = (x, y, z) => { let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ Math.imul(z, 0x1b873593); h = Math.imul(h ^ h >>> 15, 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0)/2147483648 - 1 }
 /** Smooth noise from -1 to 1, one feature per unit. */
 export function noise(x, y, z) {

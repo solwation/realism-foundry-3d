@@ -1,11 +1,20 @@
 import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three'
-import { jitter } from './hair.js'
 import { textile } from './finishes.ts'
-import { Form, surfaceGeometry } from './patches.js'
+import { Form, jitter, surfaceGeometry } from './patches.js'
 
 const { sin, cos, PI } = Math
 const tau = 2 * PI
 const { clamp, lerp, smoothstep } = MathUtils
+
+// A fit is made in steps, so a host can spread one over several frames. Each loop
+// yields where `spent` says that this frame's time is used up.
+const never = () => false
+function drain(steps) {
+  for (;;) {
+    const { done, value } = steps.next()
+    if (done) return value
+  }
+}
 
 // The bar's fittings use millimetres about the middle of the skull at eye level.
 function hit(triangles, o, d) {
@@ -76,7 +85,7 @@ const about = ({ front, side, back }, a) => side + (cos(a) > 0 ? front - side : 
 const shoulder = (h) => (1 - h ** 4) ** 0.25 * (1 - FELT_HAT.taper * h)
 
 /** Reads where the hat rests off the head: its skin, `hair` and brows. */
-function fitFelt(skin, hair, keepOff, hat, columns) {
+function* fitFelt(skin, hair, keepOff, hat, columns, spent) {
   const up = new Vector3(sin(hat.tilt), 1, sin(hat.lean)).normalize()
   const side = new Vector3(1, 0, 0).addScaledVector(up, -up.x).normalize()
   const ahead = side.clone().cross(up)
@@ -98,6 +107,7 @@ function fitFelt(skin, hair, keepOff, hat, columns) {
   at.addScaledVector(ahead, (reach(skin, 0, 0) - reach(skin, PI, 0)) / 2)
   const points = []
   for (let k = 0; k < columns; k++) {
+    if (spent()) yield
     const a = tau * k / columns
     let out = 0
     for (const h of [0, 9, 18]) {
@@ -129,9 +139,9 @@ function fitFelt(skin, hair, keepOff, hat, columns) {
 /** How far out of the hat's middle the crown stands at `a`, `h` (0…1) up it, before its pinches. */
 const crownOut = (fit, a, h) => round(fit.band, a) * shoulder(clamp(h, 0, 1))
 
-function feltHat(skin, hair, keepOff, hat, simple, press) {
+function* feltHat(skin, hair, keepOff, hat, simple, press, spent) {
   const p = new Vector3(), columns = simple ? 28 : 40
-  const fit = fitFelt(skin, hair, keepOff, hat, columns)
+  const fit = yield* fitFelt(skin, hair, keepOff, hat, columns, spent)
   const { at, up, side, ahead, height } = fit
   /** A point of the hat (`a` round it, `out` of its middle, `h` over its band) in the head's own frame, as a `Form` takes it. */
   const lay = (a, out, h, shade = 1) => {
@@ -145,24 +155,27 @@ function feltHat(skin, hair, keepOff, hat, simple, press) {
     return { a: Math.atan2(x, z), out: Math.hypot(x, z), h }
   }
 
-  press(p => {
+  const lit = ({ out, a, h }) => {
+    const [dark, down] = FELT_HAT.shade
+    return 1 - dark * smoothstep(h, -down, 0) * (1 - smoothstep(out, round(fit.band, a) + 10, round(fit.band, a) + 50))
+  }
+  yield* press((p, loose) => {
     let { a, out, h } = inside(p)
     if (h > -FELT_HAT.ease) {
       const far = p.distanceTo(middle)
       way.copy(p).sub(middle).divideScalar(far)
       const scalp = 300 - hit(skin, from.copy(middle).addScaledVector(way, 300), back.copy(way).negate())
       if (!Number.isFinite(scalp)) return
-      const lies = Math.min(far, scalp + lerp(FELT_HAT.hair, FELT_HAT.top, smoothstep(h, 8, 45))) - clamp(h, 0, FELT_HAT.deep)
+      const lies = Math.min(far, scalp + lerp(FELT_HAT.hair, FELT_HAT.top, smoothstep(h, 8, 45))) - (loose ? clamp(h, 0, FELT_HAT.deep) : 0)
       p.addScaledVector(way, (lies - far) * smoothstep(h, -FELT_HAT.ease, 0))
       ;({ a, out, h } = inside(p))
       // And never past the felt's own inside.
       const most = crownOut(fit, a, h / height) - FELT_HAT.felt
       if (h > 0 && out > most) p.addScaledVector(side, (most - out) * sin(a)).addScaledVector(ahead, (most - out) * cos(a))
     }
-    const [dark, down] = FELT_HAT.shade
-    return 1 - dark * smoothstep(h, -down, 0) * (1 - smoothstep(out, round(fit.band, a) + 10, round(fit.band, a) + 50))
+    return lit({ a, out, h })
   })
-  const form = new Form(), felt = hat.colour, cord = [0xb39a55, 0x5e4426]
+  const form = new Form(), felt = hat.colour, cord = hat.cord
   // One piece from the scalp out under the brim, round its edge, in over it and up the crown to its middle.
   const wide = (a) => about(FELT_HAT.brim, a) * hat.size
   const brim = (a, q, under) => {
@@ -201,6 +214,10 @@ function feltHat(skin, hair, keepOff, hat, simple, press) {
     }),
   ]
   form.patch(felt, columns, rows.length - 1, (u, v) => rows[Math.round(v * (rows.length - 1))](tau * u))
+  const count = () => form.position.length / 3, parts = { felt: [0, count()] }
+  // The felt from its band up to its middle, without the lining and the brim.
+  parts.crown = [count() - (wall.length + across.length) * (columns + 1), count()]
+  if (spent()) yield
 
   // The cord: two strands twisted, each its own colour, lying round the foot of the crown.
   const [turns, steps, sides] = simple ? [9, 4, 3] : [17, 4, 4]
@@ -212,6 +229,8 @@ function feltHat(skin, hair, keepOff, hat, simple, press) {
       return lay(a, crownOut(fit, a, y / height) + x - 1, y, 0.7 + 0.3 * sin(t) + 0.1 * cos(t))
     })
   }
+  parts.cord = [parts.felt[1], count()]
+  if (spent()) yield
 
   // Tucked behind the cord at one side: a feather lying back along the crown, or the tuft standing up.
   const root = hat.side * (hat.feather ? 1.05 : 1.75)
@@ -245,9 +264,9 @@ function feltHat(skin, hair, keepOff, hat, simple, press) {
     const t = tau * u, q = PI * (v - 0.5), [x, y, z] = hat.feather ? [8, 8, 6] : [6, 11, 6]
     return lay(root + x * sin(t) * cos(q) / lie(root, 0, 0), lie(root, 0, 7) + z * cos(t) * cos(q), 13 + y * sin(q), 0.7 + 0.4 * v)
   })
+  parts.trim = [parts.cord[1], count()]
 
-
-  return form
+  return { form, parts, fit, shade: (x, y, z) => lit(inside(p.set(x, y, z).multiplyScalar(1000))) }
 }
 
 const PARTY_HAT = {
@@ -270,7 +289,7 @@ function hatSide({ up, side, ahead, height, radius }, u) {
 }
 
 /** Lowers the hat onto `solid` (the head's triangles near the crown, mm). */
-function fitHat(solid, hat, columns, centre) {
+function* fitHat(solid, hat, columns, centre, spent) {
   const place = new Vector3(sin(hat.tilt), 1, sin(hat.lean)).normalize()
   // Where that way out of the head leaves it, seen from outside.
   const outside = centre.clone().addScaledVector(place, 400)
@@ -289,6 +308,7 @@ function fitHat(solid, hat, columns, centre) {
   // Resting on the head round its rim, on average.
   let sum = 0, met = 0
   for (let k = 0; k < 16; k++) {
+    if (spent()) yield
     const a = tau * k / 16
     const from = crown.clone().addScaledVector(side, radius * cos(a)).addScaledVector(ahead, radius * sin(a)).addScaledVector(up, 100)
     const far = hit(solid, from, down)
@@ -300,6 +320,7 @@ function fitHat(solid, hat, columns, centre) {
   const slant = Math.hypot(radius, height)
   const reach = []
   for (let k = 0; k < 4 * columns; k++) {
+    if (!(k & 7) && spent()) yield
     reach.push(Math.min(hit(solid, tip, hatSide(fit, k / 4 / columns)), 1.35 * slant))
   }
   // The rim's corners where they meet the hair, each edge let down until it lies in the hair all along: no gap between them.
@@ -351,13 +372,15 @@ function elastic(head, from, to, chin) {
   })
 }
 
-function partyHat(skin, crown, chin, hat, simple, press) {
+function* partyHat(skin, crown, chin, hat, simple, press, spent) {
   const centre = new Vector3(...PARTY_HAT.centre)
+  centre.z -= 1000 * hat.setBack
   const b = new Vector3(), c = new Vector3()
   const columns = simple ? 24 : 40
-  const fit = fitHat(crown, hat, columns, centre)
+  const fit = yield* fitHat(crown, hat, columns, centre, spent)
   const down = fit.up.clone().negate(), from = new Vector3()
-  press(a => {
+  yield* press((a, loose) => {
+    if (!loose) return
     const over = b.copy(a).sub(fit.tip).dot(down), off = c.copy(b).addScaledVector(down, -over).length()
     const amount = 1 - smoothstep(off, fit.radius + PARTY_HAT.press[0], fit.radius + PARTY_HAT.press[1])
     if (!amount || a.y < centre.y) return
@@ -391,9 +414,11 @@ function partyHat(skin, crown, chin, hat, simple, press) {
     const out = way.clone().addScaledVector(fit.up, -way.dot(fit.up)).normalize().multiplyScalar(fit.height).addScaledVector(fit.up, fit.radius).normalize()
     return vertex(fit.tip.clone().addScaledVector(way, far), out, place(i / columns, rows[j]), white)
   })
+  const count = () => positions.length / 3, parts = { cone: [0, count()] }
+  if (spent()) yield
   // Its topper, on the tip: a yarn pompom, or a tuft of foil strips.
   const top = fit.tip.clone().addScaledVector(fit.up, hat.tuft ? -3 : 6)
-  const tints = (hat.tuft ? [0xe3b34e, 0xfff0c4] : [0xfff4e2, 0xe3b34e]).map(t => new Color(t))
+  const tints = (hat.topper ?? (hat.tuft ? [0xe3b34e, 0xfff0c4] : [0xfff4e2, 0xe3b34e])).map(t => new Color(t))
   const seed = hat.seed
   if (!hat.tuft) {
     const R = PARTY_HAT.topper, cols = simple ? 8 : 12, rings = simple ? 5 : 7
@@ -429,19 +454,23 @@ function partyHat(skin, crown, chin, hat, simple, press) {
       })
     }
   }
+  parts.topper = [parts.cone[1], count()]
+  if (spent()) yield
   // The elastic, from just inside the rim on either side to under the chin.
   const rimAt = (u) => {
     const way = hatSide(fit, u)
     const far = Math.min(hit(crown, fit.tip, way), whole)
     return fit.tip.clone().addScaledVector(way, far - PARTY_HAT.elastic)
   }
-  const path = elastic(skin, rimAt(0.71), rimAt(0.29), chin)
+  // From further round behind on a cone that sits further back, to pass in front of the ears.
+  const strap = .71 + 2.2 * hat.setBack
+  const path = elastic(skin, rimAt(strap), rimAt(1 - strap), chin)
   // The number of hull corners changes with the face. Keep the same rows on every head.
   const length = [0]
   for (let i = 1; i < path.length; i++) length.push(length[i-1] + path[i-1].distanceTo(path[i]))
-  const count = simple ? 32 : 64
-  const cord = Array.from({ length: count + 1 }, (_, i) => {
-    const d = length.at(-1) * (i / count), k = Math.max(1, length.findIndex(x => x >= d))
+  const links = simple ? 32 : 64
+  const cord = Array.from({ length: links + 1 }, (_, i) => {
+    const d = length.at(-1) * (i / links), k = Math.max(1, length.findIndex(x => x >= d))
     return path[k-1].clone().lerp(path[k], (d-length[k-1]) / (length[k]-length[k-1]))
   })
   const sides = simple ? 3 : 5, thread = new Color(0xddd6c8)
@@ -454,7 +483,9 @@ function partyHat(skin, crown, chin, hat, simple, press) {
     return vertex(cord[j].clone().addScaledVector(n, PARTY_HAT.elastic), n, [0, 0], thread)
   })
 
-  return { position: positions, normal: normals, uv: uvs, colours, index: indices }
+  parts.elastic = [parts.topper[1], count()]
+
+  return { form: { position: positions, normal: normals, uv: uvs, colours, index: indices }, parts, fit: { ...fit, cord }, shade: null }
 }
 
 // Unroll the cone before painting. The GLB and studio use the same print without
@@ -527,16 +558,17 @@ function paper(ground, figure, simple) {
   return { map, roughnessMap: sheen, metalnessMap: sheen, roughness: 1, metalness: 1 }
 }
 
-const orientation = { tilt: .045, lean: -.03, side: 1 }
+const orientation = { tilt: .045, lean: -.03, side: 1, cord: [0xb39a55, 0x5e4426], topper: null, setBack: 0 }
 const isFelt = kind => kind === 'felt' || kind === 'tuft'
 
 // Work in the same frame whether the head has its own origin or belongs to a whole body.
-function triangles(geometry, above, mm) {
+function* triangles(geometry, above, mm, spent) {
   const { index, attributes: { position } } = geometry
   const out = [], points = [new Vector3(), new Vector3(), new Vector3()]
   const count = index?.count ?? position.count
   if (position.itemSize !== 3 || !count || count % 3) throw RangeError('Expected a triangulated surface')
   for (let i = 0; i < count; i += 3) {
+    if (!(i % 1536) && spent()) yield
     for (let k = 0; k < 3; k++) {
       const p = mm(position, index ? index.getX(i+k) : i+k, points[k])
       if (!Number.isFinite(p.lengthSq())) throw RangeError('Invalid head vertex')
@@ -546,38 +578,45 @@ function triangles(geometry, above, mm) {
   return out
 }
 
-function fit(head, o, origin, scale, landmarks) {
+function* fit(head, o, origin, scale, landmarks, spent) {
   const mm = (p, i, q) => q.fromBufferAttribute(p, i).divideScalar(scale).sub(origin).multiplyScalar(1000)
-  const press = adjust => {
-    if (!head.hair) return
-    const { position, color } = head.hair.attributes, p = new Vector3()
-    if (position.itemSize !== 3 || color && (color.itemSize < 3 || color.count !== position.count)) throw RangeError('Invalid hair surface')
-    for (let i = 0; i < position.count; i++) {
-      const lit = adjust(mm(position, i, p)) ?? 1
-      if (!Number.isFinite(p.lengthSq())) throw RangeError('Invalid hair vertex')
-      p.multiplyScalar(.001).add(origin).multiplyScalar(scale)
-      position.setXYZ(i, p.x, p.y, p.z)
-      if (color) color.setXYZ(i, color.getX(i)*lit, color.getY(i)*lit, color.getZ(i)*lit)
+  const press = function* (adjust) {
+    for (const [surface, loose] of [[head.shell, false], [head.hair, true]]) {
+      if (!surface) continue
+      const { position, color } = surface.attributes, p = new Vector3()
+      if (position.itemSize !== 3 || color && (color.itemSize < 3 || color.count !== position.count)) throw RangeError('Invalid hair surface')
+      for (let i = 0; i < position.count; i++) {
+        if (!(i & 7) && spent()) yield
+        const lit = adjust(mm(position, i, p), loose) ?? 1
+        if (!Number.isFinite(p.lengthSq())) throw RangeError('Invalid hair vertex')
+        p.multiplyScalar(.001).add(origin).multiplyScalar(scale)
+        position.setXYZ(i, p.x, p.y, p.z)
+        if (color) color.setXYZ(i, color.getX(i)*lit, color.getY(i)*lit, color.getZ(i)*lit)
+      }
     }
   }
   const simple = o.hatDetail === 'low', felt = isFelt(o.hat)
   const hat = { ...orientation, ...o, size: o.hatSize, feather: o.hat === 'felt', tuft: o.hat === 'foil' }
-  const skin = triangles(head.skin, felt ? -10 : -135, mm)
+  const skin = yield* triangles(head.skin, felt ? -10 : -135, mm, spent)
   if (!skin.length) throw RangeError('Expected a head in metres at eye level')
   const marks = landmarks ? landmarks(skin, mm) : head
-  let form, finish
+  let made
   if (felt) {
-    const hair = head.hair ? triangles(head.hair, 0, mm) : []
-    form = feltHat(skin, hair, marks, hat, simple, press)
-    finish = { name: 'felt', roughness: .92 }
+    // The band is drawn round the closed cap of hair and any strands that come as a surface.
+    const round = []
+    for (const g of head.shell ? [head.shell, head.hair?.index && head.hair] : [head.hair]) {
+      if ((g?.index ?? g?.attributes.position)?.count) for (const v of yield* triangles(g, 0, mm, spent)) round.push(v)
+    }
+    made = yield* feltHat(skin, round, marks, hat, simple, press, spent)
   } else {
-    form = partyHat(skin, triangles(head.crown ?? head.skin, 15, mm), marks.chin, hat, simple, press)
-    finish = { name: 'printed paper', ...paper(hat.colour, o.partyPattern, simple) }
+    made = yield* partyHat(skin, yield* triangles(head.crown ?? head.skin, 15, mm, spent), marks.chin, hat, simple, press, spent)
   }
-  const offset = origin.toArray()
-  for (let i = 0; i < form.position.length; i++) form.position[i] += offset[i%3]
-  return { form, material: { side: DoubleSide, ...finish } }
+  const offset = origin.toArray(), { position } = made.form
+  for (let i = 0; i < position.length; i++) position[i] += offset[i%3]
+  return made
 }
+const finishOf = o => ({ side: DoubleSide, ...isFelt(o.hat) ? { name: 'felt', roughness: .92 }
+  : { name: 'printed paper', ...paper(o.colour, o.partyPattern, o.hatDetail === 'low') } })
 
 /**
  * Fit to a host's neutral head in metres, centred inside the skull at eye level,
@@ -585,6 +624,23 @@ function fit(head, o, origin, scale, landmarks) {
  * Returns a Mesh and an optional fitted clone of the hair. No inputs are edited.
  */
 export function fitHeadHat(head, options = {}) {
+  const { form, hair, shell, options: o } = drain(hatSteps(head, options))
+  for (const pressed of [hair, shell]) pressed?.computeVertexNormals()
+  const hat = new Mesh(surfaceGeometry(form), new MeshStandardMaterial({ vertexColors: true, ...finishOf(o) }))
+  hat.name = 'Hat'
+  if (isFelt(o.hat) && o.hatDetail === 'high') textile(hat, 'pile')
+  return { hat, hair, ...shell && { shell } }
+}
+
+/**
+ * The fit of `fitHeadHat`, for a host that spreads it over frames or draws it in
+ * its own material. It yields wherever `spent()` is true. Its result is `form`
+ * for `surfaceGeometry` (paper with uv on the unrolled print, felt without),
+ * `parts` with the first and last vertex of each part, the pressed `hair` and
+ * `shell` without new normals, and for felt `shade(x, y, z)`: the light left
+ * under the brim there, 0 to 1.
+ */
+export function* hatSteps(head, options = {}, spent = never) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) throw RangeError('Expected hat options')
   const o = { ...orientation, hat: 'felt', hatDetail: 'high', hatSize: 1, colour: 0x3c7a4e, seed: 1, partyPattern: 'dots' }
   for (const [key, value] of Object.entries(options)) {
@@ -595,11 +651,14 @@ export function fitHeadHat(head, options = {}) {
     side: [-1, 1], partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'] })) {
     if (!choices.includes(o[key])) throw RangeError('Invalid ' + key)
   }
-  for (const [key, min, max] of [['tilt', -.18, .18], ['lean', -.18, .18], ['hatSize', .85, 1.15], ['seed', 0, 65535], ['colour', 0, 0xffffff]]) {
+  for (const [key, min, max] of [['tilt', -.18, .18], ['lean', -.18, .18], ['hatSize', .85, 1.15], ['setBack', 0, .04], ['seed', 0, 65535], ['colour', 0, 0xffffff]]) {
     if (!Number.isFinite(o[key]) || o[key] < min || o[key] > max) throw RangeError(`Expected ${key} from ${min} to ${max}`)
   }
   if (!Number.isInteger(o.seed) || !Number.isInteger(o.colour)) throw RangeError('Expected seed and colour as whole numbers')
-  for (const key of ['skin', 'hair', 'crown']) {
+  const colours = (list, min, max) => Array.isArray(list) && list.length >= min && list.length <= max && list.every(c => Number.isInteger(c) && c >= 0 && c <= 0xffffff)
+  if (!colours(o.cord, 2, 2)) throw RangeError('Expected two colours for the cord')
+  if (o.topper !== null && !colours(o.topper, 1, 4)) throw RangeError('Expected one to four colours for the topper')
+  for (const key of ['skin', 'hair', 'shell', 'crown']) {
     const g = head?.[key]
     if ((g != null || key === 'skin') && (!g?.isBufferGeometry || !g.attributes.position)) throw RangeError('Expected a surface for ' + key)
   }
@@ -613,17 +672,11 @@ export function fitHeadHat(head, options = {}) {
   }
   const marks = isFelt(o.hat) ? { ears: group('ears'), brows: group('brows') } : { chin: point(head.chin) }
   if (marks.chin && marks.chin.y >= 0) throw RangeError('Expected chin below eye level')
-  const hair = head.hair?.clone()
-  const { form, material } = fit({ skin: head.skin, crown: head.crown, hair, ...marks }, o, new Vector3(), 1)
-  if (!form.position.every(Number.isFinite)) throw RangeError('Hat does not fit the supplied head')
-  if (hair) {
-    hair.boundingBox = hair.boundingSphere = null
-    hair.computeVertexNormals()
-  }
-  const hat = new Mesh(surfaceGeometry(form), new MeshStandardMaterial({ vertexColors: true, ...material }))
-  hat.name = 'Hat'
-  if (isFelt(o.hat) && o.hatDetail === 'high') textile(hat, 'pile')
-  return { hat, hair }
+  const hair = head.hair?.clone(), shell = head.shell?.clone()
+  const made = yield* fit({ skin: head.skin, crown: head.crown, hair, shell, ...marks }, o, new Vector3(), 1, null, spent)
+  if (!made.form.position.every(Number.isFinite)) throw RangeError('Hat does not fit the supplied head')
+  for (const pressed of [hair, shell]) if (pressed) pressed.boundingBox = pressed.boundingSphere = null
+  return { ...made, hair, shell, options: o }
 }
 
 /** Fit directly against the shared scalp and hair cards before the head takes its pose. */
@@ -650,6 +703,6 @@ export function dressHead(root, mesh, o, colour, eyeY, eyeZ, scale) {
     return { chin }
   }
   const head = { skin: geometry('Skin'), hair: geometry('Hair') }
-  const { form, material } = fit(head, { ...o, colour }, origin, scale, landmarks)
-  mesh('Hat', form, material)
+  const { form } = drain(fit(head, { ...o, colour }, origin, scale, landmarks, never))
+  mesh('Hat', form, finishOf({ ...o, colour }))
 }

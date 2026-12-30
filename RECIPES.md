@@ -2091,7 +2091,7 @@ strands or the trouser hem cross an edge.
 
 #### Fit a hat to a host's animated head
 
-Sync the `people` module. [fitHeadHat](src/hats.js) uses the same cuts,
+Sync the `hats` module, or `people` if you also use whole people. [fitHeadHat](src/hats.js) uses the same cuts,
 fittings and materials on a host's own head. Supply neutral head-local
 coordinates in metres, +Y up, +Z forward, with the origin inside the skull
 at eye level. Bake any head proportions into the geometry before fitting.
@@ -2124,6 +2124,35 @@ looseHair.geometry = hair
   default 0.045 and −0.03. These and `side` belong only to this fitting API.
   `hatSize`, `hatDetail`, `partyPattern` and `seed` follow the human recipe.
   `colour` is an integer sRGB colour, default `0x3c7a4e`.
+- `cord` is the two strands round a felt hat, default `[0xb39a55, 0x5e4426]`.
+  `topper` is one to four colours for the pompom or tassel of a paper hat,
+  default `null` for the usual pair. `setBack` moves a paper hat back,
+  0 to 0.04 m, default 0, to clear a fringe.
+- Optional `shell` is a closed cap of hair under loose strands in `hair`. The
+  felt band lies on the shell and on any indexed triangles of `hair`. The
+  shell is pressed flat only at the band. The result has the fitted `shell`.
+
+[hatSteps](src/hats.js) is the same fit for a host that spreads it over frames
+or draws the hat in its own material. It is a generator that yields wherever
+its third argument returns true. Its result has no mesh:
+
+```js
+import { hatSteps } from './src/realism-foundry-3d/hats.js'
+import { surfaceGeometry } from './src/realism-foundry-3d/patches.js'
+
+const steps = hatSteps(head, { hat: 'party' }, () => performance.now() > frameEnd)
+// Call steps.next() each frame until done, then:
+const { form, parts, hair, shell, shade } = value
+const hat = new Mesh(surfaceGeometry(form), partyPaper)
+```
+
+- `parts` gives the first and end vertex of each part: `felt`, `crown` (the
+  felt above the brim), `cord` and `trim`, or `cone`, `topper` and `elastic`.
+- Paper carries `uv` on one unrolled print: 0.92 of the height from the brim
+  to the tip, opened over 120 degrees. Card is at `[0, 0]` and foil at `[1, 0]`.
+- `shade(x, y, z)` is the light left under a felt brim at a point of the
+  head, 0 to 1, to multiply into the skin's vertex colours. It is `null` for paper.
+- `hair` and `shell` keep the old normals. Call `computeVertexNormals()` if needed.
 
 ### Skin maps
 

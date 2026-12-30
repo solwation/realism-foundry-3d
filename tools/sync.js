@@ -31,6 +31,7 @@ const catalog = {
   chalkboard: ['chalkboard.js', 'chalk-hand.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   snacks: ['snacks.js', 'snack-shapes.js', 'surface.js', 'chalk-hand.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   palm: ['palm.js', 'surface.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
+  hats: ['hats.js', 'patches.js', 'finishes.ts'],
   timber: ['timber.js'],
   people: ['people.js', 'skeleton.js', 'body-contact.js', 'human-actions.js', 'walk.js', 'mug-grip.js', 'grip.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts', 'hair.js', 'clothes.js', 'cloth.js', 'footwear.js', 'hats.js', 'patches.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'foot-contact.js'],
   dog: ['dog.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'materials.js', 'finishes.ts'],

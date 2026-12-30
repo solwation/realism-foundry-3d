@@ -17,6 +17,9 @@ export class Form {
   }
 }
 
+/** The same number between 0 and 1 for the same i and salt. */
+export const jitter = (i, salt = 0) => { const x = Math.sin(i*12.9898 + salt*78.233)*43758.5453; return x - Math.floor(x) }
+
 const sub = (a, b) => a.map((v, i) => v - b[i])
 export const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
 export const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v/l) }

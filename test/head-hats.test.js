@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Raycaster, SphereGeometry, Vector3 } from 'three'
-import { fitHeadHat } from '../src/hats.js'
+import { fitHeadHat, hatSteps } from '../src/hats.js'
+import { surfaceGeometry } from '../src/patches.js'
 import { human } from '../src/people.js'
 
 // The radius through a vertex gives the exact intersection with this test head.
@@ -91,11 +92,72 @@ test('orientation defaults are preserved and a host can supply a solid hair shel
   assert.ok(height({ ...head, crown }) > height(head) + .005)
 })
 
+const run = (steps, turns = { count: 0 }) => {
+  for (;;) {
+    const { done, value } = steps.next()
+    if (done) return value
+    turns.count++
+  }
+}
+
+for (const hat of ['felt', 'tuft', 'party', 'foil']) test('a ' + hat + ' hat fitted in steps is the same hat, in named parts', () => {
+  const { head } = fixture(.081,.116,.101,true), options = { hat, hatDetail: 'low', seed: 4 }
+  const whole = fitHeadHat(head, options), turns = { count: 0 }
+  const made = run(hatSteps(head, options, () => true), turns)
+  assert.ok(turns.count > 20)
+  const straight = { count: 0 }
+  run(hatSteps(head, options), straight)
+  assert.equal(straight.count, 0)
+  const geometry = surfaceGeometry(made.form)
+  for (const key of ['position', 'normal', 'color']) assert.deepEqual(geometry.attributes[key].array, whole.hat.geometry.attributes[key].array)
+  assert.deepEqual(made.hair.attributes.position.array, whole.hair.attributes.position.array)
+  const felt = hat === 'felt' || hat === 'tuft', { parts } = made
+  const order = felt ? ['felt', 'cord', 'trim'] : ['cone', 'topper', 'elastic']
+  let end = 0
+  for (const name of order) {
+    assert.equal(parts[name][0], end)
+    assert.ok(parts[name][1] > end)
+    end = parts[name][1]
+  }
+  assert.equal(end, geometry.attributes.position.count)
+  if (!felt) return assert.equal(made.shade, null)
+  assert.ok(parts.crown[0] > 0 && parts.crown[1] === parts.felt[1])
+  const { at, up, ahead, band } = made.fit
+  const under = (out, down) => made.shade(...at.clone().addScaledVector(ahead, out).addScaledVector(up, -down).divideScalar(1000).toArray())
+  assert.ok(under(band[0], 1) < .8, 'dark under the brim')
+  assert.equal(under(band[0], 90), 1)
+})
+
+test('a host sets the cord, the topper and how far back a paper hat sits', () => {
+  const { head } = fixture(.08,.11,.1,false), tint = (made, part) => made.form.colours.slice(3 * made.parts[part][0], 3 * made.parts[part][1])
+  const plain = run(hatSteps(head)), red = run(hatSteps(head, { cord: [0xff0000, 0xff0000] }))
+  assert.deepEqual(red.form.position, plain.form.position)
+  assert.ok(tint(red, 'cord').every((v, i) => i % 3 ? v === 0 : v > 0))
+  assert.deepEqual(tint(red, 'felt'), tint(plain, 'felt'))
+  const party = run(hatSteps(head, { hat: 'party' })), blue = run(hatSteps(head, { hat: 'party', topper: [0x0000ff], setBack: .036 }))
+  assert.ok(tint(blue, 'topper').every((v, i) => i % 3 === 2 ? v > 0 : v === 0))
+  assert.ok(Math.abs(party.fit.tip.z - blue.fit.tip.z - 36) < 5)
+})
+
+test('a felt band lies on a closed shell, not on loose strands, and both are pressed', () => {
+  const { head, gap } = fixture(.081,.116,.101,true)
+  const shell = head.skin.clone().scale(1.04,1.05,1.04), strands = head.hair.clone().setIndex(null)
+  const strand = { ...head, hair: surfaceGeometry({ position: [...strands.attributes.position.array], colours: [...strands.attributes.position.array].fill(1), index: [] }), shell }
+  const before = shell.attributes.position.array.slice()
+  const loose = fitHeadHat(strand), thick = fitHeadHat(head)
+  assert.deepEqual(shell.attributes.position.array, before)
+  assert.notDeepEqual(loose.shell.attributes.position.array, before)
+  const wide = ({ hat }) => Math.max(...vertices(hat).slice(0, 41).map(p => gap(p)))
+  assert.ok(wide(loose) < wide(thick) - .002)
+})
+
 test('reject invalid fits and keep host options out of human recipes', () => {
   const { head } = fixture(.08,.11,.1,false)
   for (const o of [{ side: 0 }, { tilt: Infinity }, { lean: .19 }, { hatSize: .7 }, { hat: 'x' }, { seed: .5 },
-    { colour: -1 }, { hatDetail: 'x' }, { partyPattern: 'x' }, { angle: 1 }]) assert.throws(() => fitHeadHat(head, o), RangeError)
-  for (const o of [{ tilt: .05 }, { lean: 0 }, { side: -1 }]) assert.throws(() => human(o), /Unknown option/)
+    { colour: -1 }, { hatDetail: 'x' }, { partyPattern: 'x' }, { angle: 1 }, { setBack: .05 }, { setBack: -.01 }, { cord: [1] }, { cord: [1, -1] },
+    { topper: [] }, { topper: [1.5] }]) assert.throws(() => fitHeadHat(head, o), RangeError)
+  for (const o of [{ tilt: .05 }, { lean: 0 }, { side: -1 }, { cord: [1, 2] }, { topper: [1] }, { setBack: 0 }]) assert.throws(() => human(o), /Unknown option/)
+  assert.throws(() => fitHeadHat({ ...head, shell: {} }), RangeError)
   assert.throws(() => fitHeadHat({ ...head, ears: [] }), RangeError)
   assert.throws(() => fitHeadHat({ ...head, brows: [[0, NaN, 0]] }), RangeError)
   assert.throws(() => fitHeadHat({ ...head, chin: [0,0,0] }, { hat: 'party' }), RangeError)

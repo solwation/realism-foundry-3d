@@ -68,6 +68,10 @@ async function use(path) {
         skin, ears: [[-.08,.02,0], [.08,.02,0]], brows: [[0,.02,.1]]
       }, { tilt: -.1, side: -1, hatDetail: 'low' })
       if (!hat.isMesh || !hat.geometry.index.count) throw Error('Expected a fitted hat')
+      const steps = modules.find(m => m.hatSteps).hatSteps({ skin, chin: [0, -.11, 0] }, { hat: 'party', setBack: .03, topper: [0xffffff] }, () => true)
+      let turns = 0, step
+      while (!(step = steps.next()).done) turns++
+      if (turns < 10 || !modules.find(m => m.surfaceGeometry).surfaceGeometry(step.value.form).attributes.uv) throw Error('Expected a hat fitted in steps')
     }
     for (const lib of modules) {
       if (!Object.keys(lib).length) throw Error('Empty module')
