@@ -94,6 +94,78 @@ test('the arms pivot apart and the worm turns independently, also in the saved G
   }
 })
 
+for (const detail of ['low', 'high']) {
+  test('the rack takes the worm through a whole cork at ' + detail + ' detail, clear of the bell and bridge', () => {
+    const { root, worm, arms, travel, pose } = corkscrew({ shaft: 'rack', detail })
+    const spiral = root.getObjectByName('Spiral'), rack = root.getObjectByName('Rack')
+    const world = part => {
+      const p = part.geometry.attributes.position
+      return Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i).applyMatrix4(part.matrixWorld))
+    }
+    root.updateMatrixWorld(true)
+    assert.ok(bounds(spiral).min.y > 0, 'the bell stands on its foot')
+    const height = arm => bounds(arm.getObjectByName('Lever')).getCenter(new Vector3()).y
+    const wings = arms.map(height)
+    for (let drive = 0; drive <= 1; drive += .125) {
+      pose(drive)
+      root.updateMatrixWorld(true)
+      near(position(worm).y, .065 - travel * drive)
+      // The bore is 6 mm and the bell 13 mm; a polygon's flat side comes nearer than its corners.
+      const bore = .006 * Math.cos(Math.PI / (detail === 'low' ? 12 : 32))
+      for (const part of [spiral, rack]) for (const v of world(part)) {
+        if (v.y > .055 && v.y < .065) assert.ok(Math.hypot(v.x, v.z) < bore, part.name + ' meets the bridge')
+        else if (v.y < .014) assert.ok(Math.hypot(v.x, v.z) < .012, part.name + ' meets the bell')
+      }
+      assert.ok(bounds(root.getObjectByName('Grip')).min.y >= .065, 'the grip stops above the bridge')
+      assert.ok(bounds(rack).min.y < .0655 && bounds(rack).max.y > .065, 'the rack stays in the bridge')
+      arms.forEach((arm, i) => {
+        assert.ok(height(arm) >= wings[i] - 1e-9, 'the wings only rise')
+        wings[i] = height(arm)
+      })
+    }
+    assert.ok(bounds(spiral).min.y <= -.045)
+    assert.ok(arms.every(arm => bounds(arm).max.y > .11), 'the wings end up')
+  })
+}
+
+test('the worm screws along its own thread, and is drawn out without turning', () => {
+  const { root, worm, pose } = corkscrew({ shaft: 'rack' })
+  const p = root.getObjectByName('Spiral').geometry.attributes.position
+  // Ring 20 and ring 40 of the tube: where one went through, the later one follows.
+  const centre = ring => {
+    root.updateMatrixWorld(true)
+    const c = new Vector3()
+    for (let i = 0; i < 8; i++) c.add(new Vector3().fromBufferAttribute(p, ring * 9 + i))
+    return c.divideScalar(8).applyMatrix4(worm.matrixWorld)
+  }
+  const angle = v => Math.atan2(v.z, v.x), turn = 2 * Math.PI
+  pose(0)
+  const before = centre(40)
+  for (const drive of [.2, .4]) {
+    pose(drive)
+    const after = centre(40), expected = angle(before) - (after.y - before.y) / -.013 * -turn
+    // Same place on the thread: the angle depends on the height alone, so a full pitch down is a full turn on.
+    const off = ((angle(after) - expected) % turn + 1.5 * turn) % turn - turn / 2
+    assert.ok(Math.abs(off) < .02, 'off the thread by ' + off)
+  }
+  pose(1)
+  const { y } = worm.rotation
+  pose(.3, 1)
+  near(worm.rotation.y, y)
+  near(position(worm).y, .065 - .049 * .3)
+})
+
+test('a plain coaster has no picture, and its sides can be chosen', () => {
+  for (const detail of ['low', 'high']) {
+    const [printed] = coaster({ detail }).root.children, [plain] = coaster({ detail, print: 'none' }).root.children
+    assert.equal(plain.material.map, null)
+    for (const name of ['position', 'normal', 'uv']) assert.deepEqual(plain.geometry.attributes[name].array, printed.geometry.attributes[name].array)
+    near(bounds(plain).max.y, .003)
+  }
+  assert.equal(triangles(coaster({ print: 'none', segments: 28 }).root), 28 * 4)
+  assert.equal(triangles(coaster({ print: 'none' }).root), 40 * 4)
+})
+
 test('the dash bottle has the bar wrap and an open brass insert', () => {
   const { root } = bottle({ shape: 'dash' })
   near(bounds(root).max.y, .138)
@@ -124,6 +196,10 @@ test('phone detail reduces triangles and invalid settings fail', () => {
   }
   assert.throws(() => spoon({ style: 'long' }), RangeError)
   assert.throws(() => coaster({ wet: 1.1 }), RangeError)
+  for (const segments of [7, 129, 28.5, '28']) assert.throws(() => coaster({ segments }), RangeError)
+  assert.throws(() => coaster({ print: false }), RangeError)
+  assert.throws(() => corkscrew({ shaft: 'long' }), RangeError)
+  for (const drive of [-.1, 1.1, NaN]) assert.throws(() => corkscrew({ shaft: 'rack', drive }), RangeError)
   assert.throws(() => scoop({ length: .05 }), RangeError)
   assert.throws(() => strainer({ finish: 'glass' }), RangeError)
   assert.throws(() => toolMat({ layout: 'unknown' }), RangeError)

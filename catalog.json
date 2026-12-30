@@ -126,10 +126,12 @@
       }
     },
     "corkscrew": {
-      "origin":"centre of bell on Y=0, arms to either side along X",
-      "example":{"handle":"brass"},
+      "origin":"centre of the bell's foot, which rests on the counter or the bottle's lip, arms to either side along X",
+      "example":{"handle":"brass","shaft":"rack","drive":0.5},
       "parameters":{
         "handle":{"enum":["walnut","steel","brass"],"default":"walnut"},
+        "shaft":{"enum":["none","rack"],"default":"none"},
+        "drive":{"unit":"ratio","min":0,"max":1,"default":0,"when":{"shaft":["rack"]}},
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
@@ -137,7 +139,9 @@
       "origin":"centre of base on Y=0, print on top",
       "example":{"wet":0.8},
       "parameters":{
-        "wet":{"unit":"ratio","min":0,"max":1,"default":0},
+        "print":{"enum":["rosette","none"],"default":"rosette"},
+        "wet":{"unit":"ratio","min":0,"max":1,"default":0,"when":{"print":["rosette"]}},
+        "segments":{"integer":true,"min":8,"max":128,"nullable":true,"default":null,"naturalDefault":40},
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
@@ -414,6 +418,7 @@
     {"name":"Cocktail strainer","path":"examples/strainer.glb","kind":"strainer","options":{}},
     {"name":"Ice scoop","path":"examples/scoop.glb","kind":"scoop","options":{}},
     {"name":"Wing corkscrew","path":"examples/corkscrew.glb","kind":"corkscrew","options":{}},
+    {"name":"Wing corkscrew at work","path":"examples/corkscrew-rack.glb","kind":"corkscrew","options":{"shaft":"rack","drive":0.5}},
     {"name":"Wet coaster","path":"examples/coaster.glb","kind":"coaster","options":{"wet":0.8}},
     {"name":"Bar mat and tools","path":"examples/tool-mat.glb","kind":"toolMat","options":{"detail":"low"}},
     {"name":"Teaspoon","path":"examples/spoon.glb","kind":"spoon","options":{}},

@@ -263,6 +263,12 @@ function fields(){
           fields()
           $('option-'+key).focus()
         }
+        // The level of detail picks the sides until they are chosen.
+        if(kind==='coaster' && key==='detail'){
+          delete params.segments
+          fields()
+          $('option-detail').focus()
+        }
         enable()
         generate(natural || newStyle || (kind==='winter' && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || key==='layout' || kind==='glass')
       }

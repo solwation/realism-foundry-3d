@@ -15,7 +15,7 @@ export function casesFor(kind) {
     const wanted = Object.fromEntries(Object.entries(p.when ?? {}).map(([other, choices]) => [other, choices[0]]))
     const values = choicesOf(p)?.map(value => [value]) ?? [[p.min, p.minWith], [limitOf(parameters, p), p.maxWith]]
     for (const [value, extra] of p.nullable ? [...values, [null]] : values) {
-      cases.push({ name: key + '=' + value, key, value, options: { ...wanted, ...extra, [key]: value }, isDefault: (value === p.default || value === p.sameAsDefault) && !p.when })
+      cases.push({ name: key + '=' + value, key, value, options: { ...wanted, ...extra, [key]: value }, isDefault: (value === p.default || value === p.sameAsDefault) && Object.entries(wanted).every(([other, choice]) => choice === parameters[other].default) })
     }
   }
   return cases

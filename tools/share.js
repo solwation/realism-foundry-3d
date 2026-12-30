@@ -16,6 +16,7 @@ export function settings(catalog, kind, options) {
   if (kind === 'espresso') values.groups = espressoPoints(options).groups.length
   if (kind === 'bottle' && values.height === null) values.height = bottleHeight(values.shape)
   if (kind === 'glassShelf' && values.height === null) values.height = shelfHeight(values.shelves)
+  if (kind === 'coaster' && values.segments === null) values.segments = values.detail === 'low' ? 16 : 40
   if (kind === 'banquette') Object.assign(values, banquetteSize(options.bays, options.length))
   if (kind === 'spoon' && values.style === 'bar' && options.length === undefined) values.length = .29
   validate(catalog, kind, values)

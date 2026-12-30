@@ -121,19 +121,61 @@ export function scoop({ length = .122, finish = 'steel', detail = 'high' } = {})
   return { root }
 }
 
+// A rack between grip and worm: grooved all round, so it can turn while the arms hold it. At drive 0
+// the arms hang and the worm waits inside the bell; at 1 they stand up and it is `travel` further down.
+const PITCH = .013, RACK = { length: .052, travel: .049, swing: 2.5, tooth: .0028 }
+
+function rackShaft(low, n) {
+  const { length, tooth } = RACK, count = Math.floor((length - .004) / tooth)
+  const profile = [[0, -.003], [.0042, -.003], [.0047, -.001], [.0047, .001]]
+  for (let i = 0; i < count; i++) {
+    const y = .001 + tooth * i
+    if (low) profile.push([.0055, y + tooth * .5], [.0045, y + tooth])
+    else profile.push([.0055, y + tooth * .3], [.0055, y + tooth * .55], [.0045, y + tooth * .85], [.0045, y + tooth])
+  }
+  profile.push([.0045, length], [0, length])
+  // Hard edges between the flanks, or the teeth smear into one another.
+  const g = turned(profile, n), at = g.attributes.position, whole = []
+  for (let i = 0; i < g.index.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => new Vector3().fromBufferAttribute(at, g.index.getX(i + k)))
+    // Half of the quads round the axis are flat.
+    if (b.sub(a).cross(c.sub(a)).length() > 1e-12) whole.push(...[0, 1, 2].map(k => g.index.getX(i + k)))
+  }
+  return edged(g.setIndex(whole).toNonIndexed())
+}
+
+// Flat along the axis, round about it.
+function edged(g) {
+  g.computeVertexNormals()
+  const { position: p, normal } = g.attributes
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z), out = Math.hypot(normal.getX(i), normal.getZ(i))
+    if (r > 1e-6 && out > 1e-6) normal.setXYZ(i, out * x / r, normal.getY(i), out * z / r)
+  }
+  return g
+}
+
 // Both wings hinge on the stationary bridge. The turned grip drives the worm on Y.
-export function corkscrew({ detail = 'high', handle = 'walnut' } = {}) {
-  const low = compact(detail), n = low ? 12 : 32, root = group('Corkscrew')
+export function corkscrew({ detail = 'high', handle = 'walnut', shaft = 'none', drive = 0 } = {}) {
+  if (!['none', 'rack'].includes(shaft)) throw RangeError('Check shaft')
+  if (!Number.isFinite(drive) || drive < 0 || drive > 1) throw RangeError('Check drive')
+  const low = compact(detail), n = low ? 12 : 32, root = group('Corkscrew'), rack = shaft === 'rack'
   const steel = material('steel'), wood = handle === 'walnut' ? material('walnut', { color: 0x4a2614, roughness: .45 }) : metal(handle)
-  const worm = group('Worm', root)
+  const worm = group('Worm', root), reach = rack ? .062 : .052
   worm.position.y = .065
-  const helix = new CatmullRomCurve3(Array.from({ length: 37 }, (_, i) => {
-    const a = i / 36 * 8 * Math.PI, r = .0032 * Math.min(1, (36 - i) / 5)
-    return new Vector3(r * Math.cos(a), -.052 * i / 36, r * Math.sin(a))
+  const steps = rack ? 43 : 36, turns = rack ? reach / PITCH : 4
+  const helix = new CatmullRomCurve3(Array.from({ length: steps + 1 }, (_, i) => {
+    const a = i / steps * (2 * turns) * Math.PI, r = .0032 * Math.min(1, (steps - i) / 5)
+    return new Vector3(r * Math.cos(a), -reach * i / steps, r * Math.sin(a))
   }))
-  add(worm, 'Spiral', new TubeGeometry(helix, low ? 40 : 72, .0011, low ? 5 : 8), steel)
-  add(worm, 'Grip', turned([[0, -.002], [.0045, -.002], [.0055, 0], [.0055, .012], [.0075, .014],
-    [.0125, .026], [.0148, .05], [.0135, .078], [.009, .095], [.004, .1], [0, .1]], n), wood)
+  add(worm, 'Spiral', new TubeGeometry(helix, (low ? 40 : 72) + (rack ? 12 : 0), .0011, low ? 5 : 8), steel)
+  const grip = turned([[0, -.002], [.0045, -.002], [.0055, 0], [.0055, .012], [.0075, .014],
+    [.0125, .026], [.0148, .05], [.0135, .078], [.009, .095], [.004, .1], [0, .1]], n)
+  if (rack) {
+    add(worm, 'Rack', rackShaft(low, n), steel)
+    grip.translate(0, RACK.length, 0)
+  }
+  add(worm, 'Grip', grip, wood)
   add(root, 'Bell', turned([[.016, 0], [.018, 0], [.0185, .002], [.017, .005], [.016, .012],
     [.015, .014], [.013, .014], [.013, .011], [.016, 0]], n), steel)
   add(root, 'Bridge', turned([[.006, .055], [.016, .055], [.017, .058], [.016, .063],
@@ -149,12 +191,20 @@ export function corkscrew({ detail = 'high', handle = 'walnut' } = {}) {
     add(arm, 'Lever', wing.rotateZ(side * .23), steel)
     return arm
   })
-  return { root, arms, worm }
+  if (!rack) return { root, arms, worm }
+  // `turned` is how much of the way in it has been screwed. Hold it at 1 while the arms press the cork out.
+  function pose(drive, turned = drive) {
+    worm.position.y = .065 - RACK.travel * drive
+    worm.rotation.y = -turned * RACK.travel / PITCH * 2 * Math.PI
+    arms.forEach((arm, i) => { arm.rotation.z = (i ? 1 : -1) * RACK.swing * drive })
+  }
+  pose(drive)
+  return { root, arms, worm, travel: RACK.travel, pose }
 }
 
 // Bake the bar's linear damp-paper response into the print so it travels in the GLB.
 // Two rules and a rosette replace the host emblem. Only the top carries the print.
-function print(size, wet) {
+function rosette(size, wet) {
   const pixels = new Uint8Array(size * size * 4)
   const sheen = [.045, .036, .024], ring = .32
   const stock = new Color(0x171617).toArray(), gold = new Color(0xddae65).toArray()
@@ -190,13 +240,16 @@ function print(size, wet) {
   return map
 }
 
-export function coaster({ detail = 'high', wet = 0 } = {}) {
+// `print: 'none'` leaves white paper for the host's own map and paints nothing.
+export function coaster({ detail = 'high', wet = 0, print = 'rosette', segments = null } = {}) {
   if (!Number.isFinite(wet) || wet < 0 || wet > 1) throw RangeError('Check wet')
+  if (!['rosette', 'none'].includes(print)) throw RangeError('Check print')
+  if (segments !== null && (!Number.isInteger(segments) || segments < 8 || segments > 128)) throw RangeError('Check segments')
   const root = group('Coaster'), low = compact(detail)
-  const disc = new CylinderGeometry(.048, .048, .003, low ? 16 : 40)
+  const disc = new CylinderGeometry(.048, .048, .003, segments ?? (low ? 16 : 40))
   const { normal, uv } = disc.attributes
   for (let i = 0; i < uv.count; i++) if (normal.getY(i) <= 0) uv.setXY(i, 0, 0)
   disc.rotateY(Math.PI / 2).translate(0, .0015, 0)
-  add(root, 'Print', disc, new MeshStandardMaterial({ name: 'Paper', map: print(low ? 128 : 512, wet), roughness: .8 }))
+  add(root, 'Print', disc, new MeshStandardMaterial({ name: 'Paper', map: print === 'none' ? null : rosette(low ? 128 : 512, wet), roughness: .8 }))
   return { root }
 }
