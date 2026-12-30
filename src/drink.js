@@ -185,6 +185,36 @@ function piece(name, sheets, coat) {
   return Object.assign(new Mesh(join(sheets.map(s => ({ ...s, part: undefined }))), coat), { name })
 }
 
+// A live draw can share the pose array used by the ray tracer. Keep each
+// block's seeded faces and a prefix of indices for a partly served drink.
+function joinIce(blocks) {
+  const ends = [0], ids = []
+  const geometry = join(blocks.map(({ mesh }, i) => {
+    const { attributes: { position, normal }, index } = mesh.geometry
+    ends.push(ends[i] + index.count)
+    for (let j = 0; j < position.count; j++) ids.push(i)
+    mesh.removeFromParent()
+    return { position: position.array, normal: normal.array, index: index.array }
+  }))
+  geometry.setAttribute('drinkIndex', new BufferAttribute(new Float32Array(ids), 1))
+  const mesh = new Mesh(geometry, blocks[0].mesh.material)
+  mesh.name = 'Ice'
+  // Vertex positions can start outside the glass while the host serves it.
+  mesh.frustumCulled = false
+  return { mesh, show(count) {
+    mesh.visible = count > 0
+    geometry.setDrawRange(0, ends[count])
+  } }
+}
+
+// Estimate clarity from the least transmitted channel through a full glass.
+// Even the palest beer absorbs blue. Cloudiness closes the remaining view.
+function clarity(tint, haze) {
+  const least = min(tint.x, tint.y, tint.z)
+  const colour = max(tint.x, tint.y, tint.z) - least
+  return smooth(least, .58, .8) * (1 - smooth(colour, .1, .25)) * (1 - smooth(haze, 0, .25))
+}
+
 /** A block of clear ice about its own middle, `size` across: melted edges and faces that are not quite flat. */
 function iceBlock(size, fine, seed, mapped = false) {
   const h = size / 2, r = .17 * h, random = chance(seed), sheets = [], wave = Array.from({ length: 6 }, () => random() * TAU)
@@ -621,6 +651,7 @@ export function drink(options = {}) {
     }
   }
   settle(level, 0, 0, thick * left)
+  let previousBatch
 
   /**
    * Lets the drink move and light pass through it, in place of the still materials. `detail: 'light'` suits a phone.
@@ -632,7 +663,8 @@ export function drink(options = {}) {
    * For service, pass a fractional `ice` count, its starting `offset` in metres along x, `garnish` and `milk` from 0 to 1,
    * and the first pour as `mix: { colour, haze, share }`. Omit them to show the finished drink.
    */
-  function live({ detail = 'full', bright = 1, deep = 0 } = {}) {
+  function live({ detail = 'full', bright = 1, deep = 0, batchIce = false } = {}) {
+    if (typeof batchIce !== 'boolean') throw RangeError('Expected boolean batchIce')
     if (!['full', 'light'].includes(detail)) throw RangeError('Expected detail full or light')
     for (const [name, value, low, high] of [['bright', bright, .25, 4], ['deep', deep, 0, 1]]) if (!(value >= low && value <= high)) throw RangeError(`Expected ${name} from ${low} to ${high}`)
     const low = detail === 'light', table = wallTable(cavity), wall = y => wallAt(table, floor, rim, y), n = n => Array.from({ length: n })
@@ -669,7 +701,8 @@ export function drink(options = {}) {
   vDrinkEye = isPerspectiveMatrix(projectionMatrix) ? transformed - (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz : inverse(mat3(modelViewMatrix)) * vec3(0., 0., -1.);`
     const within = `${bubbly ? '#define DRINK_FIZZ\n' : ''}${cavity.cup ? '#define DRINK_CUP\n' : ''}${PLACE_GLSL}${traceGlsl(low)}`
 
-    moving(liquid, new MeshPhysicalMaterial({ name: 'Liquid', color: 0xffffff, roughness: .04, ior: 1.34 }), 'liquid', shader => {
+    // The local bubble coverage restores opacity only on the bead itself.
+    const liquidCoat = moving(liquid, new MeshPhysicalMaterial({ name: 'Liquid', color: 0xffffff, roughness: .04, ior: 1.34 }), 'liquid', shader => {
       shader.vertexShader = PLACE_GLSL + VERTEX_GLSL + swap(shader.vertexShader, ...settled, ['#include <project_vertex>', '#include <project_vertex>' + seen])
       shader.fragmentShader = swap(shader.fragmentShader, ['#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + within],
         ['#include <color_fragment>', 'diffuseColor.rgb = drinkTint * drinkHaze.x;'],
@@ -688,7 +721,7 @@ export function drink(options = {}) {
     }
     #ifdef DRINK_FIZZ
       vec2 drinkNear = vDrinkPart.x < .9999 ? drinkBubble(vDrinkAt) : vec2(0.);
-      drinkSeen = mix(drinkSeen, drinkSeen * .55 + max(drinkRoom(vec3(0., 1., 0.), 1.), .8 * drinkAdapt(drinkRoom(vec3(0., 1., 0.), 1.))) * (.25 + .9 * drinkNear.y * drinkNear.y), .95 * drinkNear.x);
+      ${liquidCoat.transparent ? 'diffuseColor.a = mix(diffuseColor.a, 1., drinkNear.x);\n      ' : ''}drinkSeen = mix(drinkSeen, drinkSeen * .55 + max(drinkRoom(vec3(0., 1., 0.), 1.), .8 * drinkAdapt(drinkRoom(vec3(0., 1., 0.), 1.))) * (.25 + .9 * drinkNear.y * drinkNear.y), .95 * drinkNear.x);
     #endif
     totalEmissiveRadiance += drinkSeen * (1. - drinkHaze.x);
   }`])
@@ -718,15 +751,25 @@ export function drink(options = {}) {
     // A material walker finds map and normalMap, but this sampler only
     // occurs in the shader. Release it when the live cap leaves the scene.
     if (cap && drawing) cap.material.addEventListener('dispose', () => uniforms.drinkCrema.value.dispose())
+    if (previousBatch) {
+      previousBatch.mesh.removeFromParent()
+      previousBatch.mesh.geometry.dispose()
+      previousBatch.mesh.material.dispose()
+      for (const { mesh } of blocks) root.add(mesh)
+    }
+    const batch = batchIce && blocks.length ? joinIce(blocks) : null
+    previousBatch = batch
+    if (batch) root.add(batch.mesh)
     if (blocks.length) {
       const coat = new MeshPhysicalMaterial({ name: 'Ice', color: 0, roughness: .05, ior: 1.31 }), frame = `
   vDrinkAt = (drinkRoot * modelMatrix * vec4(transformed, 1.)).xyz; vDrinkOut = mat3(drinkRoot * modelMatrix) * objectNormal; vDrinkPart = vec3(0.); vDrinkView = mat3(viewMatrix) * inverse(mat3(drinkRoot));
   vDrinkEye = isPerspectiveMatrix(projectionMatrix) ? vDrinkAt - (drinkRoot * vec4(cameraPosition, 1.)).xyz : inverse(vDrinkView) * vec3(0., 0., -1.);`
       const back = { value: root.matrixWorld.clone().invert() }
-      blocks.forEach((b, i) => {
-        b.inner.visible = false
+      const draws = batch ? [batch.mesh] : blocks.map(b => b.mesh)
+      for (const b of blocks) b.inner.visible = false
+      draws.forEach((mesh, i) => {
         const own = i ? coat.clone() : coat, turn = { value: i }
-        moving(b.mesh, own, 'ice', shader => {
+        moving(mesh, own, batch ? 'iceBatch' : 'ice', shader => {
           Object.assign(shader.uniforms, { drinkRoot: back, drinkSelf: turn })
           shader.vertexShader = 'uniform mat4 drinkRoot;\nvarying vec3 vDrinkAt, vDrinkEye, vDrinkOut, vDrinkPart;\nvarying mat3 vDrinkView;\n' + swap(shader.vertexShader, ['#include <project_vertex>', '#include <project_vertex>' + frame])
           shader.fragmentShader = swap(shader.fragmentShader, ['#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform int drinkSelf;\n' + within], ['#include <aomap_fragment>', `#include <aomap_fragment>
@@ -750,13 +793,32 @@ export function drink(options = {}) {
     } else light += (1. - cloud) * drinkLight(p, iceWay);
     totalEmissiveRadiance += light * (1. - .018 - .98 * back);
   }`])
+          if (batch) {
+            shader.vertexShader = `
+attribute float drinkIndex;
+flat out int drinkSelf;
+uniform vec4 drinkIceAt[${uniforms.drinkIceAt.value.length}], drinkIceTurn[${uniforms.drinkIceTurn.value.length}];
+uniform float drinkHalf;
+vec3 drinkRotate(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+` + swap(shader.vertexShader, ['#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+  drinkSelf = int(drinkIndex);
+  vec4 orientation = drinkIceTurn[drinkSelf];
+  objectNormal = drinkRotate(orientation, objectNormal);`], ['#include <begin_vertex>', `#include <begin_vertex>
+  vec4 centre = drinkIceAt[drinkSelf];
+  transformed = centre.xyz + drinkRotate(orientation, transformed) * (centre.w / drinkHalf);`])
+            shader.fragmentShader = swap(shader.fragmentShader, ['uniform int drinkSelf;', 'flat in int drinkSelf;'])
+            delete shader.uniforms.drinkSelf
+            shader.uniforms.drinkHalf = { value: blocks[0].half * .985 }
+          }
         })
-        b.mesh.onBeforeRender = () => { back.value.copy(root.matrixWorld).invert() }
+        mesh.onBeforeRender = () => { back.value.copy(root.matrixWorld).invert() }
       })
     }
     if (vesselWall) {
       vesselWall.geometry.setAttribute('uv', originalUV)
       vesselWall.material = material('glass')
+      const handle = shown.getObjectByName('Handle')
+      if (handle) handle.material = vesselWall.material
     }
     if (streams) streams.visible = false
     root.getObjectByName('Lacing')?.removeFromParent()
@@ -781,6 +843,34 @@ export function drink(options = {}) {
     // Keep the absorption and scattered light of each pour. A clear
     // spirit changes how far one sees through the drink as well as its hue.
     const finalTint = uniforms.drinkTint.value.clone(), finalTake = uniforms.drinkTake.value.clone(), finalGlow = uniforms.drinkGlow.value
+    // Alpha blending uses the actual framebuffer behind the glass. Neither
+    // the liquid nor its live wall needs a scene transmission texture.
+    const walls = vesselWall ? [vesselWall, shown.getObjectByName('Handle')].filter(Boolean) : []
+    const wallCoat = vesselWall?.material
+    let clearWall
+    function transparency() {
+      const strength = cavity.cup ? 0 : clarity(uniforms.drinkTint.value, uniforms.drinkHaze.value.x)
+      const open = strength > 0
+      if (liquidCoat.transparent !== open) {
+        liquidCoat.transparent = open
+        liquidCoat.depthWrite = !open
+        liquidCoat.needsUpdate = true
+        if (open && walls.length && !clearWall) {
+          clearWall = material('glass', { transmission: 0, transparent: true, depthWrite: false, opacity: .045 })
+          clearWall.onBeforeCompile = shader => {
+            shader.fragmentShader = swap(shader.fragmentShader, ['#include <opaque_fragment>', `
+  // Preserve grazing reflections along the rim, foot and handle.
+  diffuseColor.a = mix(diffuseColor.a, .82, pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.));
+  #include <opaque_fragment>`])
+          }
+        }
+        for (const wall of walls) wall.material = open ? clearWall : wallCoat
+      }
+      liquidCoat.opacity = 1 - .84 * strength
+      // Dissolved gas adds points, not a milky veil.
+      uniforms.drinkGlow.value *= 1 - smooth(strength, 0, .5)
+    }
+    transparency()
     let first = null
     function blend(pour) {
       if (!pour && !first) return
@@ -797,6 +887,7 @@ export function drink(options = {}) {
       uniforms.drinkTake.value.lerpVectors(finalTake, first.take, amount)
       uniforms.drinkGlow.value = mix(finalGlow, first.glow, amount)
       uniforms.drinkHaze.value.x = mix(haze, first.body, amount)
+      transparency()
       if (!pour) first = null
     }
     return function update(seconds, { tilt, level: share = 1, foam: covered = 1, age: stood = age, frost: cold = frost, lace: clings = 1, surge = 0, rush = 0,
@@ -837,6 +928,7 @@ export function drink(options = {}) {
       // The ray tracer reads a prefix of each array. Stop before hidden
       // pieces so they cannot refract, and never pass a zero-sized cube.
       uniforms.drinkIce.value = Math.ceil(count)
+      batch?.show(uniforms.drinkIce.value)
       blocks.forEach(({ mesh, half }, i) => {
         mesh.visible = i < count
         if (!mesh.visible) return

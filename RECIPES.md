@@ -1777,6 +1777,10 @@ update(seconds, { level: .8 })
 - `level` is the share that is left, `foam` the share of its foam or crema, `age` how long it has stood and `frost` how much dew it has.
 - Set `ice` to the number of cubes added so far, up to the number in the recipe. At 1.5 the second cube is falling.
   Its starting `offset` is along x, in metres. Only the cubes in sight refract light.
+- Set `live({ batchIce: true })` for one mesh named `Ice`. Each cube keeps its shape and
+  independent motion. For a highball with four cubes, lime and `vessel: 'hidden'`,
+  this reduces six visible meshes to three. Leave it off for separate `Ice-1`,
+  `Ice-2` and so on. Use the update function from the latest call to `live`.
 - With `garnish: 0` the garnish is off the drink. Set 1 to put citrus on the rim, or run from 0 to 1 to drop fruit or beans.
   Call `inHand()` on the result of `drink()` to carry it. This returns null for no garnish, otherwise
   `{ root, at }`. Attach this separate root to the hand, then hide it at `at` (a point in the drink's local metres)
@@ -1793,9 +1797,13 @@ update(seconds, { level: .8 })
   dim room or a tone mapping that dulls it. `deep` (0–1, default 0) takes its full colour out to the glass and scatters
   less light, for a clear beer that looks milky under strong lamps.
 - Light comes from `scene.environment` and the scene's lamps, so the drink needs an environment.
-  It shows the environment through the glass, not other objects behind it.
-- It is drawn before clear materials, so it shows in a transmissive glass and in one that is
-  only see-through. It needs WebGLRenderer. WebGPURenderer does not run its shader.
+  Nearly colourless live pours blend with the scene already drawn behind them.
+  This works with the glass shown or hidden, without a transmission pass.
+  The view fades with tint and haze, and follows `mix`. Reflections and the
+  light bent through ice still come from the environment. The background
+  itself stays in place. Draw opaque scenery first when supplying your own glass.
+- Coloured and cloudy liquids draw before clear materials. Use WebGLRenderer.
+  WebGPURenderer does not run the live shader.
 - Export a fresh `drink()`, not one that is live.
 - In a GLB, clear drinks use glTF transmission, volume and IOR. Vertex colours estimate
   the light left across the glass or down from its surface, using the same absorption

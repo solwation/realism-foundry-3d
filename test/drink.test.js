@@ -372,3 +372,84 @@ test('coffee maps can be lighter without changing the curve of the cup', () => {
   assert.deepEqual(cap.geometry.attributes.position.array, normal.find('Milk foam').geometry.attributes.position.array)
   for (const bad of [0, 100, '128', 1024]) assert.throws(() => model(bad), RangeError)
 })
+
+function program(mesh) {
+  const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader }
+  mesh.material.onBeforeCompile(shader)
+  return shader
+}
+
+for (const detail of ['full', 'light']) {
+  test('a clear live highball uses one draw for four individually moving cubes, ' + detail, () => {
+    const { root, live } = drink({ glass: 'highball', vessel: 'hidden', colour: '#dce6e2', top: 'none',
+      ice: 4, iceSize: .026, garnish: 'limeWheel', segments: detail === 'light' ? 32 : 64 })
+    assert.throws(() => live({ batchIce: 1 }), RangeError)
+    const poses = []
+    for (const batchIce of [false, true, true, false]) {
+      const update = live({ detail, batchIce })
+      update(0)
+      const meshes = []
+      root.traverseVisible(node => { if (node.isMesh) meshes.push(node) })
+      assert.equal(meshes.length, batchIce ? 3 : 6)
+      const cubes = meshes.filter(m => m.material.name === 'Ice')
+      assert.equal(cubes.length, batchIce ? 1 : 4)
+      const { uniforms } = program(cubes[0])
+      const indices = cubes[0].geometry.index.count
+      update(1, { ice: 0, level: 0, garnish: 0 })
+      assert.ok(cubes.every(m => !m.visible))
+      update(2, { ice: 1.5, offset: .01, level: .4, tilt: [.1, -.02] })
+      if (batchIce) assert.equal(cubes[0].geometry.drawRange.count, indices / 2)
+      const at = uniforms.drinkIceAt.value
+      assert.equal(uniforms.drinkIce.value, 2)
+      assert.ok(at[1].y > at[0].y)
+      const falling = at[1].clone()
+      update(3, { ice: 1.5, level: .4, tilt: [.1, -.02] })
+      near(falling.x - at[1].x, .005)
+      update(Infinity, { tilt: [.08, .03] })
+      assert.ok(at[1].y < falling.y)
+      poses.push(at.map(p => p.toArray()))
+    }
+    for (const pose of poses) assert.deepEqual(pose, poses[0])
+  })
+
+  test('only nearly colourless live pours let the room through, ' + detail, () => {
+    const { root, live } = drink({ glass: 'beerMug', colour: '#e8eef0', top: 'none', fizz: 1 })
+    const liquid = root.getObjectByName('Liquid'), wall = root.getObjectByName('Vessel')
+    const update = live({ detail })
+    const { uniforms, fragmentShader } = program(liquid)
+    assert.match(fragmentShader, /drinkNear.x/)
+    assert.equal(liquid.material.transmission, 0)
+    const alpha = liquid.material.opacity
+    assert.ok(alpha > 0 && alpha < .5 && liquid.material.transparent)
+    assert.equal(wall.material.transmission, 0)
+    update(0, { mix: { colour: '#201204', share: 1 } })
+    assert.equal(liquid.material.transparent, false)
+    assert.ok(wall.material.transmission > 0)
+    update(1, { mix: { colour: '#201204', share: .08 } })
+    assert.ok(liquid.material.opacity > alpha)
+    update(2)
+    near(liquid.material.opacity, alpha)
+    near(uniforms.drinkGlow.value, 0)
+    live({ detail })(Infinity)
+    assert.equal(wall.material.transmission, 0)
+    for (const opts of [{ colour: beerColour(0) }, { colour: '#221109' }, { colour: '#ffffff', haze: .5 }]) {
+      const model = drink(opts)
+      model.live({ detail })(1)
+      const body = model.root.getObjectByName('Liquid')
+      assert.equal(body.material.transparent, false)
+      assert.equal(body.material.opacity, 1)
+      assert.doesNotMatch(program(body).fragmentShader, /diffuseColor.a = mix/)
+    }
+  })
+}
+
+test('carbonation changes the number of beads in tonic without lighting the whole liquid', () => {
+  for (const fizz of [0, .1, .2, .4, 1]) {
+    const { root, live } = drink({ glass: 'highball', colour: '#dce6e2', top: 'none', fizz })
+    live()(0)
+    const { uniforms, fragmentShader } = program(root.getObjectByName('Liquid'))
+    assert.equal(uniforms.drinkGlow.value, 0)
+    assert.equal(uniforms.drinkHaze.value.z, fizz)
+    assert.equal(fragmentShader.includes('#define DRINK_FIZZ'), fizz > 0)
+  }
+})
