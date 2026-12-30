@@ -173,6 +173,8 @@ function base(decor) {
   skirt(.46, .012, 0xf2efe8)
   const stand = new THREE.LatheGeometry([[0, .012], [.14, .012], [.17, .265], [.17, .272], [.16, .272], [.159, .25], [0, .25]]
     .map(([r, h]) => new THREE.Vector2(r, h)), sides)
+  // Three r170 leaves the last lathe normal as long as the final profile edge.
+  stand.normalizeNormals()
   decor.place(stand, decor.brass, 0xb3823e)
   decor.place(new THREE.TorusGeometry(.166, .009, 6, sides).rotateX(Math.PI / 2).translate(0, .271, 0), decor.brass, 0xe7bd61)
   decor.place(new THREE.CylinderGeometry(.008, .034, height - .24, 10).translate(0, (height + .24) / 2, 0), decor.matte, 0x3e2616)
