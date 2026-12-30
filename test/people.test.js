@@ -397,3 +397,36 @@ test('the saved people have the same parts as fresh ones', async () => {
     assert.ok(scene.getObjectByName('Eyes') && scene.getObjectByName('Hair') && scene.getObjectByName('Shirt'))
   }
 })
+
+test('facial hair dyes only the chosen strands and their skin shading, even on a bald head', () => {
+  function face(beard, options = {}) {
+    const { root } = human({ beard, hair: 'none', hairColour: 'black', grey: .3, ...options })
+    return {
+      strands: root.getObjectByName('Bristles').geometry.attributes.color.array,
+      skin: root.getObjectByName('Skin').material.map.image.data
+    }
+  }
+  const base = face('full'), white = face('full', { hairColour: 'white' })
+  const parts = ['eyebrowColour', 'beardColour', 'moustacheColour']
+  const changes = parts.map(key => face('full', { [key]: 'white' }))
+  for (const key of ['strands', 'skin']) {
+    const counts = [0, 0, 0]
+    for (let i = 0; i < base[key].length; i++) {
+      if (base[key][i] === white[key][i]) continue
+      const region = changes.findIndex(change => change[key][i] === white[key][i])
+      assert.ok(region >= 0)
+      counts[region]++
+      for (let j = 0; j < changes.length; j++) if (j !== region) assert.equal(changes[j][key][i], base[key][i])
+    }
+    assert.ok(counts.every(n => n > 0), key)
+  }
+  assert.deepEqual(face('full', { hairColour: 'white', eyebrowColour: 'black', beardColour: 'black', moustacheColour: 'followHair' }), changes[2])
+  for (const style of ['none', 'moustache']) assert.deepEqual(face(style), face(style, { beardColour: 'white' }))
+  const stubble = face('stubble')
+  for (const key of ['beardColour', 'moustacheColour']) {
+    const dyed = face('stubble', { [key]: 'white' })
+    assert.deepEqual(stubble.strands, dyed.strands)
+    assert.ok(stubble.skin.some((v, i) => v !== dyed.skin[i]))
+  }
+  for (const key of parts) assert.throws(() => human({ [key]: 'toString' }), RangeError)
+})

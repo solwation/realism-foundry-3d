@@ -942,7 +942,7 @@ npm run make -- human party.glb '{"hat":"foil","hatColour":"red","partyPattern":
 npm run make -- human checked-shirt.glb '{"height":1.75,"age":34,"figure":0,"hair":"chignon","skin":"tan","shirt":"navy","trousers":"charcoal","top":"button-up","pattern":"checks"}'
 npm run make -- human sportswear.glb '{"figure":0,"shirt":"none","trousers":"none","shoes":"none","skeleton":"humanoid"}'
 npm run make -- human jeans.glb '{"figure":1,"shirt":"none","trousers":"denim"}'
-npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","grey":0.2}'
+npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","eyebrowColour":"black","beardColour":"grey","moustacheColour":"white","grey":0.2}'
 ```
 
 - **height** is the stature from floor to crown, 1.45–2.1 m, default 1.75. It includes the
@@ -981,8 +981,10 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **hatDetail** and **shoeDetail** default to `high`. Choose `low` on a phone to
   simplify the trim and the soles and halve the print resolution on each axis.
 - **hair** is one of 21 cuts, or `none`. **beard** is `stubble`, `moustache`, `goatee`,
-  `short`, `full` or `none`. **hairColour** colours both, with the brows. **grey** from 0 to
-  1 turns a beard grey hair by hair.
+  `short`, `full` or `none`. **hairColour** also colours the brows, beard and moustache by default.
+  Set **eyebrowColour**, **beardColour** or **moustacheColour** to any hair colour
+  independently, or use `followHair` to link that area back to the hair. These choices
+  also colour stubble. **grey** from 0 to 1 turns the strands grey hair by hair.
 - **complexion** is the surface of the skin: `random`, or one of nine saved skins.
   **seed** draws a new random one, and the same seed always gives the same skin.
   **pores**, **freckles**, **moles** and **blotches** set how much there is of each. Lines
