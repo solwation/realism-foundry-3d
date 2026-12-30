@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, Group, Matrix4, ShaderLib, Vector3 } from 'three'
+import { pixelRows } from '../ci/pixels.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { drink } from '../src/drink.js'
 import { espresso } from '../src/espresso.js'
@@ -220,7 +221,7 @@ test('it refuses a cup that the coffee would miss, and leaves the scene alone', 
 })
 
 test('a machine from its GLB pours too', async () => {
-  const bytes = readFileSync('examples/espresso.glb'), { scene } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')
+  const bytes = readFileSync('examples/espresso.glb'), { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')
   const start = snapshot(scene), fresh = espresso().root, [, a] = espressoActions(scene), [, b] = espressoActions(fresh)
   a.sample(5)
   b.sample(5)

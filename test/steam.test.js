@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Vector3 } from 'three'
+import { pixelRows } from '../ci/pixels.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { espresso, espressoSteam } from '../src/espresso.js'
 import { animations } from '../site/playback.js'
@@ -42,7 +43,7 @@ test('both steam outlets follow the moved machine and swivel, with independent c
 
 test('Steam is optional after GLB reload and independent of a second machine', async () => {
   const bytes = readFileSync(new URL('../examples/espresso.glb', import.meta.url))
-  const { scene: root, animations: clips } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene: root, animations: clips } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   const action = reduced => animations('espresso', {}, { root, clips }, reduced).find(a => a.name === 'Steam')
   assert.equal(action(true), undefined)
   const first = action(false), other = espresso().root, second = espressoSteam(other)
