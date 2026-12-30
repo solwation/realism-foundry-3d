@@ -9,7 +9,7 @@ import { saucer } from './src/saucer.js'
 import { fridge, glassShelf, shelfHeight } from './src/storage.js'
 import { lamp } from './src/lamp.js'
 import { taps } from './src/taps.js'
-import { espresso, grinder, jug } from './src/espresso.js'
+import { espresso, espressoPoints, grinder, jug } from './src/espresso.js'
 import { spoon } from './src/spoon.js'
 import { stool, banquette, loungeTable } from './src/furniture.js'
 import { winter } from './src/winter.js'
@@ -186,6 +186,17 @@ function enable(){
     if(input)input.disabled=Object.entries(when).some(([other,choices])=>!choices.includes(params[other]??defs[other].default))
   }
 }
+// A narrow machine fits a single group. Keep that choice when widened
+// again, so a user-selected single group survives edits and sharing.
+function fitGroups(){
+  const input=$('option-groups')
+  const single=espressoPoints({width:params.width}).groups.length===1
+  input.querySelector('option[value="2"]').disabled=single
+  if(single){
+    params.groups=1
+    input.value='1'
+  }
+}
 function fields(){
   $('skin-tools').hidden=kind!=='human'
   $('plain-skin').hidden=!photoSkin
@@ -284,6 +295,7 @@ function fields(){
           depth.max=Math.floor(params.diameter*500)
           if(params.depth>params.diameter/2){params.depth=Number(depth.value)/1000;depth.previousElementSibling.querySelector('output').textContent=depth.value+' mm'}
         }
+        if(kind==='espresso' && key==='width')fitGroups()
         if(kind==='mug' && key==='height')follow(p,params.height)
         show()
         generate(false)
@@ -291,6 +303,7 @@ function fields(){
       if(!p.integer || key==='count')input.onchange=frame
     }
   }
+  if(kind==='espresso')fitGroups()
   enable()
 }
 $('random-skin').onclick=()=>{

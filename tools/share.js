@@ -1,5 +1,6 @@
 import { validate } from './validate.js'
 import { GLASS_SHAPES, rimOf } from '../src/glass.ts'
+import { espressoPoints } from '../src/espresso.js'
 import { bottleHeight } from '../src/bottle.js'
 import { shelfHeight } from '../src/storage.js'
 import { banquetteSize } from '../src/furniture.js'
@@ -12,6 +13,7 @@ export function settings(catalog, kind, options) {
   const values = Object.fromEntries(Object.keys(defs).sort().map(key =>
     [key, Object.hasOwn(options, key) ? options[key] : defs[key].default]))
   if (kind === 'glass' && options.height === undefined) values.height = (rimOf(GLASS_SHAPES[values.shape]) + 1) / 1000
+  if (kind === 'espresso') values.groups = espressoPoints(options).groups.length
   if (kind === 'bottle' && values.height === null) values.height = bottleHeight(values.shape)
   if (kind === 'glassShelf' && values.height === null) values.height = shelfHeight(values.shelves)
   if (kind === 'banquette') Object.assign(values, banquetteSize(options.bays, options.length))

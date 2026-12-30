@@ -23,6 +23,10 @@ test('links round trip all catalogue choices, limits and presets', () => {
 })
 
 test('links resolve dependent sizes and retain intentional nulls and exact values', () => {
+  assert.equal(settings(catalog, 'espresso', { width: .399 }).groups, 1)
+  assert.equal(settings(catalog, 'espresso', { width: .4 }).groups, 2)
+  assert.equal(settings(catalog, 'espresso', { width: .4, groups: 1 }).groups, 1)
+  assert.throws(() => modelHash(catalog, 'espresso', { width: .28, groups: 2 }))
   assert.equal(settings(catalog, 'spoon', { style: 'bar' }).length, .29)
   assert.equal(settings(catalog, 'banquette', { bays: 3 }).length, 3 * .59625)
   assert.equal(settings(catalog, 'banquette', { length: 1.2 }).bays, 2)
