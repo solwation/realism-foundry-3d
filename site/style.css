@@ -56,6 +56,9 @@ header{height:auto;flex-wrap:wrap;padding-block:9px;row-gap:8px}
 #saved img{width:52px}
 }
 #skin-tools{display:flex;flex-wrap:wrap;gap:8px}#skin-tools[hidden]{display:none}#skin-tools button{flex:1 1 45%}
+#segments{margin:18px 0}#segments p{margin:10px 0;line-height:1.45}#segment-why{font-size:13px}
+#segment-table{width:100%;border-collapse:collapse}#segment-table :is(th,td){padding:4px 6px 4px 0;text-align:left;border-top:1px solid #dcdcd5;font-weight:400}#segment-table thead :is(th,td){border:0;font-weight:600}
+#segment-table td:last-child{text-align:right;padding-right:0}#segment-table button{padding:5px 10px;font-size:13px;white-space:nowrap}
 dialog{width:min(720px,94vw);max-height:94dvh;border:0;border-radius:14px;padding:22px 24px;color:inherit;background:#faf9f5}
 dialog::backdrop{background:#1c2622aa}dialog h2{font:normal 27px Georgia,serif;margin:0}dialog p{margin:10px 0}
 .views,.actions{display:flex;gap:8px;flex-wrap:wrap}.views button{flex:1}.views button[aria-pressed=true]{border-color:#864425;background:#ffe8d8}

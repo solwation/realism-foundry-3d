@@ -13,6 +13,8 @@ npm run preview
 
 Open [the local studio](http://127.0.0.1:4187). Choose an object, finish,
 size and angle. The panel shows the recipe. Export a variant with a new filename.
+**Segments by distance** estimates how many segments keep the outline round at a few
+distances. It changes nothing until you choose **Use**.
 
 ```sh
 npm run make -- clock kitchen.glb '{"diameter":0.28,"depth":0.03,"rim":"steel","face":"porcelain","ticks":12,"second":null}'

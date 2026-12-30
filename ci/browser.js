@@ -49,9 +49,9 @@ async function check(browser, base, view) {
   }
   async function download() {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')])
-    const result = await inspect(readFileSync(await file.path()))
+    const bytes = readFileSync(await file.path()), result = await inspect(bytes)
     result.problems.forEach(note)
-    return result
+    return { ...result, bytes }
   }
   // The studio's own picture of the face stands in for a photo, so nobody's face is needed here.
   async function photoSkin() {
@@ -85,6 +85,32 @@ async function check(browser, base, view) {
     assert(await page.isEnabled('#share'))
     assert.match(new URL(page.url()).hash, /^#model=1\./)
     if (await page.locator('#plain-skin').isVisible()) note('the photo skin stays')
+  }
+  // Advice on segments may not touch the recipe or the export. Only its Use button may, through the normal control.
+  async function segmentAdvice(kind, { bytes }) {
+    step = kind + ' segment advice'
+    const { segments } = catalog.recipes[kind].parameters, recipe = await page.locator('#recipe').textContent()
+    await page.click('#segments summary')
+    await page.locator('#segment-intro', { hasText: segments ? `Now ${segments.default} segments` : 'no adjustable segments' }).waitFor()
+    if (await page.locator('#segment-table').isVisible() !== !!segments) note('the table does not match the recipe')
+    await page.locator('#segments').scrollIntoViewIfNeeded()
+    await shoot('segments-' + kind)
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) note('the panel is too wide')
+    if (await page.locator('#recipe').textContent() !== recipe) note('the advice changed the recipe')
+    if (!(await download()).bytes.equals(bytes)) note('the advice changed the export')
+    if (segments) {
+      const counts = await page.locator('#segment-rows button').evaluateAll(all => all.map(b => Number(b.value)))
+      assert.equal(counts.length, 5)
+      if (counts.some(n => n < segments.min || n > segments.max)) note('advice outside the limits: ' + counts)
+      const last = page.locator('#segment-rows tr').nth(3).getByRole('button')
+      await last.click()
+      await page.locator('#segment-intro', { hasText: `Now ${counts[3]} segments` }).waitFor()
+      if (JSON.parse(await page.locator('#recipe').textContent()).options.segments !== counts[3]) note('Use did not set the segments')
+      assert.equal(await last.textContent(), 'In use')
+    }
+    await page.click('#segments summary')
+    await page.selectOption('#kind', kind === 'clock' ? 'board' : 'clock')
+    await page.selectOption('#kind', kind)
   }
   const shoot = (name, where = page) => where.screenshot({ path: join(folder, view + '-' + name + '.png') })
 
@@ -216,8 +242,10 @@ async function check(browser, base, view) {
     await page.selectOption('#kind', kind === offered[0] ? offered[1] : offered[0])
     await page.selectOption('#kind', kind)
     await visible()
-    await download()
+    const file = await download()
     await shoot(kind)
+    // One small, one large and one without segments.
+    if (['jigger', 'gramophone', 'clock'].includes(kind)) await segmentAdvice(kind, file)
     for (const [key, p] of Object.entries(catalog.recipes[kind].parameters)) {
       const control = page.locator('#option-' + key)
       step = `${kind} ${key}`

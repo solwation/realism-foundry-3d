@@ -35,6 +35,7 @@ import { modelHash, readModel, settings } from './tools/share.js'
 import { asset, resume, watchUpdates } from './updates.js'
 import { playback } from './site/playback.js'
 import { photoDialog } from './photo-skin.js'
+import { segmentPanel } from './segments.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
@@ -83,7 +84,8 @@ for(const type of ['pointercancel','lostpointercapture']){
 }
 controls.zoomSpeed=.65
 const player=playback($('stage'),draw,controls)
-function draw(){if(root)renderer.render(scene,camera)}
+const adviseSegments=segmentPanel(()=>({catalog,kind,params,root,make:factories[kind],camera,height:canvas.height}))
+function draw(){if(root)renderer.render(scene,camera);adviseSegments()}
 // The apparent model translation is the opposite of the pan. Normalise
 // by the distance before each change so opposite finger movements in a
 // pinch cancel even when OrbitControls changes the zoom between events.
