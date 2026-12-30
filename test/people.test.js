@@ -456,7 +456,7 @@ test('a skeleton changes nothing until a bone turns, and then everything follows
 })
 
 test('a seated figure rests on the seat with its soles on the floor or hanging', () => {
-  for (const [options, floor] of [[{}, true], [{ figure: 0, height: 1.45, weight: 1 }, null], [{ height: 2.1, seat: .38 }, true], [{ height: 2.1, weight: -1 }, true], [{ height: 1.6, seat: .8 }, false]]) {
+  for (const [options, floor] of [[{}, true], [{ detail: 'low' }, true], [{ figure: 0, height: 1.45, weight: 1 }, null], [{ height: 2.1, seat: .38 }, true], [{ height: 2.1, weight: -1 }, true], [{ height: 1.6, seat: .8 }, false]]) {
     const { root } = human({ ...options, stand: 'seat' }), seat = options.seat ?? .45, name = JSON.stringify(options)
     const lap = placesOf(root.getObjectByName('Trousers')).filter(p => p.z < .22)
     near(Math.min(...lap.map(p => p.y)), seat - .012, 4e-3)
@@ -464,7 +464,7 @@ test('a seated figure rests on the seat with its soles on the floor or hanging',
     assert.ok(soles > -2e-3, name + ' sinks ' + soles)
     if (floor !== null) assert.equal(soles < 2e-3, floor, name + ' ' + soles)
     // Both hands lie on the thighs: each finger touches the cloth and none goes into it.
-    const { position, normal } = root.getObjectByName('Trousers').geometry.attributes, names = human({ skeleton: 'humanoid', hair: 'none' }).root.getObjectByName('Skin')
+    const { position, normal } = root.getObjectByName('Trousers').geometry.attributes, names = human({ detail: options.detail, skeleton: 'humanoid', hair: 'none' }).root.getObjectByName('Skin')
     const skin = root.getObjectByName('Skin').geometry.attributes.position, { skinIndex } = names.geometry.attributes, gaps = {}
     for (let i = 0; i < skin.count; i++) {
       const part = names.skeleton.bones[skinIndex.getX(i)].name.match(/^(left|right)(Index|Middle|Ring|Little)/)?.[0]

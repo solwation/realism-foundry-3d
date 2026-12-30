@@ -117,8 +117,11 @@ test('a model without segments says so and names its own choice', () => {
   const low = adviceFor({ recipe: recipes.bottle, params: { detail: 'low' }, size: roundSize(bottle({ detail: 'low' }).root), view: 1, ...screen })
   assert.match(low.intro, /no adjustable segments\. Its detail choice.*now low \(shelf, low, high\)\..*with 24 sides/)
   assert.equal(low.rows.length, 0)
-  // Detail choices only apply when the corresponding mesh is present.
-  assert.deepEqual(controlsOf(recipes.human, { hair: 'none' }).details, [])
-  assert.deepEqual(controlsOf(recipes.human).details, [{ key: 'hairDetail', choices: ['high', 'low'], value: 'high' }])
-  assert.deepEqual(controlsOf(recipes.human, { hat: 'felt', shoeStyle: 'heels' }).details.map(d => d.key), ['hairDetail', 'hatDetail', 'shoeDetail'])
+  // The whole figure has detail even without hair. Low overrides all local choices.
+  const whole = { key: 'detail', choices: ['high', 'low'], value: 'high' }
+  const dressed = { hat: 'felt', shoeStyle: 'heels' }
+  assert.deepEqual(controlsOf(recipes.human, { hair: 'none' }).details, [whole])
+  assert.deepEqual(controlsOf(recipes.human).details, [whole, { ...whole, key: 'hairDetail' }])
+  assert.deepEqual(controlsOf(recipes.human, dressed).details.map(d => d.key), ['detail', 'hairDetail', 'hatDetail', 'shoeDetail'])
+  assert.deepEqual(controlsOf(recipes.human, { ...dressed, detail: 'low' }).details, [{ ...whole, value: 'low' }])
 })

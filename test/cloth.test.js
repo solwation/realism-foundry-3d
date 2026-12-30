@@ -34,7 +34,7 @@ test('rigid covers, undergarments, old files and reduced motion stay fixed', () 
 })
 
 test('baked and rigged seams follow the cut through turns, stops and reversals', () => {
-  for (const options of [{}, { height: 2.1, weight: -1, top: 'polo', figure: 1, hold: 'both' },
+  for (const options of [{}, { detail: 'low', top: 'button-up', skeleton: 'humanoid' }, { height: 2.1, weight: -1, top: 'polo', figure: 1, hold: 'both' },
     { height: 1.45, weight: 1, figure: 0, top: 'button-up', skeleton: 'humanoid', stand: 'seat', hold: 'left-mug' }]) {
     const { root } = human(options), cloth = clothMotion(root), joins = []
     const shirt = part(root, 'Shirt'), trousers = part(root, 'Trousers'), binding = part(root, 'Bindings')
@@ -57,7 +57,7 @@ test('baked and rigged seams follow the cut through turns, stops and reversals',
       root.updateMatrixWorld(true)
       const cut = new Set([shirt, trousers].flatMap(mesh =>
         Array.from({ length: positions(mesh).count }, (_, i) => point(mesh, i))))
-      for (let i = 0; i < positions(binding).count; i += 5) assert.ok(cut.has(point(binding, i)))
+      for (let i = 0; i < positions(binding).count; i += options.detail === 'low' ? 2 : 5) assert.ok(cut.has(point(binding, i)))
       for (const [i, j] of joins) assert.equal(point(cuff, i), point(shirt, j))
       for (const [k, mesh] of meshes.entries()) {
         const { position, normal, _cloth: mask } = mesh.geometry.attributes

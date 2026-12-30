@@ -1,0 +1,103 @@
+// Derive one set of room-distance triangles per cut from the shared rest
+// meshes. No per-guest simplifier, and no new positions, weights or textures.
+// Regenerate with the locked Three version: node tools/people-detail.js
+import { readFileSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js'
+import { Vector3 } from 'three'
+import { GLASS_SHAPES, outerRadius } from '../src/glass.ts'
+import { vessel } from '../src/grip.js'
+import { human, faceSurface } from '../src/people.js'
+
+await MeshoptSimplifier.ready
+// Preserve the bearing points of fingers on walls, stems and handles.
+// Pose the ordinary rig with a range of hand sizes and everyday objects,
+// then keep the closest vertex of each digit in both cuts of the skin.
+function contactPoints() {
+  const keep = new Set()
+  const props = [.015, .02, .035, .05].map(grip => ({ grip }))
+  for (const shape of ['default', 'tulip', 'flute', 'wine', 'beerMug', 'irish'].map(name => GLASS_SHAPES[name])) {
+    const held = {
+      radius: y => outerRadius(shape, y*1000)/1000, to: shape.outer.at(-1)[1]/1000, at: shape.hold.at/1000,
+      ...shape.hold.part === 'handle' && { handle: { path: shape.handle.path.map(p => p.map(v => v/1000)), tube: shape.handle.tube/1000 } }
+    }
+    props.push({ held })
+  }
+  for (const body of [{}, { height: 1.5, figure: 0 }, { height: 2.1, muscle: 1 }]) {
+    const hand = (hold, options, depth) => {
+      const { root } = human({ ...body, hair: 'none', hold, skeleton: 'humanoid', ...options })
+      root.updateMatrixWorld(true)
+      const skin = root.getObjectByName('Skin'), { skinIndex } = skin.geometry.attributes
+      const grips = {}, contacts = new Map()
+      for (let i = 0; i < skinIndex.count; i++) {
+        const name = skin.skeleton.bones[skinIndex.getX(i)].name
+        const part = name.match(/^(left|right)(Hand|Thumb|Index|Middle|Ring|Little)/)
+        if (!part || !(hold === 'both' || hold.startsWith(part[1]))) continue
+        const into = grips[part[1]] ??= root.getObjectByName(part[1] + 'Grip').matrixWorld.clone().invert()
+        const { x, y, z } = skin.getVertexPosition(i, new Vector3()).applyMatrix4(into)
+        const d = depth(x, y, z)
+        if (d > (contacts.get(part[0])?.d ?? -Infinity)) contacts.set(part[0], { i, d })
+      }
+      for (const { i } of contacts.values()) keep.add(i)
+    }
+    for (const options of props) {
+      const glass = options.held && vessel(options.held)
+      hand('both', options, glass ? (x, y, z) => glass.depth(x, y + glass.at, z) : (x, y, z) => -Math.hypot(x, z))
+    }
+    for (const side of ['left', 'right']) hand(side + '-mug', {}, (x, y, z) => -Math.hypot(Math.hypot(x + .029, y) - .029, z))
+  }
+  return keep
+}
+const grip = contactPoints(), { at, seam } = faceSurface()
+
+const triangles = {}
+const budgets = {
+  Skin: 3710, Shirt: 590, Trousers: 620, Shoes: 280, Soles: 160,
+  Sleeves: 220, SportsTop: 290, Shoulders: 210, Arms: 170,
+  Chest: 390, Midriff: 200, Briefs: 210, Legs: 580, Ankles: 220, Feet: 580,
+}
+for (const options of [{ top: 'polo' }, { top: 'button-up' },
+  { shirt: 'none', trousers: 'none', figure: 0 },
+  { shirt: 'none', trousers: 'none', shoes: 'none' }]) {
+  const { root } = human({ ...options, hair: 'none' })
+  for (const { name, geometry } of root.children) {
+    if (!budgets[name]) continue
+    const { position, normal } = geometry.attributes
+    let index = geometry.index.array
+    // lineHems lines the inside, then joins the rims. Simplify the outer
+    // surface only; sew its lining to the same rim at either detail.
+    if (name === 'SportsTop' || name === 'Briefs') {
+      index = index.subarray(0, index.findIndex(i => i >= position.count/2))
+    }
+    const key = name + index.length
+    if (triangles[key]) continue
+    // Keep seams and openings, plus the landmarks used to measure height.
+    const lock = new Uint8Array(position.count), shading = normal.array.slice()
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i)
+      if (name === 'Skin') {
+        const [x, h, z] = at[i] // mm relative to the eyes
+        if (grip.has(i) || (Math.abs(x) < 30 && Math.abs(h - seam) < .7 && z > -40)) lock[i] = 1
+        // Give changes in shading around the lids, lips and nose more weight.
+        if (y > 1.53 && y < 1.69 && position.getZ(i) > .04) {
+          for (let k = 0; k < 3; k++) shading[3*i+k] *= 5
+        }
+      }
+      // Keep support both under the palms and over the seat.
+      if (name === 'Trousers' && y > .48 && y < .88 && (normal.getZ(i) > .3 || y > .74 && normal.getZ(i) < -.5)) lock[i] = 1
+      if (y > 1.748 || (name === 'Feet' && y < .005)) lock[i] = 1
+    }
+    const [out] = MeshoptSimplifier.simplifyWithAttributes(index, position.array, 3,
+      shading, 3, [.006, .006, .006], lock, budgets[name]*3, 1, ['LockBorder'])
+    console.log(name, index.length/3, '→', out.length/3)
+    triangles[key] = Array.from(out)
+  }
+}
+const data = gzipSync(JSON.stringify(triangles), { level: 9 }).toString('base64')
+const text = `// Generated by tools/people-detail.js. Do not edit.
+export const roomTriangles = '${data}'
+`
+const file = new URL('../src/people-detail.js', import.meta.url)
+if (process.argv.includes('--check')) {
+  if (readFileSync(file, 'utf8') !== text) throw Error('Run node tools/people-detail.js to update the room meshes')
+} else writeFileSync(file, text)

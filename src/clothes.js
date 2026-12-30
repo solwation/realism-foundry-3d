@@ -148,11 +148,11 @@ function frontAt(index, points, width) {
 
 // UntappdBolaget's standing collar, turnover and cuff bands, sized on the
 // openings of this particular shirt. Dimensions in mm at 1.75 m.
-function tailoring(part, index, points, { neck, sleeves, hem }, dye, mm, buttoned) {
+function tailoring(part, index, points, { neck, sleeves, hem }, dye, mm, buttoned, room) {
   const ink = factor => dye.clone().multiplyScalar(factor)
   if (!buttoned) for (const sleeve of sleeves) {
     const centre = mean(sleeve)
-    panel(part, [[18, -2, .5], [18, 5, .76], [3, 5, .72], [2, 5, 1], [0, 5, .68], [0, 0, .4]].map(([up, off, tone]) =>
+    panel(part, [[18, -2, .5], [18, 5, .76], [3, 5, .72], [2, 5, 1], [0, 5, .68], [0, 0, .4]].filter((_, i) => !room || i === 1 || i === 5).map(([up, off, tone]) =>
       sleeve.map(p => {
         const q = p.clone().addScaledVector(p.clone().sub(centre).normalize(), mm*off)
         q.y += up*mm
@@ -180,17 +180,18 @@ function tailoring(part, index, points, { neck, sleeves, hem }, dye, mm, buttone
 
   const top = Math.min(...neck.map(p => p.y)) - 4*mm
   const bottom = buttoned ? Math.max(...hem.filter(p => p.z > centre.z && Math.abs(p.x) < 40*mm).map(p => p.y)) + 2*mm : top - 120*mm
-  const rows = buttoned ? 100 : 24
+  const rows = room ? (buttoned ? 20 : 6) : buttoned ? 100 : 24
   const stitch = (x, y, lift) => new Vector3(x, y, z(x, y) + mm*lift)
   panel(part, Array.from({ length: rows+1 }, (_, i) =>
-    [-14, -12, 0, 12, 14].map(x => [stitch(x*mm, top+(bottom-top)*i/rows, Math.abs(x) === 14 ? 1 : 3), ink(Math.abs(x) === 14 ? .4 : .84)])), false)
+    (room ? [-12, 0, 12] : [-14, -12, 0, 12, 14]).map(x => [stitch(x*mm, top+(bottom-top)*i/rows, Math.abs(x) === 14 ? 1 : 3), ink(Math.abs(x) === 14 ? .4 : .84)])), false)
   const drops = buttoned ? Array.from({ length: 7 }, (_, i) => 25 + i*((top-bottom)/mm - 85)/6) : [23, 60, 97]
   for (const drop of drops) {
-    const row = (radius, lift, colour) => Array.from({ length: 16 }, (_, i) => {
-      const a = i*turn/16
+    const length = room ? 6 : 16
+    const row = (radius, lift, colour) => Array.from({ length }, (_, i) => {
+      const a = i*turn/length
       return [stitch(mm*radius*Math.sin(a), top-mm*(drop-radius*Math.cos(a)), lift), new Color(colour)]
     })
-    panel(part, [row(6, 2, 0x645b51), row(6, 5, 0xcac1aa), row(5, 6, 0xf3ebda), row(1, 6, 0xe7d5b1), row(.8, 3, 0x514b44)])
+    panel(part, room ? [row(6, 2, 0x645b51), row(6, 6, 0xf3ebda), row(1, 6, 0xe7d5b1)] : [row(6, 2, 0x645b51), row(6, 5, 0xcac1aa), row(5, 6, 0xf3ebda), row(1, 6, 0xe7d5b1), row(.8, 3, 0x514b44)])
   }
 }
 
@@ -244,7 +245,7 @@ function hang(root, piece, points, edge, kind, bone, depth, extra = 0) {
 // Fold back each raw opening onto the garment along its local tangent plane.
 // Use a single draw for all turned edges. The duplicated last column closes
 // the stitch repeat without changing the source cut or splitting its weights.
-export function bindEdges(root, mesh, { top, height }) {
+export function bindEdges(root, mesh, { top, height, detail }) {
   const size = height/1.75, thread = [], cuffs = []
   let front
   const part = { position: [], colours: [], uv: [], index: [] }, ties = []
@@ -280,7 +281,7 @@ export function bindEdges(root, mesh, { top, height }) {
         const along = points[ring[(k+1)%length]].clone().sub(points[ring[(k+length-1)%length]])
         const inside = new Vector3().crossVectors(out, along).normalize()
         // Fraction of binding width, height above surface in mm, dye factor.
-        const profile = [[0, 0, .52], [0, 1.5, .76], [.2, 2, 1], [.85, 1.8, .91], [1, -.4, .55]]
+        const profile = detail === 'low' ? [[0, 0, .76], [1, 1.8, .91]] : [[0, 0, .52], [0, 1.5, .76], [.2, 2, 1], [.85, 1.8, .91], [1, -.4, .55]]
         for (const [j, [v, lift, tone]] of profile.entries()) {
           const a = ties.length, b = a - profile.length
           part.position.push(...p.clone().addScaledVector(out, lift/1000).addScaledVector(inside, v*width).toArray())
@@ -335,7 +336,7 @@ export function lineHems(mesh) {
   g.setIndex(index)
 }
 
-export function dressHuman(root, { top, pattern, height }, mesh, rest, follow) {
+export function dressHuman(root, { top, pattern, height, detail }, mesh, rest, follow) {
   if (top === 't-shirt' && pattern === 'plain') return
   const shirt = root.getObjectByName('Shirt'), dye = shirt.material.color.clone(), mm = height/1750
   let sleeves
@@ -343,7 +344,7 @@ export function dressHuman(root, { top, pattern, height }, mesh, rest, follow) {
     const points = vertices(shirt), index = shirt.geometry.index.array, cut = openings(index, points)
     const buttoned = top === 'button-up'
     const shirtTies = bindTo(shirt, points)
-    trim(mesh, 'Tailoring', buttoned ? 'poplin' : 'rib knit', shirtTies, part => tailoring(part, index, points, cut, dye, mm, buttoned), follow)
+    trim(mesh, 'Tailoring', buttoned ? 'poplin' : 'rib knit', shirtTies, part => tailoring(part, index, points, cut, dye, mm, buttoned, detail === 'low'), follow)
     if (buttoned) {
       const body = root.getObjectByName('Skin'), skin = vertices(body)
       // A sharp bend compresses skin and cloth differently. Omit only the

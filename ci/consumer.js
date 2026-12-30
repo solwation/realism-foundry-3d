@@ -132,7 +132,8 @@ async function use(path) {
           if (!decor.bulbs.length || decor.wicks.length !== 7 || !lib.ribbonSections(path).length) throw Error('Incomplete winter module')
         }
         if (kind === 'human') {
-          const rig = lib.human({ skeleton: 'humanoid' }).root
+          const rig = lib.human({ skeleton: 'humanoid', detail: 'low' }).root
+          if (rig.getObjectByName('Skin').geometry.index.count/3 > 4000) throw Error('Missing low detail')
           const actions = lib.humanActions(rig, { seat: .52 })
           if (actions.map(a => a.name).join() !== 'Idle,Walk,Run,Sit') throw Error('Missing Human actions')
           const hips = rig.getObjectByName('hips'), start = hips.position.clone()

@@ -10,6 +10,7 @@ import { holdMug } from './mug-grip.js'
 import { holdVessel, vessel } from './grip.js'
 import { dressHead } from './hats.js'
 import { cross, normalsOf, surfaceGeometry, unit } from './patches.js'
+import { roomTriangles } from './people-detail.js'
 import { humanData } from './human-data.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, growHair, hairStyles, jitter, lipLow, strandTexture } from './hair.js'
@@ -264,10 +265,38 @@ function face(body, o, skinPart) {
   return { colours, eyeX, eyeY, eyeZ, width, length, eyeSize, mouthY, mouthZ }
 }
 
+// One triangle list per cut, shared by every shape and pose.
+let room
+function trianglesFor(name, count) {
+  room ??= JSON.parse(new TextDecoder().decode(gunzipSync(Uint8Array.from(atob(roomTriangles), c => c.charCodeAt(0)))))
+  return room[name + count]
+}
+
+// Compact every attribute identically, including normalized bone and cloth
+// weights. The grip solver still measures the full hand before this step.
+function reduceDetail({ name, geometry }) {
+  const index = trianglesFor(name, geometry.index.count)
+  if (!index) return
+  const remap = new Uint16Array(geometry.attributes.position.count), keep = []
+  for (const i of index) remap[i] = 1
+  for (let i = 0; i < remap.length; i++) if (remap[i]) {
+    remap[i] = keep.length
+    keep.push(i)
+  }
+  for (const [key, { array, itemSize, normalized }] of Object.entries(geometry.attributes)) {
+    const data = new array.constructor(keep.length*itemSize)
+    for (let i = 0; i < keep.length; i++) for (let k = 0; k < itemSize; k++)
+      data[i*itemSize+k] = array[keep[i]*itemSize+k]
+    geometry.setAttribute(key, new BufferAttribute(data, itemSize, normalized))
+  }
+  geometry.setIndex(index.map(i => remap[i]))
+}
+
 // Concentric rings give the pupil and the edge of the iris a sharp boundary.
-function eyeball(iris) {
-  const steps = 24, position = [], colours = [], index = []
+function eyeball(iris, room) {
+  const steps = room ? 9 : 24, position = [], colours = [], index = []
   const rings = [[0,0x120f0e],[2.25,0x120f0e],[2.5,iris],[4.9,iris],[5.5,0x372f2b],[5.8,0xe6ded4],[8,0xe6ded4],[11,0xd4ccbf],[14,0xbfb4a6],[15.4,0xa58475]]
+  if (room) rings.splice(6, 2)
   for (const [row, [r, colour]] of rings.entries()) {
     const c = new Color(colour)
     for (let i = 0; i < steps; i++) {
@@ -349,7 +378,7 @@ function stature({ points, joints }, look, { height, figure }, low, crown, numbe
  * and muscle. Skin colour never changes a shape. Nobody younger than 25 is modelled.
  */
 export function human({ skinMap: photo, held, ...options } = {}) {
-  const o = { skin: 'light', complexion: 'random', hair: 'short', hairDetail: 'high', beard: 'none', hairColour: 'brown',
+  const o = { detail: 'high', skin: 'light', complexion: 'random', hair: 'short', hairDetail: 'high', beard: 'none', hairColour: 'brown',
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots',
@@ -370,10 +399,12 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ animation: ['none', 'walk'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
+  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], animation: ['none', 'walk'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
+  const lowDetail = o.detail === 'low'
+  if (lowDetail) o.hatDetail = o.shoeDetail = 'low'
   const facialHair = {}
   for (const region of ['eyebrow', 'beard', 'moustache']) {
     const key = region + 'Colour', value = o[key]
@@ -408,7 +439,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   const near = part => Array.from({ length: part.index.length/3 }, (_, t) => [0, 1, 2].map(k => local(3*part.index[3*t + k])))
   const torso = parts.find(p => p.name === (shirt ? 'shirt' : chest ? 'chest' : 'sportsTop'))
   const tint = chest && chestDetail(points, torso)
-  const hair = growHair(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), age: o.age, figure: o.figure, detail: o.hairDetail })
+  const hair = growHair(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), age: o.age, figure: o.figure, detail: lowDetail ? 'room' : o.hairDetail })
   if (hair) {
     // Bake before splitting the UV seam. The same soft contact survives a GLB round trip.
     const light = hair.light()
@@ -437,7 +468,6 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   }
   if (!shirt) join('skin', 'arms', 'chest', 'shoulders', 'midriff', 'tuck')
   if (!trousers) join('legs', classic ? 'ankles' : 'feet')
-  const strands = bristles(points, normals, skin, o, ratio)
   // Bones are only needed when the figure leaves its rest pose or keeps them.
   const bones = (rigs[o.skeleton] || o.stand !== 'flat' || o.hold !== 'none') && buildBones(list, joints)
   const ties = i => [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
@@ -475,10 +505,8 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   }
   if (footwear) footwear.draw(mesh)
   const follow = bindEdges(root, mesh, o)
-  if (!trousers) lineHems(root.getObjectByName('Briefs'))
-  if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
   if (shirt) dressHuman(root, o, mesh, faceSurface().at, follow)
-  const ball = eyeball(eyeColours[o.eyes]), eyes = { position: [], normal: [], colours: [], index: [] }
+  const ball = eyeball(eyeColours[o.eyes], lowDetail), eyes = { position: [], normal: [], colours: [], index: [] }
   for (const side of [1, -1]) {
     const first = eyes.position.length/3
     for (let i = 0; i < ball.position.length; i += 3) {
@@ -496,18 +524,23 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     if (i > -11) mouth.index.push(a-2, a, a+1, a+1, a-1, a-2)
   }
   mesh('Mouth', { ...mouth, normal: normalsOf(mouth.position, mouth.index) }, { name: 'mouth', color: 0x2c1512, roughness: .7 }, undefined, headScale)
+  // The beard and brows follow the actual, coarser cheeks for this cut.
+  const split = faceSurface()
+  const roots = lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count).map(i => skin.first + split.of[i]) : skin.index
+  const strands = bristles(points, normals, roots, skin.first, o, ratio)
+  const strandSize = lowDetail ? 3 : 5
   const growth = { roughness: .56, map: strandTexture(), alphaTest: .4, side: DoubleSide }, base = new Color(hairColours[o.hairColour]), silver = new Color(0xc4beb4), band = new Color(outer)
   // The texture's streaks darken the hair, so its colour is lifted to match. Bristles turn grey one by one.
   const dyed = (tones, only) => tones.flatMap((tone, i) => {
     if (only && i >= only[0] && i < only[1]) return [band.r, band.g, band.b]
-    const strand = Math.floor(i/5), colour = only === null ? facialHair[strands.regions[strand]] : base
+    const strand = Math.floor(i/strandSize), colour = only === null ? facialHair[strands.regions[strand]] : base
     const c = colour.clone().lerp(silver, only === null ? jitter(strand, 91) < o.grey ? .9 : .25*o.grey : o.grey**1.4)
     c.multiplyScalar(tone*(only === null ? 1.15 : 1.35))
     // Below strand width the scalp shows through, even on an opaque alpha-tested mesh.
     if (only !== null && hair.scalp[i]) c.lerp(bare.color, hair.scalp[i])
     return [c.r, c.g, c.b]
   })
-  if (strands.index.length) mesh('Bristles', { ...strands, colours: dyed(strands.tones, null) }, { name: 'bristles', roughness: .56, side: DoubleSide }, i => ties(strands.roots[Math.floor(i/5)]), headScale)
+  if (strands.index.length) mesh('Bristles', { ...strands, colours: dyed(strands.tones, null) }, { name: 'bristles', roughness: .56, side: DoubleSide }, i => ties(strands.roots[Math.floor(i/strandSize)]), headScale)
   if (hair) {
     const position = hair.position.map((v, i) => v/1000 + [0, eyeY, eyeZ][i % 3])
     mesh('Hair', { position, uv: hair.uv, index: hair.index, colours: dyed(hair.tones, hair.band), normal: normalsOf(position, hair.index, true) }, { name: 'hair', ...growth }, i => {
@@ -518,6 +551,9 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     }, headScale)
   }
   if (o.hat !== 'none') dressHead(root, mesh, o, clothColours[o.hatColour], eyeY, eyeZ, headScale)
+  if (lowDetail) for (const piece of root.children) if (piece.name !== 'Skin') reduceDetail(piece)
+  if (!trousers) lineHems(root.getObjectByName('Briefs'))
+  if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
   const fabrics = {
     Shirt: o.top === 'button-up' ? 'plain' : 'knit', Trousers: 'twill', Briefs: 'knit', SportsTop: 'knit',
     Sleeves: 'plain', Tailoring: o.top === 'polo' ? 'knit' : 'plain',
@@ -526,6 +562,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   if (o.shoeDetail === 'high' && o.shoeStyle === 'trainers') fabrics.Shoes = 'plain'
   for (const piece of root.children) if (fabrics[piece.name]) textile(piece, fabrics[piece.name])
   if (bones) takePose(root, bones, o, scale, glass)
+  if (lowDetail) reduceDetail(root.getObjectByName('Skin'))
   return { root }
 }
 
@@ -636,7 +673,8 @@ function skinTexture(o, map, facialHair) {
       const [cheek, lip] = beardAt(beard, Math.abs(p[0])/(2*eyeX), (p[1] - seam)/(2*eyeX), p[2]), grown = Math.max(cheek, lip)*ease(p[1], -127, -114) // The neck uses the lower rim, so the paint ends above it.
       // Cut hairs are dark points, each about half a millimetre.
       const point = jitter(x + 1.7*y, 3) < .34 ? 1 : .35
-      const shade = grown*beard.paint*(beard.length ? .8 + .2*point : point*1.25)
+      const growth = o.detail === 'low' ? .86 + .47*point : .8 + .2*point
+      const shade = grown*beard.paint*(beard.length ? growth : point*1.25)
       if (shade > cover) {
         cover = shade
         ratio = lip > cheek ? ratios.moustache : ratios.beard
@@ -649,37 +687,43 @@ function skinTexture(o, map, facialHair) {
 }
 
 // Beard, moustache and brows, hair by hair. Each is rooted in the skin, lies the way it grows and ends in a point.
-function bristles(points, normals, part, o, ratio) {
+function bristles(points, normals, index, offset, o, ratio) {
   const { at, eyeX, seam } = faceSurface(), beard = beardStyles[o.beard], out = { position: [], normal: [], tones: [], index: [], roots: [], regions: [] }, cells = { beard: [], brow: [] }
   const place = i => [points[3*i], points[3*i+1], points[3*i+2]].map(v => v*1000/ratio)
-  for (let t = 0; t < part.index.length; t += 3) {
-    const ids = [...part.index.subarray(t, t + 3)], home = [0, 1, 2].map(k => ids.reduce((s, i) => s + at[i - part.first][k], 0)/3)
+  for (let t = 0; t < index.length; t += 3) {
+    const ids = [index[t], index[t+1], index[t+2]], home = [0, 1, 2].map(k => ids.reduce((s, i) => s + at[i - offset][k], 0)/3)
     if (home[1] < -135 || home[1] > 32 || home[2] < -92) continue
     const [a, b, c] = ids.map(place), n = cross(sub(b, a), sub(c, a)), area = Math.hypot(...n)/2
-    const brow = Math.max(...ids.map(i => browAt(at[i - part.first], eyeX, browsOf(o))))
+    const brow = Math.max(...ids.map(i => browAt(at[i - offset], eyeX, browsOf(o))))
     if (brow > .02) cells.brow.push([ids, area])
     if (beard?.length) {
-      const cover = Math.max(...ids.map(i => { const p = at[i - part.first]; return Math.max(...beardAt(beard, Math.abs(p[0])/(2*eyeX), (p[1] - seam)/(2*eyeX), p[2])) }))
+      const cover = Math.max(...ids.map(i => { const p = at[i - offset]; return Math.max(...beardAt(beard, Math.abs(p[0])/(2*eyeX), (p[1] - seam)/(2*eyeX), p[2])) }))
       if (cover > .04) cells.beard.push([ids, area])
     }
   }
   const grow = (list, every, salt, shape) => {
+    // At room distance the base colour still carries the growth pattern.
+    const room = o.detail === 'low'
+    const group = room ? (list === cells.brow ? 3 : beard.stands ? 16 : 12) : 1
+    every *= group
     let left = 0, n = 0
     for (const [ids, area] of list) for (left += area/every; left > 0; left--, n++) {
       let u = jitter(n, salt), v = jitter(n, salt + 1)
       if (u + v > 1) { u = 1 - u; v = 1 - v }
-      const w = [1 - u - v, u, v], blend = of => ids.reduce((s, i, k) => add(s, of(i), w[k]), [0, 0, 0]), home = blend(i => at[i - part.first])
+      const w = [1 - u - v, u, v], blend = of => ids.reduce((s, i, k) => add(s, of(i), w[k]), [0, 0, 0]), home = blend(i => at[i - offset])
       const hair = shape(home, n)
       if (!hair) continue
       const normal = unit(blend(i => [...normals.subarray(3*i, 3*i+3)])), root = blend(place), { flow, long, wide, lift, curl, tone } = hair
       const lie = unit(add(flow, normal, -dot(flow, normal))), side = cross(lie, normal), first = out.tones.length
       // Bowed out from the root and in again toward the tip.
-      for (const [t, stand, thin] of [[0, 0, 1], [.5, .62, .8], [1, 1 - curl, 0]]) for (const s of thin ? [-1, 1] : [0]) {
-        const p = add(add(add(root, lie, long*t), normal, .1 + lift*stand), side, s*wide*thin/2)
+      const blade = room ? [[0, 0, 1], [1, .32, 0]] : [[0, 0, 1], [.5, .62, .8], [1, 1 - curl, 0]]
+      for (const [t, stand, thin] of blade) for (const s of thin ? [-1, 1] : [0]) {
+        const p = add(add(add(root, lie, long*t), normal, .1 + lift*stand), side, s*wide*Math.sqrt(group)*thin/2)
         out.position.push(...p.map(q => q/1000)); out.normal.push(...unit(add(normal, side, s*.5))); out.tones.push(tone*(.84 + .3*t))
       }
       out.roots.push(ids[0]); out.regions.push(hair.region)
-      out.index.push(first, first + 1, first + 2, first + 1, first + 3, first + 2, first + 2, first + 3, first + 4)
+      out.index.push(first, first + 1, first + 2)
+      if (!room) out.index.push(first + 1, first + 3, first + 2, first + 2, first + 3, first + 4)
     }
   }
   const across = p => Math.sign(p[0]) || 1

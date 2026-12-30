@@ -346,6 +346,7 @@ function fields(){
     label.textContent=key==='ticks'?'Minute marks':(key.charAt(0).toUpperCase()+key.slice(1)).replace(/(?<=.)[A-Z]/g,c=>' '+c.toLowerCase())
     const input=document.createElement(p.type==='text'?'textarea':choices?'select':'input')
     input.id='option-'+key
+    if(kind==='human' && key==='detail')label.textContent='Whole figure detail'
     if(kind==='human' && key==='shoeEU')label.textContent='Shoe size (EU)'
     if(kind==='human' && key==='shoeSize')label.textContent='Relative shoe size'
     if(p.type==='text'){

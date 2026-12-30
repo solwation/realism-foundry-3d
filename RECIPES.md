@@ -2194,6 +2194,7 @@ and Older man reflect this change. Figure 1 at 1.75 m keeps its previous shape.
 ![Six invented people from the generator](examples/people.jpg)
 
 ```sh
+npm run make -- human room-guest.glb '{"detail":"low","stand":"seat","hold":"right","skin":"tan","shirt":"teal"}'
 npm run make -- human man.glb '{"height":1.82,"age":45,"weight":0.3}'
 npm run make -- human woman.glb '{"figure":0,"height":1.66,"skin":"brown","hair":"plait","hairColour":"black","smile":0.4,"stand":"step"}'
 npm run make -- human alpine.glb '{"height":1.75,"age":42,"skin":"tan","hair":"short","shirt":"white","top":"button-up","trousers":"navy","hat":"felt","hatColour":"green","shoeStyle":"leather","shoes":"charcoal"}'
@@ -2294,7 +2295,28 @@ COLOR_0. Skin and hair also have a PNG texture each: multiply the two, as glTF d
 hair is cut out with an alpha test, so it needs no sorting. Light a scene for
 skin and not for metal: the studio lowers its exposure to 0.62 for people.
 
-**Hair detail.** Use `hairDetail: "high"` (default) in the Studio face view,
+**Whole figure detail (#143).** Choose `detail: "low"` for people a few
+metres away, around 200 screen pixels per metre. The seated guest above
+uses 6,746 triangles for the person, plus 192 for the seat. A sample of five
+dressed adults including a full beard, a checked shirt and a polo ranged
+from 6,746 to 7,828 triangles, excluding seats and props. This is a target.
+Hats, extra layers and long hair can add more. At face distance you can
+see the coarser cheeks, fingers, folds and sparser beard.
+
+The default `detail: "high"` keeps existing recipes and enables the separate
+`hairDetail`, `hatDetail` and `shoeDetail` choices. Low uses fewer hair samples
+and the low hat and shoe levels regardless of those choices. Switching back
+in the studio restores them. Set detail at generation time. The same bones,
+grips, fabric motion and poses work at both levels. Vertex numbers differ
+between levels. For matching vertices use the same level and cut.
+
+Low still builds the shared surfaces and solves the grip on the full hand.
+Generation stays synchronous. The people sync module includes a 74 kB
+table of triangle indices decoded on first low use. After changing the base
+surface, cuts or contact landmarks, regenerate with the locked Three version
+using `node tools/people-detail.js`. Add `--check` to verify the committed table.
+
+**Hair detail with whole figure detail set to high.** Use `hairDetail: "high"` (default) in the Studio face view,
 about 0.65 m from the eyes. Short strands thin out at the hairline and the nape.
 The scalp contributes more colour towards their tips. Layers of tapered locks
 and a few loose strands break the outline. The chignon sits higher at the
@@ -2336,7 +2358,7 @@ Counts for the `Hair` mesh alone, including any tie, before or after GLB export.
 | `chignon` | 15,037 | 19,408 | 2,713 | 3,584 |
 
 Choosing `shirt: "none"` swaps `Shirt` and any tailoring for `Arms`, `Midriff` and either
-`SportsTop` with `Shoulders` or `Chest`. The latter uses 1,316 triangles from the same body.
+`SportsTop` with `Shoulders` or `Chest`. The latter uses 1,316 triangles at high detail and 390 at low detail.
 Nipple relief and tint follow the existing skin vertices and their bone weights.
 The other choices swap `Trousers` for `Briefs` and `Legs`, or `Shoes` and `Soles` for `Feet`. A figure with
 bare legs and classic shoes also has `Ankles`. The bra and briefs have a closed
@@ -2348,7 +2370,7 @@ The exposed toes move together on each foot's existing toe bone.
 
 In code, `human(options).root` from [people.js](src/people.js) is synchronous. The sync
 module is `people`. It includes the shared mug and its TypeScript helpers.
-Its data files are 1.80 MB, so load it when a figure is needed. One
+Its data files total 1.90 MB, so load it when a figure is needed. One
 figure takes up to a second to make. Make it once and keep it.
 
 ### Bones and poses

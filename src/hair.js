@@ -211,7 +211,9 @@ function fringeAt(cut, u, v, line) {
 export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
   const style = hairStyles[name]
   if (!style) return null
-  const { fall, knot, curls, bare, clipped } = style, sheet = new Sheet(), fine = detail === 'high'
+  const { fall, knot, curls, bare, clipped } = style, sheet = new Sheet(), fine = detail === 'high', room = detail === 'room'
+  // Full hair, low hair on a full figure, and low detail for the entire figure.
+  const samples = (high, low, distant) => fine ? high : room ? distant : low
   const all = skin.flat(), back = min(...all.filter(p => p[1] > 20).map(p => p[2])), front = max(...all.filter(p => p[1] > 40).map(p => p[2]))
   const centre = [0, 13, (back + front)/2], skull = radii(skin.filter(t => t.some(p => p[1] > -110)), centre, false)
   const way = (a, arc) => unit([78*sin(a)*sin(arc), 108*cos(arc), 98*cos(a)*sin(arc)])
@@ -238,7 +240,7 @@ export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
   const hangs = fall?.kind === 'sheet'
 
   // The body of the hair, down to a frayed edge on the skin.
-  const begin = bare ? bare.from : 0, cols = fine ? (curls ? 108 : 88) : 48, rows = fine ? (curls ? 32 : 21) : 13
+  const begin = bare ? bare.from : 0, cols = samples(curls ? 108 : 88, 48, 28), rows = samples(curls ? 32 : 21, 13, 8)
   sheet.patch(cols, rows, (u, v) => {
     const a = begin + u*(TAU - 2*begin), end = edge(a) + .014*sin(31*a), start = bare ? bareTo(bare, a, end) : .0001, arc = mix(start, end, v)
     const lift = bare ? mix(-4, .4, ease(v, 0, .25)) : v > .97 ? -.1 : .3
@@ -248,7 +250,7 @@ export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
 
   // Thin, curved hairs begin under the last row of dense hair. Unequal tips
   // leave the scalp visible between them, all the way round to the nape.
-  const fringe = fine ? 280 : 86
+  const fringe = samples(280, 86, 26)
   for (let i = 0; i < fringe; i++) {
     const a = begin + (i + jitter(i, 12))/fringe*(TAU - 2*begin)
     const length = (.018 + .065*jitter(i, 13))*(clipped ? .6 : 1)
@@ -263,7 +265,7 @@ export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
 
   // Corkscrews stand clear of the undercoat. Keep the final curl above the eyes.
   if (curls) {
-    const turns = fine ? 214 : 60
+    const turns = samples(214, 60, 18)
     for (let i = 0; i < turns; i++) {
       const a = i*2.39996, arc = edge(a)*Math.sqrt((i + .5)/turns)
       const r = curls.size*(.28 + .36*jitter(i, 9))/100, start = TAU*jitter(i, 8)
@@ -289,11 +291,11 @@ export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
   }
 
   // Locks laid over it as the hair is combed.
-  const count = clipped || curls ? 0 : bare ? (fine ? 32 : 12) : fine ? 96 : 38
+  const count = clipped || curls ? 0 : bare ? samples(32, 12, 5) : samples(96, 38, 14)
   for (let i = 0; i < count; i++) {
     const path = combed(style, i, count, edge), rise = (2 + 6*jitter(i, 1))*(bare || style.line === 'tied' ? .5 : min(1, style.top/14)), shift = jitter(i, 6), tone = .86 + .22*jitter(i, 7)
     const wide = .10 + .14*jitter(i, 8)
-    sheet.patch(fine ? 3 : 2, fine ? 11 : 6, (u, v) => {
+    sheet.patch(samples(3, 2, 1), samples(11, 6, 4), (u, v) => {
       const [a, down] = path(v), at = a + (u - .5)*wide*(1 - .94*v**2)/max(.3, sin(down))
       // Its roots follow the hairline over the whole width of the lock.
       const line = bare ? bareTo(bare, at, edge(at)) - bareTo(bare, a, edge(a)) : (style.line === 'tied' && i % 2) || style.back ? clamp(edge(at) - edge(a), -.25, .25) : 0, arc = min(down + line*(1 - v)**2, edge(at) - .08 + .055*jitter(i, 17))
@@ -302,7 +304,7 @@ export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
   }
   if (style.fringe) {
     const line = edge(0)
-    for (let layer = 0; layer < (fine ? 2 : 1); layer++) sheet.patch(fine ? 42 : 20, fine ? 12 : 7, (u, v) => {
+    for (let layer = 0; layer < (fine ? 2 : 1); layer++) sheet.patch(samples(42, 20, 12), samples(12, 7, 4), (u, v) => {
       const [a, arc, lift] = fringeAt(style.fringe, u, v*(1 - .05*layer), line), inside = min(arc, edge(a) - .12), d = way(a, arc)
       return [...add(centre, d, skull(d) + thick(a, inside)*mix(1, .25, ease(arc, inside, line + .25)) + lift*(1 - .3*layer) + .8 - layer), .9 + .14*abs(sin(9*PI*u + 2*v)) - .12*layer]
     }, (u, v) => [.37*layer + 2.5*u + .07*sin(v*5), .08 + .5*v + .42*ease(v, .66, 1)])
@@ -316,12 +318,12 @@ export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
       const x = (rx + lift)*r*sin(a), y = (ry + lift)*r*cos(a), z = (rz + lift)*(.95 + .05*coil)*sin(p)
       return middle.map((m, k) => m + (k ? 0 : x) + up[k]*y + out[k]*z)
     }
-    sheet.patch(fine ? 36 : 20, fine ? 22 : 12, (u, v) =>
+    sheet.patch(samples(36, 20, 14), samples(22, 12, 7), (u, v) =>
       [...wrap(TAU*u, PI*(v - .5), 0), .76], (u, v) => [2*v + 3*u, .1 + .4*u])
-    const loops = fine ? 38 : 10
+    const loops = samples(38, 10, 4)
     for (let i = 0; i < loops; i++) {
       const shift = jitter(i, 1), loose = fine && i%4 === 1
-      sheet.patch(loose ? 1 : 3, fine ? 20 : 10, (u, v) => {
+      sheet.patch(loose ? 1 : room ? 2 : 3, samples(20, 10, 6), (u, v) => {
         const a = TAU*(i/loops - v*(.73 + .33*shift)), p = PI*(v - .5) + (u - .5)*(loose ? .021 : .28)*sin(PI*v)
         const lift = sin(PI*v)*((loose ? 8 : 2 + 3*sin(PI*u)) + 3*shift) - 1
         return [...wrap(a, p, lift), .72 + .37*sin(PI*u) + .25*shift]
@@ -364,7 +366,7 @@ export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
       }
       // End the underlayer sooner than the outer locks. Each lock narrows
       // along its own wave and settles on the garment, including fine strays.
-      const rows = max(8, Math.round((fall.length + 90)/(fine ? 13 : 25)))
+      const rows = max(room ? 5 : 8, Math.round((fall.length + 90)/samples(13, 25, 40)))
       const lay = (across, middle, half, far, share, tone, shift) => {
         const base = across > 3, loose = across === 1
         const lines = Array.from({ length: across + 1 }, (_, i) => {
@@ -387,16 +389,16 @@ export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
           return [...point, tone*(base || loose ? 1 : .62 + .54*sin(PI*s))]
         }, (s, v) => [shift + (base ? 4 : loose ? .03 : .22)*s, .08 + .51*v + .41*ease(v, .72, 1)])
       }
-      lay(fine ? 54 : 26, 0, 0, 0, .79, .69, 0)
-      const locks = fine ? 40 : 22
+      lay(samples(54, 26, 14), 0, 0, 0, .79, .69, 0)
+      const locks = samples(40, 22, 9)
       for (let i = 0; i < locks; i++) {
         const middle = (i + .5 + .55*(jitter(i, 12) - .5))/locks
         const half = (.72 + .5*jitter(i, 13))/locks
-        lay(fine ? 3 : 2, middle, half, 5 + 9*jitter(i, 14), .83 + .23*jitter(i, 15), .92 + .28*jitter(i, 16), jitter(i, 17))
+        lay(samples(3, 2, 1), middle, half, 5 + 9*jitter(i, 14), .83 + .23*jitter(i, 15), .92 + .28*jitter(i, 16), jitter(i, 17))
         if (fine) lay(1, middle, .0013, 10 + 9*jitter(i, 4), .79 + .29*jitter(i, 8), 1.08, jitter(i, 7))
       }
     } else {
-      const rows = fall.plait ? (fine ? 60 : 42) : (fine ? 36 : 18), step = fall.length/rows, root = lock(fall.a, fall.arc, 2), line = [root]
+      const rows = fall.plait ? samples(60, 42, 20) : samples(36, 18, 10), step = fall.length/rows, root = lock(fall.a, fall.arc, 2), line = [root]
       let heading = unit(fall.leaves)
       for (let j = 1; j <= rows; j++) { heading = unit(lerp(heading, [0, -1, 0], clamp(step/42)*.8)); line.push(add(line[j-1], heading, step)) }
       const ring = (v, a) => {
@@ -414,7 +416,7 @@ export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
         const p = line[j].map((q, k) => q + side[k]*(w*size*sin(a) + sway(v)) + out[k]*t*size*cos(a))
         return [...(p[1] < -80 ? clear(p, 1.5) : p), shade*tone]
       }
-      const cols = fall.plait ? (fine ? 20 : 10) : (fine ? 28 : 14)
+      const cols = room ? 8 : fall.plait ? (fine ? 20 : 10) : (fine ? 28 : 14)
       sheet.patch(cols, rows, (u, v) => tail(u, v, 1, 1), (u, v) => [2*u, fall.plait ? .1 + .5*(v*8 % 1) : mix(.05, .84, v)])
       if (fine) for (let i = 0; i < 24; i++) {
         const shift = jitter(i, 4), loose = fall.plait || i%3 === 1

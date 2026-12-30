@@ -46,7 +46,7 @@ function depths(root, side, name) {
   }
   return found
 }
-const bodies = [{}, { figure: 0, height: 1.5 }, { height: 2.1, muscle: 1 }]
+const bodies = [{}, { figure: 0, height: 1.5 }, { height: 2.1, muscle: 1 }, { detail: 'low', stand: 'seat' }]
 
 for (const [name, touching] of Object.entries({
   default: digits, tulip: digits, flute: digits, wine: ['Thumb', 'Index', 'Middle', 'Ring'],
