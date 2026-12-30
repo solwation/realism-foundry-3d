@@ -32,10 +32,11 @@ regenerate the GLB with the pinned release.
 
 ## Pick up collective improvements
 
-Follow [the downstream agent workflow](DOWNSTREAM.md) on every stable release.
+Follow [the downstream agent workflow](DOWNSTREAM.md) on every stable release that
+[changes one of your modules](DOWNSTREAM.md#does-a-release-matter-to-this-project).
 Use the latest published stable release from GitHub, never an arbitrary tag.
 
-Exit 0 means current. Exit 3 means an update is available. Other failures
+From sync.js check, exit 0 means current. Exit 3 means that a newer release exists. Other failures
 need investigation. On 3, have a worker review the release, check out `$tag` in
 the Foundry clone so the sync tool matches it, and run
 `node tools/sync.js update ../my-app "$tag"` in an isolated checkout.

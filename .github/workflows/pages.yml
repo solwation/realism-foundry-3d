@@ -33,9 +33,9 @@ jobs:
           node-version: '24'
       - run: |
           set -eu
-          VERSION=$(node ci/release.js notes.md)
+          VERSION=$(node ci/release.js notes.md models.json)
           [ -n "$VERSION" ] || { echo "Nothing new for a project"; exit 0; }
-          gh release create "v$VERSION" examples/*.glb --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
+          gh release create "v$VERSION" models.json examples/*.glb --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
   publish:

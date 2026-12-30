@@ -17,6 +17,11 @@ const catalog = {
   mannequin: ['body-shape.js', 'foot-contact.js'],
   objects: ['objects.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']
 }
+// The module lists of this release, for ci/release.js.
+if (mode === 'modules') {
+  console.log(JSON.stringify(catalog))
+  process.exit(0)
+}
 if (!host || !['check','update','verify'].includes(mode)) throw Error('sync.js verify HOST | check/update HOST vX.Y.Z [modules...]')
 const git = (...args) => execFileSync('git', args, {cwd: import.meta.dirname})
 const hash = data => createHash('sha256').update(data).digest('hex')

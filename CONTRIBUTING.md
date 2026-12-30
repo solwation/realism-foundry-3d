@@ -26,6 +26,9 @@
    The version is the next patch. Raise the version in package.json in the same
    commit for a new model (minor) or a change that breaks saved options (minor
    before 1.0, major after). Do not create release tags by hand.
+   Each release also carries models.json with
+   [a version for every model](DOWNSTREAM.md#does-a-release-matter-to-this-project).
+   CI works them out from the files that changed, so never write them by hand.
    Every consumer can then [update the same source](UPSTREAM.md).
 
 ## Automatic checks
@@ -53,4 +56,5 @@ npm test && node --test ci/recipes.js ci/consumer.js && node ci/browser.js && no
 
 If a recipe changes on purpose, regenerate its saved model with the options from
 catalog.json. The checks do not judge realism. Look at the screenshots, which
-each run keeps for 14 days.
+each run keeps for 14 days. When the human looks better, run `node ci/icon.js`
+to render the project icon again.
