@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, Vector3 } from 'three'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { installCanvas } from '../tools/node-canvas.js'
+import { animations } from '../site/playback.js'
 import { inspect } from '../ci/glb.js'
 import { dog, poses } from '../src/dog.js'
 import { bodyOf, breeds } from '../src/dog-body.js'
@@ -147,5 +150,46 @@ test('saved dogs reload with their skeleton, pose and hair', async () => {
     for (const [name, p] of Object.entries(at)) assert.ok(scene.getObjectByName(name).getWorldPosition(new Vector3()).distanceTo(p) < 1e-5, name)
     const coat = meshes.find(m => m.name === 'Coat')
     assert.ok(coat.isSkinnedMesh && coat.material.map && coat.material.normalMap && coat.geometry.attributes.color)
+  }
+})
+
+test('the seated Spitz keeps its curl outside the back throughout live and saved wags', async () => {
+  installCanvas()
+  for (const detail of ['full', 'light']) {
+    const options = { breed: 'spitz', collar: 'teal', pose: 'sitting', detail }
+    const made = dog(options)
+    const bytes = await new GLTFExporter().parseAsync(made.root, { binary: true })
+    const { scene, problems } = await inspect(new Uint8Array(bytes))
+    assert.deepEqual(problems, [])
+    for (const model of [made, { root: scene }]) {
+      const { root } = model, mesh = root.getObjectByName('Coat')
+      const { position, skinIndex } = mesh.geometry.attributes
+      const wag = animations('dog', options, model).find(a => a.name === 'Wag tail')
+      // A separating plane parallel to the seated back. Skip the first two
+      // segments where the continuous skin blends into the rump.
+      const outward = new Vector3(0, Math.cos(1), -Math.sin(1)), v = new Vector3()
+      const back = [], curl = []
+      for (let i = 0; i < position.count; i++) {
+        const name = mesh.skeleton.bones[skinIndex.getX(i)].name
+        if (/^Tail[3-6]$/.test(name)) curl.push(i)
+        if (/Hips|Loin|Chest|Thigh/.test(name)) back.push(i)
+      }
+      assert.ok(back.length && curl.length)
+      const point = name => root.getObjectByName(name).getWorldPosition(new Vector3())
+      const base = point('Tail1'), tip = point('Tail6')
+      const projection = i => mesh.getVertexPosition(i, v).dot(outward)
+      for (let frame = 0; frame <= 24; frame++) {
+        wag.sample(frame * 2 * Math.PI / (24 * 9))
+        root.updateMatrixWorld(true)
+        near(point('Tail1').distanceTo(base), 0)
+        const gap = Math.min(...curl.map(projection)) - Math.max(...back.map(projection))
+        assert.ok(gap > .005, detail + ' clearance at frame ' + frame + ': ' + gap)
+        assert.ok(point('Tail6').y > point('Tail3').y)
+        if (frame === 6) assert.ok(Math.abs(point('Tail3').x) + Math.abs(point('Tail6').x) > .01)
+      }
+      wag.sample(Math.PI / 6)
+      wag.reset()
+      near(point('Tail6').distanceTo(tip), 0)
+    }
   }
 })

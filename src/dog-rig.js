@@ -121,6 +121,9 @@ export function rigOf(breed, frame, scale) {
 
     // Tail.
     const up = b.tail.up, seated = 1 - hips
+    // A curled tail follows the seated pelvis. Bend and wag in its frame,
+    // then rotate the whole arc so its tip stays behind the rising back.
+    const curl = b.tail.curl && sit ? turnX(-sit*slope) : null
     let q = world.Hips, at = 0, last = -slope
     for (let i = 0; i < 6; i++) {
       const name = 'Tail' + (i + 1), was = rest['Tail' + (i + 2)] ?? new Vector3(...tail[6]), dir = was.clone().sub(rest[name]), l = dir.length()
@@ -129,11 +132,12 @@ export function rigOf(breed, frame, scale) {
       last = clamp(Math.asin(want), last - .5, last + .4)
       const flat = b.tail.curl ? mix(last, up[i]*.85, p.look) : last
       const ground = b.tail.r[0] + (b.tail.r[1] - b.tail.r[0])*((i + 1)/6)**.8 + .2
-      const rise = Math.max(mix(up[i], flat, seated), Math.asin(clamp((ground - place[name].y)/l, -1, .9)))
+      const rise = Math.max(mix(up[i], flat, curl ? seated - sit : seated), Math.asin(clamp((ground - place[name].y)/l, -1, .9)))
       at += seated*.24*(b.tail.curl ? 1 - p.look : 1)*(i > 0)
       const swing = at + p.wag*(.25 + .75*(i/5))
       const next = new Vector3(-Math.sin(swing)*Math.cos(rise), Math.sin(rise), -Math.cos(swing)*Math.cos(rise))
-      set(name, between(dir, X, next, new Vector3(Math.cos(swing), 0, -Math.sin(swing))))
+      const orientation = between(dir, X, next, new Vector3(Math.cos(swing), 0, -Math.sin(swing)))
+      set(name, curl ? orientation.premultiply(curl) : orientation)
       q = world[name]
     }
 
