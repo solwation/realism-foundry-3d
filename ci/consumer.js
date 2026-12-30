@@ -73,6 +73,14 @@ async function use(path) {
       while (!(step = steps.next()).done) turns++
       if (turns < 10 || !modules.find(m => m.surfaceGeometry).surfaceGeometry(step.value.form).attributes.uv) throw Error('Expected a hat fitted in steps')
     }
+    const linen = modules.find(m => m.bedLinen)
+    if (linen) {
+      const { root, setBedding } = linen.bedLinen({ duvetCover: 'pineCheck', pillowcase: 'indigoStripe' })
+      setBedding('unmade')
+      const quilt = root.getObjectByName('Duvet')
+      if (quilt.material.name !== 'Quilt-pineCheck' || quilt.morphTargetInfluences[0] !== 1 ||
+          root.getObjectByName('Pillow').material.name !== 'Linen-indigoStripe') throw Error('Wrong bed linen')
+    }
     for (const lib of modules) {
       if (!Object.keys(lib).length) throw Error('Empty module')
       for (const kind of kinds) if (typeof lib[kind] === 'function') {

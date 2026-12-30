@@ -930,6 +930,31 @@ npm run make -- loftBed study.glb '{"computer":"laptop","headphones":"stand","ma
 npm run make -- loftBed furnished.glb '{"computer":"desktop","lamp":"table","books":"stack","headphones":"stand","bedding":"unmade"}'
 ```
 
+In Studio, **Edit** either bed. Pick **Duvet cover** (`duvetCover`) and
+**Pillowcase** (`pillowcase`) independently. Select the same name for a set.
+Both offer `peach` with a checked edge, grey-blue `mist`, green `pineCheck`,
+`indigoStripe` and a `marigold` print. Older links keep the peach cover and
+mist pillow. **Bedding** still selects only the initial pose. Copy link and
+GLB export preserve both fabric choices.
+
+```sh
+npm run make -- loftBed green.glb '{"duvetCover":"pineCheck","pillowcase":"pineCheck"}'
+npm run make -- loftBed mixed.glb '{"duvetCover":"marigold","pillowcase":"indigoStripe","bedding":"unmade"}'
+```
+
+For another 2 × 0.9 m bed, sync `bedLinen` alone or use the same file from
+`loftBed`. Place the two meshes together at the centre of the mattress top,
+with the pillow towards +X. Omit the frame and mattress from this call.
+
+```js
+import { bedLinen } from './src/realism-foundry-3d/bedding.js'
+
+const linen = bedLinen({ duvetCover: 'pineCheck', pillowcase: 'indigoStripe', detail: 'low' })
+linen.root.position.set(0, 0.52, 0)
+scene.add(linen.root)
+linen.setBedding('unmade')
+```
+
 All four desk choices default to `none`. Use any combination. The desktop
 setup includes a curved monitor, tower, keyboard and mouse. The screen is a
 static generated image. Power, USB and LED fittings stay on the furniture.
@@ -990,6 +1015,11 @@ directly. The latter preserves Foundry's folds and both endpoints.
 | --- | ---: | ---: | ---: | ---: |
 | Clear desk | 12 | 20,158 | 5,658 | 1,025,708 |
 | Furnished | 35 | 29,998 | 9,938 | 1,431,192 |
+
+The new prints add no meshes or triangles. With the locked exporter the
+high-detail clear bed uses 1,042,124 bytes for a pine check set or 1,046,924
+bytes for the marigold cover with an indigo stripe case. The low setting
+reduces resolution for the new prints and omits woven normal maps.
 
 ### Oktoberfest
 
