@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="icon.svg" width="112" height="112" alt="A wireframe cube being filled with molten metal">
+  <img src="icon.png" width="112" height="112" alt="A person from the generator, one half finished and the other half shown as its mesh">
 </p>
 
 # Realism Foundry 3D

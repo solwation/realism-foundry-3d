@@ -21,6 +21,7 @@ The original projects retain their own terms.
 | human-data.js | Derived from MakeHuman's base mesh hm08, macro and head targets, default rig and weights at makehumancommunity/makehuman a8bc2d54ff0ac92e78ff71431b1023eda42bf482, CC0 1.0 by its LICENSE.md, section C. Read as data. No MakeHuman program code, which is AGPL. |
 | people.js, posing in human.ts, tools/human-data.js and the saved people | Issue 17. Face proportions, colours, expressions, eyes and brows from Lunden's avatarhead.js at b77c0bdf2. Posing from UntappdBolaget people-build.ts at 895d80b. The clothes, shoes, hair and foot placement are new. Invented people only: no scans, photographs or likeness, and none of the hosts' named characters. |
 | voice.sh | New implementation of the project's documented offline speech processing recipe. No voices or binaries. |
+| icon.png and .github/social-preview.png | Rendered by [ci/icon.js](ci/icon.js) from the human above, so nobody real is shown. |
 | Studio, registry, tools, 3D clock and examples | New Foundry work. GLBs generated from the recipes below. Studio image captured locally with procedural lighting. The Pages build serves selected Three.js modules with their MIT license (three-LICENSE.txt). |
 
 ```sh

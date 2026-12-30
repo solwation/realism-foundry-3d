@@ -9,6 +9,7 @@ function copy(file,dest=file){
   copyFileSync(file,'dist/'+dest)
 }
 copy('catalog.json')
+copy('icon.png')
 copy('LICENSE','LICENSE.txt')
 copy('node_modules/three/LICENSE','three-LICENSE.txt')
 for (const name of ['index.html','studio.js','style.css']) copy('site/'+name,name)
