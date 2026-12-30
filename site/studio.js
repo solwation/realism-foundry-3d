@@ -10,6 +10,7 @@ import { saucer } from './src/saucer.js'
 import { taps } from './src/taps.js'
 import { espresso, grinder, jug } from './src/espresso.js'
 import { spoon } from './src/spoon.js'
+import { gramophone } from './src/gramophone.js'
 import { board } from './src/timber.js'
 import { human } from './src/people.js'
 import { validate } from './validate.js'
@@ -17,7 +18,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,taps,espresso,grinder,jug,spoon}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,taps,espresso,grinder,jug,spoon,gramophone}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)

@@ -5,7 +5,7 @@
   "entry": "AGENTS.md",
   "test": "npm test",
   "generate": ["node","tools/make.js","<kind>","<new-output.glb>","<options-json>"],
-  "finishes": ["brass","walnut","velvet","porcelain","ink","steel","enamel","creamware","celadon","glass"],
+  "finishes": ["brass","walnut","mahogany","velvet","porcelain","ink","gilt","steel","enamel","creamware","celadon","glass"],
   "recipes": {
     "clock": {
       "origin": "back centre, face toward +Z",
@@ -157,6 +157,22 @@
         "segments":{"integer":true,"min":16,"max":128,"default":48}
       }
     },
+    "gramophone": {
+      "origin":"centre of base, on Y=0, horn toward +Z, crank on +X. The needle rests at Y=0.1375",
+      "example":{"wood":"walnut","horn":"enamel","label":"celadon","turn":10},
+      "parameters":{
+        "bell":{"min":0.14,"max":0.24,"default":0.208},
+        "flutes":{"integer":true,"min":6,"max":14,"default":10},
+        "turn":{"integer":true,"min":-90,"max":90,"default":-18},
+        "track":{"unit":"ratio","min":0,"max":1,"default":0.35},
+        "lift":{"unit":"ratio","min":0,"max":1,"default":0},
+        "wood":{"type":"finish","default":"mahogany"},
+        "horn":{"type":"finish","default":"gilt"},
+        "metal":{"type":"finish","default":"brass"},
+        "label":{"type":"finish","default":"enamel"},
+        "segments":{"integer":true,"min":24,"max":256,"default":96}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"shape":"belgian","height":0.18},
@@ -231,7 +247,8 @@
     {"name":"Tap tower","path":"examples/taps.glb","kind":"taps","options":{}},
     {"name":"Espresso machine","path":"examples/espresso.glb","kind":"espresso","options":{}},
     {"name":"Coffee grinder","path":"examples/grinder.glb","kind":"grinder","options":{}},
-    {"name":"Milk jug","path":"examples/jug.glb","kind":"jug","options":{}}
+    {"name":"Milk jug","path":"examples/jug.glb","kind":"jug","options":{}},
+    {"name":"Horn gramophone","path":"examples/gramophone.glb","kind":"gramophone","options":{"segments":64}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},

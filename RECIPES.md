@@ -43,9 +43,9 @@ scene.add(cup.root)
   Height scales the whole vessel including the wall.
   [The profile library](src/glass.ts) uses millimetres and millilitres internally.
   Use pourGlassFor and pourProfiles when matching a pour to a serving size.
-- **Materials** include brass, walnut, velvet, steel, porcelain, ink, enamel,
+- **Materials** include brass, gilt, walnut, mahogany, velvet, steel, porcelain, ink, enamel,
   creamware, celadon and glass. [The registry](src/materials.js) supplies editable starting points.
-  Brass, walnut and velvet accept generated colour and roughness maps at
+  Brass, walnut, mahogany and velvet accept generated colour and roughness maps at
   64–1024 pixels in powers of two. Use environment lighting for metal and
   transmission. Dispose of geometries, maps and materials when retiring an object.
 
@@ -451,6 +451,75 @@ cup.position.set(...points.groups[0].cup)
 root.add(cup)
 scene.add(root)
 ```
+
+### Horn gramophone
+
+A wind-up table gramophone: a moulded case with raised panels and brass columns, a
+fluted horn with a rolled lip, a record on a platter, a jointed tone arm with a
+sound box and needle, and a crank. The base centre is at the origin, +Y is up, the
+horn faces +Z and the crank is on +X. The case is 34 × 30 cm and the whole is 81 cm tall.
+
+```sh
+npm run make -- gramophone parlour.glb '{"wood":"walnut","horn":"enamel","label":"celadon","turn":10}'
+npm run make -- gramophone phone.glb '{"segments":24}'
+```
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| bell | 0.208 | 0.14–0.24 | Radius of the horn's mouth |
+| flutes | 10 | integer 6–14 | Petals around the horn |
+| turn | -18 | integer -90–90 | Degrees the horn is turned from straight ahead, positive toward the crank |
+| track | 0.35 | 0–1 | Needle position, from the run-in groove (0) to the last (1) |
+| lift | 0 | 0–1 | From the needle in the groove (0) to 33 mm above it (1) |
+| wood | mahogany | any finish | The case. Mahogany and walnut have grain |
+| horn | gilt | any finish | The fluted bell |
+| metal | brass | any finish | Trim, column, arm, platter, neck and crank |
+| label | enamel | any finish | Ground colour of the printed label |
+| segments | 96 | integer 24–256 | Steps around the record. Sets all other detail too |
+
+| Segments | Triangles | GLB |
+| --- | --- | --- |
+| 24, for a phone or across a room | 14,700 | 0.38 MB |
+| 48 | 31,800 | 0.76 MB |
+| 64, the saved example | 48,100 | 1.1 MB |
+| 96 | 87,300 | 2.0 MB |
+
+It draws 16 meshes at every setting. The wood grain gets softer with fewer segments,
+so that it never breaks up into noise.
+
+Every moving part is a node whose origin is its real joint. Turn nothing else.
+
+| Node | Turn | Joint |
+| --- | --- | --- |
+| Platter | rotation.y, decreasing for clockwise from above | The spindle. Record, Label and Felt follow |
+| Tone-arm | rotation.y from userData.start to userData.end | The horn's column |
+| Arm-lift | rotation.x from 0 to userData.raised | The knuckle beside the column |
+| Crank | rotation.x, decreasing to wind | Its shaft in the case. The grip clears the table all the way round |
+| Horn | rotation.y | Its socket on the column. It clears the arm at every angle |
+
+With Arm-lift at 0 the needle's tip meets the record's surface at Y = 0.1375. The
+run-in groove is 137 mm from the spindle and the last one 72 mm. The node Needle holds
+the needle. There is no lid, because a horn stands where a lid would open.
+
+```js
+import { gramophone } from './src/realism-foundry-3d/gramophone.js'
+const player = gramophone({ segments: 48 })
+scene.add(player.root)
+// Your own round label. The picture fills the square around it, upright from the front.
+player.setLabel(new TextureLoader().load('label.jpg'))
+function update(dt, playing, progress) {
+  if (playing) player.platter.rotation.y -= dt * 2 * Math.PI / 1.8
+  player.pose(progress, playing ? 0 : 1)
+}
+```
+
+For the texture's colours, set its colorSpace to SRGBColorSpace. In a loaded GLB, set
+the texture as the map of the Label mesh and turn off vertexColors on its material.
+`setLabel(null)` brings the printed star back. The factory also returns `arm`,
+`head` (Arm-lift), `crank`, `horn` and `label`. Dispose of your own texture yourself.
+The record needs an environment map to show the streaks of its grooves. Keep its
+tangents and KHR_materials_anisotropy when optimizing, and keep COLOR_0 on the case,
+bell, record and label. The horn turns dark toward the throat through COLOR_0.
 
 ### Weathered timber
 

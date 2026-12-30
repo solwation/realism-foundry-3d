@@ -22,6 +22,7 @@ The original projects retain their own terms.
 | spoon.js and spoon.glb | New Foundry work for issue 25. Proportions estimated from general knowledge of teaspoons. No product was measured or copied. |
 | taps.js, tap-signs.js and taps.glb | Issue 29. UntappdBolaget at 2a03f497e supplied the tower, pulls and plaques (taps.ts), spacing (tap-layout.ts), outlets (tap-outlet.ts), card fan (tap-tags.ts), enamel castings (tap-charms.ts) and tray with rinsers (props.ts). Added linked chains, open lips, closed elbows and original stroke lettering. No label art, fonts, beer data or host motion. |
 | espresso.js, espresso.glb, grinder.glb and jug.glb | Written for UntappdBolaget (coffee-machine.ts at 2a03f497), moved here and refined for issue 23. The stepped crest and brass bars are general Art Deco motifs. No maker's machine was measured or copied, and it has no lettering or marks. |
+| gramophone.js, gramophone.glb, mahogany and gilt | Issue 27. Proportions, the horn's flare and flutes, the crank, the marks on the platter and the lifting arm from UntappdBolaget gramophone.ts and record-label.ts at e44f21208. The mouldings, column, sound box, wood grain and label are new Foundry work. Left out: the bar's ten track pictures, its seasonal ornaments and its playback. The label shows an invented star and no text. |
 | timber.js and board | New Foundry work for issue #9. Original procedural pattern and shader code, written from general knowledge of sawn timber and checked on synthetic boards only. No host code, scans, photographs or textures. |
 | body-shape.js and foot-contact.js | New Foundry work for issue 7. No host code or datasets. The mannequin made for the same issue was replaced by the human below. |
 | human-data.js | Derived from MakeHuman's base mesh hm08, macro and head targets, default rig and weights at makehumancommunity/makehuman a8bc2d54ff0ac92e78ff71431b1023eda42bf482, CC0 1.0 by its LICENSE.md, section C. Read as data. No MakeHuman program code, which is AGPL. |
@@ -47,6 +48,7 @@ node tools/make.js taps taps.glb
 node tools/make.js espresso espresso.glb
 node tools/make.js grinder grinder.glb
 node tools/make.js jug jug.glb
+node tools/make.js gramophone gramophone.glb '{"segments":64}'
 node tools/make.js glass goblet.glb '{"shape":"belgian"}'
 node tools/make.js glass irish.glb '{"shape":"irish"}'
 node tools/make.js glass beer-mug.glb '{"shape":"beerMug"}'

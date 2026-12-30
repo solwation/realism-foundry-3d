@@ -15,6 +15,7 @@ const catalog = {
   spoon: ['spoon.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   taps: ['taps.js', 'tap-signs.js', 'materials.js', 'finishes.ts'],
   espresso: ['espresso.js', 'materials.js', 'finishes.ts'],
+  gramophone: ['gramophone.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   timber: ['timber.js'],
   people: ['people.js', 'skeleton.js', 'hair.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'foot-contact.js'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.

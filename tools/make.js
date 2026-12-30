@@ -9,13 +9,14 @@ import { saucer } from '../src/saucer.js'
 import { taps } from '../src/taps.js'
 import { espresso, grinder, jug } from '../src/espresso.js'
 import { spoon } from '../src/spoon.js'
+import { gramophone } from '../src/gramophone.js'
 import { board } from '../src/timber.js'
 import { human } from '../src/people.js'
 import { installCanvas } from './node-canvas.js'
 
 installCanvas()
 const [kind, path, json = '{}'] = process.argv.slice(2)
-const factory = { clock, board, glass, human, shaker, jigger, bottle, mug, saucer, taps, espresso, grinder, jug, spoon }
+const factory = { clock, board, glass, human, shaker, jigger, bottle, mug, saucer, taps, espresso, grinder, jug, spoon, gramophone }
 if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
   throw Error('Usage: npm run make -- ' + Object.keys(factory).join('|') + ' output.glb [JSON options]')
 }
