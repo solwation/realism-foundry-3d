@@ -42,7 +42,10 @@ function frame(){
   const bounds=new T.Box3().setFromObject(root,true)
   const size=bounds.getSize(new T.Vector3())
   bounds.getCenter(controls.target)
-  let d=Math.max(size.y,size.x/camera.aspect,size.z)*(kind==='human'?1.95:2.65)
+  // A long suspension leaves little of the shade visible at the usual distance.
+  const tallPendant=kind==='lamp' && (params.style??'pendant')==='pendant' && size.y>4*size.x
+  const distance=kind==='human'?1.95:tallPendant?1.8:2.65
+  let d=Math.max(size.y,size.x/camera.aspect,size.z)*distance
   const eyes=root.getObjectByName('Eyes')
   $('face').hidden=!eyes
   $('face').setAttribute('aria-pressed',String(close))
