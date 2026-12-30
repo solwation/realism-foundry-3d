@@ -18,7 +18,7 @@ small{font-size:11px;font-weight:700;letter-spacing:1.55px;color:#894320}
 #reset{top:26px;right:26px}#face{top:74px;right:26px}#face[aria-pressed=true]{border-color:#864425;background:#ffe8d8}
 button,input,select{font:inherit;color:inherit;accent-color:#934621}
 button,select{background:#fffefa;border:1px solid #d1d1c9;border-radius:8px;cursor:pointer;padding:9px 12px}
-button:hover,select:hover{border-color:#864425}button:disabled{opacity:.5}
+button:hover,select:hover{border-color:#864425}button:disabled,input:disabled{opacity:.4}
 aside{padding:28px clamp(20px,2.4vw,36px);border-left:1px solid #dcdcd5}
 #saved{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px 0 22px;margin-bottom:22px;border-bottom:1px solid #dcdcd5}
 #saved button{font-size:12px;padding:8px 3px}

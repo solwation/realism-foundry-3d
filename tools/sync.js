@@ -12,7 +12,7 @@ const catalog = {
   mug: ['mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   saucer: ['saucer.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   timber: ['timber.js'],
-  people: ['people.js', 'hair.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'foot-contact.js'],
+  people: ['people.js', 'skeleton.js', 'hair.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'foot-contact.js'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.
   mannequin: ['body-shape.js', 'foot-contact.js'],
   objects: ['objects.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']

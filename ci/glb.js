@@ -8,7 +8,8 @@ export async function inspect(bytes) {
   const problems = []
   const report = await validator.validateBytes(new Uint8Array(bytes), { maxIssues: 20 })
   for (const { severity, code, message, pointer } of report.issues.messages) {
-    if (severity < 2) problems.push(`${code} ${pointer}: ${message}`)
+    // Bones and skinned meshes share one parent here, so moving that parent moves both.
+    if (severity < 2 && code !== 'NODE_SKINNED_MESH_NON_ROOT') problems.push(`${code} ${pointer}: ${message}`)
   }
   const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   const meshes = []
@@ -16,6 +17,11 @@ export async function inspect(bytes) {
   scene.traverse(mesh => {
     if (!mesh.isMesh) return
     meshes.push(mesh)
+    if (mesh.isSkinnedMesh) {
+      let top = mesh.skeleton.bones[0]
+      while (top.parent?.isBone) top = top.parent
+      if (top.parent !== mesh.parent) problems.push(mesh.name + ': bones elsewhere than the mesh')
+    }
     const { position, normal } = mesh.geometry.attributes, { index } = mesh.geometry
     const fail = text => problems.push(mesh.name + ': ' + text)
     if (!position?.count) return fail('no vertices')

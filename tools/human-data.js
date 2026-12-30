@@ -34,6 +34,23 @@ const eyeIds = ['l', 'r'].map(side => idsOf(base.faces.filter(f => f.group === `
 const targets = new Map()
 const load = async name => { if (!targets.has(name)) targets.set(name, parseTarget(await source(`targets/${name}.target`))) }
 
+// The rig in 52 bones with the names of VRM's humanoid, a parent before its children. Each
+// takes over the weights of the rig's own bones, and its joint is the head of the first.
+const digits = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'], joint3 = n => n ? ['Proximal', 'Intermediate', 'Distal'] : ['Metacarpal', 'Proximal', 'Distal']
+const humanoid = [['hips', null, 'root', 'pelvis.L', 'pelvis.R'], ['spine', 'hips', 'spine05', 'spine04'], ['chest', 'spine', 'spine03'], ['upperChest', 'chest', 'spine02', 'spine01', 'breast.L', 'breast.R'],
+  ['neck', 'upperChest', 'neck01', 'neck02', 'neck03'], ['head', 'neck', 'head'],
+  ...[['left', 'L'], ['right', 'R']].flatMap(([side, s]) => {
+    const of = (name, parent, ...own) => [side + name, parent[0] === '=' ? parent.slice(1) : side + parent, ...own.map(b => b + '.' + s)]
+    return [of('Shoulder', '=upperChest', 'clavicle', 'shoulder01'), of('UpperArm', 'Shoulder', 'upperarm01', 'upperarm02'), of('LowerArm', 'UpperArm', 'lowerarm01', 'lowerarm02'),
+      of('Hand', 'LowerArm', 'wrist', 'metacarpal1', 'metacarpal2', 'metacarpal3', 'metacarpal4'),
+      ...digits.flatMap((digit, n) => joint3(n).map((part, k) => of(digit + part, k ? digit + joint3(n)[k - 1] : 'Hand', `finger${n + 1}-${k + 1}`))),
+      of('UpperLeg', '=hips', 'upperleg01', 'upperleg02'), of('LowerLeg', 'UpperLeg', 'lowerleg01', 'lowerleg02'), of('Foot', 'LowerLeg', 'foot'),
+      of('Toes', 'Foot', 'toe2-1', ...[1, 2, 3, 4, 5].flatMap(t => [1, 2, 3].map(k => `toe${t}-${k}`)).filter(b => b !== 'toe2-1' && b !== 'toe1-3'))]
+  })]
+const parentOf = new Map(skeleton.map(b => [b.name, b.parent])), owner = new Map(humanoid.flatMap(([, , ...own], n) => own.map(b => [b, n])))
+// Bones without an entry, all in the face, follow the nearest one above them.
+const ownerOf = bone => { while (!owner.has(bone)) bone = parentOf.get(bone); return owner.get(bone) }
+
 // The one mix of ancestry for everybody, so skin colour never decides a shape.
 const ethnic = { african: 1/3, asian: 1/3, caucasian: 1/3 }
 async function person({ male, age, muscle = .5, weight = .5 }) {
@@ -94,7 +111,7 @@ for (const profile of list) {
   const joint = name => place(pose.head(name))
   shapes.push({ joint, points: points.map(place),
     marks: [...eyeIds.map(ids => place(eyeOf(points, ids).centre)), place(points[5054]), place(points[474]),
-      ...['L', 'R'].flatMap(s => ['upperleg01.', 'lowerleg01.', 'foot.', 'toe2-1.'].map(b => joint(b + s)))] })
+      ...['L', 'R'].flatMap(s => ['upperleg01.', 'lowerleg01.', 'foot.', 'toe2-1.'].map(b => joint(b + s))), ...humanoid.map(([, , first]) => joint(first))] })
 }
 
 // Surfaces. Every vertex is a mix of base vertices, so one recipe fits every shape.
@@ -255,24 +272,47 @@ for (const shape of shapes) {
   shape.out = out
 }
 
-// How much each leg bone carries a vertex: thigh, shin and foot, left then right.
-const legBones = ['L', 'R'].flatMap(s => {
-  const [thigh, shin, foot] = ['upperleg01.', 'lowerleg01.', 'foot.'].map(b => joints.subtree(b + s))
-  return [new Set([...thigh].filter(b => !shin.has(b))), new Set([...shin].filter(b => !foot.has(b))), foot]
-})
-const legs = vertices.flatMap(v => legBones.map((bones, n) => v.shoe ? +(n === (v.shoe[0] > 0 ? 2 : 5)) : v.of.reduce((s, [i, w]) => s + w*boneShare(weights, bones, i), 0)))
+// Which four bones carry a vertex, and how much of 255 each of them has.
+const bone = Object.fromEntries(humanoid.map(([name], n) => [name, n])), carried = []
+// Cloth moves with the skin under it, found in the pose of the base mesh, where nothing touches.
+const bare = idsOf(base.faces.filter(f => f.group === 'body')).filter(i => weights.has(i))
+const under = p => {
+  const near = []
+  for (const i of bare) {
+    const d = (base.vertices[i][0] - p[0])**2 + (base.vertices[i][1] - p[1])**2 + (base.vertices[i][2] - p[2])**2
+    if (near.length < 6 || d < near[5][1]) { near.push([i, d]); near.sort((a, b) => a[1] - b[1]); near.length = Math.min(6, near.length) }
+  }
+  return near.map(([i, d]) => [i, 1/(d + .01)])
+}
+for (const v of vertices) {
+  const share = new Map(), give = (n, w) => share.set(n, (share.get(n) ?? 0) + w)
+  if (v.shoe) {
+    // A shoe creases across the ball of the foot, about seven tenths of the way to its tip.
+    const toes = ease(.60, .82, v.shoe[1]/(RINGS - 1)), side = v.shoe[0] > 0 ? 'left' : 'right'
+    give(bone[side + 'Foot'], 1 - toes); give(bone[side + 'Toes'], toes)
+  } else for (const [i, w] of v.fit ? under(mixed(base.vertices, v.of)) : v.of) for (const [name, part] of weights.get(i) ?? [['root', 1]]) {
+    // The hem hangs from the hips, so a thigh that lifts goes up behind it.
+    const n = ownerOf(name)
+    give(v.part === 'shirt' && /UpperLeg/.test(humanoid[n][0]) ? bone.hips : n, w*part)
+  }
+  const most = [...share].filter(([, w]) => w > .004).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4), total = most.reduce((s, [, w]) => s + w, 0)
+  while (most.length < 4) most.push([0, 0])
+  const parts = most.map(([, w]) => Math.round(w/total*255))
+  parts[0] += 255 - parts.reduce((s, w) => s + w, 0)
+  carried.push(...most.map(([n], k) => parts[k] ? n : 0), ...parts)
+}
 
-// HUM1, little-endian: counts, triangles, leg weights in 1/255, then every shape's
-// marks and vertices in 0.1 mm. Shapes after the first are offsets from it. Each
+// HUM2, little-endian: counts and bones, triangles, four bones and four weights in 1/255
+// for each vertex, then every shape's marks (the last ones are the joints) and vertices in 0.1 mm. Shapes after the first are offsets from it. Each
 // shape is x, y and z in turn, as steps from the vertex before, low bytes first.
 const STEP = 10000, all = shapes.map(s => [...s.marks, ...s.out].flat().map(v => Math.round(v*STEP)))
 const index = parts.flatMap(p => p.index)
-const header = JSON.stringify({ marks: shapes[0].marks.length, vertices: vertices.length, shapes: shapes.length,
+const header = JSON.stringify({ marks: shapes[0].marks.length, vertices: vertices.length, shapes: shapes.length, bones: humanoid.map(([name, parent]) => [name, parent && humanoid.findIndex(b => b[0] === parent)]),
   parts: parts.map(({ name, first, count, index }) => ({ name, first, count, triangles: index.length/3 })) })
 const pad = text => text + ' '.repeat((4 - text.length % 4) % 4)
 if (all.some(shape => shape.some(v => !Number.isFinite(v) || Math.abs(v) > 32767))) throw Error('Outside the expected range')
-const bytes = Buffer.concat([Buffer.from('HUM1'), Buffer.from(Uint32Array.of(pad(header).length).buffer), Buffer.from(pad(header)),
-  Buffer.from(Uint16Array.from(index).buffer), Buffer.from(Uint8Array.from(legs, w => Math.round(w*255))),
+const bytes = Buffer.concat([Buffer.from('HUM2'), Buffer.from(Uint32Array.of(pad(header).length).buffer), Buffer.from(pad(header)),
+  Buffer.from(Uint16Array.from(index).buffer), Buffer.from(carried),
   ...all.map((shape, n) => {
     const count = shape.length/3, own = shape.map((v, i) => n ? v - all[0][i] : v), out = Buffer.alloc(shape.length*2)
     for (let k = 0, at = 0; k < 3; k++) for (let i = 0; i < count; i++, at++) {
