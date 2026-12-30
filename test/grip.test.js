@@ -50,7 +50,7 @@ const bodies = [{}, { figure: 0, height: 1.5 }, { height: 2.1, muscle: 1 }, { de
 
 for (const [name, touching] of Object.entries({
   default: digits, tulip: digits, flute: digits, wine: ['Thumb', 'Index', 'Middle', 'Ring'],
-  beerMug: digits, irish: ['Index', 'Middle', 'Ring', 'Little']
+  tumbler: digits, nosing: digits, beerMug: digits, irish: ['Index', 'Middle', 'Ring', 'Little']
 })) test('every finger meets the ' + name + ' and none goes into it', () => {
   bodies.forEach((body, i) => {
     const side = i % 2 ? 'left' : 'right', { root } = human({ ...body, hold: side, held: heldBy(name), hair: 'none', skeleton: 'humanoid' })
@@ -61,6 +61,22 @@ for (const [name, touching] of Object.entries({
     if (name === 'irish' && i === 2) return
     for (const part of touching) assert.ok(deep[part] > -1.5, 'misses: ' + part + ' ' + label)
   })
+})
+
+test('a low glass is held with a level hand, clear of what it stands on and with the thumb under the rim', () => {
+  for (const name of ['tumbler', 'nosing', 'shot']) for (const body of bodies.slice(0, 2)) {
+    const shape = GLASS_SHAPES[name], { root } = human({ ...body, hold: 'left', held: heldBy(name), hair: 'none', skeleton: 'humanoid' }), skin = root.getObjectByName('Skin'), { skinIndex } = skin.geometry.attributes
+    root.updateMatrixWorld(true)
+    const into = root.getObjectByName('leftGrip').matrixWorld.clone().invert(), least = { arm: Infinity, hand: Infinity }, label = name + ' ' + JSON.stringify(body)
+    for (let i = 0; i < skinIndex.count; i++) {
+      const [, part] = skin.skeleton.bones[skinIndex.getX(i)].name.match(/^left(LowerArm|Hand|Thumb|Index|Middle|Ring|Little)/) ?? []
+      if (part) least[part === 'LowerArm' ? 'arm' : 'hand'] = Math.min(least[part === 'LowerArm' ? 'arm' : 'hand'], skin.getVertexPosition(i, new Vector3()).applyMatrix4(skin.matrixWorld).applyMatrix4(into).y*1000 + shape.hold.at)
+    }
+    assert.ok(least.arm > -.5, 'forearm in the table: ' + least.arm + ' ' + label)
+    // A shot glass is shorter than a hand is wide.
+    if (name !== 'shot') assert.ok(least.hand > 0, 'hand in the table: ' + least.hand + ' ' + label)
+    assert.ok(depths(root, 'left', name).Thumb > -1.5, 'misses: Thumb ' + label)
+  }
 })
 
 test('both hands mirror each other, and a statue holds like a rig', () => {

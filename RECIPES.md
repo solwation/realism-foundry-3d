@@ -2444,6 +2444,9 @@ root.getObjectByName('rightGrip').add(beer)
 `held` is for code, as the outline is a function. Fitting takes 0.2–1.5 seconds more, so keep the
 figure. Skin may give up to 1.5 mm at a fold. Very large hands do not fit an Irish coffee glass:
 from about 2 m the thumb stays off its handle. [grip.js](src/grip.js) closes the hand.
+A glass held less than 5 cm above its foot, such as a tumbler, gets a level hand, so the
+forearm stays above the table. A project with its own rigged figures can install the
+`grip` module alone and call `holdVessel` with a `poser` on bones named as here.
 
 [skeleton.js](src/skeleton.js) holds the bones and poses. With a mug, the grip
 node sits on the centreline at the outermost bend of the handle and already

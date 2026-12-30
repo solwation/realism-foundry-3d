@@ -17,16 +17,22 @@ const AIR = .0004, GIVE = .0006
  * How a hand takes what it holds, for a figure 1.75 m tall. `back`: the axis lies this far behind the knuckles.
  * `off`: and this far under the palm at least. `lean`: how much the fingers rise round it. `spread`: how much of the
  * rested fingers' spread is left. `thumb`: where round the glass, from the palm, the thumb goes, `low` under the
- * index finger. `over`: or over the closed fingers, as in a fist.
+ * index finger. `over`: or over the closed fingers, as in a fist. A `low` glass is taken with a level hand and the thumb
+ * under the rim, so that neither the heel of the hand nor the forearm meets what it stands on.
  */
 const WAYS = {
   wall: { back: .014, off: 0, lean: .2, spread: .4, thumb: 1.75, low: .008 },
+  low: { back: .014, off: 0, lean: .06, spread: .4, thumb: 1.75, low: .026 },
   stem: { back: -.024, off: .0266, lean: .06, spread: .05, thumb: 2.4, low: .014 },
   handle: { back: .004, off: 0, lean: .1, spread: 0, over: .012 }
 }
 const NEAR = .005
 /** A stem is thinner than this. */
 const THIN = .011
+/** A glass held nearer its foot than this, for a figure 1.75 m tall, leaves no room for a leaning hand. */
+const LOW = .05
+/** And its hand stays this far above the foot, where the index finger, so far over the middle of the grip, allows it. */
+const CLEAR = .0015, INDEX = .036
 
 /** Checks what is held and returns `depth(x, y, z)`: how far (m) a point beside its axis is inside it, negative outside. */
 export function vessel({ radius, from = 0, to, at, handle }) {
@@ -66,7 +72,7 @@ export function vessel({ radius, from = 0, to, at, handle }) {
     return bar.tube - Math.sqrt(best + z*z)
   }
   const reach = Math.max(...outline.map(p => p[0]))
-  return { at, bar, radius, reach, wall: (x, y, z) => wall(Math.hypot(x, z), y), ring, depth: (x, y, z) => bar ? Math.max(wall(Math.hypot(x, z), y), ring(x, y, z)) : wall(Math.hypot(x, z), y) }
+  return { at, from, to, bar, radius, reach, wall: (x, y, z) => wall(Math.hypot(x, z), y), ring, depth: (x, y, z) => bar ? Math.max(wall(Math.hypot(x, z), y), ring(x, y, z)) : wall(Math.hypot(x, z), y) }
 }
 
 /**
@@ -75,7 +81,7 @@ export function vessel({ radius, from = 0, to, at, handle }) {
  */
 export function holdVessel(p, side, held, size, skin, separation = 0) {
   liftHand(p, side, size, separation)
-  const { bar, at } = held, way = WAYS[bar ? 'handle' : held.radius(at) < THIN ? 'stem' : 'wall']
+  const { bar, at, from, to } = held, way = WAYS[bar ? 'handle' : held.radius(at) < THIN ? 'stem' : at - from < LOW*size ? 'low' : 'wall']
   const name = (digit, joint) => side + digit + joint, chains = fingers.map(f => joints.map(j => name(f, j))), thumbs = thumb.map(j => name('Thumb', j))
   const own = handFrame(p, side), wrist = side + 'Hand'
   // The glass stays upright: the hand leans on it instead.
@@ -92,8 +98,9 @@ export function holdVessel(p, side, held, size, skin, separation = 0) {
   const base = new Vector3(), out = palm.clone(), beside = new Vector3()
   const place = depth => {
     base.copy(middle).addScaledVector(along, -way.back*size).addScaledVector(palm, depth)
+    base.addScaledVector(axis, lower)
     // From the handle in to the glass's own axis.
-    if (bar) base.addScaledVector(out, bar.out).addScaledVector(axis, lower)
+    if (bar) base.addScaledVector(out, bar.out)
   }
   // The glass's own frame: +X toward the handle, or toward the palm.
   const local = q => { const d = beside.copy(q).sub(base); return [-d.dot(out), at + d.dot(axis), d.dot(side3)] }
@@ -192,6 +199,12 @@ export function holdVessel(p, side, held, size, skin, separation = 0) {
     place(depth)
   }
   fold()
+  // Higher on a low glass until the little finger clears what it stands on, as long as the index finger still finds the wall.
+  if (way === WAYS.low) {
+    const lowest = Math.min(...skin().flatMap(([, points]) => points.map(q => local(new Vector3(...q))[1])))
+    lower = -Math.max(0, Math.min(from + CLEAR - lowest, to - at - INDEX*size))
+    if (lower) { place(depth); fold() }
+  }
   // The thumb comes round the near side, or lies over the index finger.
   const rest = new Vector3(), end = () => tip(thumbs, 2), knuckle = p.place(chains[0][0])
   if (way.over) {

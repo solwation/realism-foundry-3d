@@ -24,7 +24,8 @@ The host supplies Three.js and a TypeScript-capable build. The human module
 is standalone. The people module
 holds the whole human generator and needs only Three.js. The mannequin module holds the
 body shaping and foot contact files, which need no Three.js. Select objects for the full interactive factories and registry.
-Clock alone selects the lightweight canvas dial. Glass selects the
+Clock alone selects the lightweight canvas dial. Grip closes the hand of a host's own rigged figure round a glass and needs only
+Three.js. Glass selects the
 profiles and the handle, which need only Three.js. Materials alone selects
 the texture generators. Timber selects the weathered board finish and
 needs only Three.js. Drink holds the drinks with the glasses and cups that they fill. Espresso holds the machine with its grinder and jug, and espressoActions adds the coffee that runs from it. Surfaces holds the floors, worktops, panelling and coffered ceiling. Dog holds the five breeds with their skeleton and poses. A static art pipeline can instead keep a recipe and
