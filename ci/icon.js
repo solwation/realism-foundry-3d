@@ -24,7 +24,7 @@ async function draw(person, sizes) {
     if (part.name === 'Skin') part.material.roughness = .5
     // Hides the far side of the mesh.
     root.add(new T.Mesh(part.geometry, new T.MeshBasicMaterial({ color: 0x1d332b, clippingPlanes: mesh, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })))
-    if (['Eyes', 'Mouth', 'Bristles'].includes(part.name)) continue
+    if (['Eyes', 'Lashes', 'Mouth', 'Bristles'].includes(part.name)) continue
     root.add(new T.LineSegments(new T.WireframeGeometry(part.geometry), new T.LineBasicMaterial({ color: 0xf5efe0, clippingPlanes: mesh })))
   }
 

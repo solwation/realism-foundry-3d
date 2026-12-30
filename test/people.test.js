@@ -4,10 +4,13 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { beardStyles, hairStyles, human, humanRanges, skinTones } from '../src/people.js'
+import { eyeShape, lipMarks } from '../src/face-detail.js'
 import { exampleBody } from '../ci/example-body.js'
 import { pixelRows } from '../ci/pixels.js'
 import { attachShape, bodyShape, shapeBody, shapeVertex } from '../src/body-shape.js'
 import { footDefaults, footPlanter, solveFeet } from '../src/foot-contact.js'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { installCanvas } from '../tools/node-canvas.js'
 
 const { Box3, MeshStandardMaterial } = T
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, a + ' vs ' + b)
@@ -513,6 +516,102 @@ test('a seated person holds a single object toward the centre', () => {
     assert.ok((hold === 'left' ? 1 : -1)*grip.position.x > 0)
     assert.ok(Math.abs(grip.position.x) < .08)
     assert.equal(root.getObjectByName(hold === 'left' ? 'rightGrip' : 'leftGrip'), undefined)
+  }
+})
+
+// The highest skin in front of a place seen from the front, or -Infinity when nothing covers it.
+function skinOver(skin, x, y) {
+  const p = skin.geometry.attributes.position, index = skin.geometry.index
+  let front = -Infinity
+  for (let t = 0; t < index.count; t += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => index.getX(t + k)), [ax, ay, bx, by, cx, cy] = [a, b, c].flatMap(i => [p.getX(i) - x, p.getY(i) - y])
+    const u = ax*by - ay*bx, v = bx*cy - by*cx, w = cx*ay - cy*ax
+    if (u + v + w && (u >= 0 && v >= 0 && w >= 0 || u <= 0 && v <= 0 && w <= 0)) front = Math.max(front, (p.getZ(a)*v + p.getZ(b)*w + p.getZ(c)*u)/(u + v + w))
+  }
+  return front
+}
+// The middle of each pupil: where the iris map has its own middle.
+function pupils(eyes) {
+  const { position: p, uv } = eyes.geometry.attributes, found = []
+  for (let i = 0; i < p.count; i++) if (uv.getX(i) === .5 && uv.getY(i) === .5 && !found.some(q => Math.abs(q[0] - p.getX(i)) < 1e-6)) found.push([p.getX(i), p.getY(i), p.getZ(i)])
+  return found.sort((a, b) => a[0] - b[0])
+}
+
+test('the eyes keep their place, have depth and lashes, and the lids close over them', () => {
+  const triangles = part => part.geometry.index.count/3
+  for (const options of [{}, { figure: 0, age: 80, eyeSize: 1 }, { headWidth: 1, eyeSize: -1, skeleton: 'humanoid' }]) {
+    const { root } = human(options), eyes = root.getObjectByName('Eyes'), lashes = root.getObjectByName('Lashes'), skin = root.getObjectByName('Skin'), name = JSON.stringify(options)
+    const [right, left] = pupils(eyes), size = 1 + .1*(options.eyeSize ?? 0), box = boxOf(eyes)
+    // Each eyeball stays where the body has it, 29.3 mm from the middle on the usual one, and looks 2° inward from there.
+    near(left[0], -right[0], 1e-6); near(left[1], right[1], 1e-6)
+    if (!('figure' in options)) near(left[0]/box.max.x, (29.3 - 13.2*Math.sin(eyeShape.turn)*size)/(29.3 + eyeShape.radius*size), .004)
+    // The iris lies behind the white of the eye, and nothing hides a pupil.
+    assert.ok(box.max.z - left[2] > .0006, name + ' iris depth')
+    for (const pupil of [left, right]) assert.ok(skinOver(skin, pupil[0], pupil[1]) < pupil[2], name + ' open')
+    assert.ok(eyes.material.map && eyes.material.roughness < .3 && !root.getObjectByName('Cornea'))
+    assert.ok(triangles(lashes) >= 300 && lashes.geometry.attributes.position.array.every(Number.isFinite))
+    // Lashes grow from the lids: none further than a centimetre from the eyes.
+    const fringe = boxOf(lashes)
+    assert.ok(fringe.min.y > box.min.y - .002 && fringe.max.y < box.max.y + .002 && fringe.max.z < box.max.z + .016 && fringe.min.z > box.max.z - .012, name + ' lashes')
+    // Closed, the upper lid covers both pupils and takes its lashes down with it.
+    const shut = human({ ...options, blink: 1 }).root, lid = shut.getObjectByName('Skin')
+    for (const pupil of pupils(shut.getObjectByName('Eyes'))) assert.ok(skinOver(lid, pupil[0], pupil[1]) > pupil[2] + .001, name + ' shut')
+    assert.ok(boxOf(shut.getObjectByName('Lashes')).max.y < fringe.max.y - .002, name + ' lashes follow')
+    near(pupils(shut.getObjectByName('Eyes'))[1][0], left[0], 1e-9)
+    assert.equal(lid.geometry.attributes.position.count, skin.geometry.attributes.position.count)
+    assert.deepEqual(lid.geometry.index.array, skin.geometry.index.array)
+  }
+  // The cheap level: the same eyes in one mesh with fewer triangles, and the lashes painted on the lids.
+  const high = human({}).root, low = human({ eyeDetail: 'low' }).root, [right, left] = pupils(high.getObjectByName('Eyes'))
+  // At 1.75 m the pupils are 57.7 mm apart: the eyeballs 58.7 mm as before, less what they turn inward.
+  near(left[0] - right[0], .0577, .0003)
+  near((left[0] - right[0])/(pupils(human({ headWidth: 1 }).root.getObjectByName('Eyes'))[1][0]*2), 1/1.07, .002)
+  assert.equal(low.getObjectByName('Lashes'), undefined)
+  assert.ok(triangles(low.getObjectByName('Eyes')) < 450 && triangles(high.getObjectByName('Eyes')) + triangles(high.getObjectByName('Lashes')) < 2100)
+  near(pupils(low.getObjectByName('Eyes'))[1][0], pupils(high.getObjectByName('Eyes'))[1][0], .0002)
+  assert.notDeepEqual(low.getObjectByName('Skin').material.map.image.data, high.getObjectByName('Skin').material.map.image.data)
+  assert.deepEqual(low.getObjectByName('Skin').geometry.attributes.position.array, high.getObjectByName('Skin').geometry.attributes.position.array)
+  assert.throws(() => human({ eyeDetail: 'medium' }), RangeError)
+})
+
+test('the lips meet at rest, part for speech and lift for a smile', () => {
+  const { upperEdge, lowerRidge } = lipMarks, front = 684, corner = 4810, inside = 554
+  for (const options of [{}, { figure: 0, age: 85, weight: 1 }, { figure: .5, weight: -1, headLength: 1 }]) {
+    const at = extra => { const p = pointsOf({ ...options, ...extra }, 'Skin'); return i => [p.getX(i), p.getY(i), p.getZ(i)] }
+    const rest = at({}), speech = at({ speech: .5 }), smile = at({ smile: 1 }), name = JSON.stringify(options)
+    // The lower lip comes up under the upper one, so nothing dark shows between them.
+    assert.ok(rest(lowerRidge)[1] > rest(upperEdge)[1] && rest(front)[1] > rest(upperEdge)[1] - .0006, name + ' closed')
+    // Speech takes the lower lip down and leaves the whole upper lip where it was, inside too.
+    for (const i of [upperEdge, inside, 513, 398]) assert.deepEqual(speech(i), rest(i), name + ' upper lip ' + i)
+    assert.ok(rest(front)[1] - speech(front)[1] > .0025 && speech(upperEdge)[1] - speech(lowerRidge)[1] > .0015, name + ' open')
+    // A smile lifts and widens both corners alike.
+    assert.ok(smile(corner)[1] - rest(corner)[1] > .002 && smile(corner)[0] - rest(corner)[0] > .001, name + ' smile ' + (smile(corner)[1] - rest(corner)[1]))
+  }
+  // The red of the lips and the line between them are painted on the skin's map, on every tone.
+  const map = o => human(o).root.getObjectByName('Skin').material.map.image
+  const { data, width, height } = map({ pores: 0, moles: 0, blotches: 0 }), texel = (u, v) => [0, 1, 2].map(c => data[4*(Math.floor(v*height)*width + Math.floor(u*width)) + c])
+  // On the map the lips lie under the nose, 72 mm below the eyes: the line is darker than the lip above it, which is redder than the cheek.
+  const v = y => (y + 135)/250, lip = texel(.5, v(-67)), line = texel(.5, v(-72.6)), cheek = texel(.5, v(-40))
+  assert.ok(lip[0]/lip[1] > 1.2*cheek[0]/cheek[1] && line[0] < .85*lip[0], JSON.stringify({ lip, line, cheek }))
+})
+
+test('a saved file keeps the eyes and the lips as the generator made them', async () => {
+  installCanvas()
+  for (const options of [{}, { eyeDetail: 'low', blink: .4 }, { skeleton: 'humanoid', eyes: 'blue' }]) {
+    const { root } = human(options), bytes = await new GLTFExporter().parseAsync(root, { binary: true })
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, ''), name = JSON.stringify(options)
+    const eyes = scene.getObjectByName('Eyes'), made = root.getObjectByName('Eyes'), lashes = scene.getObjectByName('Lashes')
+    // An opaque, smooth eye with its iris map, the map's coordinates and the shade of the lids in its colours.
+    assert.ok(!eyes.material.transparent && eyes.material.roughness < .3 && eyes.material.vertexColors, name)
+    assert.deepEqual([eyes.material.map.userData.width, eyes.material.map.userData.height], [128, 128])
+    for (const key of ['position', 'uv', 'color']) assert.equal(eyes.geometry.attributes[key].count, made.geometry.attributes[key].count, name + ' ' + key)
+    const shades = new Set(Array.from({ length: eyes.geometry.attributes.color.count }, (_, i) => eyes.geometry.attributes.color.getX(i).toFixed(2)))
+    assert.ok(shades.size > 20, name + ' has ' + shades.size + ' shades')
+    assert.equal(Boolean(lashes), options.eyeDetail !== 'low', name)
+    if (lashes) assert.equal(lashes.geometry.index.count, root.getObjectByName('Lashes').geometry.index.count)
+    // The lips are in the skin's own map, which is saved whole.
+    const skin = scene.getObjectByName('Skin').material.map.userData, drawn = root.getObjectByName('Skin').material.map.image
+    assert.deepEqual([skin.width, skin.height], [drawn.width, drawn.height])
   }
 })
 

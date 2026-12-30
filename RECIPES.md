@@ -2221,7 +2221,9 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   fuller, the nose is finer and the neck slimmer. At 1 the face is the stored man's.
 - **headWidth**, **headLength**, **jaw**, **eyeSize**, **noseSize**, **noseWidth**, **ears**
   and **brows** vary the face from −1 to 1. 0 is the middle for that figure.
-- **smile**, **speech** and **blink** are expressions from 0 to 1.
+- **smile**, **speech** and **blink** are expressions from 0 to 1. At rest the lips meet. Speech
+  lowers the jaw and the lower lip. The upper lip stays. A blink brings the upper lid down over
+  the eye to the lower one, with its lashes.
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
 - Choose **None** (`"none"`) for **shirt**, **trousers** or **shoes** independently.
@@ -2258,6 +2260,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   as the foot pivots about the ball. Stature, seat height and grip stay as requested.
 - **hatDetail** and **shoeDetail** default to `high`. Choose `low` on a phone to
   simplify the trim and the soles and halve the print resolution on each axis.
+- **eyeDetail** defaults to `high`: the iris lies behind the white of the eye and reflects
+  the light as a cornea does, each lid has its lashes, and a line of tears and the pink
+  corner by the nose lie between the lids. Choose `low` on a phone or for a figure seen from
+  more than about three metres: the iris is drawn on the cornea, the lashes are a line
+  painted on the lids, and the eyes take 396 triangles in the same mesh instead of 1,788 in two.
 - **hair** is one of 21 cuts, or `none`. **beard** is `stubble`, `moustache`, `goatee`,
   `short`, `full` or `none`. **hairColour** also colours the brows, beard and moustache by default.
   Set **eyebrowColour**, **beardColour** or **moustacheColour** to any hair colour
@@ -2290,12 +2297,18 @@ Studio also enables **seat** on a flat humanoid for the **Sit** action.
 A link keeps the selected height. The figure still opens standing.
 
 The default GLB has one mesh for each of `Skin`, `Shirt`, `Bindings`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
-`Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
-tapered strand. Varying just the hairstyle on the default figure gives about 27,000–59,000
-triangles. A beard adds up to 27,000 triangles and 1.4 MB. Skin, eyes and hair carry their colours in
-COLOR_0. Skin and hair also have a PNG texture each: multiply the two, as glTF does. The
+`Lashes`, `Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
+tapered strand, and `Lashes` the same for both lids. Varying just the hairstyle on the default figure gives about 28,000–60,000
+triangles. A beard adds up to 27,000 triangles and 1.4 MB. Skin, eyes, lashes and hair carry their colours in
+COLOR_0. Skin, eyes and hair also have a PNG texture each: multiply the two, as glTF does. The
 hair is cut out with an alpha test, so it needs no sorting. Light a scene for
 skin and not for metal: the studio lowers its exposure to 0.62 for people.
+
+`Eyes` is opaque and smooth (roughness 0.24), so a lamp or a window shows in it as a
+highlight. Its 128-pixel map holds the iris and the pupil, and the vertex colours the eye
+colour and the shade of the lids. The eyes turn 2° toward each other, as at somebody a
+pace away. The red of the lips, their furrows, the line between them and the roots of the
+lashes are painted on the skin's map, so they follow every face shape and expression.
 
 **Whole figure detail (#143).** Choose `detail: "low"` for people a few
 metres away, around 200 screen pixels per metre. The seated guest above
@@ -2306,8 +2319,8 @@ Hats, extra layers and long hair can add more. At face distance you can
 see the coarser cheeks, fingers, folds and sparser beard.
 
 The default `detail: "high"` keeps existing recipes and enables the separate
-`hairDetail`, `hatDetail` and `shoeDetail` choices. Low uses fewer hair samples
-and the low hat and shoe levels regardless of those choices. Switching back
+`hairDetail`, `eyeDetail`, `hatDetail` and `shoeDetail` choices. Low uses fewer hair samples
+and the low eye, hat and shoe levels regardless of those choices. Its eyes have nine sides. Switching back
 in the studio restores them. Set detail at generation time. The same bones,
 grips, fabric motion and poses work at both levels. Vertex numbers differ
 between levels. For matching vertices use the same level and cut.

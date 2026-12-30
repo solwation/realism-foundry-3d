@@ -577,6 +577,7 @@
         "moustacheColour":{"enum":["followHair","black","espresso","brown","chestnut","auburn","honey","blond","grey","white"],"default":"followHair","when":{"beard":["full","short","goatee","stubble","moustache"]}},
         "grey":{"min":0,"max":1,"default":0,"unit":"ratio"},
         "eyes":{"enum":["brown","hazel","green","blue","grey"],"default":"brown"},
+        "eyeDetail":{"enum":["high","low"],"default":"high","when":{"detail":["high"]}},
         "hat":{"enum":["none","felt","tuft","party","foil"],"default":"none"},
         "hatColour":{"enum":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black"],"default":"green","when":{"hat":["felt","tuft","party","foil"]}},
         "hatSize":{"min":0.85,"max":1.15,"default":1,"unit":"ratio","when":{"hat":["felt","tuft","party","foil"]}},
