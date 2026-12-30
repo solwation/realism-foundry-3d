@@ -16,6 +16,7 @@ The original projects retain their own terms.
 | human.ts | UntappdBolaget people-build.ts, c768d6011. Project-written math and file readers. No MakeHuman software, data or generated faces. |
 | Shaker and jigger | Project-authored turning profiles from UntappdBolaget mixing-tools.ts and bar-tools.ts at 6f04a3564. Excludes product labels, scene and character logic. |
 | bottle.js and bottle.glb | Issue 30. Generic silhouettes, loft, closures and fill estimate from UntappdBolaget spirits.ts, package-pour.ts and bar-tools.ts at 2a03f497e. The split foil and stopper follow bottle-opening.ts. The glass and liquid use exportable materials in place of the bar lighting in spirit-look.ts. Sloping shoulders, punt and inset liquid from Lunden src/bottles.js at cc05ed8cd. The cavity, meniscus, pierced lid and hinged score are new. No maker-specific shapes, products, photographs or printed designs. |
+| Shelf detail, separate closures and shelf-bottle.glb | Issue 63. UntappdBolaget spirits.ts at 2a03f497e supplied the cork pushed back into an opened bottle, the idea of leaving out rings that barely shape the outline and one glass surface that carries the drink. The faceted shell, square corners, label edges, fit rules and glass blending are new Foundry work on the existing profiles. |
 | Coffee mug, creamware and celadon | New Foundry work for issue 8. Geometry written from the listed illustrative dimensions. No imported models, scenes, graphics or scans. |
 | Round bowl of the mug | New Foundry work for issue 15. An ellipse on a foot ring, with proportions estimated from general knowledge of cappuccino cups. No product was measured or copied. |
 | saucer.js and saucer.glb | New Foundry work for issue 16. A turned profile with proportions estimated from general knowledge of coffee saucers. No product was measured or copied. |
@@ -60,6 +61,7 @@ node tools/make.js saucer saucer.glb '{"well":0.027}'
 node tools/make.js spoon spoon.glb
 node tools/make.js glass mixing.glb '{"shape":"mixing"}'
 node tools/make.js bottle dash.glb '{"shape":"dash","liquid":"amber"}'
+node tools/make.js bottle shelf-bottle.glb '{"shape":"malt","glass":"clear","liquid":"amber","level":0.6,"closure":"screw","detail":"shelf"}'
 node tools/make.js spoon bar-spoon.glb '{"style":"bar","length":0.29}'
 node tools/make.js strainer strainer.glb
 node tools/make.js scoop scoop.glb

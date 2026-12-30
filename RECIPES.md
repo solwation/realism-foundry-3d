@@ -291,6 +291,7 @@ The proportions are illustrative estimates from two projects. Allow about
 npm run make -- bottle beer.glb
 npm run make -- bottle wine.glb '{"shape":"burgundy","glass":"olive","liquid":"red","level":0.8}'
 npm run make -- bottle tall-can.glb '{"shape":"can","height":0.165,"detail":"low"}'
+npm run make -- bottle shelf.glb '{"shape":"malt","glass":"clear","closure":"screw","detail":"shelf"}'
 ```
 
 | Shape | Nominal height in mm, in the same order | Moving parts |
@@ -315,7 +316,29 @@ are opaque aluminium. `liquid` is gold (default), amber, red, straw or clear.
 upright model. The tint and meniscus use PBR materials and vertex colours.
 Light the glass with an environment and put a background behind it for
 transmission. For a phone set `detail` to low (24 sides, against 72 for the
-default high). Both settings keep the closure, pivots and paper.
+default high). Both settings keep the closure, pivots and paper. For shelves
+and fridges with many packages set it to [shelf](#a-shelf-of-bottles).
+
+The table shows what closes each shape by default. Set `closure` to use
+another one that fits:
+
+| `closure` | Fits | Above the lip |
+| --- | --- | --- |
+| `standard` (default) | The closure in the table above | |
+| `crown` | `beer` and all wine shapes | 3 mm |
+| `screw` | Every bottle but `champagne` | 3.4 mm |
+| `stopper` | Every bottle but `dash` | 24.5 mm |
+| `cork` | Every bottle but `dash`. Pushed back into an opened bottle. Wine keeps its cut foil as `Sleeve` | 16.5 mm |
+| `foil` | `beer`, the still wines, `malt`, `pot`, `round`, `bell` and `slim` | 1.4 mm |
+| `wired` | `beer`, `flute` and `champagne` | 25.5 mm |
+
+A pair that cannot fit gives a RangeError that lists what does. In code
+`bottleClosures(shape)` returns that list and `bottleHeight(shape, closure)` the
+nominal height. The glass stays the same whatever closes it. Leave `height` out to keep its size too.
+
+`bottle` returns `root` and `points`, at every detail and in metres: `top`,
+`lip`, `fill` (the surface of the drink, null when empty) and `label` with `low`,
+`high` and `sweep`, the angle the paper covers around the front.
 
 Select the `bottle` sync module to supply your own artwork in Three.js.
 `Label` has UVs from 0 to 1. U runs left to right with 0.5 at the front
@@ -337,6 +360,52 @@ paper.map = artwork
 paper.needsUpdate = true
 scene.add(root)
 ```
+
+#### A shelf of bottles
+
+`detail: 'shelf'` is the same package as an outer surface only, from the same
+profiles. Outline, size, `points` and label UVs match the default model, so a
+hand can take a bottle off the shelf and hold the close-up one. It is for about
+1.5 m and further. `sides` is 12 (default) or 8 for phones. A square bottle has flat
+sides and cut corners at both. Below 1 m the 8 sides show in the lower edge
+of the label.
+
+Every part has the same attributes, with its colour in the vertices, so parts
+that share a material name merge as they are. Any mixture of bottles and cans
+becomes four draws: `Shelf glass`, `Blank paper`, `Shelf metal` and
+`Shelf cork and lacquer`. The glass is one surface with the drink baked in up to `points.fill`,
+without the transmission pass of the close-up model.
+
+| 100 mixed packages | Triangles | Draws |
+| --- | --- | --- |
+| `low` | 213,120 | 525, and most again for transmission |
+| `shelf`, 12 sides | 36,675 | 4 |
+| `shelf`, 8 sides | 24,555 | 4 |
+
+```js
+import { Mesh } from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { bottle } from './src/realism-foundry-3d/bottle.js'
+
+const batches = new Map()
+for (const { options, x, y, z } of stock) {
+  const { root } = bottle({ ...options, detail: 'shelf', sides: 8 })
+  root.position.set(x, y, z)
+  root.updateMatrixWorld(true)
+  root.traverse(part => {
+    if (!part.isMesh) return
+    const { name } = part.material
+    if (!batches.has(name)) batches.set(name, { material: part.material, parts: [] })
+    batches.get(name).parts.push(part.geometry.applyMatrix4(part.matrixWorld))
+  })
+}
+for (const { material, parts } of batches.values()) scene.add(new Mesh(mergeGeometries(parts), material))
+```
+
+To print the labels, give `Blank paper` one atlas and move the UVs of each `Label`
+into its own cell before merging. Overwrite `geometry.attributes.color` to
+tint a cap or a bottle. The glass colours are multiplied by their
+alpha, because its reflections are added on top at full strength.
 
 ### Coffee mug
 

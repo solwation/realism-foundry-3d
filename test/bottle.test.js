@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Vector3 } from 'three'
+import { Box3, Mesh, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { bottle, bottleHeight } from '../src/bottle.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { bottle, bottleClosures, bottleHeight } from '../src/bottle.js'
 import catalog from '../catalog.json' with { type: 'json' }
 
 const bounds = part => new Box3().setFromObject(part, true)
@@ -114,5 +115,158 @@ test('GLB preserves the crown, liquid and label UVs', async () => {
 
 test('invalid sizes, options and colours are refused', () => {
   for (const bad of [{ shape: 'constructor' }, { glass: 'greenish' }, { liquid: 42 }, { height: .08 },
-    { level: 1.1 }, { level: NaN }, { detail: 'other' }, { print: true }]) assert.throws(() => bottle(bad), RangeError)
+    { level: 1.1 }, { level: NaN }, { detail: 'other' }, { sides: 10 }, { closure: 'lid' }, { closure: 'dasher' }, { closure: 'constructor' }, { closure: null }, { print: true }]) assert.throws(() => bottle(bad), RangeError)
+})
+
+const meshes = root => {
+  const all = []
+  root.updateMatrixWorld(true)
+  root.traverse(part => { if (part.isMesh) all.push(part) })
+  return all
+}
+const triangles = part => (part.geometry.index?.count ?? part.geometry.attributes.position.count) / 3
+const close3 = (a, b, off = .001) => assert.ok(Math.abs(a - b) < off, a + ' vs ' + b)
+// The first part seen from outside, straight at the axis.
+function seen(root, height, angle) {
+  const way = new Vector3(Math.sin(angle), 0, Math.cos(angle))
+  const [hit] = new Raycaster(way.clone().multiplyScalar(.2).setY(height), way.clone().negate()).intersectObjects(meshes(root))
+  return hit
+}
+
+for (const shape of options.shape.enum) test(shape + ' on a shelf has the outline, paper and level of the close-up model', () => {
+  const model = bottle({ shape, level: .6 }), close = model.root
+  const low = meshes(bottle({ shape, detail: 'low' }).root).reduce((sum, part) => sum + triangles(part), 0)
+  for (const sides of [8, 12]) for (const height of [null, .165]) {
+    const { root, points } = bottle({ shape, level: .6, detail: 'shelf', sides, height }), all = meshes(root)
+    const { min, max } = bounds(root)
+    near(min.y, 0)
+    near(max.y, height ?? bottleHeight(shape))
+    near(points.top, max.y)
+    near(min.x, -max.x)
+    blankLabel(root)
+    for (const part of all) {
+      // Any two parts with one material merge as they are.
+      assert.deepEqual(Object.keys(part.geometry.attributes), ['position', 'normal', 'uv', 'color'])
+      assert.ok(part.geometry.index && part.material.vertexColors)
+      const { position, normal } = part.geometry.attributes, n = new Vector3()
+      assert.ok(position.array.every(Number.isFinite))
+      for (let i = 0; i < normal.count; i++) near(n.fromBufferAttribute(normal, i).length(), 1)
+    }
+    assert.ok(all.reduce((sum, part) => sum + triangles(part), 0) * (sides === 8 ? 6 : 4) < low)
+    const paper = bounds(root.getObjectByName('Label'))
+    near(paper.min.y, points.label.low)
+    near(paper.max.y, points.label.high)
+    // The paper lies on the glass everywhere, also between two corners.
+    const { low: foot, high: head, sweep } = points.label
+    for (const y of [.02, .5, .98]) for (let k = -11; k <= 11; k++) {
+      assert.equal(seen(root, foot + (head - foot) * y, sweep / 2 * k / 11.3 + 1e-5).object.name, 'Label')
+    }
+    if (height) continue
+    assert.deepEqual(points, model.points)
+    const body = shape === 'can' ? 'Can' : 'Glass'
+    const a = bounds(close.getObjectByName(shape === 'can' ? 'Label' : body)), b = bounds(root.getObjectByName(shape === 'can' ? 'Label' : body))
+    for (const axis of ['x', 'z']) close3(b.max[axis], a.max[axis])
+    close3(bounds(close).max.x, max.x)
+    // The same outline from the foot to the top, seen from the front.
+    for (let y = .004; y < bottleHeight(shape) - .001; y += .003) close3(seen(root, y, 0)?.point.z ?? 0, seen(close, y, 0)?.point.z ?? 0, .0022)
+  }
+})
+
+test('the shelf drink ends where the close-up drink does', () => {
+  for (const shape of options.shape.enum) for (const level of [.001, .3, 1]) {
+    const { root, points } = bottle({ shape, level })
+    near(bounds(root.getObjectByName('Liquid')).max.y, points.fill)
+    if (shape === 'can') continue
+    const glass = bottle({ shape, level, detail: 'shelf' }).root.getObjectByName('Glass').geometry.attributes
+    // Two rings meet at the surface, one in each colour.
+    const above = new Set(), below = new Set()
+    for (let i = 0; i < glass.position.count; i++) {
+      const y = glass.position.getY(i), colour = glass.color.getX(i)
+      // Skip the surface and the middle of the punt and the lip.
+      if (Math.abs(y - points.fill) < 1e-7 || Math.hypot(glass.position.getX(i), glass.position.getZ(i)) < 1e-9) continue
+      ;(y > points.fill ? above : below).add(colour)
+    }
+    assert.ok(above.size <= 1 && below.size === 1 && !above.has([...below][0]))
+  }
+  assert.equal(bottle({ level: 0 }).points.fill, null)
+  assert.ok(bottle({ level: 0, detail: 'shelf' }).root.getObjectByName('Glass'))
+})
+
+test('each closure sits on every bottle it fits and is refused by the others', () => {
+  const kinds = options.closure.enum
+  for (const [shape, fitting] of Object.entries({ beer: kinds, can: ['standard'], dash: ['standard', 'screw'], malt: ['standard', 'screw', 'stopper', 'cork', 'foil'],
+    champagne: ['standard', 'crown', 'stopper', 'cork', 'wired'] })) assert.deepEqual(bottleClosures(shape).toSorted(), fitting.toSorted())
+  for (const shape of options.shape.enum) for (const closure of kinds) {
+    if (!bottleClosures(shape).includes(closure)) {
+      assert.throws(() => bottle({ shape, closure }), { name: 'RangeError', message: /does not fit shape/ })
+      assert.throws(() => bottleHeight(shape, closure), RangeError)
+      continue
+    }
+    if (shape === 'can') continue
+    const standard = bottle({ shape }).root.getObjectByName('Glass').geometry.attributes.position.array
+    for (const [detail, sides] of [['high', 12], ['low', 12], ['shelf', 8], ['shelf', 12]]) {
+      const { root, points } = bottle({ shape, closure, detail, sides })
+      near(bounds(root).min.y, 0)
+      near(bounds(root).max.y, bottleHeight(shape, closure))
+      near(points.lip, bottle({ shape }).points.lip)
+      // One bottle, whatever closes it.
+      if (detail === 'high') assert.deepEqual(root.getObjectByName('Glass').geometry.attributes.position.array, standard)
+      const outer = { crown: ['Cap', .0045], screw: ['Cap', .0165], foil: ['Foil', .013], wired: ['Foil', .013] }[closure]
+      if (outer) for (let depth = .0003; depth < outer[1]; depth += .0007) for (let a = .01; a < 6.3; a += detail === 'shelf' ? .13 : 1.1) {
+        assert.equal(seen(root, points.lip - depth, a).object.name, outer[0], `${shape} ${closure} ${detail} at ${depth}`)
+      }
+      if (closure === 'cork' || closure === 'stopper') {
+        const cork = bounds(root.getObjectByName('Cork'))
+        assert.ok(cork.min.y < points.lip + 1e-7 && cork.max.y > points.lip + .0029 && cork.max.x < .0103)
+      }
+      if (closure === 'cork') assert.equal(!!root.getObjectByName('Sleeve'), ['bordeaux', 'burgundy', 'flute', 'champagne'].includes(shape))
+    }
+  }
+})
+
+test('a shelf of 100 mixed packages needs four draws and a fraction of low detail', () => {
+  const mixed = options.shape.enum.filter(shape => shape !== 'dash').flatMap(shape =>
+    bottleClosures(shape).map((closure, i) => ({ shape, closure, level: 1 - i * .15, ...shape === 'can' && { height: .165 } })))
+  function stand(detail, sides = 12) {
+    return Array.from({ length: 100 }, (_, i) => {
+      const { root } = bottle({ ...mixed[i % mixed.length], detail, sides })
+      root.position.set(.1 * (i % 20), .35 * Math.floor(i / 20), 0)
+      root.rotation.y = .1 * Math.sin(i)
+      return { root, parts: meshes(root) }
+    })
+  }
+  const total = all => all.reduce((sum, { parts }) => sum + parts.reduce((n, part) => n + triangles(part), 0), 0)
+  const low = stand('low')
+  for (const [sides, most] of [[8, 28000], [12, 42000]]) {
+    const shelf = stand('shelf', sides), batches = new Map()
+    for (const { material, geometry, matrixWorld } of shelf.flatMap(item => item.parts)) {
+      batches.set(material.name, [...batches.get(material.name) ?? [], geometry.clone().applyMatrix4(matrixWorld)])
+    }
+    assert.equal(batches.size, 4)
+    const merged = [...batches.values()].map(list => new Mesh(mergeGeometries(list)))
+    assert.ok(merged.every(part => part.geometry))
+    assert.equal(merged.reduce((sum, part) => sum + triangles(part), 0), total(shelf))
+    assert.ok(total(shelf) < most && total(shelf) * 5 < total(low), total(shelf) + ' of ' + total(low))
+    // Every package and its paper stand where the low ones do.
+    for (const [i, { root }] of shelf.entries()) for (const name of [null, 'Label']) {
+      const [a, b] = [root, low[i].root].map(item => bounds(name ? item.getObjectByName(name) : item))
+      for (const axis of ['x', 'y', 'z']) for (const end of ['min', 'max']) {
+        // Low detail rounds the width of the paper to its 24 sides.
+        const room = axis === 'y' ? 1e-6 : name === 'Label' ? .008 : .0045
+        assert.ok(Math.abs(a[end][axis] - b[end][axis]) < room, `${mixed[i % mixed.length].shape} ${name} ${end} ${axis}: ${a[end][axis] - b[end][axis]}`)
+      }
+    }
+  }
+  assert.ok(low.flatMap(item => item.parts).length > 400)
+})
+
+test('the shelf can keeps its ends and tab at any height', () => {
+  for (const top of [.116, .165]) {
+    const { root } = bottle({ shape: 'can', height: top, detail: 'shelf' })
+    near(place(root.getObjectByName('Tab')).z, .003)
+    near(top - place(root.getObjectByName('Tab')).y, .0017)
+    const paper = bounds(root.getObjectByName('Label'))
+    near(paper.max.x, .03325)
+    near(top - paper.max.y, .014)
+  }
 })

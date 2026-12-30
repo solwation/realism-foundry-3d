@@ -59,14 +59,16 @@
     },
     "bottle": {
       "origin":"centre of base, on Y=0, label toward +Z",
-      "example":{"shape":"bordeaux","glass":"olive","liquid":"red","level":0.8},
+      "example":{"shape":"bordeaux","glass":"olive","liquid":"red","level":0.8,"closure":"cork"},
       "parameters":{
         "shape":{"enum":["beer","can","malt","square","pot","tall","apothecary","squat","column","round","bell","slim","bordeaux","burgundy","flute","champagne","dash"],"default":"beer"},
         "height":{"min":0.09,"max":0.45,"nullable":true,"default":null,"naturalDefault":0.236},
         "glass":{"enum":["amber","clear","olive","green","blue"],"default":"amber"},
         "liquid":{"enum":["gold","amber","red","straw","clear"],"default":"gold"},
         "level":{"unit":"ratio","min":0,"max":1,"default":1},
-        "detail":{"enum":["low","high"],"default":"high"}
+        "closure":{"enum":["standard","crown","screw","stopper","cork","foil","wired"],"default":"standard","sameAsDefault":"crown"},
+        "detail":{"enum":["shelf","low","high"],"default":"high"},
+        "sides":{"enum":[8,12],"default":12,"when":{"detail":["shelf"]}}
       }
     },
     "mug": {
@@ -420,6 +422,7 @@
     {"name":"Cappuccino saucer","path":"examples/saucer.glb","kind":"saucer","options":{"well":0.027}},
     {"name":"Mixing glass","path":"examples/mixing.glb","kind":"glass","options":{"shape":"mixing"}},
     {"name":"Dash bottle","path":"examples/dash.glb","kind":"bottle","options":{"shape":"dash","liquid":"amber"}},
+    {"name":"Shelf bottle","path":"examples/shelf-bottle.glb","kind":"bottle","options":{"shape":"malt","glass":"clear","liquid":"amber","level":0.6,"closure":"screw","detail":"shelf"}},
     {"name":"Bar spoon","path":"examples/bar-spoon.glb","kind":"spoon","options":{"style":"bar","length":0.29}},
     {"name":"Cocktail strainer","path":"examples/strainer.glb","kind":"strainer","options":{}},
     {"name":"Ice scoop","path":"examples/scoop.glb","kind":"scoop","options":{}},

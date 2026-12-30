@@ -3,7 +3,7 @@ import { OrbitControls } from './addons/controls/OrbitControls.js'
 import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
 import { clock, glass, shaker, jigger, strainer, scoop, corkscrew, coaster, toolMat } from './src/objects.js'
-import { bottle } from './src/bottle.js'
+import { bottle, bottleClosures } from './src/bottle.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
 import { fridge, glassShelf, shelfHeight } from './src/storage.js'
@@ -104,7 +104,7 @@ function mount(model,reset=true){
   scene.add(root)
   // Transmission needs something behind the model to refract.
   let clear=kind==='winter'&&params.piece==='lights'
-  root.traverse(m=>{if(m.material?.transmission)clear=true})
+  root.traverse(m=>{if(m.material?.transmission || m.material?.name==='Shelf glass')clear=true})
   // The light is set for metal and glazed ware. Skin and fur need less of it.
   renderer.toneMappingExposure={human:.62,dog:.75}[kind]??1
   scene.background=clear?new T.Color(0x364b51):null
@@ -238,7 +238,7 @@ function fields(){
       container.append(toggle)
       if(!check.checked)continue
     }
-    const choices=p.type==='finish'?catalog.finishes:p.enum
+    const choices=p.type==='finish'?catalog.finishes:kind==='bottle' && key==='closure'?bottleClosures(params.shape):p.enum
     const label=document.createElement('label')
     label.textContent=key==='ticks'?'Minute marks':(key.charAt(0).toUpperCase()+key.slice(1)).replace(/(?<=.)[A-Z]/g,c=>' '+c.toLowerCase())
     const input=document.createElement(choices?'select':'input')
@@ -270,10 +270,11 @@ function fields(){
           fields()
           $('option-style').focus()
         }
-        // Each shape or shelf count starts at its own nominal height.
-        const natural=(kind==='bottle' && key==='shape') || (kind==='glassShelf' && key==='shelves')
+        // Each shape, closure or shelf count starts at its own nominal height.
+        const natural=(kind==='bottle' && ['shape','closure'].includes(key)) || (kind==='glassShelf' && key==='shelves')
         if(natural || (kind==='glass' && key==='shape')){
           delete params.height
+          if(kind==='bottle' && !bottleClosures(params.shape).includes(params.closure))delete params.closure
           fields()
           $('option-'+key).focus()
         }
