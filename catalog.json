@@ -453,6 +453,52 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "slab": {
+      "origin":"centre of the underside on Y=0, finish on top, grain and planks along X, the user's edge at +Z",
+      "example":{"finish":"marble","tone":"dark","width":1.2,"depth":0.6,"thickness":0.03,"wear":0.3,"gloss":0.9},
+      "parameters":{
+        "finish":{"enum":["herringbone","planks","strips","varnish","marble","stone"],"default":"herringbone"},
+        "tone":{"enum":["light","natural","dark"],"default":"natural"},
+        "width":{"min":0.2,"max":9.5,"default":1.5},
+        "depth":{"min":0.2,"max":9.5,"default":1},
+        "thickness":{"min":0.008,"max":0.15,"default":0.02},
+        "wear":{"unit":"ratio","min":0,"max":1,"default":0.5},
+        "gloss":{"unit":"ratio","min":0,"max":1,"default":0.7},
+        "seed":{"integer":true,"min":0,"max":65535,"default":1},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
+    "counterFront": {
+      "origin":"centre of the carcass on Y=0, panels facing +Z, the plinth's face at half the depth",
+      "example":{"width":3,"height":1.1,"depth":0.12,"plinth":0.12,"panel":0.6,"fittings":"lines","metal":"steel","tone":"light","detail":"low"},
+      "parameters":{
+        "width":{"min":0.6,"max":9.5,"default":2.2},
+        "height":{"min":0.75,"max":2.6,"default":0.92},
+        "depth":{"min":0.08,"max":1,"default":0.3},
+        "plinth":{"min":0.08,"max":0.4,"default":0.33},
+        "panel":{"min":0.4,"max":1.2,"default":0.735},
+        "fittings":{"enum":["hooks","lines","none"],"default":"hooks"},
+        "metal":{"enum":["brass","steel"],"default":"brass","when":{"fittings":["lines","hooks"]}},
+        "tone":{"enum":["light","natural","dark"],"default":"natural"},
+        "wear":{"unit":"ratio","min":0,"max":1,"default":0.5},
+        "gloss":{"unit":"ratio","min":0,"max":1,"default":0.7},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
+    "cofferedCeiling": {
+      "origin":"centre of the lowest beams' underside on Y=0, seen from below, main beams along Z",
+      "example":{"width":4.6,"depth":3.8,"coffer":1.1,"paint":"cream","detail":"low"},
+      "parameters":{
+        "width":{"min":0.9,"max":9.5,"default":3.1},
+        "depth":{"min":0.9,"max":9.5,"default":3},
+        "height":{"min":0.14,"max":0.6,"default":0.28},
+        "coffer":{"min":0.9,"max":2.4,"default":1.48},
+        "paint":{"enum":["green","cream","wine","wood"],"default":"green"},
+        "metal":{"enum":["brass","steel"],"default":"brass"},
+        "gloss":{"unit":"ratio","min":0,"max":1,"default":0.7},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"shape":"belgian","height":0.18},
@@ -622,7 +668,12 @@
     {"name":"Whisky on ice","path":"examples/whisky.glb","kind":"drink","options":{"glass":"tumbler","colour":"#a8500a","top":"none","fizz":0,"ice":3}},
     {"name":"Long drink with lime","path":"examples/long-drink.glb","kind":"drink","options":{"glass":"highball","colour":"#dce6e2","top":"none","ice":4,"iceSize":0.026,"garnish":"limeWheel"}},
     {"name":"Irish coffee","path":"examples/irish-coffee.glb","kind":"drink","options":{"glass":"irish","colour":"#1a0a05","top":"cream","fizz":0}},
-    {"name":"Cappuccino","path":"examples/cappuccino-rosetta.glb","kind":"drink","options":{"glass":"cappuccino","colour":"#2a1108","top":"rosetta","fizz":0}}
+    {"name":"Cappuccino","path":"examples/cappuccino-rosetta.glb","kind":"drink","options":{"glass":"cappuccino","colour":"#2a1108","top":"rosetta","fizz":0}},
+    {"name":"Herringbone floor","path":"examples/herringbone.glb","kind":"slab","options":{}},
+    {"name":"Marble slab","path":"examples/marble.glb","kind":"slab","options":{"finish":"marble","width":1.2,"depth":0.6,"thickness":0.03}},
+    {"name":"Bar counter top","path":"examples/counter-top.glb","kind":"slab","options":{"finish":"varnish","width":1.8,"depth":0.6,"thickness":0.06}},
+    {"name":"Counter front","path":"examples/counter-front.glb","kind":"counterFront","options":{}},
+    {"name":"Coffered ceiling","path":"examples/ceiling.glb","kind":"cofferedCeiling","options":{}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},

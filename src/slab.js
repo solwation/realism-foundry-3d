@@ -1,0 +1,284 @@
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, MirroredRepeatWrapping, PlaneGeometry } from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { lattice, noise } from './finishes.ts'
+import { blockAt, floors, parquet, pick, pixels, sheet, wave } from './parquet.js'
+
+// Floors, worktops and wall slabs with a real scale: 1 in a texture is always a number of metres.
+const mix = (a, b, t) => a + (b - a) * t
+const clamp = (n, low, high) => Math.min(high, Math.max(low, n))
+export const smooth = (n, a, b) => { const t = clamp((n - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+export function limits(values, ranges) {
+  for (const [name, [low, high]] of Object.entries(ranges)) {
+    if (!Number.isFinite(values[name]) || values[name] < low || values[name] > high) throw RangeError(`Expected ${name} from ${low} to ${high}`)
+  }
+}
+/** Roughness of a surface that measures `base` at the default gloss of 0.7. */
+export const shine = (base, gloss) => gloss < .7 ? mix(.78, base, gloss / .7) : mix(base, .35 * base, (gloss - .7) / .3)
+
+/** A moulding round the inside of a w by d opening, mitred at its corners. profile lists
+ * [in from the edge, height] from the frame to the panel. It faces down and in.
+ * The same profile listed backwards faces up and out, as the edge of a slab does. */
+export function moulding(w, d, profile) {
+  const position = [], index = [], corners = inset => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [sx * (w / 2 - inset), sz * (d / 2 - inset)])
+  for (let s = 0; s < 4; s++) {
+    const start = position.length / 3
+    for (const [inset, y] of profile) {
+      const at = corners(inset), a = at[s], b = at[(s + 1) % 4]
+      position.push(a[0], y, a[1], b[0], y, b[1])
+    }
+    for (let k = 0; k < profile.length - 1; k++) {
+      const v = start + 2 * k
+      index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2)
+    }
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(position, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(new Float32Array(position.length / 3 * 2), 2))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return g
+}
+
+// Each finish gives [r, g, b] at a point in metres, 0–255.
+// Straight walnut grain that ripples round the darker heartwood. It repeats after 1.68 m along X.
+function walnut({ base, contrast = 1 }, seed) {
+  const random = noise(4320 + seed), fibres = Array.from({ length: 2048 }, () => random() - .5), scale = 1024 / 1.68
+  return (x, z) => {
+    const t = x * scale * Math.PI / 512, y = z * scale
+    const d = y + 6 * Math.sin(t + y * .026) + 1.8 * Math.sin(t * 3 - y * .037), ring = d + 19 * Math.sin(d * .032 + Math.sin(t))
+    const shade = .95 + contrast * (.13 * Math.sin(.16 * ring) + .09 * Math.sin(.47 * ring) + .06 * Math.sin(2.4 * ring)
+      + .28 * fibres[(Math.floor(4 * d) % 2048 + 2048) % 2048] + .17 * (random() - .5))
+    return [base[0] * shade, base[1] * shade, base[2] * shade]
+  }
+}
+// Veins follow the bed of the stone in sets of wandering lines. Each line has its own strength,
+// thins out and breaks, with a sharp core and a soft halo. Distances are metres.
+function marble({ base, cloud, vein, strength }, seed) {
+  const s = 300 + 97 * seed, fbm = (x, z, k) => .55 * sheet(x, z, k) + .3 * sheet(2.1 * x + 7, 2.1 * z, k + 11) + .15 * sheet(4.3 * x, 4.3 * z + 3, k + 23) - .5
+  // [direction, distance between lines, width, strength, share of the line that shows]
+  const sets = [[.62, .34, .0042, 1, .66], [.5, .19, .0016, .62, .55], [-.35, .24, .0012, .5, .42], [1.05, .11, .0007, .4, .42], [.35, .06, .0005, .3, .4]].map(([turn, apart, ...rest], i) => [Math.cos(turn), Math.sin(turn), apart, ...rest, s + 5 * i])
+  return (x, z) => {
+    x += 20
+    z += 20
+    // One warp for all sets, from slow folds to a jagged edge.
+    const dx = .3 * fbm(2.1 * x, 2.1 * z, s) + .05 * (sheet(13 * x, 13 * z, s + 1) - .5) + .009 * (sheet(70 * x, 70 * z, s + 2) - .5)
+    const dz = .3 * fbm(2.1 * x, 2.1 * z, s + 40) + .05 * (sheet(13 * x, 13 * z, s + 3) - .5) + .009 * (sheet(70 * x, 70 * z, s + 4) - .5)
+    let veins = 0, mist = 0
+    for (const [c, n, apart, wide, strong, shown, k] of sets) {
+      const u = (x + dx) * c + (z + dz) * n, v = (z + dz) * c - (x + dx) * n, line = Math.round(v / apart + .7 * (wave(1.3 * u, k) - .5)), at = v / apart + .7 * (wave(1.3 * u, k) - .5) - line
+      const own = pick(line, k, 1), here = smooth(sheet(2.6 * u, 9 * line, k + 60) * .7 + .3 * own, 1 - shown - .16, 1 - shown + .2), dist = Math.abs(at) * apart
+      const w = wide * (.35 + 1.6 * own * sheet(5 * u, 3 * line, k + 61))
+      veins = Math.max(veins, strong * here * (.8 * Math.exp(-((dist / w) ** 1.5)) + .2 * Math.exp(-dist / (7 * w))))
+      // The stain spreads further to one side.
+      mist = Math.max(mist, strong * here * Math.exp(-dist / (at > 0 ? .008 + 5 * w : .02 + 13 * w)))
+    }
+    // Feathery grey bands lie along the bed.
+    const bed = [.81 * (x + dx) + .58 * (z + dz), .81 * (z + dz) - .58 * (x + dx)], body = .65 * smooth(fbm(1.3 * bed[0], 5.5 * bed[1], s + 80), -.06, .26) + .35 * smooth(fbm(6 * bed[0], 26 * bed[1], s + 83), -.05, .3), crystal = 1 + .03 * (pick(Math.floor(x / .0022), Math.floor(z / .0022), s) - .5)
+    veins *= strength
+    return base.map((n, c) => 255 * mix(mix(n, cloud[c], clamp(.75 * mist + .8 * body, 0, 1)), vein[c], veins) * crystal)
+  }
+}
+// Speckled stone: flecks of a few millimetres over a slow cloud.
+function speckled({ base, fleck }, seed) {
+  const s = 900 + 131 * seed
+  return (x, z) => {
+    x += 20
+    z += 20
+    const a = sheet(x / .0045, z / .0045, s), b = sheet(x / .0028, z / .0028, s + 1), slow = sheet(5 * x, 5 * z, s + 2)
+    const k = 1 + fleck * (1.1 * (a - .5) + .9 * smooth(b, .72, .95) - 1.25 * smooth(b, .3, .08) + .35 * (slow - .5))
+    return [255 * base[0] * k, 255 * base[1] * k, 255 * base[2] * k]
+  }
+}
+const RED_WALNUT = 0xbb9386
+/** The slab finishes: how to paint them, the polish they start from and the three tones. */
+const SLABS = {
+  varnish: { paint: walnut, rough: .13, metalness: .16, natural: { base: [119, 60, 33], color: RED_WALNUT }, light: { base: [186, 134, 84], contrast: .55 }, dark: { base: [119, 60, 33], color: 0x6b4a40 } },
+  marble: { paint: marble, rough: .11,
+    natural: { base: [.89, .885, .87], cloud: [.585, .605, .62], vein: [.36, .38, .4], strength: .9 },
+    light: { base: [.91, .87, .8], cloud: [.76, .665, .54], vein: [.5, .37, .24], strength: .85 },
+    dark: { base: [.06, .058, .062], cloud: [.15, .145, .148], vein: [.86, .83, .78], strength: .9 } },
+  stone: { paint: speckled, rough: .16,
+    natural: { base: [.5, .495, .49], fleck: .8 }, light: { base: [.761, .757, .733], fleck: .17 }, dark: { base: [.12, .12, .127], fleck: 1.1 } }
+}
+export const surfaceFinishes = [...Object.keys(floors), ...Object.keys(SLABS)]
+
+// The painted part of a slab is at most this long. Longer slabs repeat it, mirrored
+// like book-matched veneer, except along the walnut, whose grain meets itself.
+const PART = 1.68
+
+function paint(finish, tone, seed, width, depth, size) {
+  const w = Math.min(PART, width), d = Math.min(PART, depth), k = size / Math.max(w, d), columns = Math.round(w * k), rows = Math.round(d * k)
+  const at = SLABS[finish].paint(SLABS[finish][tone], seed), fine = size < 1024 ? 2 : 1, data = new Uint8Array(columns * rows * 4)
+  for (let y = 0, i = 0; y < rows; y++) for (let x = 0; x < columns; x++, i += 4) {
+    // A small map averages four points, or fibres finer than its pixels turn into patterns.
+    const sum = [0, 0, 0]
+    for (let k = 0; k < fine * fine; k++) at((x + (k % fine + .5) / fine) / columns * w, (y + (Math.floor(k / fine) + .5) / fine) / rows * d).forEach((n, c) => { sum[c] += n / fine / fine })
+    for (let c = 0; c < 3; c++) data[i + c] = clamp(Math.round(sum[c]), 0, 255)
+    data[i + 3] = 255
+  }
+  const map = pixels(data, columns, rows, true)
+  if (finish !== 'varnish') map.wrapS = MirroredRepeatWrapping
+  map.wrapT = MirroredRepeatWrapping
+  return { map, tile: [w, d] }
+}
+
+/** How hands, sleeves and glasses have left the polish of a whole slab, seen from above with
+ * the user's edge at +Z: roughness in green, full blue. wear 0.5 is a well-kept bar.
+ * wiped is a patch { x, z, rx, rz } in metres that somebody polishes. */
+export function wornPolish({ width, depth, rough = .13, wear = .5, seed = 1, wiped }) {
+  const random = noise(4381 + seed), broad = lattice(9, random), fine = lattice(160, random)
+  const pixel = Math.max(.0013, Math.max(width, depth) / 2560), columns = Math.max(8, Math.round(width / pixel)), rows = Math.max(8, Math.round(depth / pixel)), px = columns / width
+  const field = new Float32Array(columns * rows)
+  for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
+    const u = (x + .5) / columns, v = (y + .5) / rows, wx = (u - .5) * width, wz = (v - .5) * depth
+    let r = rough + .035 * (broad(u, v) - .5) + .02 * (fine(u, v) - .5)
+    const dist = wiped ? Math.hypot((wx - wiped.x) / wiped.rx, (wz - wiped.z) / wiped.rz) : 1
+    if (dist < 1) {
+      const dx = wx - wiped.x, dz = wz - wiped.z, k = (1 - dist) ** .7
+      r = r * (1 - k) + (.58 * rough + .02 * (.5 + .5 * Math.sin(40 * Math.hypot(dx, dz) + 6 * Math.atan2(dz, dx)))) * k
+    }
+    // Edges go dull where elbows and cuffs rest.
+    const front = Math.max(0, 1 - (1 - v) * depth / .035), rear = Math.max(0, 1 - v * depth / .02)
+    field[y * columns + x] = r + 2 * wear * (.14 * front * front + .06 * rear)
+  }
+  const stamp = (cx, cz, radius, apply) => {
+    const x0 = Math.floor((cx + width / 2 - radius) * px), x1 = Math.ceil((cx + width / 2 + radius) * px)
+    const y0 = Math.floor((cz + depth / 2 - radius) * px), y1 = Math.ceil((cz + depth / 2 + radius) * px)
+    for (let y = Math.max(0, y0); y <= Math.min(rows - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(columns - 1, x1); x++) {
+      const dx = x / px - (cx + width / 2), dz = y / px - (cz + depth / 2)
+      field[y * columns + x] += apply(Math.hypot(dx, dz), Math.atan2(dz, dx))
+    }
+  }
+  const area = width * depth, deep = .5 + wear
+  // Rings where glasses stood: a dried edge, often broken, and a faint bloom inside.
+  for (let i = Math.round(12.05 * area * wear); i > 0; i--) {
+    const cx = (random() - .5) * Math.max(0, width - .3), cz = depth * (-.1 + .55 * random()), radius = .03 + .012 * random()
+    const gap = 6.283 * random(), open = 1.2 * random(), strength = deep * (.2 + .16 * random())
+    stamp(cx, cz, radius + .006, (dist, angle) => {
+      const broken = Math.abs((angle - gap + 9.425) % 6.283 - 3.1416) < open / 2 ? .25 : 1, edge = Math.max(0, 1 - Math.abs(dist - radius) / .0034)
+      return strength * broken * edge * edge + (dist < radius ? .018 : 0)
+    })
+  }
+  // Soft smudges from hands and sleeves.
+  for (let i = Math.round(16.3 * area * wear); i > 0; i--) {
+    const cx = (random() - .5) * width, cz = (random() - .5) * depth, radius = .02 + .05 * random(), strength = deep * (.03 + .06 * random())
+    stamp(cx, cz, radius, dist => strength * Math.max(0, 1 - dist / radius) ** 2)
+  }
+  const data = new Uint8Array(columns * rows * 4)
+  field.forEach((r, i) => data.set([0, clamp(Math.round(r * 255), 0, 255), 255, 255], 4 * i))
+  const map = pixels(data, columns, rows, false)
+  map.wrapS = map.wrapT = ClampToEdgeWrapping
+  map.channel = 1
+  return map
+}
+
+// Cut a polygon in X and Z to the half-plane where axis * sign is at most limit.
+function cut(points, axis, sign, limit) {
+  const out = [], over = p => p[axis] * sign - limit
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length], a = over(p), b = over(q)
+    if (a <= 0) out.push(p)
+    if (a < 0 && b > 0 || a > 0 && b < 0) out.push([0, 1].map(k => p[k] + (q[k] - p[k]) * a / (a - b)))
+  })
+  return out
+}
+
+// Wood turns grey and pale where its varnish has gone.
+const TIRED = [1.04, 1.31, 1.2]
+function floor({ finish, tone, width, depth, thickness, wear, gloss, seed, detail }, ease, worn) {
+  const { width: w, length, tile, turn } = floors[finish], low = detail === 'low', light = tone === 'light', cos = Math.cos(turn), sin = Math.sin(turn)
+  // Another seed is another part of the same endless floor.
+  const shift = seed === 1 ? [0, 0] : [Math.floor(400 * pick(seed, 1, 3)) * tile[0] / 7, Math.floor(400 * pick(seed, 2, 3)) * tile[1] / 7]
+  const along = (x, z) => [x * cos + z * sin + shift[0], z * cos - x * sin + shift[1]], back = (a, b) => [(a - shift[0]) * cos - (b - shift[1]) * sin, (a - shift[0]) * sin + (b - shift[1]) * cos]
+  const across = .32 * Math.min(depth, 1.6)
+  // By default people walk along the middle.
+  worn ??= (x, z) => .8 * Math.exp(-((z / across) ** 2))
+  const gain = light ? 1.25 : 1.7, amount = light ? .3 : 1
+  const position = [], normal = [], uv = [], uv1 = [], color = [], index = []
+  const wornAt = (x, z) => clamp(2 * wear * worn(x, z) * (.6 + .8 * sheet(x * 1.7 + 40, z * 1.7 + 40, 41)), 0, 1)
+  function vertex(x, y, z, n, shade) {
+    const [a, b] = along(x, z), used = wornAt(x, z), age = .9 + .2 * sheet(x * .8 + 90, z * .8 + 90, 42)
+    position.push(x, y, z)
+    normal.push(...n)
+    uv.push(a / tile[0], b / tile[1])
+    uv1.push(x / width + .5, z / depth + .5)
+    color.push(...shade.map((k, c) => Math.min(1, k * age * mix(1, TIRED[c], .4 * used * (light ? .4 : 1)) / gain)))
+  }
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => along(x * width / 2, z * depth / 2)), low2 = k => Math.min(...corners.map(c => c[k])), high2 = k => Math.max(...corners.map(c => c[k]))
+  // Blocks overlap a little inside the joint. Less, and the background glitters through from afar.
+  const seen = new Set(), pieces = low ? 1 : Math.max(2, Math.round(length / .25)), step = finish === 'herringbone' ? w : length / 2, hair = .0005
+  for (let b = (Math.floor(low2(1) / w) + .5) * w; b < high2(1) + w; b += w) for (let a = low2(0); a < high2(0) + step; a += step) {
+    const { i, j, turned, rect: [a0, b0, a1, b1] } = blockAt(finish, finish === 'herringbone' ? (Math.floor(a / w) + .5) * w : a, b), id = i + ' ' + j
+    if (seen.has(id)) continue
+    seen.add(id)
+    const [r0, r1, r2] = [1, 2, 3].map(salt => pick(i, j, salt) - .5), bright = 1 + amount * .6 * r0, warm = amount * .15 * r1
+    const lie = [.032 * r1, 1, .032 * r2], long = Math.hypot(...lie), n = lie.map(k => k / long), shade = [bright + warm, bright, bright - warm]
+    for (let k = 0; k < pieces; k++) {
+      const p = k / pieces, q = (k + 1) / pieces
+      const [c0, d0, c1, d1] = turned ? [a0, mix(b0, b1, p), a1, mix(b0, b1, q)] : [mix(a0, a1, p), b0, mix(a0, a1, q), b1]
+      let shape = [[c0 - hair, d0 - hair], [c0 - hair, d1 + hair], [c1 + hair, d1 + hair], [c1 + hair, d0 - hair]].map(([a, b]) => back(a, b))
+      for (const [axis, size] of [[0, width], [1, depth]]) for (const sign of [-1, 1]) shape = cut(shape, axis, sign, size / 2 - ease)
+      if (shape.length < 3) continue
+      const first = position.length / 3
+      for (const [x, z] of shape) vertex(x, thickness, z, n, shade)
+      for (let v = 2; v < shape.length; v++) index.push(first, first + v - 1, first + v)
+    }
+  }
+  // The edge and the underside.
+  const rim = edge(width, depth, thickness, ease), first = position.length / 3, { position: p, normal: m } = rim.attributes
+  for (let i = 0; i < p.count; i++) vertex(p.getX(i), p.getY(i), p.getZ(i), [m.getX(i), m.getY(i), m.getZ(i)], [.8, .8, .8])
+  for (const i of rim.index.array) index.push(first + i)
+  const geometry = new BufferGeometry()
+  for (const [name, list, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['uv1', uv1, 2], ['color', color, 3]]) if (name !== 'uv1' || !low) geometry.setAttribute(name, new Float32BufferAttribute(list, size))
+  geometry.setIndex(index)
+  const polish = shine(light ? .33 : .27, gloss), { map, roughnessMap } = parquet({ pattern: finish, tone: light ? 'light' : 'natural', size: low ? 512 : 1024, rough: low ? null : polish, gain })
+  const options = { name: finish, map, vertexColors: true, color: tone === 'dark' ? 0xa58272 : 0xffffff, metalness: 0 }
+  if (low) return { geometry, material: new MeshStandardMaterial({ ...options, roughness: Math.min(1, polish + .11) }) }
+  // Worn varnish reflects less. A small map of the whole floor carries that beside the tile.
+  const k = 96 / Math.max(width, depth), columns = Math.max(4, Math.round(width * k)), rows = Math.max(4, Math.round(depth * k)), data = new Uint8Array(columns * rows * 4).fill(255)
+  for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) data[4 * (y * columns + x) + 3] = Math.round(255 * (1 - .75 * wornAt(((x + .5) / columns - .5) * width, ((y + .5) / rows - .5) * depth)))
+  const specularIntensityMap = pixels(data, columns, rows, false)
+  specularIntensityMap.wrapS = specularIntensityMap.wrapT = ClampToEdgeWrapping
+  specularIntensityMap.channel = 1
+  return { geometry, material: new MeshPhysicalMaterial({ ...options, roughness: 1, roughnessMap, metalnessMap: roughnessMap, specularIntensityMap }) }
+}
+
+// The eased edge and the underside of a slab whose top is flat.
+function edge(width, depth, thickness, ease) {
+  const side = moulding(width, depth, [[ease, thickness], [.3 * ease, thickness - .3 * ease], [0, thickness - ease]]), flat = moulding(width, depth, [[0, thickness - ease], [0, 0]])
+  return mergeGeometries([side, flat, new PlaneGeometry(width, depth).rotateX(Math.PI / 2)])
+}
+
+/** A slab with its base centred on Y=0 and the finish on top. Wood grain and planks run along X.
+ * worn(x, z) returns 0–1 where people walk on a floor. wiped is described at wornPolish. */
+export function slab({ finish = 'herringbone', tone = 'natural', width = 1.5, depth = 1, thickness = .02, wear = .5, gloss = .7, seed = 1, detail = 'high' } = {}, { worn, wiped } = {}) {
+  limits({ width, depth, thickness, wear, gloss, seed }, { width: [.2, 9.5], depth: [.2, 9.5], thickness: [.008, .15], wear: [0, 1], gloss: [0, 1], seed: [0, 65535] })
+  if (!surfaceFinishes.includes(finish) || !['light', 'natural', 'dark'].includes(tone) || !['low', 'high'].includes(detail) || !Number.isInteger(seed)) throw RangeError('Check finish, tone, seed and detail')
+  const options = { finish, tone, width, depth, thickness, wear, gloss, seed, detail }, low = detail === 'low', ease = Math.min(.0025, thickness / 5)
+  const root = new Group()
+  let made
+  if (Object.hasOwn(floors, finish)) made = floor(options, Math.min(.001, ease), worn)
+  else {
+    const geometry = mergeGeometries([new PlaneGeometry(width - 2 * ease, depth - 2 * ease).rotateX(-Math.PI / 2).translate(0, thickness, 0), edge(width, depth, thickness, ease)])
+    const { map, tile } = paint(finish, tone, seed, width + 2 * thickness, depth + 2 * thickness, low ? 512 : 1024), { position: p, normal: n, uv } = geometry.attributes, { rough, metalness = 0, [tone]: { color = 0xffffff } } = SLABS[finish]
+    const uv1 = new Float32Array(2 * p.count)
+    for (let i = 0; i < p.count; i++) {
+      // The figure runs on down the edge.
+      const down = thickness - p.getY(i), x = p.getX(i), z = p.getZ(i), sideways = Math.abs(n.getX(i)) > Math.abs(n.getZ(i))
+      uv.setXY(i, (x + width / 2 + thickness + (sideways ? Math.sign(x) * down : 0)) / tile[0], (z + depth / 2 + thickness + (sideways ? 0 : Math.sign(z) * down)) / tile[1])
+      uv1.set([x / width + .5, z / depth + .5], 2 * i)
+    }
+    const polish = shine(rough, gloss), base = { name: finish, map, color }
+    if (low) made = { geometry, material: new MeshStandardMaterial({ ...base, metalness: 0, roughness: Math.min(1, polish + .1) }) }
+    else {
+      geometry.setAttribute('uv1', new BufferAttribute(uv1, 2))
+      const roughnessMap = wornPolish({ width, depth, rough: polish, wear, seed, wiped })
+      made = { geometry, material: new MeshStandardMaterial({ ...base, metalness, roughness: 1, roughnessMap, metalnessMap: roughnessMap }) }
+    }
+  }
+  root.name = 'Surface'
+  const mesh = new Mesh(made.geometry, made.material)
+  mesh.name = 'Slab'
+  root.add(mesh)
+  return { root }
+}

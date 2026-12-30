@@ -1,0 +1,86 @@
+Changed models: mug, saucer, waterfront, oktoberfest, newYear, summer, gramophone, bell, chalkboard, snacks, palm, slab, counterFront, cofferedCeiling, drink, human.
+
+## Add shared floors, worktops, counter panelling and coffered ceilings (#48)
+
+Three new models. "Floor or slab" is herringbone parquet, one-strip or
+three-strip oak boards, a varnished walnut counter top, marble or
+speckled stone, each in three tones. "Counter front" is a panelled wood
+front with brass lines and hooks. "Coffered ceiling" has painted fields,
+brass lines and rosettes. All are in real metres. You choose the size,
+wear and gloss, and there is a light version for phones.
+
+Five saved models show them: a herringbone floor, a marble slab, a bar
+counter top, a counter front and a coffered ceiling.
+
+Apps get them in the new surfaces module, with an optional fine grain
+for wood, leather, brass and plaster seen up close. Existing models are
+unchanged.
+
+## Share New Year decorations and time-driven fireworks (#46)
+
+Add the newYear recipe and sync module, Studio previews and optional setTime for glass lettering and fireworks. The default balloon cluster adds 113,688 bytes. Keep timing policy, audio and toasts with the host.
+
+## Share projected ferry, sailboat, timed swell and painted waterfront (#47)
+
+## Extract Oktoberfest decorations and piped hearts from Beer Butler (#45)
+
+## Keep wall flags parallel to the sill and use room detail for distant eggs (#101)
+
+The batch API accepts a fly direction on table flags and eggDetail “room” on the drawing context. Default recipes and saved models are unchanged.
+
+## Expose summer ornaments for rooms with their own material batches (#101)
+
+Use summerParts for exact supports, inclined staffs, variable threads, counted flags and lit paper. The room supplies the drawing context, palette and lighting. Existing recipes, saved GLBs, pivots and Studio options stay unchanged.
+
+## Fill any glass or cup with a realistic drink (#33)
+
+New: the `drink` recipe and module. One call gives a glass or cup with what is in it:
+a drink whose colour deepens with its depth, foam with real bubbles, ice, garnish and dew.
+
+- It fits every shared glass, flat sides included, and four cups: mug, cappuccino, espresso and latte.
+- Tops: a head of foam, a ring of bubbles, crema, plain milk, a heart, a tulip, a rosetta and a layer of cream.
+- Garnishes: lime wheel, orange slice, three citrus twists, cherry, berries and coffee beans.
+- Colour is a plain colour, or an EBC number through `beerColour`.
+- `live()` bends light through the drink and its ice and returns one update per frame. The surface leans,
+  sloshes and rings, ice floats, and foam sinks and leaves lacing. The `light` setting and 32 segments suit a phone.
+- Light from all round shines in a pale, fizzy drink and hardly in a still or black one, so a beer is gold in a dim
+  bar and in a bright room. In a white cup coffee has a thin brown edge.
+- Five saved examples: beer, whisky on ice, long drink with lime, Irish coffee and cappuccino.
+- The studio shows the live look and has colour controls.
+
+The mug module also exports `mugCavity` and `cavityRadius`, the inside wall that a drink follows.
+
+What looks different: nothing in the existing models.
+
+No migration. Select the `drink` module to use it.
+
+## Add a potted palm with arching fronds that can sway (#38)
+
+New: palm() grows a kentia-like palm with a ringed stem, stalks out of a green sheath,
+arching fronds of separate folded leaflets, soil and a turned brass pot. Old fronds droop
+and have dry tips, and new ones stand pale in the middle.
+
+Height, fronds, stem, spread, pot width, pot finish and seed are options. wall is the room
+to a wall behind it, and the fronds bend up along it.
+
+sway(time, strength) moves the leaves in a slow draught without changing any geometry.
+Apps with their own leaf material can use the sway and thin attributes with swaying().
+
+For phones, detail: 'light' has the same fronds in the same places in 4,800 triangles.
+
+Select the palm module. No migration.
+
+## Add snacks: crisps, nuts, pretzels, buns, crayfish and gingerbread hearts (#40)
+
+New: snacks() serves crisps, mixed nuts and saffron buns in their bowls, crayfish under
+crowns of dill, pretzels on a turned stand and a gingerbread heart on a ribbon with any
+short word in icing. Every piece has its own shape, and a pile lies as it was dropped.
+
+They can be eaten. fill sets how much is left, from 0 to 1, take() gives back the top
+piece as its own mesh and lowers the pile, and serving: 'piece' makes one piece alone.
+Food, size, seed, bowl finish, word and ribbon are options.
+
+For phones, detail: 'light' keeps every part, piece and place in 720 to 4,330 triangles.
+All pieces in a dish are one draw call.
+
+Select the snacks module. No migration.

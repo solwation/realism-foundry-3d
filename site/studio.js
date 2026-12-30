@@ -26,6 +26,8 @@ import { snacks } from './src/snacks.js'
 import { palm } from './src/palm.js'
 import { drink } from './src/drink.js'
 import { board } from './src/timber.js'
+import { slab } from './src/slab.js'
+import { counterFront, cofferedCeiling } from './src/joinery.js'
 import { bareChestFrom, human } from './src/people.js'
 import { dog } from './src/dog.js'
 import { clone } from './addons/utils/SkeletonUtils.js'
@@ -36,7 +38,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -125,8 +127,10 @@ function frame(){
     d=.62/Math.min(1,camera.aspect)
   }
   const lying=kind==='spoon'||kind==='scoop'
-  const flat=(kind==='newYear'&&params.piece==='confetti')||(kind==='belongings'&&(['napkin','phone','bowl'].includes(params.item)||params.hanging==='no'))||kind==='coaster'||kind==='strainer'||(kind==='toolMat'&&params.layout==='bare')
+  const flat=(kind==='newYear'&&params.piece==='confetti')||(kind==='belongings'&&(['napkin','phone','bowl'].includes(params.item)||params.hanging==='no'))||kind==='coaster'||kind==='strainer'||kind==='slab'||(kind==='toolMat'&&params.layout==='bare')
   const view=kind==='waterfront'&&['quay','harbour'].includes(params.item)?new T.Vector3(0,0,.81):kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
+  // A ceiling is seen from the floor.
+  if(kind==='cofferedCeiling')view.set(-.31,-1,.69)
   camera.position.copy(controls.target).add(view.multiplyScalar(d))
   controls.minDistance=.35*d;controls.maxDistance=4*d
   target.copy(controls.target)
@@ -175,6 +179,7 @@ function mount(model,reset=true){
       material?.map?.dispose()
       material?.roughnessMap?.dispose()
       material?.normalMap?.dispose()
+      material?.specularIntensityMap?.dispose()
       material?.emissiveMap?.dispose()
       material?.dispose()
     }
@@ -543,7 +548,8 @@ async function start(){
     ['Interior','Furniture','stool banquette loungeTable loftBed belongings'],
     ['Interior','Plants','palm'],
     ['Interior','Decor & lighting','clock lamp winter summer oktoberfest newYear gramophone'],
-    ['Interior','Materials','board'],
+    ['Interior','Materials','board slab'],
+    ['Interior','Panelling & ceilings','counterFront cofferedCeiling'],
     ['Characters','People','human'],
     ['Characters','Animals','dog']
   ]

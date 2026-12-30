@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm, drink }
+const cases = { timber, body, palm, drink, fine }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -178,6 +178,36 @@ async function palm({ T, gpu, drawn }) {
     rows.push([`sway at ${time} s, strength ${strength}`, most, 5e-5])
   }
   if (!(widest > .02)) throw Error('The leaves do not move')
+  return rows
+}
+
+// Fine wear on a lit material, seen so closely that nothing fades.
+async function fine({ T, gpu, against, difference, drawn }) {
+  const { fineAt, fineDetail, fineKinds } = await import('/src/fine-detail.js')
+  const rows = [], pixel = .0004, slab = () => new T.Mesh(new T.BoxGeometry(.15, .09, .04))
+  for (const kind of Object.keys(fineKinds)) for (const [axis, side] of [['level', 0], ['upright', 0], ['level', 1]]) {
+    // An existing hook that shows the change in roughness and the relief in millimetres.
+    const material = new T.MeshStandardMaterial(), mesh = side ? new T.Mesh(new T.BoxGeometry(.04, .09, .15)) : slab()
+    material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor = vec4(fineRough, fineRelief * 1000., 0., 1.);')
+    }
+    mesh.material = fineDetail(fineDetail(material, kind, axis), kind, axis)
+    if (side) mesh.rotation.y = -Math.PI / 2
+    rows.push([`${kind}, ${axis}, ${side ? 'side' : 'front'}`, against(gpu([mesh], pixel), pixel, (x, y) => {
+      if (Math.abs(x) > .074 || Math.abs(y) > .044) return null
+      const { roughness, relief } = side ? fineAt([.02, y, -x], [1, 0, 0], kind, axis) : fineAt([x, y, .02], [0, 0, 1], kind, axis)
+      return [roughness, relief * 1000]
+    }), 2e-4])
+  }
+  const lit = change => {
+    const mesh = slab(), sun = new T.DirectionalLight(0xffffff, 3)
+    mesh.material = change(new T.MeshStandardMaterial({ color: 0x704126, roughness: .4 }))
+    mesh.rotation.y = .4
+    sun.position.set(-1, .3, 2)
+    return gpu([mesh, sun], pixel)
+  }
+  const plain = lit(m => m), worn = lit(m => fineDetail(m, 'wood'))
+  if (!drawn(plain) || !worn.every(Number.isFinite) || difference(plain, worn) < 1e-3) throw Error('The detail does not change the light')
   return rows
 }
 

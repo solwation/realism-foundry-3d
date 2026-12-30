@@ -1648,6 +1648,94 @@ still. GLTFLoader names its attributes `_sway` and `_thin`, so rename `_sway` to
 pivot is where the stem meets the soil. Soil has the same attributes as Plant, so an app can
 merge the two. Colours are in COLOR_0. Keep it when optimizing. Select the `palm` module.
 
+### Floors, worktops, panelling and ceilings
+
+Select the `surfaces` module. It holds three recipes: `slab` is a slab with
+a finish on top, `counterFront` a panelled counter front or wall panelling and
+`cofferedCeiling` a ceiling seen from below. All sizes are real metres, so a
+bigger floor gets more blocks and never bigger ones.
+
+```sh
+npm run make -- slab floor.glb '{"finish":"herringbone","tone":"dark","width":3,"depth":2,"wear":0.7}'
+npm run make -- slab worktop.glb '{"finish":"marble","width":1.8,"depth":0.62,"thickness":0.03,"gloss":0.9}'
+npm run make -- counterFront front.glb '{"width":3,"panel":0.6,"metal":"steel"}'
+npm run make -- cofferedCeiling ceiling.glb '{"width":4.6,"depth":3.8,"coffer":1.1,"paint":"cream"}'
+```
+
+| `finish` | What it is | Scale |
+| --- | --- | --- |
+| herringbone (default) | Oak blocks at 45° to the edges | 75 × 375 mm |
+| planks | One-strip oak boards along X | 180 × 2000 mm |
+| strips | Three-strip oak boards along X | 200 × 2200 mm |
+| varnish | Varnished walnut for a counter top | Figure repeats after 1.68 m |
+| marble | Veined, polished stone | Main veins about 0.34 m apart |
+| stone | Speckled granite or composite worktop | Flecks of 3–5 mm |
+
+- `tone` is `light`, `natural` (default) or `dark`. On oak that is white-stained,
+  plain or red-brown. On marble it is cream, white or black.
+- `wear` is 0–1, default 0.5. Floors grey and lose their shine along the middle.
+  Counter tops and stone get rings from glasses, smudges and a dull front edge.
+  The front gets scuffs on its plinth and a rubbed cap.
+- `gloss` is 0–1, default 0.7. Zero is matt and one is a mirror polish.
+- `seed` gives another part of the same floor or another slab.
+- `width` and `depth` are 0.2–9.5 m and `thickness` is 0.008–0.15 m.
+
+| `counterFront` | Default | Range |
+| --- | ---: | --- |
+| `width`, `height`, `depth` | 2.2, 0.92, 0.3 m | 0.6–9.5, 0.75–2.6, 0.08–1 |
+| `plinth` | 0.33 m | 0.08–0.4 |
+| `panel` | 0.735 m | 0.4–1.2 |
+| `fittings` | hooks | hooks (with lines), lines, none |
+
+`panel` is the wished distance between panels. The width is divided into a whole
+number of equal bays. The panels fill the height above the plinth, so a taller front
+gets taller panels. The top edge reaches 50 mm and the hooks 30 mm in front of the plinth.
+
+| `cofferedCeiling` | Default | Range |
+| --- | ---: | --- |
+| `width`, `depth` | 3.1, 3 m | 0.9–9.5 |
+| `height` | 0.28 m | 0.14–0.6 |
+| `coffer` | 1.48 m | 0.9–2.4 |
+| `paint` | green | green, cream, wine, wood |
+
+`height` runs from the brass lines under the main beams, at Y=0, to the top.
+Hang the ceiling at the room's lowest free height.
+
+In an app a second argument carries what belongs to the room.
+
+```js
+import { slab } from './src/realism-foundry-3d/slab.js'
+import { counterFront } from './src/realism-foundry-3d/joinery.js'
+import { fineDetail } from './src/realism-foundry-3d/fine-detail.js'
+
+// Where people walk and where a cloth polishes, in the slab's own metres.
+const floor = slab({ width: 6, depth: 5 }, { worn: (x, z) => Math.exp(-((x / .4) ** 2)) })
+const top = slab({ finish: 'varnish', width: 3, depth: .7, thickness: .06 }, { wiped: { x: 0, z: -.1, rx: .3, rz: .12 } })
+// Seats in front of the panels, and the room's light on them as [r, g, b].
+const front = counterFront({ width: 3 }, { stools: [-1, 0, 1], light: (x, y) => [y, y, y] })
+fineDetail(top.root.getObjectByName('Slab').material, 'wood')
+```
+
+- `parquet({ pattern, tone, size, rough })` in parquet.js returns the oak tile alone,
+  as `map`, `roughnessMap` and `tile` in metres, for a floor with a shape of its own.
+- `fineDetail(material, kind, axis)` adds grain, scratches and relief finer than a
+  texture to a Standard or Physical material. `kind` is wood, leather, brass or
+  plaster. `axis` is `level` (default) or `upright` for legs. It is a shader, so it
+  is not in a GLB. It costs a little per pixel. Leave it out on phones.
+- Reflections of the room in a counter top belong to the app.
+
+Use an environment light. Look at a floor from about 1.6 m, a counter top from
+0.5 m and a ceiling from 1–2 m. With `detail` set to `low` there is one smaller
+colour map and no roughness maps, so rings and lost shine are left out.
+Keep COLOR_0 and the second UV set when optimizing.
+
+| At the default size | Meshes | Triangles, high | Triangles, low |
+| --- | ---: | ---: | ---: |
+| Herringbone floor | 1 | 306 | 192 |
+| Other slabs | 1 | 28–256 | 28–126 |
+| Counter front | 2 | 2,856 | 890 |
+| Coffered ceiling | 2 | 3,516 | 828 |
+
 ### Weathered timber
 
 The timber finish is for outdoor boards: silvered wood with growth rings, end

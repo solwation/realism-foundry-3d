@@ -27,7 +27,7 @@ body shaping and foot contact files, which need no Three.js. Select objects for 
 Clock alone selects the lightweight canvas dial. Glass selects the
 profiles and the handle, which need only Three.js. Materials alone selects
 the texture generators. Timber selects the weathered board finish and
-needs only Three.js. Drink holds the drinks with the glasses and cups that they fill. Dog holds the five breeds with their skeleton and poses. A static art pipeline can instead keep a recipe and
+needs only Three.js. Drink holds the drinks with the glasses and cups that they fill. Surfaces holds the floors, worktops, panelling and coffered ceiling. Dog holds the five breeds with their skeleton and poses. A static art pipeline can instead keep a recipe and
 regenerate the GLB with the pinned release.
 
 ## Pick up collective improvements
