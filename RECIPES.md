@@ -970,6 +970,74 @@ lights off and hides the flames.
 GLBs store the exported instant. The host supplies any room lights, bloom,
 dates and mounting locations.
 
+#### Composing winter decorations in a room
+
+Use `winterParts()` from the same sync module to batch multiple pieces at
+their original coordinates. Give the same `seed`, `detail`, `ribbon`, `finish`
+and `lights` as for `winter()`. Add `reducedMotion` here too. All coordinates
+are local to the returned group, in metres. Call `build()` once when done.
+
+```js
+import { winterParts } from './src/realism-foundry-3d/winter.js'
+
+const room = winterParts({
+  detail: 'low', lightTrees: true, garlandSprigs: false, externalLights: true
+})
+const arch = [[-0.8, 1.4, 0], [-0.8, 2, 0], [0, 2.8, 0], [0.8, 2, 0], [0.8, 1.4, 0]]
+room.garland(arch)
+room.ribbon(arch, 0x9e1022, 0.014, 12, 0.02)
+room.string(arch.map(([x, y, z]) => [x, y, z + 0.07]), 0.045)
+room.place('bow', [0, 2.8, 0.08])
+room.place('bridge', [2, 1.1, 0], { yaw: -Math.PI / 2 })
+room.place('tree', [-2, 0, 0])
+const { root, bulbs, wicks, twinkle } = room.build()
+scene.add(root)
+```
+
+- `place(piece, point, { yaw, size, lit })` rotates about +Y in radians,
+  with defaults 0, 1 and 4. The point marks the base of a tree, candlestick
+  or bridge, the centre of a paperStar, wreath or bauble, or the knot of a bow.
+- `swag(supports, sag = 0.07, piece = 'garland')` hangs a complete garland
+  or `'lights'` between supports. To follow an exact arch instead, use the
+  path methods below. Both accept the same point formats and limits as
+  `winter()`. The returned `anchors` and `root.userData.supports` record
+  placements and path points in call order, including repeated runs.
+- `garland(path, tinsel, fullness = 1, spacing = 1)` adds fir unless given
+  an array of tinsel colours. Fullness multiplies needle length and spacing
+  multiplies the sampling distance (minimum multiplier 0.1).
+- `ribbon(path, colour, width = 0.016, turns = 0, radius = 0, tail = false)`
+  follows the path. Set `tail` for [cloth motion](#cloth-motion) on an open,
+  unwound end. Import `ribbonSections(path, width, turns, radius, step)` for
+  pairs of edge vectors to animate separately. Use steps of 0.024 m on low
+  detail and 0.009 m on high, with a minimum of 0.001 m.
+- `pineCone(x, y, z, size = 0.02)` and `ball(x, y, z, radius = 0.035, colour)`
+  take centre coordinates. Colours are sRGB hex numbers.
+- `string(path, step = 0.07, omitEnd = false, sockets = false)` adds wire
+  and returns the bulb positions on this run. Use at least 0.005 m between
+  samples. Omit the last bulb when joining runs.
+
+With `externalLights: true`, the builder leaves out bulb and flame meshes.
+Use `bulbs` as lamp centres and `wicks` as flame pivots for your own instances.
+The host must dim or hide those instances for reduced motion. Call `twinkle`
+as above to control the remaining star emissions. Without this option,
+the builder supplies and controls the bulbs and flames.
+
+For room views, `lightTrees: true` uses five triangles per shoot and
+keeps the same branch tips. `garlandSprigs: false` omits extra sprays on
+garlands and wreaths. Both changes are opt-in. The [room check](ci/winter-room.js)
+includes two trees, five bays, one arch, four wreaths, six paper stars, four
+bridges, a candle tray, bows and ornaments. It counts every instance, including
+the host's bulbs and flames, and excludes the room itself.
+
+| Detail | Default foliage | Both options | Bulbs | Flames |
+| --- | ---: | ---: | ---: | ---: |
+| Low | 96,070 triangles | 66,077 triangles | 304 | 32 |
+| High | 191,793 triangles | 157,205 triangles | 465 | 32 |
+
+Run `node --test test/winter-parts.test.js` to check the 72,000-triangle
+phone allowance, placement and GLB round trip. Different layouts, seeds
+and host light geometry change the count.
+
 ### Horn gramophone
 
 A wind-up table gramophone: a moulded case with raised panels and brass columns, a

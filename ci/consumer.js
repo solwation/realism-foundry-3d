@@ -66,6 +66,17 @@ async function use(path) {
       for (const kind of kinds) if (typeof lib[kind] === 'function') {
         let meshes = 0
         const { root } = lib[kind]()
+        if (kind === 'winter') {
+          const room = lib.winterParts({ detail: 'low', lightTrees: true, garlandSprigs: false, externalLights: true })
+          const path = [[0, 1, 0], [.2, 1.1, .2], [.4, 1, .4]]
+          room.place('tree', [1, 0, 0])
+          room.place('bridge', [0, 0, 0])
+          room.garland(path)
+          room.ribbon(path)
+          room.string(path)
+          const decor = room.build()
+          if (!decor.bulbs.length || decor.wicks.length !== 7 || !lib.ribbonSections(path).length) throw Error('Incomplete winter module')
+        }
         if (kind === 'human' || kind === 'winter') {
           const model = kind === 'human' ? root : lib.winter({ piece: 'bow' }).root
           const cloth = modules.find(m => m.clothMotion).clothMotion(model)
