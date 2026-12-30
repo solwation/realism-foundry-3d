@@ -91,7 +91,8 @@ function plate(width, height, thickness, alpha) {
 // liner. One subdivided back plane is enough, with no additional room lights.
 function liner(half, ceiling, inner, floor, low) {
   const edge = half - .016, depth = inner - BACK, columns = low ? 12 : 48
-  const back = new THREE.PlaneGeometry(2 * edge, ceiling - floor, columns, low ? 4 : 8)
+  // The flat liner has a linear vertical gradient. Only the ribbed one needs extra rows.
+  const back = new THREE.PlaneGeometry(2 * edge, ceiling - floor, columns, low ? 1 : 8)
     .translate(0, (floor + ceiling) / 2, BACK + .005)
   const walls = [
     back,
@@ -127,7 +128,8 @@ function pull(x, top, low) {
   const y = top - .19, sides = low ? 8 : 20
   const bars = [new THREE.CapsuleGeometry(.009, .282, low ? 2 : 5, sides).translate(x, y, .1)]
   for (const mount of [y - .125, y + .125]) {
-    bars.push(new THREE.CylinderGeometry(.007, .007, .1, sides).rotateX(Math.PI / 2).translate(x, mount, .05))
+    // The frame and grip cover both ends of each mount.
+    bars.push(new THREE.CylinderGeometry(.007, .007, .1, sides, 1, low).rotateX(Math.PI / 2).translate(x, mount, .05))
     if (!low) bars.push(new THREE.CylinderGeometry(.012, .012, .006, sides).rotateX(Math.PI / 2).translate(x, mount, .003))
   }
   return bars

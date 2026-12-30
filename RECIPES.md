@@ -690,9 +690,10 @@ the number of columns while keeping the 0.072 bottle pitch or 0.105 glass
 pitch. The host chooses items that fit the spacing and clearance, manages
 stock and reach, and animates the door.
 
-The default fridge has 5,664 triangles across 16 meshes and the shelf 568
+With the locked Three.js version the default fridge has 5,664 triangles across 16 meshes and the shelf 568
 across three. Low detail keeps the same places and reduces those counts
-to 1,216 and 88 triangles.
+to 1,080 and 88 triangles. Three.js r170 uses more segments at the ends
+of each handle, bringing the fridge to 6,464 and 1,208 triangles respectively.
 
 ### Lamps
 
