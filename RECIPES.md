@@ -1049,6 +1049,60 @@ A saved GLB has it in `userData.point` on the node Bell, and `userData.rest` and
 `userData.travel` on the node Button. The pressed button is at rest − travel. Sound and
 timing belong to the app. Select the `bell` module.
 
+### Chalkboard
+
+A slate in a mitred wooden frame with a metal edge, worn chalk dust and capitals drawn
+by a chalk hand. It writes any text in Latin letters, digits and common signs, with
+accents. Other characters are left out. The base centre is at the origin, +Y is up and
+the writing faces +Z. The default is 300 × 400 mm.
+
+```sh
+npm run make -- chalkboard menu.glb '{"stand":"easel","text":"# Today\nTomato soup\n---\nUntil 14:00"}'
+npm run make -- chalkboard phone.glb '{"stand":"plinth","width":0.14,"height":0.19,"detail":"light"}'
+```
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| text | a welcome | up to 200 characters | A line each. `# ` before a line makes it a large yellow heading, `---` draws a rule |
+| width, height | 0.3, 0.4 | 0.1–1.2 | The framed board without its stand |
+| stand | none | none, plinth, easel, hook | None is for a wall or a stand of your own. Hook hangs the board by a cord |
+| frame | walnut | any finish | Frame, back, easel and plinth |
+| trim | gilt | any finish | The edge around the slate, inlay, hinge, eyes and hook |
+| slate | black | black, green | |
+| border | none | none, painted | Fine painted lines with corners and two lozenges |
+| dust | 0.5 | 0–1 | What the cloth left behind |
+| detail | full | full, light | Light has the same parts, joints and sizes, square edges, plain wood and half as many pixels each way |
+
+| Stand | Triangles, full | Light | GLB, full | Light |
+| --- | --- | --- | --- | --- |
+| none | 240 | 70 | 1.0 MB | 0.25 MB |
+| plinth | 1,440 | 120 | 1.1 MB | 0.25 MB |
+| easel, the saved example | 2,360 | 210 | 1.2 MB | 0.26 MB |
+| hook | 3,410 | 350 | 1.2 MB | 0.27 MB |
+
+Lines are centred and as large as they fit. A long line is written narrower, then broken
+in two, then smaller. The same text always gives the same strokes.
+
+```js
+import { chalkboard } from './src/realism-foundry-3d/chalkboard.js'
+const { root, write } = chalkboard({ stand: 'easel', detail: 'light' }, {
+  lines: [{ text: 'Today', size: 2, colour: 0xefca6a }, { rule: true }, { text: 'Tomato soup' }]
+})
+scene.add(root)
+write('# Sold out') // The same board with new words: a text or a list of lines.
+```
+
+`lines` replaces `text`. A line has a `size` from 0.3 to 5 next to the others and a
+`colour`, and the list can hold 400 characters. Writing takes a few hundredths of a second
+or more, so write when the words change, not every frame. The words are pixels in the
+texture of the mesh Slate, made without a canvas, so they work in Node and are in a saved GLB.
+
+The parts are Board with Frame, Trim and Slate, and then Plinth and Inlay, or Easel with
+Legs, Hinge and Chalk, or Screw-eyes, Cord and Hook. On the easel, Strut has its origin on its
+hinge. Turn it about X from `userData.open` to `userData.folded` to fold it flat. On the
+hook, Board has its origin at the hook, so turn it about Z to let it swing. `chalk-hand.js`
+gives the pen paths alone, for another surface. Select the `chalkboard` module.
+
 ### Weathered timber
 
 The timber finish is for outdoor boards: silvered wood with growth rings, end

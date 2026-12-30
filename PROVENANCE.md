@@ -31,6 +31,7 @@ The original projects retain their own terms.
 | winter.js, winter-tree.js and wreath.glb | Issue 43. UntappdBolaget season-decor.ts at d62cb305e supplied the needle sprays, whorls, folded star, garland, cones, ribbon, ornaments, two candlesticks and slow light fades. Lunden xmastree.js and config.js at c3b0cf8fa supplied serrated tiers, soft normals, the felt skirt, wrapped parcels, golden swags and travelling light wave. Added fluted caps, joined glitter facets and adjustable supports. Flames shared with lamp.js. No host calendar, room layout, halo textures or lighting setup. |
 | gramophone.js, gramophone.glb, mahogany and gilt | Issue 27. Proportions, the horn's flare and flutes, the crank, the marks on the platter and the lifting arm from UntappdBolaget gramophone.ts and record-label.ts at e44f21208. The mouldings, column, sound box, wood grain and label are new Foundry work. Left out: the bar's ten track pictures, its seasonal ornaments and its playback. The label shows an invented star and no text. |
 | bell.js and bell.glb | Issue 35. Size, outline, colours, button and its travel from UntappdBolaget reception-bell.ts at 6525fa55. The smooth outline, sheet thickness, rolled lip, post, stepped collar, felt and light version are new Foundry work. Left out: the bar's contact shadow, places on the counter, timing, sound and ring count. Lunden at 2bfa26aa has no bell. |
+| chalkboard.js, chalk-hand.js and chalkboard.glb | Issue 42. The hand's letters and marks from UntappdBolaget chalk-hand.ts at 9c1d019e, with a new comma, semicolon and percent sign. Painted border, green ground, plinth and gilt edge from chalkboard.ts at 819e21a6 and props.ts at bfae0836. Worn slate, uneven chalk and easel from its earlier board at 9c1d019e. The mitred mouldings, wood grain, hinge, stick of chalk, hook with a cord, line fitting and light version are new Foundry work. Left out: the bar's words, its drink list and the board's place on the counter. Lunden at 2bfa26aa has no chalkboard. |
 | timber.js and board | New Foundry work for issue #9. Original procedural pattern and shader code, written from general knowledge of sawn timber and checked on synthetic boards only. No host code, scans, photographs or textures. |
 | body-shape.js and foot-contact.js | New Foundry work for issue 7. No host code or datasets. The mannequin made for the same issue was replaced by the human below. |
 | human-data.js | Derived from MakeHuman's base mesh hm08, macro and head targets, default rig and weights at makehumancommunity/makehuman a8bc2d54ff0ac92e78ff71431b1023eda42bf482, CC0 1.0 by its LICENSE.md, section C. Read as data. No MakeHuman program code, which is AGPL. |
@@ -84,6 +85,7 @@ node tools/make.js loungeTable lounge-table.glb
 node tools/make.js winter wreath.glb '{"piece":"wreath"}'
 node tools/make.js gramophone gramophone.glb '{"segments":64}'
 node tools/make.js bell bell.glb
+node tools/make.js chalkboard chalkboard.glb '{"stand":"easel"}'
 node tools/make.js glass goblet.glb '{"shape":"belgian"}'
 node tools/make.js glass irish.glb '{"shape":"irish"}'
 node tools/make.js glass beer-mug.glb '{"shape":"beerMug"}'

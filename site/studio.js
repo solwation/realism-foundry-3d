@@ -15,6 +15,7 @@ import { stool, banquette, loungeTable } from './src/furniture.js'
 import { winter } from './src/winter.js'
 import { gramophone } from './src/gramophone.js'
 import { bell } from './src/bell.js'
+import { chalkboard } from './src/chalkboard.js'
 import { board } from './src/timber.js'
 import { bareChestFrom, human } from './src/people.js'
 import { dog } from './src/dog.js'
@@ -26,7 +27,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,winter,gramophone,bell,dog}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,winter,gramophone,bell,chalkboard,dog}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -283,9 +284,25 @@ function fields(){
     const choices=p.type==='finish'?catalog.finishes:kind==='bottle' && key==='closure'?bottleClosures(params.shape):p.enum
     const label=document.createElement('label')
     label.textContent=key==='ticks'?'Minute marks':(key.charAt(0).toUpperCase()+key.slice(1)).replace(/(?<=.)[A-Z]/g,c=>' '+c.toLowerCase())
-    const input=document.createElement(choices?'select':'input')
+    const input=document.createElement(p.type==='text'?'textarea':choices?'select':'input')
     input.id='option-'+key
-    if(choices){
+    if(p.type==='text'){
+      input.value=value
+      input.maxLength=p.max
+      label.htmlFor=input.id
+      container.append(label,input)
+      // Draw a moment after the last key, so that typing stays quick.
+      let wait
+      const use=()=>{
+        clearTimeout(wait)
+        // A model picked in the meantime keeps its own text.
+        if(!input.isConnected || params[key]===input.value)return
+        params[key]=input.value
+        generate(false)
+      }
+      input.oninput=()=>{clearTimeout(wait);wait=setTimeout(use,250)}
+      input.onchange=use
+    }else if(choices){
       for(const choice of choices)input.add(new Option(choice==='none'?'None':key==='ticks'?(choice===60?'On':'Off'):String(choice).replace(/[A-Z]/g,c=>' '+c.toLowerCase()),choice))
       input.value=value
       label.append(input)
@@ -327,7 +344,7 @@ function fields(){
           $('option-detail').focus()
         }
         enable()
-        generate(natural || newStyle || (kind==='winter' && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || key==='layout' || kind==='glass')
+        generate(natural || newStyle || (kind==='winter' && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
       }
     }else{
       const k=p.integer?1:1000
@@ -450,7 +467,7 @@ async function start(){
     ['Kitchen','Tableware','mug saucer spoon'],
     ['Bar','Drinks & glasses','glass bottle'],
     ['Bar','Bar tools','shaker jigger strainer scoop corkscrew coaster toolMat'],
-    ['Bar','Equipment','fridge glassShelf taps bell'],
+    ['Bar','Equipment','fridge glassShelf taps bell chalkboard'],
     ['Interior','Furniture','stool banquette loungeTable'],
     ['Interior','Decor & lighting','clock lamp winter gramophone'],
     ['Interior','Materials','board'],

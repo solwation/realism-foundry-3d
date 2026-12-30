@@ -330,6 +330,22 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "chalkboard": {
+      "origin":"centre of base, on Y=0. The writing faces +Z. height is the framed board without its stand",
+      "example":{"stand":"easel","text":"# Today\nTomato soup\nFresh bread\n---\nServed until 14:00"},
+      "parameters":{
+        "text":{"type":"text","max":200,"default":"# Welcome\nCome in\nand sit down","samples":["","# Köket är öppet\n---\n12:00–14:30 & 17:00–22:00\nSoup, bread, 100 % rye: £4.50"]},
+        "width":{"min":0.1,"max":1.2,"default":0.3},
+        "height":{"min":0.1,"max":1.2,"default":0.4},
+        "stand":{"enum":["none","plinth","easel","hook"],"default":"none"},
+        "frame":{"type":"finish","default":"walnut"},
+        "trim":{"type":"finish","default":"gilt"},
+        "slate":{"enum":["black","green"],"default":"black"},
+        "border":{"enum":["none","painted"],"default":"none"},
+        "dust":{"unit":"ratio","min":0,"max":1,"default":0.5},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"shape":"belgian","height":0.18},
@@ -457,7 +473,8 @@
     {"name":"Lounge table","path":"examples/lounge-table.glb","kind":"loungeTable","options":{}},
     {"name":"Fir wreath","path":"examples/wreath.glb","kind":"winter","options":{"piece":"wreath"}},
     {"name":"Horn gramophone","path":"examples/gramophone.glb","kind":"gramophone","options":{"segments":64}},
-    {"name":"Reception bell","path":"examples/bell.glb","kind":"bell","options":{}}
+    {"name":"Reception bell","path":"examples/bell.glb","kind":"bell","options":{}},
+    {"name":"Chalkboard","path":"examples/chalkboard.glb","kind":"chalkboard","options":{"stand":"easel"}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},

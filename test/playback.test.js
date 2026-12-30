@@ -6,6 +6,7 @@ import { human } from '../src/people.js'
 import { dog } from '../src/dog.js'
 import { gramophone } from '../src/gramophone.js'
 import { bell } from '../src/bell.js'
+import { chalkboard } from '../src/chalkboard.js'
 import { winter } from '../src/winter.js'
 import { clock, glass, bottle, shaker, toolMat, corkscrew } from '../src/objects.js'
 import { fridge } from '../src/storage.js'
@@ -70,6 +71,7 @@ test('joint demonstrations respect the chosen settings and never become clips', 
   review('clock', clock, { second: null })
   review('gramophone', gramophone, { track: .82, lift: .5 })
   review('bell', bell, { travel: .003, press: .4 })
+  for (const stand of ['easel', 'hook']) review('chalkboard', chalkboard, { stand, detail: 'light' })
   for (const shape of ['beer', 'champagne', 'can', 'dash', 'malt']) review('bottle', bottle, { shape })
   review('lamp', lamp, { style: 'votive' })
   assert.deepEqual(animations('glass', {}, glass()), [])

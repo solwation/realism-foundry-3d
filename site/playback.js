@@ -116,6 +116,11 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
     const button = find('Button')
     if (button) demo('Press button', lift('Button', u => button.userData.rest - button.userData.travel * u - button.position.y))
   }
+  if (kind === 'chalkboard') {
+    const strut = find('Strut')
+    if (strut) demo('Fold strut', turn('Strut', 'rotateX', t => (strut.userData.folded - strut.userData.open) * cycle(t)))
+    if (find('Hook')) demo('Swing on hook', turn('Board', 'rotateZ', t => .05 * sin(2 * t)))
+  }
   if (kind === 'human' && find('head')?.isBone) {
     demo('Look around', turn('neck', 'rotateY', t => .18 * sin(t)), turn('head', 'rotateY', t => .43 * sin(t)))
     demo('Nod', turn('head', 'rotateX', t => .24 * sin(2 * t)))

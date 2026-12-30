@@ -13,7 +13,8 @@ export function casesFor(kind) {
     // minWith and maxWith name the other options that a limit needs to fit. when names the choices that give the option something to do.
     // sameAsDefault names the choice that the default stands for at the other defaults.
     const wanted = Object.fromEntries(Object.entries(p.when ?? {}).map(([other, choices]) => [other, choices[0]]))
-    const values = choicesOf(p)?.map(value => [value]) ?? [[p.min, p.minWith], [limitOf(parameters, p), p.maxWith]]
+    // A text has samples instead of limits.
+    const values = (p.samples ?? choicesOf(p))?.map(value => [value]) ?? [[p.min, p.minWith], [limitOf(parameters, p), p.maxWith]]
     for (const [value, extra] of p.nullable ? [...values, [null]] : values) {
       cases.push({ name: key + '=' + value, key, value, options: { ...wanted, ...extra, [key]: value }, isDefault: (value === p.default || value === p.sameAsDefault) && Object.entries(wanted).every(([other, choice]) => choice === parameters[other].default) })
     }
@@ -25,7 +26,8 @@ export function rejectedFor(kind) {
   const { parameters } = catalog.recipes[kind]
   const cases = [{ bogus: 1 }]
   for (const [key, p] of Object.entries(parameters)) {
-    if (choicesOf(p)) cases.push({ [key]: 'no-such-choice' })
+    if (p.type === 'text') cases.push({ [key]: 'x'.repeat(p.max + 1) }, { [key]: 1 })
+    else if (choicesOf(p)) cases.push({ [key]: 'no-such-choice' })
     else cases.push({ [key]: p.min - Math.max(1e-6, Math.abs(p.min) * .01) }, { [key]: limitOf(parameters, p) * 1.01 + 1e-6 }, { [key]: 'wide' })
     if (!p.nullable) cases.push({ [key]: null })
   }

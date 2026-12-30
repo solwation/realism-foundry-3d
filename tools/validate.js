@@ -5,6 +5,10 @@ export function validate(catalog, kind, options) {
     if (!Object.hasOwn(parameters,key)) throw Error('Unknown option: '+key)
     const p = parameters[key]
     if (p.nullable && x === null) continue
+    if (p.type === 'text') {
+      if (typeof x !== 'string' || x.length > p.max) throw RangeError('Check '+key)
+      continue
+    }
     const choices = p.type === 'finish' ? catalog.finishes : p.enum
     const max = p.maxRatioOfDiameter ? (options.diameter ?? parameters.diameter.default)*p.maxRatioOfDiameter : p.max
     if (choices ? !choices.includes(x) : !Number.isFinite(x) || x<p.min || x>max || (p.integer && !Number.isInteger(x))) throw RangeError('Check '+key)
