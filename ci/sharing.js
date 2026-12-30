@@ -45,8 +45,21 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
     listen(recipient, note)
     const assets = []
     recipient.on('request', request => { if (new URL(request.url()).pathname.endsWith('.glb')) assets.push(request.url()) })
+    // Hold each cold-start dependency until we have inspected the pending UI.
+    const steps = name === 'saved' ? 3 : 2
+    let checked = 0
+    await recipient.route(url => /\/(studio\.js|catalog\.json|[^/]+\.glb)$/.test(url.pathname), async route => {
+      try {
+        await recipient.locator('#stage[aria-busy=true] #loading[role=status]').waitFor({ timeout: 5000 })
+        assert.equal(await recipient.locator('#stage canvas:visible,.caption:visible,#reset:visible,#share:visible,#edit:visible,#animations:visible,aside:visible').count(), 0)
+        checked++
+      } catch (error) { note(String(error)) }
+      await route.continue()
+    }, { times: steps })
     await recipient.goto(sent.url)
     await recipient.locator('#edit:enabled').waitFor()
+    assert.equal(checked, steps)
+    assert(await recipient.locator('#loading').isHidden())
     assert.equal(await recipient.locator('aside').isVisible(), false)
     assert.deepEqual(await recipe(recipient), sent.settings)
     assert.equal(assets.length, name === 'saved' ? 1 : 0)
@@ -104,6 +117,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   assert.match(await next.locator('#status').textContent(), /rim/)
   await next.goto(original.url + 'x')
   await next.locator('#link-error').waitFor()
+  assert.equal(await next.locator('#loading:visible,.caption:visible,#edit:visible').count(), 0)
   await shoot('invalid', next)
   await next.click('#link-error a')
   await next.waitForURL('**/#library')

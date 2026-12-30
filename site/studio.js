@@ -214,6 +214,7 @@ function describe(update=true){
 const hint='Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 motion.addEventListener('change',()=>{
+  if($('download').disabled)return
   player.stop()
   if(kind==='winter'&&!active)generate(false)
   else if(mounted && (kind==='lamp'||kind==='winter'||kind==='human'))player.load(kind,params,mounted,motion.matches)
@@ -315,7 +316,7 @@ function fields(){
       const use=()=>{
         clearTimeout(wait)
         // A model picked in the meantime keeps its own text.
-        if(!input.isConnected || params[key]===input.value)return
+        if(page!=='tools' || !input.isConnected || params[key]===input.value)return
         params[key]=input.value
         generate(false)
       }
@@ -455,7 +456,9 @@ $('copy').onclick=async()=>{
   catch{$('copy').textContent='Select the JSON above to copy'}
 }
 async function start(){
-  catalog=await (await fetch(asset('./catalog.json'))).json()
+  const response=await fetch(asset('./catalog.json'))
+  if(!response.ok)throw Error('Missing catalog')
+  catalog=await response.json()
   renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
   renderer.setPixelRatio(Math.min(2,devicePixelRatio))
   renderer.toneMapping=T.ACESFilmicToneMapping
@@ -475,7 +478,10 @@ async function start(){
   // the first library visit, using the same cached GLBs for later visits.
   const loader=new GLTFLoader(), files=new Map()
   function saved(entry){
-    if(!files.has(entry))files.set(entry,loader.loadAsync(asset(entry.path)))
+    if(!files.has(entry))files.set(entry,loader.loadAsync(asset(entry.path)).catch(error=>{
+      files.delete(entry) // Returning to the library must retry a failed download.
+      throw error
+    }))
     return files.get(entry)
   }
   let selected=catalog.saved[0], visit=0
@@ -576,11 +582,13 @@ async function start(){
     const current=++visit, hash=location.hash
     const direct=hash && hash!=='#tools' && hash!=='#library'
     $('share').disabled=$('download').disabled=$('customize').disabled=$('edit').disabled=true
-    status.textContent='Loading 3D viewer…'
+    $('stage').ariaBusy='true'
+    link=null
     close=false
     photoSkin=null
+    let model
     try{
-      const model=direct?readModel(catalog,hash):null
+      model=direct?readModel(catalog,hash):null
       const tools=hash==='#tools' || (direct && mode==='tools')
       const gallery=!tools && (!direct || mode==='library')
       layout(tools?'tools':gallery?'library':'viewer')
@@ -607,13 +615,22 @@ async function start(){
         if(!generate(true,false))throw Error('Incompatible recipe')
       }
       $('download').disabled=$('customize').disabled=$('edit').disabled=false
-    }catch(error){
+      $('stage').ariaBusy='false'
+    }catch{
       if(current!==visit)return
-      if(!direct)throw error
       layout('viewer')
-      $('link-error').hidden=false
-      $('link-error').querySelector('a').focus()
+      const alert=$('link-error')
+      alert.querySelector('p').textContent=direct && !model?.entry
+        ?'The link is incomplete, invalid or from an unsupported version.'
+        :'The model could not be loaded. Check your connection and try again.'
+      $('stage').ariaBusy='false'
+      alert.hidden=false
+      alert.querySelector('a').focus()
     }
+  }
+  // Following the same hash again does not fire popstate.
+  $('link-error').querySelector('a').onclick=()=>{
+    if(location.hash==='#library')navigate()
   }
   function edit(){
     history.pushState({page:'tools'},'','#tools')
@@ -628,7 +645,7 @@ async function start(){
   window.addEventListener('popstate',event=>navigate(event.state?.page))
   const previous=resume()
   await navigate(previous?.page)
-  if(previous && !$('download').disabled){
+  if(previous && visit===1 && !$('download').disabled){
     close=previous.close
     frame()
     camera.position.fromArray(previous.offset).multiplyScalar(controls.maxDistance).add(controls.target)
@@ -645,4 +662,4 @@ async function start(){
   }))
   new ResizeObserver(resize).observe(canvas)
 }
-start().catch(e=>{console.error(e);status.textContent='Preview unavailable. Check WebGL or download the GLBs from GitHub.'})
+await start()
