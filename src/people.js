@@ -446,7 +446,7 @@ function takePose(root, bones, o, scale) {
       gaps, over: (x, z) => { top ??= points(); return Math.max(...top.filter(q => Math.hypot(q[0] - x, q[2] - z) < .035*size).map(q => q[1])) } })
   } else if (o.stand !== 'flat') standOn(p, o.stand, scale, o.shoes !== 'none' && o.shoeStyle !== 'classic')
   for (const side of holds[o.hold]) {
-    const grip = holdUp(p, side, o.grip, size, hand(side))
+    const grip = holdUp(p, side, o.grip, size, hand(side), o.hold === 'both')
     grips.push(grip)
     root.add(grip)
     root.updateMatrixWorld(true)

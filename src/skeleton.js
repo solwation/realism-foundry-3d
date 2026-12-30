@@ -66,7 +66,8 @@ function handFrame({ rest }, side) {
   const at = name => rest.get(side + name), s = side === 'left' ? 1 : -1
   const along = at('MiddleProximal').clone().sub(at('Hand')).normalize(), across = at('IndexProximal').clone().sub(at('LittleProximal'))
   across.addScaledVector(along, -across.dot(along)).normalize()
-  return { along, across, palm: across.clone().cross(along).multiplyScalar(s) }
+  // Left fingers forward (+Z), index edge up (+Y): the palm faces inward (-X).
+  return { along, across, palm: along.clone().cross(across).multiplyScalar(s) }
 }
 const basis = (along, across) => new Matrix4().makeBasis(along, across, along.clone().cross(across))
 
@@ -110,17 +111,28 @@ export function closeHand(p, side, radius, size, skin) {
       p.aim(name, tip, next)
     })
   }
-  for (let pass = 0; pass < 6; pass++) {
+  // A small radius can make the thumb jump from one side of the surface
+  // to the other. Bracket contact once the palm has settled.
+  let lo = 0, hi = .03*size
+  for (let pass = 0; pass < 13; pass++) {
     middle = knuckle.clone().addScaledVector(palm, radius + deep).addScaledVector(along, -Math.min(.012*size, radius*.6))
-    for (const names of fingers) wrap(names, -1, z => z)
+    if (pass <= 5) for (const names of fingers) wrap(names, -1, z => z)
     const index = flat(p.place(side + 'IndexProximal'))[2]
     wrap(thumb, 1, () => index*.9)
-    if (pass === 5) break
+    if (pass === 12) break
     const gaps = new Map(skin(side).map(([name, points]) => [name, Math.min(...points.map(q => { const [x, y, z] = flat(v(...q)); return Math.abs(z) < .08*size ? Math.hypot(x, y) - radius : Infinity })) + .0005]))
     const least = names => Math.min(...names.map(name => gaps.get(name) ?? Infinity))
     // The ball of the thumb belongs to the palm, which moves what is held.
-    for (const [names, room] of rooms) { const gap = least(names === thumb ? names.slice(1) : names); if (Number.isFinite(gap)) rooms.set(names, clamp(room - .8*gap, .001, .03*size)) }
-    deep = clamp(deep - .8*least([side + 'Hand', thumb[0]]), .002, .04*size)
+    const room = rooms.get(thumb), gap = least(thumb.slice(1))
+    if (pass >= 5) {
+      if (Math.abs(gap) < .00025) break
+      if (gap < 0) lo = room
+      else hi = room
+      rooms.set(thumb, (lo + hi) / 2)
+    } else {
+      for (const names of fingers) rooms.set(names, clamp(rooms.get(names) - .8*least(names), .001, .03*size))
+      deep = clamp(deep - .8*least([side + 'Hand', thumb[0]]), .002, .04*size)
+    }
   }
   const grip = new Object3D()
   grip.name = side + 'Grip'
@@ -130,9 +142,11 @@ export function closeHand(p, side, radius, size, skin) {
 }
 
 /** Lifts a hand in front of the chest to hold something upright. */
-export function holdUp(p, side, radius, size, skin) {
+export function holdUp(p, side, radius, size, skin, both = false) {
   const s = side === 'left' ? 1 : -1, shoulder = p.place(side + 'UpperArm'), lean = p.facing('upperChest')
   const wrist = shoulder.clone().add(v(-s*.035, -.235, .255).multiplyScalar(size).applyQuaternion(lean))
+  // Leave room between the two objects as both palms face the centre.
+  if (both) wrist.x += s*radius
   p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist, v(s*.55, -1, -.6))
   const way = p.place(side + 'Hand').sub(p.place(side + 'LowerArm')).normalize()
   layHand(p, side, v(way.x - s*.12, way.y*.35, way.z).normalize(), v(0, 1, 0))

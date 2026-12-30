@@ -357,19 +357,36 @@ test('a seated figure rests on the seat with its soles on the floor or hanging',
 })
 
 test('a hand closes round what it holds', () => {
-  for (const options of [{}, { figure: 0, height: 1.5 }, { height: 2.1, muscle: 1 }]) for (const grip of [.02, .035, .05]) {
+  for (const options of [{}, { figure: 0, height: 1.5 }, { height: 2.1, muscle: 1 }]) for (const grip of [.015, .02, .035, .05]) {
     const { root } = human({ ...options, hold: 'both', grip, hair: 'none', skeleton: 'humanoid' }), skin = root.getObjectByName('Skin'), names = skin.skeleton.bones.map(b => b.name)
     root.updateMatrixWorld(true)
     const places = placesOf(skin), { skinIndex } = skin.geometry.attributes
     for (const side of ['left', 'right']) {
       const held = root.getObjectByName(side + 'Grip'), into = held.matrixWorld.clone().invert(), up = new T.Vector3(0, 1, 0).transformDirection(held.matrixWorld)
       assert.ok(up.y > .95, 'upright ' + up.y)
+      // Contact alone also passes if every finger curls over the back of the hand.
+      const at = part => root.getObjectByName(side + part).getWorldPosition(new T.Vector3())
+      const inward = side === 'left' ? -1 : 1, knuckle = at('MiddleProximal')
+      assert.ok(-inward*at('Grip').x > grip, side + ' clears the other object')
+      assert.ok((at('Grip').x - knuckle.x)*inward > grip*.6, side + ' holds toward the body')
+      assert.ok((at('MiddleDistal').x - knuckle.x)*inward > 0, side + ' bends inward')
+      assert.ok(at('ThumbDistal').y > knuckle.y, side + ' thumb above grip')
       for (const part of ['Hand', 'Thumb', 'Index', 'Middle', 'Ring', 'Little']) {
         const own = places.filter((_, i) => names[skinIndex.getX(i)].startsWith(side + part)).map(p => p.clone().applyMatrix4(into)).filter(p => Math.abs(p.y) < .075)
         const gap = Math.min(...own.map(p => Math.hypot(p.x, p.z))) - grip
         assert.ok(gap > -.0025 && gap < .0025, [JSON.stringify(options), grip, side, part, gap].join(' '))
       }
     }
+  }
+})
+
+test('a seated person holds a single object toward the centre', () => {
+  for (const hold of ['left', 'right']) {
+    const { root } = human({ hold, stand: 'seat', hair: 'none' })
+    const grip = root.getObjectByName(hold + 'Grip')
+    assert.ok((hold === 'left' ? 1 : -1)*grip.position.x > 0)
+    assert.ok(Math.abs(grip.position.x) < .08)
+    assert.equal(root.getObjectByName(hold === 'left' ? 'rightGrip' : 'leftGrip'), undefined)
   }
 })
 

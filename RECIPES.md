@@ -864,7 +864,10 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **seat** is the height of the sitting surface, 0.38–0.8 m, default 0.45. Feet that do not
   reach the floor hang. The hips stay over the origin. A free hand lies on the thigh.
 - **hold** is `none`, `left`, `right` or `both`: that hand is lifted and closed round
-  something upright. **grip** is its radius, 15–50 mm, default 35.
+  something upright. The palms face inward and the thumbs point up. With both
+  hands raised the wrists spread to leave space for two objects. Attach props to
+  the grip nodes below, as their positions depend on the pose and radius.
+  **grip** is the radius of one object, 15–50 mm, default 35.
 - **skeleton** is `none` or `humanoid`. See [Bones and poses](#bones-and-poses).
 
 **seat** and **grip** do nothing until **stand** and **hold** ask for them. `when` in the
