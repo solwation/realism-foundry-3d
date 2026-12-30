@@ -6,7 +6,8 @@ import './build.js'
 const port=Number(process.env.PORT ?? 4187)
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.json':'application/json','.glb':'model/gltf-binary','.png':'image/png','.txt':'text/plain'}
 createServer(async(req,res)=>{
-  const path=req.url==='/'?'/index.html':req.url
+  const [pathname]=req.url.split('?')
+  const path=pathname==='/'?'/index.html':pathname
   if(!/^\/[a-zA-Z0-9_./-]+$/.test(path)||path.includes('..'))return res.writeHead(400).end()
   try {
     const data=await readFile('dist'+path)

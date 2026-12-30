@@ -126,6 +126,25 @@ renamed keys or changed units can make an old link incompatible. Rendering
 uses the current generator and the recipient’s motion preferences. Keep a
 downloaded GLB if you need to preserve the exact file across releases.
 
+### Updating an open studio tab
+
+The studio checks the deployed site every two minutes. Choose **Nu** (Now)
+to update, or **Senare** (Later) to keep working without another prompt for
+that build. A visible tab waits for five minutes without input and gives
+15 seconds’ notice. Any interaction cancels the countdown. A hidden tab
+can update after two minutes. Browser background limits can delay the check.
+
+An update waits for camera gestures, open dialogs, playback and exports to
+finish. A local photo skin, even in a Tools draft, keeps the tab on its current
+version. No photos or textures are stored for the update. A compatible model,
+editor and camera resume after the reload. “Studion är uppdaterad” confirms
+that the requested build loaded. A normal refresh keeps the usual link behavior.
+
+The `id` in the deployed `build.json` identifies the built files. Rebuilds of
+the same files keep that ID. The separate `built` time helps ignore older
+responses. Run `node ci/updates.js` with the browser test dependencies to
+exercise two local deployments under the Pages project path.
+
 ## Character tools
 
 [The human module](src/human.ts) reads grouped OBJ meshes and sparse targets,

@@ -44,7 +44,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
     const recipient = await browser.newPage({ ...viewport, permissions: ['clipboard-read','clipboard-write'] })
     listen(recipient, note)
     const assets = []
-    recipient.on('request', request => { if (request.url().endsWith('.glb')) assets.push(request.url()) })
+    recipient.on('request', request => { if (new URL(request.url()).pathname.endsWith('.glb')) assets.push(request.url()) })
     await recipient.goto(sent.url)
     await recipient.locator('#edit:enabled').waitFor()
     assert.equal(await recipient.locator('aside').isVisible(), false)

@@ -19,6 +19,7 @@ import { bareChestFrom, human } from './src/people.js'
 import { dog } from './src/dog.js'
 import { clone } from './addons/utils/SkeletonUtils.js'
 import { modelHash, readModel, settings } from './tools/share.js'
+import { asset, resume, watchUpdates } from './updates.js'
 import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
@@ -106,7 +107,7 @@ function mount(object,reset=true){
   $('source').style.color=clear?'#ffd4ad':''
   if(reset)frame();else draw()
 }
-let page, link, copied
+let page, link, copied, invalid=false, exportsPending=0
 let draft={kind:'clock',options:{diameter:.32}}
 $('share').onclick=async()=>{
   const url=link
@@ -126,6 +127,7 @@ $('share').onclick=async()=>{
 }
 
 function describe(update=true){
+  invalid=false
   const local=kind==='human' && photoSkin
   const hash=local?'#tools':modelHash(catalog,kind,params,active)
   link=local?null:location.origin+location.pathname+hash
@@ -156,6 +158,7 @@ function generate(reset=true,update=true){
   catch(e){
     // Sizes that do not fit together. Keep the last model and its recipe.
     if(!(e instanceof RangeError))throw e
+    invalid=true
     status.textContent=e.message
     return
   }
@@ -329,24 +332,31 @@ $('kind').onchange=()=>{
   generate()
 }
 $('download').onclick=async()=>{
+  exportsPending++
   try{
     const link=document.createElement('a')
-    if(active)link.href=active.path
-    else{
-      const bytes=await new GLTFExporter().parseAsync(root,{binary:true})
-      link.href=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}))
-      setTimeout(()=>URL.revokeObjectURL(link.href),30000)
-    }
     link.download=active?.path.split('/').pop() ?? kind+'.glb'
+    let blob
+    if(active){
+      const response=await fetch(asset(active.path))
+      if(!response.ok)throw Error('Missing GLB')
+      blob=await response.blob()
+    }else{
+      const bytes=await new GLTFExporter().parseAsync(root,{binary:true})
+      blob=new Blob([bytes],{type:'model/gltf-binary'})
+    }
+    link.href=URL.createObjectURL(blob)
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
     link.click()
   }catch{status.textContent='Export failed. Try another recipe.'}
+  finally{exportsPending--}
 }
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('recipe').textContent);$('copy').textContent='Copied'}
   catch{$('copy').textContent='Select the JSON above to copy'}
 }
 async function start(){
-  catalog=await (await fetch('./catalog.json')).json()
+  catalog=await (await fetch(asset('./catalog.json'))).json()
   renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
   renderer.setPixelRatio(Math.min(2,devicePixelRatio))
   renderer.toneMapping=T.ACESFilmicToneMapping
@@ -366,7 +376,7 @@ async function start(){
   // the first library visit, using the same cached GLBs for later visits.
   const loader=new GLTFLoader(), files=new Map()
   function saved(entry){
-    if(!files.has(entry))files.set(entry,loader.loadAsync(entry.path))
+    if(!files.has(entry))files.set(entry,loader.loadAsync(asset(entry.path)))
     return files.get(entry)
   }
   let selected=catalog.saved[0], visit=0
@@ -465,10 +475,23 @@ async function start(){
   // Same-tab history entries know which section was open. A copied URL
   // always starts in the viewer, even when it came from the editor.
   window.addEventListener('popstate',event=>navigate(event.state?.page))
-  // Reload opens a viewer. Back from its next Edit must return to that
-  // viewer even if this history entry previously held an editor.
-  if(history.state?.page)history.replaceState(null,'')
-  await navigate()
+  const previous=resume()
+  await navigate(previous?.page)
+  if(previous && !$('download').disabled){
+    close=previous.close
+    frame()
+    camera.position.fromArray(previous.offset).multiplyScalar(controls.maxDistance).add(controls.target)
+    controls.update()
+    window.scrollTo(0,previous.scroll)
+  }
+  watchUpdates(previous,()=>{
+    if(photoSkin || draft.photo)return 'Väntar medan du använder en fotobaserad hud.'
+    if(exportsPending)return 'Vänta på exporten.'
+    if(invalid || $('download').disabled)return 'Välj en giltig modell först.'
+  },()=>({
+    page,hash:new URL(link).hash,close,scroll:window.scrollY,
+    offset:camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance).toArray()
+  }))
   new ResizeObserver(resize).observe(canvas)
 }
 start().catch(e=>{console.error(e);status.textContent='Preview unavailable. Check WebGL or download the GLBs from GitHub.'})

@@ -1,6 +1,7 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readdirSync, copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
-import { dirname } from 'node:path'
+import { dirname, relative } from 'node:path'
 import catalog from '../catalog.json' with { type: 'json' }
 
 rmSync('dist',{recursive:true,force:true})
@@ -12,7 +13,7 @@ copy('catalog.json')
 copy('icon.png')
 copy('LICENSE','LICENSE.txt')
 copy('node_modules/three/LICENSE','three-LICENSE.txt')
-for (const name of ['index.html','studio.js','style.css']) copy('site/'+name,name)
+for (const name of ['studio.js','style.css','updates.js']) copy('site/'+name,name)
 for (const {path} of catalog.saved) copy(path)
 for(const name of ['three.module.js','three.core.js']) copy('node_modules/three/build/'+name,'three/'+name)
 for(const name of ['geometries/RoundedBoxGeometry','controls/OrbitControls','exporters/GLTFExporter','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils','libs/fflate.module']) {
@@ -27,3 +28,30 @@ for (const file of ['clock-detail.js','objects.js','timber.js','body-shape.js','
   if(file.endsWith('.ts'))text=stripTypeScriptTypes(text)
   writeFileSync('dist/src/'+file.replace('.ts','.js'),text.replaceAll(".ts'",".js'"))
 }
+
+// Fingerprint what Pages will serve, independent of the package version and
+// build time. The timestamp only orders deployments, including rollbacks.
+const files = readdirSync('dist', { recursive:true, withFileTypes:true })
+  .filter(entry=>entry.isFile())
+  .map(entry=>'/' + relative('dist', entry.parentPath + '/' + entry.name).replaceAll('\\','/'))
+  .sort()
+// A query on the entry module alone would leave relative imports cached.
+// Use the same URLs for bare and relative imports of Three and its addons.
+const version = path=>'.'+path+'?v={{build}}'
+const imports = {three:version('/three/three.module.js')}
+for(const file of files.filter(path=>path.endsWith('.js'))){
+  imports['.'+file]=version(file)
+  if(file.startsWith('/addons/'))imports['three'+file]=version(file)
+}
+const html = readFileSync('site/index.html','utf8')
+  .replace('<html ', '<html data-build="{{build}}" data-built="{{built}}" ')
+  .replace('./icon.png',version('/icon.png'))
+  .replace('./catalog.json',version('/catalog.json'))
+  .replace('./style.css',version('/style.css'))
+  .replace('./studio.js',version('/studio.js'))
+  .replace('/* imports */',JSON.stringify({imports}))
+const digest = createHash('sha256').update(html)
+for(const file of files)digest.update(file).update(readFileSync('dist'+file))
+const id = digest.digest('hex').slice(0,24), built = Date.now()
+writeFileSync('dist/build.json', JSON.stringify({id,built}))
+writeFileSync('dist/index.html',html.replaceAll('{{build}}',id).replace('{{built}}',String(built)))

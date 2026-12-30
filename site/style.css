@@ -104,3 +104,14 @@ body.viewer #stage{height:calc(100dvh - 60px)}
 .viewer-actions #status{max-width:140px;margin-right:auto}
 #edit{padding-inline:18px}
 }
+
+#update,#updated:not(:empty){position:fixed;z-index:3;left:16px;bottom:80px;max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border-radius:12px;background:#223c33;color:white;box-shadow:0 4px 20px #192c2330;font-size:14px}
+#update:not([hidden]){display:flex;align-items:center;gap:8px;padding:8px 10px 8px 16px}
+#update-message{margin-right:6px}
+#update button{min-height:44px;font-weight:600;color:#223c33}
+#update #update-later{color:white;background:transparent;border-color:#94ad9f}
+#update button:hover{border-color:#e0bb89}
+#updated{position:fixed;pointer-events:none}
+@media(max-width:740px){
+body:not(.viewer) #update,body:not(.viewer) #updated:not(:empty){position:sticky;top:max(45dvh,310px);left:auto;bottom:auto;max-width:none;border-radius:0;text-align:center;justify-content:center}
+}

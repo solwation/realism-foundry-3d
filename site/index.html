@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Realism Foundry 3D · Object studio</title>
 <link rel="icon" href="./icon.png"><link rel="stylesheet" href="./style.css">
-<script type="importmap">{"imports":{"three":"./three/three.module.js","three/addons/":"./addons/"}}</script>
+<script type="importmap">/* imports */</script>
 </head>
 <body class="viewer">
 <header><strong><svg width="32" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 2 30 10V24L16 32 2 24V10ZM2 10 16 18 30 10M16 18V32M9 14 23 6M23 14 9 6"/></svg>Realism Foundry 3D</strong>
@@ -23,6 +23,11 @@
 </div>
 <div id="link-error" role="alert" hidden><h1>Cannot open this model</h1><p>The link is incomplete, invalid or from an unsupported version.</p><a href="#library">Return to the model library</a></div>
 </section>
+<div id="update" lang="sv" hidden>
+<span role="status" id="update-message"></span>
+<button id="update-now">Nu</button><button id="update-later">Senare</button>
+</div>
+<div id="updated" lang="sv" role="status"></div>
 <aside>
 <section id="collection">
 <small>SAVED MODELS</small>

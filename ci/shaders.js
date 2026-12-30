@@ -155,7 +155,7 @@ await preview(names, async (browser, base, name) => {
   const page = await browser.newPage(), problems = []
   listen(page, text => problems.push(name + ': ' + text))
   // The page supplies the import map. The studio itself is not needed.
-  await page.route('**/studio.js', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
+  await page.route(url => url.pathname.endsWith('/studio.js'), route => route.fulfill({ contentType: 'text/javascript', body: '' }))
   await page.goto(base)
   const rows = await page.evaluate(`{ ${exampleBody}; (${tools})().then(${cases[name]}) }`)
   assert.ok(rows.length)
