@@ -1678,6 +1678,7 @@ npm run make -- drink irish.glb '{"glass":"irish","colour":"#1a0a05","top":"crea
 | height | its own | 0.04–0.5 | Scales the glass and the level. Foam, ice and bubbles keep their size. |
 | colour | #de9720 | `#rrggbb` | The colour through a full glass. A thin layer is paler. `beerColour(ebc)` gives one from an EBC number. |
 | haze | 0 | 0–1 | From clear to cloudy |
+| volume | none | 60–1000 | Millilitres served. Scales the glass so that they fit with their foam, and fills it to there, as `pourGlassFor` does. For a glass, in place of `height`. |
 | fill | 1 | 0.05–1 | Share of the usual level, foam included |
 | fizz, bead | 0.5, 1 | 0–1, 0.5–2 | How many bubbles, and how large. In the live look bubbles also make a pale drink shine. |
 | top | head | none, ring, head, crema, milk, heart, tulip, rosetta, cream | `ring` is a few bubbles along the glass. The last five but `cream` are for coffee, with a pattern in the milk. |
@@ -1711,6 +1712,8 @@ update(seconds, { level: .8 })
 - The surface leans, sloshes and rings as `root` or its parent moves. Give `tilt: [x, z]`,
   the slope of the surface, to steer it yourself. Ice slides, floats and melts a little.
 - `level` is the share that is left, `foam` the share of its foam or crema, `age` how long it has stood and `frost` how much dew it has.
+- For a fresh pour, `rush` (0–1) is how much is left of its extra bubbles. `surge` (0–1) is how much is left of a nitro
+  pour's: pale and creamy with its bubbles on their way down, it clears from the bottom up. You have the timing.
 - With `seconds` at `Infinity` it lies level and still, for a picture or for reduced motion.
 - Light comes from `scene.environment` and the scene's lamps, so the drink needs an environment.
   It shows the environment through the glass, not other objects behind it.

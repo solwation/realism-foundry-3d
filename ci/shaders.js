@@ -257,9 +257,23 @@ await preview(names, async (browser, base, name) => {
 })
 
 // A drink's points and the rays through it, against the same math on the CPU.
-async function drink({ T, gpu, drawn }) {
+async function drink({ T, gpu, drawn, difference }) {
   const { drink } = await import('/src/drink.js'), { place, wallAt, wallTable } = await import('/src/drink-look.js'), { GLASS_SHAPES, innerRadius, rimOf } = await import('/src/glass.js')
   const columns = 400, lines = 240, rows = []
+  // A nitro surge half gone: clear at the foot and pale under the head. A rush only adds bubbles.
+  for (const detail of ['full', 'light']) {
+    const { root, level, live } = drink({ colour: '#1a0a05', fizz: .1 }), update = live({ detail }), box = new T.Group(), lamp = new T.AmbientLight(0xffffff, 3)
+    box.position.y = -level / 2
+    box.add(root)
+    const seen = state => { update(1, { tilt: [0, 0], ...state }); return gpu([box, lamp], .0006) }
+    const line = (data, y) => { let sum = 0; const j = Math.round((y - level / 2) / .0006 + lines / 2); for (let i = 160; i < 240; i++) for (let k = 0; k < 3; k++) sum += data[4 * (j * columns + i) + k]; return sum / 240 }
+    const still = seen({}), half = seen({ surge: .5 }), rush = seen({ rush: 1 })
+    if (!drawn(still)) throw Error('Nothing drawn')
+    rows.push([`no surge ${detail}`, difference(still, seen({ surge: 0, rush: 0 })), 1e-6])
+    rows.push([`foot of a surge ${detail}`, Math.abs(line(half, level * .12) - line(still, level * .12)), .02])
+    rows.push([`top of a surge ${detail}, paler by`, .1 / Math.max(1e-6, line(half, level * .85) - line(still, level * .85)), 1])
+    rows.push([`bubbles of a rush ${detail}`, .005 / Math.max(1e-6, difference(still, rush)), 1])
+  }
   for (const [glass, tilt, amount] of [['default', [0, 0], 1], ['wine', [.2, -.12], .8], ['tulip', [-.3, .1], .6], ['beerMug', [.1, .25], 1]]) for (const detail of ['full', 'light']) {
     const { root, level, live } = drink({ glass, foam: .01, fizz: 0 }), shape = GLASS_SHAPES[glass], floor = (shape.floor + .2) / 1000, rim = rimOf(shape) / 1000
     const radius = y => Math.max(0, innerRadius(shape, Math.max(shape.floor + .2, Math.min(rimOf(shape), y * 1000))) - .1) / 1000, table = wallTable({ floor, rim, radius }), wall = y => wallAt(table, floor, rim, y)

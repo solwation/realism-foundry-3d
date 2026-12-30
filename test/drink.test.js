@@ -7,7 +7,7 @@ import { pixelRows } from '../ci/pixels.js'
 import catalog from '../catalog.json' with { type: 'json' }
 import { CUPS, GARNISHES, TOPS, beerColour, dewed, drink, headLeft, sloshing } from '../src/drink.js'
 import { absorption, glowOf, place, wallAt, wallTable } from '../src/drink-look.js'
-import { GLASS_SHAPES, innerRadius, rimOf } from '../src/glass.ts'
+import { GLASS_SHAPES, innerRadius, pourGlassFor, rimOf } from '../src/glass.ts'
 import { cavityRadius, mug, mugCavity, mugInside } from '../src/mug.js'
 
 const near = (a, b, tolerance = 1e-6, what = '') => assert.ok(Math.abs(a - b) < tolerance, `${what} ${a} vs ${b}`)
@@ -55,6 +55,19 @@ test('the glass and the cup are the ones of their own recipes', () => {
   assert.equal(drink({ vessel: 'hidden' }).root.getObjectByName('Vessel'), undefined)
   for (const y of [.005, .03, .08]) near(mugInside(y), cavityRadius(mugCavity(), y))
   assert.throws(() => mugInside(.2), RangeError)
+})
+
+test('a volume sizes the glass, with the beer and its head where they are poured to', () => {
+  for (const glass of Object.keys(GLASS_SHAPES)) for (const [volume, foam] of [[330, .02], [150, .004], [750, .03]]) {
+    const { level, root, inside } = drink({ glass, volume, foam, vessel: 'hidden' }), fit = pourGlassFor(glass, volume, foam * 1000), k = fit.scale / 1000
+    near(level, fit.level * k, 1e-6, glass)
+    near(inside.brim, Math.min(fit.level * k + foam, (rimOf(GLASS_SHAPES[glass]) + 6) * k), 1e-6, glass)
+    near(inside.rim, rimOf(GLASS_SHAPES[glass]) * k)
+    for (const p of points(root, 'Foam')) assert.ok(Math.hypot(p.x, p.z) < inside.radius(Math.min(p.y, inside.rim)) + 2e-6, glass)
+  }
+  near(drink({ glass: 'wine', volume: 200, top: 'ring' }).level, pourGlassFor('wine', 200, 0).level * pourGlassFor('wine', 200, 0).scale / 1000)
+  near(new Box3().setFromObject(drink({ glass: 'default', volume: 500 }).root.getObjectByName('Glass'), true).max.y, (rimOf(GLASS_SHAPES.default) + 1) * pourGlassFor('default', 500, 16).scale / 1000)
+  for (const bad of [{ volume: 20 }, { volume: '330' }, { volume: 330, height: .15 }, { volume: 200, glass: 'cappuccino' }]) assert.throws(() => drink(bad), RangeError, JSON.stringify(bad))
 })
 
 test('names, colours and what lies on top', () => {
@@ -116,6 +129,7 @@ test('the surface leans, sinks and ages, and the drink never leaves its foam or 
   for (const [seconds, state] of [[1, { level: 0 }], [Infinity, {}], [2, { tilt: [9, 9] }], [2.01, { age: 600, frost: 1 }]]) update(seconds, state)
   for (const p of points(root, 'Liquid')) assert.ok(Number.isFinite(p.x + p.y + p.z))
   assert.throws(() => update(0, { level: 1.1 }), RangeError)
+  for (const name of ['surge', 'rush']) for (const n of [-.1, 1.1, NaN]) assert.throws(() => update(0, { [name]: n }), RangeError)
   assert.throws(() => drink().live({ detail: 'best' }), RangeError)
   // It can go home in a GLB again: a fresh one has only standard materials and no shader data.
   assert.equal(drink().root.getObjectByName('Foam').geometry.attributes.drinkPart, undefined)

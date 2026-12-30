@@ -38,7 +38,7 @@ export function ownDrink(glass = 'default', top = 'head') {
   return { height: cup ? mugCavity(cup).rim : (rimOf(GLASS_SHAPES[glass]) + 1) / 1000, foam, foamColour: colour }
 }
 export const GARNISHES = ['none', 'limeWheel', 'orangeSlice', 'limeTwist', 'lemonTwist', 'orangeTwist', 'cherry', 'berries', 'beans']
-const limits = { height: [.04, .5], fill: [.05, 1], foam: [0, .04], coarse: [0, 1], age: [0, 600], haze: [0, 1], fizz: [0, 1], bead: [.5, 2], ice: [0, 5], iceSize: [.015, .045], frost: [0, 1], segments: [12, 256] }
+const limits = { height: [.04, .5], volume: [60, 1000], fill: [.05, 1], foam: [0, .04], coarse: [0, 1], age: [0, 600], haze: [0, 1], fizz: [0, 1], bead: [.5, 2], ice: [0, 5], iceSize: [.015, .045], frost: [0, 1], segments: [12, 256] }
 const COFFEE = new Set(['crema', 'milk', 'heart', 'tulip', 'rosetta'])
 
 const colourOf = (value, name) => {
@@ -50,7 +50,7 @@ const colourOf = (value, name) => {
 // ── The vessel and the room inside it ──
 
 /** The room inside a glass or cup, in metres: where its floor and rim are, its inside radius at a height, and how it is turned. */
-function cavityOf(glass, height, segments) {
+function cavityOf(glass, height, segments, pour) {
   const cup = cupOf(glass)
   if (cup) {
     // An app's own cup keeps its number of sides, so the drink lies against them.
@@ -60,7 +60,7 @@ function cavityOf(glass, height, segments) {
     return { cup: options, k, columns: options.segments, phase: PI / 2, floor: inside.floor * k, rim: (inside.rim - .001) * k, lip: inside.rim * k, usual: (inside.rim - .006) * k, radius }
   }
   if (!Object.hasOwn(GLASS_SHAPES, glass)) throw RangeError('Unknown glass or cup')
-  const shape = GLASS_SHAPES[glass], rim = rimOf(shape), k = (height ?? (rim + 1) / 1000) / (rim + 1)
+  const shape = GLASS_SHAPES[glass], rim = rimOf(shape), k = pour ? pour.scale / 1000 : (height ?? (rim + 1) / 1000) / (rim + 1)
   const usual = shape.full ?? (glass === 'irish' ? fillHeight(shape, 240) : pourGlassFor(glass, 330, 14).top)
   // A tenth of a millimetre from the wall, as in pourProfiles.
   const radius = y => max(0, innerRadius(shape, clamp(y / k, shape.floor + .2, rim)) - .1) * k
@@ -376,24 +376,28 @@ function garnishFor(kind, cavity, fine) {
  * `live()` lets light through it and returns `update`, called once a frame.
  */
 export function drink(options = {}) {
-  const { glass = 'default', height, vessel = 'shown', colour = '#de9720', haze = 0, fill = 1, top = 'head', coarse = .4, age = 0, fizz = .5, bead = 1,
+  const { glass = 'default', height, volume = null, vessel = 'shown', colour = '#de9720', haze = 0, fill = 1, top = 'head', coarse = .4, age = 0, fizz = .5, bead = 1,
     ice = 0, iceSize = .025, garnish = 'none', frost = 0, segments = 64, ...unknown } = options
   if (Object.keys(unknown).some(key => !['foam', 'foamColour'].includes(key))) throw RangeError('Unknown option: ' + Object.keys(unknown).join(', '))
   if (!Object.hasOwn(TOPS, top)) throw RangeError('Unknown top')
   if (!GARNISHES.includes(garnish)) throw RangeError('Unknown garnish')
   if (!['shown', 'hidden'].includes(vessel)) throw RangeError('Expected vessel shown or hidden')
   const own = ownDrink(glass, top), { foam = own.foam, foamColour = own.foamColour } = options
-  for (const [name, value] of Object.entries({ height: height ?? .1, fill, foam, coarse, age, haze, fizz, bead, ice, iceSize, frost, segments })) {
+  for (const [name, value] of Object.entries({ height: height ?? .1, volume: volume ?? 330, fill, foam, coarse, age, haze, fizz, bead, ice, iceSize, frost, segments })) {
     const [low, high] = limits[name]
     if (!Number.isFinite(value) || value < low || value > high) throw RangeError(`Expected ${name} from ${low} to ${high}`)
   }
   if (!Number.isInteger(segments) || !Number.isInteger(ice)) throw RangeError('Integer segments and ice required')
-  const tint = colourOf(colour, 'colour'), froth = colourOf(foamColour, 'foamColour'), cavity = cavityOf(glass, height, segments)
+  const tint = colourOf(colour, 'colour'), froth = colourOf(foamColour, 'foamColour')
+  if (volume !== null && (height !== undefined || !Object.hasOwn(GLASS_SHAPES, glass))) throw RangeError('Choose a glass, and its volume or its height')
+  // The glass that holds so much, how high the drink stands in it, and what lies on that.
+  const pour = volume === null ? null : pourGlassFor(glass, volume, foam * 1000), cavity = cavityOf(glass, height, segments, pour)
   if (frost && cavity.cup) throw RangeError('A cup has no frost. Choose a glass.')
   const { floor, rim, radius, columns } = cavity, light = segments < 48, fine = light ? 1 : 2, size = light ? 128 : 256
 
   // What lies on top takes its share of the usual height, so nothing runs over.
-  const bare = top === 'none' || top === 'ring', brim = floor + (cavity.usual - floor) * fill, thick = bare ? 0 : min(foam, .9 * (brim - floor)), level = brim - thick
+  const bare = top === 'none' || top === 'ring', crown = pour ? min(foam, (rimOf(cavity.shape) + 6 - pour.level) * cavity.k) : foam, usual = pour ? pour.level * cavity.k + (bare ? 0 : crown) : cavity.usual
+  const brim = floor + (usual - floor) * fill, thick = bare ? 0 : min(crown, .9 * (brim - floor)), level = brim - thick
   if (level < floor + .0005) throw RangeError('Too little in the glass. Raise fill.')
   const left = top === 'head' ? headLeft(age, coarse) : 1, state = { level, left }, R = radius(level)
   // Where it meets the glass the surface climbs, about a millimetre. On a cup's glaze it climbs less.
@@ -615,7 +619,7 @@ export function drink(options = {}) {
     const uniforms = {
       drinkWalls: { value: table }, drinkSpan: { value: new Vector4(floor, rim, 1, 0) }, drinkSurface: { value: new Vector3(level, 0, 0) },
       drinkTake: { value: new Vector3(...absorption(tint, cavity.cup)) }, drinkGlow: { value: glowOf(tint, { fizz, haze }) }, drinkTint: { value: new Vector3(...body.toArray()) }, drinkTime: { value: 0 },
-      drinkFoam: { value: new Vector3(...(COFFEE.has(top) ? new Color(froth) : new Color(froth)).toArray()) }, drinkHaze: { value: new Vector4(haze, cap ? 1 : 0, fizz, bead) },
+      drinkSurge: { value: 0 }, drinkRush: { value: 0 }, drinkFoam: { value: new Vector3(...(COFFEE.has(top) ? new Color(froth) : new Color(froth)).toArray()) }, drinkHaze: { value: new Vector4(haze, cap ? 1 : 0, fizz, bead) },
       drinkIce: { value: blocks.length }, drinkIceAt: { value: n(5).map(() => new Vector4()) }, drinkIceTurn: { value: n(5).map(() => new Vector4(0, 0, 0, 1)) },
       drinkBalls: { value: 0 }, drinkBallAt: { value: n(3).map(() => new Vector4()) }, drinkBallTint: { value: n(3).map(() => new Vector3()) }
     }
@@ -657,6 +661,11 @@ export function drink(options = {}) {
     vec3 drinkOn = vDrinkAt - drinkN * 3e-5;
     float drinkBack = pow(1. - clamp(-dot(drinkIn, drinkN), 0., 1.), 5.);
     vec3 drinkSeen = drinkLight(drinkOn, dot(drinkWay, drinkWay) > .1 ? drinkWay : drinkIn) * (1. - (vDrinkPart.x > .9999 ? .02 + .98 * drinkBack : .3 * drinkBack));
+    // A nitro surge is pale and creamy, and clears from the bottom up.
+    if (drinkSurge > 0.) {
+      float drinkUp = (vDrinkAt.y - drinkSpan.x) / max(1e-5, drinkSurface.x - drinkSpan.x);
+      drinkSeen = mix(drinkSeen, mix(drinkTint, drinkFoam, .4) * .8 * drinkAdapt(drinkRoom(vec3(0., 1., 0.), 1.)), .85 * smoothstep(0., .4, drinkUp - 1.4 * (1. - drinkSurge) + .4));
+    }
     #ifdef DRINK_FIZZ
       vec2 drinkNear = vDrinkPart.x < .9999 ? drinkBubble(vDrinkAt) : vec2(0.);
       drinkSeen = mix(drinkSeen, drinkSeen * .55 + max(drinkRoom(vec3(0., 1., 0.), 1.), .8 * drinkAdapt(drinkRoom(vec3(0., 1., 0.), 1.))) * (.25 + .9 * drinkNear.y * drinkNear.y), .95 * drinkNear.x);
@@ -723,10 +732,12 @@ export function drink(options = {}) {
       film.material.customProgramCacheKey = () => 'drink,lace'
       root.add(film)
     }
+    // While it surges the bubbles go down, so their clock runs the other way.
+    let last = null, turned = 0
     const motion = sloshing(), slope = new Vector2(), most = now => max(0, (rim - .001 - now) / radius(rim - .001))
 
-    return function update(seconds, { tilt, level: share = 1, foam: covered = 1, age: stood = age, frost: cold = frost } = {}) {
-      for (const [name, value] of [['level', share], ['foam', covered]]) if (!Number.isFinite(value) || value < 0 || value > 1) throw RangeError(`Expected ${name} from 0 to 1`)
+    return function update(seconds, { tilt, level: share = 1, foam: covered = 1, age: stood = age, frost: cold = frost, surge = 0, rush = 0 } = {}) {
+      for (const [name, value] of [['level', share], ['foam', covered], ['surge', surge], ['rush', rush]]) if (!Number.isFinite(value) || value < 0 || value > 1) throw RangeError(`Expected ${name} from 0 to 1`)
       const now = mix(floor, level, share), room = most(now)
       root.updateWorldMatrix(true, false)
       if (tilt) slope.set(...tilt).clampLength(0, room)
@@ -735,7 +746,11 @@ export function drink(options = {}) {
       // Aged in the still model already, so the shader starts from the whole head.
       uniforms.drinkSpan.value.set(floor, rim, stays, tilt ? 0 : motion.ripple)
       uniforms.drinkSurface.value.set(now, x, z)
-      uniforms.drinkTime.value = Number.isFinite(seconds) ? seconds % 600 : 0
+      if (surge && last !== null && seconds > last && seconds < Infinity) turned -= 2 * surge * min(.2, seconds - last)
+      last = Number.isFinite(seconds) ? seconds : null
+      uniforms.drinkTime.value = last === null ? 0 : (seconds + turned) % 600
+      uniforms.drinkSurge.value = surge
+      uniforms.drinkRush.value = rush
       const there = share > .004
       // In a cup one sees nothing of the drink under a head or crema, so its shader can rest.
       liquid.visible = there && !(cavity.cup && cap)

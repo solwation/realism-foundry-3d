@@ -303,7 +303,7 @@ vec3 drinkPlace(vec3 p) {
 export const traceGlsl = light => `
 uniform vec3 drinkTake, drinkFoam, drinkTint;
 uniform vec4 drinkHaze; // haze, foam on top, fizz, how large a bubble
-uniform float drinkTime, drinkGlow;
+uniform float drinkTime, drinkGlow, drinkSurge, drinkRush;
 uniform int drinkIce, drinkBalls;
 uniform vec4 drinkIceAt[${MOST_ICE}], drinkIceTurn[${MOST_ICE}], drinkBallAt[${MOST_BALLS}];
 uniform vec3 drinkBallTint[${MOST_BALLS}];
@@ -404,7 +404,7 @@ float drinkCloud(int i, vec3 q, vec3 s, vec2 at) {
 // Streams of bubbles along the wall, each at its own speed: how much of one is here, and how near its edge.
 vec2 drinkBubble(vec3 p) {
   float lanes = 46., x = (atan(p.x, p.z) / 6.28318 + .5) * lanes, lane = floor(x), own = drinkHash(vec2(lane, 3.));
-  float share = step(1. - drinkHaze.z, fract(own * 7.13)), R = length(p.xz);
+  float share = step(1. - max(drinkHaze.z, drinkRush), fract(own * 7.13)), R = length(p.xz);
   float gap = mix(.0045, .012, own) , y = (p.y - (.022 + .034 * own) * drinkTime) / gap + own, seed = drinkHash(vec2(lane, floor(y)));
   float size = drinkHaze.w * (.0002 + .00034 * seed) * (.6 + .6 * clamp((p.y - drinkSpan.x) / .1, 0., 1.));
   vec2 off = vec2((fract(x) - .5 - .5 * (seed - .5) * .5) * 6.28318 * R / lanes, (fract(y) - .5 + .6 * (seed - .5)) * gap);
