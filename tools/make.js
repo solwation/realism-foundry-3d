@@ -14,6 +14,7 @@ import { spoon } from '../src/spoon.js'
 import { stool, banquette, loungeTable } from '../src/furniture.js'
 import { winter } from '../src/winter.js'
 import { gramophone } from '../src/gramophone.js'
+import { bell } from '../src/bell.js'
 import { board } from '../src/timber.js'
 import { human } from '../src/people.js'
 import { installCanvas } from './node-canvas.js'
@@ -21,7 +22,7 @@ import { dog } from '../src/dog.js'
 
 installCanvas()
 const [kind, path, json = '{}'] = process.argv.slice(2)
-const factory = { clock, board, glass, human, shaker, jigger, bottle, mug, saucer, fridge, glassShelf, lamp, taps, espresso, grinder, jug, bean, spoon, strainer, scoop, corkscrew, coaster, toolMat, stool, banquette, loungeTable, winter, gramophone, dog }
+const factory = { clock, board, glass, human, shaker, jigger, bottle, mug, saucer, fridge, glassShelf, lamp, taps, espresso, grinder, jug, bean, spoon, strainer, scoop, corkscrew, coaster, toolMat, stool, banquette, loungeTable, winter, gramophone, bell, dog }
 if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
   throw Error('Usage: npm run make -- ' + Object.keys(factory).join('|') + ' output.glb [JSON options]')
 }

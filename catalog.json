@@ -317,6 +317,19 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "bell": {
+      "origin":"centre of base, on Y=0. The point to press is root.userData.point",
+      "example":{"diameter":0.1,"finish":"steel","foot":"walnut","press":1},
+      "parameters":{
+        "diameter":{"min":0.06,"max":0.14,"default":0.084},
+        "travel":{"min":0.002,"max":0.006,"default":0.0045},
+        "press":{"unit":"ratio","min":0,"max":1,"default":0},
+        "finish":{"type":"finish","default":"brass"},
+        "foot":{"type":"finish","default":"ink"},
+        "segments":{"integer":true,"min":24,"max":256,"default":96},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"shape":"belgian","height":0.18},
@@ -443,7 +456,8 @@
     {"name":"Tufted banquette","path":"examples/banquette.glb","kind":"banquette","options":{}},
     {"name":"Lounge table","path":"examples/lounge-table.glb","kind":"loungeTable","options":{}},
     {"name":"Fir wreath","path":"examples/wreath.glb","kind":"winter","options":{"piece":"wreath"}},
-    {"name":"Horn gramophone","path":"examples/gramophone.glb","kind":"gramophone","options":{"segments":64}}
+    {"name":"Horn gramophone","path":"examples/gramophone.glb","kind":"gramophone","options":{"segments":64}},
+    {"name":"Reception bell","path":"examples/bell.glb","kind":"bell","options":{}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},

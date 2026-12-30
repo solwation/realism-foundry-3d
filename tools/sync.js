@@ -20,6 +20,7 @@ const catalog = {
   furniture: ['furniture.js', 'cushions.js', 'materials.js', 'finishes.ts'],
   winter: ['winter.js', 'cloth.js', 'winter-tree.js', 'lamp.js', 'materials.js', 'finishes.ts'],
   gramophone: ['gramophone.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
+  bell: ['bell.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   timber: ['timber.js'],
   people: ['people.js', 'skeleton.js', 'walk.js', 'mug-grip.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts', 'hair.js', 'clothes.js', 'cloth.js', 'footwear.js', 'hats.js', 'patches.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'foot-contact.js'],
   dog: ['dog.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'materials.js', 'finishes.ts'],

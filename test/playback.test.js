@@ -5,6 +5,7 @@ import { animations } from '../site/playback.js'
 import { human } from '../src/people.js'
 import { dog } from '../src/dog.js'
 import { gramophone } from '../src/gramophone.js'
+import { bell } from '../src/bell.js'
 import { winter } from '../src/winter.js'
 import { clock, glass, bottle, shaker, toolMat, corkscrew } from '../src/objects.js'
 import { fridge } from '../src/storage.js'
@@ -68,6 +69,7 @@ test('joint demonstrations respect the chosen settings and never become clips', 
   for (const [kind, factory] of Object.entries({ clock, fridge, espresso, taps, corkscrew, shaker, toolMat })) review(kind, factory)
   review('clock', clock, { second: null })
   review('gramophone', gramophone, { track: .82, lift: .5 })
+  review('bell', bell, { travel: .003, press: .4 })
   for (const shape of ['beer', 'champagne', 'can', 'dash', 'malt']) review('bottle', bottle, { shape })
   review('lamp', lamp, { style: 'votive' })
   assert.deepEqual(animations('glass', {}, glass()), [])

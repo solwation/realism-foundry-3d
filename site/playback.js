@@ -112,6 +112,10 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
     demo('Wind crank', turn('Crank', 'rotateX', t => -Math.PI * t))
     demo('Swivel horn', turn('Horn', 'rotateY', t => .65 * sin(t)))
   }
+  if (kind === 'bell') {
+    const button = find('Button')
+    if (button) demo('Press button', lift('Button', u => button.userData.rest - button.userData.travel * u - button.position.y))
+  }
   if (kind === 'human' && find('head')?.isBone) {
     demo('Look around', turn('neck', 'rotateY', t => .18 * sin(t)), turn('head', 'rotateY', t => .43 * sin(t)))
     demo('Nod', turn('head', 'rotateX', t => .24 * sin(2 * t)))

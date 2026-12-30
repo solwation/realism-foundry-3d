@@ -1006,6 +1006,49 @@ The record needs an environment map to show the streaks of its grooves. Keep its
 tangents and KHR_materials_anisotropy when optimizing, and keep COLOR_0 on the case,
 bell, record and label. The horn turns dark toward the throat through COLOR_0.
 
+### Reception bell
+
+A counter bell: a polished dome with a rolled lip on a lacquered foot, a brass bead
+around it and a button that goes down. The base centre is at the origin and +Y is up.
+The default is 84 mm across and 67 mm high.
+
+```sh
+npm run make -- bell desk.glb '{"finish":"steel","foot":"walnut"}'
+npm run make -- bell phone.glb '{"detail":"light"}'
+```
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| diameter | 0.084 | 0.06–0.14 | Across the foot. Everything but the travel follows |
+| travel | 0.0045 | 0.002–0.006 | How far the button goes down. The button stands higher for a longer way |
+| press | 0 | 0–1 | The button at rest (0) or all the way down (1) |
+| finish | brass | any finish | Dome, bead, collar and button |
+| foot | ink | any finish | The foot. Ink is a glossy black lacquer here |
+| segments | 96 | integer 24–256 | Steps around the bell. Sets all other detail too |
+| detail | full | full, light | Light has the same parts, joints and sizes for a phone or a view from a metre away |
+
+| Detail | Triangles | GLB |
+| --- | --- | --- |
+| light: a phone | 590 | 0.03 MB |
+| full, 48 segments | 4,600 | 0.14 MB |
+| full, 96 segments, the saved example | 16,000 | 0.44 MB |
+
+It draws five meshes: Felt, Foot, Dome, Fittings and Button. Button and Dome have their
+origins at their joints, the hole in the collar and the top of the post. Move the button
+along Y only. An app can tilt the dome by a hair when it rings.
+
+```js
+import { bell } from './src/realism-foundry-3d/bell.js'
+const { root, point, press } = bell({ detail: 'light' })
+scene.add(root)
+press(.5) // Halfway down. Play it as fast as you like.
+```
+
+`point` is where a finger presses, on top of the resting button, in the bell's own metres.
+A saved GLB has it in `userData.point` on the node Bell, and `userData.rest` and
+`userData.travel` on the node Button. The pressed button is at rest − travel. Sound and
+timing belong to the app. Select the `bell` module.
+
 ### Weathered timber
 
 The timber finish is for outdoor boards: silvered wood with growth rings, end
