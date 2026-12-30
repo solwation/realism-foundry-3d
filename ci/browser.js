@@ -111,6 +111,10 @@ async function check(browser, base, view) {
       const start = await control.inputValue(), before = {}
       // An option without anything to do is shown but cannot be moved.
       const needs = Object.entries(p.when ?? {}), idle = await Promise.all(needs.map(([other]) => page.locator('#option-' + other).inputValue()))
+      for (const [other, choices] of needs) {
+        const off = catalog.recipes[kind].parameters[other].enum.find(value => !choices.includes(value))
+        await set(other, off)
+      }
       if (needs.length && !await control.isDisabled()) note('can be moved without effect')
       for (const [other, choices] of needs) await set(other, choices[0])
       if (await control.isDisabled()) note('cannot be moved')

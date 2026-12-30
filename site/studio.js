@@ -156,7 +156,7 @@ function fields(){
     const input=document.createElement(choices?'select':'input')
     input.id='option-'+key
     if(choices){
-      for(const choice of choices)input.add(new Option(key==='ticks'?(choice===60?'On':'Off'):String(choice).replace(/[A-Z]/g,c=>' '+c.toLowerCase()),choice))
+      for(const choice of choices)input.add(new Option(choice==='none'?'None':key==='ticks'?(choice===60?'On':'Off'):String(choice).replace(/[A-Z]/g,c=>' '+c.toLowerCase()),choice))
       input.value=value
       label.append(input)
       container.append(label)

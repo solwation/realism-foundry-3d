@@ -95,9 +95,8 @@ function trim(mesh, name, material, bind, draw) {
   return mesh(name, part, { name: material, side: DoubleSide, roughness: .84 }, i => bind(part.anchors[i]), 1)
 }
 
-// Paired edges cancel. On the shared shirt the top opening is the neck,
-// followed by the two sleeves and the waist, irrespective of body shape.
-function openings(index, points) {
+// Paired edges cancel. What remains is the rim of each opening.
+function rims(index) {
   const edges = new Map(), rings = []
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
     const a = index[i+k], b = index[i+(k+1)%3]
@@ -108,13 +107,18 @@ function openings(index, points) {
     const ring = []
     let i = next.keys().next().value
     while (next.has(i)) {
-      ring.push(points[i])
+      ring.push(i)
       const j = next.get(i)
       next.delete(i)
       i = j
     }
     rings.push(ring)
   }
+  return rings
+}
+
+function openings(index, points) {
+  const rings = rims(index).map(ring => ring.map(i => points[i]))
   const [neck, a, b, hem] = rings.sort((a, b) => mean(b).y - mean(a).y)
   return { neck, sleeves: mean(a).x < mean(b).x ? [a, b] : [b, a], hem }
 }
@@ -206,6 +210,16 @@ function roll(part, sleeve, skin, dye, mm) {
     rows.push(angles.map(a => [new Vector3(x+width*Math.sin(a), y, z+depth*Math.cos(a)), dye.clone().multiplyScalar(tone)]))
   }
   panel(part, rows)
+}
+
+// The lining closes the inside of a hem. Sharing the exact rim vertices
+// keeps it closed even as the legs turn at the hips. The outer normals stay.
+export function lineHems(mesh) {
+  const g = mesh.geometry, index = [...g.index.array]
+  for (const ring of rims(g.index.array)) {
+    for (let i = 1; i+1 < ring.length; i++) index.push(ring[0], ring[i+1], ring[i])
+  }
+  g.setIndex(index)
 }
 
 export function dressHuman(root, { top, pattern, height }, mesh, rest) {

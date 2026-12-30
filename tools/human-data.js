@@ -141,7 +141,9 @@ function part(name, polygons, mixes) {
   }
   parts.push({ name, first, count: vertices.length - first, index })
 }
-part('skin', group('body').filter(ids => ids.some(i => aboveCollar(i) > -.075 && limb(i) < .5 || alongArm(i) > SLEEVE - .22)), i => ({ of: [[i, 1]] }))
+const body = group('body'), bareVertex = i => ({ of: [[i, 1]] })
+const exposed = ids => ids.some(i => aboveCollar(i) > -.075 && limb(i) < .5 || alongArm(i) > SLEEVE - .22)
+part('skin', body.filter(exposed), bareVertex)
 
 // Cut the all-over layer where every field is positive. A cut edge gets a new vertex between its ends.
 function tailor(name, fields, fit) {
@@ -188,6 +190,20 @@ for (const name of ['shoes', 'soles']) {
   }
   parts.push({ name, first, count: vertices.length - first, index })
 }
+
+// Optional cuts on the same body. The torso and pelvis under the sports
+// top and briefs are never included. Skin extends a little into the hems.
+const band = hipLine + .190, thigh = hipLine - .184, ankle = usualJoint('foot.L')[1]
+tailor('sportsTop', [i => rest[i][1] - band + 9*torso(i), i => -aboveCollar(i) + 9*torso(i), i => .30 - alongArm(i)],
+  { passes: 26, gap: () => .007 })
+tailor('briefs', [i => WAIST - rest[i][1] - 99*torso(i), i => rest[i][1] - thigh],
+  { passes: 25, gap: () => .006 })
+part('arms', body.filter(ids => !exposed(ids) && ids.some(i => alongArm(i) > .14)), bareVertex)
+part('midriff', body.filter(ids => ids.every(i => !torso(i) && rest[i][1] > hipLine && rest[i][1] < band + .065)), bareVertex)
+const below = ids => ids.some(i => rest[i][1] < ankle + .04)
+part('legs', body.filter(ids => !below(ids) && ids.every(i => !torso(i) && rest[i][1] < thigh + .075)), bareVertex)
+part('ankles', body.filter(ids => below(ids) && ids.every(i => rest[i][1] > ankle - .046)), bareVertex)
+part('feet', body.filter(below), bareVertex)
 
 const mixed = (points, of) => [0, 1, 2].map(k => of.reduce((sum, [i, w]) => sum + w*points[i][k], 0))
 function normalsOf(points, index) {

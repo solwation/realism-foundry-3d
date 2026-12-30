@@ -74,7 +74,7 @@ test('fabric colours and repeats travel with a shirt in glTF attributes', () => 
     textures.add(data.join())
   }
   assert.equal(textures.size, 3)
-  for (const invalid of [{ top: 'none' }, { top: ['polo'] }, { pattern: 'toString' }]) assert.throws(() => human(invalid), RangeError)
+  for (const invalid of [{ top: 'none' }, { shirt: ['none'] }, { top: ['polo'] }, { pattern: 'toString' }]) assert.throws(() => human(invalid), RangeError)
 })
 
 test('shirt seams stay joined on a seated figure and follow animated arms', () => {
@@ -105,5 +105,67 @@ test('shirt seams stay joined on a seated figure and follow animated arms', () =
     assert.ok(before.some((p, i) => p.distanceTo(point(cuff, i)) > .03))
     assert.ok(joins.filter(([mesh]) => mesh === cuff).length >= 24)
     for (const [mesh, i, j] of joins) assert.ok(point(mesh, i).distanceTo(point(shirt, j)) < 1e-6)
+  }
+})
+
+const layers = { shirt: 'none', trousers: 'none', shoes: 'none' }
+
+test('none removes each outer garment independently and leaves opaque, closed sportswear', () => {
+  for (let mask = 0; mask < 8; mask++) {
+    const options = { top: 'button-up', pattern: 'checks', hair: 'high-tail' }
+    for (const [i, key] of Object.keys(layers).entries()) if (mask & 1 << i) options[key] = 'none'
+    const { root } = human(options)
+    for (const name of ['Shirt', 'Tailoring', 'Sleeves']) assert.equal(!!part(root, name), !(mask & 1))
+    for (const name of ['Arms', 'Midriff', 'SportsTop']) assert.equal(!!part(root, name), !!(mask & 1))
+    assert.equal(!!part(root, 'Trousers'), !(mask & 2))
+    for (const name of ['Legs', 'Briefs']) assert.equal(!!part(root, name), !!(mask & 2))
+    for (const name of ['Shoes', 'Soles']) assert.equal(!!part(root, name), !(mask & 4))
+    assert.equal(!!part(root, 'Feet'), !!(mask & 4))
+    assert.equal(!!part(root, 'Ankles'), (mask & 6) === 2)
+    assert.ok(part(root, 'Hair').geometry.attributes.color.array.every(Number.isFinite))
+    assert.ok(Math.abs(bounds(root).min.y) < 1e-6)
+    assert.ok(Math.abs(bounds(part(root, 'Skin')).max.y - 1.75) < 1e-6)
+    for (const mesh of [part(root, 'SportsTop'), part(root, 'Briefs')].filter(Boolean)) {
+      assert.equal(mesh.material.transparent, false)
+      assert.equal(mesh.material.opacity, 1)
+      const edges = new Set(), index = mesh.geometry.index.array
+      for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
+        const a = index[i+k], b = index[i+(k+1)%3]
+        if (!edges.delete(b + ',' + a)) edges.add(a + ',' + b)
+      }
+      assert.equal(edges.size, 0)
+    }
+  }
+})
+
+test('bare feet meet both treads, the floor and the inclined plane', () => {
+  for (const stand of ['flat', 'step', 'ramp']) {
+    const { root } = human({ ...layers, stand, height: 2.1, weight: -1 })
+    const feet = part(root, 'Feet').geometry.attributes.position
+    const end = stand === 'ramp' && bounds(part(root, 'Ground')).max.z
+    for (const side of [-1, 1]) {
+      let gap = Infinity
+      for (let i = 0; i < feet.count; i++) if (side*feet.getX(i) > 0) {
+        const ground = end ? (feet.getZ(i) + end)*Math.tan(Math.PI/15) : stand === 'step' && side > 0 ? .18 : 0
+        gap = Math.min(gap, feet.getY(i) - ground)
+      }
+      assert.ok(Math.abs(gap) < .002)
+    }
+  }
+})
+
+test('sportswear and bare feet share the seated pose, skeleton and hand placement', () => {
+  const pose = { ...layers, stand: 'seat', hold: 'left', figure: 0, weight: 1, age: 90 }
+  const fixed = human(pose).root, rig = human({ ...pose, skeleton: 'humanoid' }).root
+  rig.updateMatrixWorld(true)
+  assert.ok(part(rig, 'leftGrip') && !part(rig, 'rightGrip'))
+  assert.ok(Math.abs(bounds(part(fixed, 'Briefs')).min.y - (.45 - .012)) < .004)
+  for (const name of ['SportsTop', 'Arms', 'Midriff', 'Briefs', 'Legs', 'Feet', 'Skin']) {
+    const mesh = part(rig, name), still = part(fixed, name)
+    assert.equal(mesh.skeleton, part(rig, 'Skin').skeleton)
+    for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+      const p = mesh.getVertexPosition(i, new Vector3())
+      assert.ok(p.distanceTo(still.getVertexPosition(i, new Vector3())) < 1e-5)
+    }
   }
 })

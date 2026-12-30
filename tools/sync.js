@@ -28,7 +28,7 @@ if (mode === 'modules') {
   process.exit(0)
 }
 if (!host || !['check','update','verify'].includes(mode)) throw Error('sync.js verify HOST | check/update HOST vX.Y.Z [modules...]')
-const git = (...args) => execFileSync('git', args, {cwd: import.meta.dirname})
+const git = (...args) => execFileSync('git', args, {cwd: import.meta.dirname, maxBuffer: 4 * 1024 * 1024})
 const hash = data => createHash('sha256').update(data).digest('hex')
 const parent = resolve(host, 'src')
 const folder = join(parent, 'realism-foundry-3d')

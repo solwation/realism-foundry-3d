@@ -588,11 +588,12 @@ person's own project, as options and a skin map on top of this generator.
 npm run make -- human man.glb '{"height":1.82,"age":45,"weight":0.3}'
 npm run make -- human woman.glb '{"figure":0,"height":1.66,"skin":"brown","hair":"plait","hairColour":"black","smile":0.4,"stand":"step"}'
 npm run make -- human checked-shirt.glb '{"height":1.75,"age":34,"figure":0,"hair":"chignon","skin":"tan","shirt":"navy","trousers":"charcoal","top":"button-up","pattern":"checks"}'
+npm run make -- human sportswear.glb '{"shirt":"none","trousers":"none","shoes":"none","skeleton":"humanoid"}'
 npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","grey":0.2}'
 ```
 
 - **height** is the stature from floor to crown, 1.45–2.1 m, default 1.75. It includes the
-  2 cm soles and not the hair.
+  2 cm soles when wearing shoes. Hair can extend above the crown.
 - **figure** runs from 0 (woman) to 1 (man). **age** is 25–90 in whole years. Nobody
   younger is modelled. **weight** and **muscle** run from −1 to 1.
 - **headWidth**, **headLength**, **jaw**, **eyeSize**, **noseSize**, **noseWidth**, **ears**
@@ -600,6 +601,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **smile**, **speech** and **blink** are expressions from 0 to 1.
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
+- Choose **None** (`"none"`) for **shirt**, **trousers** or **shoes** independently.
+  Without a shirt the figure wears an opaque navy sports crop top. Without trousers
+  it wears charcoal boxer briefs. Without shoes the feet are bare. The figure stays
+  dressed in every combination. The studio disables **top** and **pattern** while
+  **shirt** is `none` and restores both choices when a colour is selected.
 - **top** defaults to `t-shirt`. Choose `polo` for short sleeves with ribbed bands and
   three buttons, or `button-up` for rolled sleeves and seven buttons to the hem.
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on any top.
@@ -623,7 +629,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 **seat** and **grip** do nothing until **stand** and **hold** ask for them. `when` in the
 catalog says so, and the studio locks their sliders until then.
 
-The GLB has one mesh for each of `Skin`, `Shirt`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
+The default GLB has one mesh for each of `Skin`, `Shirt`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
 `Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
 tapered strand. A clean-shaven figure has 29,000–45,000 triangles in 1.1–1.6 MB. A beard
 adds up to 27,000 triangles and 1.4 MB. Skin, eyes and hair carry their colours in
@@ -631,8 +637,14 @@ COLOR_0. Skin and hair also have a PNG texture each: multiply the two, as glTF d
 hair is cut out with an alpha test, so it needs no sorting. Light a scene for
 skin and not for metal: the studio lowers its exposure to 0.62 for people.
 
+Choosing `none` swaps `Shirt` and any tailoring for `SportsTop`, `Arms` and `Midriff`,
+`Trousers` for `Briefs` and `Legs`, or `Shoes` and `Soles` for `Feet`. A figure with
+bare legs and shoes also has `Ankles`. The top and briefs have a closed lining.
+Additional skin surfaces use the selected skin tone. The face map stays on `Skin`.
+The exposed toes move together on each foot's existing toe bone.
+
 In code, `human(options).root` from [people.js](src/people.js) is synchronous. The sync
-module is `people`. Its data files are 1.4 MB, so load it when a figure is needed. One
+module is `people`. Its data files are 1.74 MB, so load it when a figure is needed. One
 figure takes up to a second to make. Make it once and keep it.
 
 ### Bones and poses
