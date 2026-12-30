@@ -96,21 +96,42 @@
         "finish":{"type":"finish","default":"glass"}
       }
     },
-    "mannequin": {
-      "origin":"ground below the pelvis, on Y=0, face toward +Z",
-      "example":{"height":1.75,"build":0.5,"stand":"step"},
+    "human": {
+      "origin":"ground below the hips, on Y=0, face toward +Z",
+      "example":{"height":1.68,"figure":0,"age":62,"weight":0.3,"skin":"tan","hairColour":"grey","shirt":"ochre","stand":"step","smile":0.6},
       "parameters":{
-        "height":{"min":1.2,"max":2.1,"default":1.75},
-        "build":{"min":-0.6,"max":1.2,"default":0,"unit":"ratio"},
+        "height":{"min":1.45,"max":2.1,"default":1.75,"measure":"Skin"},
+        "figure":{"min":0,"max":1,"default":1,"unit":"ratio"},
+        "age":{"integer":true,"min":25,"max":90,"default":30},
+        "weight":{"min":-1,"max":1,"default":0,"unit":"ratio"},
+        "muscle":{"min":-1,"max":1,"default":0,"unit":"ratio"},
+        "skin":{"enum":["porcelain","fair","light","olive","tan","golden","bronze","brown","umber","deep"],"default":"light"},
+        "hair":{"enum":["none","cropped","short"],"default":"short"},
+        "hairColour":{"enum":["black","espresso","brown","chestnut","auburn","honey","blond","grey","white"],"default":"brown"},
+        "eyes":{"enum":["brown","hazel","green","blue","grey"],"default":"brown"},
+        "shirt":{"enum":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black"],"default":"teal"},
+        "trousers":{"enum":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black"],"default":"denim"},
+        "shoes":{"enum":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black"],"default":"charcoal"},
         "stand":{"enum":["flat","ramp","step"],"default":"flat"},
-        "finish":{"enum":["ivory","linen","graphite"],"default":"ivory"}
+        "smile":{"min":0,"max":1,"default":0,"unit":"ratio"},
+        "speech":{"min":0,"max":1,"default":0,"unit":"ratio"},
+        "blink":{"min":0,"max":1,"default":0,"unit":"ratio"},
+        "headWidth":{"min":-1,"max":1,"default":0,"unit":"ratio"},
+        "headLength":{"min":-1,"max":1,"default":0,"unit":"ratio"},
+        "jaw":{"min":-1,"max":1,"default":0,"unit":"ratio"},
+        "eyeSize":{"min":-1,"max":1,"default":0,"unit":"ratio"},
+        "noseSize":{"min":-1,"max":1,"default":0,"unit":"ratio"},
+        "noseWidth":{"min":-1,"max":1,"default":0,"unit":"ratio"},
+        "ears":{"min":-1,"max":1,"default":0,"unit":"ratio"},
+        "brows":{"min":-1,"max":1,"default":0,"unit":"ratio"}
       }
     }
   },
   "saved":[
     {"name":"Brass clock","path":"examples/clock.glb","kind":"clock","options":{"diameter":0.32}},
     {"name":"Walnut clock","path":"examples/walnut.glb","kind":"clock","options":{"diameter":0.45,"rim":"walnut","numbers":"roman","ticks":60,"second":37}},
-    {"name":"Neutral mannequin","path":"examples/mannequin.glb","kind":"mannequin","options":{}},
+    {"name":"Woman","path":"examples/woman.glb","kind":"human","options":{"height":1.68,"figure":0,"age":34,"skin":"tan","hairColour":"espresso","shirt":"ochre","trousers":"navy","smile":0.35}},
+    {"name":"Older man","path":"examples/older-man.glb","kind":"human","options":{"height":1.8,"age":70,"weight":0.4,"skin":"fair","hairColour":"grey","eyes":"blue","shirt":"navy","trousers":"sand","jaw":0.4}},
     {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","options":{"shape":"belgian","height":0.153}},
     {"name":"Weathered board","path":"examples/board.glb","kind":"board","options":{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}},
     {"name":"Cocktail shaker","path":"examples/shaker.glb","kind":"shaker","options":{}},

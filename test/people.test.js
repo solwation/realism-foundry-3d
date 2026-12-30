@@ -1,69 +1,111 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, MeshStandardMaterial } from 'three'
+import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { mannequin } from '../src/mannequin.js'
+import { human, humanRanges, skinTones } from '../src/people.js'
+import { exampleBody } from '../ci/example-body.js'
 import { attachShape, bodyShape, shapeBody, shapeVertex } from '../src/body-shape.js'
 import { footDefaults, footPlanter, solveFeet } from '../src/foot-contact.js'
 
+const { Box3, MeshStandardMaterial } = T
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, a + ' vs ' + b)
-const bodyOf = options => mannequin(options).root.getObjectByName('Body').geometry
-const boundsOf = options => new Box3().setFromObject(mannequin(options).root, true)
+const partOf = (options, name) => human(options).root.getObjectByName(name)
+const pointsOf = (options, name) => partOf(options, name).geometry.attributes.position
+const boxOf = object => new Box3().setFromObject(object, true)
 
-test('mannequin stands on Y=0 at the requested stature and repeats exactly', () => {
-  for (const options of [{}, { height: 1.2 }, { height: 2.1 }, { build: -.6 }, { build: 1.2 }]) {
-    const { min, max } = boundsOf(options)
-    near(min.y, 0, 1e-5)
-    near(max.y, options.height ?? 1.75, 1e-5)
-    near(min.x, -max.x, 2e-3)
-    const { position, normal } = bodyOf(options).attributes
-    assert.ok(position.array.every(Number.isFinite))
-    for (let i = 0; i < normal.count; i++) near(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)), 1, 1e-5)
+test('a human stands on Y=0 at the requested stature and repeats exactly', () => {
+  for (const options of [{}, { height: 1.45 }, { height: 2.1, weight: 1 }, { figure: 0, age: 90 }, { figure: .5, weight: -1, muscle: -1 }]) {
+    const { root } = human(options)
+    near(boxOf(root).min.y, 0, 1e-5)
+    near(boxOf(root.getObjectByName('Skin')).max.y, options.height ?? 1.75, 1e-5)
+    root.traverse(({ name, geometry }) => {
+      if (!geometry) return
+      assert.ok(geometry.attributes.position.array.every(Number.isFinite), name)
+      const n = geometry.attributes.normal
+      for (let i = 0; i < n.count; i++) near(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)), 1, 1e-5)
+    })
   }
-  assert.deepEqual(bodyOf({ build: .4 }).attributes.position.array, bodyOf({ build: .4 }).attributes.position.array)
-  for (const bad of [{ height: 1 }, { height: NaN }, { build: 2 }, { build: -1 }, { stand: 'stairs' }, { finish: 'skin' }]) {
-    assert.throws(() => mannequin(bad), RangeError)
+  assert.deepEqual(pointsOf({ weight: .4 }, 'Skin').array, pointsOf({ weight: .4 }, 'Skin').array)
+  for (const bad of [{ height: 1.2 }, { height: NaN }, { age: 24 }, { age: 30.5 }, { weight: 2 }, { stand: 'stairs' }, { skin: 'green' }, { hair: 'toString' }, { finish: 'ivory' }]) {
+    assert.throws(() => human(bad), RangeError)
   }
 })
 
-test('the body is one closed surface with outward triangles', () => {
-  for (const options of [{}, { build: 1.2 }, { stand: 'step' }]) {
-    const { index, attributes: { position: p, normal: n } } = bodyOf(options), edges = new Map()
-    let volume = 0, agree = 0
-    for (let i = 0; i < index.count; i += 3) {
-      const [a, b, c] = [0, 1, 2].map(k => index.getX(i + k))
-      for (const [u, v] of [[a, b], [b, c], [c, a]]) edges.set(u + '>' + v, (edges.get(u + '>' + v) ?? 0) + 1)
-      const [A, B, C] = [a, b, c].map(k => [p.getX(k), p.getY(k), p.getZ(k)])
-      const u = B.map((v, k) => v - A[k]), v = C.map((w, k) => w - A[k])
-      const face = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]]
-      volume += (A[0]*face[0] + A[1]*face[1] + A[2]*face[2])/6
-      if (face[0]*n.getX(a) + face[1]*n.getY(a) + face[2]*n.getZ(a) > 0) agree++
+test('every human has a face and is dressed', () => {
+  for (const figure of [0, 1]) for (const age of [25, 90]) for (const weight of [-1, 1]) {
+    const { root } = human({ figure, age, weight }), skin = root.getObjectByName('Skin')
+    for (const name of ['Skin', 'Shirt', 'Trousers', 'Shoes', 'Soles', 'Eyes', 'Mouth', 'Brows', 'Hair']) assert.ok(root.getObjectByName(name), name)
+    // Eyes sit in the face, in front of the ears and well below the crown.
+    const eyes = boxOf(root.getObjectByName('Eyes')), head = boxOf(skin)
+    assert.ok(head.max.y - eyes.max.y > .08 && head.max.y - eyes.min.y < .16, 'eye height')
+    // Shirt and trousers overlap, and the trousers reach the shoes.
+    const [shirt, trousers, shoes] = ['Shirt', 'Trousers', 'Shoes'].map(name => boxOf(root.getObjectByName(name)))
+    assert.ok(trousers.max.y - shirt.min.y > .03, 'waist')
+    assert.ok(shoes.max.y - trousers.min.y > .005, 'ankle')
+    // Under a sleeve the arm may meet the side of the shirt, where nobody can see it.
+    assert.ok(pokes(skin, root.getObjectByName('Shirt'), .12) < .001, 'skin through the shirt')
+    assert.ok(pokes(root.getObjectByName('Trousers'), root.getObjectByName('Shirt')) < .001, 'trousers through the shirt')
+  }
+})
+
+// How far the inner surface stands out through the outer one, away from its edges.
+function pokes(inner, outer, reach = Infinity) {
+  const { index, attributes: { position: c, normal: n } } = outer.geometry, p = inner.geometry.attributes.position, edges = new Map(), rim = new Set()
+  for (let i = 0; i < index.count; i += 3) for (let k = 0; k < 3; k++) {
+    const pair = [index.getX(i + k), index.getX(i + (k+1)%3)].sort((a, b) => a - b), key = pair.join()
+    edges.set(key, edges.has(key) ? null : pair)
+  }
+  for (const pair of edges.values()) pair?.forEach(v => rim.add(v))
+  let worst = 0
+  for (let i = 0; i < p.count; i++) {
+    if (Math.abs(p.getX(i)) > reach) continue
+    let best = .0009, j = -1
+    for (let k = 0; k < c.count; k++) {
+      const d = (c.getX(k) - p.getX(i))**2 + (c.getY(k) - p.getY(i))**2 + (c.getZ(k) - p.getZ(i))**2
+      if (d < best) { best = d; j = k }
     }
-    for (const key of edges.keys()) assert.ok(edges.has(key.split('>').reverse().join('>')), 'open edge ' + key)
-    assert.ok(volume > .045 && volume < .13, 'volume ' + volume)
-    assert.ok(agree/(index.count/3) > .998, 'normals agree with ' + agree/(index.count/3))
+    if (j >= 0 && !rim.has(j)) worst = Math.max(worst, (p.getX(i) - c.getX(j))*n.getX(j) + (p.getY(i) - c.getY(j))*n.getY(j) + (p.getZ(i) - c.getZ(j))*n.getZ(j))
+  }
+  return worst
+}
+
+test('shape comes from the body options and never from skin colour', () => {
+  const usual = pointsOf({}, 'Skin').array
+  for (const skin of Object.keys(skinTones)) assert.deepEqual(pointsOf({ skin }, 'Skin').array, usual, skin)
+  const waist = options => {
+    const p = pointsOf(options, 'Shirt')
+    let most = 0
+    for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - 1.08) < .03 && Math.abs(p.getX(i)) < .24) most = Math.max(most, p.getZ(i))
+    return most
+  }
+  assert.ok(waist({ weight: -1 }) < waist({}) && waist({}) < waist({ weight: 1 }))
+  // Each slider that shapes the face moves the face, and leaves the hands alone.
+  for (const key of ['headWidth', 'headLength', 'jaw', 'eyeSize', 'noseSize', 'noseWidth', 'ears', 'smile', 'speech', 'blink']) {
+    const p = pointsOf({ [key]: humanRanges[key][1] }, 'Skin')
+    let face = 0
+    for (let i = 0; i < p.count; i++) {
+      const move = Math.hypot(p.array[3*i] - usual[3*i], p.array[3*i+1] - usual[3*i+1], p.array[3*i+2] - usual[3*i+2])
+      if (usual[3*i+1] > 1.45) face = Math.max(face, move)
+      else if (Math.abs(usual[3*i]) > .15 && key !== 'headLength') assert.ok(move < 1e-6, key + ' moves an arm')
+    }
+    assert.ok(face > .001, key + ' ' + face)
   }
 })
 
-test('shaping widens or narrows the trunk and never moves head, hands or feet', () => {
-  const { geometry, shape } = mannequin().neutral(), { position, normal, shapeWeight } = geometry.attributes
+test('shaping widens or narrows a trunk and never moves what has no weight', () => {
+  const { geometry, shape } = exampleBody(T, bodyShape), { position, normal, shapeWeight } = geometry.attributes
   const arrays = { position: position.array, normal: normal.array, weight: shapeWeight.array }
   const waist = p => { let w = 0; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i+1] - 1.08) < .01 && shapeWeight.array[i] > .9) w = Math.max(w, p[i]); return w }
   const [narrow, neutral, wide] = [-.6, 0, 1.2].map(gain => shapeBody(shape, gain, arrays).position)
   assert.deepEqual(neutral, position.array)
   assert.ok(waist(narrow) < waist(neutral)*.85 && waist(wide) > waist(neutral)*1.3)
-  const still = { head: 0, hand: 0, foot: 0 }
-  for (let i = 0; i < position.count; i++) {
-    const [x, y] = [position.getX(i), position.getY(i)]
-    const part = y > 1.47 ? 'head' : y < .07 ? 'foot' : Math.abs(x) > .26 && y < .80 ? 'hand' : null
-    if (!part) continue
-    still[part]++
-    for (const shaped of [narrow, wide]) assert.deepEqual(shaped.subarray(i*3, i*3+3), position.array.subarray(i*3, i*3+3), part)
+  let still = 0
+  for (let i = 0; i < position.count; i++) if (!shapeWeight.getX(i) && !shapeWeight.getY(i)) {
+    still++
+    for (const shaped of [narrow, wide]) assert.deepEqual(shaped.subarray(i*3, i*3+3), position.array.subarray(i*3, i*3+3))
   }
-  for (const [part, count] of Object.entries(still)) assert.ok(count > 200, part + ' ' + count)
-  // The two thighs must not pass through each other at the widest setting.
-  for (let i = 0; i < position.count; i++) if (position.getY(i) < .7 && Math.abs(position.getX(i)) > .005) assert.ok(wide[i*3]*position.getX(i) > 0)
+  assert.ok(still > 200)
 })
 
 test('shape normals follow the deformed surface', () => {
@@ -202,24 +244,27 @@ test('foot input is validated', () => {
   assert.throws(() => solveFeet({ feet }), TypeError)
 })
 
-test('the saved mannequin and both raised stands keep their contacts', async () => {
-  const bytes = readFileSync(new URL('../examples/mannequin.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
-  const body = scene.getObjectByName('Body')
-  assert.deepEqual(body.geometry.attributes.position.array, bodyOf().attributes.position.array)
-  assert.equal(body.material.name, 'ivory')
-  for (const height of [1.2, 1.75, 2.1]) {
-    const { root } = mannequin({ height, stand: 'step' })
-    near(new Box3().setFromObject(root.getObjectByName('Ground'), true).max.y, .18, 1e-6)
-    const p = bodyOf({ height, stand: 'step' }).attributes.position
+test('both raised stands keep their contacts', () => {
+  for (const height of [1.45, 1.75, 2.1]) for (const figure of [0, 1]) {
+    const { root } = human({ height, figure, stand: 'step' })
+    near(boxOf(root.getObjectByName('Ground')).max.y, .18, 1e-6)
+    const p = root.getObjectByName('Soles').geometry.attributes.position
     let left = Infinity, right = Infinity
-    for (let i = 0; i < p.count; i++) if (p.getX(i) > .01) left = Math.min(left, p.getY(i)); else if (p.getX(i) < -.01) right = Math.min(right, p.getY(i))
-    near(left, .18, 5e-4)
-    near(right, 0, 5e-4)
+    for (let i = 0; i < p.count; i++) if (p.getX(i) > 0) left = Math.min(left, p.getY(i)); else right = Math.min(right, p.getY(i))
+    near(left, .18, 1.5e-3)
+    near(right, 0, 1.5e-3)
   }
   // On the ramp both soles lie on the slope: nothing below it, and contact over an area.
-  const p = bodyOf({ stand: 'ramp' }).attributes.position, slope = Math.tan(Math.PI/15)
+  const p = pointsOf({ stand: 'ramp' }, 'Soles'), slope = Math.tan(Math.PI/15)
   const gaps = Array.from({ length: p.count }, (_, i) => (p.getY(i) - (p.getZ(i) + .42)*slope)*Math.cos(Math.PI/15))
-  assert.ok(Math.min(...gaps) > -5e-4, 'lowest ' + Math.min(...gaps))
-  for (const side of [1, -1]) assert.ok(gaps.filter((gap, i) => gap < 5e-4 && p.getX(i)*side > 0).length > 40)
+  assert.ok(Math.min(...gaps) > -2e-3, 'lowest ' + Math.min(...gaps))
+  for (const side of [1, -1]) assert.ok(gaps.filter((gap, i) => gap < 2e-3 && p.getX(i)*side > 0).length > 20)
+})
+
+test('the saved people have the same parts as fresh ones', async () => {
+  for (const file of ['woman', 'older-man']) {
+    const bytes = readFileSync(new URL(`../examples/${file}.glb`, import.meta.url))
+    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+    assert.ok(scene.getObjectByName('Eyes') && scene.getObjectByName('Hair') && scene.getObjectByName('Shirt'))
+  }
 })

@@ -103,6 +103,15 @@ async function check(browser, base, view) {
         await visible()
       }
     }
+    if (kind === 'human') {
+      step = 'face view'
+      const whole = await look()
+      await page.click('#face')
+      const near = await look()
+      if (!(near.share > whole.share * 1.5)) note(`the face does not fill the view (${near.share.toFixed(3)} against ${whole.share.toFixed(3)})`)
+      await shoot('face')
+      await page.click('#reset')
+    } else if (await page.locator('#face').isVisible()) note('a face button without a face')
     step = kind + ' after all controls'
     await download()
   }

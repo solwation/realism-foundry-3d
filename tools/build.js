@@ -14,12 +14,12 @@ copy('node_modules/three/LICENSE','three-LICENSE.txt')
 for (const name of ['index.html','studio.js','style.css']) copy('site/'+name,name)
 for (const {path} of catalog.saved) copy(path)
 for(const name of ['three.module.js','three.core.js']) copy('node_modules/three/build/'+name,'three/'+name)
-for(const name of ['controls/OrbitControls','exporters/GLTFExporter','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils']) {
+for(const name of ['controls/OrbitControls','exporters/GLTFExporter','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils','libs/fflate.module']) {
   copy('node_modules/three/examples/jsm/'+name+'.js','addons/'+name+'.js')
 }
 copy('tools/validate.js','validate.js')
 mkdirSync('dist/src',{recursive:true})
-for (const file of ['clock-detail.js','objects.js','timber.js','body-shape.js','foot-contact.js','mannequin.js','mug.js','saucer.js','materials.js','dial.ts','glass.ts','finishes.ts']) {
+for (const file of ['clock-detail.js','objects.js','timber.js','body-shape.js','foot-contact.js','human-data.js','people.js','mug.js','saucer.js','materials.js','dial.ts','glass.ts','finishes.ts']) {
   let text=readFileSync('src/'+file,'utf8')
   if(file.endsWith('.ts'))text=stripTypeScriptTypes(text)
   writeFileSync('dist/src/'+file.replace('.ts','.js'),text.replaceAll(".ts'",".js'"))

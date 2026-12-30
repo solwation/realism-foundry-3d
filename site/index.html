@@ -14,6 +14,7 @@
 <section id="stage" aria-label="Interactive 3D preview">
 <canvas tabindex="0" aria-label="Drag to rotate, scroll to zoom, or use the arrow keys"></canvas>
 <div class="caption"><small id="source">GENERATED</small><h1 id="title">Wall clock</h1></div>
+<button id="face" aria-pressed="false" hidden>Face</button>
 <button id="reset" title="Reset camera">↺ &nbsp; Reset view</button>
 <p id="status" role="status">Loading 3D viewer…</p>
 </section>
@@ -25,7 +26,7 @@
 </section>
 <section id="generator" hidden>
 <small>MODEL GENERATOR</small>
-<label>Object<select id="kind"><option value="clock">Wall clock</option><option value="board">Timber board</option><option value="glass">Drinking glass</option><option value="mannequin">Mannequin</option><option value="shaker">Cocktail shaker</option><option value="jigger">Double jigger</option><option value="mug">Coffee mug</option><option value="saucer">Saucer</option></select></label>
+<label>Object<select id="kind"><option value="clock">Wall clock</option><option value="board">Timber board</option><option value="glass">Drinking glass</option><option value="human">Human</option><option value="shaker">Cocktail shaker</option><option value="jigger">Double jigger</option><option value="mug">Coffee mug</option><option value="saucer">Saucer</option></select></label>
 <div id="fields"></div>
 </section>
 <button id="download" disabled>Download GLB &nbsp; ↓</button>

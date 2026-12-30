@@ -3,9 +3,10 @@
 // To cover another module, add a function to cases. It runs inside the page, gets the
 // tools below and returns [what, measured, limit] rows. A row above its limit fails.
 import assert from 'node:assert/strict'
+import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, mannequin }
+const cases = { timber, body }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -99,9 +100,9 @@ async function timber({ T, gpu, against, difference, drawn, mergeGeometries }) {
 
 // Body shaping runs in the vertex shader. Each vertex is drawn as one pixel that holds
 // its position or normal, through an existing hook, and the outlines are measured too.
-async function mannequin({ T, gpu, drawn }) {
-  const { mannequin } = await import('/src/mannequin.js'), { attachShape, shapeBody } = await import('/src/body-shape.js')
-  const { geometry, shape } = mannequin().neutral(), { position, normal, shapeWeight } = geometry.attributes, { count } = position
+async function body({ T, gpu, drawn }) {
+  const { attachShape, bodyShape, shapeBody } = await import('/src/body-shape.js')
+  const { geometry, shape } = exampleBody(T, bodyShape), { position, normal, shapeWeight } = geometry.attributes, { count } = position
   const columns = 400, lines = 240, read = { value: 0 }, material = new T.MeshNormalMaterial(), rows = []
   if (count > columns * lines) throw Error('More vertices than pixels')
   material.onBeforeCompile = shader => {
@@ -156,7 +157,7 @@ await preview(names, async (browser, base, name) => {
   // The page supplies the import map. The studio itself is not needed.
   await page.route('**/studio.js', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
   await page.goto(base)
-  const rows = await page.evaluate(`(${tools})().then(${cases[name]})`)
+  const rows = await page.evaluate(`{ ${exampleBody}; (${tools})().then(${cases[name]}) }`)
   assert.ok(rows.length)
   for (const [what, measured, limit] of rows) {
     console.log(`${name}: ${what}: ${measured.toExponential(1)} (limit ${limit})`)

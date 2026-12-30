@@ -12,7 +12,9 @@ const catalog = {
   mug: ['mug.js', 'materials.js', 'finishes.ts'],
   saucer: ['saucer.js', 'mug.js', 'materials.js', 'finishes.ts'],
   timber: ['timber.js'],
-  mannequin: ['mannequin.js', 'body-shape.js', 'foot-contact.js'],
+  people: ['people.js', 'human-data.js', 'foot-contact.js'],
+  // Hosts chose this name when it also held a mannequin. The people replaced that figure.
+  mannequin: ['body-shape.js', 'foot-contact.js'],
   objects: ['objects.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'finishes.ts']
 }
 if (!host || !['check','update','verify'].includes(mode)) throw Error('sync.js verify HOST | check/update HOST vX.Y.Z [modules...]')

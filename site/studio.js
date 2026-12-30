@@ -6,13 +6,13 @@ import { clock, glass, shaker, jigger } from './src/objects.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
 import { board } from './src/timber.js'
-import { mannequin } from './src/mannequin.js'
+import { human } from './src/people.js'
 import { validate } from './validate.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,mannequin,shaker,jigger,mug,saucer}
-let catalog,kind,params,root,active,renderer
+const factories={clock,board,glass,human,shaker,jigger,mug,saucer}
+let catalog,kind,params,root,active,renderer,close=false
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
 controls.enablePan=false
@@ -32,13 +32,22 @@ function frame(){
   const bounds=new T.Box3().setFromObject(root,true)
   const size=bounds.getSize(new T.Vector3())
   bounds.getCenter(controls.target)
-  const d=Math.max(size.y,size.x/camera.aspect,size.z)*2.65
+  let d=Math.max(size.y,size.x/camera.aspect,size.z)*(kind==='human'?1.95:2.65)
+  const eyes=root.getObjectByName('Eyes')
+  $('face').hidden=!eyes
+  $('face').setAttribute('aria-pressed',String(close))
+  if(eyes&&close){
+    new T.Box3().setFromObject(eyes,true).getCenter(controls.target)
+    controls.target.add(new T.Vector3(0,-.02,-.07))
+    d=.62/Math.min(1,camera.aspect)
+  }
   camera.position.copy(controls.target).add(new T.Vector3(-.32,.19,1).multiplyScalar(d))
   controls.minDistance=.35*d;controls.maxDistance=4*d
   controls.update()
   draw()
 }
-$('reset').onclick=frame
+$('reset').onclick=()=>{close=false;frame()}
+$('face').onclick=()=>{close=!close;frame()}
 function resize(){
   renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
   camera.aspect=canvas.clientWidth/canvas.clientHeight
@@ -55,9 +64,11 @@ function mount(object,reset=true){
   // Transmission needs something behind the model to refract.
   let clear=false
   root.traverse(m=>{if(m.material?.transmission)clear=true})
+  // The light is set for metal and glazed ware. Skin needs less of it.
+  renderer.toneMappingExposure=kind==='human'?.62:1
   scene.background=clear?new T.Color(0x364b51):null
   $('stage').style.color=clear?'white':''
-  $('reset').style.color='#232822'
+  $('reset').style.color=$('face').style.color='#232822'
   $('source').style.color=clear?'#ffd4ad':''
   if(reset)frame();else draw()
 }

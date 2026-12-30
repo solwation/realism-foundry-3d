@@ -332,3 +332,139 @@ export function morphOffsets(base: Mesh, morph: Mesh, source: ArrayLike<number>)
 /** A face as triangles: a quad split along its first diagonal (0–2), a triangle as it is. */
 export const triangles = (ids: readonly number[]): [number, number, number][] =>
   ids.length === 4 ? [[ids[0], ids[1], ids[2]], [ids[0], ids[2], ids[3]]] : [[ids[0], ids[1], ids[2]]]
+
+// Posing, from the default rig that comes with the base mesh.
+
+/** Each bone's parent and the vertices whose mean is its head and its tail, so the joints follow any mixed body. */
+export interface Bone { name: string; parent: string | null; head: number[]; tail: number[] }
+/** A rotation (row-major 3×3) and a translation: p ↦ r p + t. */
+export interface Transform { r: number[]; t: Point }
+/** Each vertex's bones and weights, normalised to sum to one. */
+export type Weights = ReadonlyMap<number, readonly [string, number][]>
+
+export function parseSkeleton(text: string): Bone[] {
+  const rig = JSON.parse(text) as { bones: Record<string, { parent: string | null; head: string; tail: string }>; joints: Record<string, number[]> }
+  return Object.entries(rig.bones).map(([name, bone]) => ({ name, parent: bone.parent, head: rig.joints[bone.head], tail: rig.joints[bone.tail] }))
+}
+
+export function parseWeights(text: string): Map<number, [string, number][]> {
+  const { weights } = JSON.parse(text) as { weights: Record<string, [number, number][]> }
+  const out = new Map<number, [string, number][]>()
+  for (const bone of Object.keys(weights).sort()) for (const [vertex, weight] of weights[bone]) {
+    if (!(weight > 0)) continue
+    let list = out.get(vertex)
+    if (!list) out.set(vertex, list = [])
+    list.push([bone, weight])
+  }
+  for (const list of out.values()) {
+    const total = list.reduce((sum, [, w]) => sum + w, 0)
+    for (const entry of list) entry[1] /= total
+  }
+  return out
+}
+
+/** How much of vertex `i` the `bones` carry: the sum of its weights on them. */
+export const boneShare = (weights: Weights, bones: ReadonlySet<string>, i: number) =>
+  (weights.get(i) ?? []).reduce((sum, [bone, w]) => sum + (bones.has(bone) ? w : 0), 0)
+
+export const apply = ({ r, t }: Transform, [x, y, z]: readonly number[]): Point =>
+  [r[0] * x + r[1] * y + r[2] * z + t[0], r[3] * x + r[4] * y + r[5] * z + t[1], r[6] * x + r[7] * y + r[8] * z + t[2]]
+const times = (a: number[], b: number[]) => [0, 1, 2].flatMap(i => [0, 1, 2].map(j => a[3 * i] * b[j] + a[3 * i + 1] * b[3 + j] + a[3 * i + 2] * b[6 + j]))
+export const sub = (a: readonly number[], b: readonly number[]): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+export const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const cross = (a: readonly number[], b: readonly number[]): Point => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+export const unit = (a: readonly number[]): Point => { const n = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / n, a[1] / n, a[2] / n] }
+
+/** The rotation by `angle` (radians) about `axis` (Rodrigues). */
+export function rotation(axis: readonly number[], angle: number): number[] {
+  const [x, y, z] = unit(axis), c = Math.cos(angle), s = Math.sin(angle), k = 1 - c
+  return [c + x * x * k, x * y * k - z * s, x * z * k + y * s, y * x * k + z * s, c + y * y * k, y * z * k - x * s, z * x * k - y * s, z * y * k + x * s, c + z * z * k]
+}
+
+/** The least rotation turning direction `from` onto direction `to`. */
+export function turning(from: readonly number[], to: readonly number[]): number[] {
+  const a = unit(from), b = unit(to), axis = cross(a, b), sin = Math.hypot(...axis), cos = dot(a, b)
+  if (sin < 1e-9) return cos > 0 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : rotation(Math.abs(a[0]) < 0.9 ? cross(a, [1, 0, 0]) : cross(a, [0, 1, 0]), Math.PI)
+  return rotation(axis, Math.atan2(sin, cos))
+}
+
+/**
+ * A body being posed. Every bone holds the transform from the rest pose to
+ * its posed place. A bone turned about its (posed) head turns its whole
+ * subtree with it, so the rig is posed root first, then each limb.
+ */
+export class Pose {
+  readonly rest = new Map<string, { head: Point; tail: Point }>()
+  readonly world = new Map<string, Transform>()
+  private readonly children = new Map<string, string[]>()
+  constructor(skeleton: readonly Bone[], vertices: readonly Point[]) {
+    const mean = (ids: number[]): Point => {
+      const out: Point = [0, 0, 0]
+      for (const i of ids) for (let k = 0; k < 3; k++) out[k] += vertices[i][k] / ids.length
+      return out
+    }
+    for (const bone of skeleton) {
+      this.rest.set(bone.name, { head: mean(bone.head), tail: mean(bone.tail) })
+      this.world.set(bone.name, { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] })
+      if (bone.parent) this.children.set(bone.parent, [...(this.children.get(bone.parent) ?? []), bone.name])
+    }
+  }
+  /** A bone's head or tail where the pose has put it. */
+  head(bone: string) { return apply(this.world.get(bone)!, this.bone(bone).head) }
+  tail(bone: string) { return apply(this.world.get(bone)!, this.bone(bone).tail) }
+  private bone(name: string) {
+    const bone = this.rest.get(name)
+    if (!bone) throw new Error(`pose: no bone named ${name}`)
+    return bone
+  }
+  /** Turns `bone` and everything below it by `r` about its posed head. */
+  turn(bone: string, r: number[]) {
+    const centre = this.head(bone)
+    for (const name of this.subtree(bone)) {
+      const w = this.world.get(name)!
+      const moved = apply({ r, t: [0, 0, 0] }, sub(w.t, centre))
+      this.world.set(name, { r: times(r, w.r), t: [moved[0] + centre[0], moved[1] + centre[1], moved[2] + centre[2]] })
+    }
+  }
+  /** Turns `bone` so the direction from its head toward `from` (posed) points toward `to`. */
+  aim(bone: string, from: readonly number[], to: readonly number[]) {
+    const head = this.head(bone)
+    this.turn(bone, turning(sub(from, head), sub(to, head)))
+  }
+  /**
+   * Two-bone reach: turns `upper` and then `lower` so the head of `end` lands
+   * on `target` (or as near as the limb's length allows), the middle joint
+   * bending toward `pole`. The bones between keep their rest angles.
+   */
+  reach(upper: string, lower: string, end: string, target: readonly number[], pole: readonly number[]) {
+    const root = this.head(upper), middle = this.head(lower), tip = this.head(end)
+    const a = Math.hypot(...sub(middle, root)), b = Math.hypot(...sub(tip, middle))
+    const toward = sub(target, root)
+    const d = Math.max(Math.abs(a - b) * 1.001, Math.min(Math.hypot(...toward), (a + b) * 0.9995))
+    const u = unit(toward)
+    const side = unit(sub(pole, u.map(x => x * dot(pole, u))))
+    const cos = (a * a + d * d - b * b) / (2 * a * d), sin = Math.sqrt(Math.max(0, 1 - cos * cos))
+    this.aim(upper, middle, root.map((x, k) => x + a * (cos * u[k] + sin * side[k])))
+    this.aim(lower, this.head(end), root.map((x, k) => x + d * u[k]))
+  }
+  /** Linear blend skinning. Unweighted vertices stay. */
+  skin(vertices: readonly Point[], weights: Weights): Point[] {
+    return vertices.map((v, i) => {
+      const list = weights.get(i)
+      if (!list) return [...v] as Point
+      const out: Point = [0, 0, 0]
+      for (const [bone, w] of list) {
+        const p = apply(this.world.get(bone) ?? { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, v)
+        for (let k = 0; k < 3; k++) out[k] += w * p[k]
+      }
+      return out
+    })
+  }
+  /** The bones in `bone`'s subtree, itself first. */
+  subtree(bone: string): Set<string> {
+    const out = new Set<string>()
+    const visit = (name: string) => { out.add(name); for (const child of this.children.get(name) ?? []) visit(child) }
+    visit(bone)
+    return out
+  }
+}

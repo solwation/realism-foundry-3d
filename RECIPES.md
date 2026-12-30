@@ -265,30 +265,48 @@ finer than about 1 mm and local differences in roughness are lost. To get them
 back, load the file, call `markBoard(mesh.geometry, { seed })` and give the mesh
 a new material from `weathered`.
 
-## Mannequin, body width and grounded feet
+## Human
 
-A neutral display mannequin without face or identity. It stands on Y=0 and faces
-+Z, with the origin on the ground below the pelvis. All proportions are artistic
-estimates, not body measurements.
+One generator for whole adults: Lunden's face on the bar's body, as one surface.
+The figure stands on Y=0 and faces +Z, with the origin on the ground below the hips.
+Every human is invented and dressed. Do not aim the sliders at a real person.
 
 ```sh
-npm run make -- mannequin figure.glb '{"height":1.75,"build":0}'
-npm run make -- mannequin stairs.glb '{"height":1.68,"build":0.6,"stand":"step","finish":"linen"}'
+npm run make -- human man.glb '{"height":1.82,"age":45,"weight":0.3}'
+npm run make -- human woman.glb '{"figure":0,"height":1.66,"skin":"brown","hairColour":"black","smile":0.4,"stand":"step"}'
 ```
 
-- **height** is the stature from sole to crown, 1.2–2.1 m, default 1.75.
-- **build** is a signed shape gain, −0.6 to 1.2, default 0. Negative narrows and
-  positive widens. The waist is 216 mm wide at −0.6, 266 mm at 0 and about 367 mm
-  at 1.2. Head, hands and feet never change.
-- **stand** is `flat`, `ramp` (12°) or `step` (one foot on an 18 cm tread). The last
-  two add a separate `Ground` mesh. The ramp lifts the whole figure about 9 cm.
-- **finish** is `ivory`, `linen` or `graphite`.
+- **height** is the stature from floor to crown, 1.45–2.1 m, default 1.75. It includes the
+  2 cm soles and not the hair.
+- **figure** runs from 0 (woman) to 1 (man). **age** is 25–90 in whole years. Nobody
+  younger is modelled. **weight** and **muscle** run from −1 to 1.
+- **headWidth**, **headLength**, **jaw**, **eyeSize**, **noseSize**, **noseWidth**, **ears**
+  and **brows** vary the face from −1 to 1. 0 is the middle.
+- **smile**, **speech** and **blink** are expressions from 0 to 1.
+- **skin**, **hair** (`none`, `cropped`, `short`), **hairColour**, **eyes**, **shirt**,
+  **trousers** and **shoes** choose the looks. See [catalog.json](catalog.json) for the
+  names. Skin colour never changes a shape.
+- **stand** is `flat`, `ramp` (12°) or `step` (one foot on an 18 cm tread). The last two
+  add a separate `Ground` mesh. The ramp lifts the whole figure about 9 cm.
 
-The GLB contains the shaped mesh, about 28,000 vertices and 1.0 MB, with one
-material. It has no UVs, skeleton or animation.
+The GLB has one mesh for each of `Skin`, `Shirt`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
+`Mouth`, `Brows` and `Hair`, about 36,000 triangles and 0.9 MB. Skin, eyes and hair carry
+their colours in COLOR_0. It has no UVs, skeleton or animation yet. Light a scene for
+skin and not for metal: the studio lowers its exposure to 0.62 for people.
 
-The two modules behind it have no dependencies and run unbuilt in a browser or in
-Node. Use them with your own character. They need no Foundry mesh.
+In code, `human(options).root` from [people.js](src/people.js) is synchronous. The sync
+module is `people`. Its data file is 0.8 MB, so load it when a figure is needed.
+
+[tools/human-data.js](tools/human-data.js) builds that data from the CC0 base mesh hm08
+and its targets, with `--check` to compare. It downloads them once, at a pinned commit,
+to a cache outside the repository. Improve the shared surface there, and the face and hair
+in `people.js`. Never add a second figure beside this one.
+
+## Body width and grounded feet
+
+The two modules below have no dependencies and run unbuilt in a browser or in Node.
+Use them with your own character. They need no Foundry mesh. The sync module that
+installs both keeps the name `mannequin`, from the figure that the human replaced.
 
 ### Shape a body before skinning
 
@@ -315,7 +333,7 @@ the two amounts sum to 1 at most, and fade between them. Both zero means the ver
 never moves. `attachShape` keeps an existing `onBeforeCompile` hook and its cache
 key. Set your own hook first. Attach the shape to `customDepthMaterial` too if the
 mesh casts shadows. A gain that would shrink any part below a tenth is rejected.
-`mannequin().neutral()` returns a weighted example mesh with its shape.
+[ci/example-body.js](ci/example-body.js) builds a small weighted mesh to start from.
 
 [ci/shaders.js](ci/shaders.js) compares CPU and GPU in a browser for a narrow, a
 neutral and a wide body, with a tolerance of 0.05 mm on every vertex and width.

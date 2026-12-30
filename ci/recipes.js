@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { REVISION } from 'three'
+import { Box3, REVISION } from 'three'
 import project from '../package.json' with { type: 'json' }
 import { casesFor, catalog, rejectedFor } from './cases.js'
 import { inspect } from './glb.js'
@@ -30,13 +30,13 @@ const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-5, `${what}: ${a} i
 
 for (const kind of Object.keys(catalog.recipes)) {
   test(kind + ' generates a sound file at every limit and choice', async () => {
-    const { origin } = catalog.recipes[kind], problems = []
+    const { origin, parameters } = catalog.recipes[kind], problems = []
     const plain = await make(kind, {})
     assert.ok(plain.bytes, plain.error)
     await each(casesFor(kind), async ({ name, key, value, options, isDefault }) => {
       const { bytes, error } = await make(kind, options)
       if (!bytes) return problems.push(name + ': ' + error)
-      const { problems: found, bounds, size } = await inspect(bytes)
+      const { problems: found, bounds, size, meshes } = await inspect(bytes)
       problems.push(...found.map(text => name + ': ' + text))
       // The same recipe gives the same file. Any other value has to change it.
       if (!key || isDefault) {
@@ -44,7 +44,9 @@ for (const kind of Object.keys(catalog.recipes)) {
       } else if (bytes.equals(plain.bytes)) problems.push(name + ': has no effect')
       if (/Y=0/.test(origin) && Math.abs(bounds.min.y) > 1e-5) problems.push(name + ': base at ' + bounds.min.y)
       for (const [param, axis] of [['height', 'y'], ['diameter', 'x']]) {
-        if (key === param && Math.abs(size[axis] - value) > 1e-5) problems.push(`${name}: measures ${size[axis]}`)
+        // measure names the mesh whose top is the stated height, such as a crown under hair.
+        const { measure } = parameters[param] ?? {}, measured = measure ? new Box3().setFromObject(meshes.find(m => m.name === measure), true).max[axis] : size[axis]
+        if (key === param && Math.abs(measured - value) > 1e-5) problems.push(`${name}: measures ${measured}`)
       }
     })
     assert.deepEqual(problems, [])
