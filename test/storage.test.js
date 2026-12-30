@@ -63,14 +63,45 @@ function checkPulls(root, height, finish) {
   root.updateMatrixWorld(true)
 }
 
+// A ray sees one broad face from either side. glTF multiplies material
+// opacity by vertex alpha, so check the same effective coverage after load.
+function checkGlass(mesh, axis, thickness, alpha) {
+  const { material, geometry } = mesh
+  assert.ok(material.transparent && !material.depthWrite && material.vertexColors)
+  assert.ok(material.roughness < .1)
+  const { color } = geometry.attributes
+  assert.equal(color.itemSize, 4)
+  assert.ok(Array.from({ length: color.count }, (_, i) => i).some(i =>
+    color.getW(i) > .85 && color.getY(i) > 2 * color.getX(i)))
+  const bounds = box(mesh), center = bounds.getCenter(new Vector3())
+  near(bounds.getSize(new Vector3())[axis], thickness)
+  for (const sign of [-1, 1]) {
+    const direction = new Vector3()
+    direction[axis] = sign
+    const ray = new Raycaster(center.clone().addScaledVector(direction, -.08).add(new Vector3(.02, 0, 0)), direction)
+    const hits = ray.intersectObject(mesh)
+    assert.equal(hits.length, 1)
+    near(hits[0].distance, .08 - thickness / 2)
+    for (const index of ['a', 'b', 'c']) near(material.opacity * color.getW(hits[0].face[index]), alpha)
+  }
+}
+
 function checkDoor(root, open) {
   const door = root.getObjectByName('Door'), fixed = root.getObjectByName('Fixed')
   near(door.position.distanceTo(new Vector3(.42, 0, .325)), 0)
   near(door.rotation.y, open * .7)
-  const pane = door.getObjectByName('DoorPane')
-  assert.ok(pane.material.transparent && pane.material.opacity < .2)
-  assert.ok(door.getObjectByName('Gasket'))
-  assert.ok(root.getObjectByName('LED').material.emissive.r > .9)
+  door.rotation.y = 0
+  root.updateMatrixWorld(true)
+  for (const part of [door, fixed]) {
+    const pane = part.getObjectByName(part.name + 'Pane')
+    checkGlass(pane, 'z', .006, .17)
+    const seal = part.getObjectByName(part === door ? 'Gasket' : 'FixedGasket')
+    assert.ok(seal.material.color.r < .03 && box(seal).max.z > box(pane).max.z)
+  }
+  const lamp = root.getObjectByName('LED')
+  assert.ok(lamp.material.emissive.r > .9)
+  assert.ok(box(lamp).min.z < -.26 && box(lamp).min.y < .13)
+  assert.ok(root.getObjectByName('Liner').material.emissive.b > 0)
   const grip = door.getObjectByName('Handle')
   for (const angle of [0, .35, .7]) {
     door.rotation.y = angle
@@ -104,6 +135,7 @@ test('bar dimensions, shelf contacts and moving door survive a GLB round trip', 
         checkPulls(model, .88, 'brass')
         checkDoor(model, 0)
       } else {
+        checkGlass(model.getObjectByName('Base'), 'y', .012, .29)
         checkPlaces(model, .95, .066, [.066], [.0975, -.0025, -.0975], 9, .105)
         near(box(model.getObjectByName('Base')).max.z, .1525)
       }
@@ -133,6 +165,20 @@ test('custom storage sizes preserve spacing and support, including on phones', (
   }
 })
 
+test('a clear opening under each glass plate lets the other shelves show through', () => {
+  for (const detail of ['high', 'low']) {
+    const { root } = glassShelf({ shelves: 3, detail })
+    root.updateMatrixWorld(true)
+    const panes = root.children.filter(m => m.name === 'Base')
+    assert.equal(panes.length, 3)
+    for (const plate of panes) checkGlass(plate, 'y', .012, .29)
+    for (const sign of [-1, 1]) {
+      const ray = new Raycaster(new Vector3(.02, -sign, 0), new Vector3(0, sign, 0))
+      assert.deepEqual(ray.intersectObject(root).map(hit => hit.object), sign > 0 ? panes : panes.toReversed())
+    }
+  }
+})
+
 test('low detail cuts triangles without changing the support layout', () => {
   function triangles(root) {
     let count = 0
@@ -145,6 +191,7 @@ test('low detail cuts triangles without changing the support layout', () => {
     const model = make(), phone = make({ detail: 'low' })
     assert.deepEqual(model.places, phone.places)
     assert.ok(triangles(phone.root) < triangles(model.root) / 2)
+    assert.ok(triangles(phone.root) <= (make === fridge ? 1250 : 100))
     for (const bad of [{ width: .1 }, { height: NaN }, { shelves: 1.5 }, { finish: 'red' }, { detail: null }]) {
       assert.throws(() => make(bad), RangeError)
     }

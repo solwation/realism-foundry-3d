@@ -646,16 +646,25 @@ The fridge cabinet is 0.65 deep. The two pulls bring the closed depth to
 pull is part of `FixedBead` on the stationary `Fixed` panel. The right
 pull stays in `Door` as `Handle`, with the frame, gasket and glass.
 Rotate `Door` about local Y at the front right corner
-`[width / 2, 0, 0.325]`. An emissive strip and a shaded liner suggest the
-cool light. They do not cast light on items added by the host. Glass uses
-alpha blending. Check sorting against other transparent materials in the scene.
+`[width / 2, 0, 0.325]`. The dark seals on the 6 mm panes are
+`FixedGasket` and `Door/Gasket`. Emissive strips and a shaded enamel
+liner suggest the cool light without adding lights to the host scene.
 
-The shelf has a 0.305 deep mat with a front bead on the board below it
-(overall depth 0.308). It starts as one 0.066 high worktop, including
-0.006 of rubber. Each additional level adds 0.30 in natural height.
+The shelf has a 0.305 deep glass plate over an open lacquered frame with
+a front bead (overall depth 0.308). Each `Base` is now 0.012 of glass
+in place of the rubber mat. The default `Worktops` frame is 0.054 high,
+keeping the contact surface at 0.066. Each additional level adds 0.30
+in natural height.
 Selecting a new level count in Studio returns to this height. For a custom
 height allow at least 0.036 for one thin shelf, 0.246 for two or 0.426
 for three. A taller single shelf stands on legs.
+
+Use an environment map for room reflections. Keep the glass material
+and RGBA vertex colours together when batching. The face uses alpha
+0.17 on the doors, 0.23 on the interior shelves and 0.29 on the rack.
+The bevel and green edge use 0.91. Both detail levels use standard glTF
+alpha blending without a refraction pass. Check sorting with transparent
+stock from the host, especially where transparent meshes overlap.
 
 ```js
 import { fridge, glassShelf } from './src/realism-foundry-3d/storage.js'
@@ -676,14 +685,14 @@ on the GLB node `Fridge` or `GlassShelf`. Each entry has zero-based
 `shelf` (bottom up), `row` (front to back), `column` (left to right)
 and local `x`, `y`, `z` at the contact surface. The default fridge has
 two rows of 11 places at each of 0.11, 0.37 and 0.58. Place flat bases
-directly there. The default mat has three rows of nine places. Width changes
+directly there. The default glass plate has three rows of nine places. Width changes
 the number of columns while keeping the 0.072 bottle pitch or 0.105 glass
 pitch. The host chooses items that fit the spacing and clearance, manages
 stock and reach, and animates the door.
 
-The default fridge has 4,616 triangles across 15 meshes and the shelf 228
+The default fridge has 5,664 triangles across 16 meshes and the shelf 568
 across three. Low detail keeps the same places and reduces those counts
-to 888 and 36 triangles.
+to 1,216 and 88 triangles.
 
 ### Lamps
 
