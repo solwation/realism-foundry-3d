@@ -115,6 +115,13 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   await page.locator('#option-width').evaluate(input => { input.value = 280; input.dispatchEvent(new Event('input')) })
   assert.equal(await page.inputValue('#option-groups'), '1')
   const narrow = await open(await copy(page), 'narrow')
+  // At this width the shared viewer's header wraps to two lines.
+  await narrow.setViewportSize({ width: 320, height: 698 })
+  assert(await narrow.evaluate(() => {
+    const icon = document.querySelector('header img')
+    return icon.naturalWidth > 0 && icon.src === document.querySelector('link[rel=icon]').href &&
+      document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth
+  }), 'the project icon and playback controls fit in the shared viewer')
   await narrow.click('#edit')
   assert.equal(await narrow.inputValue('#option-width'), '280')
   assert.equal(await narrow.inputValue('#option-groups'), '1')

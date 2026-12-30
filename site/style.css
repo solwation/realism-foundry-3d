@@ -4,7 +4,7 @@ header,footer,nav,strong{display:flex;align-items:center;gap:22px}
 header,footer{padding:0 4vw;justify-content:space-between}
 header{height:76px;border-bottom:1px solid #dcdcd5}
 strong{font-size:20px;letter-spacing:-.7px;gap:10px}
-svg{color:#99512c}
+header strong img{flex:none}
 a{color:inherit;text-underline-offset:4px}nav a{text-decoration:none}nav a:hover{text-decoration:underline}
 main{display:grid;grid-template-columns:1fr clamp(330px,31vw,440px)}
 #stage{min-width:0;position:relative;background:radial-gradient(ellipse at 42% 34%,#f8f5eb,#dbdad1);isolation:isolate}
@@ -32,12 +32,12 @@ input[type=range]{width:100%;margin:0}
 details{font-size:14px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 footer{height:58px;font-size:12px;border-top:1px solid #dcdcd5}footer span{margin-right:auto}
 @media(max-width:740px){
-header{height:58px}strong{font-size:16px;gap:6px}svg{width:24px}nav{gap:10px;font-size:11px}
+header{height:58px}strong{font-size:16px;gap:6px}nav{gap:10px;font-size:11px}
 .caption,#reset{top:12px}#reset,#face{right:12px;font-size:12px}#face{top:56px}#status{bottom:0;font-size:11px}
 aside{padding:18px 5vw}#saved{margin-bottom:14px;padding:9px 0 14px}#saved img{height:50px}
 footer{gap:10px;font-size:11px}h1{font-size:25px}small{font-size:10px}
 }
-@media(max-width:500px){header{gap:4px}strong{font-size:14px;letter-spacing:-.4px}nav{gap:8px;font-size:10px}nav a{white-space:nowrap}strong svg{width:18px}}
+@media(max-width:500px){header{gap:4px}strong{font-size:14px;letter-spacing:-.4px}nav{gap:8px;font-size:10px}nav a{white-space:nowrap}}
 @media(max-width:365px){nav[aria-label="Resources"] a:last-child{display:none}}
 
 .sections{gap:4px;padding:4px;background:#ecebe4;border-radius:10px}
@@ -89,14 +89,13 @@ dialog{padding:14px;font-size:14px}dialog button{padding:9px 7px}
 #manual-link input{padding:10px;width:100%;margin-bottom:12px}
 #manual-link form{text-align:right}
 body.viewer main{display:block}
-body.viewer #stage{height:calc(100dvh - 76px);min-height:360px}
+body.viewer #stage{height:100%;min-height:360px}
 body.viewer .sections a:last-child{display:none}
 #stage:has(#link-error:not([hidden])) > :not(#link-error){visibility:hidden}
 body.viewer aside,body.viewer footer,body.viewer nav[aria-label="Resources"]{display:none}
 #link-error{position:absolute;inset:0;text-align:center;padding:20vh 20px;background:#faf9f5;color:#242b28;z-index:2}
 @media(max-width:850px){
 body.viewer .sections{order:initial;flex:0 1 auto}
-body.viewer #stage{height:calc(100dvh - 60px)}
 .viewer-actions{inset:auto 12px 10px;gap:8px}
 .viewer-actions button{font-size:13px;padding:8px 10px}
 .viewer-actions #status{max-width:140px;margin-right:auto}
@@ -138,7 +137,7 @@ body{--player:76px}
 #animations:has(#drag:not([hidden])) #animation-source{font-size:11px}
 #animations:has(#drag:not([hidden])) #animation{padding:5px;font-size:13px}
 }
-body:not(.viewer){height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 main,aside,#stage{min-height:0;min-width:0}
 aside{display:grid;grid-template-rows:minmax(0,1fr) auto;padding:0}
 #scroll-panel{overflow:auto;overscroll-behavior:contain;padding:18px}

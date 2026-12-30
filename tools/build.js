@@ -47,7 +47,7 @@ for(const file of files.filter(path=>path.endsWith('.js'))){
 }
 const html = readFileSync('site/index.html','utf8')
   .replace('<html ', '<html data-build="{{build}}" data-built="{{built}}" ')
-  .replace('./icon.png',version('/icon.png'))
+  .replaceAll('./icon.png',version('/icon.png'))
   .replace('./catalog.json',version('/catalog.json'))
   .replace('./style.css',version('/style.css'))
   .replace('./studio.js',version('/studio.js'))
