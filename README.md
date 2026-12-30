@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="icon.svg" width="112" height="112" alt="A wireframe cube being filled with molten metal">
+</p>
+
 # Realism Foundry 3D
 
 **[Model library](https://solwation.github.io/realism-foundry-3d/#library)** · **[Tools](https://solwation.github.io/realism-foundry-3d/#tools)** · [Agent instructions](AGENTS.md) · [Machine-readable catalog](catalog.json) · [Latest release](https://github.com/solwation/realism-foundry-3d/releases/latest)

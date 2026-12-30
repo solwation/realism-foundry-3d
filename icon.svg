@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="t">
+  <title id="t">Realism Foundry 3D</title>
+  <!-- Issueflow rejects SVG with style attributes, filters or external references. -->
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c4d42"/><stop offset="1" stop-color="#182c25"/></linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e39a63"/><stop offset="1" stop-color="#a65429"/></linearGradient>
+    <linearGradient id="right" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f4622"/><stop offset="1" stop-color="#5e2b15"/></linearGradient>
+    <radialGradient id="melt" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#fff6cf"/><stop offset=".5" stop-color="#ffcf57"/><stop offset="1" stop-color="#f58a1f"/></radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#ground)"/>
+  <!-- a wireframe cube being cast full of metal -->
+  <path d="M20 59 64 84V114L20 89Z" fill="url(#left)"/>
+  <path d="M108 59 64 84V114L108 89Z" fill="url(#right)"/>
+  <path d="M64 34 108 59 64 84 20 59Z" fill="url(#melt)"/>
+  <path d="M20 59V39L64 14 108 39V59M20 39 64 64 108 39M64 64V84" fill="none" stroke="#f5efe0" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
