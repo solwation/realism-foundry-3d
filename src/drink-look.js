@@ -15,7 +15,7 @@ export function chance(seed) {
 }
 
 /** How far a colour is judged through: the width of an ordinary glass. */
-const DEPTH = .065
+export const DEPTH = .065
 
 /** Sweden's and Europe's beer colour scale: 4 is straw, 20 amber, 80 black. Returns 0xRRGGBB for a full glass. */
 export function beerColour(ebc) {
@@ -203,6 +203,31 @@ export const dewTextures = size => once('dew ' + size, () => {
   }
   return { map: texture('dew', size, size, data, { colour: true }), normalMap: normals('dew relief', size, height.map(h => h * .8), .8) }
 })
+
+/** Fade the glass only where it is backed by another transmissive material. */
+export function wallTexture({ floor, rim, lip }, level) {
+  const size = 256, data = new Uint8Array(4 * size).fill(255)
+  for (let i = 0; i < size; i++) {
+    const y = lip * (i + .5) / size
+    const liquid = smooth(y, .55 * floor, floor) * (1 - smooth(y, mix(level, rim, .25), lip))
+    data[4 * i + 3] = round(255 * (1 - .9 * liquid))
+  }
+  return texture('glass wall', 1, size, data, { colour: true, repeat: false })
+}
+
+/** Static cross-section of drinkCloud, shared by all faces. Fine cracks catch light around the last water to freeze. */
+export function iceTexture() {
+  const size = 64, data = new Uint8Array(4 * size * size)
+  for (let i = 0; i < size * size; i++) {
+    const x = 2 * (i % size + .5) / size - 1, y = 2 * (floor(i / size) + .5) / size - 1
+    const d = hypot(x, y), vein = .75 + .25 * sin(x * 11 + 4 * sin(y * 5)) * cos(3 * y)
+    const crack = abs(.6 * x + .35 * y + .12 * sin(x * 6) - .25)
+    const cloudy = exp(-d * d * 5) * vein + .48 * (1 - smooth(crack, 0, .045)) * (1 - smooth(d, .5, 1))
+    const v = round(255 * clamp(.23 + cloudy + .54 * smooth(max(abs(x), abs(y)), .8, 1)))
+    data.set([v, v, v, 255], i * 4)
+  }
+  return texture('ice', size, size, data, { colour: true, repeat: false })
+}
 
 // ── The surface, and the light that comes through ──
 

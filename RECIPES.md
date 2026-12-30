@@ -1717,7 +1717,16 @@ update(seconds, { level: .8 })
 - It is drawn before clear materials, so it shows in a transmissive glass and in one that is
   only see-through. It needs WebGLRenderer. WebGPURenderer does not run its shader.
 - Export a fresh `drink()`, not one that is live.
-- In a GLB, drinks that one sees through are a thin veil in thin glass, and light does not bend.
+- In a GLB, clear drinks use glTF transmission, volume and IOR. Vertex colours estimate
+  the light left across the glass or down from its surface, using the same absorption
+  per metre as the live drink. A viewer without these extensions retains this tint
+  but can hide the ice and bubbles. Opaque cups and fully hazy drinks keep opaque fills.
+- In a plain GLTFLoader scene the view through one transmissive surface can miss another.
+  A 1 × 256 opacity map fades the glass wall over the liquid and keeps the original
+  glass at the lip and foot. Ice has rounded, transmissive faces around a textured frost core. Each block adds one draw call for its core and
+  shares the geometry and 64 × 64 texture with the others. The bubbles are fixed inside.
+  The still model estimates the ice displacement and light path. Expect softer highlights,
+  fainter bubbles and less bending through the ice than with `live()`.
 
 `sloshing()`, `headLeft(seconds, coarse)` and `dewed(seconds)` give the motion and the ageing
 as numbers for your own model. `CUPS` holds the options of the four cups for

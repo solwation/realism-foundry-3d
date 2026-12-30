@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, Color, Matrix4, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { pixelRows } from '../ci/pixels.js'
 import catalog from '../catalog.json' with { type: 'json' }
 import { CUPS, GARNISHES, TOPS, beerColour, dewed, drink, headLeft, sloshing } from '../src/drink.js'
 import { absorption, glowOf, place, wallAt, wallTable } from '../src/drink-look.js'
@@ -158,13 +160,76 @@ test('the wall in the shader is the wall of the glass', () => {
   }
 })
 
+test('liquid absorbs more light across a wider glass and through the middle of the surface', () => {
+  function sample(height) {
+    const { root } = drink({ glass: 'tumbler', height, top: 'none', fizz: 0 })
+    const { geometry, material } = root.getObjectByName('Liquid')
+    const { color, position } = geometry.attributes
+    const through = i => new Color().fromBufferAttribute(color, i).toArray()
+    // Wall and free surface meet here. Read the latter, on the top disc.
+    let rim = position.count - 1
+    for (let i = rim - 1; i >= 0; i--) if (position.getY(i) > position.getY(rim)) rim = i
+    const middle = through(color.count - 1)
+    assert.ok(middle.every((c, i) => c < through(rim)[i]))
+    return { middle, thickness: material.thickness }
+  }
+  const small = sample(.06), large = sample(.12)
+  assert.ok(large.thickness > small.thickness)
+  large.middle.forEach((v, i) => near(v, small.middle[i] ** 2))
+  for (const options of [{ glass: 'espresso' }, { haze: 1 }]) assert.ok(!drink(options).root.getObjectByName('Liquid').material.transmission)
+})
+
+test('bubbles stay below the surface and within the wall even at the coarsest detail', () => {
+  for (const options of [{ glass: 'beerMug' }, { glass: 'irish', segments: 12, bead: 2, fill: .2, foam: .001 }]) {
+    const { root, level, inside } = drink(options)
+    const bubbles = root.getObjectByName('Bubbles'), foam = root.getObjectByName('Foam').material.color.toArray()
+    const { color } = bubbles.geometry.attributes
+    assert.ok(color.count > 0)
+    assert.equal(bubbles.material.emissive.getHex(), 0)
+    points(root, 'Bubbles').forEach(({ x, y, z }, i) => {
+      assert.ok(y > inside.floor && y < level)
+      assert.ok(Math.hypot(x, z) < inside.radius(y))
+      assert.ok(new Color().fromBufferAttribute(color, i).toArray().every((v, j) => v <= foam[j]))
+    })
+  }
+})
+
+test('the live shader takes over frost and bubbles', () => {
+  const { root, live } = drink({ glass: 'tumbler', top: 'none', ice: 2 })
+  const ice = root.getObjectByName('Ice-1'), frost = ice.children[0]
+  assert.equal(frost.geometry, root.getObjectByName('Ice-2').children[0].geometry)
+  assert.ok(frost.visible)
+  const wall = root.getObjectByName('Vessel')
+  const alpha = wall.material.map.image.data.filter((_, i) => i % 4 === 3)
+  assert.ok(alpha[0] > 240 && alpha.at(-1) > 240 && Math.min(...alpha) < 40)
+  live({ detail: 'light' })(1)
+  assert.ok(!wall.material.map && !wall.material.transparent)
+  assert.ok(!frost.visible && !root.getObjectByName('Bubbles').visible)
+})
+
 test('drink refuses bad options, and the saved ones reload', async () => {
   for (const bad of [{ glass: 'bucket' }, { glass: 'toString' }, { top: 'jam' }, { garnish: 'umbrella' }, { colour: 'red' }, { colour: '#12345' }, { colour: 2 ** 24 }, { foamColour: null }, { ice: 1.5 }, { ice: 6 }, { fill: 0 }, { haze: 2 }, { segments: 30.5 }, { segments: 8 }, { height: '0.1' }, { vessel: 'half' }, { straw: 1 }]) assert.throws(() => drink(bad), RangeError, JSON.stringify(bad))
   const saved = catalog.saved.filter(s => s.kind === 'drink')
   assert.ok(saved.length > 3)
-  for (const { path } of saved) {
+  for (const { path, options } of saved) {
     const bytes = readFileSync(new URL('../' + path, import.meta.url)), { nodes, meshes } = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
     assert.ok(nodes.some(n => n.name === 'Liquid'))
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
+    if (GLASS_SHAPES[options.glass]) {
+      const liquid = scene.getObjectByName('Liquid').material
+      const wall = scene.getObjectByName('Vessel').material
+      assert.ok(wall.transmission > .9 && wall.map && wall.transparent)
+      assert.ok(liquid.vertexColors && liquid.transmission > 0 && liquid.thickness > 0)
+      near(liquid.attenuationDistance, .065)
+      assert.equal(liquid.attenuationColor.getHex(), new Color(options.colour).getHex())
+      for (let i = 1; i <= options.ice; i++) {
+        const cube = scene.getObjectByName('Ice-' + i)
+        assert.ok(cube.material.transmission > .8 && cube.material.thickness > 0)
+        near(cube.material.ior, 1.31)
+        assert.ok(cube.children[0].material.map)
+        closed(cube)
+      }
+    }
     // Only what a glTF viewer knows.
     for (const m of meshes) for (const p of m.primitives) assert.ok(Object.keys(p.attributes).every(name => !name.startsWith('_')))
   }

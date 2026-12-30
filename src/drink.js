@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Euler, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Vector2, Vector3, Vector4 } from 'three'
-import { DEW_TILE, FOAM_TILE, PLACE_GLSL, VERTEX_GLSL, absorption, chance, clamp, coffeeTextures, dewTextures, foamTextures, glowOf, lacingTexture, mix, place, smooth, traceGlsl, wallAt, wallTable } from './drink-look.js'
+import { DEPTH, DEW_TILE, FOAM_TILE, INDEX, PLACE_GLSL, VERTEX_GLSL, absorption, chance, clamp, coffeeTextures, dewTextures, foamTextures, glowOf, iceTexture, lacingTexture, mix, place, smooth, traceGlsl, wallAt, wallTable, wallTexture } from './drink-look.js'
 import { dewed, headLeft, sloshing } from './drink-motion.js'
 import { bean } from './espresso.js'
 import { GLASS_SHAPES, fillHeight, glassHandle, innerRadius, outerRadius, pourGlassFor, rimOf, vesselGeometry, vesselSegments } from './glass.ts'
@@ -186,20 +186,25 @@ function piece(name, sheets, coat) {
 }
 
 /** A block of clear ice about its own middle, `size` across: melted edges and faces that are not quite flat. */
-function iceBlock(size, fine, seed) {
+function iceBlock(size, fine, seed, mapped = false) {
   const h = size / 2, r = .17 * h, random = chance(seed), sheets = [], wave = Array.from({ length: 6 }, () => random() * TAU)
   const axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
   // Points gather at the rounded edges.
   const line = t => { const x = 2 * t - 1; return Math.sign(x) * (abs(x) < .66 ? abs(x) / .66 * .8 : .8 + .2 * sin((abs(x) - .66) / .34 * PI / 2)) }
   for (let axis = 0; axis < 3; axis++) for (const side of [-1, 1]) {
     const [n, a, b] = [axes[axis], axes[(axis + 1) % 3], axes[(axis + 2) % 3]].map(v => new Vector3(...v))
-    sheets.push(patch(fine, fine, (u, v) => {
+    const uv = []
+    const face = patch(fine, fine, (u, v) => {
       const p = new Vector3().addScaledVector(n, side * h).addScaledVector(a, line(side > 0 ? u : 1 - u) * h).addScaledVector(b, line(v) * h)
       const core = p.clone().clamp(new Vector3(r - h, r - h, r - h), new Vector3(h - r, h - r, h - r))
       p.sub(core).setLength(r).add(core)
       const melt = 1 - .035 * (1 + sin(p.x / h * 2.1 + wave[0] + 1.3 * sin(p.y / h * 1.7 + wave[1])) * cos(p.z / h * 1.9 + wave[2]))
-      return { p: p.multiplyScalar(melt), colour: 0xffffff }
-    }))
+      p.multiplyScalar(melt)
+      if (mapped) uv.push(.5 + p.dot(a) * side / size, .5 + p.dot(b) / size)
+      return { p, colour: 0xffffff }
+    })
+    if (mapped) face.uv = Float32Array.from(uv)
+    sheets.push(face)
   }
   // Each face ends where the next begins, with the same normal.
   const known = new Map(), key = (s, i) => [0, 1, 2].map(c => round(s.position[3 * i + c] * 1e7)).join()
@@ -392,10 +397,9 @@ export function drink(options = {}) {
   if (level < floor + .0005) throw RangeError('Too little in the glass. Raise fill.')
   const left = top === 'head' ? headLeft(age, coarse) : 1, state = { level, left }, R = radius(level)
   // Where it meets the glass the surface climbs, about a millimetre. On a cup's glaze it climbs less.
-  const near = cavity.cup ? .0009 : .0021, climb = bare ? min(cavity.cup ? .0006 : .0011, .4 * (rim - level)) : 0, body = new Color(tint), weight = body.r * .3 + body.g * .5 + body.b * .2
+  const near = cavity.cup ? .0009 : .0021, climb = bare ? min(cavity.cup ? .0006 : .0011, .4 * (rim - level)) : 0, body = new Color(tint)
   
-  // Without a shader a clear drink, or one with something in it to see, is a thin veil in thin glass.
-  const clear = !cavity.cup && haze < .5 && (ice > 0 || bare && (weight > .3 || ['cherry', 'berries'].includes(garnish))), root = new Group()
+  const clear = !cavity.cup && haze < 1, root = new Group()
   root.name = 'Drink'
 
   // Heights where the wall bends, and a few more.
@@ -407,10 +411,19 @@ export function drink(options = {}) {
     if (abs(now - lean) > (light ? .2 : .11) || y - last > (level - floor) / far) { heights.push(y); last = y; lean = now }
   }
   for (const y of heights.slice(1)) steps.push((y - floor) / (level + climb - floor))
-  const shade = ([up, out]) => {
-    // Without a shader: darker toward the bottom and lighter where it is thin.
+  // Estimate the light path in the still model. From above it ends at the floor or
+  // the wall. From the side it shortens near the floor and where floating ice displaces liquid.
+  const take = absorption(tint), span = level - floor
+  const shade = ([up, out], [, y]) => {
+    if (clear) {
+      const width = min(2 * radius(y), span * 3)
+      const displaced = ice ? .49 * smooth(y, level - iceSize * 1.25, level - iceSize * .78) : 0
+      const depth = up === 1 ? min(span, 2 * R * sqrt(1 - out * out)) : width * (.55 + .45 * smooth(up, 0, .24)) * (1 - displaced)
+      return [...take.map(k => Math.exp(-k * depth * .91)), 1]
+    }
+    // Opaque drinks and cups keep their surface colour.
     const k = up >= 1 ? mix(1.05, .9, out < .9 ? 1 : 0) : (.74 + .3 * smooth(up, 0, .9)) * (.8 + .2 * smooth(1 - up, 0, .06))
-    return [clamp(body.r * k), clamp(body.g * k), clamp(body.b * k), clear ? clamp(.18 + .5 * (1 - weight) + haze) : 1]
+    return [clamp(body.r * k), clamp(body.g * k), clamp(body.b * k), 1]
   }
   const rings = bare ? [1, .985, .965, .94, .9, .82, .65, .4, .15, 0] : [1, .7, .35, 0]
   const hull = join([
@@ -418,7 +431,13 @@ export function drink(options = {}) {
     sheet(cavity, state, [...steps, .99999].map(v => [v, 1, climb]), { shade }),
     sheet(cavity, state, rings.map(q => [1, q, climb * Math.exp(-(1 - q) * R / near)]), { shade })
   ])
-  const liquid = new Mesh(hull, new MeshStandardMaterial({ name: 'Liquid', vertexColors: true, roughness: .08, transparent: clear, depthWrite: !clear }))
+  const liquid = new Mesh(hull, clear ? new MeshPhysicalMaterial({
+    name: 'Liquid', vertexColors: true, roughness: .04, ior: INDEX,
+    transmission: (1 - haze) * (ice ? .68 : .56),
+    // Scattered light, with a little of the room reflected back even in dark coffee.
+    emissive: body.clone().multiplyScalar(.034 * glowOf(tint, { fizz, haze })).addScalar(.022 * (1 - haze)),
+    thickness: min(R * .28, span), attenuationDistance: DEPTH, attenuationColor: body
+  }) : new MeshStandardMaterial({ name: 'Liquid', vertexColors: true, roughness: .08 }))
   liquid.name = 'Liquid'
 
   // Foam, crema, milk or cream: down the wall, and over the top.
@@ -450,10 +469,10 @@ export function drink(options = {}) {
 
   // A few bubbles gather where a drink without a head meets the glass.
   const random = chance(4377), beads = (count, spot, r) => Array.from({ length: count }, (_, i) => {
-    const size = r(i), { at, flat, hue } = spot(i, size)
+    const size = r(i), { at, whole, hue } = spot(i, size)
     return patch(light ? 4 : 6, 2, (u, v) => {
-      const b = PI / 2 * v, a = TAU * u, q = new Vector3(cos(b) * sin(a), sin(b), cos(b) * cos(a)).multiplyScalar(size)
-      return { p: flat ? flat(q).add(at) : q.add(at), colour: hue, shade: .72 + .4 * v }
+      const b = whole ? PI * (v - .5) : PI / 2 * v, a = TAU * u, q = new Vector3(cos(b) * sin(a), sin(b), cos(b) * cos(a)).multiplyScalar(size)
+      return { p: q.add(at), colour: hue, shade: whole ? .5 + .45 * v : .72 + .4 * v }
     }, { round: true })
   })
   let ringed = null
@@ -468,14 +487,15 @@ export function drink(options = {}) {
   // Streams of bubbles on their way up. In the live drink the shader draws them.
   let streams = null
   if (fizz > 0 && !cavity.cup && haze < .9) {
-    const lanes = round(34 * fizz), each = light ? 4 : 9, span = level - floor
+    const lanes = max(1, round(34 * fizz)), each = light ? 4 : 9
     streams = piece('Bubbles', beads(lanes * each, (i, r) => {
-      const lane = i % lanes, a = TAU * ((lane * .618034) % 1) + .02 * random(), y = floor + span * clamp((Math.floor(i / lanes) + random()) / each, .06, .97), q = [sin(a), cos(a)], R = clear ? radius(y) * (.35 + .6 * ((lane * .37) % 1)) : radius(y)
-      const out = new Vector3(q[0], 0, q[1]), side = new Vector3(q[1], 0, -q[0])
-      // On the wall they are flattened against the glass.
-      const flat = p => new Vector3().addScaledVector(side, p.x).addScaledVector(UP, -p.z).addScaledVector(out, clear ? p.y : min(.00008, p.y * .3))
-      return { at: out.clone().multiplyScalar(R - (clear ? r : .00002)).setY(y), flat, hue: body.clone().lerp(new Color(0xfff0cf), clear ? .75 : .32).getHex() }
-    }, () => bead * (.0002 + .00034 * random())), new MeshStandardMaterial({ name: 'Bubbles', vertexColors: true, roughness: .15 }))
+      const lane = i % lanes, a = TAU * ((lane * .618034) % 1) + .02 * random()
+      const y = floor + span * clamp((Math.floor(i / lanes) + random()) / each, .06, .97)
+      // Leave space for the bubble on both slopes and inside the polygon between columns.
+      const room = min(radius(y - r), radius(y), radius(y + r)) * cos(PI / columns) - r
+      const q = max(0, room) * (.35 + .6 * ((lane * .37) % 1))
+      return { at: new Vector3(sin(a) * q, y, cos(a) * q), whole: true, hue: froth }
+    }, () => min(.025 * span, bead * (.00023 + .0004 * random()))), new MeshStandardMaterial({ name: 'Bubbles', vertexColors: true, roughness: .63 }))
     root.add(streams)
   }
 
@@ -495,13 +515,23 @@ export function drink(options = {}) {
   // Ice floats, and slides together when the glass leans.
   const laid = ice ? iceSpots(ice, iceSize, cavity, level + thick) : null, blocks = []
   if (laid) {
-    const coat = new MeshPhysicalMaterial({ name: 'Ice', color: new Color(0xe6f0f4).lerp(body, clear ? .1 : .25), roughness: .06, transparent: true, opacity: .3, depthWrite: false })
+    const coat = new MeshPhysicalMaterial({ name: 'Ice', color: 0xf3fbff, transmission: .9, thickness: iceSize * .85, roughness: .055, ior: 1.31 })
+    // A transmissive surface can see the opaque pass in Three. Give the trapped air
+    // and cracks a shared, solid core just inside the clear, rounded faces.
+    const cloud = iceTexture(), cold = new MeshStandardMaterial({
+      name: 'Ice core', color: 0xf3fbff, map: cloud, emissive: 0xeffbff, emissiveMap: cloud, metalness: .48, roughness: .11
+    })
+    const core = join(iceBlock(iceSize * .91, light ? 5 : 8, 41, true))
+    core.deleteAttribute('color')
     laid.spots.forEach((spot, i) => {
       const mesh = Object.assign(piece('Ice-' + (i + 1), iceBlock(iceSize, light ? 5 : 10, 100 + i), coat), { userData: {} })
       mesh.geometry.deleteAttribute('color')
+      const inner = Object.assign(new Mesh(core, cold), { name: 'Ice core ' + (i + 1) })
+      inner.rotation.set(PI / 2 * i, PI / 2 * (i % 3), 0)
+      mesh.add(inner)
       mesh.quaternion.copy(spot.turn)
       root.add(mesh)
-      blocks.push({ ...spot, mesh })
+      blocks.push({ ...spot, mesh, inner })
     })
   }
   const trim = garnish === 'none' ? null : garnishFor(garnish, cavity, fine)
@@ -534,9 +564,15 @@ export function drink(options = {}) {
   root.add(liquid)
   const shown = vessel === 'shown' ? vesselOf(cavity, segments, cavity.cup ? 'Cup' : 'Glass') : null
   if (shown) root.add(shown)
-  if (shown && clear) {
-    const thin = new MeshStandardMaterial({ name: 'Thin glass', color: 0xf4fbfb, metalness: 1, roughness: .05, transparent: true, opacity: .18, depthWrite: false })
-    for (const mesh of shown.children) mesh.material = thin
+  // Plain glTF viewers can miss the second of two transmissive surfaces.
+  // Fade the overlapping wall while keeping full glass at the lip and foot.
+  const vesselWall = shown && clear ? shown.getObjectByName('Vessel') : null
+  const originalUV = vesselWall?.geometry.attributes.uv
+  if (vesselWall) {
+    const { position } = vesselWall.geometry.attributes, uv = originalUV.clone()
+    for (let i = 0; i < uv.count; i++) uv.setY(i, position.getY(i) / cavity.lip)
+    vesselWall.geometry.setAttribute('uv', uv)
+    vesselWall.material = material('glass', { map: wallTexture(cavity, level), transparent: true, depthWrite: false })
   }
   if (frost) root.add(dew = chill(frost))
 
@@ -637,6 +673,7 @@ export function drink(options = {}) {
   vDrinkEye = isPerspectiveMatrix(projectionMatrix) ? vDrinkAt - (drinkRoot * vec4(cameraPosition, 1.)).xyz : inverse(vDrinkView) * vec3(0., 0., -1.);`
       const back = { value: root.matrixWorld.clone().invert() }
       blocks.forEach((b, i) => {
+        b.inner.visible = false
         const own = i ? coat.clone() : coat, turn = { value: i }
         moving(b.mesh, own, 'ice', shader => {
           Object.assign(shader.uniforms, { drinkRoot: back, drinkSelf: turn })
@@ -666,7 +703,10 @@ export function drink(options = {}) {
         b.mesh.onBeforeRender = () => { back.value.copy(root.matrixWorld).invert() }
       })
     }
-    if (shown && clear) for (const mesh of shown.children) mesh.material = material('glass')
+    if (vesselWall) {
+      vesselWall.geometry.setAttribute('uv', originalUV)
+      vesselWall.material = material('glass')
+    }
     if (streams) streams.visible = false
     root.getObjectByName('Lacing')?.removeFromParent()
     let film = null
