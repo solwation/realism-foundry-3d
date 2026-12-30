@@ -1029,6 +1029,72 @@ to a cache outside the repository. Improve the shared surface there, the face in
 `people.js`, bones and poses in [skeleton.js](src/skeleton.js), hairstyles and beards in [hair.js](src/hair.js) and random skins in
 `skin-map.js`. A new cut is one row in `hairStyles`. Never add a second figure beside this one.
 
+## Dog
+
+One generator for all dogs. A dog has one closed skin over a skeleton, with loose hairs
+on top. It stands on Y=0 and faces +Z, with the origin on the ground between its paws.
+In the sitting and lying poses the body rests on the ground.
+
+```sh
+npm run make -- dog beagle.glb
+npm run make -- dog visitor.glb '{"breed":"dachshund","pose":"sitting","collar":"red"}'
+```
+
+| Breed | Height at the withers | Usual coat | Build |
+| --- | --- | --- | --- |
+| `beagle` | 37 cm | `tricolour` | Compact, long hanging ears, raised tail |
+| `labrador` | 57 cm | `chocolate` | Broad and strong, short hanging ears, thick tail |
+| `dachshund` | 23 cm | `black-and-tan` | Long body on short legs, long ears |
+| `whippet` | 48 cm | `blue` | Deep chest, high waist, folded ears, low thin tail |
+| `spitz` | 28 cm | `cream` | Long coat with a ruff, pricked ears, curled tail |
+
+- **coat** takes any of those, or `yellow`, `black`, `red` or `fawn`. `usual` is the breed's own.
+- **size** scales the whole dog from 0.7 to 1.3.
+- **pose** is `standing`, `sitting`, `lying` or `sleeping`, which has closed eyes and the chin down.
+- **collar** is `none`, `leather`, `black`, `red`, `blue`, `teal`, `yellow` or `purple`.
+- **mouth** opens the jaw from 0 to 1, with teeth and tongue inside.
+- **detail** is `full`, about 50,000 triangles, or `light`, about 15,000, for a phone or a
+  dog across the room.
+
+### Move a dog
+
+The sync module is `dog`. The factory takes about a second at full detail, so make the
+dog before it is seen. Another dog of the same breed right after is much faster.
+
+```js
+import { dog } from './src/realism-foundry-3d/dog.js'
+const { root, joints, setPose, withers } = dog({ breed: 'whippet', pose: 'lying', detail: 'light' })
+scene.add(root)
+setPose({ look: 1, wag: .4 * Math.sin(12 * time) })
+```
+
+`setPose` places the whole dog from the numbers you give, and takes the rest from the
+**pose** it was made with. The same numbers always give the same dog, so any moment can be shown.
+
+| Number | Meaning |
+| --- | --- |
+| `hips`, `chest` | 1 is standing, 0 is down. Raise the head, then the chest, then the hips to get up. |
+| `look` | 0 rests the chin on the ground, 1 holds the head up |
+| `turn`, `tilt` | The head to the side, in radians. Stay within 0.8. |
+| `ears` | −1 to 1, back to forward |
+| `wag` | The tail to the side, in radians |
+| `jaw`, `eyes` | 0 closed, 1 open |
+| `breath` | How far the chest lifts, in metres. Use a few millimetres. |
+| `travel` | How far the dog has walked, in metres. Move `root` forward by the same distance and the paws stay where they stand. |
+
+`joints` holds every bone by name, for a hand or a toy to follow, or to turn after `setPose`:
+Hips, Loin, Chest, Neck, Nape, Head, Jaw and Tail1–Tail6. These come with Left (+X) or
+Right at the end: Ear, EarTip, UpperLid, LowerLid, Shoulder, UpperArm, Forearm, Wrist,
+FrontPaw, Thigh, Shin, Hock and HindPaw. A bone with no rotation is as in a standing dog,
+except for the jaw and the tail.
+
+The GLB keeps the skeleton, the pose and the two small hair textures, 2.6–3.1 MB at full
+detail and 0.9 MB light. It has no animation clips. To copy a loaded dog, use `clone`
+from Three.js SkeletonUtils. The studio lowers its exposure to 0.75 for dogs.
+
+Add a breed as one more entry in [dog-body.js](src/dog-body.js), and a coat in
+[dog-coat.js](src/dog-coat.js). Never add a second dog beside this one.
+
 ## Body width and grounded feet
 
 The two modules below have no dependencies and run unbuilt in a browser or in Node.

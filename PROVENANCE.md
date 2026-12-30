@@ -39,6 +39,7 @@ The original projects retain their own terms.
 | hair.js | Issue 19. The cuts and the way locks are combed from UntappdBolaget guest-hairstyles.ts and regular-face.ts, and the edges of the beard from facial-hair.ts, at 973e9925a. The hanging hair, single strands, strand texture and skull map are new. |
 | skin-map.js and skin-photo.js | Issues 20 and 21. New Foundry work. The idea of a map with local contrast only comes from UntappdBolaget face-photo-map.ts at 973e9925a. No photographs. The tests draw their own. |
 | skin-library.js | Issue 20. Nine MakeHuman community skins, CC0, through UntappdBolaget's bar-faces.desktop.webp at 973e9925a (SHA-256 750e343480c4190da653f00e6b6aa7f9e0e70f6303b1c71251fc2b26ecc6f80e). Fitted to the base head as 512-pixel contrast without skin tone, eyes, hair or scalp. The sources are listed below. |
+| dog.js, dog-body.js, dog-rig.js, dog-coat.js, implicit.js and the saved dogs | Issue 28. The five breeds, their markings and the way they rise, wag, bark and walk come from UntappdBolaget's companion-dog.ts, dog-breeds.ts and dog-coat.ts at f6b3e832. The body, head, skeleton, hair and mesh code are new, with proportions estimated from general knowledge of the breeds. No scans, photographs, imported models or likeness of a real dog. |
 | voice.sh | New implementation of the project's documented offline speech processing recipe. No voices or binaries. |
 | icon.png and .github/social-preview.png | Rendered by [ci/icon.js](ci/icon.js) from the human above, so nobody real is shown. |
 | Studio, registry, tools, 3D clock and examples | New Foundry work. GLBs generated from the recipes below. Studio image captured locally with procedural lighting. The Pages build serves selected Three.js modules with their MIT license (three-LICENSE.txt). |
@@ -81,6 +82,8 @@ node tools/make.js human woman.glb '{"height":1.68,"figure":0,"age":34,"skin":"t
 node tools/make.js human alpine.glb '{"height":1.75,"age":42,"skin":"tan","hair":"short","shirt":"white","top":"button-up","trousers":"navy","hat":"felt","hatColour":"green","shoeStyle":"leather","shoes":"charcoal"}'
 node tools/make.js human checked-shirt.glb '{"height":1.75,"age":34,"figure":0,"hair":"chignon","skin":"tan","shirt":"navy","trousers":"charcoal","top":"button-up","pattern":"checks"}'
 node tools/make.js human older-man.glb '{"height":1.8,"age":70,"weight":0.4,"skin":"fair","complexion":"weathered","hair":"side-parting","beard":"full","hairColour":"brown","grey":0.7,"eyes":"blue","shirt":"navy","trousers":"sand","jaw":0.4}'
+node tools/make.js dog beagle.glb
+node tools/make.js dog sleeping-spitz.glb '{"breed":"spitz","pose":"sleeping","collar":"teal"}'
 ```
 
 The saved skins come from the MakeHuman community asset packs

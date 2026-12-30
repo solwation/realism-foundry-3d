@@ -16,12 +16,14 @@ import { stool, banquette, loungeTable, banquetteSize } from './src/furniture.js
 import { gramophone } from './src/gramophone.js'
 import { board } from './src/timber.js'
 import { human } from './src/people.js'
+import { dog } from './src/dog.js'
+import { clone } from './addons/utils/SkeletonUtils.js'
 import { validate } from './validate.js'
 import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,gramophone}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,gramophone,dog}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -42,10 +44,11 @@ function frame(){
   const bounds=new T.Box3().setFromObject(root,true)
   const size=bounds.getSize(new T.Vector3())
   bounds.getCenter(controls.target)
+  const dogs=kind==='dog'
   // A long suspension leaves little of the shade visible at the usual distance.
   const tallPendant=kind==='lamp' && (params.style??'pendant')==='pendant' && size.y>4*size.x
   const distance=kind==='human'?1.95:tallPendant?1.8:2.65
-  let d=Math.max(size.y,size.x/camera.aspect,size.z)*distance
+  let d=dogs?Math.max(size.y,(size.z*.75+size.x*.65)/camera.aspect)*1.95:Math.max(size.y,size.x/camera.aspect,size.z)*distance
   const eyes=root.getObjectByName('Eyes')
   $('face').hidden=!eyes
   $('face').setAttribute('aria-pressed',String(close))
@@ -56,7 +59,7 @@ function frame(){
   }
   const lying=kind==='spoon'||kind==='scoop'
   const flat=kind==='coaster'||kind==='strainer'||(kind==='toolMat'&&params.layout==='bare')
-  const view=lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
+  const view=dogs?new T.Vector3(-.78,.3,.68):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
   camera.position.copy(controls.target).add(view.multiplyScalar(d))
   controls.minDistance=.35*d;controls.maxDistance=4*d
   controls.update()
@@ -86,8 +89,8 @@ function mount(object,reset=true){
   // Transmission needs something behind the model to refract.
   let clear=false
   root.traverse(m=>{if(m.material?.transmission)clear=true})
-  // The light is set for metal and glazed ware. Skin needs less of it.
-  renderer.toneMappingExposure=kind==='human'?.62:1
+  // The light is set for metal and glazed ware. Skin and fur need less of it.
+  renderer.toneMappingExposure={human:.62,dog:.75}[kind]??1
   scene.background=clear?new T.Color(0x364b51):null
   $('stage').style.color=clear?'white':''
   $('reset').style.color=$('face').style.color='#232822'
@@ -298,7 +301,7 @@ async function start(){
       selected=i
       kind=entry.kind;params={...entry.options};active=entry
       // Parse from the saved model, keeping the pristine template for future visits.
-      const copy=saved[i].scene.clone()
+      const copy=clone(saved[i].scene)
       copy.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=m.material.clone()}})
       mount(copy)
       describe()
