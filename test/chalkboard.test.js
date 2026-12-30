@@ -157,8 +157,13 @@ test('the same words give the same board, and write replaces them', () => {
   assert.equal(chalked(chalkboard({ detail: 'light', text: '', dust: 0 })), 0)
 })
 
+test('a broader stick of chalk marks more of the slate in the same places', () => {
+  const [thin, plain, broad] = [.5, 1, 1.5].map(chalk => chalkboard({ detail: 'light', text: 'Soup', dust: 0, chalk }))
+  assert.ok(chalked(thin) < chalked(plain) && chalked(plain) < chalked(broad))
+  assert.deepEqual(pixels(plain), pixels(chalkboard({ detail: 'light', text: 'Soup', dust: 0 })))
+})
 test('invalid and unknown options are refused', () => {
-  for (const bad of [{ bogus: 1 }, { width: .09 }, { height: 1.3 }, { width: NaN }, { dust: -1 }, { stand: 'wall' }, { slate: 'red' }, { border: 'gold' }, { detail: 'low' }, { frame: 'oak' }, { trim: null }, { text: 5 }, { text: 'x'.repeat(401) }]) {
+  for (const bad of [{ bogus: 1 }, { width: .09 }, { height: 1.3 }, { width: NaN }, { dust: -1 }, { chalk: 3 }, { stand: 'wall' }, { slate: 'red' }, { border: 'gold' }, { detail: 'low' }, { frame: 'oak' }, { trim: null }, { text: 5 }, { text: 'x'.repeat(401) }]) {
     assert.throws(() => chalkboard({ detail: 'light', ...bad }), RangeError, JSON.stringify(bad))
   }
   const { write, map } = chalkboard({ detail: 'light' }), before = map.image.data.slice()

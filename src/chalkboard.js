@@ -6,7 +6,7 @@ import { lattice, noise } from './finishes.ts'
 import { finishes, material } from './materials.js'
 import { arc, turn } from './mug.js'
 
-const limits = { width: [.1, 1.2], height: [.1, 1.2], dust: [0, 1] }
+const limits = { width: [.1, 1.2], height: [.1, 1.2], dust: [0, 1], chalk: [.5, 2] }
 const choices = { slate: ['black', 'green'], border: ['none', 'painted'], stand: ['none', 'plinth', 'easel', 'hook'], detail: ['full', 'light'] }
 const known = new Set([...Object.keys(limits), ...Object.keys(choices), 'frame', 'trim', 'text'])
 const HALF = Math.PI / 2, LONGEST = 400
@@ -76,7 +76,7 @@ export function chalkLayout(words, width, height, margin = .085 * Math.min(width
 }
 
 // Chalk on slate, straight into pixels, so that Node, the studio and a saved GLB get the same board.
-function paint(pixels, width, height, words, { slate, border, dust }) {
+function paint(pixels, width, height, words, { slate, border, dust, chalk: stick }) {
   const seed = [...JSON.stringify(words)].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) >>> 0, 4820), random = noise(seed), off = by => (random() - .5) * 2 * by
   const still = noise(77), small = lattice(64, still), broad = lattice(9, still), tooth = Float32Array.from({ length: width * height }, still)
   // The slate's tooth: a grain a little wider than a pixel. Chalk stays on its tops.
@@ -129,8 +129,8 @@ function paint(pixels, width, height, words, { slate, border, dust }) {
           return [x + base + dx + lean * up, y + lift + (base + dx) * slope - up]
         })
         // A stick of chalk is flat-ended: a full stroke, and a lighter one beside it.
-        stroke(path, size * (.054 + .014 * random()), .92 + .16 * random(), colour)
-        stroke(path.map(([px, py]) => [px + size * .05, py + off(size * .03)]), size * .03, .62, colour)
+        stroke(path, stick * size * (.054 + .014 * random()), .92 + .16 * random(), colour)
+        stroke(path.map(([px, py]) => [px + stick * size * .05, py + off(size * .03)]), stick * size * .03, .62, colour)
       }
     }
   }
@@ -199,8 +199,8 @@ function sheet(width, height, z, toward = 1) {
 
 function checked(options) {
   for (const name of Object.keys(options)) if (!known.has(name)) throw RangeError('Unknown option: ' + name)
-  const { width = .3, height = .4, dust = .5, slate = 'black', border = 'none', stand = 'none', detail = 'full', text = '# Welcome\nCome in\nand sit down' } = options
-  const sizes = { width, height, dust }, picks = { slate, border, stand, detail }
+  const { width = .3, height = .4, dust = .5, chalk = 1, slate = 'black', border = 'none', stand = 'none', detail = 'full', text = '# Welcome\nCome in\nand sit down' } = options
+  const sizes = { width, height, dust, chalk }, picks = { slate, border, stand, detail }
   for (const [name, value] of Object.entries(sizes)) {
     const [low, high] = limits[name]
     if (!Number.isFinite(value) || value < low || value > high) throw RangeError(`Expected ${name} from ${low} to ${high}`)
@@ -213,7 +213,7 @@ function checked(options) {
 /** A framed slate with chalk writing. Metres, base centre on the origin, +Y up, writing toward +Z.
  *  lines replaces the recipe's text: a list of { text, size, colour } and { rule: true }. */
 export function chalkboard(options = {}, { lines } = {}) {
-  const { width, height, dust, slate, border, stand, detail, text } = checked(options), { frame = 'walnut', trim = 'gilt' } = options
+  const { width, height, dust, chalk, slate, border, stand, detail, text } = checked(options), { frame = 'walnut', trim = 'gilt' } = options
   const light = detail === 'light', least = Math.min(width, height)
   // The light board has the same parts and sizes. It has square edges and half the pixels, and no grain.
   const wood = material(frame, light ? {} : { resolution: 256 }), metal = material(trim)
@@ -275,7 +275,7 @@ export function chalkboard(options = {}, { lines } = {}) {
   // New words on the same board: a text or a list of lines.
   function write(words) {
     wordsOf(words)
-    paint(pixels, ...size, words, { slate, border, dust })
+    paint(pixels, ...size, words, { slate, border, dust, chalk })
     map.needsUpdate = true
   }
   write(lines ?? text)

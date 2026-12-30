@@ -356,6 +356,7 @@
         "slate":{"enum":["black","green"],"default":"black"},
         "border":{"enum":["none","painted"],"default":"none"},
         "dust":{"unit":"ratio","min":0,"max":1,"default":0.5},
+        "chalk":{"unit":"ratio","min":0.5,"max":2,"default":1},
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },

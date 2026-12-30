@@ -1251,6 +1251,7 @@ npm run make -- chalkboard phone.glb '{"stand":"plinth","width":0.14,"height":0.
 | slate | black | black, green | |
 | border | none | none, painted | Fine painted lines with corners and two lozenges |
 | dust | 0.5 | 0–1 | What the cloth left behind |
+| chalk | 1 | 0.5–2 | How broad the stick is. A small board across a room wants 1.4 or so |
 | detail | full | full, light | Light has the same parts, joints and sizes, square edges, plain wood and half as many pixels each way |
 
 | Stand | Triangles, full | Light | GLB, full | Light |
