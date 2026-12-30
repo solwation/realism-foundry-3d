@@ -79,8 +79,6 @@ function enamel(shape, text, slot) {
   } else if (card) {
     rect(0, 0, width, height, ink)
     rect(6, 6, 196, 179, ground.card)
-    stroke(104, 22, 104, 22, 13, gold)
-    stroke(104, 22, 104, 22, 7, dark)
   }
   // The bevel and the back read just this small unlettered patch.
   if (!plate && !label) rect(0, 0, 12, 12, card ? ground.card : gold)
@@ -226,7 +224,7 @@ export function hangTags(arm, n, tags, low, metal, waist = .0305) {
     arm.add(group)
     const tag = new THREE.Mesh(casting(shape), sign(shape, face, i))
     tag.name = 'Tag-' + id
-    // Keep a narrow fan on the cards by piercing each slightly off centre.
+    // Keep a narrow fan on the cards by fastening each slightly off centre.
     // In every case the centre of the sign is directly below its bearing.
     const roll = card ? (i - (tags.length - 1) / 2) * .06 : 0
     tag.rotation.z = roll
