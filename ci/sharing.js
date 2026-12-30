@@ -128,7 +128,13 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   await page.selectOption('#kind', 'espresso')
   await page.locator('#option-width').evaluate(input => { input.value = 280; input.dispatchEvent(new Event('input')) })
   assert.equal(await page.inputValue('#option-groups'), '1')
+  // Sharing during a demo must still reproduce the rest pose and recipe.
+  const link = page.url()
+  await page.selectOption('#animation', { label: 'Steam wands' })
+  assert.equal(page.url(), link)
   const narrow = await open(await copy(page), 'narrow')
+  assert.equal(await page.inputValue('#animation'), '')
+  assert.equal(await narrow.inputValue('#animation'), '')
   // At this width the shared viewer's header wraps to two lines.
   await narrow.setViewportSize({ width: 320, height: 698 })
   assert(await narrow.evaluate(() => {
@@ -136,7 +142,10 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
     return icon.naturalWidth > 0 && icon.src === document.querySelector('link[rel=icon]').href &&
       document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth
   }), 'the project icon and playback controls fit in the shared viewer')
+  await narrow.selectOption('#animation', { label: 'Portafilters' })
+  assert.equal(await narrow.getAttribute('#stage', 'data-playing'), 'true')
   await narrow.click('#edit')
+  assert.equal(await narrow.inputValue('#animation'), '')
   assert.equal(await narrow.inputValue('#option-width'), '280')
   assert.equal(await narrow.inputValue('#option-groups'), '1')
   assert(await narrow.locator('#option-groups option[value="2"]').isDisabled())

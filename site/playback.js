@@ -191,16 +191,18 @@ export function playback(stage, draw, controls) {
   const play = panel.querySelector('#play'), stopButton = panel.querySelector('#stop')
   const description = panel.querySelector('#animation-source')
   const shift = new Vector3()
-  let list = [], playing, frame, start, last, cloth, empty
+  let list = [], playing, frame, start, last, cloth
   function state() {
     stage.dataset.playing = String(!!playing || frame != null)
-    select.hidden = play.hidden = stopButton.hidden = !list.length
-    play.textContent = playing ? 'Replay' : 'Play'
     stopButton.disabled = !playing
-    const selected = list[select.selectedIndex]
-    description.textContent = selected
-      ? selected.source + (playing ? ' · Playing' : ' · ' + (select.selectedIndex + 1) + ' of ' + list.length)
-      : empty
+    panel.hidden = !list.length
+    if (panel.hidden) return
+    select.selectedIndex = playing ? list.indexOf(playing) + 1 : 0
+    play.textContent = playing ? 'Replay' : 'Play'
+    play.title = play.textContent + ' ' + (playing ?? list[0]).name
+    description.textContent = playing
+      ? playing.source + ' · ' + select.selectedIndex + ' of ' + list.length
+      : list.length === 1 ? list[0].source + ' · 1 action' : list.length + ' actions'
   }
   // Combine all pointer changes in a frame, then step the cloth once,
   // after posing. A large drag must stay below the solver's teleport limit.
@@ -253,27 +255,30 @@ export function playback(stage, draw, controls) {
     shift.setScalar(0)
     if (!playing) stop()
   }
-  play.onclick = () => {
+  function startAction(index) {
     stop()
-    playing = list[select.selectedIndex]
+    if (!index) return // None
+    playing = list[index - 1]
     frame = requestAnimationFrame(step)
     state()
   }
+  play.onclick = () => startAction(select.selectedIndex || 1)
   stopButton.onclick = stop
-  select.onchange = () => { stop(); state() }
+  select.onchange = () => startAction(select.selectedIndex)
   function clear() {
     stop()
     list = []
     cloth = null
-    empty = ''
     select.replaceChildren()
-    panel.hidden = true
+    description.textContent = ''
     state()
   }
   function load(kind, options, model, reduced) {
     clear()
     cloth = clothMotion(model.root, { reducedMotion: reduced })
     list = animations(kind, options, model, reduced, cloth)
+    if (!list.length) return
+    select.append(new Option('None', ''))
     for (const { name, source } of list) {
       let group = select.lastElementChild
       if (group?.label !== source) {
@@ -283,9 +288,6 @@ export function playback(stage, draw, controls) {
       }
       group.append(new Option(name))
     }
-    empty = 'No animations'
-    if (!cloth && kind === 'human' && options.skeleton === 'none') empty += ' · Choose a humanoid skeleton in Tools to try a head turn'
-    panel.hidden = false
     state()
   }
   return { load, clear, stop, pan, resetPan }

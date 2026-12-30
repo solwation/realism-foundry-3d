@@ -120,24 +120,22 @@ body.viewer .sections{order:initial;flex:0 1 auto}
 #update button:hover{border-color:#e0bb89}
 #updated{position:fixed;pointer-events:none}
 
-/* Reserve the same space for static models. Changing a selection must
-   not resize the canvas or cover a joint near its lower edge. */
-body{--player:76px}
-#stage canvas{height:calc(100% - var(--player))}
-.viewer-actions{bottom:calc(var(--player) + 10px)}
-#animations{position:absolute;inset:auto 0 0;height:var(--player);display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;background:#faf9f5;color:#223c33;border-top:1px solid #dcdcd5;border-bottom:1px solid #dcdcd5}
-#animations[hidden]{display:none}
-#animations div{min-width:0}
-#animations div:has(select:not([hidden])){width:242px}
-#animation-source{display:block;color:#894320;font-weight:600;font-size:12px}
-#animation{width:100%;margin-top:2px;text-transform:none;font-weight:600;padding:7px 8px}
-#animations button{font-weight:600;min-height:44px}
-#play{background:#223c33;border-color:#223c33;color:white;width:84px;flex-shrink:0}
+/* Keep the player inside the preview without covering the model. Its
+   heading can wrap independently of the three aligned controls. */
+#stage{display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+#stage canvas,.viewer-actions{grid-row:1/2}
+#animations:not([hidden]){grid-row:2;justify-self:center;display:grid;grid-template-columns:minmax(0,1fr) 84px auto;gap:5px 8px;width:min(456px,100% - 24px);margin-bottom:14px;padding:9px 12px 12px;background:#faf9f5;color:#223c33;border:1px solid #d1d1c9;border-radius:14px;box-shadow:0 3px 12px #192c231a}
+#animations div{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#animations label{margin:0;font-weight:700}
+#animation-source{color:#894320;font-weight:600;font-size:13px;text-align:right}
+#animation{width:100%;text-transform:none;text-overflow:ellipsis;border-color:#878e85}
+#animations button,#animation{font-weight:600;min-height:44px}
+#play{background:#223c33;border-color:#223c33;color:white}
 #play:hover{background:#305644}
 @media(max-width:500px){
-#animations{padding-inline:10px;gap:6px}
-#animations button,#animation{font-size:14px;padding-inline:8px}
-#play{width:70px}
+#animations:not([hidden]){grid-template-columns:minmax(0,1fr) 64px auto;width:calc(100% - 16px);padding:6px 8px 8px;margin-bottom:8px;gap:4px 6px}
+#animations button,#animation{font-size:14px;padding-inline:6px}
+#animation-source{font-size:12px}
 }
 body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 main,aside,#stage{min-height:0;min-width:0}

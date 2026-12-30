@@ -133,6 +133,8 @@ async function check(browser, base, mode) {
   hold = new Promise(resolve => { done = resolve })
   const downloading = page.waitForEvent('download')
   await page.evaluate(() => document.getElementById('download').click())
+  assert(await page.isDisabled('#animation'))
+  assert(await page.isDisabled('#play'))
   await advance(330000)
   assert.equal(reloads, 1)
   done()

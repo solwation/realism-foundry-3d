@@ -108,11 +108,13 @@ in [handle.ts](src/handle.ts). The coffee mug's handle comes from the same code.
 
 ## Reviewing motion
 
-In the model library, Tools or a shared view, choose an animation by name
-below the preview. **Play** loops it. **Replay** starts over, and **Stop**
-restores the initial pose and light levels without moving the camera.
-Changing the selection, editing a setting or downloading also stops playback.
-A link keeps the recipe or saved file and always opens at rest.
+In the model library, Tools or a shared view, look for **Animation** at the
+bottom of the preview. Models with available actions start on **None**.
+Choose a name to start that action, or press **Play** to try the first one.
+Switching actions ends the previous one. **Replay** starts over. **Stop**
+or **None** restores the original pose, props and light levels without moving
+the camera. Editing a setting or downloading also stops playback. A shared
+link keeps the recipe or saved file and always opens at rest.
 
 - **GLB clip** comes from the selected file. **Model clip** comes from the
   generated object's animation list.
@@ -129,9 +131,8 @@ A link keeps the recipe or saved file and always opens at rest.
   key alone orbits the camera. Scroll or pinch to zoom. **Reset view**
   restores the camera. The GLB keeps the [cloth attachments](#cloth-motion).
   The camera and fabric displacement stay in the studio.
-- **No animations** means that this selection has no clips or available
-  demonstrations. Nothing plays automatically. Reduced motion disables
-  light and flame demos as well as fabric movement.
+- The controls disappear when the selected model has no available actions.
+  Reduced motion disables light and flame demos as well as fabric movement.
 
 ## Sharing a model
 

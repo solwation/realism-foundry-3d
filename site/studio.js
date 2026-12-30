@@ -465,7 +465,7 @@ $('kind').onchange=()=>{
 $('download').onclick=async()=>{
   player.stop()
   exportsPending++
-  $('play').disabled=true
+  $('play').disabled=$('animation').disabled=true
   try{
     const link=document.createElement('a')
     link.download=active?.path.split('/').pop() ?? kind+'.glb'
@@ -482,7 +482,7 @@ $('download').onclick=async()=>{
     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
     link.click()
   }catch{status.textContent='Export failed. Try another recipe.'}
-  finally{$('play').disabled=--exportsPending>0}
+  finally{$('play').disabled=$('animation').disabled=--exportsPending>0}
 }
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('recipe').textContent);$('copy').textContent='Copied'}
