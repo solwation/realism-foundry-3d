@@ -112,7 +112,7 @@ const layers = { shirt: 'none', trousers: 'none', shoes: 'none' }
 
 test('none removes each outer garment independently and leaves opaque, closed sportswear', () => {
   for (let mask = 0; mask < 8; mask++) {
-    const options = { top: 'button-up', pattern: 'checks', hair: 'high-tail' }
+    const options = { figure: 0, top: 'button-up', pattern: 'checks', hair: 'high-tail' }
     for (const [i, key] of Object.keys(layers).entries()) if (mask & 1 << i) options[key] = 'none'
     const { root } = human(options)
     for (const name of ['Shirt', 'Tailoring', 'Sleeves']) assert.equal(!!part(root, name), !(mask & 1))
@@ -168,4 +168,63 @@ test('sportswear and bare feet share the seated pose, skeleton and hand placemen
       assert.ok(p.distanceTo(still.getVertexPosition(i, new Vector3())) < 1e-5)
     }
   }
+})
+
+test('shirt None changes coverage at Figure 90% and restoring a T-shirt leaves no extra layers', () => {
+  for (const figure of [0, .5, .89, .9, 1]) {
+    const options = { figure, trousers: 'none', skin: figure === 1 ? 'deep' : 'porcelain' }
+    const root = human({ ...options, shirt: 'none', top: 'button-up', pattern: 'stripes' }).root
+    for (const name of ['Shirt', 'Sleeves', 'Tailoring']) assert.ok(!part(root, name))
+    const chest = part(root, 'Chest'), top = part(root, 'SportsTop')
+    assert.equal(!!chest, figure >= .9)
+    assert.equal(!!top, figure < .9)
+    for (const mesh of [top, part(root, 'Briefs')].filter(Boolean)) {
+      assert.equal(mesh.material.opacity, 1)
+      assert.ok(!mesh.material.transparent)
+    }
+    assert.ok(part(root, 'Briefs'))
+    if (chest) {
+      assert.ok(chest.material.color.equals(part(root, 'Midriff').material.color))
+      const { color, position } = chest.geometry.attributes
+      for (const sign of [-1, 1]) {
+        const detail = []
+        for (let i = 0; i < color.count; i++) if (sign*position.getX(i) > 0 && color.getX(i) < .66) detail.push(i)
+        assert.ok(detail.length >= 4 && detail.length < 20)
+        assert.ok(detail.every(i => position.getZ(i) > 0 && color.getX(i) > color.getY(i)))
+      }
+    }
+    const clothed = human({ ...options, shirt: 'teal', top: 't-shirt' }).root
+    assert.ok(part(clothed, 'Shirt') && part(clothed, 'Briefs'))
+    for (const name of ['SportsTop', 'Chest', 'Arms', 'Midriff']) assert.ok(!part(clothed, name))
+  }
+})
+
+test('the chest joins every exposed edge and keeps the join on a moving rig', () => {
+  const shape = { figure: .9, age: 90, weight: 1, muscle: -1, shirt: 'none', stand: 'seat', hold: 'left' }
+  const fixed = human(shape).root, rig = human({ ...shape, skeleton: 'humanoid' }).root
+  rig.updateMatrixWorld(true)
+  const chest = part(rig, 'Chest'), still = part(fixed, 'Chest')
+  const point = (mesh, i) => mesh.getVertexPosition(i, new Vector3())
+  const before = Array.from({ length: chest.geometry.attributes.position.count }, (_, i) => point(chest, i))
+  before.forEach((v, i) => assert.ok(v.distanceTo(point(still, i)) < 1e-5))
+  part(rig, 'upperChest').rotateY(.18)
+  part(rig, 'rightUpperArm').rotateZ(.3)
+  rig.updateMatrixWorld(true)
+  assert.ok(before.some((v, i) => v.distanceTo(point(chest, i)) > .01))
+  // Match each boundary edge against the reverse edge of the adjoining patch.
+  const edges = new Map()
+  for (const mesh of [chest, part(rig, 'Skin'), part(rig, 'Arms'), part(rig, 'Midriff')]) {
+    const { index, attributes: { position, normal } } = mesh.geometry
+    const keys = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i).toArray().join())
+    for (let i = 0; i < index.count; i += 3) for (let k = 0; k < 3; k++) {
+      const a = index.getX(i+k), b = index.getX(i+(k+1)%3)
+      const other = edges.get(keys[b] + '/' + keys[a])
+      if (other !== undefined) {
+        edges.delete(keys[b] + '/' + keys[a])
+        assert.ok(point(mesh, a).distanceTo(point(chest, other)) < 1e-6)
+        assert.deepEqual(new Vector3().fromBufferAttribute(normal, a), new Vector3().fromBufferAttribute(chest.geometry.attributes.normal, other))
+      } else if (mesh === chest) edges.set(keys[a] + '/' + keys[b], b)
+    }
+  }
+  assert.equal(edges.size, 0)
 })

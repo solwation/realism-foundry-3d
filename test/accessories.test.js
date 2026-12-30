@@ -94,7 +94,7 @@ test('none overrides shoe options and retains dressed bare feet', () => {
   const look = { shoes: 'none', shirt: 'none', trousers: 'none' }
   const original = human(look).root, changed = human({ ...look, shoeStyle: 'heels', heelRise: .042, shoeSize: .92 }).root
   for (const name of ['Hat', 'Shoes', 'Soles', 'Instep']) assert.ok(!part(changed, name))
-  for (const name of ['SportsTop', 'Briefs', 'Legs', 'Feet']) {
+  for (const name of ['Chest', 'Briefs', 'Legs', 'Feet']) {
     const p = root => part(root, name).geometry.attributes.position.array
     assert.deepEqual(p(changed), p(original))
   }

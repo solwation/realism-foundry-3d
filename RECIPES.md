@@ -815,7 +815,8 @@ npm run make -- human woman.glb '{"figure":0,"height":1.66,"skin":"brown","hair"
 npm run make -- human alpine.glb '{"height":1.75,"age":42,"skin":"tan","hair":"short","shirt":"white","top":"button-up","trousers":"navy","hat":"felt","hatColour":"green","shoeStyle":"leather","shoes":"charcoal"}'
 npm run make -- human party.glb '{"hat":"foil","hatColour":"red","partyPattern":"stars","shoeStyle":"heels","heelRise":0.042,"stand":"seat","skeleton":"humanoid"}'
 npm run make -- human checked-shirt.glb '{"height":1.75,"age":34,"figure":0,"hair":"chignon","skin":"tan","shirt":"navy","trousers":"charcoal","top":"button-up","pattern":"checks"}'
-npm run make -- human sportswear.glb '{"shirt":"none","trousers":"none","shoes":"none","skeleton":"humanoid"}'
+npm run make -- human sportswear.glb '{"figure":0,"shirt":"none","trousers":"none","shoes":"none","skeleton":"humanoid"}'
+npm run make -- human jeans.glb '{"figure":1,"shirt":"none","trousers":"denim"}'
 npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","grey":0.2}'
 ```
 
@@ -829,10 +830,13 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
 - Choose **None** (`"none"`) for **shirt**, **trousers** or **shoes** independently.
-  Without a shirt the figure wears an opaque navy sports crop top. Without trousers
-  it wears charcoal boxer briefs. Without shoes the feet are bare. The figure stays
-  dressed in every combination. The studio disables **top** and **pattern** while
-  **shirt** is `none` and restores both choices when a colour is selected.
+  With **shirt** set to `none`, **figure** below 0.9 (90% in the studio) wears an
+  opaque navy sports top. From 0.9 through 1, including the default male figure,
+  the chest is bare. Coverage switches at 0.9 so the top stays opaque across
+  intermediate builds. Body shape changes continuously. Without trousers every
+  figure wears opaque charcoal boxer briefs. Without shoes the feet are bare.
+  The studio disables **top** and **pattern** while **shirt** is `none` and
+  restores both choices when a shirt colour is selected.
 - **top** defaults to `t-shirt`. Choose `polo` for short sleeves with ribbed bands and
   three buttons, or `button-up` for rolled sleeves and seven buttons to the hem.
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on any top.
@@ -881,14 +885,16 @@ COLOR_0. Skin and hair also have a PNG texture each: multiply the two, as glTF d
 hair is cut out with an alpha test, so it needs no sorting. Light a scene for
 skin and not for metal: the studio lowers its exposure to 0.62 for people.
 
-Choosing `none` swaps `Shirt` and any tailoring for `SportsTop`, `Arms` and `Midriff`,
-`Trousers` for `Briefs` and `Legs`, or `Shoes` and `Soles` for `Feet`. A figure with
+Choosing `none` swaps `Shirt` and any tailoring for `Arms`, `Midriff` and either
+`SportsTop` or `Chest`. The latter uses 1,316 triangles from the same body.
+Nipple relief and tint follow the existing skin vertices and their bone weights.
+The other choices swap `Trousers` for `Briefs` and `Legs`, or `Shoes` and `Soles` for `Feet`. A figure with
 bare legs and classic shoes also has `Ankles`. The top and briefs have a closed lining.
 Additional skin surfaces use the selected skin tone. The face map stays on `Skin`.
 The exposed toes move together on each foot's existing toe bone.
 
 In code, `human(options).root` from [people.js](src/people.js) is synchronous. The sync
-module is `people`. Its data files are 1.74 MB, so load it when a figure is needed. One
+module is `people`. Its data files are 1.80 MB, so load it when a figure is needed. One
 figure takes up to a second to make. Make it once and keep it.
 
 ### Bones and poses

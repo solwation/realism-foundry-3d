@@ -140,6 +140,7 @@ function part(name, polygons, mixes) {
     index.push(seen.get(v))
   }
   parts.push({ name, first, count: vertices.length - first, index })
+  return seen
 }
 const body = group('body'), bareVertex = i => ({ of: [[i, 1]] })
 const exposed = ids => ids.some(i => aboveCollar(i) > -.075 && limb(i) < .5 || alongArm(i) > SLEEVE - .22)
@@ -191,19 +192,26 @@ for (const name of ['shoes', 'soles']) {
   parts.push({ name, first, count: vertices.length - first, index })
 }
 
-// Optional cuts on the same body. The torso and pelvis under the sports
-// top and briefs are never included. Skin extends a little into the hems.
+// Optional cuts on the same body. The pelvis under the briefs is never included.
+// Skin extends a little into the hems.
 const band = hipLine + .190, thigh = hipLine - .184, ankle = usualJoint('foot.L')[1]
 tailor('sportsTop', [i => rest[i][1] - band + 9*torso(i), i => -aboveCollar(i) + 9*torso(i), i => .30 - alongArm(i)],
   { passes: 26, gap: () => .007 })
 tailor('briefs', [i => WAIST - rest[i][1] - 99*torso(i), i => rest[i][1] - thigh],
   { passes: 25, gap: () => .006 })
-part('arms', body.filter(ids => !exposed(ids) && ids.some(i => alongArm(i) > .14)), bareVertex)
-part('midriff', body.filter(ids => ids.every(i => !torso(i) && rest[i][1] > hipLine && rest[i][1] < band + .065)), bareVertex)
+const armPatch = ids => !exposed(ids) && ids.some(i => alongArm(i) > .14)
+const midriff = ids => ids.every(i => !torso(i) && rest[i][1] > hipLine && rest[i][1] < band + .065)
+part('arms', body.filter(armPatch), bareVertex)
+part('midriff', body.filter(midriff), bareVertex)
 const below = ids => ids.some(i => rest[i][1] < ankle + .04)
 part('legs', body.filter(ids => !below(ids) && ids.every(i => !torso(i) && rest[i][1] < thigh + .075)), bareVertex)
 part('ankles', body.filter(ids => below(ids) && ids.every(i => rest[i][1] > ankle - .046)), bareVertex)
 part('feet', body.filter(below), bareVertex)
+// Fill only the gap between the existing patches. These two central quads in
+// hm08 locate the nipples even as the ribcage changes shape.
+const chest = part('chest', body.filter(ids => ids.every(i => rest[i][1] > hipLine) && !exposed(ids) && !armPatch(ids) && !midriff(ids)), bareVertex)
+const nipples = [[1789, 1781], [8461, 8453]].map(([a, b]) =>
+  body.find(ids => ids.includes(a) && ids.includes(b)).map(i => chest.get(i) - parts.at(-1).first))
 
 const mixed = (points, of) => [0, 1, 2].map(k => of.reduce((sum, [i, w]) => sum + w*points[i][k], 0))
 function normalsOf(points, index) {
@@ -324,7 +332,7 @@ for (const v of vertices) {
 const STEP = 10000, all = shapes.map(s => [...s.marks, ...s.out].flat().map(v => Math.round(v*STEP)))
 const index = parts.flatMap(p => p.index)
 const header = JSON.stringify({ marks: shapes[0].marks.length, vertices: vertices.length, shapes: shapes.length, bones: humanoid.map(([name, parent]) => [name, parent && humanoid.findIndex(b => b[0] === parent)]),
-  parts: parts.map(({ name, first, count, index }) => ({ name, first, count, triangles: index.length/3 })) })
+  parts: parts.map(({ name, first, count, index }) => ({ name, first, count, triangles: index.length/3, nipples: name === 'chest' ? nipples : undefined })) })
 const pad = text => text + ' '.repeat((4 - text.length % 4) % 4)
 if (all.some(shape => shape.some(v => !Number.isFinite(v) || Math.abs(v) > 32767))) throw Error('Outside the expected range')
 const bytes = Buffer.concat([Buffer.from('HUM2'), Buffer.from(Uint32Array.of(pad(header).length).buffer), Buffer.from(pad(header)),

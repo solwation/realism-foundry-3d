@@ -43,6 +43,9 @@ export const humanRanges = {
   smile: [0, 1, 0], speech: [0, 1, 0], blink: [0, 1, 0]
 }
 
+/** Shirt → None keeps the sports top until the last tenth of the Figure slider. */
+export const bareChestFrom = .9
+
 const holds = { none: [], left: ['left'], right: ['right'], both: ['left', 'right'] }, rigs = { none: false, humanoid: true }
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
@@ -103,6 +106,26 @@ function mixBody({ figure, age, weight, muscle }) {
 function skinColour(name) {
   const c = new Color(skinTones[name]), bright = c.r*.21 + c.g*.72 + c.b*.07
   return c.multiply(new Color(1 - .20*bright, .95 - .24*bright, .93 - .26*bright))
+}
+
+// The central quads and surrounding rings are part of the skin, with their
+// original bone weights. A little relief and a warm tint follow each shape.
+function chestDetail(points, { first, count, nipples }) {
+  const colours = new Float32Array(3*count).fill(1)
+  const at = i => [...points.subarray(3*(first+i), 3*(first+i+1))]
+  for (const quad of nipples) {
+    const [a, b, c, d] = quad.map(at), centre = add([0, 0, 0], add(add(a, b), add(c, d)), .25)
+    const normal = unit(cross(sub(c, a), sub(d, b)))
+    for (let i = 0; i < count; i++) {
+      const p = at(i), r = 1000*Math.hypot(...sub(p, centre))
+      if (r >= 15) continue
+      const rim = 1 - ease(r, 8, 15), tip = 1 - ease(r, 1, 5)
+      const pigment = .75*rim + .25*tip
+      colours.set([1 - .41*pigment, 1 - .68*pigment, 1 - .56*pigment], 3*i)
+      points.set(add(p, normal, .0005*rim + .002*tip), 3*(first+i))
+    }
+  }
+  return colours
 }
 
 // The face sliders, colours and expressions, in millimetres around the eyes.
@@ -274,7 +297,8 @@ export function human({ skinMap: photo, ...options } = {}) {
 
   const shirt = o.shirt !== 'none', trousers = o.trousers !== 'none', shoes = o.shoes !== 'none'
   const classic = shoes && o.shoeStyle === 'classic'
-  const worn = { skin: true, shirt, trousers, shoes: classic, soles: classic, sportsTop: !shirt, arms: !shirt, midriff: !shirt,
+  const chest = !shirt && o.figure >= bareChestFrom
+  const worn = { skin: true, shirt, trousers, shoes: classic, soles: classic, chest, sportsTop: !shirt && !chest, arms: !shirt, midriff: !shirt,
     briefs: !trousers, legs: !trousers, ankles: !trousers && classic, feet: !classic }
   const { parts: cuts, bones: list, carried } = load(), parts = cuts.filter(p => worn[p.name])
   const body = mixBody(o), { points } = body, skin = parts[0], look = face(body, o, skin)
@@ -286,26 +310,29 @@ export function human({ skinMap: photo, ...options } = {}) {
   const { eyeX, eyeZ, width, length, eyeSize } = look, eyeY = look.eyeY - low, scale = o.height/(crown - low)
 
   const near = part => Array.from({ length: part.index.length/3 }, (_, t) => [0, 1, 2].map(k => { const i = 3*part.index[3*t + k]; return [points[i]*1000, (points[i+1] - eyeY)*1000, (points[i+2] - eyeZ)*1000] }))
-  const hair = growHair(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(parts.find(p => p.name === (shirt ? 'shirt' : 'sportsTop'))), age: o.age, figure: o.figure })
+  const torso = parts.find(p => p.name === (shirt ? 'shirt' : chest ? 'chest' : 'sportsTop'))
+  const tint = chest && chestDetail(points, torso)
+  const hair = growHair(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), age: o.age, figure: o.figure })
   const number = name => list.findIndex(b => b[0] === name)
   const joints = body.joints.map(([x, y, z]) => [x*scale, (y - low)*scale, z*scale])
   const footwear = shoes && !classic && fitShoes(o, clothColours[o.shoes], points, parts, scale, joints, number)
   const normals = normalsOf(points, parts.flatMap(part => [...part.index]))
-  // Smooth the two skin patches on opposite sides of an ankle or arm seam.
-  function join(a, b) {
-    const vertices = new Map(), key = i => [points[i], points[i+1], points[i+2]].join()
-    for (const { name, first, count } of parts) if (name === a || name === b) {
+  // Smooth adjoining skin patches, including where three meet at a shoulder.
+  function join(...names) {
+    const vertices = new Map()
+    for (const { name, first, count } of parts) if (names.includes(name)) {
       for (let i = 3*first; i < 3*(first+count); i += 3) {
-        const j = vertices.get(key(i))
-        if (j === undefined) vertices.set(key(i), i)
-        else {
-          const n = unit([0, 1, 2].map(k => normals[i+k] + normals[j+k]))
-          normals.set(n, i); normals.set(n, j)
-        }
+        const key = [points[i], points[i+1], points[i+2]].join()
+        if (!vertices.has(key)) vertices.set(key, [])
+        vertices.get(key).push(i)
       }
     }
+    for (const positions of vertices.values()) if (positions.length > 1) {
+      const n = unit([0, 1, 2].map(k => positions.reduce((sum, i) => sum + normals[i+k], 0)))
+      for (const i of positions) normals.set(n, i)
+    }
   }
-  if (!shirt) join('skin', 'arms')
+  if (!shirt) join('skin', 'arms', 'chest', 'midriff')
   if (!trousers) join('legs', classic ? 'ankles' : 'feet')
   const strands = bristles(points, normals, skin, o)
   // Bones are only needed when the figure leaves its rest pose or keeps them.
@@ -351,11 +378,12 @@ export function human({ skinMap: photo, ...options } = {}) {
     const split = name === 'skin' && faceSurface(), pick = values => split ? split.of.flatMap(i => [...values.subarray(3*i, 3*i + 3)]) : values
     const instep = footwear && name === 'feet'
     mesh(instep ? 'Instep' : name[0].toUpperCase() + name.slice(1), { position: pick(points.subarray(3*first, 3*(first + count))), normal: pick(normals.subarray(3*first, 3*(first + count))),
+      colours: name === 'chest' ? tint : undefined,
       index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? bare, i => ties(first + (split ? split.of[i] : i)))
   }
   if (footwear) footwear.draw(mesh)
   if (!trousers) lineHems(root.getObjectByName('Briefs'))
-  if (!shirt) lineHems(root.getObjectByName('SportsTop'))
+  if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
   if (shirt) dressHuman(root, o, mesh, faceSurface().at)
   const ball = eyeball(eyeColours[o.eyes]), eyes = { position: [], normal: [], colours: [], index: [] }
   for (const side of [1, -1]) {

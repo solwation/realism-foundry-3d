@@ -15,7 +15,7 @@ import { spoon } from './src/spoon.js'
 import { stool, banquette, loungeTable, banquetteSize } from './src/furniture.js'
 import { gramophone } from './src/gramophone.js'
 import { board } from './src/timber.js'
-import { human } from './src/people.js'
+import { bareChestFrom, human } from './src/people.js'
 import { dog } from './src/dog.js'
 import { clone } from './addons/utils/SkeletonUtils.js'
 import { validate } from './validate.js'
@@ -135,6 +135,7 @@ function follow(p,value){
 }
 // Options that need another choice first, such as the height of a seat, rest until it is made.
 function enable(){
+  if(kind==='human')$('shirt-help').hidden=params.shirt!=='none'
   const defs=catalog.recipes[kind].parameters
   for(const [key,{when={}}] of Object.entries(defs)){
     const input=$('option-'+key)
@@ -182,6 +183,13 @@ function fields(){
       input.value=value
       label.append(input)
       container.append(label)
+      if(kind==='human' && key==='shirt'){
+        const help=document.createElement('div')
+        help.id='shirt-help'
+        help.textContent=`With no shirt, Figure shows a sports top below ${bareChestFrom*100}% and a bare chest from ${bareChestFrom*100}%.`
+        input.setAttribute('aria-describedby',help.id)
+        container.append(help)
+      }
       input.onchange=()=>{
         params[key]=typeof choices[0]==='number'?Number(input.value):input.value
         if(bench && key==='bays'){
