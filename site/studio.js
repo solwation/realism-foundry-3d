@@ -370,7 +370,7 @@ function fields(){
       show()
       input.oninput=()=>{
         params[key]=p.nullable&&input.value==='-1'?null:Number(input.value)/k
-        if(key==='diameter'){
+        if(key==='diameter' && defs.depth?.maxRatioOfDiameter){
           const depth=$('option-depth')
           depth.max=Math.floor(params.diameter*500)
           if(params.depth>params.diameter/2){params.depth=Number(depth.value)/1000;depth.previousElementSibling.querySelector('output').textContent=depth.value+' mm'}
