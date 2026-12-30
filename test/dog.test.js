@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Vector3 } from 'three'
+import { Box3, Ray, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import { animations } from '../site/playback.js'
@@ -9,6 +9,7 @@ import { inspect } from '../ci/glb.js'
 import { dog, poses } from '../src/dog.js'
 import { bodyOf, breeds } from '../src/dog-body.js'
 import { coats } from '../src/dog-coat.js'
+import { solid } from '../src/implicit.js'
 
 const light = { detail: 'light' }, kinds = Object.keys(breeds)
 const near = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`)
@@ -191,5 +192,105 @@ test('the seated Spitz keeps its curl outside the back throughout live and saved
       wag.reset()
       near(point('Tail6').distanceTo(tip), 0)
     }
+  }
+})
+
+/** The root and the tip of every hair, in centimetres. */
+function hairsOf({ root }) {
+  const { position } = root.getObjectByName('Fur').geometry.attributes, at = i => new Vector3().fromBufferAttribute(position, i).multiplyScalar(100)
+  return Array.from({ length: position.count/3 }, (_, i) => [at(3*i).lerp(at(3*i + 1), .5), at(3*i + 2)])
+}
+
+test('hair grows from the skin and stays outside the body', () => {
+  for (const breed of ['spitz', 'dachshund', 'beagle']) for (const detail of ['full', 'light']) {
+    const { parts } = bodyOf(breed, detail === 'full' ? 1.6 : 2.8), whole = solid(parts), list = parts.map((_, i) => i)
+    const depth = p => whole(p.x, p.y, p.z, list), hairs = hairsOf(dog({ breed, detail }))
+    assert.ok(hairs.length > (detail === 'full' ? 3500 : 700), breed + ' has ' + hairs.length)
+    // The large triangles of the light skin cut corners, so their middle lies a little inside the body.
+    const loose = hairs.filter(([root]) => Math.abs(depth(root)) > (detail === 'full' ? .25 : .6))
+    assert.equal(loose.length, 0, `${breed} ${detail}: ${loose.length} hairs start away from the skin`)
+    if (breed !== 'spitz') continue
+    const inside = hairs.filter(([, tip]) => depth(tip) < -.15), far = hairs.filter(([, tip]) => depth(tip) > 4.6)
+    assert.equal(inside.length, 0, `${detail}: ${inside.length} hairs run through the body`)
+    assert.equal(far.length, 0, `${detail}: ${far.length} hairs stand too far out`)
+  }
+})
+
+test('long hair lies over the collar and never runs through it', () => {
+  for (const detail of ['full', 'light']) for (const pose of Object.keys(poses)) {
+    const made = dog({ breed: 'spitz', pose, detail }), hair = skinOf(made, 'Fur'), ring = skinOf(made, 'Collar'), faces = made.root.getObjectByName('Collar').geometry.index.array
+    const near = new Box3().setFromPoints(ring).expandByScalar(.05), ray = new Ray(), hit = new Vector3()
+    let through = 0
+    for (let i = 0; i < hair.length; i += 3) {
+      const [a, b, tip] = hair.slice(i, i + 3)
+      if (!near.containsPoint(a)) continue
+      const lines = [[a, tip], [b, tip], [a.clone().lerp(b, .5), tip]]
+      if (lines.some(([p, q]) => {
+        const l = p.distanceTo(q)
+        ray.set(p, q.clone().sub(p).divideScalar(l))
+        for (let f = 0; f < faces.length; f += 3) if (ray.intersectTriangle(ring[faces[f]], ring[faces[f + 1]], ring[faces[f + 2]], false, hit) && hit.distanceTo(p) < l) return true
+      })) through++
+    }
+    assert.equal(through, 0, `${detail} ${pose}: ${through} hairs through the collar`)
+  }
+  // Seen from outside, some hair covers the edge of the band.
+  const made = dog({ breed: 'spitz' }), ring = skinOf(made, 'Collar'), middle = ring.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(ring.length)
+  const [p, q] = [ring[0], ring[6*16]].map(v => v.clone().sub(middle)), axis = p.cross(q).normalize(), wide = Math.max(...ring.map(v => Math.abs(v.clone().sub(middle).dot(axis)))), reach = Math.min(...ring.map(v => v.distanceTo(middle)))
+  const over = skinOf(made, 'Fur').filter(v => { const d = v.clone().sub(middle), on = d.dot(axis); return Math.abs(on) < wide && d.addScaledVector(axis, -on).length() > reach })
+  assert.ok(over.length > 40, over.length + ' points of hair over the band')
+})
+
+test('the coat is repeatable and has sound normals, tangents and texture places', () => {
+  for (const options of [{ breed: 'spitz' }, { breed: 'dachshund' }, { breed: 'spitz', coat: 'black', pose: 'lying' }]) {
+    const [a, b] = [dog({ ...options, ...light }), dog({ ...options, ...light })]
+    for (const name of ['Coat', 'Fur']) {
+      const { geometry } = a.root.getObjectByName(name), again = b.root.getObjectByName(name).geometry
+      for (const [key, { array }] of Object.entries(geometry.attributes)) {
+        assert.ok(array.every(Number.isFinite), name + ' ' + key)
+        assert.deepEqual(array, again.attributes[key].array, name + ' ' + key + ' differs')
+      }
+      const { normal, tangent } = geometry.attributes, n = new Vector3(), t = new Vector3()
+      for (let i = 0; i < normal.count; i++) {
+        near(n.fromBufferAttribute(normal, i).length(), 1, 1e-3)
+        if (tangent) { near(t.fromBufferAttribute(tangent, i).length(), 1, 1e-3); assert.equal(Math.abs(tangent.getW(i)), 1) }
+      }
+    }
+  }
+})
+
+test('a dark short coat has a sheen across smooth hair, and it stays in the file', async () => {
+  installCanvas()
+  const made = dog({ breed: 'dachshund' }), coat = made.root.getObjectByName('Coat'), { position, normal, tangent } = coat.geometry.attributes
+  assert.ok(coat.material.anisotropy > .5)
+  // The two sides of every texture seam agree, so the highlight has no edge there.
+  const places = new Map(), n = new Vector3(), t = new Vector3()
+  let seams = 0
+  for (let i = 0; i < position.count; i++) {
+    const key = [position.getX(i), position.getY(i), position.getZ(i)].join(), before = places.get(key)
+    near(n.fromBufferAttribute(normal, i).dot(t.fromBufferAttribute(tangent, i)), 0, 1e-3)
+    if (before === undefined) { places.set(key, i); continue }
+    seams++
+    assert.ok(Math.abs(t.dot(n.fromBufferAttribute(tangent, before))) > .999, 'seam at ' + key)
+  }
+  assert.ok(seams > 100)
+  const { problems, meshes } = await inspect(new Uint8Array(await new GLTFExporter().parseAsync(made.root, { binary: true })))
+  assert.deepEqual(problems, [])
+  near(meshes.find(m => m.name === 'Coat').material.anisotropy, coat.material.anisotropy)
+  for (const breed of ['beagle', 'labrador', 'whippet']) assert.equal(dog({ breed, ...light }).root.getObjectByName('Coat').material.anisotropy, 0)
+})
+
+test('a long coat is dense down to the legs and costs no more than before', async () => {
+  installCanvas()
+  // The numbers of the coat before issue 120, with the hair counted in triangles and vertices.
+  for (const [detail, triangles, vertices, bytes] of [['full', 13137, 39411, 3106060], ['light', 2834, 8502, 1005676]]) {
+    const { root } = dog({ breed: 'spitz', detail }), { geometry, material } = root.getObjectByName('Fur')
+    const count = (geometry.index ?? geometry.attributes.position).count/3
+    assert.ok(count <= triangles && geometry.attributes.position.count <= vertices, detail + ' ' + count)
+    // Plain hairs that need no sorting and no texture.
+    assert.ok(count > .9*triangles && !material.transparent && !material.map)
+    const legs = hairsOf({ root }).filter(([p]) => p.y < 14 && Math.abs(p.x) > 2.5).length
+    assert.ok(legs > .12*count, detail + ': ' + legs + ' hairs on the legs')
+    const file = await new GLTFExporter().parseAsync(root, { binary: true })
+    assert.ok(file.byteLength <= bytes, detail + ' ' + file.byteLength)
   }
 })

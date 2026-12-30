@@ -2801,7 +2801,7 @@ npm run make -- dog visitor.glb '{"breed":"dachshund","pose":"sitting","collar":
 
 ### Move a dog
 
-The sync module is `dog`. The factory takes about a second at full detail, so make the
+The sync module is `dog`. The factory takes one to three seconds at full detail, so make the
 dog before it is seen. Another dog of the same breed right after is much faster.
 
 ```js
@@ -2831,8 +2831,16 @@ Right at the end: Ear, EarTip, UpperLid, LowerLid, Shoulder, UpperArm, Forearm, 
 FrontPaw, Thigh, Shin, Hock and HindPaw. A bone with no rotation is as in a standing dog,
 except for the jaw and the tail.
 
+Loose hairs, one triangle each, stand on the coat. On a long coat, as on the spitz, a dense
+undercoat stands up and longer hairs lie over it, with a ruff, feathering on the legs and a
+brush on the tail. A collar presses the long coat, and the hair in front of it falls over its
+edge in uneven tufts. A black short coat has a sheen across the hairs, so the shoulder, ribs
+and thigh can be seen. The sheen is `KHR_materials_anisotropy` with tangents, so keep
+`TANGENT` when you optimize a file. A viewer without that extension shows a plainer, rounder
+highlight. Nothing in the coat needs a shader of its own.
+
 The GLB keeps the skeleton, the pose and the two small hair textures, 2.6–3.1 MB at full
-detail and 0.9 MB light. It has no animation clips. To copy a loaded dog, use `clone`
+detail and 0.9–1.0 MB light. It has no animation clips. To copy a loaded dog, use `clone`
 from Three.js SkeletonUtils. The studio lowers its exposure to 0.75 for dogs.
 
 Add a breed as one more entry in [dog-body.js](src/dog-body.js), and a coat in

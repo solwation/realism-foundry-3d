@@ -1,6 +1,7 @@
-import { Box3, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, SkinnedMesh, Sphere, Uint16BufferAttribute, Uint8BufferAttribute, Vector3 } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Ray, SkinnedMesh, Sphere, Uint16BufferAttribute, Uint8BufferAttribute, Vector3 } from 'three'
 import { bodyOf, breeds } from './dog-body.js'
 import { coats, hairMaps, noise, painter, random } from './dog-coat.js'
+import { solid } from './implicit.js'
 import { jointNames, resting, rigOf } from './dog-rig.js'
 import { material } from './materials.js'
 
@@ -144,9 +145,28 @@ export function dog(options = {}) {
     rgb.set(c.map(v => clamp(v*hidden)), 3*i)
   }
 
+  const long = b.hair ?? 1, nk = frame.neck, nc = Math.cos(nk.up), ns = Math.sin(nk.up)
+  // How far a point lies in front of the middle of the collar, along the neck. Only the neck and the chest around it count.
+  const strap = { wide: 1.05*Math.sqrt(T), thick: .32, puff: long > 1 ? .35 : .12 }, worn = collarColours[collar] !== null
+  const ahead = (x, y, z) => ns*(y - nk.o[1]) + nc*(z - nk.o[2]) - nk.length*.5
+  // Long hair carries its colour over its neighbours, so no edge follows a part of the body.
+  if (long > 1) {
+    const run = owner.map(r => /trunk|neck|fore|hind|tail/.test(r)), sum = new Float32Array(count*4)
+    for (let pass = 0; pass < 14; pass++) {
+      sum.fill(0)
+      for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const a = index[i + k], c = index[i + (k + 1) % 3]; for (let j = 0; j < 3; j++) sum[4*a + j] += rgb[3*c + j]; sum[4*a + 3]++ }
+      for (let i = 0; i < count; i++) if (run[i] && sum[4*i + 3]) for (let j = 0; j < 3; j++) rgb[3*i + j] = mix(rgb[3*i + j], sum[4*i + j]/sum[4*i + 3], .6)
+    }
+    // Less light reaches the parting beside the collar.
+    if (worn) for (let i = 0; i < count; i++) if (/trunk|neck|fore/.test(owner[i]) && position[3*i + 1] > b.trunk.at(-1)[2]) {
+      const dim = 1 - .3*bump(Math.max(0, Math.abs(ahead(position[3*i], position[3*i + 1], position[3*i + 2])) - strap.wide), .7)
+      for (let j = 0; j < 3; j++) rgb[3*i + j] *= dim
+    }
+  }
+
   // Hair direction and the place in the hair texture, one unrolled piece per region.
   const chart = region => ({ trunk: 'trunk', neck: 'neck', fore: 'fore', hind: 'hind', paw: 'paw', toe: 'paw', pad: 'paw', tail: 'tail', ear: 'ear' })[region] ?? 'head'
-  const nk = frame.neck, nc = Math.cos(nk.up), ns = Math.sin(nk.up), { fore, hind } = b
+  const { fore, hind } = b
   const line = (pts, y) => { let i = 0; while (i < pts.length - 2 && y < pts[i + 1][1]) i++; const [p, q] = [pts[i], pts[i + 1]], t = clamp((y - p[1])/(q[1] - p[1]), -.2, 1.2); return [mix(p[0], q[0], t), mix(p[2], q[2], t)] }
   const unroll = {
     trunk: (x, y, z) => [Math.atan2(x, y - (b.trunk[3][1] + b.trunk[3][2])/2), 7*T, -z],
@@ -160,7 +180,10 @@ export function dog(options = {}) {
     trunk: () => [0, -.4, -1], neck: () => [0, -ns, -nc], head: (x, y, z, p) => [x*.35, .25, -1], fore: () => [0, -1, -.22], paw: () => [0, -.5, 1],
     hind: (x, y, z) => y > hind.stifle[1] - 1 ? [0, -.8, -.6] : y > hind.hock[1] ? [0, -.8, -.75] : [0, -1, .1], tail: () => [0, .34, -.94], ear: () => [0, -1, -.1]
   }
-  const long = b.hair ?? 1, tile = 5.2*Math.sqrt(long)*Math.min(1.3, Math.sqrt(T))
+  // Dark hair shows the body by its sheen, a highlight across the hairs. Light hair shows it by its shade.
+  const base = new Color(colours.base), gloss = 1 - ease(.2126*base.r + .7152*base.g + .0722*base.b, .01, .05), shiny = long === 1 && gloss > 0, combed = (long > 1 || shiny) && comb()
+  const tile = 5.2*Math.min(1.3, Math.sqrt(T))
+  const sources = [] // the vertex of the skin and the piece of texture behind each vertex of the coat
   const build = (keep, name, mat, textured) => {
     const made = new Map(), P = [], Nn = [], C = [], U = [], J = [], W = [], I = []
     for (let i = 0; i < index.length; i += 3) {
@@ -175,12 +198,12 @@ export function dog(options = {}) {
           if (un[k][1] !== 1) { const d = un[k][0] - un[0][0]; turn = d > Math.PI ? -1 : d < -Math.PI ? 1 : 0 }
           const key = v*64 + (turn + 1)*16 + ['trunk', 'neck', 'head', 'fore', 'hind', 'paw', 'tail', 'ear'].indexOf(which)
           id = made.get(key)
-          if (id === undefined) { made.set(key, id = P.length/3); add(v); U.push((un[k][0] + turn*2*Math.PI)*un[k][1]/tile, un[k][2]/tile) }
+          if (id === undefined) { made.set(key, id = P.length/3); add(v, which + Math.sign(position[3*v])); U.push((un[k][0] + turn*2*Math.PI)*un[k][1]/tile, un[k][2]/tile) }
         } else { id = made.get(v); if (id === undefined) { made.set(v, id = P.length/3); add(v) } }
         I.push(id)
       })
     }
-    function add(v) { for (let k = 0; k < 3; k++) { P.push(position[3*v + k]*scale); Nn.push(normal[3*v + k]); C.push(rgb[3*v + k]) } for (let k = 0; k < 4; k++) { J.push(joints[4*v + k]); W.push(weights[4*v + k]) } }
+    function add(v, piece) { if (textured) sources.push([v, piece]); for (let k = 0; k < 3; k++) { P.push(position[3*v + k]*scale); Nn.push(normal[3*v + k]); C.push(rgb[3*v + k]) } for (let k = 0; k < 4; k++) { J.push(joints[4*v + k]); W.push(weights[4*v + k]) } }
     return skinned(name, mat, P, Nn, C, J, W, I, textured && U)
   }
   function skinned(name, mat, P, N, C, J, W, I, U) {
@@ -199,19 +222,38 @@ export function dog(options = {}) {
   const root = new Group()
   root.name = 'Dog'
   root.add(rig.joints.Hips)
-  const hair = new MeshPhysicalMaterial({ name: 'Coat', vertexColors: true, roughness: b.hair > 1 ? .8 : .6, specularIntensity: .28, ...hairMaps() })
-  hair.normalScale.set(.75, .75)
+  // Three.js draws the material made first, first. Long hair hides most of the skin, which then costs nothing to draw.
+  const fur = new MeshPhysicalMaterial({ name: 'Fur', vertexColors: true, roughness: mix(.7, .55, gloss), specularIntensity: mix(.28, .34, gloss) })
+  const hair = new MeshPhysicalMaterial({ name: 'Coat', vertexColors: true, roughness: long > 1 ? .8 : mix(.6, .48, gloss), specularIntensity: long > 1 ? .28 : mix(.28, .34, gloss), anisotropy: long > 1 ? 0 : .8*gloss, ...hairMaps() })
+  hair.normalScale.setScalar(long > 1 ? .4 : .75)
   const coatMesh = build(true, 'Coat', hair, true), skin = build(false, 'Skin', new MeshStandardMaterial({ name: 'Bare skin', vertexColors: true, roughness: .45 }))
   along(coatMesh.geometry)
-  const tuft = tufts()
-  const meshes = [coatMesh, skin, tuft]
-  root.add(...meshes)
+  // The body in the rest pose, for hair that has to stay outside it.
+  const solids = parts.map((_, i) => i).filter(i => !parts[i].cut), whole = solid(parts), inside = (x, y, z) => whole(x, y, z, solids)
+  root.add(coatMesh, skin)
   addFace()
   addClaws()
   if (collarColours[collar] !== null) root.add(...collarOf())
   root.updateMatrixWorld(true)
   root.traverse(m => { if (m.isSkinnedMesh) m.bind(rig.skeleton) })
 
+  /** The hair direction at every vertex, running evenly from one part of the body to the next. */
+  function comb() {
+    let now = new Float32Array(count*3)
+    const n = new Vector3(), way = new Vector3(), lay = (out, i) => {
+      n.fromArray(normal, 3*i)
+      way.addScaledVector(n, -way.dot(n))
+      if (way.lengthSq() > 1e-6) way.normalize().toArray(out, 3*i)
+    }
+    for (let i = 0; i < count; i++) { way.fromArray(flows[chart(owner[i])](position[3*i], position[3*i + 1], position[3*i + 2], places[i])).normalize(); lay(now, i) }
+    for (let pass = 0; pass < 24; pass++) {
+      const next = now.slice()
+      for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) next[3*index[i + k] + j] += now[3*index[i + (k + 1) % 3] + j]
+      for (let i = 0; i < count; i++) { way.fromArray(next, 3*i); lay(next, i) }
+      now = next
+    }
+    return now
+  }
   /** Tangents across the hairs, so that every viewer shows the relief the same way. */
   function along(g) {
     g.computeTangents()
@@ -225,18 +267,58 @@ export function dog(options = {}) {
       t.normalize()
       tangent.setXYZW(i, t.x, t.y, t.z, 1)
     }
+    if (!shiny) return
+    // A highlight needs the same direction on both sides of a texture seam. Each piece keeps the side its relief faces.
+    const across = sources.map(([v], i) => { n.fromBufferAttribute(normal, i); return new Vector3().fromArray(combed, 3*v).cross(n).normalize() }), facing = {}
+    sources.forEach(([, piece], i) => { facing[piece] = (facing[piece] ?? 0) + across[i].dot(t.fromBufferAttribute(tangent, i)) })
+    sources.forEach(([, piece], i) => { if (across[i].lengthSq() > .5) { t.copy(across[i]).multiplyScalar(facing[piece] < 0 ? -1 : 1); tangent.setXYZ(i, t.x, t.y, t.z) } })
   }
+  /** Where the pose puts every vertex of the skin, in centimetres. */
+  function posed() {
+    const out = new Float32Array(count*3), e = rig.order.map(name => new Matrix4().makeTranslation(...rig.rest[name].clone().negate().multiplyScalar(scale)).premultiply(rig.joints[name].matrixWorld).elements)
+    for (let i = 0; i < count; i++) for (let k = 0; k < 4; k++) {
+      const w = weights[4*i + k]/255, m = e[joints[4*i + k]]
+      if (w) for (let a = 0; a < 3; a++) out[3*i + a] += w*(m[a]*position[3*i] + m[4 + a]*position[3*i + 1] + m[8 + a]*position[3*i + 2] + m[12 + a]/scale)
+    }
+    return out
+  }
+  function areaOf(at, [a, b, c]) {
+    const u = [0, 1, 2].map(k => at[3*b + k] - at[3*a + k]), v = [0, 1, 2].map(k => at[3*c + k] - at[3*a + k])
+    return Math.hypot(u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0])
+  }
+  /** Loose hairs over the skin, a triangle each. */
   function tufts() {
-    const next = random(77), P = [], N = [], C = [], J = [], W = [], areas = [], tris = []
+    const next = random(77), P = [], N = [], C = [], J = [], W = [], areas = [], tris = [], share = long > 1 ? { neck: .8, hind: 1.3, fore: 1.5, tail: 1.25, paw: .8, ear: .6 } : {}
+    // Long hair covers the skin where it is stretched the most, in any of the poses.
+    const stretched = long > 1 ? Object.values(poses).map(way => { rig.pose(way); return posed() }) : []
     let total = 0
     for (let i = 0; i < index.length; i += 3) {
       const t = [index[i], index[i + 1], index[i + 2]]
       if (t.some(v => bare[owner[v]] || owner[v] === 'toe')) continue
       const [a, c, d] = t.map(v => new Vector3(position[3*v], position[3*v + 1], position[3*v + 2]))
-      total += c.sub(a).cross(d.sub(a)).length()/2
+      total += Math.max(c.sub(a).cross(d.sub(a)).length(), ...stretched.map(at => areaOf(at, t)))/2*(share[owner[t[0]]] ?? 1)*(long > 1 ? 1 + 5*ease(places[t[0]].tailAt, .82, 1) : 1)*(long > 1 && worn && /neck|trunk|fore/.test(owner[t[0]]) && position[3*t[0] + 1] > b.trunk.at(-1)[2] ? 1 + 3*bump(Math.abs(ahead(...position.subarray(3*t[0], 3*t[0] + 3))) - strap.wide - .5, 1.4) : 1)
       areas.push(total); tris.push(t)
     }
     const amount = Math.round((light ? 1400 : 6500)*(long > 1 ? 2.2 : 1)), n = new Vector3(), at = new Vector3(), flow = new Vector3(), wide = new Vector3()
+    const put = (e, normal, colour, v, u = v) => {
+      P.push(e.x*scale, e.y*scale, e.z*scale); N.push(normal.x, normal.y, normal.z); C.push(...colour.map(q => clamp(q)))
+      if (u === v) { for (let j = 0; j < 4; j++) { J.push(joints[4*v + j]); W.push(weights[4*v + j]) } return }
+      // The end of a long hair follows the skin below it as much as its root.
+      const sum = {}
+      for (const w of [v, u]) for (let j = 0; j < 4; j++) if (weights[4*w + j]) sum[joints[4*w + j]] = (sum[joints[4*w + j]] ?? 0) + weights[4*w + j]
+      const most = Object.entries(sum).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4), all = most.reduce((t, [, w]) => t + w, 0)
+      const bytes = most.map(([, w]) => Math.round(w/all*255))
+      bytes[0] += 255 - bytes.reduce((t, w) => t + w, 0)
+      for (let j = 0; j < 4; j++) { J.push(most[j] ? +most[j][0] : 0); W.push(bytes[j] ?? 0) }
+    }
+    // The next vertices along the skin, to find what lies under the end of a long hair.
+    const beside = long > 1 && Array.from({ length: count }, () => [])
+    if (beside) for (let i = 0; i < index.length; i++) beside[index[i]].push(index[i % 3 === 2 ? i - 2 : i + 1])
+    const under = (e, v) => {
+      const far = u => (position[3*u] - e.x)**2 + (position[3*u + 1] - e.y)**2 + (position[3*u + 2] - e.z)**2
+      for (let least = far(v), on = true; on;) { on = false; for (const u of beside[v]) { const d = far(u); if (d < least) { least = d; v = u; on = true } } }
+      return v
+    }
     for (let i = 0, t = 0; i < amount; i++) {
       const want = (i + next())/amount*total
       while (areas[t] < want) t++
@@ -245,27 +327,67 @@ export function dog(options = {}) {
       tri.forEach((u, k) => { at.x += position[3*u]*w[k]; at.y += position[3*u + 1]*w[k]; at.z += position[3*u + 2]*w[k]; n.x += normal[3*u]*w[k]; n.y += normal[3*u + 1]*w[k]; n.z += normal[3*u + 2]*w[k] })
       n.normalize()
       if (region === 'jaw' && n.y > 0) continue
-      flow.fromArray(flows[which](at.x, at.y, at.z, p)).normalize()
+      // Where the hair points straight out, as at the end of the tail, it stands instead of lying over the skin.
+      const outward = long > 1 ? Math.max(0, flow.fromArray(flows[which](at.x, at.y, at.z, p)).normalize().dot(n)) : 0
+      if (long > 1) flow.fromArray(combed, 3*v)
+      else flow.fromArray(flows[which](at.x, at.y, at.z, p)).normalize()
       flow.addScaledVector(n, -flow.dot(n))
       if (flow.length() < .15) continue
       flow.normalize()
-      if (collarColours[collar] !== null && which !== 'ear' && which !== 'head') {
-        const on = ns*(at.y - nk.o[1]) + nc*(at.z - nk.o[2]) - nk.length*.5, wide = 1.05*Math.sqrt(T)
-        if (on > -wide - .2 && on < wide + (long > 1 ? 2.6 : 1.1)*Math.sqrt(T) && at.y > b.trunk.at(-1)[2]) continue
+      const own = [0, 1, 2].map(j => (rgb[3*tri[0] + j]*w[0] + rgb[3*tri[1] + j]*w[1] + rgb[3*tri[2] + j]*w[2]) + .002*gloss)
+      if (long > 1) { longHair(at, n, flow, own, which, p, v, outward); continue }
+      if (worn && which !== 'ear' && which !== 'head') {
+        const on = ahead(at.x, at.y, at.z), wide = 1.05*Math.sqrt(T)
+        if (on > -wide - .2 && on < wide + 1.1*Math.sqrt(T) && at.y > b.trunk.at(-1)[2]) continue
       }
       const lengthOf = { trunk: 1.2, neck: 1.2, head: .5, ear: .6, fore: .8, hind: 1.1, tail: 1.3, paw: .5 }[which]*(which === 'head' ? ease(-p.snout, -.4, .3)*.8 + .2 : 1)
-      const l = lengthOf*long*Math.sqrt(T)*(.6 + .7*next()), lift = long > 1 ? .4 + .15*next() : .07 + .11*next()
-      wide.crossVectors(n, flow).multiplyScalar((long > 1 ? .11 : .065)*Math.sqrt(T)*(light ? 1.5 : 1)*(.7 + .6*next()))
+      const l = lengthOf*long*Math.sqrt(T)*(.6 + .7*next()), lift = .07 + .11*next()
+      wide.crossVectors(n, flow).multiplyScalar(mix(.065, .04, gloss)*Math.sqrt(T)*(light ? 1.5 : 1)*(.7 + .6*next()))
       flow.addScaledVector(wide, (next() - .5)*3)
       const tone = .82 + .36*next(), root = at.clone().addScaledVector(n, -.05)
       const tip = root.clone().addScaledVector(flow, l).addScaledVector(n, l*lift)
-      for (const [e, k] of [[root.clone().add(wide), .86], [root.clone().sub(wide), .86], [tip, 1.12]]) {
-        P.push(e.x*scale, e.y*scale, e.z*scale); N.push(n.x, n.y, n.z)
-        for (let j = 0; j < 3; j++) C.push(clamp((rgb[3*tri[0] + j]*w[0] + rgb[3*tri[1] + j]*w[1] + rgb[3*tri[2] + j]*w[2])*tone*k))
-        for (let j = 0; j < 4; j++) { J.push(joints[4*v + j]); W.push(weights[4*v + j]) }
-      }
+      for (const [e, k] of [[root.clone().add(wide), .86], [root.clone().sub(wide), .86], [tip, 1.12]]) put(e, n, own.map(q => q*tone*k), v)
     }
-    return skinned('Fur', new MeshPhysicalMaterial({ name: 'Fur', vertexColors: true, roughness: .7, specularIntensity: .28 }), P, N, C, J, W)
+    return skinned('Fur', fur, P, N, C, J, W)
+
+    /** A long coat has a dense undercoat that stands, and fewer, longer hairs that lie over it. Neighbours turn together. */
+    function longHair(at, n, flow, own, which, p, v, outward) {
+      const S = Math.sqrt(T), clump = noise(at.x/1.5 + 31, at.y/1.5, at.z/1.5), over = next() < .22, free = p.head || which === 'ear' || which === 'paw'
+      // Behind the front legs and the thighs the hair is long too.
+      const fringe = which === 'fore' ? ease(-n.z, .1, .7)*ease(at.y, fore.wrist[1], fore.wrist[1] + 3*T) : which === 'hind' ? ease(-n.z, 0, .5)*ease(at.y, hind.hock[1] - T, hind.hock[1] + 2*T) : 0
+      const short = p.leg*(1 - fringe), base = { trunk: 1.65, neck: 1.75, head: .55, ear: .6, fore: 1.3, hind: 1.65, tail: 1.65, paw: .5 }[which]*(which === 'head' ? ease(-p.snout, -.4, .3)*.8 + .2 : 1)
+      let l = base*long*S*mix(1, .85, short)*(over ? .88 + .22*next() : .7 + .28*next()), up = free ? .42 + .14*next() : mix(over ? .55 + .15*next() : .82 + .2*next(), .5, short), broad = 1, pressed = false
+      if (p.tail) { up += .4*outward**2; l *= 1 + .15*ease(p.tailAt, .7, 1); broad = 1 + .5*outward }
+      const side = new Vector3().crossVectors(n, flow), turn = clump*.6 + (next() - .5)*.6, pull = new Vector3()
+      const way = flow.clone().multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn))
+      if (worn && !free && !p.tail && at.y > b.trunk.at(-1)[2]) {
+        const on = ahead(at.x, at.y, at.z)
+        if (on > .35 - strap.wide && on < strap.wide) return
+        if (on > 0 && at.z > nk.o[2]) l *= 1 - .4*bump(at.x, 3*S)
+        if (on > 0 && on - l < strap.wide*1.3) {
+          // The collar presses the coat. Hair in front of it falls over its edge in uneven tufts that leave the tag free.
+          const y = nc*(at.y - nk.o[1]) - ns*(at.z - nk.o[2]), r = Math.hypot(at.x, y), around = Math.atan2(at.x, y)*r/1.5 + .3*clump, tuft = Math.floor(around), chance = noise(tuft*.77 + 3, 1.5, .5)
+          const reach = strap.wide*(.55 + .75*chance + .35*next())*(1 - .6*(y < 0 ? bump(at.x, 2.2*S) : 0))
+          way.copy(flow)
+          pull.copy(side).multiplyScalar((around - tuft - .5)*1.5*.7)
+          l = Math.min(l, on - strap.wide + reach); up = .3; broad = 1.25; pressed = true
+        } else if (on < 0 && at.z > nk.o[2]) { const tag = bump(at.x, 1.8)*bump(Math.max(0, -on - 3*S), 2*S); up *= 1 - .9*tag; l *= 1 - .55*tag }
+        if (l < .4) return
+      }
+      l = Math.min(l, 4.2/Math.sin(up))
+      wide.crossVectors(n, way)
+      const root = at.clone().addScaledVector(n, -.05), tip = root.clone().addScaledVector(way, l*Math.cos(up)).addScaledVector(n, l*Math.sin(up)).add(pull)
+      // Keep the hair outside the body where the skin turns toward it, and above the band.
+      for (let k = 0; k < 3; k++) { const d = inside(tip.x, tip.y, tip.z); if (d < .15) tip.addScaledVector(n, .17 - d) }
+      if (pressed && ahead(tip.x, tip.y, tip.z) < strap.wide + .3) tip.addScaledVector(n, Math.max(0, strap.puff*.6 + strap.thick + .15 + .4*next() - inside(tip.x, tip.y, tip.z)))
+      const roll = (next() - .5)*(1.2 + 2*outward)
+      wide.multiplyScalar(Math.cos(roll)).addScaledVector(n, Math.sin(roll)).multiplyScalar(.068*S*(light ? 1.5 : 1)*(.7 + .6*next())*broad)
+      // Lit like the skin below it, and a little more from above, as light passes through the tips.
+      const tone = 1 + .08*clump + .2*(next() - .5), lit = n.clone(), deep = n.clone()
+      if (!free) { lit.y += .45; deep.y += .15; deep.normalize() }
+      for (const s of [1, -1]) put(root.clone().addScaledVector(wide, s), deep, own.map(q => q*tone*.8), v)
+      put(tip, lit.normalize(), own.map(q => q*tone*1.1), v, under(tip, v))
+    }
   }
 
   /** A plain mesh that rides on one joint. Points are given in the body's centimetres. */
@@ -362,7 +484,7 @@ export function dog(options = {}) {
   function collarOf() {
     const id = Object.fromEntries(rig.order.map((n, i) => [n, i])), t = .5, at = nk.length*t, P = [], I = [], J = [], W = [], round = light ? 24 : 48
     const near = parts.map((_, i) => i).filter(i => /neck|trunk|fore|head/.test(parts[i].region)), solid = (x, y, z) => { let f = 1e3; for (const i of near) { const { d, k, cut } = parts[i]; if (cut) continue; const e = d(Math.abs(x), y, z), h = Math.max(k - Math.abs(f - e), 0)/k; f = Math.min(f, e) - h*h*k/4 } return f }
-    const wide = 1.05*Math.sqrt(T), thick = .32, puff = long > 1 ? .35 : .12
+    const { wide, thick, puff } = strap
     const world = (x, y, z) => [x, nk.o[1] + nc*y + ns*z, nk.o[2] - ns*y + nc*z], section = [[-1, 0], [-.94, .8], [-.8, 1], [.8, 1], [.94, .8], [1, 0]]
     const reach = []
     for (let i = 0; i < round; i++) {
@@ -425,6 +547,43 @@ export function dog(options = {}) {
   let from = 0, to = 2.2
   for (let i = 0; i < 10; i++) { low.neck = (from + to)/2; rig.pose({ hips: 0, chest: 0, look: 0 }); if (lowest('head') > .1) from = low.neck; else to = low.neck }
   if (b.ear.kind === 'hanging') for (let i = 0; i < 12 && lowest('ear') < .05; i++) { low.ear += .12; rig.pose({ hips: 0, chest: 0, look: 0 }) }
+  const tuft = tufts()
+  root.add(tuft)
+  root.children.splice(root.children.indexOf(skin) + 1, 0, root.children.pop())
+  tuft.updateMatrixWorld(true)
+  tuft.bind(rig.skeleton, coatMesh.bindMatrix)
+  /** Long hairs that would run through the collar or its tag in one of the poses. */
+  function pierced() {
+    const found = new Set(), hit = new Vector3(), ray = new Ray()
+    const at = (mesh, count) => Array.from({ length: count }, (_, i) => mesh.getVertexPosition(i, new Vector3()))
+    for (const way of Object.values(poses)) {
+      rig.pose(way)
+      const close = new Box3()
+      // The faces in short pieces, each with the ball around it.
+      const pieces = ['Collar', 'Tag'].flatMap(name => {
+        const mesh = root.getObjectByName(name), { index: { array }, attributes: { position: { count } } } = mesh.geometry, points = at(mesh, count)
+        for (const p of points) close.expandByPoint(p)
+        return Array.from({ length: Math.ceil(array.length/30) }, (_, i) => { const corners = [...array.subarray(30*i, 30*i + 30)].map(k => points[k]); return { corners, ball: new Sphere().setFromPoints(corners) } })
+      })
+      close.expandByScalar(5*Math.sqrt(T)*scale)
+      const crosses = (a, b) => {
+        const l = a.distanceTo(b)
+        if (l < 1e-7) return false
+        ray.set(a, b.clone().sub(a).divideScalar(l))
+        for (const { corners, ball } of pieces) if (ball.center.distanceTo(a) < l + ball.radius) {
+          for (let f = 0; f < corners.length; f += 3) if (ray.intersectTriangle(corners[f], corners[f + 1], corners[f + 2], false, hit) && hit.distanceTo(a) < l) return true
+        }
+        return false
+      }
+      // The neck, and also the tail where it curls over the back.
+      for (let i = 0; i < hairs; i++) {
+        if (found.has(i) || !close.containsPoint(tuft.getVertexPosition(3*i, v))) continue
+        const [a, b, tip] = [0, 1, 2].map(k => tuft.getVertexPosition(3*i + k, new Vector3()))
+        if (crosses(a, tip) || crosses(b, tip) || crosses(a.lerp(b, .5), tip)) found.add(i)
+      }
+    }
+    return found
+  }
   // Flatten hairs that would stick into the ground in one of the poses, and leave out the few that still do.
   const hairs = tuft.geometry.attributes.position.count/3, strand = tuft.geometry.attributes.position, upright = tuft.geometry.attributes.normal
   const below = among => {
@@ -444,6 +603,8 @@ export function dog(options = {}) {
     }
     buried = below(buried)
   }
+  if (long > 1) for (let i = 0; i < hairs; i++) if (inside(...[6, 7, 8].map(a => strand.array[9*i + a]/scale)) < -.1) buried.add(i)
+  if (long > 1 && worn) for (const i of pierced()) buried.add(i)
   const kept = Array.from({ length: hairs }, (_, i) => i).filter(i => !buried.has(i))
   for (const [name, { array, itemSize, normalized }] of Object.entries(tuft.geometry.attributes)) {
     const out = new array.constructor(kept.length*3*itemSize)
