@@ -1,6 +1,6 @@
 import { numerals, walnutFrame } from './clock-detail.js'
 import { DoubleSide, Group, Mesh, Vector2, LatheGeometry, CylinderGeometry, TorusGeometry, BoxGeometry } from 'three'
-import { GLASS_SHAPES, glassHandle, glassProfile, rimOf } from './glass.ts'
+import { GLASS_SHAPES, glassHandle, rimOf, vesselGeometry } from './glass.ts'
 import { handleGeometry } from './handle.ts'
 import { handAngles } from './dial.ts'
 import { material } from './materials.js'
@@ -74,11 +74,10 @@ export function glass({ shape = 'ipa', height, finish = 'glass', segments = 64 }
   const profile = GLASS_SHAPES[shape]
   const mm = rimOf(profile) + 1
   const k = range(height ?? mm/1000, .04, .5) / mm
-  const points = [[0, 0], ...glassProfile(profile)].map(([r,y]) => new Vector2(r*k,y*k))
   const root = new Group()
   root.name = shape
   const surface = material(finish)
-  part(root, 'Vessel', new LatheGeometry(points, range(segments, 12, 256)), surface)
+  part(root, 'Vessel', vesselGeometry(profile, range(segments, 12, 256), k), surface)
   if (profile.handle) part(root, 'Handle', handleGeometry(glassHandle(profile, segments)).scale(k, k, k), surface)
   return { root }
 }

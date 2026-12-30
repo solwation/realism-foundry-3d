@@ -18,6 +18,7 @@ size and angle. The panel shows the recipe. Export a variant with a new filename
 npm run make -- clock kitchen.glb '{"diameter":0.28,"depth":0.03,"rim":"steel","face":"porcelain","ticks":12,"second":null}'
 npm run make -- glass tulip.glb '{"shape":"ipa","height":0.17}'
 npm run make -- glass irish.glb '{"shape":"irish"}'
+npm run make -- glass coupe.glb '{"shape":"coupe"}'
 ```
 
 GLB export keeps geometry and solid PBR finishes. Omit the live texture
@@ -38,17 +39,41 @@ scene.add(cup.root)
   integer hours 0–23, minutes and seconds 0–59. Set second to null to omit
   the second hand. For distant clocks use [the single-mesh dial](src/dial.ts)
   with a 256×256 canvas, customizable ink, paper, accent and numerals.
-- **Glass** stands at Y=0. Choose default, stout, lager, weizen, ipa, belgian,
-  sour, snifter, taster or irish. Height scales the whole vessel including the wall.
+- **Glass** stands at Y=0. Choose [one of twenty shapes](#choose-a-glass).
+  Height scales the whole vessel including the wall.
   [The profile library](src/glass.ts) uses millimetres and millilitres internally.
   Use pourGlassFor and pourProfiles when matching a pour to a serving size.
-  Irish is a footed glass with a handle for hot drinks, 143 mm high. See
-  [how to fill it](#fill-the-glass-for-hot-drinks).
 - **Materials** include brass, walnut, velvet, steel, porcelain, ink, enamel,
   creamware, celadon and glass. [The registry](src/materials.js) supplies editable starting points.
   Brass, walnut and velvet accept generated colour and roughness maps at
   64–1024 pixels in powers of two. Use environment lighting for metal and
   transmission. Dispose of geometries, maps and materials when retiring an object.
+
+### Choose a glass
+
+| Shape | Glass | Height, mm | Drink reaches, mm | Held by |
+| --- | --- | --- | --- | --- |
+| `default`, `stout`, `lager`, `weizen`, `ipa`, `belgian`, `sour`, `snifter`, `taster` | Beer glasses, scaled to the serving by `pourGlassFor` | 101–241 | from `pourGlassFor` | wall, bowl or stem |
+| `irish` | Footed glass for [hot drinks](#fill-the-glass-for-hot-drinks) | 143 | from `fillHeight` | handle |
+| `tulip` | Stemmed tulip for a whole beer | 148 | 143 | bowl |
+| `beerMug` | Heavy mug with ten flat sides | 131 | 128 | handle |
+| `wine`, `whiteWine` | Red and white wine glass | 210, 187 | 133, 127 | stem |
+| `flute` | Sparkling wine | 217 | 200 | bowl |
+| `coupe` | Cocktails without ice | 136 | 128 | stem |
+| `tumbler` | Spirits on ice | 97 | 58 | wall |
+| `highball` | Long drinks | 153 | 126 | wall |
+| `nosing` | Neat spirits | 116 | 33 | bowl |
+| `shot` | 4 cl | 59 | 48 | wall |
+
+Each entry in `GLASS_SHAPES` ([glass.ts](src/glass.ts)) also holds plain data for the drink and the hand,
+in the shape's own millimetres. `floor` is the bottom of the cavity and `full` the usual height
+of the drink, foam included. `innerRadius(shape, y)` gives the inside radius. `hold` names the part that a
+hand takes (`wall`, `bowl`, `stem` or `handle`), the height `at` the middle of the fingers, and
+the stretch `from`–`to` that is free for them. `outerRadius(shape, y)` gives the radius to close
+the fingers round, and `shape.handle` the middle line and thickness of a handle, which points toward +X.
+
+For a phone, use 24 to 32 `segments`. The beer mug always gets enough columns for its flat
+sides. Turn its drink with `vesselSegments(shape, segments)`.
 
 ### Fill the glass for hot drinks
 
@@ -70,8 +95,8 @@ scene.add(glass({ shape: 'irish', height, segments }).root,
 ```
 
 Use the same `segments` for the drink as for the glass, or its corners can pass the wall.
-An app that installs only the `glass` module makes the vessel from `glassProfile` and
-the handle from `handleGeometry(glassHandle(shape, segments)).scale(scale, scale, scale)`
+An app that installs only the `glass` module makes the vessel with
+`vesselGeometry(shape, segments, scale)` and the handle from `handleGeometry(glassHandle(shape, segments)).scale(scale, scale, scale)`
 in [handle.ts](src/handle.ts). The coffee mug's handle comes from the same code.
 
 ## Character tools

@@ -136,7 +136,8 @@
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"shape":"belgian","height":0.18},
       "parameters":{
-        "shape":{"enum":["default","stout","lager","weizen","ipa","belgian","sour","snifter","taster","irish"],"default":"ipa"},
+        "shape":{"enum":["default","stout","lager","weizen","ipa","belgian","sour","snifter","taster","irish",
+          "tulip","beerMug","wine","whiteWine","coupe","flute","tumbler","highball","nosing","shot"],"default":"ipa"},
         "height":{"min":0.04,"max":0.5,"default":"native profile height"},
         "segments":{"integer":true,"min":12,"max":256,"default":64},
         "finish":{"type":"finish","default":"glass"}
@@ -188,6 +189,8 @@
     {"name":"Older man","path":"examples/older-man.glb","kind":"human","options":{"height":1.8,"age":70,"weight":0.4,"skin":"fair","complexion":"weathered","hair":"side-parting","beard":"full","hairColour":"brown","grey":0.7,"eyes":"blue","shirt":"navy","trousers":"sand","jaw":0.4}},
     {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","options":{"shape":"belgian","height":0.153}},
     {"name":"Irish coffee glass","path":"examples/irish.glb","kind":"glass","options":{"shape":"irish"}},
+    {"name":"Beer mug","path":"examples/beer-mug.glb","kind":"glass","options":{"shape":"beerMug"}},
+    {"name":"Coupe","path":"examples/coupe.glb","kind":"glass","options":{"shape":"coupe"}},
     {"name":"Weathered board","path":"examples/board.glb","kind":"board","options":{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}},
     {"name":"Cocktail shaker","path":"examples/shaker.glb","kind":"shaker","options":{}},
     {"name":"Double jigger","path":"examples/jigger.glb","kind":"jigger","options":{}},

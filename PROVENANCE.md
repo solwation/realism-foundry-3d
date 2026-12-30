@@ -10,6 +10,8 @@ The original projects retain their own terms.
 | dial.ts | UntappdBolaget wall-clock.ts, revision 1bc2b07b2. Separated drawing and geometry from the application clock, audio and camera. |
 | glass.ts | UntappdBolaget glass-profile.ts, 19dbed128. Local ID union and standalone profiles. |
 | Irish glass and handle.ts | New Foundry work for issue 24. The footed glass has proportions estimated from general knowledge of glasses for hot drinks. No product was measured or copied. The handle joint was moved out of mug.js, unchanged. |
+| Tulip, beer mug, wine glasses, flute, coupe, tumbler, highball and nosing glass | Proportions from UntappdBolaget guest-glass.ts at 764d67ef, for issue 32. The curves, edges, base, foot, flat sides and handle joint are new. Lunden's wine glass, champagne flute and tumbler (furniture.js at 2bfa26aa) were compared and add no other kind of glass. |
+| Shot glass | New Foundry work for issue 32, estimated from general knowledge. No product was measured or copied. |
 | finishes.ts | UntappdBolaget surfaces.ts, 62752cee7. Procedural grain, brushed metal and fabric only. |
 | human.ts | UntappdBolaget people-build.ts, c768d6011. Project-written math and file readers. No MakeHuman software, data or generated faces. |
 | Shaker and jigger | Project-authored turning profiles from UntappdBolaget mixing-tools.ts and bar-tools.ts at 6f04a3564. Excludes product labels, scene and character logic. |
@@ -43,6 +45,8 @@ node tools/make.js grinder grinder.glb
 node tools/make.js jug jug.glb
 node tools/make.js glass goblet.glb '{"shape":"belgian"}'
 node tools/make.js glass irish.glb '{"shape":"irish"}'
+node tools/make.js glass beer-mug.glb '{"shape":"beerMug"}'
+node tools/make.js glass coupe.glb '{"shape":"coupe"}'
 node tools/make.js board board.glb '{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}'
 node tools/make.js human woman.glb '{"height":1.68,"figure":0,"age":34,"skin":"tan","seed":12,"freckles":0.25,"hair":"waves","hairColour":"espresso","shirt":"ochre","trousers":"navy","smile":0.35}'
 node tools/make.js human older-man.glb '{"height":1.8,"age":70,"weight":0.4,"skin":"fair","complexion":"weathered","hair":"side-parting","beard":"full","hairColour":"brown","grey":0.7,"eyes":"blue","shirt":"navy","trousers":"sand","jaw":0.4}'

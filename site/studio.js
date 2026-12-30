@@ -3,6 +3,7 @@ import { OrbitControls } from './addons/controls/OrbitControls.js'
 import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
 import { clock, glass, shaker, jigger } from './src/objects.js'
+import { GLASS_SHAPES, rimOf } from './src/glass.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
 import { espresso, grinder, jug } from './src/espresso.js'
@@ -142,12 +143,18 @@ function fields(){
     const input=document.createElement(choices?'select':'input')
     input.id='option-'+key
     if(choices){
-      for(const choice of choices)input.add(new Option(key==='ticks'?(choice===60?'On':'Off'):String(choice),choice))
+      for(const choice of choices)input.add(new Option(key==='ticks'?(choice===60?'On':'Off'):String(choice).replace(/[A-Z]/g,c=>' '+c.toLowerCase()),choice))
       input.value=value
       label.append(input)
       container.append(label)
       input.onchange=()=>{
         params[key]=typeof choices[0]==='number'?Number(input.value):input.value
+        // Every glass starts in its own size.
+        if(kind==='glass' && key==='shape'){
+          params.height=(rimOf(GLASS_SHAPES[params.shape])+1)/1000
+          fields()
+          $('option-shape').focus()
+        }
         generate(false)
       }
     }else{
