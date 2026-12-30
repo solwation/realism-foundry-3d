@@ -17,6 +17,7 @@ import { belongings } from './src/belongings.js'
 import { oktoberfest } from './src/oktoberfest.js'
 import { waterfront } from './src/waterfront.js'
 import { summer } from './src/summer.js'
+import { newYear } from './src/new-year.js'
 import { winter } from './src/winter.js'
 import { gramophone } from './src/gramophone.js'
 import { bell } from './src/bell.js'
@@ -35,7 +36,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -124,7 +125,7 @@ function frame(){
     d=.62/Math.min(1,camera.aspect)
   }
   const lying=kind==='spoon'||kind==='scoop'
-  const flat=(kind==='belongings'&&(['napkin','phone','bowl'].includes(params.item)||params.hanging==='no'))||kind==='coaster'||kind==='strainer'||(kind==='toolMat'&&params.layout==='bare')
+  const flat=(kind==='newYear'&&params.piece==='confetti')||(kind==='belongings'&&(['napkin','phone','bowl'].includes(params.item)||params.hanging==='no'))||kind==='coaster'||kind==='strainer'||(kind==='toolMat'&&params.layout==='bare')
   const view=kind==='waterfront'&&['quay','harbour'].includes(params.item)?new T.Vector3(0,0,.81):kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
   camera.position.copy(controls.target).add(view.multiplyScalar(d))
   controls.minDistance=.35*d;controls.maxDistance=4*d
@@ -170,11 +171,12 @@ function mount(model,reset=true){
   root=model.root
   scene.add(root)
   // Transmission needs something behind the model to refract.
-  let clear=kind==='winter'&&params.piece==='lights'
+  const night=kind==='newYear'&&['letters','fireworks'].includes(params.piece)
+  let clear=night || kind==='winter'&&params.piece==='lights'
   root.traverse(m=>{if(m.material?.transmission || ['Shelf glass','Thin glass'].includes(m.material?.name))clear=true})
   // The light is set for metal and glazed ware. Skin and fur need less of it.
   renderer.toneMappingExposure={human:.62,dog:.75}[kind]??1
-  scene.background=clear?new T.Color(0x364b51):null
+  scene.background=clear?new T.Color(night?0x0c1020:0x364b51):null
   $('stage').style.color=clear?'white':''
   $('reset').style.color=$('face').style.color='#232822'
   $('source').style.color=clear?'#ffd4ad':''
@@ -234,7 +236,7 @@ motion.addEventListener('change',()=>{
   if($('download').disabled)return
   player.stop()
   if(kind==='winter'&&!active)generate(false)
-  else if(mounted && (kind==='lamp'||kind==='winter'||kind==='human'))player.load(kind,params,mounted,motion.matches)
+  else if(mounted && (kind==='lamp'||kind==='winter'||kind==='newYear'||kind==='human'))player.load(kind,params,mounted,motion.matches)
 })
 function generate(reset=true,update=true){
   player.stop()
@@ -347,7 +349,7 @@ function fields(){
         // A model picked in the meantime keeps its own text.
         if(page!=='tools' || !input.isConnected || params[key]===input.value)return
         params[key]=input.value
-        generate(false)
+        generate(kind==='newYear')
       }
       input.oninput=()=>{clearTimeout(wait);wait=setTimeout(use,250)}
       input.onchange=use
@@ -412,7 +414,7 @@ function fields(){
           $('option-top').focus()
         }
         enable()
-        generate(natural || newStyle || (['winter','summer','oktoberfest'].includes(kind) && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || (kind==='snacks' && ['food','serving'].includes(key)) || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
+        generate(natural || newStyle || (['winter','summer','oktoberfest','newYear'].includes(kind) && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || (kind==='snacks' && ['food','serving'].includes(key)) || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
       }
     }else{
       const k=p.integer?1:1000
@@ -545,7 +547,7 @@ async function start(){
     ['Exterior','Waterfront','waterfront'],
     ['Interior','Furniture','stool banquette loungeTable loftBed belongings'],
     ['Interior','Plants','palm'],
-    ['Interior','Decor & lighting','clock lamp winter summer oktoberfest gramophone'],
+    ['Interior','Decor & lighting','clock lamp winter summer oktoberfest newYear gramophone'],
     ['Interior','Materials','board'],
     ['Characters','People','human'],
     ['Characters','Animals','dog']

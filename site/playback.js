@@ -5,7 +5,7 @@ import { AnimationMixer, Vector3 } from 'three'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
 // Studio demonstrations live only here and never enter either animation list.
-export function animations(kind, options, { root, clips, setPose, twinkle, withers, sway }, reduced = false, cloth = clothMotion(root, { reducedMotion: reduced })) {
+export function animations(kind, options, { root, clips, setPose, twinkle, setTime, withers, sway }, reduced = false, cloth = clothMotion(root, { reducedMotion: reduced })) {
   const list = (clips ?? root.animations).map((clip, i) => {
     const mixer = new AnimationMixer(root)
     return {
@@ -153,6 +153,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
       weights[0] = t === null ? start : start + (1 - 2*start) * cycle(t)
     })
   }
+  if (!reduced && kind === 'newYear' && setTime) demo(options.piece === 'letters' ? 'Shimmer' : 'Fireworks', setTime)
   if (!reduced && kind === 'winter' && options.lights === 'twinkle') {
     const bulbs = matching(/^Fairy[ _]lights[ _]/)
     const flames = matching(/^Flame[ _]/)

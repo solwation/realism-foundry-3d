@@ -17,6 +17,7 @@ import { belongings } from '../src/belongings.js'
 import { oktoberfest } from '../src/oktoberfest.js'
 import { waterfront } from '../src/waterfront.js'
 import { summer } from '../src/summer.js'
+import { newYear } from '../src/new-year.js'
 import { winter } from '../src/winter.js'
 import { gramophone } from '../src/gramophone.js'
 import { bell } from '../src/bell.js'
@@ -31,7 +32,7 @@ import { dog } from '../src/dog.js'
 
 installCanvas()
 const [kind, path, json = '{}'] = process.argv.slice(2)
-const factory = {clock, board, glass, human, shaker, jigger, bottle, mug, saucer, fridge, glassShelf, lamp, taps, espresso, grinder, jug, bean, spoon, strainer, scoop, corkscrew, coaster, toolMat, stool, banquette, loungeTable, loftBed, belongings, winter, summer, gramophone, bell, chalkboard, snacks, palm, dog, drink, oktoberfest, waterfront}
+const factory = {clock, board, glass, human, shaker, jigger, bottle, mug, saucer, fridge, glassShelf, lamp, taps, espresso, grinder, jug, bean, spoon, strainer, scoop, corkscrew, coaster, toolMat, stool, banquette, loungeTable, loftBed, belongings, winter, summer, gramophone, bell, chalkboard, snacks, palm, dog, drink, oktoberfest, waterfront, newYear}
 if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
   throw Error('Usage: npm run make -- ' + Object.keys(factory).join('|') + ' output.glb [JSON options]')
 }

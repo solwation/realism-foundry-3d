@@ -993,7 +993,7 @@ Choose Oktoberfest in Tools or sync the `oktoberfest` module. The saved
   for a phone. Pieces face +Z and sit on Y = 0 by default.
 
 ```sh
-npm run make -- oktoberfest heart.glb '{"text":"Skål!","colour":"wine"}'
+npm run make -- oktoberfest stein.glb '{"colour":"wine"}'
 npm run make -- oktoberfest flag.glb '{"piece":"banner","detail":"low"}'
 ```
 
@@ -1009,6 +1009,55 @@ const { root } = oktoberfest({
   piece: 'hops', seed: 54, points: [[0, 2, 0], [.6, 1.85, 0], [1.2, 2, 0]]
 })
 ```
+
+### New Year decorations
+
+Choose **New Year decorations** in Studio or sync the `newYear` module.
+The saved [New Year balloons](examples/balloons.glb) are the default cluster,
+14 meshes and 113,688 bytes. All measurements use metres with +Y up, the
+still bounding box centred on the floor and the viewer on +Z. Designed for
+a bar seen from about 1–3 m. The foil and metallic balloons need reflections.
+
+```sh
+npm run make -- newYear balloons.glb
+npm run make -- newYear sign.glb '{"piece":"letters","text":"GOTT NYTT ÅR!","colour":"midnight"}'
+npm run make -- newYear party.glb '{"piece":"bouquet","count":8,"detail":"low"}'
+```
+
+| piece | Dimensions at default settings | Triangles high / low |
+| --- | --- | --- |
+| cluster | 405 mm across with two curling tails | 2,422 / 1,192 |
+| bouquet | 1.76 m tall including ties | 3,720 / 1,640 |
+| letters | 165 mm letters on two 1.48 m cables | 5,276 / 3,458 |
+| streamers | 11 mm wide foil, 300–540 mm drops | 708 / 268 |
+| confetti | 96 pieces of 9 × 6 mm foil over 440 × 280 mm | 192 / 192 |
+| fireworks | 2.76 m across at rest, including glow | 4,320 / 1,440 |
+
+Use `count` 1–10 (default 6) for balloons, streamers or bursts and `scatter`
+12–240 for confetti. Set `size` to a scale from 0.5 to 2, `seed` to an
+integer 0–65535 (571 by default) and `colour` to original, gold, rose or
+midnight. Choose low detail for phones. Confetti already uses two triangles
+per piece. Lettering accepts up to 48 characters including line breaks.
+It uses the bar's cut plates for HAPPY NEW YEAR and the chalkboard alphabet
+for other Latin capitals, accents, numbers and signs. Check the preview for
+unsupported characters, which the chalk hand omits.
+
+```js
+import { newYear } from './src/realism-foundry-3d/new-year.js'
+
+const { root, setTime } = newYear({ piece: 'fireworks', detail: 'low' })
+scene.add(root)
+setTime(1.45) // elapsed seconds from the app
+setTime(null) // restore the still
+```
+
+For letters and fireworks, call `setTime` with nonnegative elapsed seconds
+on each frame. Leave it untouched for reduced motion. The Studio demo resets
+before export. GLBs capture the still, with alpha blending for glow. Live
+Three.js adds the glow against the sky. The rockets rise from below the
+still frame, so place it above the skyline. Named Balloon and Streamer
+groups pivot at the tie, Letter groups at the cable and Burst meshes at the
+explosion centre. The host chooses the time, placement, toast and sound.
 
 ### Spring and summer decorations
 

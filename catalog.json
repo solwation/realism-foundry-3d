@@ -350,6 +350,20 @@
         "detail":{"enum":["high","low"],"default":"high"}
       }
     },
+    "newYear": {
+      "origin":"centre of still bounds on Y=0, +Z faces the viewer",
+      "example":{"piece":"letters","text":"GOTT NYTT ÅR!","detail":"low"},
+      "parameters":{
+        "piece":{"enum":["cluster","bouquet","letters","streamers","confetti","fireworks"],"default":"cluster"},
+        "count":{"integer":true,"min":1,"max":10,"default":6,"when":{"piece":["cluster","bouquet","streamers","fireworks"]}},
+        "scatter":{"integer":true,"min":12,"max":240,"default":96,"when":{"piece":["confetti"]}},
+        "text":{"type":"text","max":48,"default":"HAPPY\nNEW YEAR","samples":["2031","Skål!"],"when":{"piece":["letters"]}},
+        "size":{"unit":"ratio","min":0.5,"max":2,"default":1},
+        "seed":{"integer":true,"min":0,"max":65535,"default":571},
+        "colour":{"enum":["original","gold","rose","midnight"],"default":"original"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "summer": {
       "origin":"centre of foot on Y=0, +Z faces the viewer. Hanging pieces and strands centred above Y=0",
       "example":{"piece":"twigs","size":1.1,"seed":44,"detail":"low"},
@@ -594,6 +608,7 @@
     {"name":"Loft bed","path":"examples/loft-bed.glb","kind":"loftBed","options":{}},
     {"name":"Furnished loft bed","path":"examples/loft-bed-furnished.glb","kind":"loftBed","options":{"computer":"desktop","lamp":"table","books":"stack","headphones":"stand","bedding":"unmade"}},
     {"name":"Lidded stein","path":"examples/stein.glb","kind":"oktoberfest","options":{}},
+    {"name":"New Year balloons","path":"examples/balloons.glb","kind":"newYear","options":{}},
     {"name":"Midsummer maypole","path":"examples/maypole.glb","kind":"summer","options":{}},
     {"name":"Fir wreath","path":"examples/wreath.glb","kind":"winter","options":{"piece":"wreath"}},
     {"name":"Horn gramophone","path":"examples/gramophone.glb","kind":"gramophone","options":{"segments":64}},
