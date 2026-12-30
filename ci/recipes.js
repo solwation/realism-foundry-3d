@@ -89,7 +89,13 @@ for (const { name, path, kind, options } of deal(catalog.saved)) {
       assert.equal(mesh.material.color.getHex(), next.material.color.getHex())
       const [map, other] = [mesh, next].map(m => m.material.map?.userData)
       assert.deepEqual([map?.width, map?.height], [other?.width, other?.height], mesh.name + ' texture')
-      if (map) assert.ok(map.rows.every((v, k) => { const d = v - other.rows[k] & 255; return d < 4 || d > 252 }), `${mesh.name} texture differs. Regenerate ${path}.`)
+      if (map) {
+        // For a second UV set GLTFLoader clones the texture. Three serializes
+        // its userData, so the PNG rows can be the JSON form of a Buffer.
+        const [a, b] = [map, other].map(({ rows }) => rows.type === 'Buffer' ? rows.data : rows)
+        assert.equal(a.length, b.length)
+        assert.ok(a.every((v, k) => { const d = v - b[k] & 255; return d < 4 || d > 252 }), `${mesh.name} texture differs. Regenerate ${path}.`)
+      }
       for (const key of ['roughness', 'metalness']) close(mesh.material[key], next.material[key], mesh.name + ' ' + key)
     }
   })

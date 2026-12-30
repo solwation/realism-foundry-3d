@@ -510,7 +510,16 @@ becomes one smooth curve. These sizes give everyday cups. Volumes are to 6 mm be
 | Large latte, `bowl` 1 | height 0.07, radius 0.056, handle 0.0185, tube 0.006, attachment 0.041 | 330 ml |
 | Espresso, `bowl` 0.8 | height 0.06, radius 0.032, wall 0.003, handle 0.014, tube 0.004, attachment 0.036 | 90 ml |
 
-Creamware has a roughness of 0.30 and celadon 0.20. `Body`, `Base` and `Handle`
+On mugs, saucers and snack bowls, `porcelain`, `creamware` and `celadon`
+have a fired glaze. Light them with a room environment. The wall reflects
+at about 0.12 roughness. The glaze thins at the rim (0.20), pools in the
+inside turn (0.08) and leaves a dry foot (0.80). The stein has the same
+gloss over its grey and cobalt body. These are artistic estimates. Tiny
+colour and roughness maps and slight changes to the normals travel in the
+GLB. No shader or live effect is needed. The maps use the second UV set
+on cups and saucers and the first on snack bowls and the stein.
+
+`Body`, `Base` and `Handle`
 share one material and `Cavity` has its own, so each can be replaced after
 loading. On `Body`, U runs once around from behind the handle and V from base to
 rim, ready for a wrapped decoration. Give `Body` its own material first, or the
@@ -1831,12 +1840,12 @@ npm run make -- snacks heart.glb '{"food":"heart","word":"Skål vän!","ribbon":
 
 | Food | Pieces | Size | Triangles, full | Light | GLB, full | Light |
 | --- | --- | --- | --- | --- | --- | --- |
-| crisps | 22 | bowl 120 mm | 14,600 | 720 | 0.36 MB | 0.03 MB |
+| crisps | 22 | bowl 120 mm | 14,600 | 720 | 0.37 MB | 0.03 MB |
 | nuts | 40 | bowl 94 mm | 15,100 | 860 | 0.37 MB | 0.03 MB |
 | pretzels | 2 | 100 mm wide, stand 218 mm high | 15,600 | 1,340 | 0.39 MB | 0.04 MB |
 | heart | 1 | 200 mm wide | 17,000 | 830 | 0.42 MB | 0.03 MB |
 | buns | 7 | dish 180 mm | 23,200 | 1,270 | 0.57 MB | 0.04 MB |
-| crayfish | 9 | dish 200 mm | 54,500 | 4,330 | 1.37 MB | 0.14 MB |
+| crayfish | 9 | dish 200 mm | 54,500 | 4,330 | 1.38 MB | 0.14 MB |
 
 All pieces are one mesh, so a dish is two draw calls and the crayfish with their dill three.
 Every mesh has the same attributes and a material that only differs in colour and

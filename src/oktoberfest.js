@@ -2,6 +2,7 @@ import { material, steelUV } from './materials.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { DecorBatch, pointAt, surface, supportsFor } from './decor.js'
+import { glaze as applyGlaze } from './glaze.js'
 
 const BLUE = 0x2a79c4
 const WHITE = 0xd6d3c9
@@ -378,6 +379,10 @@ export function oktoberfest({
       for (const g of parts) steelUV(g, g.type === 'LatheGeometry' ? 'turned' : 'loop', size)
     }
     const mesh = new THREE.Mesh(mergeGeometries(parts), material)
+    if (material === d.ceramic) applyGlaze(material, mesh.geometry, (y, r) => {
+      if (y > .14) return [-Math.min(1, (y - .14) / .007)]
+      return [r < .044 && r > .04 && y < .02 ? 1 : 0]
+    })
     const pivot = material === d.gloss ? vec(.05, .146, 0) : holder.position
     mesh.geometry.translate(-pivot.x, -pivot.y, -pivot.z)
     mesh.position.subVectors(pivot, holder.position)

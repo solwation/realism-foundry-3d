@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3 } from 'three'
+import { pixelRows } from '../ci/pixels.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mug } from '../src/mug.js'
 import { saucer } from '../src/saucer.js'
@@ -74,7 +75,7 @@ test('saucer refuses sizes that are impossible alone or together', () => {
 
 test('saved saucer reloads with its size, glaze and standing height', async () => {
   const bytes = readFileSync(new URL('../examples/saucer.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   const { min, max } = new Box3().setFromObject(scene, true)
   near(max.x, .075)
   near(max.y, .02)

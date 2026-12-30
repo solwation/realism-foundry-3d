@@ -4,6 +4,7 @@ import { noise } from './finishes.ts'
 import { material } from './materials.js'
 import { arc, turn } from './mug.js'
 import { HEART, dillCrown, icingText, pegOf, ribbon, shapes } from './snack-shapes.js'
+import { glaze as applyGlaze } from './glaze.js'
 
 const known = new Set(['food', 'serving', 'size', 'fill', 'seed', 'finish', 'word', 'ribbon', 'detail'])
 const HALF = Math.PI / 2, TAU = 2 * Math.PI
@@ -190,6 +191,11 @@ export function snacks(options = {}) {
     const line = bowlLine(bowl, light), random = noise(seed + 1)
     const base = material(finish, { vertexColors: true })
     const vessel = bowlGeometry(line, light ? bowl.radius > .07 ? 20 : 16 : 56)
+    applyGlaze(base, vessel, (y, r, up) => {
+      if (y > bowl.height - WALL / 2) return [-Math.max(0, up)]
+      if (up > 0) return [Math.exp(-Math.abs(r - bowl.foot) / .008)]
+      return [0, y < .0005 ? 1 : 0]
+    })
     add('Bowl', vessel, base)
     // Sprigs stand in the bowl, with their crowns over its rim.
     const sprigs = food === 'crayfish' ? [[-.35, 1], [.12, 1.12], [.62, .94]].map(([a, k], i) => {

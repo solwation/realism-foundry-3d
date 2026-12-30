@@ -1,6 +1,7 @@
 import { Group, Mesh } from 'three'
 import { material } from './materials.js'
 import { arc, turn } from './mug.js'
+import { glaze as applyGlaze } from './glaze.js'
 
 const limits = { radius: [.05, .1], height: [.014, .03], well: [.018, .045], segments: [24, 256] }
 // The cup stands 7 mm up on a plate 3.6 mm thick. A step of 1.5 mm rings the well.
@@ -43,8 +44,13 @@ export function saucer(options = {}) {
   ]
 
   const coat = material(glaze)
-  coat.name = 'Glaze ' + glaze
   const plate = new Mesh(turn(profile, segments, (r, y, u, c, s) => [.5 + r * c / (2 * radius), .5 + r * s / (2 * radius)]), coat)
+  applyGlaze(coat, plate.geometry, (y, r, up) => {
+    if (y < .001) return [0, y < .0004 ? 1 : 0]
+    if (r > radius - 2 * LIP) return [-Math.max(0, 1 - (radius - r) / (2 * LIP))]
+    return [up > 0 ? Math.exp(-Math.abs(r - well) / .002) : 0]
+  })
+  coat.name = 'Glaze ' + glaze
   plate.name = 'Plate'
   const root = new Group()
   root.name = 'Saucer'

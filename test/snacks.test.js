@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, Vector3 } from 'three'
+import { pixelRows } from '../ci/pixels.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { snacks } from '../src/snacks.js'
 
@@ -144,7 +145,7 @@ test('snacks refuse invalid and unknown options', () => {
 test('saved snacks reload with their parts, colours and top piece', async () => {
   for (const [file, parts] of [['crisps', ['Bowl', 'Crisps']], ['pretzels', ['Stand', 'Pretzels']], ['crayfish', ['Bowl', 'Dill', 'Crayfish']]]) {
     const bytes = readFileSync(new URL(`../examples/${file}.glb`, import.meta.url))
-    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, ''), root = scene.getObjectByName('Snacks')
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, ''), root = scene.getObjectByName('Snacks')
     assert.deepEqual(root.children.map(m => m.name), parts)
     for (const m of root.children) assert.ok(m.geometry.attributes.color && m.material.vertexColors)
     near(box(scene).min.y, 0)

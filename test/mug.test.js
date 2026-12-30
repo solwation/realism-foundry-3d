@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3 } from 'three'
+import { pixelRows } from '../ci/pixels.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mug, mugInside } from '../src/mug.js'
 
@@ -75,9 +76,13 @@ function distance(p, line) {
 
 test('no bowl leaves the saved mug untouched', async () => {
   const bytes = readFileSync(new URL('../examples/mug.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   for (const part of mug({ bowl: 0 }).root.children) {
-    const saved = scene.getObjectByName(part.name).geometry
+    const { geometry: saved, material } = scene.getObjectByName(part.name)
+    for (const map of [material.map, material.roughnessMap]) {
+      assert.equal(map.channel, 1)
+      assert.deepEqual([map.userData.width, map.userData.height], [3, 2])
+    }
     assert.deepEqual([...part.geometry.index.array], [...saved.index.array])
     for (const [name, { array }] of Object.entries(part.geometry.attributes)) {
       assert.equal(array.length, saved.attributes[name].array.length)
@@ -140,7 +145,7 @@ test('the inside radius places a drink against the wall', () => {
 
 test('exterior and interior take separate finishes and usable UVs', () => {
   const { root } = mug({ glaze: 'celadon' }), part = name => root.getObjectByName(name)
-  assert.equal(part('Cavity').material.roughness, .3)
+  assert.equal(part('Cavity').material.roughnessMap.channel, 1)
   assert.notEqual(part('Body').material, part('Cavity').material)
   assert.equal(part('Body').material, part('Handle').material)
   assert.notEqual(part('Body').material.color.getHex(), part('Cavity').material.color.getHex())
@@ -164,7 +169,7 @@ test('mug refuses sizes that are impossible alone or together', () => {
 
 test('saved mug reloads at its exact size with both materials', async () => {
   const bytes = readFileSync(new URL('../examples/mug.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   const { min, max } = new Box3().setFromObject(scene, true)
   near(max.x, .075)
   near(max.y, .09)
@@ -175,7 +180,7 @@ test('saved mug reloads at its exact size with both materials', async () => {
 
 test('saved cappuccino cup reloads at its exact size', async () => {
   const bytes = readFileSync(new URL('../examples/cappuccino.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   const { min, max } = new Box3().setFromObject(scene, true)
   near(max.x, .07)
   near(min.x, -.048)
