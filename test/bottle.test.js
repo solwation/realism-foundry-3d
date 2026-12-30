@@ -270,3 +270,19 @@ test('the shelf can keeps its ends and tab at any height', () => {
     near(top - paper.max.y, .014)
   }
 })
+
+test('clear shelf glass retains a far wall and two translucent regions in glTF', async () => {
+  const saved = catalog.saved.find(e => e.kind === 'bottle' && e.options.detail === 'shelf')
+  const bytes = readFileSync(new URL('../' + saved.path, import.meta.url))
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  for (const root of [scene, bottle(saved.options).root]) {
+    const { geometry, material } = root.getObjectByName('Glass')
+    assert.ok(material.transparent)
+    const faces = geometry.index.array
+    assert.deepEqual(faces.slice(0, faces.length / 2), faces.slice(faces.length / 2).reverse())
+    const { color } = geometry.attributes
+    const alpha = new Set(Array.from({ length: color.count }, (_, i) => color.getW(i)))
+    assert.equal(alpha.size, 2)
+    assert.ok(Math.min(...alpha) < .4 && Math.max(...alpha) < .9)
+  }
+})

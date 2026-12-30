@@ -78,6 +78,11 @@ hand takes (`wall`, `bowl`, `stem` or `handle`), the height `at` the middle of t
 the stretch `from`–`to` that is free for them. `outerRadius(shape, y)` gives the radius to close
 the fingers round, and `shape.handle` the middle line and thickness of a handle, which points toward +X.
 
+Empty glasses use one effective transmission depth scaled with the profile,
+plus vertex colours to tint the thick foot, stem and rolled edge. Give the
+scene an environment for reflections and opaque scenery to refract. The
+approximation does not trace a ray through both walls.
+
 For a phone, use 24 to 32 `segments`. The beer mug always gets enough columns for its flat
 sides. Turn its drink with `vesselSegments(shape, segments)`.
 
@@ -462,8 +467,10 @@ for (const { material, parts } of batches.values()) scene.add(new Mesh(mergeGeom
 
 To print the labels, give `Blank paper` one atlas and move the UVs of each `Label`
 into its own cell before merging. Overwrite `geometry.attributes.color` to
-tint a cap or a bottle. The glass colours are multiplied by their
-alpha, because its reflections are added on top at full strength.
+tint a cap or a bottle. Use straight RGBA for the glass. Clear bottles reuse their
+vertices with a second, reversed set of glass triangles for the far wall.
+This keeps four draws and adds one index per original glass index. The liquid
+level is baked into the wall and can be hidden behind the label.
 
 ### Coffee mug
 

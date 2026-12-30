@@ -108,3 +108,14 @@ for(const [kind,factory,height,pieces] of [['shaker',shaker,.2165,3],['jigger',j
     assert.throws(()=>factory({height:-1}))
   })
 }
+
+test('glass optical depth scales with the vessel and leaves opaque finishes alone', () => {
+  const vessel = options => glass({ shape: 'belgian', ...options }).root.getObjectByName('Vessel')
+  const small = vessel({ height: .1 }), tall = vessel({ height: .2 })
+  near(tall.material.thickness, small.material.thickness * 2)
+  assert.ok(tall.material.thickness > .002)
+  const { color } = small.geometry.attributes
+  assert.ok(color.getX(0) < color.getY(0))
+  assert.ok(color.array.includes(255))
+  assert.equal(vessel({ finish: 'steel' }).geometry.attributes.color, undefined)
+})

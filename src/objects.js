@@ -1,5 +1,5 @@
 import { numerals, walnutFrame } from './clock-detail.js'
-import { Box3, DoubleSide, Group, Mesh, Vector2, LatheGeometry, CylinderGeometry, TorusGeometry, BoxGeometry } from 'three'
+import { Uint8BufferAttribute, Box3, DoubleSide, Group, Mesh, Vector2, LatheGeometry, CylinderGeometry, TorusGeometry, BoxGeometry } from 'three'
 import { GLASS_SHAPES, glassHandle, rimOf, vesselGeometry } from './glass.ts'
 import { handleGeometry } from './handle.ts'
 import { handAngles } from './dial.ts'
@@ -84,8 +84,35 @@ export function glass({ shape = 'ipa', height, finish = 'glass', segments = 64 }
   const root = new Group()
   root.name = shape
   const surface = material(finish)
-  part(root, 'Vessel', vesselGeometry(profile, range(segments, 12, 256), k), surface)
-  if (profile.handle) part(root, 'Handle', handleGeometry(glassHandle(profile, segments)).scale(k, k, k), surface)
+  const geometry = vesselGeometry(profile, range(segments, 12, 256), k)
+  if (finish === 'glass') {
+    // One effective optical path for the closed vessel. Curved normals at
+    // the foot and rolled edge bend the background more than the flat wall.
+    surface.transmission = 1
+    surface.roughness = .025
+    surface.thickness = Math.min(profile.floor, 12) * k
+    surface.clearcoat = .55
+    surface.clearcoatRoughness = .04
+    // Approximate the longer path through solid glass with a slight
+    // iron tint. Keep it in portable, normalized vertex colours.
+    const { position } = geometry.attributes
+    const tint = new Uint8Array(3 * position.count)
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i) / k
+      const solid = Math.min(1, (profile.floor + 3 - y) / 5)
+      const rim = 1 - Math.abs(y - mm + 1)
+      const depth = Math.max(0, solid, rim)
+      tint.set([255 - 96 * depth, 255 - 48 * depth, 255 - 58 * depth], i * 3)
+    }
+    geometry.setAttribute('color', new Uint8BufferAttribute(tint, 3, true))
+    surface.vertexColors = true
+  }
+  part(root, 'Vessel', geometry, surface)
+  if (profile.handle) {
+    const handle = surface.vertexColors ? surface.clone() : surface
+    handle.vertexColors = false
+    part(root, 'Handle', handleGeometry(glassHandle(profile, segments)).scale(k, k, k), handle)
+  }
   return { root }
 }
 
