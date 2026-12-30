@@ -11,6 +11,7 @@ import { fridge, glassShelf, shelfHeight } from './src/storage.js'
 import { taps } from './src/taps.js'
 import { espresso, grinder, jug } from './src/espresso.js'
 import { spoon } from './src/spoon.js'
+import { stool, banquette, loungeTable, banquetteSize } from './src/furniture.js'
 import { gramophone } from './src/gramophone.js'
 import { board } from './src/timber.js'
 import { human } from './src/people.js'
@@ -19,7 +20,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,gramophone}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,gramophone}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -51,7 +52,7 @@ function frame(){
   }
   const lying=kind==='spoon'||kind==='scoop'
   const flat=kind==='coaster'||kind==='strainer'||(kind==='toolMat'&&params.layout==='bare')
-  const view=lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,.19,1)
+  const view=lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
   camera.position.copy(controls.target).add(view.multiplyScalar(d))
   controls.minDistance=.35*d;controls.maxDistance=4*d
   controls.update()
@@ -68,8 +69,12 @@ function resize(){
 function mount(object,reset=true){
   if(root){
     scene.remove(root)
-    const tower=root.getObjectByName('Taps')
-    root.traverse(m=>{m.geometry?.dispose();if(m.name==='Skin'||m.name==='Shirt'||tower||m.name==='Print')m.material?.map?.dispose();m.material?.dispose()})
+    root.traverse(m=>{
+      m.geometry?.dispose()
+      m.material?.map?.dispose()
+      m.material?.roughnessMap?.dispose()
+      m.material?.dispose()
+    })
   }
   root=object
   scene.add(root)
@@ -131,6 +136,7 @@ function enable(){
 function fields(){
   $('skin-tools').hidden=kind!=='human'
   $('plain-skin').hidden=!photoSkin
+  const bench=kind==='banquette'?banquetteSize(params.bays,params.length):null
   const container=$('fields')
   container.replaceChildren()
   const defs=catalog.recipes[kind].parameters
@@ -140,6 +146,7 @@ function fields(){
     if(kind==='bottle' && key==='height' && value===null)value=bottleHeight(params.shape??defs.shape.default)
     const shelfSize=kind==='glassShelf' && key==='height'
     if(shelfSize && value===null)value=shelfHeight(params.shelves)
+    if(bench && value===null)value=bench[key]
     if(key==='second'){
       const toggle=document.createElement('label')
       toggle.textContent='Second hand'
@@ -169,6 +176,13 @@ function fields(){
       container.append(label)
       input.onchange=()=>{
         params[key]=typeof choices[0]==='number'?Number(input.value):input.value
+        if(bench && key==='bays'){
+          delete params.length
+          fields()
+          $('option-bays').focus()
+          generate()
+          return
+        }
         const newStyle=kind==='spoon' && key==='style'
         if(newStyle){
           params.length=params.style==='bar' ? .29 : .125
@@ -192,6 +206,11 @@ function fields(){
       input.step=kind==='bottle' && key==='height' ? .1 : key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && p.max<.03 ? .1 : ['mug','saucer','jug','spoon'].includes(kind) && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
       input.min=shelfSize?Math.round(shelfHeight(params.shelves,true)*k):p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
+      if(bench && key==='length'){
+        input.min=450*bench.bays
+        input.max=900*bench.bays
+        input.step=.25
+      }
       input.value=value===null?-1:value*k
       const output=document.createElement('output')
       label.htmlFor=input.id
@@ -201,6 +220,7 @@ function fields(){
       show()
       input.oninput=()=>{
         params[key]=p.nullable&&input.value==='-1'?null:Number(input.value)/k
+        if(bench && key==='length')params.bays=bench.bays
         if(key==='diameter'){
           const depth=$('option-depth')
           depth.max=Math.floor(params.diameter*500)

@@ -563,6 +563,71 @@ root.add(cup)
 scene.add(root)
 ```
 
+### Bar stool, tufted banquette and lounge table
+
+Select the `furniture` module. Measurements are in metres, with Y up, the
+base centred on the floor and sitters facing +Z. The saved examples use
+the bar dimensions for a typical view at 1–3 m. They have no room placement
+or occupants.
+
+```sh
+npm run make -- stool low-stool.glb '{"height":0.65,"radius":0.175,"upholstery":"green","metal":"steel","detail":"low"}'
+npm run make -- banquette booth.glb '{"length":1.8,"bays":3,"compression":1}'
+npm run make -- loungeTable side-table.glb '{"height":0.58,"radius":0.32,"metal":"steel"}'
+```
+
+| Recipe | Height | Radius | Upholstery |
+| --- | --- | --- | --- |
+| [stool](examples/stool.glb) | 0.52–0.9, default 0.76 | 0.15–0.26, default 0.188 | oxblood |
+| [banquette](examples/banquette.glb) | 0.9–1.3, default 1.13 | — | wine |
+| [loungeTable](examples/lounge-table.glb) | 0.5–0.95, default 0.764 | 0.25–0.6, default 0.39 | — |
+
+`upholstery` selects oxblood leather or wine or green velvet. All three
+recipes accept `metal` (brass by default or steel) and `detail` (high by
+default or low). The low setting omits texture maps and replaces individual
+nailheads with a continuous bead. It retains the foot ring, channel tufting,
+crown and compression.
+
+The stool radius measures the cushion. Individual nailheads extend a
+further 0.005. Its `ring` gives the centreline radius, height `y` and tube
+radius. Table radius measures the wood, with a further 0.001 metal band.
+Use `surface.y` and `surface.radius` to place objects on the flat part of
+the top inside the bevel.
+
+The banquette has eight `bays` by default, 1–10 available. A null or omitted
+`length` allows 0.59625 per bay, giving 4.77 overall for eight. Changing
+the bay count in Studio returns to this pitch. If only length is supplied,
+the generator picks the closest count at that pitch that fits. A specified
+length and count must allow 0.45–0.9 per bay. Height adjusts the backrest.
+Set `compression` from 0 to 1 for an empty to fully loaded centre cushion
+(right of centre for an even count).
+
+```js
+import { banquette } from './src/realism-foundry-3d/furniture.js'
+
+const { root, seats, setLoads } = banquette({ bays: 3 })
+setLoads([{ x: seats[0].seat[0], weight: 1 }, { x: seats[2].seat[0], weight: 0.5 }])
+// Read seats after changing loads. Release both cushions when done.
+setLoads([])
+```
+
+The stool and banquette return `seats` from left to right. Each entry has
+a `seat` point and two `feet` points, all local [x, y, z]. Feet rest on the
+stool ring or on the floor in front of the bench. The seat height at each
+cushion centre drops from 0.526 to 0.502. The pressure profile is constant
+within 0.24 of the supplied local X, fading to zero by 0.42. Weights range
+from 0 to 1 and the strongest local pressure wins. The host supplies the
+positions and timing. `setLoads` updates the named cushion meshes, normals
+and seats in place. GLB captures the current shape and contact data on
+the root node's `userData` (`seats`, `ring` or `surface`). Use the live
+generator for changes over time.
+
+| Default recipe | Meshes | Triangles, high | Triangles, low |
+| --- | ---: | ---: | ---: |
+| stool | 5 | 7,856 | 1,072 |
+| banquette | 11 | 22,612 | 5,012 |
+| loungeTable | 3 | 3,200 | 960 |
+
 ### Horn gramophone
 
 A wind-up table gramophone: a moulded case with raised panels and brass columns, a
