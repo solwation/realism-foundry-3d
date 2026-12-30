@@ -18,6 +18,7 @@ const catalog = {
   taps: ['taps.js', 'tap-signs.js', 'materials.js', 'finishes.ts'],
   espresso: ['espresso.js', 'materials.js', 'finishes.ts'],
   furniture: ['furniture.js', 'cushions.js', 'materials.js', 'finishes.ts'],
+  loftBed: ['loft-bed.js', 'loft-parts.js', 'bedding.js', 'loft-desk.js', 'lamp.js', 'materials.js', 'finishes.ts', 'timber.js'],
   winter: ['winter.js', 'cloth.js', 'winter-tree.js', 'lamp.js', 'materials.js', 'finishes.ts'],
   gramophone: ['gramophone.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   bell: ['bell.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],

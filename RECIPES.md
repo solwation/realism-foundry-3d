@@ -901,6 +901,81 @@ generator for changes over time.
 | banquette | 11 | 23,348 | 5,492 |
 | loungeTable | 3 | 3,200 | 960 |
 
+### Loft bed
+
+Select the `loftBed` sync module. The [clear desk](examples/loft-bed.glb)
+starts made. The [furnished preset](examples/loft-bed-furnished.glb) starts
+unmade and includes the desktop PC, table lamp, books and headphones. The
+origin is at floor level under the centre of the whole footprint. The ladder
+is on the left when viewed from +Z. Drawer fronts face +X.
+
+```sh
+npm run make -- loftBed empty.glb
+npm run make -- loftBed study.glb '{"computer":"laptop","headphones":"stand","mattress":0.1}'
+npm run make -- loftBed furnished.glb '{"computer":"desktop","lamp":"table","books":"stack","headphones":"stand","bedding":"unmade"}'
+```
+
+All four desk choices default to `none`. Use any combination. The desktop
+setup includes a curved monitor, tower, keyboard and mouse. The screen is a
+static generated image. Power, USB and LED fittings stay on the furniture.
+
+The [product listing](https://cdon.se/produkt/loftsang-90x200-cm-med-skrivbord-hyllor-4-lador-usb-type-c-led-stege-svart-ab2848a7768751c8/) and [drawing](https://cdn.cdon.com/media-dynamic/images/product/cloud/store/BedBedFrameAccessories/000/212/219/770/212219770-376319005-11450-3-xtra.jpg?cache=134190932682527415&imWidth=600)
+give the frame including storage as 2.275 × 0.95 × 1.80 m, a 2.00 × 0.90 m
+sleeping area and a recommended mattress thickness of 0.10–0.15 m
+(`mattress` defaults to 0.12). The model uses a 1.94 × 0.30 m worktop at
+0.73 m. Estimates include the deck height (1.465 m), tube sections, fittings,
+textiles, accessory dimensions and finishes. Designed for room views at
+1–4 m and closer inspection of the desk.
+
+```js
+import { loftBed, loftDesk, setBedding } from './src/realism-foundry-3d/loft-bed.js'
+
+const { root, items } = loftBed({ computer: 'desktop', books: 'stack' })
+setBedding(root, 'unmade')
+items.getObjectByName('Books').removeFromParent()
+const { desktop, occupied, surfaces } = loftDesk(root)
+setBedding(root, 'made')
+```
+
+The same functions accept a loaded GLB scene. Keep the named `LoftBed`
+group and the `Desktop`, `Power` and `DeskItems` nodes. Call `loftDesk` after
+moving, hiding or removing any accessory. It reads the top face, subtracts
+the projected bounds of each visible item (including the open laptop lid)
+and the socket strip, and writes `desktop` and `surfaces` to
+`LoftBed.userData`. The latter contains disjoint free rectangles
+`{ x0, x1, z0, z1, y }` in local metres for Lunden. Transform the aim point
+with `bed.worldToLocal(point)`, fit the whole footprint in a free rectangle
+and attach the item at the rectangle's Y. Translate or turn the parent with
+its contents. Keep pickup, collision policy, interactions and saves in the host.
+
+The `Duvet` mesh stores `userData.berth = 0` and a single `Rumple` morph.
+Weight 0 is made, 1 unmade. The selected weight survives export. Studio's
+**Make / unmake bed** demonstration interpolates that weight and resets it
+on stop. The file carries no animation clip. The bedding rests on its supports,
+so it has no separate hanging-cloth simulation.
+
+For Lunden's existing BedCare controller, start from the made shape and tag
+only the duvet before merging furniture. For example, with Three.js as `THREE`, use the following adapter.
+
+```js
+const bed = root.getObjectByName('LoftBed')
+setBedding(bed, 'made')
+bed.userData.bedCareCount = 1
+const duvet = bed.getObjectByName('Duvet')
+const mask = new Uint8Array(duvet.geometry.attributes.position.count).fill(1)
+duvet.geometry.setAttribute('bedCare', new THREE.BufferAttribute(mask, 1))
+```
+
+Give unmarked vertices zero if merging. Choose one deformation driver.
+Either leave the morph at zero for BedCare's vertex edits or keep the duvet
+separate and have the host preview drive `duvet.morphTargetInfluences[0]`
+directly. The latter preserves Foundry's folds and both endpoints.
+
+| Preset | Meshes | Triangles, high | Triangles, low | Saved bytes, high |
+| --- | ---: | ---: | ---: | ---: |
+| Clear desk | 12 | 20,158 | 5,658 | 1,025,708 |
+| Furnished | 35 | 29,998 | 9,938 | 1,431,192 |
+
 ### Winter decorations
 
 Select the `winter` sync module. It includes the same flame as the votive lamp.

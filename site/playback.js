@@ -144,6 +144,13 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
     }
   }
   if (!reduced && kind === 'lamp') demo('Candle flicker', turn('Flame', 'rotateZ', t => .09 * sin(4 * t) + .04 * sin(7 * t)))
+  const duvet = kind === 'loftBed' && find('Duvet')
+  if (duvet?.morphTargetInfluences) {
+    const weights = duvet.morphTargetInfluences, start = weights[0]
+    demo('Make / unmake bed', t => {
+      weights[0] = t === null ? start : start + (1 - 2*start) * cycle(t)
+    })
+  }
   if (!reduced && kind === 'winter' && options.lights === 'twinkle') {
     const bulbs = matching(/^Fairy[ _]lights[ _]/)
     const flames = matching(/^Flame[ _]/)

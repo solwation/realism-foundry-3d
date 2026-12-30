@@ -284,6 +284,19 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "loftBed": {
+      "origin":"centre of footprint on Y=0, X along mattress, open front toward +Z",
+      "example":{"mattress":0.1,"computer":"laptop","bedding":"unmade","detail":"low"},
+      "parameters":{
+        "mattress":{"min":0.1,"max":0.15,"default":0.12},
+        "bedding":{"enum":["made","unmade"],"default":"made"},
+        "computer":{"enum":["none","laptop","desktop"],"default":"none"},
+        "lamp":{"enum":["none","table"],"default":"none"},
+        "books":{"enum":["none","stack"],"default":"none"},
+        "headphones":{"enum":["none","stand"],"default":"none"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "winter": {
       "origin":"centre of base on Y=0, +Z faces the room, strands run along X",
       "example":{"piece":"garland","bays":2,"sag":0.1,"ribbon":"gold","detail":"low"},
@@ -471,6 +484,8 @@
     {"name":"Bar stool","path":"examples/stool.glb","kind":"stool","options":{}},
     {"name":"Tufted banquette","path":"examples/banquette.glb","kind":"banquette","options":{}},
     {"name":"Lounge table","path":"examples/lounge-table.glb","kind":"loungeTable","options":{}},
+    {"name":"Loft bed","path":"examples/loft-bed.glb","kind":"loftBed","options":{}},
+    {"name":"Furnished loft bed","path":"examples/loft-bed-furnished.glb","kind":"loftBed","options":{"computer":"desktop","lamp":"table","books":"stack","headphones":"stand","bedding":"unmade"}},
     {"name":"Fir wreath","path":"examples/wreath.glb","kind":"winter","options":{"piece":"wreath"}},
     {"name":"Horn gramophone","path":"examples/gramophone.glb","kind":"gramophone","options":{"segments":64}},
     {"name":"Reception bell","path":"examples/bell.glb","kind":"bell","options":{}},
