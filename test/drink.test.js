@@ -263,3 +263,88 @@ test('drink refuses bad options, and the saved ones reload', async () => {
     for (const m of meshes) for (const p of m.primitives) assert.ok(Object.keys(p.attributes).every(name => !name.startsWith('_')))
   }
 })
+
+function livePour(options, detail) {
+  const pour = drink({ ...options, segments: detail === 'light' ? 32 : 64 }), update = pour.live({ detail })
+  const find = name => pour.root.getObjectByName(name)
+  function look(name = 'Liquid') {
+    const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader }
+    find(name).material.onBeforeCompile(shader)
+    return shader.uniforms
+  }
+  return { ...pour, update, find, look }
+}
+
+for (const detail of ['full', 'light']) {
+  test('a highball is made one cube and one pour at a time, ' + detail, () => {
+    const { inside, update, find, look, inHand } = livePour({ glass: 'highball', top: 'none', ice: 3, garnish: 'limeWheel' }, detail)
+    const u = look(), end = u.drinkTint.value.clone(), cube = find('Ice-2'), rim = find('Garnish'), at = cube.position.clone()
+    update(0, { level: 0, ice: 0, garnish: 0 })
+    assert.equal(find('Liquid').visible, false)
+    assert.equal(find('Ice-1').visible, false)
+    assert.equal(u.drinkIce.value, 0)
+    assert.equal(rim.visible, false)
+    const hand = inHand()
+    assert.ok(hand.at.equals(rim.position) && hand.root.visible && !hand.root.position.length())
+    assert.equal(hand.root.children[0].geometry, rim.children[0].geometry)
+    const first = { share: 1, colour: '#662200', haze: .8 }
+    update(1, { level: .4, ice: 1.5, offset: .01, mix: first, garnish: 0 })
+    assert.ok(cube.visible && !find('Ice-3').visible)
+    assert.equal(u.drinkIce.value, 2)
+    assert.ok(cube.position.y > at.y)
+    assert.ok(u.drinkTint.value.distanceTo(new Vector3(...new Color(first.colour).toArray())) < 1e-10)
+    assert.ok(u.drinkTake.value.distanceTo(new Vector3(...absorption(first.colour))) < 1e-10)
+    const halfway = cube.position.clone()
+    update(Infinity, { level: .4, ice: 1.5, mix: { ...first, share: .5 } })
+    assert.ok(Math.abs(halfway.x - cube.position.x - .005) < 1e-8)
+    assert.equal(u.drinkHaze.value.x, .4)
+    update(Infinity)
+    assert.ok(rim.visible && cube.position.equals(at) && u.drinkTint.value.equals(end))
+    assert.equal(u.drinkIce.value, 3)
+    assert.equal(u.drinkHaze.value.x, 0)
+    for (const bad of [{ ice: 4 }, { ice: -.2 }, { offset: Infinity }, { garnish: 2 }, { milk: NaN }, { mix: { ...first, haze: -1 } }]) assert.throws(() => update(1, bad), RangeError)
+    assert.ok(inside.rim > at.y)
+  })
+
+  test('cherries, berries and beans fall from the hand, ' + detail, () => {
+    for (const garnish of ['cherry', 'berries', 'beans']) {
+      const { inside, update, find, look, inHand } = livePour({ glass: 'tumbler', garnish, top: 'none' }, detail)
+      const u = look(), group = find('Garnish'), piece = group.children[0], y = piece.position.y
+      update(0, { garnish: 0 })
+      const hand = inHand()
+      assert.equal(u.drinkBalls.value, 0)
+      assert.ok(!group.visible && hand.at.y > inside.rim && hand.root.visible)
+      assert.equal(hand.root.children[0].position.y, 0)
+      update(Infinity, { garnish: .5 })
+      assert.ok(group.visible && piece.position.y > y && piece.position.y < hand.at.y)
+      const midway = piece.position.clone()
+      update(Infinity, { garnish: .5 })
+      assert.ok(midway.equals(piece.position))
+      update(Infinity)
+      assert.equal(u.drinkBalls.value, garnish === 'beans' ? 0 : group.children.length)
+      assert.equal(piece.position.y, y)
+    }
+  })
+
+  test('cream arrives after coffee and milk art grows with the pour, ' + detail, () => {
+    const coffee = livePour({ glass: 'irish', top: 'cream' }, detail)
+    coffee.update(1, { foam: 0 })
+    assert.ok(!coffee.find('Cream').visible && coffee.find('Liquid').visible)
+    assert.equal(coffee.look().drinkHaze.value.y, 0)
+    coffee.update(2)
+    assert.ok(coffee.find('Cream').visible)
+    const cup = livePour({ glass: 'latte', top: 'tulip' }, detail)
+    const u = cup.look('Milk foam')
+    for (const milk of [0, .4, .75, 1]) {
+      cup.update(Infinity, { milk })
+      assert.equal(u.drinkMilk.value, milk)
+    }
+    assert.equal(cup.inHand(), null)
+    let freed = false
+    const release = () => { freed = true }
+    u.drinkCrema.value.addEventListener('dispose', release)
+    cup.find('Milk foam').material.dispose()
+    u.drinkCrema.value.removeEventListener('dispose', release)
+    assert.ok(freed)
+  })
+}

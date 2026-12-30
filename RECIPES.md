@@ -1764,6 +1764,16 @@ update(seconds, { level: .8 })
 - The surface leans, sloshes and rings as `root` or its parent moves. Give `tilt: [x, z]`,
   the slope of the surface, to steer it yourself. Ice slides, floats and melts a little.
 - `level` is the share that is left, `foam` the share of its foam or crema, `age` how long it has stood and `frost` how much dew it has.
+- Set `ice` to the number of cubes added so far, up to the number in the recipe. At 1.5 the second cube is falling.
+  Its starting `offset` is along x, in metres. Only the cubes in sight refract light.
+- With `garnish: 0` the garnish is off the drink. Set 1 to put citrus on the rim, or run from 0 to 1 to drop fruit or beans.
+  Call `inHand()` on the result of `drink()` to carry it. This returns null for no garnish, otherwise
+  `{ root, at }`. Attach this separate root to the hand, then hide it at `at` (a point in the drink's local metres)
+  as you show the garnish on the drink. They share materials and geometry.
+- For a first pour try `mix: { colour: '#bc6b16', haze: .2, share: 1 }`. Bring `share` down to 0 as the rest goes in.
+  Both fractions are 0–1. Haze defaults to 0. For a float, bring `foam` from 0 to 1 last.
+- On a milk coffee `milk` runs from 0 for crema to 1 for the finished design. It controls the drawing independently
+  of the level. Leaving out these controls gives the finished recipe, even after an earlier partial pour.
 - `lace` (0–1) is how much of its foam clings to the glass above it. Send 0 while you fill the glass.
 - For a fresh pour, `rush` (0–1) is how much is left of its extra bubbles. `surge` (0–1) is how much is left of a nitro
   pour's: pale and creamy with its bubbles on their way down, it clears from the bottom up. You have the timing.

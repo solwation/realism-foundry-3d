@@ -402,7 +402,7 @@ export function drink(options = {}) {
   const left = top === 'head' ? headLeft(age, coarse) : 1, state = { level, left }, R = radius(level)
   // Where it meets the glass the surface climbs, about a millimetre. On a cup's glaze it climbs less.
   const near = cavity.cup ? .0009 : .0021, climb = bare ? min(cavity.cup ? .0006 : .0011, .4 * (rim - level)) : 0, body = new Color(tint)
-  
+
   const clear = !cavity.cup && haze < 1, root = new Group()
   root.name = 'Drink'
 
@@ -541,6 +541,18 @@ export function drink(options = {}) {
   const trim = garnish === 'none' ? null : garnishFor(garnish, cavity, fine)
   if (trim) root.add(trim.group)
 
+  // The host can hand the very same peel, fruit or beans to a guest. Share
+  // geometry and materials, but keep the hand independent of the next update.
+  const drop = cavity.lip + .026
+  function inHand() {
+    if (!trim) return null
+    const held = trim.group.clone()
+    held.visible = true
+    held.position.set(0, 0, 0)
+    trim.balls.forEach(({ x, z }, i) => held.children[i].position.set(x, 0, z))
+    return { root: held, at: trim.fast ? trim.group.position.clone() : new Vector3(0, drop, 0) }
+  }
+
   // Dew on the outside of a cold glass, from the foot to a little over the drink.
   let dew = null
   const chill = (amount, alone) => {
@@ -614,6 +626,8 @@ export function drink(options = {}) {
    * Returns `update(seconds, { tilt, level, foam, age, frost })`, once a frame. The surface follows `root` by itself unless
    * `tilt` ([x, z], its slope) is given. `level` is the share that is left, `age` how many seconds it has stood.
    * `foam` is the share of the foam or crema that is there. With `seconds` at Infinity the drink lies still.
+   * For service, pass a fractional `ice` count, its starting `offset` in metres along x, `garnish` and `milk` from 0 to 1,
+   * and the first pour as `mix: { colour, haze, share }`. Omit them to show the finished drink.
    */
   function live({ detail = 'full', bright = 1, deep = 0 } = {}) {
     if (!['full', 'light'].includes(detail)) throw RangeError('Expected detail full or light')
@@ -676,9 +690,31 @@ export function drink(options = {}) {
     totalEmissiveRadiance += drinkSeen * (1. - drinkHaze.x);
   }`])
     })
-    if (cap) moving(cap, cap.material.clone(), 'foam', shader => {
+    const drawing = COFFEE.has(top) && top !== 'crema'
+    if (cap && drawing) {
+      uniforms.drinkMilk = { value: 1 }
+      uniforms.drinkCrema = { value: coffeeTextures(light ? 256 : 512, 'crema', froth).map }
+    }
+    if (cap) moving(cap, cap.material.clone(), drawing ? 'milk' : 'foam', shader => {
+      // The centre spreads out while the last milk draws the pattern. At
+      // full size sample the regular map at its original coordinates.
+      if (drawing) shader.fragmentShader = 'uniform sampler2D drinkCrema;\nuniform float drinkMilk;\n' + swap(shader.fragmentShader, ['#include <map_fragment>', `
+  if (drinkMilk == 1.) {
+    #include <map_fragment>
+  } else {
+    vec2 spot = vMapUv - .5;
+    float bloom = smoothstep(.3, 1., drinkMilk);
+    vec3 dark = texture2D(drinkCrema, vMapUv).rgb;
+    vec3 pattern = texture2D(map, .5 + spot / max(.035, bloom)).rgb;
+    float edge = 1. - smoothstep(.46 * bloom, .54 * bloom + .001, length(spot));
+    diffuseColor.rgb *= mix(dark, pattern, mix(edge * smoothstep(.3, .45, drinkMilk), 1., smoothstep(.9, 1., drinkMilk)));
+  }
+`])
       shader.vertexShader = PLACE_GLSL + VERTEX_GLSL + swap(shader.vertexShader, ...settled)
     })
+    // A material walker finds map and normalMap, but this sampler only
+    // occurs in the shader. Release it when the live cap leaves the scene.
+    if (cap && drawing) cap.material.addEventListener('dispose', () => uniforms.drinkCrema.value.dispose())
     if (blocks.length) {
       const coat = new MeshPhysicalMaterial({ name: 'Ice', color: 0, roughness: .05, ior: 1.31 }), frame = `
   vDrinkAt = (drinkRoot * modelMatrix * vec4(transformed, 1.)).xyz; vDrinkOut = mat3(drinkRoot * modelMatrix) * objectNormal; vDrinkPart = vec3(0.); vDrinkView = mat3(viewMatrix) * inverse(mat3(drinkRoot));
@@ -739,8 +775,34 @@ export function drink(options = {}) {
     let last = null, turned = 0
     const motion = sloshing(), slope = new Vector2(), most = now => max(0, (rim - .001 - now) / radius(rim - .001))
 
-    return function update(seconds, { tilt, level: share = 1, foam: covered = 1, age: stood = age, frost: cold = frost, lace: clings = 1, surge = 0, rush = 0 } = {}) {
-      for (const [name, value] of [['level', share], ['foam', covered], ['lace', clings], ['surge', surge], ['rush', rush]]) if (!Number.isFinite(value) || value < 0 || value > 1) throw RangeError(`Expected ${name} from 0 to 1`)
+    // Keep the absorption and scattered light of each pour. A clear
+    // spirit changes how far one sees through the drink as well as its hue.
+    const finalTint = uniforms.drinkTint.value.clone(), finalTake = uniforms.drinkTake.value.clone(), finalGlow = uniforms.drinkGlow.value
+    let first = null
+    function blend(pour) {
+      if (!pour && !first) return
+      const amount = pour ? pour.share : 0
+      if (pour) {
+        const colour = colourOf(pour.colour, 'mix.colour'), body = pour.haze ?? 0
+        if (![amount, body].every(v => Number.isFinite(v) && v >= 0 && v <= 1)) throw RangeError('Expected mix.share and mix.haze from 0 to 1')
+        if (!first || first.colour !== colour || first.body !== body) first = {
+          colour, body, tint: new Vector3(...new Color(colour).toArray()), take: new Vector3(...absorption(colour, cavity.cup)),
+          glow: glowOf(colour, { fizz, haze: body }) * (1 - .47 * deep)
+        }
+      }
+      uniforms.drinkTint.value.lerpVectors(finalTint, first.tint, amount)
+      uniforms.drinkTake.value.lerpVectors(finalTake, first.take, amount)
+      uniforms.drinkGlow.value = mix(finalGlow, first.glow, amount)
+      uniforms.drinkHaze.value.x = mix(haze, first.body, amount)
+      if (!pour) first = null
+    }
+    return function update(seconds, { tilt, level: share = 1, foam: covered = 1, age: stood = age, frost: cold = frost, lace: clings = 1, surge = 0, rush = 0,
+      ice: count = ice, offset = 0, garnish: placed = 1, mix: pour, milk = 1 } = {}) {
+      for (const [name, value] of [['level', share], ['foam', covered], ['lace', clings], ['surge', surge], ['rush', rush], ['garnish', placed], ['milk', milk]]) if (!Number.isFinite(value) || value < 0 || value > 1) throw RangeError(`Expected ${name} from 0 to 1`)
+      if (!Number.isFinite(count) || count < 0 || count > ice) throw RangeError('Expected ice from 0 to ' + ice)
+      if (!Number.isFinite(offset)) throw RangeError('Expected offset in metres')
+      blend(pour)
+      if (uniforms.drinkMilk) uniforms.drinkMilk.value = milk
       const now = mix(floor, level, share), room = most(now)
       root.updateWorldMatrix(true, false)
       if (tilt) slope.set(...tilt).clampLength(0, room)
@@ -756,8 +818,10 @@ export function drink(options = {}) {
       uniforms.drinkRush.value = rush
       const there = share > .004
       // In a cup one sees nothing of the drink under a head or crema, so its shader can rest.
-      liquid.visible = there && !(cavity.cup && cap)
-      if (cap) cap.visible = there
+      const topped = !!cap && covered > 0
+      liquid.visible = there && !(cavity.cup && topped)
+      if (cap) cap.visible = there && topped
+      uniforms.drinkHaze.value.y = topped ? 1 : 0
       if (ringed) { ringed.visible = there; ringed.position.y = now - level; ringed.rotation.set(Math.atan(z), 0, -Math.atan(x)); ringed.scale.setScalar(min(1, radius(now) / R)) }
       if (film) {
         film.userData.cut.value = thick * .8 * stays
@@ -767,15 +831,30 @@ export function drink(options = {}) {
         film.visible = clings > 0
       }
       settle(now, x, z, cap ? thick * stays : 0)
+      // The ray tracer reads a prefix of each array. Stop before hidden
+      // pieces so they cannot refract, and never pass a zero-sized cube.
+      uniforms.drinkIce.value = Math.ceil(count)
       blocks.forEach(({ mesh, half }, i) => {
+        mesh.visible = i < count
+        if (!mesh.visible) return
+        const fall = min(1, count - i)
+        if (fall < 1) {
+          mesh.position.y = mix(drop, mesh.position.y, fall * fall)
+          mesh.position.x += offset * (1 - fall)
+        }
         uniforms.drinkIceAt.value[i].set(...mesh.position, half * mesh.scale.x * .985)
         uniforms.drinkIceTurn.value[i].set(...mesh.quaternion)
       })
+      if (trim) {
+        trim.group.visible = placed > 0
+        if (placed < 1) for (const { mesh } of trim.balls) mesh.position.y = mix(drop, mesh.position.y, placed * placed)
+        uniforms.drinkBalls.value = placed > 0 ? spheres.length : 0
+      }
       spheres.forEach((b, i) => uniforms.drinkBallAt.value[i].set(...b.mesh.position, b.r))
       const wet = clamp(cold * (stood ? .35 + .65 * dewed(stood) : 1))
       if (wet && !dew && !cavity.cup) root.add(dew = chill(1))
       if (dew) dew.material.opacity = wet
     }
   }
-  return { root, level, inside: { floor, rim, brim, radius }, live }
+  return { root, level, inside: { floor, rim, brim, radius }, live, inHand }
 }
