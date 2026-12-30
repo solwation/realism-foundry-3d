@@ -57,8 +57,11 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
       ...(seconds ? [turn('Second', 'rotateZ', t => -tau * t * rate / 60)] : []))
   }
   if (kind === 'fridge') demo('Open door', turn('Door', 'rotateY', t => 1.15 * cycle(t)))
-  if (kind === 'taps') demo('Tap levers', ...matching(/^Lever-\d+$/).map((lever, i) =>
-    turn(lever.name, 'rotateX', t => -.32 * cycle(t - i * .4))))
+  if (kind === 'taps') demo('Tap levers', ...matching(/^Lever-\d+$/).flatMap((lever, i) => {
+    const angle = t => -.32 * cycle(t - i * .4)
+    const hanging = lever.children.filter(part => part.name.startsWith('Hanger-'))
+    return [turn(lever.name, 'rotateX', angle), ...hanging.map(part => turn(part.name, 'rotateX', t => -angle(t)))]
+  }))
   if (kind === 'shaker' || kind === 'toolMat') {
     const height = find('Cap')?.position.y
     if (height) demo('Lift shaker cap', lift('Cap', u => height * .17 * u))

@@ -175,61 +175,68 @@ function casting(kind) {
   return geometry.scale(.001, .001, .001)
 }
 
-const FAN = [
-  [{ x: 0, z: 0, roll: 0 }],
-  [{ x: -.023, z: 0, roll: -.17 }, { x: .023, z: .003, roll: .17 }],
-  [{ x: -.037, z: 0, roll: -.24 }, { x: 0, z: .003, roll: 0 }, { x: .037, z: .006, roll: .24 }],
-  [{ x: -.050, z: 0, roll: -.2 }, { x: -.022, z: .003, roll: -.07 }, { x: .015, z: .006, roll: .07 }, { x: .044, z: .009, roll: .2 }],
-]
-
-/** Unlike the thin cards, two castings cannot overlap. Reserve the last
- * one or two spaces in the fan and let their backs clear the papers. */
-const CHARM_WIDTH = [0, .12, .10, .086, .064]
-
-// A loop round the pull and a short chain to each eyelet. Link planes alternate by 90 degrees.
-function chain(end, low) {
-  const length = end.length(), count = Math.ceil(length / .008)
-  const links = Array.from({ length: count }, (_, i) =>
-    new THREE.TorusGeometry(.003, .0009, low ? 3 : 5, low ? 6 : 10)
-      .scale(1, length / count / .005, 1).rotateY(i % 2 * Math.PI / 2)
-      .translate(0, length * (i + .5) / count, 0))
-  return mergeGeometries(links).applyQuaternion(new THREE.Quaternion()
-    .setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().normalize()))
+// A rigid bracket carries the load out from the metal band on the pull.
+// The rail clears the grip even with the lever tipped 0.32 rad towards the server.
+const railY = .1825, railZ = .061, railRadius = .0015
+function bracket(waist, span, low) {
+  const sides = low ? 8 : 16, fork = .010
+  const parts = [
+    new THREE.TorusGeometry(waist, .0018, low ? 4 : 8, low ? 12 : 32).rotateX(Math.PI / 2),
+    new THREE.CylinderGeometry(railRadius, railRadius, Math.max(2 * fork, span) + .008, sides)
+      .rotateZ(Math.PI / 2).translate(0, 0, railZ)
+  ]
+  const start = Math.sqrt(waist ** 2 - fork ** 2)
+  for (const x of [-fork, fork]) {
+    parts.push(new THREE.CylinderGeometry(.002, .002, railZ - start, sides)
+      .rotateX(Math.PI / 2).translate(x, 0, (railZ + start) / 2))
+  }
+  return mergeGeometries(parts)
 }
 
-export function hangTags(arm, n, tags, low, metal) {
+// Three taut links and an eye let into the tag. Adjacent rings touch at
+// their inside radii. The top link turns freely about the rail's X axis.
+const radius = .003, wire = .0006, bore = radius - wire
+const first = bore - railRadius, eye = first + 6 * bore
+function chain(low) {
+  const links = Array.from({ length: 4 }, (_, i) =>
+    new THREE.TorusGeometry(radius, wire, low ? 4 : 6, low ? 8 : 16)
+      .rotateY(i % 2 ? 0 : Math.PI / 2)
+      .translate(0, -first - 2 * bore * i, 0))
+  return mergeGeometries(links)
+}
+
+export function hangTags(arm, n, tags, low, metal, waist = .0305) {
   if (!Array.isArray(tags) || tags.length > 4) throw RangeError('Expected up to four hanging tags')
   if (!tags.length) return
-  const loop = new THREE.Mesh(new THREE.TorusGeometry(.032, .002, low ? 4 : 8, low ? 12 : 32), metal)
-  loop.rotation.x = Math.PI / 2
-  loop.position.y = .19
+  const pitch = .204 / tags.length, span = (tags.length - 1) * pitch
+  const loop = new THREE.Mesh(bracket(waist, span, low), metal)
+  loop.position.y = railY
   loop.name = 'Loop-' + n
   arm.add(loop)
   let cast = 0
   for (const [i, { shape, face }] of tags.entries()) {
-    const card = shape === 'card', fan = FAN[tags.length - 1][i], width = CHARM_WIDTH[tags.length]
+    const card = shape === 'card'
     if (!card) cast++
     if (!['card', 'barrel', 'clock', 'star', 'glass'].includes(shape) || (card && cast) || cast > 2) {
       throw RangeError('Cards first, followed by up to two cast tags')
     }
     const group = new THREE.Group(), id = n + '-' + (i + 1)
     group.name = 'Hanger-' + id
-    group.position.set(0, .19, .032)
+    group.position.set(i * pitch - span / 2, railY, railZ)
     arm.add(group)
     const tag = new THREE.Mesh(casting(shape), sign(shape, face, i))
     tag.name = 'Tag-' + id
-    const x = tags.length === 1 ? 0 : .106 - width / 2 - (tags.length - 1 - i) * (width + .002)
-    if (card) {
-      tag.rotation.z = fan.roll
-      tag.position.set(fan.x, 0, .002 + fan.z)
-      tag.translateY(-.059)
-    } else {
-      tag.scale.set(width / .1, .98, 1)
-      tag.position.set(x, -.06, .033)
-    }
-    tag.updateMatrix()
-    const anchor = new THREE.Vector3(0, card ? .035 : .04, card ? .001 : 0).applyMatrix4(tag.matrix)
-    const links = new THREE.Mesh(chain(anchor, low), metal)
+    // Keep a narrow fan on the cards by piercing each slightly off centre.
+    // In every case the centre of the sign is directly below its bearing.
+    const roll = card ? (i - (tags.length - 1) / 2) * .06 : 0
+    tag.rotation.z = roll
+    tag.geometry.computeBoundingBox()
+    const { max } = tag.geometry.boundingBox
+    const width = 2 * (max.x + max.y * Math.abs(Math.sin(roll)))
+    const scale = Math.min(card ? .89 : .84, (pitch - .004) / width)
+    tag.scale.setScalar(scale)
+    tag.position.y = -eye - bore - scale * max.y / Math.cos(roll)
+    const links = new THREE.Mesh(chain(low), metal)
     links.name = 'Chain-' + id
     group.add(links, tag)
   }

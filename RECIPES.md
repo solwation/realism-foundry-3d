@@ -710,7 +710,9 @@ const { root, points, levers } = taps({ count: 2 }, {
   hangers: [[{ shape: 'card', face: 'A' }, { shape: 'star', face: '7' }], []]
 })
 levers[0].rotation.x = -.3
-const hanger = root.getObjectByName('Hanger-1-2')
+for (const part of levers[0].children) {
+  if (part.name.startsWith('Hanger-')) part.rotation.x = -levers[0].rotation.x
+}
 ```
 
 The optional second argument is for the application. Use short text or a
@@ -720,8 +722,12 @@ period, slash, plus and minus. For other lettering supply an sRGB texture
 with `flipY = false` and its top at v=0. Allow 320 × 128 for the plate, a
 square cropped to an oval for a label and a square clipped to the casting
 for a tag. Use up to four tags on each `Lever-1`, with cards first and up
-to two castings last. Each `Hanger-1-1` turns at the loop and carries its
-chain and tag. An empty array on a lever leaves it bare. The host chooses
+to two castings last. The metal band carries a rigid rail 61 mm in front of
+the lever axis. Each `Hanger-1-1` pivots on it with three taut links and an
+eyelet. Signs scale to fit side by side. The example above keeps them
+vertical during a slow pull towards the server, as in the studio demo.
+The GLB stores the rest pose and pivots. Swing and inertia are not simulated.
+An empty array on a lever leaves it bare. The host chooses
 the signs and handles movement, pouring and the rights to any supplied art.
 
 For a close view of one pour, `tapOutlet({ segments: 40, finish: 'brass' })`

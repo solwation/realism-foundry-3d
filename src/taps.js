@@ -100,6 +100,7 @@ function tray(count, sides) {
 function leverParts(tall, sides) {
   const waist = tall ? .0255 : .0305
   return {
+    waist,
     stem: mergeGeometries([
       turned([[.026, 0], [.026, .044], [.017, .051], [.011, .056], [.011, .156],
         [.018, .157], [.017, .164], [0, .166]], sides).translate(0, .24 - PIVOT, 0),
@@ -187,12 +188,12 @@ export function taps({
     root.add(arm)
     levers.push(arm)
     if (!parts.has(tall[i])) parts.set(tall[i], leverParts(tall[i], sides))
-    const { stem, pull } = parts.get(tall[i])
+    const { stem, pull, waist } = parts.get(tall[i])
     add(arm, 'Stem-' + n, stem, metal)
     add(arm, 'Grip-' + n, grip, walnut)
     add(arm, 'Pull-' + n, pull, porcelain)
     const shape = tags === 'mixed' ? ['star', 'barrel', 'clock', 'glass', 'card'][i % 5] : tags
-    hangTags(arm, n, hangers[i] ?? (shape === 'none' ? [] : [{ shape, face: String(n) }]), low, metal)
+    hangTags(arm, n, hangers[i] ?? (shape === 'none' ? [] : [{ shape, face: String(n) }]), low, metal, waist)
     points.push({ pivot: arm.position.toArray(), knob: [x, KNOB + lift, 0], spout: [x, SPOUT_TIP.y + lift, SPOUT_TIP.z] })
   }
   add(root, 'Tower', mergeGeometries(brass), metal)

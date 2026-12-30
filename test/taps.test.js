@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { animations } from '../site/playback.js'
 import { pixelRows } from '../ci/pixels.js'
 import { tapOutlet, taps } from '../src/taps.js'
 
@@ -49,6 +50,7 @@ test('the saved tower keeps its outlet positions, artwork and independent pivots
   const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   const root = scene.getObjectByName('Taps')
   inspectTower(root, 3, .467)
+  inspectHangers(root)
   near(box(root).max.x, .352)
   for (const name of ['Plate', 'Label-2', 'Tag-2-1']) assert.ok(root.getObjectByName(name).material.map)
   const lever = root.getObjectByName('Lever-2'), hanging = lever.getObjectByName('Hanger-2-1')
@@ -59,6 +61,63 @@ test('the saved tower keeps its outlet positions, artwork and independent pivots
   assert.ok(box(tag).max.z < start.max.z)
   near(root.getObjectByName('Lever-1').rotation.x, 0)
   assert.deepEqual(box(root.getObjectByName('Faucets')), fixed)
+})
+
+// The inner edges of adjacent links touch on the vertical load axis.
+function inspectLinks(mesh) {
+  const vertices = mesh.geometry.attributes.position
+  const perRing = vertices.count / 4
+  let contact = .0015 // top of the rail
+  for (let i = 0; i < 4; i++) {
+    const axis = []
+    for (let j = i * perRing; j < (i + 1) * perRing; j++) {
+      if (Math.hypot(vertices.getX(j), vertices.getZ(j)) < 1e-7) axis.push(vertices.getY(j))
+    }
+    const heights = [...new Set(axis)].sort((a, b) => b - a)
+    near(heights[1], contact)
+    contact = heights[2]
+  }
+}
+
+function inspectHangers(root) {
+  inspectLinks(root.getObjectByName('Chain-1-1'))
+  const [motion] = animations('taps', {}, { root })
+  for (const t of [0, .5, 1, 1.5, 2, 2.4, 2.8]) {
+    motion.sample(t)
+    root.updateMatrixWorld(true)
+    for (const lever of root.children.filter(node => node.name.startsWith('Lever-'))) {
+      const rail = lever.children.find(node => node.name.startsWith('Loop-'))
+      let edge = -Infinity
+      for (const hanger of lever.children.filter(node => node.name.startsWith('Hanger-'))) {
+        const id = hanger.name.slice(7), tag = root.getObjectByName('Tag-' + id)
+        const anchor = hanger.getWorldPosition(new Vector3()), centre = tag.getWorldPosition(new Vector3())
+        const chain = box(root.getObjectByName('Chain-' + id)), sign = box(tag)
+        // The support is on the rail, the last ring bites into the tag,
+        // and the load hangs plumb throughout the stroke.
+        assert.ok(box(rail).containsPoint(anchor))
+        near(centre.x, anchor.x)
+        near(centre.z, anchor.z)
+        assert.ok(centre.y < anchor.y && chain.containsPoint(anchor) && chain.intersectsBox(sign))
+        assert.ok(sign.min.x > edge)
+        edge = sign.max.x
+        // Above the oval badge, in front of the wooden grip and stem.
+        assert.ok(sign.min.y > lever.position.y + .074)
+        const back = lever.worldToLocal(new Vector3(centre.x, sign.min.y, sign.min.z))
+        assert.ok(back.z > (back.y < .089 ? .011 : .015))
+      }
+    }
+  }
+  motion.reset()
+}
+
+test('single, mixed and multiple signs hang below their own bearings at either detail', () => {
+  for (const detail of ['low', 'high']) {
+    const hangers = [['card'], ['star'], ['barrel', 'glass'], ['card', 'card', 'card'],
+      ['card', 'card', 'clock', 'star'], ['card', 'card', 'card', 'card']]
+      .map(row => row.map((shape, i) => ({ shape, face: String(i + 1) })))
+    const { root } = taps({ count: hangers.length, detail }, { hangers })
+    inspectHangers(root)
+  }
 })
 
 test('phone detail keeps moving parts and contact points with fewer triangles', () => {
