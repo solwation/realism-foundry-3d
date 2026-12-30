@@ -179,9 +179,8 @@ async function check(browser, base, view) {
   await checkActions()
   const rest = await pixels()
   // Catch even one moving frame on a slow software renderer.
-  const wake = page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'true')
-  await pan(page, view === 'phone')
-  await wake
+  const wakes = act => Promise.all([page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'true'), act()])
+  await wakes(() => pan(page, view === 'phone'))
   assert.ok(await page.isVisible('#play'))
   await page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'false')
   assert.ok(await pixels() !== rest, 'pan persists after settling')
@@ -217,9 +216,7 @@ async function check(browser, base, view) {
   assert.ok(seated !== upright, 'the last pose stays')
   assert.equal(await drawn(), 0, 'nothing is drawn at rest')
   assert.ok(await page.isEnabled('#stop'))
-  const woken = page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'true')
-  await pan(page, view === 'phone')
-  await woken
+  await wakes(() => pan(page, view === 'phone'))
   await rested()
   assert.equal(await drawn(), 0, 'clothes rest again after a pan')
   await page.locator('#stage canvas').press('ArrowLeft')
@@ -237,8 +234,7 @@ async function check(browser, base, view) {
   const canvas = page.locator('#stage canvas')
   await canvas.press('ArrowLeft')
   await active(false)
-  await canvas.press('Space+ArrowRight')
-  await active(true)
+  await wakes(() => canvas.press('Space+ArrowRight'))
   await page.getByRole('button', { name: 'Stemmed goblet' }).click()
   await active(false)
   await canvas.press('Space+ArrowRight')
