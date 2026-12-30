@@ -95,6 +95,7 @@ function mount(model,reset=true){
       m.geometry?.dispose()
       m.material?.map?.dispose()
       m.material?.roughnessMap?.dispose()
+      m.material?.normalMap?.dispose()
       m.material?.emissiveMap?.dispose()
       m.material?.dispose()
     })

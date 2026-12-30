@@ -1,3 +1,4 @@
+import { textile } from './finishes.ts'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { material } from './materials.js'
@@ -78,7 +79,8 @@ export function stool({
   if (!low) profile.splice(5, 0, [.174, .068], [.164, .073])
   const pad = turn(profile, around).scale(scale, 1, scale)
   tone(pad, (x, y, z) => .72 + .28 * (1 - Math.hypot(x, z) / radius))
-  add(root, 'Cushion', pad.translate(0, height - .082, 0), cloth)
+  const cushion = add(root, 'Cushion', pad.translate(0, height - .082, 0), cloth)
+  if (!low && upholstery !== 'oxblood') textile(cushion, 'pile')
   const beads = [hoop(.187 * scale, .0035, height - .05)]
   if (!low) {
     for (let i = 0; i < around; i++) {
@@ -216,6 +218,14 @@ export function banquette({
   const { seats, setLoads } = cushions(root, cloth, size.length, size.bays, low)
   const centre = seats[Math.floor(seats.length / 2)]
   setLoads([{ x: centre.seat[0], weight: compression }])
+  if (!low && upholstery !== 'oxblood') {
+    const tufting = root.getObjectByName('Tufting')
+    textile(tufting, 'pile')
+    for (const piece of root.children) if (piece.material === cloth) {
+      piece.material = tufting.material
+      textile(piece, 'pile')
+    }
+  }
   root.userData.seats = seats
   return { root, seats, setLoads }
 }

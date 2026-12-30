@@ -96,3 +96,15 @@ test('invalid lamp options are rejected without resizing or dimming', () => {
     assert.throws(() => lamp(options), RangeError)
   }
 })
+
+test('silk retains a separate weave, including a valid tangent at the closed pole', () => {
+  for (const size of [.5, 2]) {
+    const shade = lamp({ style: 'table', size }).root.getObjectByName('Shade')
+    const { tangent, uv, uv1 } = shade.geometry.attributes
+    assert.equal(shade.material.normalMap.channel, 1)
+    assert.equal(shade.material.emissiveMap.channel, 0)
+    assert.ok(uv1 && tangent && uv.count === uv1.count)
+    for (let i = 0; i < tangent.count; i++) near(new Vector3().fromBufferAttribute(tangent, i).length(), 1)
+  }
+  assert.equal(lamp({ style: 'table', detail: 'low' }).root.getObjectByName('Shade').material.normalMap, null)
+})

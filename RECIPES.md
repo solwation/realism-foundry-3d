@@ -1053,9 +1053,9 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 
 The catalog's `when` rules also lock **seat** and **grip** until they apply.
 
-The default GLB has one mesh for each of `Skin`, `Shirt`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
+The default GLB has one mesh for each of `Skin`, `Shirt`, `Bindings`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
 `Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
-tapered strand. A clean-shaven figure has 29,000–45,000 triangles in 1.1–1.6 MB. A beard
+tapered strand. A clean-shaven figure has 30,000–47,000 triangles in 1.2–1.8 MB. A beard
 adds up to 27,000 triangles and 1.4 MB. Skin, eyes and hair carry their colours in
 COLOR_0. Skin and hair also have a PNG texture each: multiply the two, as glTF does. The
 hair is cut out with an alpha test, so it needs no sorting. Light a scene for
@@ -1140,7 +1140,7 @@ The [checked shirt](examples/checked-shirt.glb) shows the button-up at 1.75 m.
 The placket follows the chest and the sleeve extensions start on the existing
 sleeve edges. The collar rises about 26 mm, the cuffs roll back about 29 mm and
 the buttons are 12 mm across at that stature. These are estimates for viewing
-from 1–5 m. The materials are matte. A stripe repeats every 38 mm and a check
+from 1–5 m. The cloth is matte with a grazing sheen. A stripe repeats every 38 mm and a check
 every 60 mm. Patterns use a repeating PNG projected across the front and back,
 so checks stretch at the sides. The cloth follows the same bones as the body.
 The sleeves share the weights at their seam and follow the skin around the
@@ -1149,18 +1149,48 @@ poke-through on bends. Vertex numbering stays the same. There is no cloth
 simulation.
 
 Both collared tops add a `Tailoring` mesh with vertex colours. The button-up
-adds `Sleeves` too. A pattern adds UVs and a colour map to `Shirt` and any
-`Sleeves`. Existing options keep the original T-shirt. On the example figure
-a plain polo adds 1,176 triangles and 35 kB. A plain button-up adds 1,854
-triangles and 71 kB. With checks the whole saved figure is 1,295,656 bytes.
+adds `Sleeves` too. A pattern adds a separate colour map to `Shirt` and any
+`Sleeves`. The checked figure takes 1,457,964 bytes with 37,817 triangles.
+No recipe migration is required.
+
+### Fabric surfaces
+
+Use the [plain T-shirt](examples/woman.glb) and [checked poplin](examples/checked-shirt.glb)
+to compare at 0.4 m and 3 m under a side light. The extra `Bindings` mesh turns
+the existing openings back by 6–11 mm, lifting the fold up to 2 mm. Two rows
+of topstitch share an 8 × 32 tile with a pitch near 3.5 mm. The fitted collar,
+cuffs and double rolls keep their original cuts. Dimensions are estimates.
+A T-shirt with trousers adds one draw and 1,520 triangles for the edges.
+The plain example grows from 1,454,916 to 1,579,852 bytes.
+
+| Surface | Treatment |
+| --- | --- |
+| T-shirt, polo, sports top and briefs | Knit loops, opaque even in Plain |
+| Button-up, sleeves and trainer uppers | Crossed yarns |
+| Trousers | Diagonal twill |
+| Felt hat, tree skirt, velvet bows, ribbons, wine and green upholstery | Short pile over the existing shaping and welts |
+| Pleated table lamp | Silk with a separate emission map |
+| Leather (including oxblood and dog collars), shoe soles, party paper and foil, metal, glass, timber, skin, hair and fur | Retain their own finishes |
+
+Small details batched with the surrounding material share its surface response.
+Examples include buttons on the placket, shoe laces, hat trim and the hair tie.
+The 48 × 48 linear normal and roughness tiles are mipmapped. They repeat
+every 12 mm in the projected cut, so the scale stays fixed as sizes change.
+Projection can stretch on oblique surfaces, and posing can stretch the cut.
+Velvet seats retain the coarser crush map. The added attributes bring the saved
+banquette from 796,000 to 1,130,080 bytes and the wreath from 382,676 to
+415,368 bytes. Choose low detail for furniture, winter, lamps, hats or shoes
+to skip the fibre layer on those parts. GLB carries tangents, surface maps and
+`KHR_materials_sheen`. Viewers without sheen retain relief and roughness.
+No studio shader is required.
 
 ### Hats and fitted shoes
 
 The [Alpine hat](examples/alpine.glb) shows the feather, twisted cord and curved
 leather toe seams at 1.75 m. At this scale the felt brim is about 35 mm wide at
 the sides and the cone about 141 mm high before its topper. Those are design
-estimates for a camera 1–5 m away. The GLB contains 38,636 triangles and takes
-1,427,212 bytes. Setting both detail options to `low` gives 36,586 triangles.
+estimates for a camera 1–5 m away. The GLB contains 39,676 triangles and takes
+1,638,648 bytes. Setting both detail options to `low` gives 37,626 triangles.
 
 [Hats](src/hats.js) fit the head over the ears and brows or rest on the scalp
 with an elastic under the chin. Hair compresses under the hat. `Hat` follows

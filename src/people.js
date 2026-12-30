@@ -1,6 +1,7 @@
+import { textile, textileTangents } from './finishes.ts'
 import { BoxGeometry, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { dressHuman, lineHems } from './clothes.js'
+import { bindEdges, dressHuman, lineHems } from './clothes.js'
 import { fitShoes, shoeStyles } from './footwear.js'
 import { walk } from './walk.js'
 import { holdMug } from './mug-grip.js'
@@ -392,6 +393,7 @@ export function human({ skinMap: photo, ...options } = {}) {
       index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? bare, i => ties(first + (split ? split.of[i] : i)))
   }
   if (footwear) footwear.draw(mesh)
+  bindEdges(root, mesh, o.top)
   if (!trousers) lineHems(root.getObjectByName('Briefs'))
   if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
   if (shirt) dressHuman(root, o, mesh, faceSurface().at)
@@ -432,6 +434,13 @@ export function human({ skinMap: photo, ...options } = {}) {
     })
   }
   if (o.hat !== 'none') dressHead(root, mesh, o, clothColours[o.hatColour], eyeY, eyeZ, scale)
+  const fabrics = {
+    Shirt: o.top === 'button-up' ? 'plain' : 'knit', Trousers: 'twill', Briefs: 'knit', SportsTop: 'knit',
+    Sleeves: 'plain', Tailoring: o.top === 'polo' ? 'knit' : 'plain',
+  }
+  if (o.hatDetail === 'high' && ['felt', 'tuft'].includes(o.hat)) fabrics.Hat = 'pile'
+  if (o.shoeDetail === 'high' && o.shoeStyle === 'trainers') fabrics.Shoes = 'plain'
+  for (const piece of root.children) if (fabrics[piece.name]) textile(piece, fabrics[piece.name])
   if (bones) takePose(root, bones, o, scale)
   return { root }
 }
@@ -495,6 +504,7 @@ function takePose(root, bones, o, scale) {
     for (const mesh of meshes) {
       const { position, normal } = posed(mesh), { geometry } = mesh, still = new Mesh(geometry, mesh.material)
       geometry.attributes.position.array.set(position); geometry.attributes.normal.array.set(normal)
+      if (mesh.material.normalMap) textileTangents(geometry, mesh.material.normalMap.channel)
       geometry.deleteAttribute('skinIndex'); geometry.deleteAttribute('skinWeight')
       still.name = mesh.name
       root.children[root.children.indexOf(mesh)] = still

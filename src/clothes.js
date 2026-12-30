@@ -212,6 +212,56 @@ function roll(part, sleeve, skin, dye, mm) {
   panel(part, rows)
 }
 
+// Fold back each raw opening onto the garment along its local tangent plane.
+// Use a single draw for all turned edges. The duplicated last column closes
+// the stitch repeat without changing the source cut or splitting its weights.
+export function bindEdges(root, mesh, top) {
+  const part = { position: [], colours: [], uv: [], index: [] }, ties = []
+  for (const name of ['Shirt', 'Trousers', 'SportsTop', 'Briefs']) {
+    const piece = root.getObjectByName(name)
+    if (!piece) continue
+    const { normal, skinIndex, skinWeight } = piece.geometry.attributes
+    const points = vertices(piece), dye = piece.material.color
+    const rings = rims(piece.geometry.index.array)
+    // Polo and button-up collars, ribbed cuffs and rolls already enclose
+    // their openings. Leave only the bottom hem on these two cuts.
+    const bottom = rings.slice().sort((a, b) => mean(a.map(i => points[i])).y - mean(b.map(i => points[i])).y)[0]
+    for (const ring of rings) {
+      if (name === 'Shirt' && top !== 't-shirt' && ring !== bottom) continue
+      const length = ring.length, run = [0]
+      for (const [k, i] of ring.entries()) run.push(run[k] + points[i].distanceTo(points[ring[(k+1)%length]]))
+      const stitches = Math.round(run[length]/.0035)
+      const width = name === 'SportsTop' || name === 'Briefs' ? .006 : .011
+      for (let k = 0; k <= length; k++) {
+        const i = ring[k%length], p = points[i]
+        const out = new Vector3().fromBufferAttribute(normal, i)
+        const along = points[ring[(k+1)%length]].clone().sub(points[ring[(k+length-1)%length]])
+        const inside = new Vector3().crossVectors(out, along).normalize()
+        // Fraction of binding width, height above surface in mm, dye factor.
+        const profile = [[0, 0, .52], [0, 1.5, .76], [.2, 2, 1], [.85, 1.8, .91], [1, -.4, .55]]
+        for (const [j, [v, lift, tone]] of profile.entries()) {
+          const a = ties.length, b = a - profile.length
+          part.position.push(...p.clone().addScaledVector(out, lift/1000).addScaledVector(inside, v*width).toArray())
+          part.colours.push(...dye.clone().multiplyScalar(tone).toArray())
+          part.uv.push(run[k]*stitches/run[length], v)
+          ties.push([skinIndex?.array.subarray(i*4, i*4+4), skinWeight?.array.subarray(i*4, i*4+4)])
+          if (k && j) part.index.push(b-1, a-1, a, b-1, a, b)
+        }
+      }
+    }
+  }
+  // Twin-needle topstitch, with a dark entry point and the glint of thread.
+  const pixels = new Uint8Array(8*32*4)
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 8; x++) {
+    const shade = y === 10 || y === 22 ? x < 2 ? 110 : 255 : y === 9 || y === 21 ? 175 : 232
+    pixels.set([shade, shade, shade, 255], 4*(8*y+x))
+  }
+  const map = Object.assign(new DataTexture(pixels, 8, 32), {
+    wrapS: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true
+  })
+  mesh('Bindings', part, { name: 'topstitch', side: DoubleSide, roughness: .85, map }, i => ties[i], 1)
+}
+
 // The lining closes the inside of a hem. Sharing the exact rim vertices
 // keeps it closed even as the legs turn at the hips. The outer normals stay.
 export function lineHems(mesh) {

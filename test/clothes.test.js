@@ -228,3 +228,33 @@ test('the chest joins every exposed edge and keeps the join on a moving rig', ()
   }
   assert.equal(edges.size, 0)
 })
+
+test('plain and printed cloth carry physical weave, independent print and rigged bindings', () => {
+  for (const height of [1.45, 2.1]) {
+    const { root } = human({ height, skeleton: 'humanoid', pattern: height < 2 ? 'plain' : 'checks' })
+    const shirt = part(root, 'Shirt'), trousers = part(root, 'Trousers')
+    for (const { material, geometry } of [shirt, trousers]) {
+      const { position, uv, uv1, tangent } = geometry.attributes
+      const tile = material.map ? uv1 : uv
+      assert.equal(material.normalMap.channel, material.map ? 1 : 0)
+      assert.equal(material.normalMap.image.width, 48)
+      assert.ok(material.sheen > 0 && !material.transparent)
+      assert.ok(material.roughnessMap === material.metalnessMap)
+      assert.ok(new Set(material.roughnessMap.image.data.filter((_, i) => i%4 === 1)).size > 10)
+      assert.ok(tangent.array.every(Number.isFinite))
+      for (let i = 0; i < position.count; i++) {
+        assert.ok(Math.abs(tile.getX(i)*.012 - position.getX(i) - .42*position.getZ(i)) < 1e-6)
+        assert.ok(Math.abs(new Vector3().fromBufferAttribute(tangent, i).length() - 1) < 1e-5)
+      }
+    }
+    assert.notDeepEqual(shirt.material.normalMap.image.data, trousers.material.normalMap.image.data)
+    const hems = part(root, 'Bindings')
+    assert.equal(hems.skeleton, shirt.skeleton)
+    assert.ok(hems.geometry.index.count / 3 < 1600)
+    assert.ok(hems.material.map && !hems.material.transparent)
+    const anchor = (mesh, i) => mesh.getVertexPosition(i, new Vector3()).toArray().join()
+    const cut = new Set([shirt, trousers].flatMap(mesh =>
+      Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => anchor(mesh, i))))
+    for (let i = 0; i < hems.geometry.attributes.position.count; i += 5) assert.ok(cut.has(anchor(hems, i)))
+  }
+})
