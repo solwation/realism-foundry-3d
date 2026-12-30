@@ -67,8 +67,8 @@ export function fabricDrag(stage, controls, draw, describe) {
       rotate = controls.enableRotate
       controls.enableRotate = false
       help = hint.textContent
-      hint.textContent = 'Drag to move · Scroll or pinch to zoom'
-      canvas.setAttribute('aria-label', 'Drag or use arrow keys to move the model. Escape to stop.')
+      hint.textContent = 'Drag to move · Space + drag or two fingers to pan · Scroll or pinch to zoom'
+      canvas.setAttribute('aria-label', 'Drag or use arrow keys to move the model. Hold Space and drag or slide two fingers to pan. Escape to stop.')
       describe('Drag and release')
     },
     nudge(horizontal, vertical) {

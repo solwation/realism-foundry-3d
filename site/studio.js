@@ -29,7 +29,45 @@ const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
-controls.enablePan=false
+// OrbitControls handles two-finger pan and pinch as a single gesture.
+// Capture Space + primary drag before orbit or fabric drag takes the pointer.
+controls.touches.TWO=T.TOUCH.DOLLY_PAN
+let space=false, panPointer=null
+function endPan(){
+  const id=panPointer?.pointerId
+  panPointer=null
+  if(id!=null && canvas.hasPointerCapture(id))canvas.releasePointerCapture(id)
+}
+function releaseSpace(){
+  space=false
+  endPan()
+}
+window.addEventListener('keydown',e=>{
+  if(e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented)return
+  if(e.target!==canvas && !(e.target===document.body && canvas.matches(':hover')))return
+  e.preventDefault()
+  if(!e.repeat)space=true
+})
+window.addEventListener('keyup',e=>{if(e.code==='Space')releaseSpace()})
+window.addEventListener('blur',releaseSpace)
+canvas.addEventListener('blur',releaseSpace)
+document.addEventListener('visibilitychange',releaseSpace)
+canvas.addEventListener('pointerdown',e=>{
+  if(!space||e.pointerType!=='mouse'||e.button!==0||!controls.enabled)return
+  e.stopImmediatePropagation()
+  canvas.focus({preventScroll:true})
+  canvas.setPointerCapture(e.pointerId)
+  panPointer=e
+},true)
+canvas.addEventListener('pointermove',e=>{
+  if(e.pointerId!==panPointer?.pointerId)return
+  controls.pan(e.clientX-panPointer.clientX,e.clientY-panPointer.clientY)
+  panPointer=e
+})
+canvas.addEventListener('pointerup',e=>{if(e.pointerId===panPointer?.pointerId)endPan()})
+for(const type of ['pointercancel','lostpointercapture']){
+  canvas.addEventListener(type,e=>{if(e.pointerId===panPointer?.pointerId)releaseSpace()})
+}
 controls.zoomSpeed=.65
 const player=playback($('stage'),draw,controls)
 function draw(){if(root)renderer.render(scene,camera)}
@@ -45,6 +83,7 @@ canvas.onkeydown=e=>{
   controls.update()
 }
 function frame(){
+  endPan()
   if(player.drag.active)player.stop()
   const bounds=new T.Box3().setFromObject(root,true)
   const size=bounds.getSize(new T.Vector3())
@@ -153,7 +192,7 @@ function describe(update=true){
   $('copy').textContent='Copy JSON'
   for(const [i,b] of [...$('saved').children].entries())b.setAttribute('aria-pressed',String(catalog.saved[i]===active))
 }
-const hint='Drag to orbit · Scroll or pinch to zoom'
+const hint='Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 motion.addEventListener('change',()=>{
   player.stop()

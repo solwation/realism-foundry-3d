@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { catalog } from './cases.js'
 import { checkSharing } from './sharing.js'
+import { checkPan } from './pan.js'
 import { inspect } from './glb.js'
 import { listen, preview, root } from './preview.js'
 
@@ -92,6 +93,8 @@ async function check(browser, base, view) {
   await page.goto(base)
   await page.waitForFunction(() => !document.getElementById('download').disabled, null, { timeout: 120000 })
   assert.equal(await page.locator('#saved button').count(), catalog.saved.length)
+  step = 'camera pan'
+  await checkPan(page, view === 'phone')
   step = 'animation review'
   await page.getByRole('button', { name: 'Drinks fridge' }).click()
   assert.match(await page.textContent('#animation-source'), /Studio demo/)
