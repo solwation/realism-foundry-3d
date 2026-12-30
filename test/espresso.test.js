@@ -97,6 +97,47 @@ test('few segments also make the smallest parts plain, in the same outline', () 
   }
 })
 
+for (const segments of [12, 23, 24, 32, 96]) test(`the gauge has a glass inside its bezel, clear of the needle, at ${segments} segments`, () => {
+  for (const options of [{}, { width: .28, groups: 1 }]) {
+    const { root, points: { needle: [x, y] } } = espresso({ ...options, segments })
+    root.updateMatrixWorld(true)
+    const cover = root.getObjectByName('Gauge-glass'), pane = box(cover), out = new Vector3(0, 0, 1), at = new Vector3()
+    // Its edge is held in the metal, under the crest of the bezel.
+    const ray = new Raycaster(), hit = (part, px, py) => { ray.set(new Vector3(px, py, 1), new Vector3(0, 0, -1)); return ray.intersectObject(part)[0]?.point.z }
+    const trim = root.getObjectByName('Trim')
+    let crest = 0
+    for (let i = 0, p = trim.geometry.attributes.position; i < p.count; i++) {
+      at.fromBufferAttribute(p, i)
+      const r = Math.hypot(at.x - x, at.y - y)
+      if (r > .02 && r < .0225) crest = Math.max(crest, at.z)
+    }
+    assert.ok(pane.min.z < crest - .0005, 'the edge stands over the bezel')
+    assert.ok(pane.max.x - x < .0205)
+    const edge = Array.from({ length: 41 }, (_, i) => pane.min.x + (x - pane.min.x) * i / 400).find(px => hit(cover, px, y + 1e-5))
+    assert.ok(hit(trim, edge, y + 1e-5) > hit(cover, edge, y + 1e-5) + .0001, 'a gap at the edge')
+    // The needle clears it over the whole scale, and so do the marks and the dial.
+    const pointer = root.getObjectByName('Pointer'), clear = part => {
+      const p = part.geometry.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        at.fromBufferAttribute(p, i).applyMatrix4(part.matrixWorld)
+        if (Math.hypot(at.x - x, at.y - y) > .0185) continue
+        const z = hit(cover, at.x, at.y)
+        assert.ok(z > at.z + .0002, `${part.name} is ${z - at.z} m under the glass`)
+      }
+    }
+    for (let turn = -2.2; turn <= 2.21; turn += .11) {
+      root.getObjectByName('Needle').rotation.z = turn
+      root.updateMatrixWorld(true)
+      clear(pointer)
+    }
+    for (const name of ['Marks', 'Red marks', 'Dial']) clear(root.getObjectByName(name))
+    // It faces out, and the scale is seen through it.
+    const n = cover.geometry.attributes.normal
+    for (let i = 0; i < n.count; i++) assert.ok(at.fromBufferAttribute(n, i).dot(out) > .9)
+    assert.ok(cover.material.transparent && cover.material.opacity < .25 && !cover.material.depthWrite)
+  }
+})
+
 test('jug and grinder refuse bad sizes', () => {
   assert.throws(() => jug({ radius: .055 }), /too low/)
   assert.throws(() => jug({ height: .16 }), RangeError)
@@ -106,7 +147,10 @@ test('jug and grinder refuse bad sizes', () => {
 test('saved machine reloads with its moving parts and points', async () => {
   const bytes = readFileSync(new URL('../examples/espresso.glb', import.meta.url))
   const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
-  for (const name of ['Portafilter-1', 'Portafilter-2', 'Paddle-1', 'Paddle-2', 'Wand-1', 'Wand-2', 'Needle', 'Lamp']) assert.ok(scene.getObjectByName(name), name)
+  for (const name of ['Portafilter-1', 'Portafilter-2', 'Paddle-1', 'Paddle-2', 'Wand-1', 'Wand-2', 'Needle', 'Lamp', 'Gauge-glass']) assert.ok(scene.getObjectByName(name), name)
+  const { material: glaze } = scene.getObjectByName('Gauge-glass')
+  assert.ok(glaze.transparent && !glaze.depthWrite)
+  near(glaze.opacity, .16)
   near(scene.getObjectByName('Espresso_machine').userData.points.groups[1].handle[0], .44 * .2273)
 })
 

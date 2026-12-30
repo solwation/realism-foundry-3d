@@ -214,10 +214,12 @@ export function espresso(options = {}) {
     all.add('Grips', facing([[0, .004], [.0118, .004], [.0128, .0055], [.0132, .0165], [.0115, .019], [0, .0195]], few, at, eyes, BROW))
     all.add('Trim', facing([[0, .019], [.0085, .019], [.0085, .0205], [.0075, .0212], [0, .0212]], few, at, eyes, BROW))
   }
-  // The gauge: a bezel, a pale dial with a red end of the scale.
+  // The gauge: a bezel, a pale dial with a red end of the scale, and a domed glass held in the bezel, clear of the needle.
   const [gx, gy] = points.needle
-  all.add('Trim', facing([[0, -.002], [.0225, -.002], [.0235, .001], [.023, .0085], [.0215, .0105], [.0196, .0098], [.0192, .0075]], n, gx, gy, BROW))
+  all.add('Trim', facing([[0, -.002], [.0225, -.002], [.0235, .001], [.023, .0095], [.0215, .0115], [.0198, .011], [.0192, .0075]], n, gx, gy, BROW))
   all.add('Dial', new CircleGeometry(.0194, n).translate(gx, gy, BROW + .0078))
+  const rings = far ? 3 : 6, dome = Array.from({ length: rings + 1 }, (_, i) => [.0199 * (1 - i / rings), .0105 + .003 * (1 - (1 - i / rings) ** 2)])
+  all.add('Gauge-glass', facing(dome, n, gx, gy, BROW))
   for (let i = 0; i <= 10; i++) {
     const a = 2.2 - i * .44, long = i % 5 ? .0148 : .0135, out = (r, z) => v(gx - r * Math.sin(a), gy + r * Math.cos(a), BROW + z)
     all.add(i > 7 ? 'Red marks' : 'Marks', rod(out(long, .0081), out(.0175, .0081), i % 5 ? .0004 : .0007, 4))
@@ -235,9 +237,12 @@ export function espresso(options = {}) {
   for (const x of [-1, 0, 1]) for (const z of [from - .016, to + .016]) all.add('Trim', turned([[.006, 0], [.006, .0015], [.0034, .003], [.0034, .021]], least).translate(x * (rx - .004), top, z))
 
   const black = coat(grip, 'Grips'), steel = coat(body, 'Housing'), brass = coat(trim, 'Trim')
+  // A thin pane: a faint mirror over a sharp scale. Transmission would blur the scale and draw the whole scene twice for so small a part.
+  const glaze = coat('glass', 'Gauge', { transmission: 0, metalness: 1, transparent: true, opacity: .16, depthWrite: false })
   all.into(root, {
     Housing: steel, Panels: coat(panel, 'Panels'), Trim: brass, Tray: coat('ink', 'Tray'), Grips: black,
-    Dial: coat('porcelain', 'Dial'), Marks: coat('ink', 'Marks'), 'Red marks': coat('enamel', 'Red marks')
+    Dial: coat('porcelain', 'Dial'), Marks: coat('ink', 'Marks'), 'Red marks': coat('enamel', 'Red marks'),
+    'Gauge-glass': glaze
   })
 
   // ── What moves. Each is a group or mesh of its own, turned about its own origin. ──

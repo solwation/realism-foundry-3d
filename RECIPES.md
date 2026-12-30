@@ -764,7 +764,8 @@ npm run make -- bean bean.glb '{"length":0.012,"roast":"medium"}'
 
 **Parts that move** have a node of their own: `Portafilter-1`, `Paddle-1` (turn it about
 Z), `Wand-1` (swings about its joint), `Needle` (rotation.z from 2.2 at rest to -2.2 at
-16 bar) and `Lamp`. The other meshes are one for each finish, so a machine that
+16 bar) and `Lamp`. `Gauge-glass` is the clear cover in front of the needle. Leave it
+out of the shadow casters. The other meshes are one for each finish, so a machine that
 stands still can be drawn in few calls.
 
 **Points** say where things go: each group's `handle`, `cup` and `spout`, the `wands`,
