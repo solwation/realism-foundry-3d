@@ -401,6 +401,21 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "palm": {
+      "origin":"centre of pot base, on Y=0. A wall behind it is toward -Z",
+      "example":{"height":2.2,"fronds":16,"stem":0.3,"finish":"celadon"},
+      "parameters":{
+        "height":{"unit":"m","min":0.9,"max":3,"default":1.9},
+        "fronds":{"integer":true,"min":5,"max":24,"default":13},
+        "stem":{"unit":"ratio","min":0,"max":0.6,"default":0.2},
+        "spread":{"unit":"m","min":0.8,"max":4,"default":1.4},
+        "wall":{"unit":"m","min":0.3,"max":2,"default":2},
+        "pot":{"unit":"m","min":0.25,"max":0.8,"default":0.5},
+        "seed":{"integer":true,"min":0,"max":65535,"default":1797},
+        "finish":{"type":"finish","default":"brass"},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"shape":"belgian","height":0.18},
@@ -537,7 +552,8 @@
     {"name":"Chalkboard","path":"examples/chalkboard.glb","kind":"chalkboard","options":{"stand":"easel"}},
     {"name":"Bowl of crisps","path":"examples/crisps.glb","kind":"snacks","options":{}},
     {"name":"Pretzels on a stand","path":"examples/pretzels.glb","kind":"snacks","options":{"food":"pretzels"}},
-    {"name":"Crayfish and dill","path":"examples/crayfish.glb","kind":"snacks","options":{"food":"crayfish"}}
+    {"name":"Crayfish and dill","path":"examples/crayfish.glb","kind":"snacks","options":{"food":"crayfish"}},
+    {"name":"Potted palm","path":"examples/palm.glb","kind":"palm","options":{}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},

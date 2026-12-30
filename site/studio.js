@@ -20,6 +20,7 @@ import { gramophone } from './src/gramophone.js'
 import { bell } from './src/bell.js'
 import { chalkboard } from './src/chalkboard.js'
 import { snacks } from './src/snacks.js'
+import { palm } from './src/palm.js'
 import { board } from './src/timber.js'
 import { bareChestFrom, human } from './src/people.js'
 import { dog } from './src/dog.js'
@@ -31,7 +32,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,dog}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -503,6 +504,7 @@ async function start(){
     ['Bar','Bar tools','shaker jigger strainer scoop corkscrew coaster toolMat'],
     ['Bar','Equipment','fridge glassShelf taps bell chalkboard'],
     ['Interior','Furniture','stool banquette loungeTable loftBed belongings'],
+    ['Interior','Plants','palm'],
     ['Interior','Decor & lighting','clock lamp winter summer gramophone'],
     ['Interior','Materials','board'],
     ['Characters','People','human'],

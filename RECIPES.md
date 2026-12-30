@@ -1411,6 +1411,58 @@ Pretzels, Heart, Buns or Crayfish. A pile is worked out by dropping each piece w
 comes to lie lowest, which takes up to half a second for the crayfish. Make a dish when the
 scene loads, not while it runs. Select the `snacks` module.
 
+### Potted palm
+
+A kentia-like palm with a ringed stem, arching fronds of separate leaflets, soil and a
+turned pot. The centre of the pot's base is at the origin and +Y is up. A wall behind it is
+toward -Z.
+
+```sh
+npm run make -- palm hall-palm.glb '{"height":2.4,"fronds":16,"stem":0.35}'
+npm run make -- palm corner.glb '{"wall":0.35,"stem":0,"finish":"celadon","detail":"light"}'
+```
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| height | 1.9 m | 0.9–3 | From the floor to the highest leaf. At least 1.6 times the pot's height |
+| fronds | 13 | whole number, 5–24 | From old and drooping at the outside to new and pale in the middle |
+| stem | 0.2 | 0–0.6 | About how much of the plant is stem. With 0 the stalks come up from the soil in a clump |
+| spread | 1.4 m | 0.8–4 | The widest that the crown may be. A palm never grows wider than suits its height |
+| wall | 2 m | 0.3–2 | From the pot's centre to a wall behind it. Fronds bend up along it. At least half the pot |
+| pot | 0.5 m | 0.25–0.8 | Width of the pot. It is 1.045 times as high |
+| seed | 1797 | integer 0–65535 | How each frond and leaflet grows |
+| finish | brass | any finish | The pot |
+| detail | full | full, light | Light has the same fronds in the same places, with fewer and broader leaflets |
+
+The full palm has 33,900 triangles and is a 2.0 MB GLB. Light has 4,800 and 0.31 MB. Both are
+three draw calls: Pot, Soil and Plant.
+
+```js
+import { palm } from './src/realism-foundry-3d/palm.js'
+const plant = palm({ detail: 'light' })
+scene.add(plant.root)
+// In the render loop. Leave it out, or use strength 0, for a palm that stands still.
+plant.sway(seconds, 1)
+```
+
+`sway(time, strength)` moves the leaves in the vertex shader. Strength 1 is a slow draught
+indoors, up to about 20 mm at a leaf's tip on a 1.9 m palm. It writes two numbers and changes no
+geometry. Shadows do not follow, which is not visible at this strength. Two vertex
+attributes on Plant and Soil carry what a host needs for its own materials:
+
+| Attribute | Meaning |
+| --- | --- |
+| sway | Two numbers: the metres that the vertex moves at strength 1, and its phase in radians |
+| thin | 1 on leaflets, which let light through. 0 on stalks, stem and soil |
+
+`swaying(material, wind)` adds the same movement to any material, after a hook it already has.
+`wind` is `{ time: { value: 0 }, strength: { value: 1 } }`, and palms can share one.
+`swayAt(metres, phase, time, strength)` gives the movement in JavaScript. A GLB stands
+still. GLTFLoader names its attributes `_sway` and `_thin`, so rename `_sway` to `sway` with
+`geometry.setAttribute` before `swaying`. To push the whole plant, turn the Plant node, whose
+pivot is where the stem meets the soil. Soil has the same attributes as Plant, so an app can
+merge the two. Colours are in COLOR_0. Keep it when optimizing. Select the `palm` module.
+
 ### Weathered timber
 
 The timber finish is for outdoor boards: silvered wood with growth rings, end

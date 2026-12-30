@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body }
+const cases = { timber, body, palm }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -146,6 +146,38 @@ async function body({ T, gpu, drawn }) {
     }
   }
   if (!(widths[0] < widths[1] * .9 && widths[2] > widths[1] * 1.2)) throw Error('The gain does not change the waist: ' + widths)
+  return rows
+}
+
+// Each vertex of a palm drawn as one pixel that holds its position, against the CPU version.
+async function palm({ T, gpu, drawn }) {
+  const { palm, swayAt, swaying } = await import('/src/palm.js')
+  const made = palm({ detail: 'light' }), geometry = made.root.getObjectByName('Plant').geometry, { position, sway } = geometry.attributes
+  const columns = 400, lines = 240, material = new T.MeshBasicMaterial(), rows = []
+  if (position.count > columns * lines) throw Error('More vertices than pixels')
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 vRead;\n' + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vRead = transformed;
+      gl_PointSize = 1.;
+      gl_Position = vec4((vec2(gl_VertexID % ${columns}, gl_VertexID / ${columns}) + .5) / vec2(${columns}, ${lines}) * 2. - 1., 0., 1.);`)
+    shader.fragmentShader = 'varying vec3 vRead;\n' + shader.fragmentShader.replace(/}\s*$/, 'gl_FragColor = vec4(vRead, 1.);}')
+  }
+  const points = new T.Points(geometry, swaying(material, made.wind))
+  points.frustumCulled = false
+  let widest = 0
+  for (const [time, strength] of [[0, 0], [0, 1], [7.3, 1], [61, 4]]) {
+    made.sway(time, strength)
+    const data = gpu([points])
+    if (!drawn(data)) throw Error('Nothing drawn')
+    let most = 0
+    for (let i = 0; i < position.count; i++) swayAt(sway.getX(i), sway.getY(i), time, strength).forEach((d, k) => {
+      widest = Math.max(widest, Math.abs(d))
+      most = Math.max(most, Math.abs(data[i * 4 + k] - position.array[i * 3 + k] - d))
+    })
+    // Five hundredths of a millimetre.
+    rows.push([`sway at ${time} s, strength ${strength}`, most, 5e-5])
+  }
+  if (!(widest > .02)) throw Error('The leaves do not move')
   return rows
 }
 

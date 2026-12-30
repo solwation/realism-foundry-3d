@@ -4,7 +4,7 @@ import { AnimationMixer, Vector3 } from 'three'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
 // Studio demonstrations live only here and never enter either animation list.
-export function animations(kind, options, { root, clips, setPose, twinkle, withers }, reduced = false, cloth = clothMotion(root, { reducedMotion: reduced })) {
+export function animations(kind, options, { root, clips, setPose, twinkle, withers, sway }, reduced = false, cloth = clothMotion(root, { reducedMotion: reduced })) {
   const list = (clips ?? root.animations).map((clip, i) => {
     const mixer = new AnimationMixer(root)
     return {
@@ -55,6 +55,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
       turn('Minute', 'rotateZ', t => -tau * t * rate / 3600),
       ...(seconds ? [turn('Second', 'rotateZ', t => -tau * t * rate / 60)] : []))
   }
+  if (kind === 'palm' && sway) demo('Draught · 3×', t => sway(t ?? 0, t === null ? 0 : 3))
   if (kind === 'fridge') demo('Open door', turn('Door', 'rotateY', t => 1.15 * cycle(t)))
   if (kind === 'taps') demo('Tap levers', ...matching(/^Lever-\d+$/).flatMap((lever, i) => {
     const angle = t => -.32 * cycle(t - i * .4)
