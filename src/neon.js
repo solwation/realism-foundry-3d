@@ -130,6 +130,24 @@ function glyph(char, compact) {
   return { width: .26 + .14 * width, strokes: paths }
 }
 
+/** One letter for a sign that the host merges and lights itself, a unit high with its foot at y 0 and its left edge at
+ *  x 0. `plate` is the cut backing of a plain capital, its front toward +Z. Each of `tubes` has its bent `glass`, the
+ *  `path` along its middle for `haloMap`, the `holders` at its ends (none when compact) and, on a letter without a plate,
+ *  a `channel` behind it. A space has a width alone. */
+export function neonGlyph(char, compact = false) {
+  const [own, ...more] = char === ' ' ? ' ' : typeof char === 'string' && chalkText(char).match(/[^\p{M}]\p{M}*/gu) || []
+  if (!own || more.length) throw RangeError('Expected one letter')
+  const { width, strokes = [], plate = null } = glyph(own, compact)
+  return { width, plate, tubes: strokes.map(points => {
+    const path = bent(points, compact), ends = compact ? [] : [path[0], path.at(-1)].filter(([, y]) => y < .11 || y > .89)
+    return {
+      path, channel: plate ? null : mergeVertices(glassTube(path, .094, 6)),
+      glass: mergeVertices(glassTube(path, TUBE.radius, compact ? 5 : 8)).translate(0, 0, TUBE.z),
+      holders: ends.map(([x, y]) => new BoxGeometry(.12, .05, .07).translate(x, y, .055)),
+    }
+  }) }
+}
+
 // The bar's distance falloff on a card above the glass. An empty path
 // gives the round version used for sparks. Alpha survives GLB export.
 export function haloMap(size, strokes = [], width = 0) {
@@ -175,7 +193,7 @@ export function letters(decor, text, palette = null) {
   if (!rows.length) throw RangeError('Choose printable lettering')
   let word = 0
   rows.forEach((chars, row) => {
-    const shapes = chars.map(c => glyph(c, compact))
+    const shapes = chars.map(c => neonGlyph(c, compact))
     const long = shapes.reduce((sum, { width }) => sum + width + .1, -.1)
     const half = Math.max(.74, .0825 * long + .06)
     const y = -.275 * row, height = .165
@@ -186,33 +204,28 @@ export function letters(decor, text, palette = null) {
     })), 18, .0026, 3)
     decor.place(cord, hardware, 0x1c1512)
     for (const side of [-1, 1]) decor.place(new SphereGeometry(.009, 8, 6).translate(side * half, y, -.012), hardware, BRONZE)
-    decor.finish('Cable', row, new Vector3())
+    decor.piece('Cable', row, new Vector3())
     let at = -long / 2
-    for (const { width, strokes, plate } of shapes) {
+    for (const { width, plate, tubes } of shapes) {
       const x = (at + width / 2) * height
       at += width + .1
-      if (!strokes) { word++; continue }
+      if (!tubes.length) { word++; continue }
       const index = glass.length
       const tint = accents[word % accents.length]
       const lamp = surface('Glass-' + index, .18, 0, { emissive: tint, emissiveIntensity: 2 })
-      const paths = []
       const place = (g, mat, color) => decor.place(g.translate(-width / 2, -1, 0), mat, color)
       if (plate) {
         const normals = plate.attributes.normal
         let i = 0
         decor.place(plate.translate(-width / 2, -1, 0), hardware, BLACK, () => normals.getZ(i++) > .95 ? BLACK : BRONZE)
       }
-      for (const points of strokes) {
-        const path = bent(points, compact)
-        paths.push(path)
-        if (!plate) place(mergeVertices(glassTube(path, .094, 6)), hardware, BRONZE)
-        place(mergeVertices(glassTube(path, TUBE.radius, compact ? 5 : 8)).translate(0, 0, TUBE.z), lamp, tint)
-        if (!compact) for (const [px, py] of [path[0], path.at(-1)]) {
-          if (py < .11 || py > .89) place(new BoxGeometry(.12, .05, .07).translate(px, py, .055), hardware, BRONZE)
-        }
+      for (const { glass, channel, holders } of tubes) {
+        if (channel) place(channel, hardware, BRONZE)
+        place(glass, lamp, tint)
+        for (const holder of holders) place(holder, hardware, BRONZE)
       }
-      const letter = decor.finish('Letter', index, new Vector3(x, cordAt(x), 0))
-      const glow = halo(haloMap(compact ? 32 : 64, paths, width), tint, 'Neon-' + index)
+      const letter = decor.piece('Letter', index, new Vector3(x, cordAt(x), 0))
+      const glow = halo(haloMap(compact ? 32 : 64, tubes.map(tube => tube.path), width), tint, 'Neon-' + index)
       const card = new Mesh(new PlaneGeometry(2.3, 2.1), glow)
       card.name = glow.name
       card.position.set(0, -.5, TUBE.z)

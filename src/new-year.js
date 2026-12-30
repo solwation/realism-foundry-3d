@@ -18,7 +18,7 @@ function confetti(decor, x0, x1, y, z0, z1, count) {
 }
 
 /** A curled foil streamer hanging `length` metres from `top`, twisting as it falls. */
-function streamer(decor, top, length, color, drift = 0) {
+function streamer(decor, top, length, color, drift = 0, width = .011) {
   const phase = 6.283 * decor.random()
   const turns = 2.4 * Math.max(1, length / .3)
   const steps = Math.round(5 * turns)
@@ -29,7 +29,7 @@ function streamer(decor, top, length, color, drift = 0) {
     const r = .016 * t
     curl.push(new THREE.Vector3(top.x + drift * Math.sin(t * Math.PI / 2) + r * Math.cos(a), top.y - length * t, top.z + r * Math.sin(a)))
   }
-  decor.ribbon(curl, color, .011, 1.25 * turns)
+  decor.ribbon(curl, color, width, 1.25 * turns)
 }
 const balloonColors = [
   [0xd9a845, 'mirror'], [0xf1e6d0, 'latex'], [0x20222e, 'latex'], [0xd5d9e0, 'mirror'], [0xe0b7a4, 'latex'], [0xc98f2e, 'latex'],
@@ -100,17 +100,18 @@ function balloonCluster(decor, at, out, size, count, kind) {
   bunch.forEach((each, i) => {
     const tied = balloon(decor, each, i + kind)
     decor.ribbon([tied, tied.clone().lerp(at, .5), at], decor.foil[(i + kind) % decor.foil.length], .004, 1)
-    decor.finish('Balloon', i, at)
+    decor.piece?.('Balloon', i, at)
   })
   for (const i of [-1, 1]) {
     streamer(decor, at, size * (.3 + .2 * decor.random()), decor.foil[(i + 1 + kind) % decor.foil.length], .07 * i)
-    decor.finish('Streamer', i + 1, at)
+    decor.piece?.('Streamer', i + 1, at)
   }
 }
 
-/** Helium balloons floating over a window post, their ribbons tied at its sill. */
-function balloonBouquet(decor, count, kind) {
-  const tie = new THREE.Vector3(0, 0, 0)
+/** Helium balloons floating over a window post, their ribbons tied at its sill. `frame` puts the knot there: +X along the
+ *  window and +Z out into the room. */
+function balloonBouquet(decor, count, kind, frame = null) {
+  const tie = new THREE.Vector3(0, 0, 0), inRoom = p => frame ? p.clone().applyMatrix4(frame) : p
   const bunch = Array.from({ length: count }, (_, i) => {
     const r = .115 + .02 * decor.random()
     const a = 2.4 * i + kind, k = Math.sqrt((i + .4) / count)
@@ -119,14 +120,20 @@ function balloonBouquet(decor, count, kind) {
   // Clear of the glass, under the head rail, and no further out into the lounge than the guests' heads leave free.
   touching(bunch, ({ at, mouth }) => mouth.set(-.5 * at.x, -1, -.03).normalize(),
     at => at.set(at.x, THREE.MathUtils.clamp(at.y, 1.04, 1.62), THREE.MathUtils.clamp(at.z, .16, .23)))
-  bunch.forEach((each, i) => {
-    const tied = balloon(decor, each, i + kind)
+  bunch.forEach(({ at, r, mouth }, i) => {
+    const tied = at.clone().addScaledVector(mouth, r * 1.3)
     const middle = tied.clone().lerp(tie, .5).add(new THREE.Vector3(0, -.03, .035 * Math.sin(2.4 * i + kind)))
-    decor.ribbon([tied, middle, tie], decor.foil[(i + kind) % decor.foil.length], .005, 2)
-    decor.finish('Balloon', i, tie)
+    balloon(decor, { at: inRoom(at), r, mouth: frame ? mouth.clone().transformDirection(frame) : mouth }, i + kind)
+    decor.ribbon([tied, middle, tie].map(inRoom), decor.foil[(i + kind) % decor.foil.length], .005, 2)
+    decor.piece?.('Balloon', i, tie)
   })
 }
 
+/** The parts, for a host that hangs them in its own scene. Each draws into the host's batch: `place` and `ribbon` as in
+ *  `DecorBatch`, `random`, `compact`, `root`, the materials `tinsel`, `latex` and `mirror`, and the colours `foil` and
+ *  `colors` (`newYearColours`). `piece(name, index, pivot)` is called after each balloon and streamer, if there. */
+export const newYearParts = { confetti, streamer, balloon, balloonCluster, balloonBouquet }
+export const newYearColours = { foil, balloons: balloonColors }
 
 class Party extends DecorBatch {
   tinsel = surface('Cut foil', .26, .67, { side: THREE.DoubleSide })
@@ -134,7 +141,7 @@ class Party extends DecorBatch {
   latex = surface('Latex', .29, .06)
   mirror = surface('Mylar', .19, .75)
 
-  finish(name, index, pivot) {
+  piece(name, index, pivot) {
     const group = new THREE.Group()
     group.name = name + '-' + index
     group.position.copy(pivot)
@@ -178,14 +185,14 @@ export function newYear({
     case 'streamers':
       for (let i = 0; i < count; i++) {
         streamer(decor, zero, .3 + .24 * decor.random(), decor.foil[i % decor.foil.length])
-        decor.finish('Streamer', i, new THREE.Vector3(.065 * i, 0, 0))
+        decor.piece('Streamer', i, new THREE.Vector3(.065 * i, 0, 0))
       }
       break
     case 'confetti': {
       // Keep sparse handfuls together without changing the foil size.
       const span = Math.sqrt(Math.min(1, scatter / 96))
       confetti(decor, -.22 * span, .22 * span, 0, -.14 * span, .14 * span, scatter)
-      decor.finish('Confetti', 0, zero)
+      decor.piece('Confetti', 0, zero)
       break
     }
     case 'letters': sample = letters(decor, text, palette); break

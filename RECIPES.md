@@ -1140,6 +1140,59 @@ still frame, so place it above the skyline. Named Balloon and Streamer
 groups pivot at the tie, Letter groups at the cable and Burst meshes at the
 explosion centre. The host chooses the time, placement, toast and sound.
 
+#### Mount the parts in a host's own scene
+
+A host with its own batches takes the parts apart instead. `newYearParts`
+in [new-year.js](src/new-year.js) draws into an object with `place(geometry,
+material, colour, shade)`, `ribbon(points, colour, width, turns)`, `random()`,
+`compact`, `root`, the materials `tinsel`, `latex` and `mirror`, and the colours
+`foil` and `colors`. `newYearColours` has the usual `foil` and `balloons`.
+Positions are vectors in the host's metres.
+
+- `balloonCluster(host, at, out, size, count, kind)` fans out along `out` from
+  a knot at `at`. `balloonBouquet(host, count, kind, frame)` floats 1.04–1.62 m
+  above its knot. The matrix `frame` puts that at a post, +X along the
+  window and +Z into the room. `balloon(host, { at, r, mouth }, kind)` draws
+  one and returns where its ribbon is tied.
+- `streamer(host, top, length, colour, drift, width)` hangs one curl.
+  `confetti(host, x0, x1, y, z0, z1, count)` scatters over a level surface.
+- An optional `piece(name, index, pivot)` hears of each finished balloon and streamer.
+
+`neonGlyph(char, compact)` in [neon.js](src/neon.js) is one letter, a unit high,
+for a sign that the host merges and lights: `width`, the cut `plate` if it has
+one, and `tubes` with `glass`, `path`, `holders` and `channel`. Pass the
+paths to `haloMap(size, paths, width)` for the glow, on a card 2.3 × 2.1 units
+round the middle of the letter.
+
+#### Fireworks in a painted sky
+
+[firework-sky.js](src/firework-sky.js) draws the same bursts as light in the
+host's own fragment shader, so a skyline can hide them and water can mirror
+them. The host decides when and where they burst.
+
+```js
+import { fireworkGlsl, fireworkUniforms, setBurst } from './src/realism-foundry-3d/firework-sky.js'
+
+const show = fireworkUniforms(5)
+Object.assign(sky.uniforms, show)
+sky.fragmentShader = sky.fragmentShader.replace('void main() {', `${fireworkGlsl({ slots: 5, shells: 2, detail: 'low' })}
+  void main() {`).replace('// sky light', `
+  float px = max(length(dFdx(p)), length(dFdy(p)));
+  for (int i = 0; i < 5; i++) { if (i >= fwLive) break; color += firework(p, px, i); }`)
+// Each frame. The age is negative while the rocket climbs for `rise` seconds.
+setBurst(show, 0, { kind: 'willow', x: 2, y: 1.4, radius: .4, rise: 1.2, lean: .03, tint: [1, .43, .08], seed: 5 }, time - burstsAt)
+show.fwLive.value = 1
+```
+
+`p`, `x`, `y` and `radius` are in the sky's own metres. `shells` is 2 to 6,
+default 4. Give `climb`, how far below its burst a rocket starts, and
+`near`, the largest radius, if they are not 0.85 and 0.42 m. Skip a burst
+beyond `BURST_REACH` times its radius. `flareGlsl(slots)` alone gives
+`fwFlare(age)`, the light a burst throws on its surroundings. `KINDS`,
+`PALETTE` (linear RGB) and `PAIRS` in [fireworks.js](src/fireworks.js) are the
+types and colours. Keep at least a third of a second between bursts, so that
+no more than three flash in a second, and hold the sky still for reduced motion.
+
 ### Spring and summer decorations
 
 Choose **Spring and summer decorations** in the studio or sync the `summer`

@@ -81,6 +81,16 @@ async function use(path) {
       if (quilt.material.name !== 'Quilt-pineCheck' || quilt.morphTargetInfluences[0] !== 1 ||
           root.getObjectByName('Pillow').material.name !== 'Linen-indigoStripe') throw Error('Wrong bed linen')
     }
+    if (${files.includes('new-year.js')}) {
+      const find = name => modules.find(m => m[name])[name], { Vector3, Group, BufferGeometry } = await import('three')
+      let pieces = 0
+      const host = { root: new Group(), compact: true, tinsel: {}, latex: {}, mirror: {}, random: () => .5, foil: find('newYearColours').foil, colors: find('newYearColours').balloons,
+        place: g => { if (!(g instanceof BufferGeometry)) throw Error('Expected geometry'); pieces++ }, ribbon: () => pieces++ }
+      find('newYearParts').balloonBouquet(host, 3, 0)
+      find('newYearParts').confetti(host, 0, 1, 0, 0, 1, 4)
+      if (pieces !== 13 || !find('neonGlyph')('8').tubes.length) throw Error('Incomplete New Year parts')
+      if (!find('fireworkGlsl')({ slots: 2 }).includes('vec3 firework(') || find('fireworkUniforms')(2).fwAt.value.length !== 2) throw Error('Incomplete sky fireworks')
+    }
     for (const lib of modules) {
       if (!Object.keys(lib).length) throw Error('Empty module')
       for (const kind of kinds) if (typeof lib[kind] === 'function') {

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm, drink, fine }
+const cases = { timber, body, palm, drink, fine, fireworks }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -150,6 +150,34 @@ async function body({ T, gpu, drawn }) {
 }
 
 // Each vertex of a palm drawn as one pixel that holds its position, against the CPU version.
+// The brightest ring of a burst in the sky lies where the shared motion puts its sparks.
+async function fireworks({ T, gpu, drawn }) {
+  const { fireworkGlsl, fireworkUniforms, setBurst } = await import('/src/firework-sky.js')
+  const { sparkOut, sparkFall } = await import('/src/fireworks.js'), rows = [], pixel = .004
+  for (const detail of ['high', 'low']) for (const age of [.4, .9]) {
+    const uniforms = fireworkUniforms(2)
+    // A flat ring as wide as high: every spark at the same distance.
+    setBurst(uniforms, 0, { kind: 'ring', x: 0, y: 0, radius: .4, tilt: 1, tint: [1, .5, .25], seed: 5 }, age)
+    uniforms.fwLive.value = 1
+    const material = new T.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec2 vAt; ${fireworkGlsl({ slots: 2, detail, shells: detail === 'low' ? 2 : 4 })}
+        void main() { vec3 sky = vec3(0.); for (int i = 0; i < 2; i++) { if (i >= fwLive) break; sky += firework(vAt, ${pixel}, i); } gl_FragColor = vec4(sky, 1.); }` })
+    const data = gpu([new T.Mesh(new T.PlaneGeometry(1.5, .95), material)], pixel)
+    if (!drawn(data)) throw Error('Nothing drawn')
+    let sum = 0, all = 0
+    for (let j = 0; j < 240; j++) for (let i = 0; i < 400; i++) {
+      const light = data[4 * (j * 400 + i)]
+      if (light < 1) continue
+      const x = (i + .5 - 200) * pixel, y = (j + .5 - 120) * pixel + sparkFall('ring', age)
+      sum += light * Math.hypot(x, y)
+      all += light
+    }
+    if (!all) throw Error('No sparks')
+    rows.push([`ring of sparks ${detail} at ${age} s (m)`, Math.abs(sum / all - .4 * sparkOut(age)), .012])
+  }
+  return rows
+}
+
 async function palm({ T, gpu, drawn }) {
   const { palm, swayAt, swaying } = await import('/src/palm.js')
   const made = palm({ detail: 'light' }), geometry = made.root.getObjectByName('Plant').geometry, { position, sway } = geometry.attributes

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { halo, haloMap } from './neon.js'
 
 /** How quickly the air stops a spark (1/s). */
-const DRAG = 2.4
+export const DRAG = 2.4
 const rise = .9, period = 5.1
 
 /**
@@ -10,7 +10,7 @@ const rise = .9, period = 5.1
  * way each spark draws behind it, `droop` (m/s) how fast it comes to fall,
  * `ring`: one flat ring seen at a slant instead of a ball.
  */
-const KINDS = {
+export const KINDS = {
   peony: { life: 2.8, trail: .24, droop: .035, ring: false },
   chrysanthemum: { life: 3.1, trail: .45, droop: .045, ring: false },
   willow: { life: 4.2, trail: 1.1, droop: .075, ring: false },
@@ -18,23 +18,23 @@ const KINDS = {
 }
 
 /** Linear RGB, never fully saturated: burning salts are bright, not neon. */
-const PALETTE = {
+export const PALETTE = {
   gold: [1, .43, .08], red: [1, .09, .05], green: [.13, 1, .2], blue: [.13, .34, 1],
   violet: [.62, .15, 1], white: [1, .84, .62], rose: [1, .2, .36], teal: [.08, .8, .72],
 }
 
 /** Outer colour and heart. A willow is always gold. */
-const PAIRS = [
+export const PAIRS = [
   ['gold', 'white'], ['red', 'gold'], ['green', 'white'], ['blue', 'white'], ['violet', 'teal'], ['white', 'red'],
   ['rose', 'gold'], ['teal', 'violet'], ['red', 'white'], ['gold', 'green'],
 ]
 
 /** How far a spark has come of its way, and fallen (m), `age` s after the
- *  burst. The shader's own terms (`fireworkGlsl`). */
-function sparkOut(age) {
+ *  burst. The shader's own terms (`firework-sky.js`). */
+export function sparkOut(age) {
   return 1 - Math.exp(-DRAG * Math.max(0, age))
 }
-function sparkFall(kind, age) {
+export function sparkFall(kind, age) {
   return KINDS[kind].droop * (Math.max(0, age) - sparkOut(age) / DRAG)
 }
 
