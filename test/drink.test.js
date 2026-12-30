@@ -208,6 +208,17 @@ test('liquid absorbs more light across a wider glass and through the middle of t
   for (const options of [{ glass: 'espresso' }, { haze: 1 }]) assert.ok(!drink(options).root.getObjectByName('Liquid').material.transmission)
 })
 
+test('a drink has as many sides as the light beer mug that an app draws round it, and its dew too', () => {
+  const sides = options => { const { index } = drink({ glass: 'beerMug', top: 'none', segments: 20, ...options }).root.getObjectByName('Liquid').geometry; return index.count }
+  assert.equal(sides({ vessel: 'hidden' }), sides({}) / 2)
+  assert.equal(sides({ vessel: 'hidden', segments: 64 }), sides({ segments: 64 }))
+  for (const vessel of ['hidden', 'shown']) {
+    const { root, inside } = drink({ glass: 'beerMug', segments: 20, frost: 1, vessel }), dew = points(root, 'Frost')
+    assert.ok(dew.length > 40, vessel)
+    for (const { x, y, z } of dew) assert.ok(Number.isFinite(y) && Math.hypot(x, z) > inside.radius(y), vessel)
+  }
+})
+
 test('bubbles stay below the surface and within the wall even at the coarsest detail', () => {
   for (const options of [{ glass: 'beerMug' }, { glass: 'irish', segments: 12, bead: 2, fill: .2, foam: .001 }]) {
     const { root, level, inside } = drink(options)

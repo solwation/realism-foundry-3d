@@ -85,6 +85,8 @@ approximation does not trace a ray through both walls.
 
 For a phone, use 24 to 32 `segments`. The beer mug always gets enough columns for its flat
 sides. Turn its drink with `vesselSegments(shape, segments)`.
+With `vessel: 'hidden'`, `drink` has as many sides as a light mug (`vesselSegments(shape, segments, true)`), so that it lies
+against one that you draw with 20 segments.
 
 For glasses far away, `vesselGeometry(shape, 20, scale, { deviation: .1 })` also drops the rows that are not needed
 to stay within 0.1 mm of the curve, about half the triangles: 600 for a pint, 2,700 for a wine glass. Add `single: true`

@@ -49,8 +49,8 @@ const colourOf = (value, name) => {
 
 // ── The vessel and the room inside it ──
 
-/** The room inside a glass or cup, in metres: where its floor and rim are, its inside radius at a height, and how it is turned. */
-function cavityOf(glass, height, segments, pour) {
+/** The room inside a glass or cup, in metres: where its floor and rim are, its inside radius at a height, and how it is turned. An app's `own` glass may be a light one. */
+function cavityOf(glass, height, segments, pour, own) {
   const cup = cupOf(glass)
   if (cup) {
     // An app's own cup keeps its number of sides, so the drink lies against them.
@@ -64,7 +64,7 @@ function cavityOf(glass, height, segments, pour) {
   const usual = shape.full ?? (glass === 'irish' ? fillHeight(shape, 240) : pourGlassFor(glass, 330, 14).top)
   // A tenth of a millimetre from the wall, as in pourProfiles.
   const radius = y => max(0, innerRadius(shape, clamp(y / k, shape.floor + .2, rim)) - .1) * k
-  return { shape, k, columns: vesselSegments(shape, segments), phase: 0, floor: (shape.floor + .2) * k, rim: rim * k, lip: (rim + 1) * k, usual: min(usual, rim) * k, radius }
+  return { shape, k, columns: vesselSegments(shape, segments, own), phase: 0, floor: (shape.floor + .2) * k, rim: rim * k, lip: (rim + 1) * k, usual: min(usual, rim) * k, radius }
 }
 
 function vesselOf({ shape, cup, k, columns }, segments, name) {
@@ -423,7 +423,7 @@ export function drink(options = {}) {
   const tint = colourOf(colour, 'colour'), froth = colourOf(foamColour, 'foamColour')
   if (volume !== null && (height !== undefined || !Object.hasOwn(GLASS_SHAPES, glass))) throw RangeError('Choose a glass, and its volume or its height')
   // The glass that holds so much, how high the drink stands in it, and what lies on that.
-  const pour = volume === null ? null : pourGlassFor(glass, volume, foam * 1000), cavity = cavityOf(glass, height, segments, pour)
+  const pour = volume === null ? null : pourGlassFor(glass, volume, foam * 1000), cavity = cavityOf(glass, height, segments, pour, vessel === 'hidden')
   if (frost && cavity.cup) throw RangeError('A cup has no frost. Choose a glass.')
   const { floor, rim, radius, columns } = cavity, light = segments < 48, fine = light ? 1 : 2, size = light ? 128 : 256
 
@@ -590,7 +590,7 @@ export function drink(options = {}) {
   let dew = null
   const chill = (amount, alone) => {
     const coat = new MeshStandardMaterial({ name: 'Frost', vertexColors: true, ...dewTextures(light ? 256 : 512), normalScale: relief(1.1), roughness: .16, transparent: true, opacity: amount, depthWrite: false })
-    const whole = vesselGeometry(cavity.shape, segments, cavity.k), { position: p, normal: n } = whole.attributes, rows = p.count / (columns + 1)
+    const whole = vesselGeometry(cavity.shape, segments, cavity.k, { deviation: columns === vesselSegments(cavity.shape, segments) ? 0 : .1 }), { position: p, normal: n } = whole.attributes, rows = p.count / (columns + 1)
     let end = 1
     while (end < rows - 1 && p.getY(end + 1) > p.getY(end)) end++
     const low = max(floor - .004 * cavity.k, .004), high = min(rim - .003, brim + .012), chosen = Array.from({ length: end }, (_, j) => j + 1).filter(j => p.getY(j) >= low && p.getY(j) <= high)
