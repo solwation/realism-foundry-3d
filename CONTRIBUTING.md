@@ -1,20 +1,24 @@
 # Contribute a reusable improvement
 
-1. Start with a real object or a reproducible defect. Record dimensions, units,
+1. Follow [one shared model per thing](DOWNSTREAM.md#one-shared-model-per-thing).
+   List on the issue which projects already have a model of this and what is best
+   in each. That list is what the shared model has to match.
+2. Start with a real object or a reproducible defect. Record dimensions, units,
    reference rights, front, origin and contact points. Separate measured values
    from artistic estimates.
-2. Keep the old preset. Add a parameter or a new generator with sensible bounds.
+3. Extend the existing generator with a parameter that has sensible bounds. Keep
+   saved recipes working. Add a new generator only for a thing that has none.
    To add a finish, register a name in src/materials.js with an sRGB colour,
    metalness and roughness. For example, try a matte clay preset with
    `{ color: 0xb16952, metalness: 0, roughness: .78 }`. Optional detail functions
    return a colour map and a linear roughness map with roughness in green.
-3. Preview the old and new finish under the same light. Inspect scale against
+4. Preview the old and new finish under the same light. Inspect scale against
    a familiar object, intersections, seams, silhouette and grazing reflections.
    Compare a close view with the smallest intended screen size.
-4. Add an offline test, a recipe and a provenance row. Run npm test and reload
+5. Add an offline test, a recipe and a provenance row. Run npm test and reload
    exported files. Submit the small change here before updating consuming apps.
    Include only work you are authorized to distribute under MIT.
-5. Maintainers set the version in package.json and start the
+6. Maintainers set the version in package.json and start the
    [release workflow](.github/workflows/release.yml), which publishes only if
    every check passes on that commit. Explain visual changes and migration in
    the notes. Do not create release tags by hand.

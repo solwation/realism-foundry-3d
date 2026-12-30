@@ -1,5 +1,10 @@
 # Agent entry point
 
+**One shared model per thing.** Foundry merges the best parts of the models that
+projects already have into one generator and improves it. Never add a parallel or
+simplified model. Follow [the full rule](DOWNSTREAM.md#one-shared-model-per-thing)
+for every new or changed model.
+
 Choose your task first.
 
 - **Generate an object** using the following contract. Keep the checkout read-only and use a separate output directory.

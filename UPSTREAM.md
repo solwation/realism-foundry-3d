@@ -48,7 +48,9 @@ the host update commit. Never follow a moving main branch in production.
 
 If verify reports drift, compare the affected file against the pinned source.
 Reproduce the improvement here with a small example and regression test.
-Strip host data and check the rights. Submit that focused change to Foundry.
+Remove host data but keep the quality, and check the rights. Merge it into the
+existing generator as described in
+[one shared model per thing](DOWNSTREAM.md#one-shared-model-per-thing).
 Once released, preserve the original patch separately, restore the pinned
 file deliberately, then update all interested hosts. No tool uploads a host's
 files. Each host controls adoption and deployment.
