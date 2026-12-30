@@ -65,7 +65,7 @@ function mount(object,reset=true){
   if(root){
     scene.remove(root)
     const tower=root.getObjectByName('Taps')
-    root.traverse(m=>{m.geometry?.dispose();if(m.name==='Skin'||tower)m.material?.map?.dispose();m.material?.dispose()})
+    root.traverse(m=>{m.geometry?.dispose();if(m.name==='Skin'||m.name==='Shirt'||tower)m.material?.map?.dispose();m.material?.dispose()})
   }
   root=object
   scene.add(root)

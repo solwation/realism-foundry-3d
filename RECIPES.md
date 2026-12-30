@@ -587,6 +587,7 @@ person's own project, as options and a skin map on top of this generator.
 ```sh
 npm run make -- human man.glb '{"height":1.82,"age":45,"weight":0.3}'
 npm run make -- human woman.glb '{"figure":0,"height":1.66,"skin":"brown","hair":"plait","hairColour":"black","smile":0.4,"stand":"step"}'
+npm run make -- human checked-shirt.glb '{"height":1.75,"age":34,"figure":0,"hair":"chignon","skin":"tan","shirt":"navy","trousers":"charcoal","top":"button-up","pattern":"checks"}'
 npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","grey":0.2}'
 ```
 
@@ -599,6 +600,10 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **smile**, **speech** and **blink** are expressions from 0 to 1.
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
+- **top** defaults to `t-shirt`. Choose `polo` for short sleeves with ribbed bands and
+  three buttons, or `button-up` for rolled sleeves and seven buttons to the hem.
+- **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on any top.
+  The second yarn comes from **shirt**. The folded collar and placket stay solid.
 - **hair** is one of 21 cuts, or `none`. **beard** is `stubble`, `moustache`, `goatee`,
   `short`, `full` or `none`. **hairColour** colours both, with the brows. **grey** from 0 to
   1 turns a beard grey hair by hair.
@@ -664,6 +669,26 @@ root.getObjectByName('rightGrip').add(beer)
 fingers until the skin touches what is held, so a new grip needs no table of angles. Load a
 skinned GLB with `SkeletonUtils.clone` if you need several copies. There is no animation
 clip yet.
+
+### Shirts
+
+The [checked shirt](examples/checked-shirt.glb) shows the button-up at 1.75 m.
+The placket follows the chest and the sleeve extensions start on the existing
+sleeve edges. The collar rises about 26 mm, the cuffs roll back about 29 mm and
+the buttons are 12 mm across at that stature. These are estimates for viewing
+from 1–5 m. The materials are matte. A stripe repeats every 38 mm and a check
+every 60 mm. Patterns use a repeating PNG projected across the front and back,
+so checks stretch at the sides. The cloth follows the same bones as the body.
+The sleeves share the weights at their seam and follow the skin around the
+elbow. A button-up omits 778 hidden elbow triangles from `Skin` to avoid
+poke-through on bends. Vertex numbering stays the same. There is no cloth
+simulation.
+
+Both collared tops add a `Tailoring` mesh with vertex colours. The button-up
+adds `Sleeves` too. A pattern adds UVs and a colour map to `Shirt` and any
+`Sleeves`. Existing options keep the original T-shirt. On the example figure
+a plain polo adds 1,176 triangles and 35 kB. A plain button-up adds 1,854
+triangles and 71 kB. With checks the whole saved figure is 1,295,656 bytes.
 
 ### Skin maps
 

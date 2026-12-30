@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
+import { dressHuman } from './clothes.js'
 import { humanData } from './human-data.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, growHair, hairStyles, jitter, lipLow, strandTexture } from './hair.js'
@@ -244,7 +245,7 @@ function carry(position, normal, index, weight, moves) {
  * and muscle. Skin colour never changes a shape. Nobody younger than 25 is modelled.
  */
 export function human({ skinMap: photo, ...options } = {}) {
-  const o = { skin: 'light', complexion: 'random', hair: 'short', beard: 'none', hairColour: 'brown', eyes: 'brown', shirt: 'teal', trousers: 'denim', shoes: 'charcoal', stand: 'flat', hold: 'none', skeleton: 'none',
+  const o = { skin: 'light', complexion: 'random', hair: 'short', beard: 'none', hairColour: 'brown', eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal', stand: 'flat', hold: 'none', skeleton: 'none',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
   for (const [key, value] of Object.entries(options)) if (value !== undefined) o[key] = value
@@ -253,6 +254,9 @@ export function human({ skinMap: photo, ...options } = {}) {
   }
   for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: clothColours, trousers: clothColours, shoes: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
     if (!Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
+  }
+  for (const [key, choices] of Object.entries({ top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
+    if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   if (photo && (!(photo.width > 0 && photo.height > 0) || photo.data?.length !== photo.width*photo.height*4)) throw RangeError('Expected a skin map as { data, width, height } in RGBA')
   if (o.complexion !== 'random' && !skinNames.includes(o.complexion)) throw RangeError('Unknown complexion: ' + o.complexion)
@@ -275,13 +279,14 @@ export function human({ skinMap: photo, ...options } = {}) {
 
   const root = new Group()
   root.name = 'Human'
-  const mesh = (name, { position, normal, index, colours, uv }, material, ties) => {
+  const mesh = (name, { position, normal, index, colours, uv }, material, ties, unit = scale) => {
     const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new BufferAttribute(Float32Array.from(position, v => v*scale), 3))
-    geometry.setAttribute('normal', new BufferAttribute(Float32Array.from(normal), 3))
+    geometry.setAttribute('position', new BufferAttribute(Float32Array.from(position, v => v*unit), 3))
+    if (normal) geometry.setAttribute('normal', new BufferAttribute(Float32Array.from(normal), 3))
     if (colours) geometry.setAttribute('color', new BufferAttribute(Float32Array.from(colours, v => Math.min(1, v)), 3))
     if (uv) geometry.setAttribute('uv', new BufferAttribute(Float32Array.from(uv), 2))
     geometry.setIndex([...index])
+    if (!normal) geometry.computeVertexNormals()
     if (bones) {
       // Which bones carry each vertex. What sits on the head goes with it.
       const index = [], weight = []
@@ -301,6 +306,7 @@ export function human({ skinMap: photo, ...options } = {}) {
     mesh(name[0].toUpperCase() + name.slice(1), { position: pick(points.subarray(3*first, 3*(first + count))), normal: pick(normals.subarray(3*first, 3*(first + count))),
       index: split ? split.index : Array.from(index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? { name: 'skin', roughness: .58, map: skinTexture(o, photo ?? complexionOf(o)) }, i => ties(first + (split ? split.of[i] : i)))
   }
+  dressHuman(root, o, mesh, faceSurface().at)
   const ball = eyeball(eyeColours[o.eyes]), eyes = { position: [], normal: [], colours: [], index: [] }
   for (const side of [1, -1]) {
     const first = eyes.position.length/3

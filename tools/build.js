@@ -21,7 +21,7 @@ for(const name of ['controls/OrbitControls','exporters/GLTFExporter','loaders/GL
 copy('tools/validate.js','validate.js')
 copy('site/photo-skin.js','photo-skin.js')
 mkdirSync('dist/src',{recursive:true})
-for (const file of ['clock-detail.js','objects.js','timber.js','body-shape.js','foot-contact.js','skeleton.js','hair.js','human-data.js','people.js','skin-library.js','skin-map.js','skin-photo.js','bottle.js','mug.js','saucer.js','taps.js','tap-signs.js','espresso.js','spoon.js','gramophone.js','materials.js','dial.ts','glass.ts','handle.ts','finishes.ts']) {
+for (const file of ['clock-detail.js','objects.js','timber.js','body-shape.js','foot-contact.js','skeleton.js','hair.js','clothes.js','human-data.js','people.js','skin-library.js','skin-map.js','skin-photo.js','bottle.js','mug.js','saucer.js','taps.js','tap-signs.js','espresso.js','spoon.js','gramophone.js','materials.js','dial.ts','glass.ts','handle.ts','finishes.ts']) {
   let text=readFileSync('src/'+file,'utf8')
   if(file.endsWith('.ts'))text=stripTypeScriptTypes(text)
   writeFileSync('dist/src/'+file.replace('.ts','.js'),text.replaceAll(".ts'",".js'"))

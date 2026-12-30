@@ -27,6 +27,8 @@ The original projects retain their own terms.
 | body-shape.js and foot-contact.js | New Foundry work for issue 7. No host code or datasets. The mannequin made for the same issue was replaced by the human below. |
 | human-data.js | Derived from MakeHuman's base mesh hm08, macro and head targets, default rig and weights at makehumancommunity/makehuman a8bc2d54ff0ac92e78ff71431b1023eda42bf482, CC0 1.0 by its LICENSE.md, section C. Read as data. No MakeHuman program code, which is AGPL. |
 | people.js, posing in human.ts, tools/human-data.js and the saved people | Issues 17, 19 and 20. Face proportions, colours, expressions, eyes and brows from Lunden's avatarhead.js at b77c0bdf2. Posing from UntappdBolaget people-build.ts at 895d80b. The clothes, shoes and foot placement are new. Invented people only: no scans, photographs or likeness, and none of the hosts' named characters. |
+| clothes.js, shirt patterns | Issue 17. Based on Lunden's avatarpattern.js and AVATAR_PATTERN in config.js at cc05ed8cd. The alternate yarn, stripe and check spacing and two scales of marl are baked into repeating tiles for glTF. No host textures or profiles. |
+| clothes.js, tailoring and checked-shirt.glb | Issue 17. Adapted from UntappdBolaget's people-garments.ts at 3739f920f. Collar, cuffs and rolled sleeves fit the shared shirt and arms. The button plackets and sewing details are new. No guest, scene or brand data. |
 | hair.js | Issue 19. The cuts and the way locks are combed from UntappdBolaget guest-hairstyles.ts and regular-face.ts, and the edges of the beard from facial-hair.ts, at 973e9925a. The hanging hair, single strands, strand texture and skull map are new. |
 | skin-map.js and skin-photo.js | Issues 20 and 21. New Foundry work. The idea of a map with local contrast only comes from UntappdBolaget face-photo-map.ts at 973e9925a. No photographs. The tests draw their own. |
 | skin-library.js | Issue 20. Nine MakeHuman community skins, CC0, through UntappdBolaget's bar-faces.desktop.webp at 973e9925a (SHA-256 750e343480c4190da653f00e6b6aa7f9e0e70f6303b1c71251fc2b26ecc6f80e). Fitted to the base head as 512-pixel contrast without skin tone, eyes, hair or scalp. The sources are listed below. |
@@ -55,6 +57,7 @@ node tools/make.js glass beer-mug.glb '{"shape":"beerMug"}'
 node tools/make.js glass coupe.glb '{"shape":"coupe"}'
 node tools/make.js board board.glb '{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}'
 node tools/make.js human woman.glb '{"height":1.68,"figure":0,"age":34,"skin":"tan","seed":12,"freckles":0.25,"hair":"waves","hairColour":"espresso","shirt":"ochre","trousers":"navy","smile":0.35}'
+node tools/make.js human checked-shirt.glb '{"height":1.75,"age":34,"figure":0,"hair":"chignon","skin":"tan","shirt":"navy","trousers":"charcoal","top":"button-up","pattern":"checks"}'
 node tools/make.js human older-man.glb '{"height":1.8,"age":70,"weight":0.4,"skin":"fair","complexion":"weathered","hair":"side-parting","beard":"full","hairColour":"brown","grey":0.7,"eyes":"blue","shirt":"navy","trousers":"sand","jaw":0.4}'
 ```
 
