@@ -243,6 +243,25 @@ for (const segments of [12, 24, 64, 256]) test('the beer mug has flat sides and 
   }
 })
 
+test('a light vessel keeps its shape on a fraction of the triangles', () => {
+  const size = g => (g.index?.count ?? g.attributes.position.count) / 3
+  for (const [name, shape] of Object.entries(GLASS_SHAPES)) for (const single of [false, true]) {
+    const light = vesselGeometry(shape, 20, 1, { deviation: .1, single }), full = vesselGeometry(shape, 20)
+    assert.ok(size(light) < (single ? .45 : .75) * size(full), `${name}: ${size(light)} of ${size(full)}`)
+    near(Math.max(...points(light).map(p => p.y)), rimOf(shape) + 1, .1)
+    near(Math.min(...points(light).map(p => p.y)), 0)
+    // The first column, on +Z: every row on the curve, and the curve within reach between them.
+    if (shape.panels) continue
+    const { points: profile } = light.parameters, top = profile.findIndex(p => p.y >= rimOf(shape))
+    for (let i = 2; i <= top; i++) for (const t of [.25, .5, .75, 1]) {
+      const [a, b] = [profile[i - 1], profile[i]], y = a.y + (b.y - a.y) * t
+      if (b.y - a.y > .5) near(a.x + (b.x - a.x) * t, outerRadius(shape, y), .1 * Math.hypot(1, (b.x - a.x) / (b.y - a.y)) + 1e-6)
+    }
+  }
+  for (const [name, shape] of Object.entries(GLASS_SHAPES)) assert.ok(size(vesselGeometry(shape, 14, 1, { deviation: .2, single: true })) < 1000, name)
+  assert.equal(vesselSegments(beerMug, 20, true), 20)
+})
+
 test('the saved beer mug and coupe reload', async () => {
   for (const [file, shape, parts] of [['beer-mug', 'beerMug', ['Vessel', 'Handle']], ['coupe', 'coupe', ['Vessel']]]) {
     const bytes = readFileSync(new URL(`../examples/${file}.glb`, import.meta.url)), { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')

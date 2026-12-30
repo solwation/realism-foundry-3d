@@ -331,22 +331,49 @@ function panelRadius(shape: GlassShape, y: number, angle: number) {
   return MathUtils.lerp(r, side, MathUtils.smoothstep(Math.min(y - from, to - y), 0, fade))
 }
 
+/** A lighter vessel, for glasses far away and phones. */
+export interface VesselDetail {
+  /** How far, in millimetres, the outline may leave the shape's own curve. 0 keeps every row. */
+  deviation?: number
+  /** Leave the inside of the wall out, for a material that shades both sides of one skin. */
+  single?: boolean
+}
+
 /** How many columns a vessel is turned with: `segments`, or enough for every flat side.
- *  A drink turned with as many follows the inside of the wall. */
-export function vesselSegments({ panels }: GlassShape, segments = 64) {
-  return panels ? panels.count * 2 * Math.max(2, Math.ceil(segments / panels.count / 2)) : segments
+ *  A drink turned with as many follows the inside of the wall. Say `light` when the vessel has a `deviation`. */
+export function vesselSegments({ panels }: GlassShape, segments = 64, light = false) {
+  return panels ? panels.count * 2 * Math.max(light ? 1 : 2, Math.ceil(segments / panels.count / 2)) : segments
+}
+
+/** The line with as few of its points as stay within `deviation` of all the others. */
+function thinLine(line: [number, number][], deviation: number): [number, number][] {
+  if (line.length < 3) return line
+  const [a, b] = line[0], [c, d] = line[line.length - 1], length = (c - a) ** 2 + (d - b) ** 2
+  let far = deviation, at = 0
+  line.forEach(([r, y], i) => {
+    const t = MathUtils.clamp(length && ((r - a) * (c - a) + (y - b) * (d - b)) / length, 0, 1)
+    const off = Math.hypot(r - a - t * (c - a), y - b - t * (d - b))
+    if (off > far) [far, at] = [off, i]
+  })
+  if (!at) return [line[0], line[line.length - 1]]
+  return [...thinLine(line.slice(0, at + 1), deviation), ...thinLine(line.slice(at), deviation).slice(1)]
 }
 
 /** The whole vessel around +Y, scaled by `scale`. */
-export function vesselGeometry(shape: GlassShape, segments = 64, scale = 1) {
-  const { panels } = shape, outline = smoothOutline(shape), rest = glassProfile(shape).slice(outline.length)
+export function vesselGeometry(shape: GlassShape, segments = 64, scale = 1, { deviation = 0, single = false }: VesselDetail = {}) {
+  const { panels } = shape, whole = smoothOutline(shape), light = deviation > 0
+  const outline = light ? thinLine(whole, deviation) : whole, edge = whole[whole.length - 1]
+  // The four points of the rolled lip, then the inside.
+  const inside = glassProfile(shape).slice(whole.length, single ? whole.length + 4 : undefined)
+  const rest = light ? thinLine([edge, ...inside], deviation).slice(1) : inside
   const outer = [...outline]
   // Rows for the flat sides to run out over.
-  if (panels) for (let i = 0; i <= 10; i++) for (const y of [panels.from + panels.fade * i / 10, panels.to - panels.fade * i / 10]) {
+  const fades = light ? 3 : 10
+  if (panels) for (let i = 0; i <= fades; i++) for (const y of [panels.from + panels.fade * i / fades, panels.to - panels.fade * i / fades]) {
     if (!outer.some(p => Math.abs(p[1] - y) < 0.2)) outer.push([outerRadius(shape, y), y])
   }
   outer.sort((a, b) => a[1] - b[1])
-  const profile = [[0, 0], ...outer, ...rest], rows = profile.length, columns = vesselSegments(shape, segments)
+  const profile = [[0, 0], ...outer, ...rest], rows = profile.length, columns = vesselSegments(shape, segments, light)
   const geometry = new LatheGeometry(profile.map(([r, y]) => new Vector2(r * scale, y * scale)), columns)
   if (!panels) return geometry
   const { position, normal } = geometry.attributes, half = Math.PI / panels.count

@@ -76,6 +76,10 @@ the fingers round, and `shape.handle` the middle line and thickness of a handle,
 For a phone, use 24 to 32 `segments`. The beer mug always gets enough columns for its flat
 sides. Turn its drink with `vesselSegments(shape, segments)`.
 
+For glasses far away, `vesselGeometry(shape, 20, scale, { deviation: .1 })` also drops the rows that are not needed
+to stay within 0.1 mm of the curve, about half the triangles: 600 for a pint, 2,700 for a wine glass. Add `single: true`
+to leave the inside of the wall out when the material shades both sides of one skin. With 14 segments and `deviation: .2` too, every glass is under 1,000. For the beer mug's columns, ask `vesselSegments(shape, 20, true)`.
+
 ### Fill the glass for hot drinks
 
 The `irish` shape has two parts, `Vessel` and `Handle`, which share one material.
