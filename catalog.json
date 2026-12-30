@@ -75,6 +75,17 @@
         "segments":{"integer":true,"min":24,"max":256,"default":96}
       }
     },
+    "saucer": {
+      "origin":"centre of base, on Y=0. A cup stands at Y=0.007",
+      "example":{"well":0.027,"glaze":"celadon"},
+      "parameters":{
+        "radius":{"min":0.05,"max":0.1,"default":0.075,"minWith":{"well":0.02}},
+        "height":{"min":0.014,"max":0.03,"default":0.02},
+        "well":{"min":0.018,"max":0.045,"default":0.0395},
+        "glaze":{"type":"finish","default":"creamware"},
+        "segments":{"integer":true,"min":24,"max":256,"default":96}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0",
       "example":{"shape":"belgian","height":0.18},
@@ -105,7 +116,8 @@
     {"name":"Cocktail shaker","path":"examples/shaker.glb","kind":"shaker","options":{}},
     {"name":"Double jigger","path":"examples/jigger.glb","kind":"jigger","options":{}},
     {"name":"Coffee mug","path":"examples/mug.glb","kind":"mug","options":{}},
-    {"name":"Cappuccino cup","path":"examples/cappuccino.glb","kind":"mug","options":{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}}
+    {"name":"Cappuccino cup","path":"examples/cappuccino.glb","kind":"mug","options":{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}},
+    {"name":"Cappuccino saucer","path":"examples/saucer.glb","kind":"saucer","options":{"well":0.027}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},

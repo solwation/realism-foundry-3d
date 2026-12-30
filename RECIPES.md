@@ -170,6 +170,47 @@ coffee.position.y = .052
 scene.add(mug(cup).root, coffee)
 ```
 
+### Saucer
+
+A turned ceramic plate with a foot ring, a flat well for the cup, a low step around
+it and a shallow curve up to a round rim. The base centre is at the origin and +Y
+is up. The plate is 3.6 mm thick. All sizes are in metres.
+
+```sh
+npm run make -- saucer saucer.glb '{"well":0.027,"glaze":"celadon"}'
+```
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| radius | 0.075 | 0.05–0.1 | Outside of the rim |
+| height | 0.02 | 0.014–0.03 | Table to rim |
+| well | 0.0395 | 0.018–0.045 | Radius of the flat middle, at least 25 mm less than the radius |
+| glaze | creamware | any finish | The whole plate |
+| segments | 96 | 24–256 | Steps around the plate. Use a multiple of four for exact width. |
+
+The default holds the default mug. For another cup, let the well be 2 to 3 mm wider
+than the cup's foot radius, which is (radius − taper) × (1 − 0.46 × bowl).
+
+| [Cup](#coffee-mug) | Saucer options |
+| --- | --- |
+| Cappuccino | well 0.027 |
+| Large latte | radius 0.085, height 0.022, well 0.0315 |
+| Espresso | radius 0.058, height 0.017, well 0.021 |
+
+The factory returns the height where the cup stands, 7 mm. A saved GLB has the same
+number in `userData.stand` on the `Saucer` node. Select the `saucer` module, which
+includes the mug.
+
+```js
+import { mug } from './src/realism-foundry-3d/mug.js'
+import { saucer } from './src/realism-foundry-3d/saucer.js'
+const { root, stand } = saucer({ well: .027 })
+const cup = mug({ height: .06, radius: .048, bowl: 1, wall: .0035, handle: .015, tube: .005, attachment: .036 }).root
+cup.position.y = stand
+root.add(cup)
+scene.add(root)
+```
+
 ### Weathered timber
 
 The timber finish is for outdoor boards: silvered wood with growth rings, end

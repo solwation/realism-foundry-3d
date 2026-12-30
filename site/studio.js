@@ -4,13 +4,14 @@ import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
 import { clock, glass, shaker, jigger } from './src/objects.js'
 import { mug } from './src/mug.js'
+import { saucer } from './src/saucer.js'
 import { board } from './src/timber.js'
 import { mannequin } from './src/mannequin.js'
 import { validate } from './validate.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,mannequin,shaker,jigger,mug}
+const factories={clock,board,glass,mannequin,shaker,jigger,mug,saucer}
 let catalog,kind,params,root,active,renderer
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -136,7 +137,7 @@ function fields(){
     }else{
       const k=p.integer?1:1000
       input.type='range'
-      input.step=key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && p.max<.03 ? .1 : kind==='mug' && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
+      input.step=key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && p.max<.03 ? .1 : (kind==='mug' || kind==='saucer') && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
       input.min=p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
       input.value=value===null?-1:value*k

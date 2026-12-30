@@ -32,14 +32,14 @@ function geometry(rows, columns, vertex, closed = false) {
 }
 
 // Turn [radius, height, normal radius, normal height] about +Y. The seam faces the handle.
-function turn(profile, segments, uvOf) {
+export function turn(profile, segments, uvOf) {
   return geometry(profile.length - 1, segments, (i, j) => {
     const a = -2 * Math.PI * (j % segments) / segments, c = Math.cos(a), s = Math.sin(a), [r, y, n, m] = profile[i]
     return [[r * c, y, r * s], [n * c, m, n * s], uvOf(r, y, j / segments, c, s)]
   }, profile.at(-1)[0] === 0)
 }
 
-function arc(r, y, radius, from, to, steps, inside = 1) {
+export function arc(r, y, radius, from, to, steps, inside = 1) {
   return Array.from({ length: steps + 1 }, (_, i) => {
     const a = from + (to - from) * i / steps, c = Math.cos(a), s = Math.sin(a)
     return [r + radius * c, y + radius * s, inside * c, inside * s]
