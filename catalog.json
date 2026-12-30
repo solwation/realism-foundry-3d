@@ -64,6 +64,7 @@
         "height":{"min":0.06,"max":0.16,"default":0.09,"minWith":{"handle":0.015,"tube":0.005,"attachment":0.033},"maxWith":{"attachment":0.088}},
         "radius":{"min":0.03,"max":0.06,"default":0.04},
         "taper":{"min":0,"max":0.012,"default":0.0032},
+        "bowl":{"unit":"ratio","min":0,"max":1,"default":0},
         "wall":{"min":0.002,"max":0.008,"default":0.004},
         "floor":{"min":0.002,"max":0.015,"default":0.004},
         "handle":{"min":0.014,"max":0.029,"default":0.026},
@@ -103,7 +104,8 @@
     {"name":"Weathered board","path":"examples/board.glb","kind":"board","options":{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}},
     {"name":"Cocktail shaker","path":"examples/shaker.glb","kind":"shaker","options":{}},
     {"name":"Double jigger","path":"examples/jigger.glb","kind":"jigger","options":{}},
-    {"name":"Coffee mug","path":"examples/mug.glb","kind":"mug","options":{}}
+    {"name":"Coffee mug","path":"examples/mug.glb","kind":"mug","options":{}},
+    {"name":"Cappuccino cup","path":"examples/cappuccino.glb","kind":"mug","options":{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},

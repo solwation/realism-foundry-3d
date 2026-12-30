@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { mug } from '../src/mug.js'
+import { mug, mugInside } from '../src/mug.js'
 
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b)
+const cappuccino = { height: .06, radius: .048, bowl: 1, wall: .0035, handle: .015, tube: .005, attachment: .036 }
 const espresso = { height: .06, radius: .031, taper: .004, wall: .003, handle: .015, tube: .005, attachment: .033 }
 function points(root, name) {
   const { position } = root.getObjectByName(name).geometry.attributes
@@ -60,6 +61,83 @@ for (const [name, options] of [['default', {}], ['espresso', espresso]]) {
   })
 }
 
+// Radius and height of each row, from the side opposite the handle's seam.
+function rows(root, name, segments) {
+  return points(root, name).filter((_, i) => i % (segments + 1) === segments / 2)
+}
+function distance(p, line) {
+  return Math.min(...line.slice(1).map((b, i) => {
+    const a = line[i], x = b.r - a.r, y = b.y - a.y
+    const t = Math.max(0, Math.min(1, ((p.r - a.r) * x + (p.y - a.y) * y) / (x * x + y * y || 1)))
+    return Math.hypot(p.r - a.r - t * x, p.y - a.y - t * y)
+  }))
+}
+
+test('no bowl leaves the saved mug untouched', async () => {
+  const bytes = readFileSync(new URL('../examples/mug.glb', import.meta.url))
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  for (const part of mug({ bowl: 0 }).root.children) {
+    const saved = scene.getObjectByName(part.name).geometry
+    assert.deepEqual([...part.geometry.index.array], [...saved.index.array])
+    for (const [name, { array }] of Object.entries(part.geometry.attributes)) {
+      assert.equal(array.length, saved.attributes[name].array.length)
+      array.forEach((x, i) => near(x, saved.attributes[name].array[i], 1e-7))
+    }
+  }
+})
+
+const large = { height: .07, radius: .056, bowl: 1, handle: .0185, tube: .006, attachment: .041 }
+for (const [name, options] of [['slight', { ...cappuccino, bowl: .05 }], ['half', { ...cappuccino, bowl: .5 }], ['cappuccino', cappuccino],
+  ['coarse', { ...cappuccino, segments: 24 }], ['large', large], ['default size', { bowl: 1 }], ['thick', { bowl: 1, wall: .008, floor: .002 }]]) {
+  test(name + ' bowl is round, even and closed with a joined handle', () => {
+    const { height = .09, radius = .04, wall = .004, floor = .004, taper = .0032, bowl, tube = .007, attachment = .0495, handle = .026, segments = 96 } = options
+    const { root } = mug(options), body = rows(root, 'Body', segments), cavity = rows(root, 'Cavity', segments), base = rows(root, 'Base', segments)
+    near(body.at(-1).y, height)
+    near(Math.max(...body.map(p => p.r)), radius)
+    near(body.find(p => p.y > .0014).r, (radius - taper) * (1 - .46 * bowl), .0004)
+    // Both surfaces only widen on the way up to the rim, and share its rows and the foot.
+    for (const line of [body, cavity.toReversed()]) for (let i = 1; i < line.length && line[i].y < height - wall / 2; i++) {
+      assert.ok(line[i].y > line[i - 1].y - 1e-7 && line[i].r > line[i - 1].r - 1e-7, name + ' folds at ' + line[i].y)
+    }
+    near(cavity[0].r, body.at(-1).r)
+    near(base.at(-1).r, body[0].r)
+    assert.equal(cavity.at(-1).r, 0)
+    near(cavity.at(-1).y, floor)
+    // An even wall down to the bottom, which is never thinner than the raised base.
+    for (const p of cavity.filter(p => p.y < height - 2 * wall)) {
+      const gap = distance(p, [...base, ...body])
+      if (p.y > .5 * height) near(gap, wall, wall * .03)
+      else assert.ok(gap > Math.min(wall, floor * .75) * .97, `${gap} at ${p.y}`)
+    }
+    const all = points(root, 'Handle'), ring = 25, inside = y => mugInside(Math.min(height, Math.max(floor, y)), options)
+    const outside = y => { const i = body.findIndex(p => p.y > y), a = body[i - 1], b = body[i]; return a.r + (b.r - a.r) * (y - a.y) / (b.y - a.y) }
+    for (const p of all) assert.ok(p.r > inside(p.y) + wall * .25, 'handle in the cavity')
+    for (const p of [...all.slice(0, ring), ...all.slice(-ring)]) assert.ok(p.r < outside(p.y) && distance(p, body) > wall * .25, 'open joint')
+    assert.ok(Math.min(...all.map(p => p.y)) > attachment - handle - tube * 1.4 - 1e-6)
+    near(new Box3().setFromObject(root, true).max.x, radius + .002 + handle + tube)
+  })
+}
+
+test('the cavity bottom of a full bowl has no flat corner', () => {
+  const line = rows(mug(cappuccino).root, 'Cavity', 96).filter(p => p.y < .05)
+  for (let i = 2; i < line.length; i++) {
+    const angle = k => Math.atan2(line[k].y - line[k + 1].y, line[k].r - line[k + 1].r)
+    if (i < line.length - 1) assert.ok(Math.abs(angle(i) - angle(i - 1)) < .12, 'corner at ' + line[i].y)
+  }
+})
+
+test('the inside radius places a drink against the wall', () => {
+  for (const options of [{}, espresso, cappuccino, { ...cappuccino, segments: 24 }]) {
+    const { height = .09, wall = .004, radius = .04, segments = 96 } = options, { root } = mug(options)
+    near(mugInside(height, options), radius - wall / 2)
+    for (const p of rows(root, 'Cavity', segments)) if (p.y > .0041) near(mugInside(Math.min(p.y, height), options), p.r)
+    assert.ok(mugInside(.004, options) >= 0)
+  }
+  near(mugInside(.05), wallOf(mug().root, 'Cavity').at(.05))
+  for (const y of [.0039, .0601, NaN, '0.05']) assert.throws(() => mugInside(y, cappuccino), /Expected a height from 0.004 to 0.06/)
+  assert.throws(() => mugInside(.05, { bowl: 2 }), /Expected bowl/)
+})
+
 test('exterior and interior take separate finishes and usable UVs', () => {
   const { root } = mug({ glaze: 'celadon' }), part = name => root.getObjectByName(name)
   assert.equal(part('Cavity').material.roughness, .3)
@@ -72,11 +150,14 @@ test('exterior and interior take separate finishes and usable UVs', () => {
 })
 
 test('mug refuses sizes that are impossible alone or together', () => {
-  for (const bad of [{ radius: NaN }, { height: Infinity }, { wall: .03 }, { floor: 0 }, { taper: -.001 }, { segments: 40.5 }, { radius: '0.04' }, { glaze: 'foil' }]) {
+  for (const bad of [{ radius: NaN }, { height: Infinity }, { wall: .03 }, { floor: 0 }, { taper: -.001 }, { bowl: -.01 }, { bowl: 1.01 }, { bowl: '1' }, { segments: 40.5 }, { radius: '0.04' }, { glaze: 'foil' }]) {
     assert.throws(() => mug(bad), RangeError, JSON.stringify(bad))
   }
   assert.throws(() => mug({ height: .08 }), /passes the rim/)
   assert.throws(() => mug({ attachment: .03 }), /passes the base/)
+  // The foot ring of a round cup needs more room than a straight wall.
+  mug({ ...cappuccino, bowl: 0, attachment: .025 })
+  assert.throws(() => mug({ ...cappuccino, attachment: .025 }), /passes the base/)
   assert.throws(() => mug({ handle: .014, tube: .0095 }), RangeError)
   assert.throws(() => mug({ handle: .014, tube: .009 }), { message: /opening is too small/ })
 })
@@ -90,4 +171,14 @@ test('saved mug reloads at its exact size with both materials', async () => {
   near(min.y, 0)
   assert.equal(scene.getObjectByName('Body').material.name, 'Exterior creamware')
   assert.equal(scene.getObjectByName('Cavity').material.name, 'Interior creamware')
+})
+
+test('saved cappuccino cup reloads at its exact size', async () => {
+  const bytes = readFileSync(new URL('../examples/cappuccino.glb', import.meta.url))
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { min, max } = new Box3().setFromObject(scene, true)
+  near(max.x, .07)
+  near(min.x, -.048)
+  near(max.y, .06)
+  near(min.y, 0)
 })

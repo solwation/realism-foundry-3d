@@ -110,6 +110,7 @@ and the handle points toward +X. All sizes are in metres.
 ```sh
 npm run make -- mug mug.glb '{"glaze":"celadon"}'
 npm run make -- mug espresso.glb '{"height":0.06,"radius":0.031,"handle":0.015,"tube":0.005,"attachment":0.033}'
+npm run make -- mug cappuccino.glb '{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}'
 ```
 
 | Option | Default | Range | Meaning |
@@ -117,6 +118,7 @@ npm run make -- mug espresso.glb '{"height":0.06,"radius":0.031,"handle":0.015,"
 | height | 0.09 | 0.06–0.16 | Base to rim |
 | radius | 0.04 | 0.03–0.06 | Outside of the rim |
 | taper | 0.0032 | 0–0.012 | How much smaller the base radius is |
+| bowl | 0 | 0–1 | From a straight body to a round bowl on a small foot ring |
 | wall | 0.004 | 0.002–0.008 | Thickness across the wall |
 | floor | 0.004 | 0.002–0.015 | Height of the cavity floor |
 | handle | 0.026 | 0.014–0.029 | Radius of the handle's half circle |
@@ -133,6 +135,17 @@ Other combinations stop with an error that says what to change. Below 87 mm in
 height, choose a smaller handle too. `minWith` and `maxWith` in
 [the catalog](catalog.json) give values that fit at the limits.
 
+With `bowl` the body rounds out from a foot ring, 4 mm high at 1, and the lower
+end of the handle bends in to meet it. The foot radius is
+(radius − taper) × (1 − 0.46 × bowl), the cavity keeps an even wall and its bottom
+becomes one smooth curve. These sizes give everyday cups. Volumes are to 6 mm below the rim.
+
+| Cup | Options besides `bowl` | Volume |
+| --- | --- | --- |
+| Cappuccino, `bowl` 1 | height 0.06, radius 0.048, wall 0.0035, handle 0.015, tube 0.005, attachment 0.036 | 200 ml |
+| Large latte, `bowl` 1 | height 0.07, radius 0.056, handle 0.0185, tube 0.006, attachment 0.041 | 330 ml |
+| Espresso, `bowl` 0.8 | height 0.06, radius 0.032, wall 0.003, handle 0.014, tube 0.004, attachment 0.036 | 90 ml |
+
 Creamware has a roughness of 0.30 and celadon 0.20. `Body`, `Base` and `Handle`
 share one material and `Cavity` has its own, so each can be replaced after
 loading. On `Body`, U runs once around from behind the handle and V from base to
@@ -144,6 +157,17 @@ In an app, select the `mug` module and call the factory.
 ```js
 import { mug } from './src/realism-foundry-3d/mug.js'
 scene.add(mug({ glaze: 'celadon' }).root)
+```
+
+To fill a cup, ask for the inside radius at the height of the drink, with the same
+options. A disc of that radius and the same `segments` meets the wall.
+
+```js
+import { mug, mugInside } from './src/realism-foundry-3d/mug.js'
+const cup = { height: .06, radius: .048, bowl: 1, wall: .0035, handle: .015, tube: .005, attachment: .036 }
+const coffee = new Mesh(new CircleGeometry(mugInside(.052, cup), 96).rotateX(-Math.PI / 2), crema)
+coffee.position.y = .052
+scene.add(mug(cup).root, coffee)
 ```
 
 ### Weathered timber
