@@ -1,10 +1,11 @@
+import { fabricDrag } from './drag.js'
 import { rackMotion } from '../src/bar-tools.js'
 import { clothMotion } from '../src/cloth.js'
 import { AnimationMixer } from 'three'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
 // Studio demonstrations live only here and never enter either animation list.
-export function animations(kind, options, { root, clips, setPose, twinkle, withers }, reduced = false) {
+export function animations(kind, options, { root, clips, setPose, twinkle, withers }, reduced = false, cloth = clothMotion(root, { reducedMotion: reduced })) {
   const list = (clips ?? root.animations).map((clip, i) => {
     const mixer = new AnimationMixer(root)
     return {
@@ -142,7 +143,6 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
   }
   // Step after the mixer, using the same attachments on live and loaded
   // models. A replay or a seek must never inherit the previous velocity.
-  const cloth = list.length && clothMotion(root, { reducedMotion: reduced })
   if (!cloth) return list
   return list.map(motion => {
     let previous
@@ -164,26 +164,47 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
 }
 
 // A single loop follows the mounted object across library, tools and shared links.
-export function playback(stage, draw) {
+export function playback(stage, draw, controls) {
   const panel = stage.querySelector('#animations'), select = panel.querySelector('select')
   const play = panel.querySelector('#play'), stopButton = panel.querySelector('#stop')
   const description = panel.querySelector('#animation-source')
-  let list = [], playing, frame
+  const toggle = panel.querySelector('#drag')
+  const drag = fabricDrag(stage, controls, draw, phase => { description.textContent = 'Live cloth · ' + phase })
+  let list = [], playing, frame, root, cloth, empty
   function state() {
-    stage.dataset.playing = String(!!playing)
+    stage.dataset.playing = String(!!playing || drag.active)
+    toggle.hidden = !cloth
+    toggle.setAttribute('aria-pressed', String(drag.active))
+    select.hidden = play.hidden = drag.active || !list.length
     play.textContent = playing ? 'Replay' : 'Play'
-    stopButton.disabled = !playing
+    stopButton.hidden = !drag.active && !list.length
+    stopButton.disabled = !playing && !drag.active
+    if (drag.active) return
     const selected = list[select.selectedIndex]
-    if (selected) description.textContent = selected.source + (playing ? ' · Playing' : ' · ' + (select.selectedIndex + 1) + ' of ' + list.length)
+    description.textContent = selected
+      ? selected.source + (playing ? ' · Playing' : ' · ' + (select.selectedIndex + 1) + ' of ' + list.length)
+      : empty
   }
   function stop() {
-    if (!playing) return
-    cancelAnimationFrame(frame)
-    playing.reset()
-    playing = null
+    if (!playing && !drag.active) return
+    if (drag.active) drag.stop()
+    else {
+      cancelAnimationFrame(frame)
+      playing.reset()
+      playing = null
+    }
     state()
     draw()
   }
+  toggle.onclick = () => {
+    if (drag.active) return stop()
+    stop()
+    drag.start(root, cloth)
+    state()
+  }
+  stage.addEventListener('keydown', e => {
+    if (drag.active && e.key === 'Escape') stop()
+  })
   play.onclick = () => {
     stop()
     playing = list[select.selectedIndex]
@@ -202,13 +223,17 @@ export function playback(stage, draw) {
   function clear() {
     stop()
     list = []
+    root = cloth = null
+    empty = ''
     select.replaceChildren()
     panel.hidden = true
     state()
   }
   function load(kind, options, model, reduced) {
     clear()
-    list = animations(kind, options, model, reduced)
+    root = model.root
+    cloth = clothMotion(root, { reducedMotion: reduced })
+    list = animations(kind, options, model, reduced, cloth)
     for (const { name, source } of list) {
       let group = select.lastElementChild
       if (group?.label !== source) {
@@ -218,13 +243,10 @@ export function playback(stage, draw) {
       }
       group.append(new Option(name))
     }
-    select.hidden = play.hidden = stopButton.hidden = !list.length
-    if (!list.length) {
-      description.textContent = 'No animations'
-      if (kind === 'human' && options.skeleton === 'none') description.textContent += ' · Choose a humanoid skeleton in Tools to try a head turn'
-    }
+    empty = cloth ? 'Move to see the fabric settle' : 'No animations'
+    if (!cloth && kind === 'human' && options.skeleton === 'none') empty += ' · Choose a humanoid skeleton in Tools to try a head turn'
     panel.hidden = false
     state()
   }
-  return { load, clear, stop }
+  return { load, clear, stop, drag }
 }

@@ -119,9 +119,18 @@ A link keeps the recipe or saved file and always opens at rest.
   gramophone. In Tools, a dog has extra controls such as breathing and,
   when standing, walking in place. A human with a humanoid skeleton can
   turn or nod its head. Demos never add animation tracks to a GLB.
+- **Live cloth** is interactive. Try [Walker](examples/walker.glb), the
+  [Fir wreath](examples/wreath.glb) or a bow in Tools. Select **Drag model**
+  and drag across the preview with a pointer or one finger. Reverse quickly,
+  then let go. The fabric swings and settles while the model stays in place.
+  With focus on the preview, the arrow keys move the model too. Scroll or
+  pinch to zoom. **Stop**, Escape or a second tap on **Drag model** restores
+  the original position and returns to camera orbit. **Reset view** resets
+  both. The GLB keeps the [cloth attachments](#cloth-motion). The gesture
+  and live displacement stay in the studio.
 - **No animations** means that this selection has no clips or available
   demonstrations. Nothing plays automatically. Reduced motion disables
-  light and flame demos.
+  light and flame demos as well as live cloth.
 
 ## Sharing a model
 
