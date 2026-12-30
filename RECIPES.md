@@ -812,13 +812,15 @@ person's own project, as options and a skin map on top of this generator.
 ```sh
 npm run make -- human man.glb '{"height":1.82,"age":45,"weight":0.3}'
 npm run make -- human woman.glb '{"figure":0,"height":1.66,"skin":"brown","hair":"plait","hairColour":"black","smile":0.4,"stand":"step"}'
+npm run make -- human alpine.glb '{"height":1.75,"age":42,"skin":"tan","hair":"short","shirt":"white","top":"button-up","trousers":"navy","hat":"felt","hatColour":"green","shoeStyle":"leather","shoes":"charcoal"}'
+npm run make -- human party.glb '{"hat":"foil","hatColour":"red","partyPattern":"stars","shoeStyle":"heels","heelRise":0.042,"stand":"seat","skeleton":"humanoid"}'
 npm run make -- human checked-shirt.glb '{"height":1.75,"age":34,"figure":0,"hair":"chignon","skin":"tan","shirt":"navy","trousers":"charcoal","top":"button-up","pattern":"checks"}'
 npm run make -- human sportswear.glb '{"shirt":"none","trousers":"none","shoes":"none","skeleton":"humanoid"}'
 npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","grey":0.2}'
 ```
 
 - **height** is the stature from floor to crown, 1.45–2.1 m, default 1.75. It includes the
-  2 cm soles when wearing shoes. Hair can extend above the crown.
+  soles of any shoes. Hair and hats can extend above the crown.
 - **figure** runs from 0 (woman) to 1 (man). **age** is 25–90 in whole years. Nobody
   younger is modelled. **weight** and **muscle** run from −1 to 1.
 - **headWidth**, **headLength**, **jaw**, **eyeSize**, **noseSize**, **noseWidth**, **ears**
@@ -835,6 +837,20 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   three buttons, or `button-up` for rolled sleeves and seven buttons to the hem.
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on any top.
   The second yarn comes from **shirt**. The folded collar and placket stay solid.
+- **hat** defaults to `none`. For felt, choose `felt` with a feather or `tuft` with a brush.
+  The paper cone comes with a pompom (`party`) or streamers (`foil`). **hatColour** uses
+  the clothing palette. **hatSize** scales the brim width or cone height from 0.85 to
+  1.15, default 1. The band still fits the head. **partyPattern** offers `dots`,
+  `spiral`, `stars`, `gores`, `confetti` and `zigzag` on both cones.
+- **shoeStyle** defaults to `classic`. Choose `leather` for laced cap toes, `plain`
+  for strap loafers, `trainers` for crossed laces and rubber soles, or `heels` for
+  pumps. **shoes** sets the upper colour. `none` removes the shoes in every style.
+  On the four fitted styles **shoeSize** scales the foot length and width around
+  the ankle from 0.92 to 1.08, default 1. **heelRise** on pumps raises the ankle
+  0.018–0.042 m above its flat position, default 0.036 m. The heel itself is taller
+  as the foot pivots about the ball. Stature, seat height and grip stay as requested.
+- **hatDetail** and **shoeDetail** default to `high`. Choose `low` on a phone to
+  simplify the trim and the soles and halve the print resolution on each axis.
 - **hair** is one of 21 cuts, or `none`. **beard** is `stubble`, `moustache`, `goatee`,
   `short`, `full` or `none`. **hairColour** colours both, with the brows. **grey** from 0 to
   1 turns a beard grey hair by hair.
@@ -864,7 +880,7 @@ skin and not for metal: the studio lowers its exposure to 0.62 for people.
 
 Choosing `none` swaps `Shirt` and any tailoring for `SportsTop`, `Arms` and `Midriff`,
 `Trousers` for `Briefs` and `Legs`, or `Shoes` and `Soles` for `Feet`. A figure with
-bare legs and shoes also has `Ankles`. The top and briefs have a closed lining.
+bare legs and classic shoes also has `Ankles`. The top and briefs have a closed lining.
 Additional skin surfaces use the selected skin tone. The face map stays on `Skin`.
 The exposed toes move together on each foot's existing toe bone.
 
@@ -926,6 +942,24 @@ adds `Sleeves` too. A pattern adds UVs and a colour map to `Shirt` and any
 `Sleeves`. Existing options keep the original T-shirt. On the example figure
 a plain polo adds 1,176 triangles and 35 kB. A plain button-up adds 1,854
 triangles and 71 kB. With checks the whole saved figure is 1,295,656 bytes.
+
+### Hats and fitted shoes
+
+The [Alpine hat](examples/alpine.glb) shows the feather, twisted cord and curved
+leather toe seams at 1.75 m. At this scale the felt brim is about 35 mm wide at
+the sides and the cone about 141 mm high before its topper. Those are design
+estimates for a camera 1–5 m away. The GLB contains 38,636 triangles and takes
+1,427,212 bytes. Setting both detail options to `low` gives 36,586 triangles.
+
+[Hats](src/hats.js) fit the head over the ears and brows or rest on the scalp
+with an elastic under the chin. Hair compresses under the hat. `Hat` follows
+the head bone, including its trim and any elastic. Printed paper carries a
+colour map and a combined metalness and roughness map for the foil.
+[The fitted shoes](src/footwear.js) use the bare foot as their last. `Instep`
+keeps the visible skin, `Shoes` carries the upper and `Soles` includes the heel.
+The shoe bends between the existing foot and toe bones. These are fitted
+surfaces without cloth, hair or strap simulation. Extreme poses can let
+strands or the trouser hem cross an edge.
 
 ### Skin maps
 

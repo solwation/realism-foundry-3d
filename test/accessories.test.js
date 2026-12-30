@@ -1,0 +1,113 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { pixelRows } from '../ci/pixels.js'
+import { human } from '../src/people.js'
+
+const part = (root, name) => root.getObjectByName(name)
+const bounds = (root, name) => new Box3().setFromObject(part(root, name), true)
+const points = mesh => Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) =>
+  mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld))
+const near = (a, b) => assert.ok(Math.abs(a-b) < 1e-5, a + ' vs ' + b)
+const compact = { figure: 0, height: 1.45, weight: 1, muscle: -1, age: 90, headWidth: -1, headLength: -1, hair: 'none' }
+const tall = { figure: 1, height: 2.1, weight: -1, muscle: 1, age: 25, headWidth: 1, headLength: 1, hair: 'curls' }
+
+test('a fitted brim clears the brows, and the elastic goes under the chin', () => {
+  for (const [hat, shoeStyle] of [['felt', 'leather'], ['tuft', 'plain'], ['party', 'trainers'], ['foil', 'heels']]) {
+    const paper = hat === 'party' || hat === 'foil'
+    const make = extra => human({ hat, shoeStyle, ...extra }).root
+    const a = make({ ...compact, hatSize: .85, shoeSize: .92, heelRise: .042 })
+    const b = make({ ...tall, hatSize: 1.15, shoeSize: 1.08 })
+    const low = make({ ...compact, hatDetail: 'low', shoeDetail: 'low' })
+    for (const root of [a, b, low]) {
+      const crown = bounds(root, 'Skin').max.y, head = bounds(root, 'Hat')
+      assert.ok(head.max.y > crown)
+      if (paper) {
+        const eye = bounds(root, 'Eyes').min.y
+        assert.ok(head.min.y < eye - .055 && head.min.y > eye - .16)
+        const m = part(root, 'Hat').material
+        assert.ok(m.map && m.roughnessMap && m.metalnessMap)
+      } else assert.ok(head.min.y > bounds(root, 'Bristles').max.y)
+      near(new Box3().setFromObject(root, true).min.y, 0)
+      for (const name of ['Hat', 'Shoes', 'Soles', 'Instep']) {
+        const { position, normal, color } = part(root, name).geometry.attributes
+        assert.ok(position.array.every(Number.isFinite), name)
+        if (color) assert.ok(color.array.every(c => c >= 0 && c <= 1))
+        for (let i = 0; i < normal.count; i++) near(new Vector3().fromBufferAttribute(normal, i).length(), 1)
+      }
+    }
+    for (const name of ['Hat', 'Shoes', 'Soles']) {
+      const index = root => part(root, name).geometry.index
+      assert.deepEqual(index(a).array, index(b).array)
+      assert.ok(index(low).count < index(a).count)
+    }
+  }
+})
+
+test('heels lift the ankles by the requested metres while the ball and heel stay planted', () => {
+  const shape = { ...compact, shoeSize: .92, skeleton: 'humanoid', trousers: 'none' }
+  const flat = human({ ...shape, shoeStyle: 'plain' }).root
+  for (const heelRise of [.018, .042]) {
+    const root = human({ ...shape, shoeStyle: 'heels', heelRise }).root
+    near(bounds(root, 'Skin').max.y, compact.height)
+    for (const [side, sign] of [['left', 1], ['right', -1]]) {
+      const ankle = r => part(r, side+'Foot').getWorldPosition(new Vector3())
+      near(ankle(root).y - ankle(flat).y, heelRise)
+      const planted = points(part(root, 'Soles')).filter(p => sign*p.x > 0 && Math.abs(p.y) < 1e-5)
+      assert.ok(planted.some(p => p.z < ankle(root).z) && planted.some(p => p.z > ankle(root).z + .06))
+    }
+  }
+  for (const stand of ['step', 'ramp']) {
+    const root = human({ ...tall, stand, shoeStyle: 'trainers' }).root
+    const edge = bounds(root, 'Ground').max.z
+    for (const sign of [1, -1]) {
+      const gaps = points(part(root, 'Soles')).filter(p => sign*p.x > 0)
+        .map(p => p.y - (stand === 'ramp' ? (p.z+edge)*Math.tan(Math.PI/15) : sign > 0 ? .18 : 0))
+      near(Math.min(...gaps), 0)
+      assert.ok(gaps.filter(d => d < .002).length > 20)
+    }
+  }
+})
+
+test('a seated figure keeps the same grip, headwear and shoes with or without bones', () => {
+  const look = { hat: 'foil', partyPattern: 'stars', shoeStyle: 'heels', stand: 'seat', hold: 'right' }
+  const still = human(look).root, rig = human({ ...look, skeleton: 'humanoid' }).root
+  rig.updateMatrixWorld(true)
+  near(bounds(rig, 'Soles').min.y, 0)
+  assert.equal(part(rig, 'rightGrip').parent.name, 'rightHand')
+  for (const name of ['Hat', 'Shoes', 'Soles', 'Instep']) {
+    const a = points(part(still, name)), m = part(rig, name)
+    assert.ok(m.isSkinnedMesh)
+    points(m).forEach((p, i) => near(p.distanceTo(a[i]), 0))
+  }
+  for (const [bone, name] of [['head', 'Hat'], ['leftFoot', 'Shoes'], ['rightToes', 'Soles']]) {
+    const mesh = part(rig, name), before = points(mesh)
+    part(rig, bone).rotation.x += .25
+    rig.updateMatrixWorld(true)
+    assert.ok(points(mesh).some((p, i) => p.distanceTo(before[i]) > .005), name)
+  }
+})
+
+test('none overrides shoe options and retains dressed bare feet', () => {
+  const look = { shoes: 'none', shirt: 'none', trousers: 'none' }
+  const original = human(look).root, changed = human({ ...look, shoeStyle: 'heels', heelRise: .042, shoeSize: .92 }).root
+  for (const name of ['Hat', 'Shoes', 'Soles', 'Instep']) assert.ok(!part(changed, name))
+  for (const name of ['SportsTop', 'Briefs', 'Legs', 'Feet']) {
+    const p = root => part(root, name).geometry.attributes.position.array
+    assert.deepEqual(p(changed), p(original))
+  }
+  for (const bad of [{ hat: 'other' }, { hatSize: .84 }, { shoeStyle: 'toString' }, { heelRise: .05 }, { shoeSize: 1.09 }, { partyPattern: 'unknown' }]) {
+    assert.throws(() => human(bad), RangeError)
+  }
+})
+
+test('the saved alpine GLB reloads with a fitted hat, uppers and soles', async () => {
+  const bytes = readFileSync(new URL('../examples/alpine.glb', import.meta.url))
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
+  near(bounds(scene, 'Soles').min.y, 0)
+  near(bounds(scene, 'Skin').max.y, 1.75)
+  assert.equal(part(scene, 'Shoes').material.name, 'leather')
+  assert.equal(part(scene, 'Hat').material.name, 'felt')
+})

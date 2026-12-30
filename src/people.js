@@ -1,6 +1,9 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import { dressHuman, lineHems } from './clothes.js'
+import { fitShoes, shoeStyles } from './footwear.js'
+import { dressHead } from './hats.js'
+import { Form } from './patches.js'
 import { humanData } from './human-data.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, growHair, hairStyles, jitter, lipLow, strandTexture } from './hair.js'
@@ -35,6 +38,7 @@ export const humanRanges = {
   noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], ears: [-1, 1, 0], brows: [-1, 1, 0],
   grey: [0, 1, 0],
   seed: [0, 65535, 1], pores: [0, 1, .5], freckles: [0, 1, 0], moles: [0, 12, 2], blotches: [0, 1, .4],
+  shoeSize: [.92, 1.08, 1], heelRise: [.018, .042, .036], hatSize: [.85, 1.15, 1],
   seat: seatRange, grip: gripRange, // metres
   smile: [0, 1, 0], speech: [0, 1, 0], blink: [0, 1, 0]
 }
@@ -207,9 +211,10 @@ function groundProp(stand, scale) {
 }
 
 /** Puts both feet on the ground and bends the legs to suit. */
-function standOn(p, name, scale) {
+function standOn(p, name, scale, fitted) {
   const { root, ground, step } = stands[name](scale), sides = ['left', 'right'], at = sides.map(side => p.rest.get(side + 'Foot').toArray().map(v => v/scale))
-  const feet = sides.map((side, i) => ({ ankle: add(at[i], [0, 0, step[i]]), heading: headingOf(p, side), contact: 1 }))
+  // A wide rigid sole banks with the whole plane, even if the toes point outwards.
+  const feet = sides.map((side, i) => ({ ankle: add(at[i], [0, 0, step[i]]), heading: fitted && name === 'ramp' ? 0 : headingOf(p, side), contact: 1 }))
   const { feet: planted, hip } = solveFeet({ feet, root, ground, options: { ankle: (at[0][1] + at[1][1])/2, heel: footDefaults.heel, toe: footDefaults.toe } })
   const ankles = feet.map((foot, i) => new Vector3(...add(add(foot.ankle, planted[i].offset), [0, root, 0])).multiplyScalar(scale))
   p.move(0, (root + hip)*scale, 0)
@@ -245,7 +250,9 @@ function carry(position, normal, index, weight, moves) {
  * and muscle. Skin colour never changes a shape. Nobody younger than 25 is modelled.
  */
 export function human({ skinMap: photo, ...options } = {}) {
-  const o = { skin: 'light', complexion: 'random', hair: 'short', beard: 'none', hairColour: 'brown', eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal', stand: 'flat', hold: 'none', skeleton: 'none',
+  const o = { skin: 'light', complexion: 'random', hair: 'short', beard: 'none', hairColour: 'brown', eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
+    shoeStyle: 'classic', shoeDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots',
+    stand: 'flat', hold: 'none', skeleton: 'none',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
   for (const [key, value] of Object.entries(options)) if (value !== undefined) o[key] = value
@@ -253,10 +260,11 @@ export function human({ skinMap: photo, ...options } = {}) {
     if (!Number.isFinite(o[key]) || o[key] < least || o[key] > most) throw RangeError(`Expected ${key} from ${least} to ${most}`)
   }
   const garment = { ...clothColours, none: null }
-  for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, stand: stands, hold: holds, skeleton: rigs })) {
+  for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
+  for (const [key, choices] of Object.entries({ shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   if (photo && (!(photo.width > 0 && photo.height > 0) || photo.data?.length !== photo.width*photo.height*4)) throw RangeError('Expected a skin map as { data, width, height } in RGBA')
@@ -265,8 +273,9 @@ export function human({ skinMap: photo, ...options } = {}) {
   if (!Number.isInteger(o.age)) throw RangeError('Expected age in whole years')
 
   const shirt = o.shirt !== 'none', trousers = o.trousers !== 'none', shoes = o.shoes !== 'none'
-  const worn = { skin: true, shirt, trousers, shoes, soles: shoes, sportsTop: !shirt, arms: !shirt, midriff: !shirt,
-    briefs: !trousers, legs: !trousers, ankles: !trousers && shoes, feet: !shoes }
+  const classic = shoes && o.shoeStyle === 'classic'
+  const worn = { skin: true, shirt, trousers, shoes: classic, soles: classic, sportsTop: !shirt, arms: !shirt, midriff: !shirt,
+    briefs: !trousers, legs: !trousers, ankles: !trousers && classic, feet: !classic }
   const { parts: cuts, bones: list, carried } = load(), parts = cuts.filter(p => worn[p.name])
   const body = mixBody(o), { points } = body, skin = parts[0], look = face(body, o, skin)
   let low = Infinity, crown = -Infinity
@@ -278,6 +287,9 @@ export function human({ skinMap: photo, ...options } = {}) {
 
   const near = part => Array.from({ length: part.index.length/3 }, (_, t) => [0, 1, 2].map(k => { const i = 3*part.index[3*t + k]; return [points[i]*1000, (points[i+1] - eyeY)*1000, (points[i+2] - eyeZ)*1000] }))
   const hair = growHair(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(parts.find(p => p.name === (shirt ? 'shirt' : 'sportsTop'))), age: o.age, figure: o.figure })
+  const number = name => list.findIndex(b => b[0] === name)
+  const joints = body.joints.map(([x, y, z]) => [x*scale, (y - low)*scale, z*scale])
+  const footwear = shoes && !classic && fitShoes(o, clothColours[o.shoes], points, parts, scale, joints, number)
   const normals = normalsOf(points, parts.flatMap(part => [...part.index]))
   // Smooth the two skin patches on opposite sides of an ankle or arm seam.
   function join(a, b) {
@@ -294,22 +306,28 @@ export function human({ skinMap: photo, ...options } = {}) {
     }
   }
   if (!shirt) join('skin', 'arms')
-  if (!trousers) join('legs', shoes ? 'ankles' : 'feet')
+  if (!trousers) join('legs', classic ? 'ankles' : 'feet')
   const strands = bristles(points, normals, skin, o)
   // Bones are only needed when the figure leaves its rest pose or keeps them.
-  const bones = (rigs[o.skeleton] || o.stand !== 'flat' || o.hold !== 'none') && buildBones(list, body.joints.map(([x, y, z]) => [x*scale, (y - low)*scale, z*scale]))
-  const ties = i => [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]], number = name => list.findIndex(b => b[0] === name)
+  const bones = (rigs[o.skeleton] || o.stand !== 'flat' || o.hold !== 'none') && buildBones(list, joints)
+  const ties = i => [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
 
   const root = new Group()
   root.name = 'Human'
-  const mesh = (name, { position, normal, index, colours, uv }, material, ties, unit = scale) => {
+  const mesh = (name, source, material, ties, unit = scale) => {
+    const { position, normal, index, colours, uv } = source
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(Float32Array.from(position, v => v*unit), 3))
     if (normal) geometry.setAttribute('normal', new BufferAttribute(Float32Array.from(normal), 3))
     if (colours) geometry.setAttribute('color', new BufferAttribute(Float32Array.from(colours, v => Math.min(1, v)), 3))
     if (uv) geometry.setAttribute('uv', new BufferAttribute(Float32Array.from(uv), 2))
     geometry.setIndex([...index])
-    if (!normal) geometry.computeVertexNormals()
+    if (!normal && !(source instanceof Form)) geometry.computeVertexNormals()
+    if (source instanceof Form) {
+      const n = normalsOf(position, index, true)
+      for (let i = 0; i < n.length; i += 3) if (!n[i] && !n[i+1] && !n[i+2]) n[i+1] = 1
+      geometry.setAttribute('normal', new BufferAttribute(n, 3))
+    }
     if (bones) {
       // Which bones carry each vertex. What sits on the head goes with it.
       const index = [], weight = []
@@ -331,9 +349,11 @@ export function human({ skinMap: photo, ...options } = {}) {
     shoes: { name: 'leather', color: clothColours[o.shoes], roughness: .5 }, soles: { name: 'rubber', color: 0xd9d5ca, roughness: .8 } }
   for (const { name, first, count, index } of parts) {
     const split = name === 'skin' && faceSurface(), pick = values => split ? split.of.flatMap(i => [...values.subarray(3*i, 3*i + 3)]) : values
-    mesh(name[0].toUpperCase() + name.slice(1), { position: pick(points.subarray(3*first, 3*(first + count))), normal: pick(normals.subarray(3*first, 3*(first + count))),
-      index: split ? split.index : Array.from(index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? bare, i => ties(first + (split ? split.of[i] : i)))
+    const instep = footwear && name === 'feet'
+    mesh(instep ? 'Instep' : name[0].toUpperCase() + name.slice(1), { position: pick(points.subarray(3*first, 3*(first + count))), normal: pick(normals.subarray(3*first, 3*(first + count))),
+      index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? bare, i => ties(first + (split ? split.of[i] : i)))
   }
+  if (footwear) footwear.draw(mesh)
   if (!trousers) lineHems(root.getObjectByName('Briefs'))
   if (!shirt) lineHems(root.getObjectByName('SportsTop'))
   if (shirt) dressHuman(root, o, mesh, faceSurface().at)
@@ -372,6 +392,7 @@ export function human({ skinMap: photo, ...options } = {}) {
         : [[...b ? [number('neck')] : [0], number('upperChest'), 0, 0], [b, 255 - b, 0, 0]]
     })
   }
+  if (o.hat !== 'none') dressHead(root, mesh, o, clothColours[o.hatColour], eyeY, eyeZ, scale)
   if (bones) takePose(root, bones, o, scale)
   return { root }
 }
@@ -423,7 +444,7 @@ function takePose(root, bones, o, scale) {
     }
     sit(p, o.seat, size, { hands: ['left', 'right'].filter(side => !holds[o.hold].includes(side)), under: () => Math.min(...points().map(q => q[1])),
       gaps, over: (x, z) => { top ??= points(); return Math.max(...top.filter(q => Math.hypot(q[0] - x, q[2] - z) < .035*size).map(q => q[1])) } })
-  } else if (o.stand !== 'flat') standOn(p, o.stand, scale)
+  } else if (o.stand !== 'flat') standOn(p, o.stand, scale, o.shoes !== 'none' && o.shoeStyle !== 'classic')
   for (const side of holds[o.hold]) {
     const grip = holdUp(p, side, o.grip, size, hand(side))
     grips.push(grip)
