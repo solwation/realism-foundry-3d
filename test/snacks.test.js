@@ -1,0 +1,153 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { snacks } from '../src/snacks.js'
+
+const FOODS = ['crisps', 'nuts', 'pretzels', 'heart', 'buns', 'crayfish'], HEAPED = ['crisps', 'nuts', 'buns', 'crayfish']
+const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b)
+const box = root => new Box3().setFromObject(root, true)
+const triangles = root => root.children.reduce((n, m) => n + m.geometry.index.count / 3, 0)
+// What is drawn, not what is stored.
+const drawn = mesh => Math.min(mesh.geometry.index.count, mesh.geometry.drawRange.count)
+
+test('every food stands on its base at a real size, with few draws', () => {
+  const sizes = { crisps: [.12, .06], nuts: [.094, .031], pretzels: [.225, .238], heart: [.2, .279], buns: [.18, .067], crayfish: [.24, .137] }
+  for (const food of FOODS) for (const detail of ['full', 'light']) for (const size of [1, .5]) {
+    const { root } = snacks({ food, detail, size }), { min, max } = box(root)
+    near(min.y, 0)
+    near(max.x - min.x, sizes[food][0] * size, .006 * size)
+    near(max.y, sizes[food][1] * size, .006 * size)
+    assert.ok(root.children.length <= (food === 'crayfish' ? 3 : 2))
+    const piece = snacks({ food, detail, size, serving: 'piece' }), one = box(piece.root)
+    near(one.min.y, 0)
+    near(one.min.x, -one.max.x)
+    near(one.min.z, -one.max.z)
+    near(piece.point[1], one.max.y)
+    assert.equal(piece.root.children.length, 1)
+  }
+})
+
+test('the light version keeps the parts, pieces and places within a phone budget', () => {
+  // At most 1.2 times the triangles that the bar gave a phone.
+  const budget = { crisps: 720, nuts: 864, pretzels: 1968, heart: 1440, buns: 1315, crayfish: 7358 }
+  for (const food of FOODS) {
+    const full = snacks({ food }), light = snacks({ food, detail: 'light' })
+    assert.deepEqual(light.root.children.map(m => [m.name, m.material.name]), full.root.children.map(m => [m.name, m.material.name]))
+    assert.equal(light.count, full.count)
+    assert.ok(triangles(light.root) <= budget[food], food + ' has ' + triangles(light.root))
+    for (const key of ['min', 'max']) assert.ok(box(light.food)[key].distanceTo(box(full.food)[key]) < .008, food)
+    assert.ok(new Vector3(...light.point).distanceTo(new Vector3(...full.point)) < .004, food)
+  }
+})
+
+test('surfaces hold their normals, face outward and repeat exactly', () => {
+  for (const food of FOODS) for (const detail of ['full', 'light']) {
+    const { root } = snacks({ food, detail }), again = snacks({ food, detail }).root
+    for (const { name, geometry } of root.children) {
+      const { index, attributes: { position, normal, color } } = geometry, other = again.getObjectByName(name).geometry
+      for (const key of ['position', 'normal', 'color']) assert.deepEqual(geometry.attributes[key].array, other.attributes[key].array)
+      const [a, b, c, n, m] = Array.from({ length: 5 }, () => new Vector3())
+      for (let i = 0; i < normal.count; i++) near(n.fromBufferAttribute(normal, i).length(), 1, 1e-4)
+      assert.ok(color.array.every(x => x >= 0 && x <= 1.2))
+      let inside = 0
+      for (let i = 0; i < index.count; i += 3) {
+        const [p, q, r] = [0, 1, 2].map(k => index.getX(i + k))
+        a.fromBufferAttribute(position, p); b.fromBufferAttribute(position, q).sub(a); c.fromBufferAttribute(position, r).sub(a)
+        n.fromBufferAttribute(normal, p).add(m.fromBufferAttribute(normal, q)).add(m.fromBufferAttribute(normal, r)).normalize()
+        if (b.cross(c).normalize().dot(n) < -.2) inside++
+      }
+      // Thin edges, folds inside a curl and tight corners of light icing may turn. A whole surface may not.
+      assert.ok(inside <= Math.max(4, index.count / 3 * (detail === 'full' ? .02 : .06)), `${food} ${name} ${detail}: ${inside} inside out`)
+    }
+  }
+})
+
+test('fill serves fewer pieces and lowers the pile from its top', () => {
+  for (const food of HEAPED) {
+    const all = snacks({ food, detail: 'light' }), some = snacks({ food, detail: 'light', fill: .3 }), none = snacks({ food, detail: 'light', fill: 0 })
+    assert.equal(some.left, Math.round(.3 * all.count))
+    assert.ok(box(some.food).max.y < box(all.food).max.y)
+    // The pieces that are left lie where they lay.
+    assert.deepEqual(some.food.geometry.attributes.position.array, all.food.geometry.attributes.position.array.slice(0, some.food.geometry.attributes.position.array.length))
+    assert.equal(none.food, null)
+    assert.equal(none.point, null)
+    all.fill(.3)
+    assert.equal(all.left, some.left)
+    assert.equal(drawn(all.food), some.food.geometry.index.count)
+    assert.deepEqual(all.point, some.point)
+    all.fill(0)
+    assert.equal(all.food.visible, false)
+    all.fill(1)
+    assert.equal(all.left, all.count)
+    for (const bad of [.31, 1, -.1, NaN]) if (bad !== .31 || Math.round(.31 * some.count) > some.left) assert.throws(() => some.fill(bad), RangeError)
+  }
+})
+
+test('take gives back the top piece where it lay until the dish is empty', () => {
+  for (const food of FOODS) for (const size of [1, 1.5]) {
+    const dish = snacks({ food, size, detail: 'light' }), whole = box(dish.food), { count, point } = dish
+    const piece = dish.take(), own = box(piece)
+    assert.equal(dish.left, count - 1)
+    assert.ok(own.min.distanceTo(own.min.clone().max(whole.min)) < 1e-6 && own.max.distanceTo(own.max.clone().min(whole.max)) < 1e-6, food + ' left its place')
+    near(own.max.y, point[1], 1e-5)
+    assert.equal(piece.material, dish.food.material)
+    assert.equal(piece.geometry.index.count, dish.food.geometry.index.count - (dish.left ? drawn(dish.food) : 0))
+    while (dish.left) dish.take()
+    assert.equal(dish.take(), null)
+    assert.equal(dish.food.visible, false)
+  }
+})
+
+test('pieces lie in the bowl and on each other, not in each other', () => {
+  for (const food of HEAPED) for (const seed of [1, 571, 40000]) {
+    const dish = snacks({ food, seed, detail: 'light' })
+    const boxes = []
+    while (dish.left) boxes.unshift(box(dish.take()))
+    for (const b of boxes) assert.ok(b.min.y > .003, food + ' falls through the bowl at ' + b.min.y)
+    // The first ones lie at the bottom and later ones higher.
+    const mean = list => list.reduce((s, b) => s + b.min.y, 0) / list.length, half = boxes.length >> 1
+    assert.ok(mean(boxes.slice(half)) > mean(boxes.slice(0, half)))
+  }
+})
+
+test('a pretzel hangs on its peg and clear of the post', () => {
+  for (const detail of ['full', 'light']) {
+    const { root } = snacks({ food: 'pretzels', detail }), food = root.getObjectByName('Pretzels').geometry.attributes.position
+    // The peg goes out from the crossbar at this height and leans up a little.
+    let gap = 1
+    for (let i = 0; i < food.count; i++) gap = Math.min(gap, Math.hypot(food.getX(i) - .0555, food.getY(i) - .19 - food.getZ(i) * Math.tan(.12)) - .0028)
+    assert.ok(gap > -.0008 && gap < .003, detail + ' leaves ' + gap)
+    let back = 1
+    for (let i = 0; i < food.count; i++) back = Math.min(back, food.getZ(i))
+    assert.ok(back > .0118, 'a pretzel cuts into the post')
+  }
+})
+
+test('the heart carries any word that can be piped', () => {
+  const plain = triangles(snacks({ food: 'heart', word: '' }).root)
+  for (const word of ['Prost', 'Skål vän!', 'ÅÄÖ åäö éü', 'abcdefghijkl', 'mnopqrstuvwx', 'yz 1.5 & 20%']) for (const detail of ['full', 'light']) {
+    const { root } = snacks({ food: 'heart', word, detail }), { min, max } = box(root.getObjectByName('Heart'))
+    if (detail === 'full') assert.ok(triangles(root) > plain, word)
+    near(max.x - min.x, .2, .001)
+  }
+  assert.equal(triangles(snacks({ food: 'heart', word: '你好' }).root), plain)
+})
+
+test('snacks refuse invalid and unknown options', () => {
+  for (const bad of [{ food: 'cake' }, { serving: 'tray' }, { size: .4 }, { size: 2.1 }, { size: '1' }, { fill: -.1 }, { fill: 1.1 }, { fill: NaN }, { seed: 1.5 }, { seed: -1 }, { finish: 'foil' }, { word: 'thirteen char' }, { word: 5 }, { ribbon: 'pink' }, { detail: 'low' }, { sound: true }]) {
+    assert.throws(() => snacks({ detail: 'light', ...bad }), RangeError, JSON.stringify(bad))
+  }
+})
+
+test('saved snacks reload with their parts, colours and top piece', async () => {
+  for (const [file, parts] of [['crisps', ['Bowl', 'Crisps']], ['pretzels', ['Stand', 'Pretzels']], ['crayfish', ['Bowl', 'Dill', 'Crayfish']]]) {
+    const bytes = readFileSync(new URL(`../examples/${file}.glb`, import.meta.url))
+    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, ''), root = scene.getObjectByName('Snacks')
+    assert.deepEqual(root.children.map(m => m.name), parts)
+    for (const m of root.children) assert.ok(m.geometry.attributes.color && m.material.vertexColors)
+    near(box(scene).min.y, 0)
+    near(root.userData.point[1], box(root.getObjectByName(parts.at(-1))).max.y, .04)
+  }
+})

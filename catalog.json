@@ -386,6 +386,21 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "snacks": {
+      "origin":"centre of base, on Y=0. Stands and hearts face +Z. The top piece is at root.userData.point",
+      "example":{"food":"crayfish","size":1.2,"fill":0.7,"finish":"celadon"},
+      "parameters":{
+        "food":{"enum":["crisps","nuts","pretzels","heart","buns","crayfish"],"default":"crisps"},
+        "serving":{"enum":["dish","piece"],"default":"dish"},
+        "size":{"unit":"ratio","min":0.5,"max":2,"default":1},
+        "fill":{"unit":"ratio","min":0,"max":1,"default":1,"when":{"food":["crisps","nuts","pretzels","buns","crayfish"],"serving":["dish"]}},
+        "seed":{"integer":true,"min":0,"max":65535,"default":571},
+        "finish":{"type":"finish","default":"creamware","when":{"food":["crisps","nuts","buns","crayfish"],"serving":["dish"]}},
+        "word":{"type":"text","max":12,"default":"Prost","samples":["","Skål vän!"],"when":{"food":["heart"]}},
+        "ribbon":{"enum":["blue","red","green"],"default":"blue","when":{"food":["heart"],"serving":["dish"]}},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"shape":"belgian","height":0.18},
@@ -519,7 +534,10 @@
     {"name":"Fir wreath","path":"examples/wreath.glb","kind":"winter","options":{"piece":"wreath"}},
     {"name":"Horn gramophone","path":"examples/gramophone.glb","kind":"gramophone","options":{"segments":64}},
     {"name":"Reception bell","path":"examples/bell.glb","kind":"bell","options":{}},
-    {"name":"Chalkboard","path":"examples/chalkboard.glb","kind":"chalkboard","options":{"stand":"easel"}}
+    {"name":"Chalkboard","path":"examples/chalkboard.glb","kind":"chalkboard","options":{"stand":"easel"}},
+    {"name":"Bowl of crisps","path":"examples/crisps.glb","kind":"snacks","options":{}},
+    {"name":"Pretzels on a stand","path":"examples/pretzels.glb","kind":"snacks","options":{"food":"pretzels"}},
+    {"name":"Crayfish and dill","path":"examples/crayfish.glb","kind":"snacks","options":{"food":"crayfish"}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},

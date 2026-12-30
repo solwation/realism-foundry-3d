@@ -1,0 +1,242 @@
+import { BufferAttribute, BufferGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { noise } from './finishes.ts'
+import { material } from './materials.js'
+import { arc, turn } from './mug.js'
+import { HEART, dillCrown, icingText, pegOf, ribbon, shapes } from './snack-shapes.js'
+
+const known = new Set(['food', 'serving', 'size', 'fill', 'seed', 'finish', 'word', 'ribbon', 'detail'])
+const HALF = Math.PI / 2, TAU = 2 * Math.PI
+const RIBBONS = { blue: 0x2356a8, red: 0xb3202c, green: 0x2c7a45 }
+// Metres. How many there are, how far they may tilt, and the bowl they come in.
+const CUP = { radius: .06, height: .0425, foot: .031 }, SMALL = { radius: .047, height: .031, foot: .025 }, DISH = { radius: .09, height: .036, foot: .05, cell: .0024 }, WIDE = { radius: .1, height: .044, foot: .054, cell: .0024 }
+const SERVED = {
+  crisps: { name: 'Crisps', count: 22, tilt: .45, bowl: CUP, spread: .74 },
+  nuts: { name: 'Nuts', count: 40, tilt: .5, bowl: SMALL, spread: .9 },
+  buns: { name: 'Buns', count: 7, tilt: .35, bowl: DISH, spread: .62 },
+  crayfish: { name: 'Crayfish', count: 9, tilt: .2, bowl: WIDE, spread: .5, star: true },
+  pretzels: { name: 'Pretzels', count: 2 },
+  heart: { name: 'Heart', count: 1 }
+}
+const COAT = { crisps: .5, nuts: .5, pretzels: .34, heart: .62, buns: .4, crayfish: .3 }
+const lerp = (a, b, t) => a + (b - a) * t
+const WALL = .0036
+
+/** A thrown bowl with a foot ring. Its line gives [radius, height, normal, normal, shade]. */
+function bowlLine({ radius, height, foot }, light) {
+  const lip = WALL / 2, steps = light ? 2 : 10, up = height - lip, ring = .0035
+  // The wall leaves the foot nearly level and climbs almost upright.
+  const wall = (side, k) => {
+    const a = HALF * (.1 + .8 * k), n = [Math.sin(a), -Math.cos(a)], span = 1 - Math.cos(HALF * .9), low = Math.sin(HALF * .1), long = Math.sin(HALF * .9) - low
+    const r = foot + (radius - lip - foot) * (Math.sin(a) - low) / long, y = ring + (up - ring) * (Math.cos(HALF * .1) - Math.cos(a)) / (span - 1 + Math.cos(HALF * .1))
+    // An ellipse's normal, wide in one way and tall in the other.
+    const u = n[0] / (radius - foot), w = n[1] / up, l = Math.hypot(u, w)
+    return [r + side * lip * u / l, y + side * lip * w / l, side * u / l, side * w / l]
+  }
+  const list = Array.from({ length: steps + 1 }, (_, i) => i / steps), end = wall(1, 1), tip = Math.atan2(end[3], end[2])
+  const inside = list.map(k => wall(-1, k)).reverse(), floor = inside.at(-1)
+  const outside = [...light ? [[0, 0, 0, -1, .5], [foot, 0, .7, -.7, .5]] : [[0, .0015, 0, -1, .4], [foot - .006, .0015, 0, -1, .4], [foot - .0045, .0004, -.5, -.86, .5], [foot - .0035, 0, 0, -1, .55], [foot - .0012, 0, 0, -1, .55], [foot - .0003, .0008, .9, -.4, .6]],
+    ...list.map(k => [...wall(1, k), .72 + .28 * k])]
+  const rim = arc(radius - lip, up, lip, tip, tip + Math.PI, light ? 2 : 8).slice(1, -1).map(p => [...p, 1])
+  return [...outside, ...rim, ...inside.map((p, i) => [...p, 1 - .42 * i / inside.length]), ...light ? [] : [[floor[0] * .6, floor[1] - .0003, -.04, 1, .56]], [0, floor[1] - .0005, 0, 1, .55]]
+}
+function bowlGeometry(line, sides) {
+  const g = turn(line, sides, (r, y, u) => [u, y]).deleteAttribute('uv')
+  return g.setAttribute('color', new Float32BufferAttribute(line.flatMap(p => Array(sides + 1).fill([p[4], p[4], p[4]]).flat()), 3))
+}
+
+/**
+ * Drops pieces one by one into a bowl, each where it comes to lie lowest of the places tried.
+ * The ground is a height for every cell, so a piece rests on what is under it and never in it.
+ */
+function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star }, random, stalks = []) {
+  const n = Math.ceil(2 * (radius + .05) / step), middle = n / 2, ground = new Float32Array(n * n)
+  // The bowl's inside and rim, seen from above.
+  const inside = line.slice(line.reduce((best, p, i) => p[1] > line[best][1] ? i : best, 0)).reverse()
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const r = Math.hypot(i + .5 - middle, j + .5 - middle) * step, k = inside.findIndex(p => p[0] >= r)
+    if (k > 0) { const [a, b] = [inside[k - 1], inside[k]]; ground[j * n + i] = a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0]) }
+    else if (r <= radius) ground[j * n + i] = inside.at(-1)[1]
+  }
+  for (const g of stalks) for (const [cell, , high] of columns(g, new Matrix4(), g.index.count, step)) {
+    const at = (cell[1] + Math.floor(middle)) * n + cell[0] + Math.floor(middle)
+    if (high < .045) ground[at] = Math.max(ground[at], high)
+  }
+  return pieces.map((g, k) => {
+    let best = null
+    const reach = radius * spread * (1 - .45 * (k / pieces.length) ** 2)
+    for (let turnTry = 0; turnTry < (star ? 36 : 14); turnTry++) {
+      const lean = tilt * Math.sqrt(random()), way = TAU * random()
+      // In a star the heads point out over the rim, one after the other around the dish.
+      const out = 2.399963 * k + .5 + .5 * (random() - .5), yaw = star ? -out + .5 * (random() - .5) : TAU * random()
+      const pose = new Matrix4().makeRotationFromEuler(star ? new Euler(.3 * (random() - .5), yaw, lerp(-.15, .6, random()), 'YZX') : new Euler(lean * Math.cos(way), yaw, lean * Math.sin(way), 'XZY'))
+      const cells = columns(g, pose, g.userData.solid ?? g.index.count, step)
+      for (let place = 0; place < (star ? 5 : 14); place++) {
+        const a = star ? out : TAU * random(), r = star ? reach * (k < 6 ? .75 + .4 * random() : .45 * random()) : reach * Math.sqrt(random()), dx = Math.round(r * Math.cos(a) / step), dz = Math.round(r * Math.sin(a) / step)
+        let y = 0
+        for (const [[i, j], low] of cells) {
+          const x = i + dx + Math.floor(middle), z = j + dz + Math.floor(middle)
+          if (x < 0 || z < 0 || x >= n || z >= n) { y = 1; break }
+          y = Math.max(y, ground[z * n + x] - low)
+        }
+        if (!best || y < best.y) best = { y, dx, dz, pose, cells }
+      }
+    }
+    for (const [[i, j], , high] of best.cells) {
+      const at = (j + best.dz + Math.floor(middle)) * n + i + best.dx + Math.floor(middle)
+      ground[at] = Math.max(ground[at], high + best.y)
+    }
+    return best.pose.setPosition(best.dx * step, best.y + .0002, best.dz * step)
+  })
+}
+// The cells under a turned piece, each with its lowest and highest point there.
+function columns(g, pose, count, step) {
+  const { position } = g.attributes, points = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i).applyMatrix4(pose)), cells = new Map()
+  const mark = (i, j, y) => {
+    const key = i * 4096 + j, c = cells.get(key)
+    if (c) { c[1] = Math.min(c[1], y); c[2] = Math.max(c[2], y) } else cells.set(key, [[i, j], y, y])
+  }
+  for (let t = 0; t < count; t += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => points[g.index.getX(t + k)])
+    for (const p of [a, b, c]) mark(Math.floor(p.x / step), Math.floor(p.z / step), p.y)
+    const area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)
+    if (Math.abs(area) < 1e-12) continue
+    const span = (...v) => [Math.floor(Math.min(...v) / step), Math.floor(Math.max(...v) / step)], [i0, i1] = span(a.x, b.x, c.x), [j0, j1] = span(a.z, b.z, c.z)
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const x = (i + .5) * step, z = (j + .5) * step
+      const u = ((b.x - x) * (c.z - z) - (c.x - x) * (b.z - z)) / area, w = ((c.x - x) * (a.z - z) - (a.x - x) * (c.z - z)) / area
+      if (u >= 0 && w >= 0 && u + w <= 1) mark(i, j, u * a.y + w * b.y + (1 - u - w) * c.y)
+    }
+  }
+  return [...cells.values()]
+}
+
+const WOOD = [.4, .185, .07]
+/** A turned post with a crossbar and two pegs. Everything on it is one mesh. */
+function stand(light) {
+  const sides = light ? 10 : 40, parts = []
+  const wood = (g, x, y, z) => {
+    g = g.deleteAttribute('uv')
+    const p = g.attributes.position, n = g.attributes.normal, color = []
+    for (let i = 0; i < p.count; i++) {
+      // Rings along the grain, darker underneath.
+      const s = (light ? 1 : 1 + .13 * Math.sin(900 * p.getX(i) + 2 * Math.sin(70 * p.getY(i))) * Math.sin(310 * p.getZ(i) + 1)) * (.86 + .14 * n.getY(i))
+      color.push(...WOOD.map(c => c * s))
+    }
+    parts.push(g.setAttribute('color', new Float32BufferAttribute(color, 3)).translate(x, y, z))
+  }
+  const profile = (points, round) => points.flatMap(([r, y], i) => {
+    const slope = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / l, (a[0] - b[0]) / l] }
+    const a = points[i - 1] && slope(points[i - 1], points[i]), b = points[i + 1] && slope(points[i], points[i + 1])
+    if (!a || !b || round) { const [u, w] = [(a ?? b)[0] + (b ?? a)[0], (a ?? b)[1] + (b ?? a)[1]], l = Math.hypot(u, w); return [[r, y, u / l, w / l]] }
+    return [[r, y, ...a], [r, y, ...b]]
+  })
+  const lathe = (points, n = sides) => {
+    const line = profile(points, true), g = turn(line, n, (r, y, u) => [u, y])
+    return g
+  }
+  wood(lathe(light ? [[0, 0], [.06, 0], [.064, .008], [.05, .014], [.0095, .024], [.0075, .19], [.0125, .206], [0, .216]] :
+    [[0, 0], [.059, 0], [.0605, .0008], [.0615, .0025], [.0645, .0045], [.066, .0075], [.0645, .0105], [.061, .012], [.058, .0125], [.05, .0135], [.03, .0155], [.0185, .0185], [.013, .0235], [.0105, .029], [.0118, .0315], [.0118, .0335], [.0098, .036], [.0085, .06], [.0078, .1], [.0078, .16], [.0086, .176], [.0105, .183], [.0112, .187], [.0112, .196], [.0095, .199], [.0085, .2005], [.0105, .204], [.0118, .2085], [.0108, .213], [.007, .2162], [0, .2175]]), 0, 0, 0)
+  const bar = light ? [[0, -.112], [.0055, -.108], [.0055, .108], [0, .112]] : [[0, -.113], [.004, -.1122], [.0072, -.1095], [.0082, -.106], [.0072, -.1025], [.0052, -.1], [.0058, -.09], [.0062, 0], [.0058, .09], [.0052, .1], [.0072, .1025], [.0082, .106], [.0072, .1095], [.004, .1122], [0, .113]]
+  wood(lathe(bar, light ? 6 : 24).rotateZ(-HALF), 0, PEG.y, 0)
+  // The pegs lean up a little, so nothing slides off.
+  const peg = light ? [[0, 0], [PEG.r, .001], [PEG.r, .029], [0, .031]] : [[0, 0], [PEG.r, .001], [PEG.r, .0255], [.0036, .0262], [.0046, .028], [.0044, .0302], [.003, .0318], [0, .0323]]
+  for (const s of [-1, 1]) wood(lathe(peg, light ? 5 : 18).rotateX(HALF - PEG.lean), s * PEG.x, PEG.y, 0)
+  return mergeGeometries(parts)
+}
+const PEG = { x: .0555, y: .19, r: .0028, lean: .12, z: .0125 }
+
+function checked(options) {
+  for (const name of Object.keys(options)) if (!known.has(name)) throw RangeError('Unknown option: ' + name)
+  const { food = 'crisps', serving = 'dish', size = 1, fill = 1, seed = 571, finish = 'creamware', word = 'Prost', ribbon: colour = 'blue', detail = 'full' } = options
+  if (!Object.hasOwn(SERVED, food)) throw RangeError('Expected food: ' + Object.keys(SERVED).join(', '))
+  if (!['dish', 'piece'].includes(serving)) throw RangeError('Expected a dish or a piece')
+  if (!Number.isFinite(size) || size < .5 || size > 2) throw RangeError('Expected size from 0.5 to 2')
+  if (!Number.isFinite(fill) || fill < 0 || fill > 1) throw RangeError('Expected fill from 0 to 1')
+  if (!Number.isInteger(seed) || seed < 0 || seed > 65535) throw RangeError('Expected a whole seed from 0 to 65535')
+  if (typeof word !== 'string' || word.length > 12) throw RangeError('Expected a word of up to 12 characters')
+  if (!Object.hasOwn(RIBBONS, colour)) throw RangeError('Expected ribbon: ' + Object.keys(RIBBONS).join(', '))
+  if (!['full', 'light'].includes(detail)) throw RangeError('Expected full or light detail')
+  return { food, dish: serving === 'dish', size, served: fill, seed, finish, word: icingText(word), colour, light: detail === 'light' }
+}
+
+/** Something to eat, in its bowl or on its stand, or one piece alone. Metres, base centre on the origin, +Y up. */
+export function snacks(options = {}) {
+  const { food, dish, size, served, seed, finish, word, colour, light } = checked(options)
+  const { name, count, bowl } = SERVED[food], shape = shapes[food], root = new Group()
+  root.name = 'Snacks'
+  const coat = new MeshStandardMaterial({ name: food, vertexColors: true, roughness: COAT[food], metalness: 0 })
+  // The light crisp is one sheet.
+  if (light && food === 'crisps') coat.side = DoubleSide
+  function add(part, geometry, surface) {
+    const mesh = new Mesh(geometry.scale(size, size, size), surface)
+    mesh.name = part
+    root.add(mesh)
+    return mesh
+  }
+  // Each piece has its own shape, the same one in the bowl, in the hand and for either detail.
+  const piece = (i, small = light) => shape(noise((seed + 1) * 7919 + i * 104729), small, i, { word })
+  const boxed = g => { g.computeBoundingBox(); return g.boundingBox }
+
+  if (!dish) {
+    const g = piece(seed), { min, max } = boxed(g)
+    const mesh = add(name, g.translate(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2), coat)
+    return { root, food: mesh, count: 1, left: 1, point: root.userData.point = [0, boxed(mesh.geometry).max.y, 0] }
+  }
+
+  let places
+  const total = count, left = Math.round(served * total)
+  if (bowl) {
+    const line = bowlLine(bowl, light), random = noise(seed + 1)
+    const base = material(finish, { vertexColors: true })
+    const vessel = bowlGeometry(line, light ? bowl.radius > .07 ? 20 : 16 : 56)
+    add('Bowl', vessel, base)
+    // Sprigs stand in the bowl, with their crowns over its rim.
+    const sprigs = food === 'crayfish' ? [[-.35, 1], [.12, 1.12], [.62, .94]].map(([a, k], i) => {
+      const way = -HALF + a, at = (r, y) => [r * Math.cos(way), y, r * Math.sin(way)]
+      return small => dillCrown(noise(seed * 3 + i), small, at(.066, .012), at(.094 * k, .095 * k))
+    }) : []
+    // Both details lie alike, so the pile is worked out on the light shapes.
+    const rough = Array.from({ length: total }, (_, i) => piece(i, true))
+    places = heap(bowlLine(bowl, false), bowl, rough, SERVED[food], random, sprigs.map(f => f(true)))
+    if (sprigs.length) add('Dill', mergeGeometries(sprigs.map(f => f(light))), new MeshStandardMaterial({ name: 'dill', vertexColors: true, roughness: .75 }))
+  } else if (food === 'pretzels') {
+    add('Stand', stand(light), new MeshStandardMaterial({ name: 'beech', vertexColors: true, roughness: .5 }))
+    places = [-1, 1].map((s, i) => new Matrix4().compose(new Vector3(s * PEG.x, PEG.y + (PEG.z + .0215) * Math.tan(PEG.lean) - pegOf * .1, PEG.z), new Quaternion().setFromEuler(new Euler(HALF, 0, s * .02 * (1 + i))), new Vector3(1, 1, 1)))
+  } else {
+    places = [new Matrix4().makeRotationX(HALF).setPosition(0, HEART.foot * .2, 0)]
+    add('Ribbon', ribbon(.2, light, RIBBONS[colour]), new MeshStandardMaterial({ name: 'ribbon', vertexColors: true, roughness: .55 }))
+  }
+
+  const pieces = places.slice(0, left || (food === 'heart' ? 1 : 0)).map((at, i) => ({ at, geometry: piece(i) }))
+  const parts = pieces.map(({ at, geometry }) => geometry.clone().applyMatrix4(at))
+  const ends = [0]
+  for (const g of parts) ends.push(ends.at(-1) + g.index.count)
+  const mesh = parts.length ? add(name, mergeGeometries(parts), coat) : null
+  const tops = parts.map(g => { const { min, max } = boxed(g); return [(min.x + max.x) / 2 * size, max.y * size, (min.z + max.z) / 2 * size] })
+  const state = { root, food: mesh, count: total, left: pieces.length, point: null, fill, take }
+  // Pieces are in the order they were put there, so showing fewer lowers the pile from its top.
+  function show(n) {
+    state.left = n
+    state.point = root.userData.point = tops[n - 1] ?? null
+    root.userData.left = n
+    if (mesh) { mesh.geometry.setDrawRange(0, n === pieces.length ? Infinity : ends[n]); mesh.visible = n > 0 }
+  }
+  /** Leaves this share of a full dish, from 0 up to what was served. */
+  function fill(amount) {
+    const n = Math.round(amount * total)
+    if (!Number.isFinite(amount) || amount < 0 || n > pieces.length) throw RangeError('Expected fill from 0 to ' + pieces.length / total)
+    show(n)
+  }
+  /** Takes the top piece away and gives it back as its own mesh, lying where it lay. */
+  function take() {
+    if (!state.left) return null
+    const { at, geometry } = pieces[state.left - 1], one = new Mesh(geometry.clone().scale(size, size, size), coat)
+    one.name = 'Piece'
+    one.applyMatrix4(new Matrix4().makeScale(size, size, size).multiply(at).multiply(new Matrix4().makeScale(1 / size, 1 / size, 1 / size)))
+    show(state.left - 1)
+    return one
+  }
+  show(pieces.length)
+  return state
+}

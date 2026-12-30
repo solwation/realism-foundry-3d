@@ -1353,6 +1353,64 @@ hinge. Turn it about X from `userData.open` to `userData.folded` to fold it flat
 hook, Board has its origin at the hook, so turn it about Z to let it swing. `chalk-hand.js`
 gives the pen paths alone, for another surface. Select the `chalkboard` module.
 
+### Snacks
+
+Crisps, mixed nuts and saffron buns in their bowls, crayfish under crowns of dill, pretzels
+on a turned stand and a gingerbread heart with a piped word. Pieces can be taken one by
+one. The base centre is at the origin and +Y is up. The stand and the heart face +Z.
+
+```sh
+npm run make -- snacks party.glb '{"food":"crayfish","finish":"celadon"}'
+npm run make -- snacks half.glb '{"food":"nuts","fill":0.5,"detail":"light"}'
+npm run make -- snacks heart.glb '{"food":"heart","word":"Skål vän!","ribbon":"red"}'
+```
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| food | crisps | crisps, nuts, pretzels, heart, buns, crayfish | Nuts are almonds, peanuts, hazelnuts and cashews |
+| serving | dish | dish, piece | In its bowl, on its stand or on its ribbon, or one piece alone, lying down |
+| size | 1 | 0.5–2 | Everything together |
+| fill | 1 | 0–1 | How much of a full dish is left. For everything but the heart |
+| seed | 571 | integer 0–65535 | The shape of each piece and how the pile lies |
+| finish | creamware | any finish | The bowl |
+| word | Prost | up to 12 characters | On the heart. Small letters, capitals, digits and common signs, with accents. Others are left out |
+| ribbon | blue | blue, red, green | The heart's |
+| detail | full | full, light | Light has the same parts, pieces and places for a phone or a view across a room |
+
+| Food | Pieces | Size | Triangles, full | Light | GLB, full | Light |
+| --- | --- | --- | --- | --- | --- | --- |
+| crisps | 22 | bowl 120 mm | 14,600 | 720 | 0.36 MB | 0.03 MB |
+| nuts | 40 | bowl 94 mm | 15,100 | 860 | 0.37 MB | 0.03 MB |
+| pretzels | 2 | 100 mm wide, stand 218 mm high | 15,600 | 1,340 | 0.39 MB | 0.04 MB |
+| heart | 1 | 200 mm wide | 17,000 | 830 | 0.42 MB | 0.03 MB |
+| buns | 7 | dish 180 mm | 23,200 | 1,270 | 0.57 MB | 0.04 MB |
+| crayfish | 9 | dish 200 mm | 54,500 | 4,330 | 1.37 MB | 0.14 MB |
+
+All pieces are one mesh, so a dish is two draw calls and the crayfish with their dill three.
+Every mesh has the same attributes and a material that only differs in colour and
+roughness, so an app can merge dishes. Colours are in COLOR_0. Keep it when optimizing.
+
+```js
+import { snacks } from './src/realism-foundry-3d/snacks.js'
+const bowl = snacks({ food: 'crisps', detail: 'light' })
+scene.add(bowl.root)
+const crisp = bowl.take() // The top one, as its own mesh where it lay in the bowl.
+bowl.root.add(crisp)      // Move it to a hand with hand.attach(crisp).
+bowl.fill(.5)             // Or lower the level in one step. fill(1) fills it up again.
+```
+
+`take()` lowers the pile and gives null when the dish is empty. `left` and `count` tell how
+many there are, and `point` is the top of the piece to take next, in the dish's own metres,
+also in `root.userData.point`. Calling `take()` or `fill()` only changes how much of the mesh
+is drawn. `fill()` cannot go over the option `fill` that the dish was made with. A GLB holds
+what the option served, so make one for each level you need, or use the generator in the app.
+Geometry of a taken piece is its own, so dispose of it when it is eaten.
+
+The meshes are Bowl, Stand or Ribbon, then Dill, and the food by its name: Crisps, Nuts,
+Pretzels, Heart, Buns or Crayfish. A pile is worked out by dropping each piece where it
+comes to lie lowest, which takes up to half a second for the crayfish. Make a dish when the
+scene loads, not while it runs. Select the `snacks` module.
+
 ### Weathered timber
 
 The timber finish is for outdoor boards: silvered wood with growth rings, end

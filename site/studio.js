@@ -19,6 +19,7 @@ import { winter } from './src/winter.js'
 import { gramophone } from './src/gramophone.js'
 import { bell } from './src/bell.js'
 import { chalkboard } from './src/chalkboard.js'
+import { snacks } from './src/snacks.js'
 import { board } from './src/timber.js'
 import { bareChestFrom, human } from './src/people.js'
 import { dog } from './src/dog.js'
@@ -30,7 +31,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,dog}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,dog}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -371,7 +372,7 @@ function fields(){
           $('option-detail').focus()
         }
         enable()
-        generate(natural || newStyle || (['winter','summer'].includes(kind) && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
+        generate(natural || newStyle || (['winter','summer'].includes(kind) && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || (kind==='snacks' && ['food','serving'].includes(key)) || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
       }
     }else{
       const k=p.integer?1:1000
@@ -498,6 +499,7 @@ async function start(){
     ['Kitchen','Coffee equipment','espresso grinder jug bean'],
     ['Kitchen','Tableware','mug saucer spoon'],
     ['Bar','Drinks & glasses','glass bottle'],
+    ['Bar','Snacks','snacks'],
     ['Bar','Bar tools','shaker jigger strainer scoop corkscrew coaster toolMat'],
     ['Bar','Equipment','fridge glassShelf taps bell chalkboard'],
     ['Interior','Furniture','stool banquette loungeTable loftBed belongings'],
