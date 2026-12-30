@@ -152,20 +152,6 @@ let mounted
 function mount(model,reset=true){
   player.load(kind,params,model,motion.matches)
   mounted=model
-  if(root){
-    scene.remove(root)
-    root.traverse(m=>{
-      if(m.isInstancedMesh)m.dispose()
-      m.geometry?.dispose()
-      for(const material of [m.material].flat()){
-        material?.map?.dispose()
-        material?.roughnessMap?.dispose()
-        material?.normalMap?.dispose()
-        material?.emissiveMap?.dispose()
-        material?.dispose()
-      }
-    })
-  }
   const old=root
   if(old)scene.remove(old)
   root=model.root
@@ -185,11 +171,13 @@ function mount(model,reset=true){
   old?.traverse(m=>{
     if(m.isInstancedMesh)m.dispose()
     m.geometry?.dispose()
-    m.material?.map?.dispose()
-    m.material?.roughnessMap?.dispose()
-    m.material?.normalMap?.dispose()
-    m.material?.emissiveMap?.dispose()
-    m.material?.dispose()
+    for(const material of [m.material].flat()){
+      material?.map?.dispose()
+      material?.roughnessMap?.dispose()
+      material?.normalMap?.dispose()
+      material?.emissiveMap?.dispose()
+      material?.dispose()
+    }
   })
 }
 let page, link, copied, invalid=false, exportsPending=0
