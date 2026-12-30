@@ -1062,7 +1062,11 @@ summerParts.paperGarland(room, path, 0.026, 3, 1.25)
 summerParts.paperLantern(room, 0, centre, 0.105, ceilingY, 2)
 ```
 
-The egg takes thread length, scale and paint index. Flags take count, width
+The egg takes thread length, scale and paint index. For a room full of eggs
+set `room.eggDetail` to `'room'` for 14 sides on desktop and 9 on phones.
+The paint boundaries stay in place. Pass a unit fly direction as the final
+argument of `tableFlag(room, side, x, y, z, height, fly)` to turn a flag
+along a wall. Its foot is at (side × x, y, z). Flag strings take count, width
 and a unit direction toward the fly. Paper takes radius, starting colour
 index (0–4) and pleat spacing multiplier. Lanterns take side (0 faces +Z,
 ±1 faces ∓X), centre, radius, hook height and colour index (red, gold,

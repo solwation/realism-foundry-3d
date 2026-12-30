@@ -117,7 +117,7 @@ const SPRING = [0x84ad42, 0x6d9a34, 0x9bbd58]
 function paintedEgg(decor, x, y, z, size, kind, tip = 0) {
   const k = ((kind % EGGS.length) + EGGS.length) % EGGS.length
   const base = new THREE.Color(EGGS[k]), band = new THREE.Color(BANDS[k])
-  const g = egg(decor.compact, 11).scale(size, size, size)
+  const g = egg(decor.compact, 11, decor.eggDetail === 'room').scale(size, size, size)
   const pos = g.getAttribute('position'), whole = .042 * size
   const rings = [new THREE.BufferGeometry(), new THREE.BufferGeometry()]
   // The bands follow the lathe's own rings, so their edges are clean at any tier.
@@ -206,17 +206,17 @@ function easterTwigs(decor, foot = v(0, 0, 0), kind = decor.kind ?? 0) {
 }
 
 /** an egg: rounder below, narrower above. Base at the origin. */
-function egg(compact, rings = 10) {
+function egg(compact, rings, room) {
   const profile = []
   // Keep the original paint boundaries and refine only the polar caps.
   const heights = Array.from({ length: rings + 1 }, (_, i) => i / rings)
-  if (!compact) heights.push(.005, .02, .05, .95, .98, .995)
+  if (!compact && !room) heights.push(.005, .02, .05, .95, .98, .995)
   for (const t of heights.sort((a, b) => a - b)) {
     // Round at both ends (an ellipse), fuller below the middle.
     const r = .017 * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) * (1.08 - .2 * t)
     profile.push(new THREE.Vector2(r, .042 * t))
   }
-  return new THREE.LatheGeometry(profile, compact ? 9 : 28)
+  return new THREE.LatheGeometry(profile, compact ? 9 : room ? 14 : 28)
 }
 
 /** meadow flowers built from real petals, facing +Z, or turned `turn` about the vertical.
@@ -361,11 +361,11 @@ function flagString(decor, points, count, width, toRight) {
   }
 }
 
-function tableFlag(decor, side, x, y, z, tall) {
+function tableFlag(decor, side, x, y, z, tall, fly = v(1, 0, 0)) {
   const foot = new THREE.LatheGeometry([[0, 0], [.034, 0], [.036, .008], [.018, .016], [.008, .03], [0, .032]]
     .map(([r, h]) => new THREE.Vector2(r, h)), decor.compact ? 10 : 18)
   decor.place(foot.translate(side * x, y, z), decor.ceramic, 0xf3eee2)
-  flagstaff(decor, v(side * x, y + .02, z), v(side * x, y + tall, z), v(1, 0, 0), tall * .46, .0035)
+  flagstaff(decor, v(side * x, y + .02, z), v(side * x, y + tall, z), fly, tall * .46, .0035)
 }
 
 function maypole(decor, side, foot, tall) {

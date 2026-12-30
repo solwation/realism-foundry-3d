@@ -163,3 +163,21 @@ test('all the twigs pass through the translated vase neck', () => {
     assert.ok(Math.hypot(p.x, p.z) < .026)
   }
 })
+
+test('room eggs keep the original bands and a table flag can fly along a wall', () => {
+  const parts = []
+  const room = {
+    compact: false, eggDetail: 'room', random: () => .5,
+    place(g) { parts.push(g) },
+  }
+  summerParts.paintedEgg(room, 0, 0, 0, 1, 0)
+  assert.equal(parts[0].index.count + parts[1].index.count, 14 * 11 * 6)
+  const band = parts[1]
+  const heights = new Set([...band.index.array].map(i => Math.round(band.attributes.position.getY(i) * 11 / .042)))
+  assert.deepEqual([...heights].sort(), [3, 4, 5, 6, 7])
+  summerParts.tableFlag(room, 1, 4, 1, 2, .5, new Vector3(0, 0, 1))
+  const flag = parts.at(-1)
+  flag.computeBoundingBox()
+  assert.ok(flag.boundingBox.max.x < 4.01)
+  assert.ok(flag.boundingBox.max.z > 2.23)
+})
