@@ -1,0 +1,171 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, Color, Matrix4, Vector3 } from 'three'
+import catalog from '../catalog.json' with { type: 'json' }
+import { CUPS, GARNISHES, TOPS, beerColour, dewed, drink, headLeft, sloshing } from '../src/drink.js'
+import { absorption, glowOf, place, wallAt, wallTable } from '../src/drink-look.js'
+import { GLASS_SHAPES, innerRadius, rimOf } from '../src/glass.ts'
+import { cavityRadius, mug, mugCavity, mugInside } from '../src/mug.js'
+
+const near = (a, b, tolerance = 1e-6, what = '') => assert.ok(Math.abs(a - b) < tolerance, `${what} ${a} vs ${b}`)
+function points(root, name) {
+  root.updateMatrixWorld(true)
+  const mesh = root.getObjectByName(name), p = mesh.geometry.attributes.position
+  return Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld))
+}
+/** Every edge has two faces, and the faces look outward. */
+function closed(mesh) {
+  const { index, attributes: { position } } = mesh.geometry, at = i => new Vector3().fromBufferAttribute(position, i), edges = new Map()
+  const key = i => at(i).toArray().map(n => Math.round(n * 1e7)).join()
+  let volume = 0
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => index.getX(i + k)), keys = [a, b, c].map(key)
+    volume += at(a).dot(at(b).cross(at(c))) / 6
+    if (new Set(keys).size < 3) continue
+    for (let k = 0; k < 3; k++) { const edge = [keys[k], keys[(k + 1) % 3]].sort().join('|'); edges.set(edge, (edges.get(edge) ?? 0) + 1) }
+  }
+  assert.ok(volume > 0, mesh.name + ' is inside out')
+  assert.ok([...edges.values()].every(n => n % 2 === 0), mesh.name + ' has a hole')
+}
+
+for (const glass of [...Object.keys(GLASS_SHAPES), ...Object.keys(CUPS)]) test('the drink stands inside the ' + glass, () => {
+  for (const segments of [28, 64]) for (const top of ['none', 'head', 'cream']) {
+    const { root, level } = drink({ glass, top, segments, foam: TOPS[top].foam && .008 }), shape = GLASS_SHAPES[glass]
+    const inside = shape ? y => innerRadius(shape, Math.min(rimOf(shape), y * 1000)) / 1000 : (cavity => y => cavityRadius(cavity, Math.max(cavity.floor, y)) + .00025)(mugCavity(CUPS[glass]))
+    const body = points(root, 'Liquid'), rim = shape ? (rimOf(shape) + 1) / 1000 : mugCavity(CUPS[glass]).rim, foam = { head: 'Foam', cream: 'Cream' }[top]
+    for (const p of [...body, ...foam ? points(root, foam) : []]) {
+      assert.ok(Math.hypot(p.x, p.z) < inside(p.y) + 1e-6, `${top} at ${p.y} goes through the wall`)
+      assert.ok(p.y < rim, 'it runs over')
+    }
+    near(Math.max(...body.filter(p => Math.hypot(p.x, p.z) < 1e-6).map(p => p.y)), level)
+    // No gap between the drink and the wall either.
+    assert.ok(body.some(p => Math.abs(Math.hypot(p.x, p.z) - inside(p.y)) < .00031 && p.y > level * .6))
+    closed(root.getObjectByName('Liquid'))
+  }
+})
+
+test('the glass and the cup are the ones of their own recipes', () => {
+  const { root } = drink({ glass: 'cappuccino' }), own = mug(CUPS.cappuccino).root
+  for (const mesh of own.children) assert.deepEqual(root.getObjectByName(mesh.name).geometry.attributes.position.count > 0, true)
+  near(new Box3().setFromObject(root).max.y, .06)
+  near(new Box3().setFromObject(drink({ glass: 'wine', height: .1 }).root, true).max.y, .1)
+  assert.equal(drink({ vessel: 'hidden' }).root.getObjectByName('Vessel'), undefined)
+  for (const y of [.005, .03, .08]) near(mugInside(y), cavityRadius(mugCavity(), y))
+  assert.throws(() => mugInside(.2), RangeError)
+})
+
+test('names, colours and what lies on top', () => {
+  const names = options => drink(options).root.children.map(o => o.name)
+  assert.deepEqual(names({}), ['Foam', 'Bubbles', 'Liquid', 'Glass'])
+  assert.deepEqual(names({ glass: 'tumbler', top: 'none', fizz: 0, ice: 2, garnish: 'orangeSlice', frost: .5 }), ['Ice-1', 'Ice-2', 'Garnish', 'Liquid', 'Glass', 'Frost'])
+  assert.ok(names({ age: 300 }).includes('Lacing'))
+  assert.ok(names({ top: 'ring' }).includes('Bubble ring'))
+  for (const [top, { foam }] of Object.entries(TOPS)) assert.equal(drink({ top }).root.children.some(o => /oam|Crema|Cream/.test(o.name)), foam > 0, top)
+  // The catalog, the recipe and the studio's lists agree.
+  const { parameters } = catalog.recipes.drink
+  assert.deepEqual(parameters.top.enum, Object.keys(TOPS))
+  assert.deepEqual(parameters.garnish.enum, GARNISHES)
+  assert.deepEqual(parameters.glass.enum, [...Object.keys(GLASS_SHAPES), ...Object.keys(CUPS)])
+  // A colour is what is left of white light through a full glass.
+  const take = absorption(0xba600e), seen = new Color(0xba600e).toArray()
+  take.forEach((k, i) => near(Math.exp(-k * .065), seen[i], 1e-3))
+  // A pale beer shines more than an amber whisky, and gin and stout hardly at all. In a white cup a millimetre of coffee is dark.
+  const glow = (ebc, fizz = .5) => glowOf(beerColour(ebc), { fizz })
+  assert.ok(glow(12) > 3 * glow(22, 0) && glow(22, 0) > 3 * glow(90) && glow(22, 0) > 3 * glowOf(0xf4f4ee))
+  assert.ok(absorption(0x150803, true).every((k, i) => k * .001 > .5 && k > 5 * absorption(0x150803)[i]))
+  const light = ebc => { const { r, g, b } = new Color(beerColour(ebc)); return r + g + b }
+  for (let ebc = 4; ebc < 100; ebc += 8) assert.ok(light(ebc) > light(ebc + 8), 'darker with more EBC')
+})
+
+test('ice and garnish are whole, stand free of the glass and stay in it', () => {
+  for (const [glass, ice, iceSize] of [['tumbler', 3, .025], ['tumbler', 1, .04], ['highball', 5, .022], ['wine', 2, .02], ['default', 5, .025]]) {
+    const { root } = drink({ glass, ice, iceSize, top: 'none' }), shape = GLASS_SHAPES[glass], blocks = []
+    for (let i = 1; i <= ice; i++) {
+      const mesh = root.getObjectByName('Ice-' + i), all = points(root, 'Ice-' + i)
+      closed(mesh)
+      for (const p of all) assert.ok(p.y > shape.floor / 1000 && (p.y > (rimOf(shape)) / 1000 || Math.hypot(p.x, p.z) < innerRadius(shape, p.y * 1000) / 1000), `${glass} ice ${i} goes through the glass`)
+      blocks.push(mesh)
+    }
+    // Two blocks may press on each other, not share a place.
+    for (const [i, a] of blocks.entries()) for (const b of blocks.slice(i + 1)) assert.ok(a.position.distanceTo(b.position) > iceSize * .93, `${glass}: two pieces of ice in one place`)
+  }
+  for (const garnish of GARNISHES.slice(1)) for (const o of drink({ garnish, segments: 32 }).root.getObjectByName('Garnish').children) closed(o)
+  assert.throws(() => drink({ glass: 'shot', ice: 1, iceSize: .045 }), RangeError)
+  assert.throws(() => drink({ glass: 'mug', garnish: 'limeWheel' }), RangeError)
+  assert.throws(() => drink({ glass: 'mug', frost: 1 }), RangeError)
+})
+
+test('the surface leans, sinks and ages, and the drink never leaves its foam or its glass', () => {
+  const { root, level, live } = drink({ glass: 'tulip', foam: .012 }), update = live(), foam = root.getObjectByName('Foam')
+  const shape = GLASS_SHAPES.tulip, radius = y => innerRadius(shape, y * 1000) / 1000, floor = shape.floor / 1000, rim = rimOf(shape) / 1000
+  update(0, { tilt: [.2, -.1], level: .5 })
+  const now = floor + .0002 + (level - floor - .0002) * .5, part = foam.geometry.attributes.drinkPart, liquid = root.getObjectByName('Liquid').geometry.attributes.drinkPart
+  for (let i = 0; i < 24; i++) {
+    const way = [Math.sin(i), Math.cos(i)], state = { level: now, tilt: [.2, -.1], left: .7 }
+    // The foam starts where the liquid ends, whatever the slope.
+    const under = place(radius, floor, rim, [1, 1, 0], way, state), wall = place(radius, floor, rim, [.99999, 1, 0], way, state)
+    under.forEach((n, k) => near(n, wall[k], 2e-6))
+    near(under[1], now + .2 * under[0] - .1 * under[2], 2e-5)
+    near(Math.hypot(under[0], under[2]), radius(under[1]), 1e-6)
+  }
+  assert.ok(part.count > 100 && liquid.count > 100)
+  // An empty glass, a still clock and a steep glass do not break it.
+  for (const [seconds, state] of [[1, { level: 0 }], [Infinity, {}], [2, { tilt: [9, 9] }], [2.01, { age: 600, frost: 1 }]]) update(seconds, state)
+  for (const p of points(root, 'Liquid')) assert.ok(Number.isFinite(p.x + p.y + p.z))
+  assert.throws(() => update(0, { level: 1.1 }), RangeError)
+  assert.throws(() => drink().live({ detail: 'best' }), RangeError)
+  // It can go home in a GLB again: a fresh one has only standard materials and no shader data.
+  assert.equal(drink().root.getObjectByName('Foam').geometry.attributes.drinkPart, undefined)
+})
+
+test('ice floats with the surface and rests on the floor of an emptied glass', () => {
+  const { root, level, live } = drink({ glass: 'tumbler', top: 'none', ice: 3, garnish: 'cherry' }), update = live(), ice = root.getObjectByName('Ice-1'), high = ice.position.y, cherry = root.getObjectByName('Cherry')
+  update(0, { tilt: [0, 0] })
+  near(ice.position.y, high)
+  update(1, { tilt: [0, 0], level: 0 })
+  const floor = GLASS_SHAPES.tumbler.floor / 1000
+  assert.ok(ice.position.y < high && ice.position.y > floor + .012 * ice.scale.y && ice.position.y < level)
+  assert.ok(cherry.position.y > floor + .008)
+  update(2, { tilt: [.3, 0] })
+  for (let i = 1; i < 4; i++) for (const p of points(root, 'Ice-' + i)) assert.ok(p.y > rimOf(GLASS_SHAPES.tumbler) / 1000 || Math.hypot(p.x, p.z) < innerRadius(GLASS_SHAPES.tumbler, p.y * 1000) / 1000, 'the ice slides through the glass')
+})
+
+test('the surface follows a moved glass and comes to rest', () => {
+  const motion = sloshing(), at = (x, y = 0, turn = 0) => new Matrix4().makeRotationZ(turn).setPosition(x, y, 0), frame = 1 / 60
+  // Held at a slant it is level in the room.
+  near(motion.step(at(0, 0, .3), 0).tilt.x, -Math.tan(.3), 1e-9)
+  motion.step(at(0), Infinity)
+  let most = 0, t = 0
+  for (let i = 0; i < 30; i++) { motion.step(at(.5 * 2 * (t += frame) ** 2), t); most = Math.max(most, Math.abs(motion.tilt.x)) }
+  assert.ok(most > .08 && most <= .5, 'pushed sideways it leans: ' + most)
+  const x = t * t
+  for (let i = 0; i < 600; i++) motion.step(at(x), t += frame)
+  near(motion.tilt.length(), 0, 1e-4)
+  near(motion.ripple, 0, 1e-6)
+  // Set down hard it rings, no higher than its limit.
+  let ring = 0
+  for (let i = 0; i < 40; i++) { motion.step(at(x, i < 5 ? -.1 * i : -.4), t += frame); ring = Math.max(ring, Math.abs(motion.ripple)) }
+  assert.ok(ring > .0002 && ring <= .0012)
+  near(headLeft(0), 1); near(headLeft(1e6), .4); assert.ok(headLeft(60, 1) > headLeft(60, 0))
+  near(dewed(0), 0); near(dewed(1e6), 1)
+})
+
+test('the wall in the shader is the wall of the glass', () => {
+  for (const [id, shape] of Object.entries(GLASS_SHAPES)) {
+    const floor = (shape.floor + .2) / 1000, rim = rimOf(shape) / 1000, radius = y => innerRadius(shape, y * 1000) / 1000, table = wallTable({ floor, rim, radius })
+    for (let i = 8; i <= 100; i++) { const y = floor + (rim - floor) * i / 100; near(wallAt(table, floor, rim, y), radius(y), .0006, id) }
+  }
+})
+
+test('drink refuses bad options, and the saved ones reload', async () => {
+  for (const bad of [{ glass: 'bucket' }, { glass: 'toString' }, { top: 'jam' }, { garnish: 'umbrella' }, { colour: 'red' }, { colour: '#12345' }, { colour: 2 ** 24 }, { foamColour: null }, { ice: 1.5 }, { ice: 6 }, { fill: 0 }, { haze: 2 }, { segments: 30.5 }, { segments: 8 }, { height: '0.1' }, { vessel: 'half' }, { straw: 1 }]) assert.throws(() => drink(bad), RangeError, JSON.stringify(bad))
+  const saved = catalog.saved.filter(s => s.kind === 'drink')
+  assert.ok(saved.length > 3)
+  for (const { path } of saved) {
+    const bytes = readFileSync(new URL('../' + path, import.meta.url)), { nodes, meshes } = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
+    assert.ok(nodes.some(n => n.name === 'Liquid'))
+    // Only what a glTF viewer knows.
+    for (const m of meshes) for (const p of m.primitives) assert.ok(Object.keys(p.attributes).every(name => !name.startsWith('_')))
+  }
+})

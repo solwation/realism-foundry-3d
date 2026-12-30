@@ -16,6 +16,7 @@ const catalog = {
   storage: ['storage.js', 'rubber-mat.js', 'materials.js', 'finishes.ts'],
   lamp: ['lamp.js', 'materials.js', 'finishes.ts'],
   taps: ['taps.js', 'tap-signs.js', 'materials.js', 'finishes.ts'],
+  drink: ['drink.js', 'drink-look.js', 'drink-motion.js', 'espresso.js', 'glass.ts', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   espresso: ['espresso.js', 'materials.js', 'finishes.ts'],
   furniture: ['furniture.js', 'cushions.js', 'materials.js', 'finishes.ts'],
   belongings: ['belongings.js', 'patches.js'],

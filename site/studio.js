@@ -21,6 +21,7 @@ import { bell } from './src/bell.js'
 import { chalkboard } from './src/chalkboard.js'
 import { snacks } from './src/snacks.js'
 import { palm } from './src/palm.js'
+import { drink } from './src/drink.js'
 import { board } from './src/timber.js'
 import { bareChestFrom, human } from './src/people.js'
 import { dog } from './src/dog.js'
@@ -32,7 +33,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -162,11 +163,13 @@ function mount(model,reset=true){
       }
     })
   }
+  const old=root
+  if(old)scene.remove(old)
   root=model.root
   scene.add(root)
   // Transmission needs something behind the model to refract.
   let clear=kind==='winter'&&params.piece==='lights'
-  root.traverse(m=>{if(m.material?.transmission || m.material?.name==='Shelf glass')clear=true})
+  root.traverse(m=>{if(m.material?.transmission || ['Shelf glass','Thin glass'].includes(m.material?.name))clear=true})
   // The light is set for metal and glazed ware. Skin and fur need less of it.
   renderer.toneMappingExposure={human:.62,dog:.75}[kind]??1
   scene.background=clear?new T.Color(0x364b51):null
@@ -174,6 +177,16 @@ function mount(model,reset=true){
   $('reset').style.color=$('face').style.color='#232822'
   $('source').style.color=clear?'#ffd4ad':''
   if(reset)frame();else draw()
+  // Last, so that the next model can use the shaders of the one before it.
+  old?.traverse(m=>{
+    if(m.isInstancedMesh)m.dispose()
+    m.geometry?.dispose()
+    m.material?.map?.dispose()
+    m.material?.roughnessMap?.dispose()
+    m.material?.normalMap?.dispose()
+    m.material?.emissiveMap?.dispose()
+    m.material?.dispose()
+  })
 }
 let page, link, copied, invalid=false, exportsPending=0
 let draft={kind:'clock',options:{diameter:.32}}
@@ -236,6 +249,8 @@ function generate(reset=true,update=true){
     status.textContent=e.message
     return
   }
+  // Light passes through the drink on screen. The saved file gets the materials of a GLB.
+  made.live?.({detail:innerWidth<700?'light':'full'})(2,{tilt:[0,0]})
   status.textContent=kind==='winter'&&motion.matches?hint+' · Reduced motion turns lights off':hint
   active=null
   mount(made,reset)
@@ -303,6 +318,16 @@ function fields(){
     }
     const choices=p.type==='finish'?catalog.finishes:kind==='bottle' && key==='closure'?bottleClosures(params.shape):p.enum
     const label=document.createElement('label')
+    if(p.type==='colour'){
+      const input=document.createElement('input')
+      input.type='color'
+      input.id='option-'+key
+      input.value=value
+      input.oninput=()=>{params[key]=input.value;generate(false)}
+      label.append(key==='colour'?'Colour':'Foam colour',input)
+      container.append(label)
+      continue
+    }
     label.textContent=key==='ticks'?'Minute marks':(key.charAt(0).toUpperCase()+key.slice(1)).replace(/(?<=.)[A-Z]/g,c=>' '+c.toLowerCase())
     const input=document.createElement(p.type==='text'?'textarea':choices?'select':'input')
     input.id='option-'+key
@@ -372,13 +397,25 @@ function fields(){
           fields()
           $('option-detail').focus()
         }
+        if(kind==='drink' && key==='glass'){
+          delete params.height
+          fields()
+          $('option-glass').focus()
+        }
+        // Every kind of foam starts with its own thickness and colour.
+        if(kind==='drink' && key==='top'){
+          delete params.foam
+          delete params.foamColour
+          fields()
+          $('option-top').focus()
+        }
         enable()
         generate(natural || newStyle || (['winter','summer'].includes(kind) && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || (kind==='snacks' && ['food','serving'].includes(key)) || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
       }
     }else{
       const k=p.integer?1:1000
       input.type='range'
-      input.step=kind==='bottle' && key==='height' ? .1 : key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && (p.max<.03 || key==='attachment') ? .1 : ['mug','saucer','jug','bean','spoon','bell'].includes(kind) && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
+      input.step=kind==='bottle' && key==='height' ? .1 : key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && (p.max<.03 || key==='attachment') ? .1 : ['mug','saucer','jug','bean','spoon','bell','drink'].includes(kind) && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
       input.min=shelfSize?Math.round(shelfHeight(params.shelves,true)*k):p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
       if(bench && key==='length'){
@@ -444,7 +481,7 @@ $('download').onclick=async()=>{
       if(!response.ok)throw Error('Missing GLB')
       blob=await response.blob()
     }else{
-      const bytes=await new GLTFExporter().parseAsync(root,{binary:true,animations:root.animations})
+      const bytes=await new GLTFExporter().parseAsync(kind==='drink'?drink(params).root:root,{binary:true,animations:root.animations})
       blob=new Blob([bytes],{type:'model/gltf-binary'})
     }
     link.href=URL.createObjectURL(blob)
@@ -499,7 +536,7 @@ async function start(){
   const groups=[
     ['Kitchen','Coffee equipment','espresso grinder jug bean'],
     ['Kitchen','Tableware','mug saucer spoon'],
-    ['Bar','Drinks & glasses','glass bottle'],
+    ['Bar','Drinks & glasses','glass drink bottle'],
     ['Bar','Snacks','snacks'],
     ['Bar','Bar tools','shaker jigger strainer scoop corkscrew coaster toolMat'],
     ['Bar','Equipment','fridge glassShelf taps bell chalkboard'],

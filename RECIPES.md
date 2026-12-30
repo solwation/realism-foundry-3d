@@ -82,6 +82,8 @@ to leave the inside of the wall out when the material shades both sides of one s
 
 ### Fill the glass for hot drinks
 
+The [drinks](#drinks) below fill this and every other glass. Use these measures to pour your own.
+
 The `irish` shape has two parts, `Vessel` and `Handle`, which share one material.
 The handle points toward +X. The glass is 143 mm high and 70 mm wide without the handle,
 and holds 240 ml to 9 mm below the rim. `innerRadius(shape, y)` gives the inside
@@ -1254,6 +1256,69 @@ the texture as the map of the Label mesh and turn off vertexColors on its materi
 The record needs an environment map to show the streaks of its grooves. Keep its
 tangents and KHR_materials_anisotropy when optimizing, and keep COLOR_0 on the case,
 bell, record and label. The horn turns dark toward the throat through COLOR_0.
+
+### Drinks
+
+What is in the glass: a drink whose colour deepens with its depth, foam with real
+bubbles, ice, garnish and dew. It fits every [glass](#choose-a-glass) and four
+cups (`mug`, `cappuccino`, `espresso`, `latte`), follows their inside wall and comes
+with the glass or cup around it. Base centre at the origin, +Y up, metres.
+
+```sh
+npm run make -- drink beer.glb '{"glass":"beerMug","colour":"#e4a826","foam":0.02}'
+npm run make -- drink whisky.glb '{"glass":"tumbler","colour":"#a8500a","top":"none","fizz":0,"ice":3}'
+npm run make -- drink cappuccino.glb '{"glass":"cappuccino","colour":"#2a1108","top":"rosetta"}'
+npm run make -- drink irish.glb '{"glass":"irish","colour":"#1a0a05","top":"cream","fizz":0}'
+```
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| glass | default | a glass or a cup | |
+| height | its own | 0.04–0.5 | Scales the glass and the level. Foam, ice and bubbles keep their size. |
+| colour | #de9720 | `#rrggbb` | The colour through a full glass. A thin layer is paler. `beerColour(ebc)` gives one from an EBC number. |
+| haze | 0 | 0–1 | From clear to cloudy |
+| fill | 1 | 0.05–1 | Share of the usual level, foam included |
+| fizz, bead | 0.5, 1 | 0–1, 0.5–2 | How many bubbles, and how large. In the live look bubbles also make a pale drink shine. |
+| top | head | none, ring, head, crema, milk, heart, tulip, rosetta, cream | `ring` is a few bubbles along the glass. The last five but `cream` are for coffee, with a pattern in the milk. |
+| foam, foamColour | from `top` | 0–0.04, `#rrggbb` | Its thickness and colour |
+| coarse | 0.4 | 0–1 | From fine, even foam to large bubbles |
+| age | 0 | integer 0–600 | Seconds that a `head` has stood. It sinks to 40% at the least and leaves lacing on the glass. |
+| ice, iceSize | 0, 0.025 | 0–5, 0.015–0.045 | Blocks of ice. A RangeError says when they do not fit. |
+| garnish | none | limeWheel, orangeSlice, limeTwist, lemonTwist, orangeTwist, cherry, berries, beans | Citrus sits on the rim of a glass, not of a cup. The beans are the shared [bean](#espresso-machine-grinder-and-milk-jug). |
+| frost | 0 | 0–1 | Dew on the outside of a glass |
+| segments | 64 | 12–256 | Steps around. Under 48 the foam, garnish, ice and textures are lighter too: use 32 on a phone. |
+
+In code, `vessel: 'hidden'` leaves out the glass, for an app that has its own.
+Named parts: `Glass` or `Cup`, `Liquid`, `Foam` (`Crema`, `Milk foam`, `Cream`),
+`Bubbles`, `Bubble ring`, `Lacing`, `Ice-1`…, `Frost` and `Garnish`, whose own origin is
+where it sits on the rim.
+
+The factory's model is still, and a GLB can hold all of it. In a Three.js app, `live`
+lets the light bend through the drink and its ice, and returns one update for each frame.
+
+```js
+import { drink } from './src/realism-foundry-3d/drink.js'
+const { root, live } = drink({ glass: 'tumbler', colour: '#a8500a', top: 'none', fizz: 0, ice: 3 })
+const update = live({ detail: phone ? 'light' : 'full' })
+scene.add(root)
+// Every frame, with a clock in seconds:
+update(seconds, { level: .8 })
+```
+
+- The surface leans, sloshes and rings as `root` or its parent moves. Give `tilt: [x, z]`,
+  the slope of the surface, to steer it yourself. Ice slides, floats and melts a little.
+- `level` is the share that is left, `age` how long it has stood and `frost` how much dew it has.
+- With `seconds` at `Infinity` it lies level and still, for a picture or for reduced motion.
+- Light comes from `scene.environment` and the scene's lamps, so the drink needs an environment.
+  It shows the environment through the glass, not other objects behind it.
+- It is drawn before clear materials, so it shows in a transmissive glass and in one that is
+  only see-through. It needs WebGLRenderer. WebGPURenderer does not run its shader.
+- Export a fresh `drink()`, not one that is live.
+- In a GLB, drinks that one sees through are a thin veil in thin glass, and light does not bend.
+
+`sloshing()`, `headLeft(seconds, coarse)` and `dewed(seconds)` give the motion and the ageing
+as numbers for your own model. `CUPS` holds the options of the four cups for
+[mug](#coffee-mug). Select the `drink` module.
 
 ### Reception bell
 

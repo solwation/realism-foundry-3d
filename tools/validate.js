@@ -9,6 +9,10 @@ export function validate(catalog, kind, options) {
       if (typeof x !== 'string' || x.length > p.max) throw RangeError('Check '+key)
       continue
     }
+    if (p.type === 'colour') {
+      if (typeof x !== 'string' || !/^#[0-9a-f]{6}$/i.test(x)) throw RangeError('Check '+key+'. Expected "#rrggbb"')
+      continue
+    }
     const choices = p.type === 'finish' ? catalog.finishes : p.enum
     const max = p.maxRatioOfDiameter ? (options.diameter ?? parameters.diameter.default)*p.maxRatioOfDiameter : p.max
     if (choices ? !choices.includes(x) : !Number.isFinite(x) || x<p.min || x>max || (p.integer && !Number.isInteger(x))) throw RangeError('Check '+key)

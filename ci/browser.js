@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { catalog } from './cases.js'
+import { catalog, choicesOf } from './cases.js'
 import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
 import { inspect } from './glb.js'
@@ -210,7 +210,7 @@ async function check(browser, base, view) {
       for (const [other, choices] of needs) await set(other, choices[0])
       if (await control.isDisabled()) note('cannot be moved')
       for (const other of Object.keys({ ...p.minWith, ...p.maxWith })) before[other] = await page.locator('#option-' + other).inputValue() / 1000
-      const values = p.samples?.map(text => [text]) ?? await control.evaluate(e => e.tagName === 'SELECT' ? [...e.options].map(o => [o.value]) : [[e.min, 'minWith'], [e.max, 'maxWith']])
+      const values = p.type === 'colour' ? choicesOf(p).map(colour => [colour]) : p.samples?.map(text => [text]) ?? await control.evaluate(e => e.tagName === 'SELECT' ? [...e.options].map(o => [o.value]) : [[e.min, 'minWith'], [e.max, 'maxWith']])
       for (const [value, extra] of [...values, [start, 'start']]) {
         step = `${kind} ${key}=${value}`
         // Sizes that depend on each other pass through states that do not fit, so set the value last.

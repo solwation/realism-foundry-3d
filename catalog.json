@@ -440,6 +440,29 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "drink": {
+      "origin":"centre of base, on Y=0, handle toward +X",
+      "example":{"glass":"tumbler","colour":"#a8500a","top":"none","fizz":0,"ice":3},
+      "parameters":{
+        "glass":{"enum":["default","stout","lager","weizen","ipa","belgian","sour","snifter","taster","irish","tulip","beerMug","wine","whiteWine","coupe","flute","tumbler","highball","nosing","shot","mixing","mug","cappuccino","espresso","latte"],"default":"default"},
+        "height":{"min":0.04,"max":0.5,"default":"own height of the glass or cup"},
+        "colour":{"type":"colour","default":"#de9720"},
+        "haze":{"min":0,"max":1,"default":0,"unit":"ratio"},
+        "fill":{"min":0.05,"max":1,"default":1,"unit":"ratio"},
+        "fizz":{"min":0,"max":1,"default":0.5,"unit":"ratio"},
+        "bead":{"min":0.5,"max":2,"default":1,"unit":"ratio"},
+        "top":{"enum":["none","ring","head","crema","milk","heart","tulip","rosetta","cream"],"default":"head"},
+        "foam":{"min":0,"max":0.04,"default":0.016},
+        "foamColour":{"type":"colour","default":"#fff0d2"},
+        "coarse":{"min":0,"max":1,"default":0.4,"unit":"ratio"},
+        "age":{"integer":true,"min":0,"max":600,"default":0},
+        "ice":{"enum":[0,1,2,3,4,5],"default":0},
+        "iceSize":{"min":0.015,"max":0.045,"default":0.025,"when":{"ice":[1,2,3,4,5]}},
+        "garnish":{"enum":["none","limeWheel","orangeSlice","limeTwist","lemonTwist","orangeTwist","cherry","berries","beans"],"default":"none"},
+        "frost":{"min":0,"max":1,"default":0,"unit":"ratio"},
+        "segments":{"integer":true,"min":12,"max":256,"default":64}
+      }
+    },
     "human": {
       "origin":"ground below the hips, on Y=0, face toward +Z",
       "example":{"height":1.68,"figure":0,"age":62,"weight":0.3,"skin":"tan","complexion":"lined","hair":"chignon","hairColour":"grey","shirt":"ochre","stand":"step","smile":0.6},
@@ -553,7 +576,12 @@
     {"name":"Bowl of crisps","path":"examples/crisps.glb","kind":"snacks","options":{}},
     {"name":"Pretzels on a stand","path":"examples/pretzels.glb","kind":"snacks","options":{"food":"pretzels"}},
     {"name":"Crayfish and dill","path":"examples/crayfish.glb","kind":"snacks","options":{"food":"crayfish"}},
-    {"name":"Potted palm","path":"examples/palm.glb","kind":"palm","options":{}}
+    {"name":"Potted palm","path":"examples/palm.glb","kind":"palm","options":{}},
+    {"name":"Beer","path":"examples/beer.glb","kind":"drink","options":{"glass":"beerMug","colour":"#e4a826","foam":0.02}},
+    {"name":"Whisky on ice","path":"examples/whisky.glb","kind":"drink","options":{"glass":"tumbler","colour":"#a8500a","top":"none","fizz":0,"ice":3}},
+    {"name":"Long drink with lime","path":"examples/long-drink.glb","kind":"drink","options":{"glass":"highball","colour":"#dce6e2","top":"none","ice":4,"iceSize":0.026,"garnish":"limeWheel"}},
+    {"name":"Irish coffee","path":"examples/irish-coffee.glb","kind":"drink","options":{"glass":"irish","colour":"#1a0a05","top":"cream","fizz":0}},
+    {"name":"Cappuccino","path":"examples/cappuccino-rosetta.glb","kind":"drink","options":{"glass":"cappuccino","colour":"#2a1108","top":"rosetta","fizz":0}}
   ],
   "localOnly": {
     "head":{"argv":["node","tools/head.js","<licensed-data-dir>","<new.obj>","<json>"],"example":{"male":false,"years":35,"height":0.5,"muscle":0.5,"weight":0.5}},

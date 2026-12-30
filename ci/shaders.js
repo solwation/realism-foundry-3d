@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm }
+const cases = { timber, body, palm, drink }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -197,3 +197,69 @@ await preview(names, async (browser, base, name) => {
   }
   assert.deepEqual(problems, [])
 })
+
+// A drink's points and the rays through it, against the same math on the CPU.
+async function drink({ T, gpu, drawn }) {
+  const { drink } = await import('/src/drink.js'), { place, wallAt, wallTable } = await import('/src/drink-look.js'), { GLASS_SHAPES, innerRadius, rimOf } = await import('/src/glass.js')
+  const columns = 400, lines = 240, rows = []
+  for (const [glass, tilt, amount] of [['default', [0, 0], 1], ['wine', [.2, -.12], .8], ['tulip', [-.3, .1], .6], ['beerMug', [.1, .25], 1]]) for (const detail of ['full', 'light']) {
+    const { root, level, live } = drink({ glass, foam: .01, fizz: 0 }), shape = GLASS_SHAPES[glass], floor = (shape.floor + .2) / 1000, rim = rimOf(shape) / 1000
+    const radius = y => Math.max(0, innerRadius(shape, Math.max(shape.floor + .2, Math.min(rimOf(shape), y * 1000))) - .1) / 1000, table = wallTable({ floor, rim, radius }), wall = y => wallAt(table, floor, rim, y)
+    const still = new Map(root.children.map(mesh => [mesh.name, mesh.geometry?.attributes.position.array.slice()])), left = .55, now = floor + (level - floor) * amount
+    live({ detail })(0, { tilt, level: amount })
+    const at = (vertex, fragment, mesh) => {
+      const { material } = mesh, hook = material.onBeforeCompile, key = material.customProgramCacheKey()
+      material.onBeforeCompile = shader => {
+        hook(shader)
+        shader.uniforms.drinkSpan = { value: new T.Vector4(floor, rim, left, 0) }
+        shader.vertexShader = 'varying vec3 vRead;\n' + shader.vertexShader.replace(/}\s*$/, vertex + '}')
+        shader.fragmentShader = 'varying vec3 vRead;\n' + shader.fragmentShader.replace(/}\s*$/, fragment + '}')
+      }
+      material.customProgramCacheKey = () => key + vertex + fragment
+      material.needsUpdate = true
+    }
+    // Each vertex is one pixel that holds its position.
+    for (const name of ['Liquid', 'Foam']) {
+      const mesh = root.getObjectByName(name), { drinkPart, position } = mesh.geometry.attributes, from = still.get(name), old = mesh.material
+      mesh.material = Object.assign(old.clone(), { onBeforeCompile: old.onBeforeCompile, customProgramCacheKey: old.customProgramCacheKey })
+      at(`vRead = transformed; gl_PointSize = 1.; gl_Position = vec4((vec2(gl_VertexID % ${columns}, gl_VertexID / ${columns}) + .5) / vec2(${columns}, ${lines}) * 2. - 1., 0., 1.);`, 'gl_FragColor = vec4(vRead, 1.);', mesh)
+      const points = new T.Points(mesh.geometry, mesh.material)
+      points.frustumCulled = false
+      const data = gpu([points])
+      if (!drawn(data)) throw Error('Nothing drawn')
+      let most = 0
+      for (const i of new Set(mesh.geometry.index.array)) {
+        const x = from[3 * i], z = from[3 * i + 2], far = Math.hypot(x, z), way = far > 1e-7 ? [x / far, z / far] : [0, 1]
+        place(wall, floor, rim, [drinkPart.getX(i), drinkPart.getY(i), drinkPart.getZ(i)], way, { level: now, tilt, left }).forEach((n, k) => { most = Math.max(most, Math.abs(n - data[4 * i + k])) })
+      }
+      rows.push([`${glass} ${name.toLowerCase()} ${detail}`, most, 2e-5])
+      mesh.material = old
+    }
+    // How far a ray runs through the drink, and what it meets.
+    const mesh = root.getObjectByName('Liquid')
+    at('vRead = transformed;', 'if (vDrinkPart.x > .9999) discard; vec3 n_; int leaves_; float run_ = drinkExit(vDrinkAt, normalize(vec3(.1, -.35, -1.)), n_, leaves_); gl_FragColor = vec4(run_, float(leaves_), vDrinkAt.z, 1.);', mesh)
+    const pixel = .0004, middle = (floor + now) / 2, group = new T.Group()
+    group.position.y = -middle
+    group.add(mesh)
+    const data = gpu([group], pixel), way = new T.Vector3(.1, -.35, -1).normalize()
+    let most = 0, samples = 0
+    for (let j = 2; j < lines; j += 4) for (let i = 2; i < columns; i += 4) {
+      const k = 4 * (j * columns + i), x = (i + .5 - columns / 2) * pixel, y = (j + .5 - lines / 2) * pixel + middle, z = data[k + 2]
+      // Away from the edge, where the drawn wall has corners.
+      if (!data[k + 3] || Math.hypot(x, z) < 1e-6 || Math.abs(x) > wall(y) * .8 || z < 0) continue
+      let t = 0
+      const outside = t => { const X = x + way.x * t, Y = y + way.y * t, Z = z + way.z * t; return Y < floor || Y > now + tilt[0] * X + tilt[1] * Z || Math.hypot(X, Z) > wall(Y) }
+      t = .002
+      while (!outside(t) && t < 1) t += .0002
+      let low = t - .0002, high = t
+      for (let n = 0; n < 20; n++) { const m = (low + high) / 2; if (outside(m)) high = m; else low = m }
+      if (t <= .002) continue
+      samples++
+      most = Math.max(most, Math.abs(low - data[k]))
+    }
+    if (samples < 150) throw Error(`${glass}: only ${samples} rays`)
+    // A phone takes the wall to be upright, so its rays may end a little early or late.
+    rows.push([`${glass} rays ${detail}, ${samples} of them (m)`, most, detail === 'full' ? .0025 : .02])
+  }
+  return rows
+}

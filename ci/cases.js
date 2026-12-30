@@ -4,7 +4,8 @@ import catalog from '../catalog.json' with { type: 'json' }
 
 export { catalog }
 export const limitOf = (parameters, p) => p.maxRatioOfDiameter ? parameters.diameter.default * p.maxRatioOfDiameter : p.max
-export const choicesOf = p => p.type === 'finish' ? catalog.finishes : p.enum
+// Two colours stand for all.
+export const choicesOf = p => p.type === 'finish' ? catalog.finishes : p.type === 'colour' ? ['#14202c', '#f4e8d0'] : p.enum
 
 export function casesFor(kind) {
   const { parameters, example } = catalog.recipes[kind]
