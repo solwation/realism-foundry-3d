@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Vector3 } from 'three'
+import { Box3, DoubleSide, FrontSide, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { espresso, espressoPoints, grinder, jug, portafilter } from '../src/espresso.js'
 import { mug } from '../src/mug.js'
@@ -108,4 +108,30 @@ test('saved machine reloads with its moving parts and points', async () => {
   const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
   for (const name of ['Portafilter-1', 'Portafilter-2', 'Paddle-1', 'Paddle-2', 'Wand-1', 'Wand-2', 'Needle', 'Lamp']) assert.ok(scene.getObjectByName(name), name)
   near(scene.getObjectByName('Espresso_machine').userData.points.groups[1].handle[0], .44 * .2273)
+})
+
+test('the grinder\'s chute is an open metal pipe seen from below, never see-through', () => {
+  for (const segments of [12, 32, 96]) {
+    const { root, points: { chute } } = grinder({ segments, height: .26 }), mouth = new Vector3(...chute)
+    root.updateMatrixWorld(true)
+    let into = 0
+    // From below and in front, over and round the mouth: what one sees first faces the eye and is metal wherever the back of it would be.
+    for (const from of [[0, .06, .1], [.04, .09, .12], [-.05, .1, .1], [0, .1, .16], [0, .12, .085]]) {
+      const eye = new Vector3(...from)
+      for (let i = 0; i < 400; i++) {
+        const r = .012 * Math.sqrt(i / 400), a = i * 2.39996
+        const way = mouth.clone().add(new Vector3(r * Math.cos(a), 0, r * Math.sin(a))).sub(eye).normalize()
+        const sides = new Raycaster(eye, way), metal = root.getObjectByName('Metal')
+        metal.material.side = DoubleSide
+        const [first] = sides.intersectObject(metal)
+        metal.material.side = FrontSide
+        if (!first) continue
+        const [seen] = sides.intersectObject(metal)
+        near(first.distance, seen?.distance ?? Infinity, 1e-6)
+        if (r < .005 && first.point.distanceTo(mouth) > .012) into++
+      }
+    }
+    // It is a pipe, not a plug: the eye gets into it.
+    assert.ok(into > 20, into + ' looks into the bore')
+  }
 })

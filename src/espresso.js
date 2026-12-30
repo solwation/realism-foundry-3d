@@ -57,6 +57,24 @@ function rod(a, b, radius, sides = 10, end = radius) {
 }
 const ball = (p, radius, sides = 12) => new SphereGeometry(radius, sides, Math.ceil(sides * .6)).translate(p.x, p.y, p.z)
 const pipe = (points, radius, steps, sides = 8, closed = false) => new TubeGeometry(new CatmullRomCurve3(points, closed, 'centripetal'), steps, radius, sides, closed)
+// A pipe one can look into: the outside, the bore, the rim between them at the far end, and a floor deep in the bore.
+function spout(points, radius, bore, steps, sides) {
+  const outside = pipe(points, radius, steps, sides), inside = pipe(points, bore, steps, sides)
+  const { normal } = inside.attributes, index = inside.index.array
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i))
+  for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1], index[i]]
+  // Both caps use the pipes' own corners, so no light gets in between.
+  const cap = (way, a, b, row) => {
+    const g = new BufferGeometry(), at = [a, b].flatMap(tube => Array.from({ length: sides + 1 }, (_, i) => tube.isVector3 ? tube : new Vector3().fromBufferAttribute(tube.attributes.position, row * (sides + 1) + i)))
+    g.setAttribute('position', new Float32BufferAttribute(at.flatMap(p => p.toArray()), 3))
+    g.setAttribute('normal', new Float32BufferAttribute(at.flatMap(() => way.toArray()), 3))
+    g.setAttribute('uv', new Float32BufferAttribute(at.flatMap((_, i) => [(i % (sides + 1)) / sides, i > sides ? 1 : 0]), 2))
+    return g.setIndex(Array.from({ length: sides }, (_, i) => [i, i + sides + 2, i + 1, ...b.isVector3 ? [] : [i, i + sides + 1, i + sides + 2]]).flat())
+  }
+  const { path } = outside.parameters
+  const rim = cap(path.getTangentAt(1), outside, inside, steps), deep = cap(path.getTangentAt(0), inside, path.getPointAt(0), 0)
+  return [outside, inside, rim, deep]
+}
 // A bead along points in one plane, with a ring at each point so that small corners stay round.
 function bead(points, flat, radius, sides, closed = false) {
   const position = [], normal = [], uv = [], index = [], rows = closed ? points.length + 1 : points.length, n = points.length
@@ -302,6 +320,8 @@ export function grinder(options = {}) {
   // The ring that sets how fine it grinds.
   all.add('Metal', turned([[.03, y(.178)], [.036, y(.178)], [.0368, y(.179)], [.0368, y(.1845)], [.036, y(.1855)], [.029, y(.1855)]], segments))
   for (let i = 0; i < 24; i++) {
+    // The chute comes out where the foremost one would be.
+    if (i === 6) continue
     const a = FULL * i / 24
     all.add('Metal', slab(.0016, .0045, .0016, .0368 * Math.cos(a), y(.1796), .0368 * Math.sin(a), far ? 0 : .0004))
   }
@@ -316,7 +336,8 @@ export function grinder(options = {}) {
   all.add('Trim', turned([[0, y(.2375)], [.0496, y(.2375)], [.0505, y(.2385)], [.0505, y(.2425)], [.049, y(.244)], [.022, y(.2485)], [.0085, y(.2495)], [.0062, y(.251)], [.0062, y(.2525)], [.0085, y(.2545)], [.0088, y(.257)], [.0068, y(.2592)], [0, y(.26)]], segments))
   // The chute, and the fork a portafilter rests in.
   const points = { handle: [0, y(.148), .078], chute: [0, y(.16), .072] }
-  all.add('Metal', pipe([v(0, y(.1735), .026), v(0, y(.1735), .05), v(0, y(.17), .066), v(0, y(.1605), .072)], .0105, far ? 7 : 14, few))
+  const bend = [v(0, y(.1735), .026), v(0, y(.1735), .05), v(0, y(.17), .066), v(0, y(.1605), .072)]
+  all.add('Metal', ...spout(bend, .0105, .0088, far ? 7 : 14, few))
   for (const s of [-1, 1]) all.add('Metal', pipe([v(s * .021, y(.126), .03), v(s * .021, y(.126), .06), v(s * .021, y(.126), .084), v(s * .021, y(.1295), .09)], .0028, far ? 5 : 10, 6), ball(v(s * .021, y(.1297), .0902), .0032, far ? 6 : 8))
   all.add('Trim', facing([[0, 0], [.0088, 0], [.0088, .002], [.0072, .0032], [0, .0036]], few, 0, y(.112), .0358))
   root.userData.points = points
