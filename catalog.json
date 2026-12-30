@@ -57,6 +57,18 @@
         "finish":{"type":"finish","default":"steel"}
       }
     },
+    "bottle": {
+      "origin":"centre of base, on Y=0, label toward +Z",
+      "example":{"shape":"bordeaux","glass":"olive","liquid":"red","level":0.8},
+      "parameters":{
+        "shape":{"enum":["beer","can","malt","square","pot","tall","apothecary","squat","column","round","bell","slim","bordeaux","burgundy","flute","champagne"],"default":"beer"},
+        "height":{"min":0.09,"max":0.45,"nullable":true,"default":null,"naturalDefault":0.236},
+        "glass":{"enum":["amber","clear","olive","green","blue"],"default":"amber"},
+        "liquid":{"enum":["gold","amber","red","straw","clear"],"default":"gold"},
+        "level":{"unit":"ratio","min":0,"max":1,"default":1},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "mug": {
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"glaze":"celadon","interior":"creamware"},
@@ -211,6 +223,7 @@
     {"name":"Weathered board","path":"examples/board.glb","kind":"board","options":{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}},
     {"name":"Cocktail shaker","path":"examples/shaker.glb","kind":"shaker","options":{}},
     {"name":"Double jigger","path":"examples/jigger.glb","kind":"jigger","options":{}},
+    {"name":"Beer bottle","path":"examples/bottle.glb","kind":"bottle","options":{}},
     {"name":"Coffee mug","path":"examples/mug.glb","kind":"mug","options":{}},
     {"name":"Cappuccino cup","path":"examples/cappuccino.glb","kind":"mug","options":{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}},
     {"name":"Cappuccino saucer","path":"examples/saucer.glb","kind":"saucer","options":{"well":0.027}},

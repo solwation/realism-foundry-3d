@@ -9,6 +9,7 @@ const catalog = {
   glass: ['glass.ts', 'handle.ts'],
   materials: ['finishes.ts'],
   human: ['human.ts'],
+  bottle: ['bottle.js'],
   mug: ['mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   saucer: ['saucer.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   spoon: ['spoon.js', 'handle.ts', 'materials.js', 'finishes.ts'],

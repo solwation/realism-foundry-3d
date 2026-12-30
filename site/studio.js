@@ -4,6 +4,7 @@ import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
 import { clock, glass, shaker, jigger } from './src/objects.js'
 import { GLASS_SHAPES, rimOf } from './src/glass.js'
+import { bottle, bottleHeight } from './src/bottle.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
 import { taps } from './src/taps.js'
@@ -16,7 +17,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,mug,saucer,taps,espresso,grinder,jug,spoon}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,taps,espresso,grinder,jug,spoon}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -129,7 +130,8 @@ function fields(){
   container.replaceChildren()
   const defs=catalog.recipes[kind].parameters
   for(const [key,p] of Object.entries(defs)){
-    const value=params[key]===undefined?p.default:params[key]
+    let value=params[key]===undefined?p.default:params[key]
+    if(kind==='bottle' && key==='height' && value===null)value=bottleHeight(params.shape??defs.shape.default)
     if(key==='second'){
       const toggle=document.createElement('label')
       toggle.textContent='Second hand'
@@ -159,19 +161,21 @@ function fields(){
       container.append(label)
       input.onchange=()=>{
         params[key]=typeof choices[0]==='number'?Number(input.value):input.value
-        // Every glass starts in its own size.
-        if(kind==='glass' && key==='shape'){
-          params.height=(rimOf(GLASS_SHAPES[params.shape])+1)/1000
+        // Each shape starts at its own nominal height.
+        const newBottle=kind==='bottle' && key==='shape'
+        if(newBottle || (kind==='glass' && key==='shape')){
+          if(newBottle)delete params.height
+          else params.height=(rimOf(GLASS_SHAPES[params.shape])+1)/1000
           fields()
           $('option-shape').focus()
         }
         enable()
-        generate(false)
+        generate(newBottle)
       }
     }else{
       const k=p.integer?1:1000
       input.type='range'
-      input.step=key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && p.max<.03 ? .1 : ['mug','saucer','jug','spoon'].includes(kind) && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
+      input.step=kind==='bottle' && key==='height' ? .1 : key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && p.max<.03 ? .1 : ['mug','saucer','jug','spoon'].includes(kind) && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
       input.min=p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
       input.value=value===null?-1:value*k

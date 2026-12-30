@@ -15,6 +15,7 @@ The original projects retain their own terms.
 | finishes.ts | UntappdBolaget surfaces.ts, 62752cee7. Procedural grain, brushed metal and fabric only. |
 | human.ts | UntappdBolaget people-build.ts, c768d6011. Project-written math and file readers. No MakeHuman software, data or generated faces. |
 | Shaker and jigger | Project-authored turning profiles from UntappdBolaget mixing-tools.ts and bar-tools.ts at 6f04a3564. Excludes product labels, scene and character logic. |
+| bottle.js and bottle.glb | Issue 30. Generic silhouettes, loft, closures and fill estimate from UntappdBolaget spirits.ts, package-pour.ts and bar-tools.ts at 2a03f497e. The split foil and stopper follow bottle-opening.ts. The glass and liquid use exportable materials in place of the bar lighting in spirit-look.ts. Sloping shoulders, punt and inset liquid from Lunden src/bottles.js at cc05ed8cd. The cavity, meniscus, pierced lid and hinged score are new. No maker-specific shapes, products, photographs or printed designs. |
 | Coffee mug, creamware and celadon | New Foundry work for issue 8. Geometry written from the listed illustrative dimensions. No imported models, scenes, graphics or scans. |
 | Round bowl of the mug | New Foundry work for issue 15. An ellipse on a foot ring, with proportions estimated from general knowledge of cappuccino cups. No product was measured or copied. |
 | saucer.js and saucer.glb | New Foundry work for issue 16. A turned profile with proportions estimated from general knowledge of coffee saucers. No product was measured or copied. |
@@ -37,6 +38,7 @@ node tools/make.js clock clock.glb
 node tools/make.js clock walnut.glb '{"diameter":0.45,"rim":"walnut","numbers":"roman","ticks":60,"second":37}'
 node tools/make.js shaker shaker.glb
 node tools/make.js jigger jigger.glb
+node tools/make.js bottle bottle.glb
 node tools/make.js mug mug.glb
 node tools/make.js mug cappuccino.glb '{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}'
 node tools/make.js saucer saucer.glb '{"well":0.027}'

@@ -46,7 +46,8 @@ for (const kind of Object.keys(catalog.recipes)) {
       for (const [param, axis] of [['height', 'y'], ['diameter', 'x']]) {
         // measure names the mesh whose top is the stated height, such as a crown under hair.
         const { measure } = parameters[param] ?? {}, measured = measure ? new Box3().setFromObject(meshes.find(m => m.name === measure), true).max[axis] : size[axis]
-        if (key === param && Math.abs(measured - value) > 1e-5) problems.push(`${name}: measures ${measured}`)
+        const expected = value ?? parameters[param]?.naturalDefault ?? value
+        if (key === param && Math.abs(measured - expected) > 1e-5) problems.push(`${name}: measures ${measured}`)
       }
     })
     assert.deepEqual(problems, [])

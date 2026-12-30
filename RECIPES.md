@@ -153,6 +153,63 @@ npm run make -- shaker shaker.glb '{"height":0.23,"finish":"steel"}'
 npm run make -- jigger measure.glb '{"height":0.108,"finish":"brass"}'
 ```
 
+### Bottles and cans
+
+One [bottle generator](src/bottle.js) covers beer, wine, spirits and drinks
+cans. The base is centred on Y=0, +Y points up and the blank label faces +Z.
+The proportions are illustrative estimates from two projects. Allow about
+0.3–1 m for close inspection and 1–3 m for a shelf.
+
+```sh
+npm run make -- bottle beer.glb
+npm run make -- bottle wine.glb '{"shape":"burgundy","glass":"olive","liquid":"red","level":0.8}'
+npm run make -- bottle tall-can.glb '{"shape":"can","height":0.165,"detail":"low"}'
+```
+
+| Shape | Nominal height in mm, in the same order | Moving parts |
+| --- | --- | --- |
+| `beer` (default) | 236 | Crimped `Cap` centred 232 mm above the foot |
+| `can` | 116 | `Tab` pivots at the rivet and `Score` at the far edge of the opening |
+| `bordeaux`, `burgundy`, `flute`, `champagne` | 300.4, 297.4, 329.4, 326.5 | Lift `Foil` then `Cork` at the lip. The lower `Sleeve` stays in place. |
+| `malt`, `square`, `pot`, `apothecary`, `squat`, `round`, `bell` | 288.5, 275.5, 280.5, 228.5, 241.5, 242.5, 292.5 | Lift `Stopper` at the lip with its `Cap` and `Cork` |
+| `tall`, `column`, `slim` | 277.4, 299.4, 300.4 | Screw `Cap` pivoting at the lip |
+
+Omit `height` or use null for the shape's nominal size. Selecting a shape
+in the studio restores this size. An explicit `height` of 0.09–0.45 metres
+includes the closure and scales the whole bottle. A can keeps its 66 mm
+body diameter and varies only the straight wall. To open it, rotate
+`Tab` about local X by 1.15 radians and `Score` by −1.3 radians.
+
+Choose `glass` from amber (default), clear, olive, green or blue. Cans
+are opaque aluminium. `liquid` is gold (default), amber, red, straw or clear.
+`level` is the estimated fraction left by volume, from 0 (omit `Liquid`) to
+1 (default, filled below the closure). The surface stays level in the
+upright model. The tint and meniscus use PBR materials and vertex colours.
+Light the glass with an environment and put a background behind it for
+transmission. For a phone set `detail` to low (24 sides, against 72 for the
+default high). Both settings keep the closure, pivots and paper.
+
+Select the `bottle` sync module to supply your own artwork in Three.js.
+`Label` has UVs from 0 to 1. U runs left to right with 0.5 at the front
+and V runs from the bottom to the top. On beer bottles and cans the
+paper wraps all the way to a seam at the back. Keep the main design
+in the middle third. Other labels cover a front panel. These UVs are
+the same in the saved GLB and the live model.
+
+```js
+import { SRGBColorSpace } from 'three'
+import { bottle } from './src/realism-foundry-3d/bottle.js'
+
+const { root } = bottle({ shape: 'malt', glass: 'clear' })
+const paper = root.getObjectByName('Label').material
+artwork.colorSpace = SRGBColorSpace
+artwork.flipY = true
+paper.color.set(0xffffff)
+paper.map = artwork
+paper.needsUpdate = true
+scene.add(root)
+```
+
 ### Coffee mug
 
 A turned ceramic body with a round rim, a foot ring, an open cavity and a
