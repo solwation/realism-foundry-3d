@@ -62,7 +62,7 @@ export function placeFoot(p, side, ankle, { heading, pitch = 0, knee }) {
 export const headingOf = ({ rest }, side) => { const d = rest.get(side + 'Toes').clone().sub(rest.get(side + 'Foot')); return Math.atan2(d.x, d.z) }
 
 // The hand's own directions at rest: out along the fingers, from little to index finger, and out of the palm.
-function handFrame({ rest }, side) {
+export function handFrame({ rest }, side) {
   const at = name => rest.get(side + name), s = side === 'left' ? 1 : -1
   const along = at('MiddleProximal').clone().sub(at('Hand')).normalize(), across = at('IndexProximal').clone().sub(at('LittleProximal'))
   across.addScaledVector(along, -across.dot(along)).normalize()
@@ -142,14 +142,19 @@ export function closeHand(p, side, radius, size, skin) {
 }
 
 /** Lifts a hand in front of the chest to hold something upright. */
-export function holdUp(p, side, radius, size, skin, both = false) {
+export function liftHand(p, side, size, separation = 0) {
   const s = side === 'left' ? 1 : -1, shoulder = p.place(side + 'UpperArm'), lean = p.facing('upperChest')
   const wrist = shoulder.clone().add(v(-s*.035, -.235, .255).multiplyScalar(size).applyQuaternion(lean))
   // Leave room between the two objects as both palms face the centre.
-  if (both) wrist.x += s*radius
+  wrist.x += s*separation
   p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist, v(s*.55, -1, -.6))
   const way = p.place(side + 'Hand').sub(p.place(side + 'LowerArm')).normalize()
   layHand(p, side, v(way.x - s*.12, way.y*.35, way.z).normalize(), v(0, 1, 0))
+}
+
+/** Lifts a hand and closes its fingers round a cylinder. */
+export function holdUp(p, side, radius, size, skin, both = false) {
+  liftHand(p, side, size, both ? radius : 0)
   return closeHand(p, side, radius, size, skin)
 }
 

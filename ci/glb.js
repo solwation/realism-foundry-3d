@@ -11,7 +11,7 @@ export async function inspect(bytes) {
     // Bones and skinned meshes share one parent here, so moving that parent moves both.
     if (severity < 2 && code !== 'NODE_SKINNED_MESH_NON_ROOT') problems.push(`${code} ${pointer}: ${message}`)
   }
-  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene, animations } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   const meshes = []
   scene.updateMatrixWorld(true)
   scene.traverse(mesh => {
@@ -43,5 +43,5 @@ export async function inspect(bytes) {
   if (!meshes.length) problems.push('no meshes')
   const bounds = new Box3().setFromObject(scene, true), size = bounds.getSize(new Vector3())
   if (!size.toArray().every(n => n > .001 && n < 10)) problems.push('unlikely size in metres: ' + size.toArray())
-  return { problems, meshes, bounds, size, scene }
+  return { problems, meshes, bounds, size, scene, animations }
 }

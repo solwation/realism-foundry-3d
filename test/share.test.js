@@ -65,3 +65,13 @@ test('reject corrupt data, private inputs, unsupported versions and unknown or c
   assert.throws(() => readModel({ ...catalog, saved: [{ ...entry, options: {} }] }, hash))
   assert.throws(() => readModel({ ...catalog, schemaVersion: 2 }, hash))
 })
+
+test('earlier human links keep their pose when the animation control is added', () => {
+  const old = structuredClone(catalog)
+  delete old.recipes.human.parameters.animation
+  const entry = old.saved.find(item => item.name === 'Woman')
+  for (const link of [modelHash(old, 'human', entry.options, entry), modelHash(old, 'human', { skeleton: 'humanoid', hold: 'both' })]) {
+    const { options } = readModel(catalog, link)
+    assert.deepEqual(options, { ...readModel(old, link).options, animation: 'none' })
+  }
+})

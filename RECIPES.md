@@ -1034,15 +1034,20 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   ramp lifts the whole figure about 9 cm.
 - **seat** is the height of the sitting surface, 0.38–0.8 m, default 0.45. Feet that do not
   reach the floor hang. The hips stay over the origin. A free hand lies on the thigh.
-- **hold** is `none`, `left`, `right` or `both`: that hand is lifted and closed round
-  something upright. The palms face inward and the thumbs point up. With both
+- **hold** defaults to `none`. Use `left`, `right` or `both` to lift one or both hands
+  and close them round an upright object. The palms face inward and the thumbs point up. With both
   hands raised the wrists spread to leave space for two objects. Attach props to
   the grip nodes below, as their positions depend on the pose and radius.
   **grip** is the radius of one object, 15–50 mm, default 35.
+  Choose `left-mug` or `right-mug` to include a [coffee mug](#coffee-mug) in
+  that hand. These two choices ignore **grip**.
 - **skeleton** is `none` or `humanoid`. See [Bones and poses](#bones-and-poses).
+- **animation** defaults to `none`. Choose `walk` with **stand** set to `flat` and
+  **skeleton** set to `humanoid`. On other ground or without the rig, the studio
+  locks the control and the generator returns the chosen pose without a clip.
+  Existing recipes and links keep their original pose.
 
-**seat** and **grip** do nothing until **stand** and **hold** ask for them. `when` in the
-catalog says so, and the studio locks their sliders until then.
+The catalog's `when` rules also lock **seat** and **grip** until they apply.
 
 The default GLB has one mesh for each of `Skin`, `Shirt`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
 `Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
@@ -1061,7 +1066,8 @@ Additional skin surfaces use the selected skin tone. The face map stays on `Skin
 The exposed toes move together on each foot's existing toe bone.
 
 In code, `human(options).root` from [people.js](src/people.js) is synchronous. The sync
-module is `people`. Its data files are 1.80 MB, so load it when a figure is needed. One
+module is `people`. It includes the shared mug and its TypeScript helpers.
+Its data files are 1.80 MB, so load it when a figure is needed. One
 figure takes up to a second to make. Make it once and keep it.
 
 ### Bones and poses
@@ -1070,12 +1076,11 @@ figure takes up to a second to make. Make it once and keep it.
 
 ```sh
 npm run make -- human guest.glb '{"stand":"seat","seat":0.45,"hold":"right","grip":0.033}'
-npm run make -- human walker.glb '{"figure":0,"skeleton":"humanoid"}'
+npm run make -- human walker.glb '{"height":1.72,"skin":"tan","shirt":"teal","trousers":"navy","skeleton":"humanoid","animation":"walk","hold":"right-mug"}'
 ```
 
 Whatever the pose, a figure without a skeleton is a statue of plain meshes. With
-`humanoid` every mesh is skinned to the same 52 bones, and the pose is only how the bones
-are turned: set them all to no rotation and the figure stands at ease.
+`humanoid` the body and clothes share the same 52 bones. Props stay rigid.
 
 - The bones have the names of [VRM's humanoid](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md):
   `hips`, `spine`, `chest`, `upperChest`, `neck`, `head`, and for `left` and `right`
@@ -1084,7 +1089,7 @@ are turned: set them all to no rotation and the figure stands at ease.
 - At rest every bone has the figure's own axes: +X to its left, +Y up, +Z forward. The arms
   hang at rest, so an animation made from a T-pose has to be retargeted.
 - Lift the `Shoulder` a little when an arm goes above the shoulder, as people do.
-- A hand that holds something has an empty node, `leftGrip` or `rightGrip`, at the middle of
+- A hand closed round an upright object has an empty node, `leftGrip` or `rightGrip`, at the middle of
   the grip with +Y up along it. Put a glass there, lowered so that the grip meets its side:
 
 ```js
@@ -1094,10 +1099,36 @@ beer.position.y = -.075
 root.getObjectByName('rightGrip').add(beer)
 ```
 
-[skeleton.js](src/skeleton.js) holds the bones and the poses. The generator bends real
-fingers until the skin touches what is held, so a new grip needs no table of angles. Load a
-skinned GLB with `SkeletonUtils.clone` if you need several copies. There is no animation
-clip yet.
+[skeleton.js](src/skeleton.js) holds the bones and poses. With a mug, the grip
+node sits on the centreline at the outermost bend of the handle and already
+carries the cup. The index passes through the opening, the thumb presses down
+and the middle finger supports the lower curve. [mug-grip.js](src/mug-grip.js)
+fits the hand to one fixed size for every figure, including seated poses.
+The 90 mm tall mug uses `{ radius: .04, handle: .029, tube: .004, attachment: .0495 }`.
+Changing its dimensions would require fitting the hand again.
+
+### Walking
+
+[Walker](examples/walker.glb) starts at rest with a mug in the right hand.
+Play the `Walk` clip for two steps in 1.1 seconds. It loops in place. To walk
+across a level floor, advance along local +Z by `root.userData.stride` metres
+per loop (1.16 m for a 1.75 m figure). The contact timing and ankle roll in
+[walk.js](src/walk.js) use the actual soles or bare feet.
+
+```js
+const { root } = human({ skeleton: 'humanoid', animation: 'walk', hold: 'right-mug' })
+const [clip] = root.animations
+const mixer = new AnimationMixer(root)
+mixer.clipAction(clip).play()
+function tick(seconds) {
+  mixer.update(seconds)
+  root.translateZ(root.userData.stride * seconds / clip.duration)
+}
+```
+
+Pass `animations: root.animations` to Three.js's GLTFExporter. With GLTFLoader,
+take the clip from `gltf.animations` and use `gltf.scene.getObjectByName('Human')`
+for the root. Use `SkeletonUtils.clone` for independent copies.
 
 ### Shirts
 

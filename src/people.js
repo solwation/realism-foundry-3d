@@ -2,6 +2,8 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Colo
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import { dressHuman, lineHems } from './clothes.js'
 import { fitShoes, shoeStyles } from './footwear.js'
+import { walk } from './walk.js'
+import { holdMug } from './mug-grip.js'
 import { dressHead } from './hats.js'
 import { Form } from './patches.js'
 import { humanData } from './human-data.js'
@@ -46,7 +48,7 @@ export const humanRanges = {
 /** Shirt → None keeps the sports top until the last tenth of the Figure slider. */
 export const bareChestFrom = .9
 
-const holds = { none: [], left: ['left'], right: ['right'], both: ['left', 'right'] }, rigs = { none: false, humanoid: true }
+const holds = { none: [], left: ['left'], right: ['right'], both: ['left', 'right'], 'left-mug': ['left'], 'right-mug': ['right'] }, rigs = { none: false, humanoid: true }
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const ease = (x, a, b) => { const t = clamp((x - a)/(b - a)); return t*t*(3 - 2*t) }
@@ -277,7 +279,7 @@ export function human({ skinMap: photo, ...options } = {}) {
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
     shoeStyle: 'classic', shoeDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots',
-    stand: 'flat', hold: 'none', skeleton: 'none',
+    stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
   for (const [key, value] of Object.entries(options)) if (value !== undefined) o[key] = value
@@ -288,7 +290,7 @@ export function human({ skinMap: photo, ...options } = {}) {
   for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
+  for (const [key, choices] of Object.entries({ animation: ['none', 'walk'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
@@ -436,7 +438,7 @@ export function human({ skinMap: photo, ...options } = {}) {
 
 /** Poses the bones, and keeps them in the figure or leaves it a statue. */
 function takePose(root, bones, o, scale) {
-  const p = poser(bones), all = [...bones.values()], size = o.height/1.75, meshes = root.children.filter(m => m.isSkinnedMesh), grips = []
+  const p = poser(bones), all = [...bones.values()], size = o.height/1.75, meshes = root.children.filter(m => m.isSkinnedMesh)
   const skeleton = new Skeleton(all)
   root.add(all[0])
   for (const mesh of meshes) mesh.bind(skeleton, new Matrix4())
@@ -483,12 +485,12 @@ function takePose(root, bones, o, scale) {
       gaps, over: (x, z) => { top ??= points(); return Math.max(...top.filter(q => Math.hypot(q[0] - x, q[2] - z) < .035*size).map(q => q[1])) } })
   } else if (o.stand !== 'flat') standOn(p, o.stand, scale, o.shoes !== 'none' && o.shoeStyle !== 'classic')
   for (const side of holds[o.hold]) {
-    const grip = holdUp(p, side, o.grip, size, hand(side), o.hold === 'both')
-    grips.push(grip)
+    const grip = o.hold.endsWith('-mug') ? holdMug(p, side, size, hand(side)) : holdUp(p, side, o.grip, size, hand(side), o.hold === 'both')
     root.add(grip)
     root.updateMatrixWorld(true)
     if (rigs[o.skeleton]) bones.get(side + 'Hand').attach(grip)
   }
+  if (o.animation === 'walk' && rigs[o.skeleton] && o.stand === 'flat') walk(root, p, size, holds[o.hold])
   if (!rigs[o.skeleton]) {
     for (const mesh of meshes) {
       const { position, normal } = posed(mesh), { geometry } = mesh, still = new Mesh(geometry, mesh.material)

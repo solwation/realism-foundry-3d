@@ -28,6 +28,6 @@ if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
 const options = JSON.parse(json)
 validate(catalog,kind,options)
 const { root } = factory[kind](options)
-const bytes = await new GLTFExporter().parseAsync(root, { binary: true })
+const bytes = await new GLTFExporter().parseAsync(root, { binary: true, animations: root.animations })
 await writeFile(path, new Uint8Array(bytes), { flag: 'wx' })
 console.log(path, bytes.byteLength, 'bytes')

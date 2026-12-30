@@ -354,7 +354,7 @@ $('download').onclick=async()=>{
       if(!response.ok)throw Error('Missing GLB')
       blob=await response.blob()
     }else{
-      const bytes=await new GLTFExporter().parseAsync(root,{binary:true})
+      const bytes=await new GLTFExporter().parseAsync(root,{binary:true,animations:root.animations})
       blob=new Blob([bytes],{type:'model/gltf-binary'})
     }
     link.href=URL.createObjectURL(blob)

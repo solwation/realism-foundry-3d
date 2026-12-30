@@ -69,6 +69,9 @@ for (const { name, path, kind, options } of catalog.saved) {
   test('saved model is current: ' + name, { skip }, async () => {
     const [saved, fresh] = await Promise.all([readFileSync(join(root, path)), (await make(kind, options)).bytes].map(inspect))
     assert.deepEqual(saved.problems, [])
+    // Compare each clip’s actual keys, leaving out the UUID assigned on load.
+    const clips = glb => glb.animations.map(({ name, duration, tracks }) => ({ name, duration, tracks }))
+    assert.deepEqual(clips(saved), clips(fresh))
     assert.deepEqual(saved.meshes.map(m => m.name), fresh.meshes.map(m => m.name))
     for (const [i, mesh] of saved.meshes.entries()) {
       const next = fresh.meshes[i]
