@@ -976,6 +976,76 @@ directly. The latter preserves Foundry's folds and both endpoints.
 | Clear desk | 12 | 20,158 | 5,658 | 1,025,708 |
 | Furnished | 35 | 29,998 | 9,938 | 1,431,192 |
 
+### Spring and summer decorations
+
+Choose **Spring and summer decorations** in the studio or sync the `summer`
+module. The default [Midsummer maypole](examples/maypole.glb) is the
+table ornament from the bar. Sizes are estimates from the host geometry.
+At a table distance of about 0.6 m the individual petals, forked twigs and
+lantern ribs should be visible. The 1.2 m strands are intended for a wider view.
+
+```sh
+npm run make -- summer maypole.glb
+npm run make -- summer eggshell.glb '{"piece":"egg","colour":"blue","size":1.5}'
+npm run make -- summer flags.glb '{"piece":"flags","sag":0.12,"detail":"low"}'
+```
+
+All pieces use metres, +Y up, with the front toward +Z. Freestanding
+pieces place the centre of the foot at the origin. Hanging ornaments and
+strands sit above Y=0 with their bounds centred across X and Z.
+`size` scales the model uniformly from 0.5 to 2. `seed` (0–65535,
+default 571) controls the pattern of surface wear, the sprays and the flag
+ripples. The default `colour` is `original`. Gold, green, blue, orange and
+lilac use lower-case names. They change the paint, paper, ribbons or
+flowers by piece and shift the order of the multicoloured feathers.
+The Swedish flag uses a 16 by 10 field and a two-unit cross.
+
+| Piece | Default reference | Triangles high / low |
+| --- | --- | ---: |
+| egg | 42 mm painted shell | 952 / 198 |
+| hangingEgg | 100 mm thread | 964 / 210 |
+| twigs | 132 mm vase with dyed feathers | 5,880 / 2,750 |
+| daffodils | 108 mm pot diameter | 2,258 / 1,010 |
+| wreath | 150 mm ring radius with ribbon tails | 2,556 / 1,488 |
+| maypole | 345 mm nominal pole height | 5,392 / 3,676 |
+| lantern | 105 mm paper radius | 1,360 / 600 |
+| moon | Same radius with painted face | 1,892 / 844 |
+| dill | 75 mm stem rise plus seed head | 460 / 298 |
+| garland | Pleated paper with 28 mm outer radius | 3,080 / 1,056 |
+| flag | 500 mm staff and 230 mm flag | 332 / 228 |
+| flags | Nine 98 mm flags at default sag | 636 / 388 |
+
+The saved high-detail maypole uses nine meshes and 459,664 bytes.
+Low detail reduces tessellation, flower and leaf counts and omits fabric
+sheen. Lit paper uses a baked colour gradient and emissive material. Hosts
+supply any scene lights, motion and calendar decisions. Turn the groups
+`Left-ring`, `Right-ring`, `Tail-1`, `Tail-2`, `Cord` or `Thread` at their
+attachments. Each flag mesh pivots at its own upper hoist corner, starting
+with `Flag-1`.
+
+`flags` and `garland` accept `sag` from 0 to 0.25 m before scaling
+(default 0.1 m). In JavaScript, pass `points` to replace the entire curve,
+including sag. Use 2–65 XYZ triples or Three.js vectors at least 5 mm
+apart along a path of at most 12 m. The supports keep their given positions
+in metres, including elevation, and only the ornaments scale. Use smooth
+paths without reversals. The paper and the flags follow the local tangent.
+
+```js
+import { summer } from './src/realism-foundry-3d/summer.js'
+
+const { root } = summer({
+  piece: 'flags',
+  points: [[-0.8, 2.1, 0], [0, 1.96, 0.12], [0.8, 2.1, 0]],
+  texture: myFlagTexture,
+})
+```
+
+`texture` is an optional caller-owned Three.js texture for `flag` or
+`flags`. It covers the whole cloth in place of the cross and palette.
+Use an authorized local image with the hoist on the left. The host sets
+the colour space and retains ownership of the texture. Neither custom
+paths nor texture objects travel in studio links.
+
 ### Winter decorations
 
 Select the `winter` sync module. It includes the same flame as the votive lamp.
