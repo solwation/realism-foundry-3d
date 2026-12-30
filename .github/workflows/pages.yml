@@ -9,7 +9,8 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Let a release finish. GitHub keeps only the newest push waiting, and its run releases them all.
+  cancel-in-progress: false
 jobs:
   checks:
     permissions:
