@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { DecorBatch, surface, supportsFor } from './decor.js'
+import { DecorBatch, pointAt, surface, supportsFor } from './decor.js'
 
 const BLUE = 0x2a79c4
 const WHITE = 0xd6d3c9
+const defaults = { leaf: .075, every: .05, cones: 3, cone: .05 }
 
 const vec = (x, y, z) => new THREE.Vector3(x, y, z)
 
@@ -12,7 +13,8 @@ const vec = (x, y, z) => new THREE.Vector3(x, y, z)
  * cell is a white lozenge with a blue corner at each end, so its edges are sharp at any distance and it needs no
  * texture. `split` cuts every triangle in four for cloth that folds. `facing` is the side its front is on.
  */
-function lozenges(at, across, down, facing, split) {
+export function lozenges(at, across, down, facing, split) {
+  if (![across, down].every(n => Number.isInteger(n) && n > 0)) throw RangeError('Check lozenge count')
   const faces = {
     blue: { position: [], normal: [] }, white: { position: [], normal: [] },
   }
@@ -66,7 +68,8 @@ function drapery(decor, at, across, down, facing, split = true) {
 }
 
 /** A strand of `sides` round `points`, as thick at t (0…1) as `radius` says. */
-function strand(points, radius, segments, sides, closed = false) {
+export function strand(points, radius, segments, sides, closed = false) {
+  if (!Number.isInteger(segments) || segments < 1 || !Number.isInteger(sides) || sides < 3) throw RangeError('Check strand divisions')
   const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed), segments, 1, sides, closed)
   const position = g.getAttribute('position'), normal = g.getAttribute('normal')
   for (let i = 0; i < position.count; i++) {
@@ -84,7 +87,7 @@ const LEAF = [[0, .1], [.2, -.03], [.37, .06], [.4, .22], [.57, .5], [.36, .5], 
 
 /** #4791: a hop leaf 1 unit long: three pointed, toothed lobes over a heart-shaped foot, folded along its midrib and
  * drooping to its tip. It hangs from the origin along −y and faces +z. */
-function hopLeaf(compact) {
+export function hopLeaf(compact) {
   const outline = []
   LEAF.forEach(([x, y], i) => {
     if (i && !compact) {
@@ -122,7 +125,7 @@ function whole(position) {
 
 /** #4791: a hop cone 1 unit long, hanging from the origin: pale, pointed bracts laid like tiles, in rings, each over
  * the next, round a darker core. */
-function hopCone(compact) {
+export function hopCone(compact) {
   const rings = compact ? 4 : 7, around = compact ? 5 : 6
   const radius = (t) => .31 * Math.sin(Math.PI * (.16 + .78 * t)) ** .8
   const position = []
@@ -189,11 +192,13 @@ function hops(decor, coarse = decor.compact) {
       const roll = THREE.MathUtils.clamp(Math.atan2(Math.sin(away), Math.cos(away)) * -.55 + vary(.7), -2.2, 2.2)
       leafAt(p.addScaledVector(out, .012 + .012 * decor.random()), yaw, i % 3 ? roll : vary(.6), options.leaf * (.8 + .4 * decor.random()))
     }
-    for (const t of options.clusters) {
+    const groups = Math.max(1, Math.round(long / .4))
+    const clusters = options.clusters ?? Array.from({ length: groups }, (_, i) => (i + .5) / groups)
+    for (const t of clusters) {
       const p = curve.getPointAt(t).addScaledVector(out, .03)
       leafAt(p.clone().add(vec(0, .012, .004)), yaw, .9, options.leaf)
       leafAt(p.clone().add(vec(0, .012, .004)), yaw, -.9, options.leaf)
-      cluster(p, yaw, options.cones ?? 3, options.cone)
+      cluster(p, yaw, options.cones, options.cone)
     }
   }
   return { leafAt, cluster, garland, dispose() { leaf.dispose(); cone.bracts.dispose(); cone.core.dispose() } }
@@ -224,7 +229,9 @@ function stein(decor, at, scale, yaw) {
   put(turned([[.05, .146], [.051, .151], [.044, .158], [.034, .172], [.016, .181], [.006, .184], [.005, .19], [.009, .196], [.006, .203], [0, .205]]), decor.gloss, PEWTER)
   put(strand([vec(.048, .152, 0), vec(.066, .16, 0), vec(.07, .185, 0), vec(.062, .2, 0)], t => .004 + .003 * t, compact ? 5 : 9, compact ? 4 : 6), decor.gloss, PEWTER)
 }
-function archCloth(u, v) {
+
+/** Sample the uncentred arch from inside to outside (u) and right to left (v). */
+export function archCloth(u, v) {
   const y = 0, r = .7, half = .095, z = 0, swags = 5
   const s = v * swags, k = s - Math.floor(s)
   // Gathered at a tie, full between two.
@@ -235,6 +242,68 @@ function archCloth(u, v) {
   const at = r + across * wide - .018 * full
   const fold = .011 * Math.sin(5 * Math.PI * u + .6 * Math.sin(2 * Math.PI * k)) * (.45 + .55 * full)
   return vec(at * Math.cos(a), y + at * Math.sin(a), z + fold + .02 * full * (1 - across * across))
+}
+
+/** Pleated end. The middle of its cut stops at drop, the tips extend another 35 mm. */
+function tailCloth(top, half, drop) {
+  return (u, v) => {
+    const across = 2 * u - 1, open = .55 + .45 * Math.min(1, 3 * v)
+    return vec(top.x + half * across * open + .006 * Math.sin(5 * v),
+      top.y - (drop * v + .035 * Math.abs(across) * v * v),
+      top.z + .012 * Math.sin(3 * Math.PI * u + .8) * open)
+  }
+}
+
+/** Mount cloth and hops in the host's batch. No centring, material changes or private random stream. */
+export function oktoberfestParts(decor, { detail = decor.compact ? 'low' : 'high' } = {}) {
+  if (!['low', 'high'].includes(detail)) throw RangeError('Check Oktoberfest detail')
+  const coarse = detail === 'low'
+  const vine = hops(decor, coarse)
+  const positive = n => Number.isFinite(n) && n > 0
+  const conesOK = n => Number.isInteger(n) && n >= 1 && n <= 32
+  function checkFrame(frame) {
+    if (frame !== undefined && (!frame?.isMatrix4 || !frame.elements.every(Number.isFinite) || !frame.determinant())) {
+      throw RangeError('Check the mounting frame')
+    }
+  }
+  return {
+    stem(points, frame) {
+      checkFrame(frame)
+      const path = supportsFor(points)
+      // Keep the 3 mm radius even on a scaled tower.
+      if (frame) for (const p of path) p.applyMatrix4(frame)
+      decor.place(strand(path, () => .003, path.length * (coarse ? 1 : 2), coarse ? 3 : 5), decor.foliage, 0x4d7a2c)
+    },
+    leafAt(at, yaw, roll, length, frame) {
+      checkFrame(frame)
+      if (!Number.isFinite(yaw) || !Number.isFinite(roll) || !positive(length)) throw RangeError('Check hop leaf')
+      vine.leafAt(pointAt(at), yaw, roll, length, frame)
+    },
+    cluster(at, yaw, count, length, frame) {
+      checkFrame(frame)
+      if (!Number.isFinite(yaw) || !conesOK(count) || !positive(length)) throw RangeError('Check hop cluster')
+      vine.cluster(pointAt(at), yaw, count, length, frame)
+    },
+    garland(points, yaw = 0, options = {}) {
+      const { leaf, every, clusters, cones, cone } = { ...defaults, ...options }
+      if (!Number.isFinite(yaw) || !positive(leaf) || !positive(cone) || !conesOK(cones) ||
+          !Number.isFinite(every) || every < .005 ||
+          (clusters !== undefined && (!Array.isArray(clusters) ||
+            !Array.from(clusters).every(t => Number.isFinite(t) && t >= 0 && t <= 1)))) throw RangeError('Check hop garland')
+      vine.garland(supportsFor(points), yaw, { leaf, every, clusters, cones, cone })
+    },
+    arch(at) {
+      const centre = pointAt(at)
+      const surface = (u, v) => archCloth(u, v).add(centre)
+      drapery(decor, surface, 3, 25, vec(0, 0, 1), !coarse)
+      return surface
+    },
+    tail(at, { half = .056, drop = .23 } = {}) {
+      if (!positive(half) || !positive(drop)) throw RangeError('Check tail dimensions')
+      drapery(decor, tailCloth(pointAt(at), half, drop), 2, 4, vec(0, 0, 1), !coarse)
+    },
+    dispose: vine.dispose,
+  }
 }
 
 const colours = { original: BLUE, wine: 0x962940, gold: 0xc28b2e, pine: 0x25654a }
@@ -277,9 +346,7 @@ const pieces = {
   bunting: valance,
   hops(d, path) {
     const vine = hops(d)
-    const count = Math.max(1, Math.round(new THREE.CatmullRomCurve3(path).getLength() / .4))
-    const clusters = Array.from({length: count}, (_, i) => (i + .5) / count)
-    vine.garland(path, 0, { leaf: .075, every: .05, clusters, cones: 3, cone: .05 })
+    vine.garland(path, 0, defaults)
     vine.dispose()
   }
 }

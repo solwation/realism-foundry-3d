@@ -1174,6 +1174,55 @@ const { root } = oktoberfest({
 })
 ```
 
+For a room, import `oktoberfestParts` from the same module. Supply a batch
+with double-sided `cloth` and `foliage` materials, a seeded `random()` in
+[0, 1) and `place(geometry, material, color)` to take ownership of each
+part. Use vertex colours to merge by material. Detail defaults to `low`
+when `decor.compact` is true and `high` otherwise. Both can share one batch.
+
+```js
+import { Matrix4 } from 'three'
+import { oktoberfestParts } from './src/realism-foundry-3d/oktoberfest.js'
+
+const green = oktoberfestParts(decor)
+const far = oktoberfestParts(decor, { detail: 'low' })
+const cloth = green.arch([0, 2, 0])
+green.leafAt(cloth(.5, 0), 0, .6, .085)
+green.tail([.63, 2, 0], { half: .056, drop: .23 })
+
+const frame = new Matrix4().makeRotationY(.2).setPosition(1, 1, .4)
+green.stem([[-.3, .2, 0], [0, .23, .04], [.3, .2, 0]], frame)
+green.cluster([0, .23, .04], 0, 2, .046, frame)
+far.garland([[1, 2, 0], [1, 1.84, .46], [1, 2, .92]], -Math.PI / 2,
+  { leaf: .085, every: .06, clusters: [.2, .5, .8], cones: 3, cone: .056 })
+green.dispose()
+far.dispose()
+```
+
+- `arch(centre)` mounts a 700 mm radius arch and returns its surface
+  `(u, v) => Vector3`. Sample inside to outside with u and right to left
+  with v, both 0–1. Ties are at multiples of 0.2 along v. Use
+  `archCloth(u, v)` for the same surface about the origin. `tail(top)`
+  hangs a pleated end from its top centre. The example uses its defaults.
+  The two tips extend 35 mm below the middle of the cut.
+- `stem(points, frame)` follows the transformed path with a 3 mm radius.
+  `leafAt(point, yaw, roll, length, frame)` and
+  `cluster(point, yaw, count, length, frame)` transform the whole part.
+  Omit the Matrix4 frame for room coordinates. Use metres, radians and
+  arrays or Vector3 points. Yaw turns +Z towards +X. Roll turns a leaf
+  away from straight down. Length is nominal, with seeded variation.
+- `garland(points, yaw, options)` uses the same path limits as hops.
+  Default yaw is zero, leaf length 75 mm and leaf spacing (`every`) 50 mm
+  with a 5 mm minimum. Set `clusters` to fractions of arc length (0–1),
+  `[]` for none, or omit for one group per roughly 400 mm. Each group
+  defaults to three 50 mm cones. Both cone counts accept 1–32.
+- `dispose()` frees the templates. The batch keeps its parts. For direct
+  geometry access use `hopLeaf(compact)`, `hopCone(compact)` (bracts and
+  core), `lozenges(surface, across, down, facing, split)` (blue and white)
+  or `strand(points, radiusAt, segments, sides, closed = false)`.
+  Use Vector3 for facing and strand points, a radius function of 0–1,
+  and `compact = true` for low detail. Dispose these geometries yourself.
+
 ### New Year decorations
 
 Choose **New Year decorations** in Studio or sync the `newYear` module.

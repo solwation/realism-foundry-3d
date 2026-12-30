@@ -103,6 +103,23 @@ async function use(path) {
           steam.reset()
           if (root.getObjectByName('Steam')) throw Error('Steam did not stop')
         }
+        if (kind === 'oktoberfest') {
+          const { Matrix4 } = await import('three')
+          let parts = 0
+          const host = { cloth: {}, foliage: {}, random: () => .5, place: g => {
+            if (!g.attributes.normal?.count) throw Error('Missing festival geometry')
+            parts++
+          } }
+          const green = lib.oktoberfestParts(host, { detail: 'low' })
+          const sample = green.arch([0, 2, 0])
+          green.tail([.63, 2, 0])
+          green.stem([[0, 1, 0], [.3, 1, 0]])
+          green.leafAt(sample(.5, 0), 0, .3, .08)
+          green.cluster([0, 0, 0], 0, 2, .04, new Matrix4().makeTranslation(1, 2, 0))
+          green.garland([[0, 2, 0], [.6, 2, 0]], 0, { clusters: [.5] })
+          green.dispose()
+          if (parts < 20) throw Error('Incomplete Oktoberfest parts')
+        }
         if (kind === 'winter') {
           const room = lib.winterParts({ detail: 'low', lightTrees: true, garlandSprigs: false, externalLights: true })
           const path = [[0, 1, 0], [.2, 1.1, .2], [.4, 1, .4]]
