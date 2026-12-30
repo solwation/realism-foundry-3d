@@ -27,14 +27,14 @@ export interface GlassShape {
   panels?: { count: number; from: number; to: number; fade: number }
   /** Usual height of the drink, foam included, in a glass that is not scaled to a volume. */
   full?: number
-  hold: GlassHold
+  hold?: GlassHold
 }
 
 /** The foot and stem that the wine glasses and the coupe share, so one closed hand holds them all. */
 const FOOT: [number, number][] = [[34, 0], [35.2, 0.5], [35.4, 1.4], [34.6, 2.2], [30, 2.8], [14, 5], [6.4, 8], [4.4, 14], [3.9, 30], [3.9, 74], [4.1, 84]]
 const STEM: GlassHold = { part: 'stem', at: 49, from: 10, to: 88 }
 
-export const GLASS_SHAPES: Readonly<Record<GlassId, GlassShape>> = {
+export const GLASS_SHAPES: Readonly<Record<GlassId, GlassShape & { hold: GlassHold }>> = {
   // Shaker pint, as the classic pour.
   default: { outer: [[30, 0], [33, 3], [33, 8], [39, 132], [39, 152]], floor: 6, hold: { part: 'wall', at: 67, from: 8, to: 130 } },
   // Nonic pint with its bulge near the rim.
@@ -247,7 +247,7 @@ export function fillHeight(shape: GlassShape, ml: number) {
  *  can fits with room for its head. The beer's level and head top are in the
  *  shape's own (unscaled) millimetres. */
 export function pourGlassFor(id: PourGlassId, volumeMl: number, headMm: number) {
-  const shape = GLASS_SHAPES[id]
+  const shape: GlassShape = GLASS_SHAPES[id]
   const ml = Math.min(1000, Math.max(60, volumeMl || 330))
   const rim = rimOf(shape)
   const scale = Math.cbrt(ml * (shape.headroom ?? HEADROOM) / capacity(shape, rim))

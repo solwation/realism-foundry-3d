@@ -82,9 +82,17 @@ async function use(path) {
 function typecheck(path) {
   const files = sources(path).filter(name => name.endsWith('.ts'))
   if (!files.length) return
+  // A project may draw its own glass. The oldest and shortest way to write one must keep working.
+  if (files.includes('glass.ts')) writeFileSync(join(path, 'src/own.ts'), `
+    import { GLASS_SHAPES, glassProfile, innerRadius, pourGlassFor, type GlassShape } from './realism-foundry-3d/glass'
+    const own = { outer: [[30, 0], [35, 100]] as [number, number][], floor: 5 }
+    let fit = pourGlassFor('ipa', 330, 20)
+    fit = { ...fit, shape: own }
+    export const uses: [GlassShape, number, number, string] = [fit.shape, glassProfile(own).length, innerRadius(own, 50), GLASS_SHAPES.wine.hold.part]
+  `)
   writeFileSync(join(path, 'tsconfig.json'), JSON.stringify({
     compilerOptions: { strict: true, noEmit: true, skipLibCheck: true, target: 'esnext', module: 'esnext', moduleResolution: 'bundler', allowImportingTsExtensions: true, lib: ['esnext', 'dom'], types: [] },
-    files: files.map(name => 'src/realism-foundry-3d/' + name)
+    files: [...files.map(name => 'src/realism-foundry-3d/' + name), ...files.includes('glass.ts') ? ['src/own.ts'] : []]
   }))
   ok(run(path, join(import.meta.dirname, 'node_modules/typescript/bin/tsc'), '-p', path))
 }
