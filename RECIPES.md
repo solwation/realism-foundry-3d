@@ -851,7 +851,7 @@ horn faces +Z and the crank is on +X. The case is 34 × 30 cm and the whole is 8
 
 ```sh
 npm run make -- gramophone parlour.glb '{"wood":"walnut","horn":"enamel","label":"celadon","turn":10}'
-npm run make -- gramophone phone.glb '{"segments":24}'
+npm run make -- gramophone phone.glb '{"segments":24,"detail":"light"}'
 ```
 
 | Option | Default | Range | Meaning |
@@ -866,16 +866,20 @@ npm run make -- gramophone phone.glb '{"segments":24}'
 | metal | brass | any finish | Trim, column, arm, platter, neck and crank |
 | label | enamel | any finish | Ground colour of the printed label |
 | segments | 96 | integer 24–256 | Steps around the record. Sets all other detail too |
+| detail | full | full, light | Light has the same parts, joints and sizes for a view from 2–3 m or a phone |
 
 | Segments | Triangles | GLB |
 | --- | --- | --- |
-| 24, for a phone or across a room | 14,700 | 0.38 MB |
+| 24, light: a phone | 2,900 | 0.11 MB |
+| 40, light: across a room | 4,700 | 0.14 MB |
+| 24 | 14,700 | 0.38 MB |
 | 48 | 31,800 | 0.76 MB |
 | 64, the saved example | 48,100 | 1.1 MB |
 | 96 | 87,300 | 2.0 MB |
 
 It draws 16 meshes at every setting. The wood grain gets softer with fewer segments,
-so that it never breaks up into noise.
+so that it never breaks up into noise. The light version has plain polished wood, simpler
+mouldings and a label with fewer lines. It leaves out the smallest screws.
 
 Every moving part is a node whose origin is its real joint. Turn nothing else.
 

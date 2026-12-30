@@ -18,9 +18,9 @@ function points(root, ...names) {
 const lowest = list => list.reduce((a, b) => b.y < a.y ? b : a), highest = list => list.reduce((a, b) => b.y > a.y ? b : a)
 const away = p => Math.hypot(p.x, p.z)
 
-for (const segments of [24, 96]) {
-  test(`the needle rests in the groove and lifts clear, at ${segments} segments`, () => {
-    const { root, pose } = gramophone({ segments })
+for (const [segments, detail] of [[24, 'full'], [96, 'full'], [24, 'light'], [40, 'light']]) {
+  test(`the needle rests in the groove and lifts clear, at ${segments} segments, ${detail}`, () => {
+    const { root, pose } = gramophone({ segments, detail })
     for (const [track, radius] of [[0, .137], [.35, .11425], [1, .072]]) {
       pose(track)
       const tip = lowest(points(root, 'Needle'))
@@ -41,8 +41,8 @@ for (const segments of [24, 96]) {
     near(root.getObjectByName('Tone-arm').rotation.y, start)
   })
 
-  test(`moving parts turn about their joints and hit nothing, at ${segments} segments`, () => {
-    const { root, platter, crank, horn, arm, pose } = gramophone({ segments, bell: .24 })
+  test(`moving parts turn about their joints and hit nothing, at ${segments} segments, ${detail}`, () => {
+    const { root, platter, crank, horn, arm, pose } = gramophone({ segments, detail, bell: .24 })
     const record = points(root, 'Record', 'Plate', 'Felt', 'Label')
     platter.rotation.y = -1
     for (const [i, p] of points(root, 'Record', 'Plate', 'Felt', 'Label').entries()) { near(p.y, record[i].y); near(away(p), away(record[i])) }
@@ -67,8 +67,8 @@ for (const segments of [24, 96]) {
 }
 
 test('gramophone stands on its feet at its stated size, with the horn forward', () => {
-  for (const bell of [.14, .208, .24]) for (const segments of [24, 96]) {
-    const { root } = gramophone({ bell, segments, turn: 0 })
+  for (const bell of [.14, .208, .24]) for (const [segments, detail] of [[24, 'full'], [96, 'full'], [24, 'light']]) {
+    const { root } = gramophone({ bell, segments, detail, turn: 0 })
     const box = new Box3().setFromObject(root, true), mouth = new Box3().setFromObject(root.getObjectByName('Bell'), true)
     near(box.min.y, 0)
     // Petals reach the full radius in the middle, so opposite ones measure the mouth.
@@ -79,8 +79,8 @@ test('gramophone stands on its feet at its stated size, with the horn forward', 
 })
 
 test('surfaces face outward, hold their normals and repeat exactly', () => {
-  for (const segments of [24, 40, 96]) {
-    const { root } = gramophone({ segments }), again = gramophone({ segments }).root
+  for (const [segments, detail, most] of [[24, 'full', 15000], [40, 'full', 90000], [96, 'full', 90000], [24, 'light', 3000], [40, 'light', 5000], [96, 'light', 12000]]) {
+    const { root } = gramophone({ segments, detail }), again = gramophone({ segments, detail }).root
     let triangles = 0
     root.traverse(mesh => {
       if (!mesh.isMesh) return
@@ -97,13 +97,13 @@ test('surfaces face outward, hold their normals and repeat exactly', () => {
         assert.ok(b.cross(c).dot(n) > 0, mesh.name + ' is inside out')
       }
     })
-    assert.ok(triangles < (segments === 24 ? 15000 : 90000), segments + ' segments give ' + triangles + ' triangles')
+    assert.ok(triangles <= most, segments + ' segments, ' + detail + ', give ' + triangles + ' triangles')
   }
 })
 
 test('nothing of the neck shows inside the horn', () => {
-  for (const segments of [24, 48]) {
-    const { horn } = gramophone({ segments, turn: 0 }), ray = new Raycaster(), eye = new Vector3(-.5, .95, 2.9)
+  for (const [segments, detail] of [[24, 'full'], [48, 'full'], [24, 'light'], [40, 'light']]) {
+    const { horn } = gramophone({ segments, detail, turn: 0 }), ray = new Raycaster(), eye = new Vector3(-.5, .95, 2.9)
     horn.updateWorldMatrix(true, true)
     const bell = horn.getObjectByName('Bell'), neck = horn.getObjectByName('Neck')
     for (let i = -20; i <= 20; i++) for (let j = -20; j <= 20; j++) {
@@ -111,6 +111,33 @@ test('nothing of the neck shows inside the horn', () => {
       ray.set(eye, new Vector3(.132 + i * .0013, .515 + j * .0013, -.13).sub(eye).normalize())
       assert.ok(ray.intersectObjects([bell, neck], false)[0].object === bell, 'the neck shows through the bore')
     }
+  }
+})
+
+test('the light version keeps every part, joint and measure of the full one', () => {
+  const parts = root => {
+    const list = []
+    root.updateMatrixWorld(true)
+    root.traverse(part => list.push([part, part.parent?.name]))
+    return list
+  }
+  const full = parts(gramophone().root)
+  for (const segments of [24, 40]) {
+    const made = gramophone({ segments, detail: 'light' }), light = parts(made.root)
+    assert.deepEqual(light.map(([part, parent]) => [part.name, parent, part.type]), full.map(([part, parent]) => [part.name, parent, part.type]))
+    for (const [i, [part]] of light.entries()) {
+      const [whole] = full[i]
+      assert.deepEqual(part.matrixWorld.elements, whole.matrixWorld.elements, part.name)
+      if (!part.isMesh) continue
+      assert.equal(part.material.name, whole.material.name)
+      assert.deepEqual(Object.keys(part.geometry.attributes).sort(), Object.keys(whole.geometry.attributes).sort(), part.name)
+      const [a, b] = [part, whole].map(mesh => new Box3().setFromObject(mesh, true))
+      // Fewer sides cut a circle a little. Ends inside another part and the cap on the crank's grip are left out.
+      if (!['Plate', 'Record', 'Felt', 'Handle'].includes(part.name)) assert.ok(Math.max(a.min.distanceTo(b.min), a.max.distanceTo(b.max)) < .012, part.name + ' changes size')
+    }
+    const picture = new Texture()
+    made.setLabel(picture)
+    assert.ok(made.label.material.map === picture)
   }
 })
 
@@ -134,7 +161,7 @@ test('horn, flutes and finishes are independent, and an app can replace the labe
 })
 
 test('gramophone refuses invalid and unknown options', () => {
-  for (const bad of [{ bell: .13 }, { bell: NaN }, { flutes: 9.5 }, { flutes: 15 }, { turn: 91 }, { track: -.1 }, { lift: 1.1 }, { segments: 23 }, { segments: '96' }, { wood: 'oak' }, { horn: 'foil' }, { label: 'music' }, { lid: true }]) {
+  for (const bad of [{ bell: .13 }, { bell: NaN }, { flutes: 9.5 }, { flutes: 15 }, { turn: 91 }, { track: -.1 }, { lift: 1.1 }, { segments: 23 }, { segments: '96' }, { wood: 'oak' }, { horn: 'foil' }, { label: 'music' }, { detail: 'low' }, { lid: true }]) {
     assert.throws(() => gramophone(bad), RangeError, JSON.stringify(bad))
   }
   const { pose } = gramophone({ segments: 24 })

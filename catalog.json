@@ -311,7 +311,8 @@
         "horn":{"type":"finish","default":"gilt"},
         "metal":{"type":"finish","default":"brass"},
         "label":{"type":"finish","default":"enamel"},
-        "segments":{"integer":true,"min":24,"max":256,"default":96}
+        "segments":{"integer":true,"min":24,"max":256,"default":96},
+        "detail":{"enum":["full","light"],"default":"full"}
       }
     },
     "glass": {
