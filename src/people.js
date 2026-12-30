@@ -277,7 +277,7 @@ function standOn(p, name, scale, fitted) {
  * and muscle. Skin colour never changes a shape. Nobody younger than 25 is modelled.
  */
 export function human({ skinMap: photo, held, ...options } = {}) {
-  const o = { skin: 'light', complexion: 'random', hair: 'short', beard: 'none', hairColour: 'brown',
+  const o = { skin: 'light', complexion: 'random', hair: 'short', hairDetail: 'high', beard: 'none', hairColour: 'brown',
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots',
@@ -299,7 +299,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ animation: ['none', 'walk'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
-    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   const facialHair = {}
@@ -332,10 +332,19 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   for (let i = 1; i < points.length; i += 3) points[i] -= low
   const { eyeX, eyeZ, width, length, eyeSize } = look, eyeY = look.eyeY - low, scale = o.height/(crown - low)
 
-  const near = part => Array.from({ length: part.index.length/3 }, (_, t) => [0, 1, 2].map(k => { const i = 3*part.index[3*t + k]; return [points[i]*1000, (points[i+1] - eyeY)*1000, (points[i+2] - eyeZ)*1000] }))
+  const local = i => [points[i]*1000, (points[i+1] - eyeY)*1000, (points[i+2] - eyeZ)*1000]
+  const near = part => Array.from({ length: part.index.length/3 }, (_, t) => [0, 1, 2].map(k => local(3*part.index[3*t + k])))
   const torso = parts.find(p => p.name === (shirt ? 'shirt' : chest ? 'chest' : 'sportsTop'))
   const tint = chest && chestDetail(points, torso)
-  const hair = growHair(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), age: o.age, figure: o.figure })
+  const hair = growHair(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), age: o.age, figure: o.figure, detail: o.hairDetail })
+  if (hair) {
+    // Bake before splitting the UV seam. The same soft contact survives a GLB round trip.
+    const light = hair.light()
+    for (let i = 0; i < skin.count; i++) {
+      const gain = light(...local(3*(skin.first + i)))
+      for (let k = 0; k < 3; k++) look.colours[3*i+k] *= gain
+    }
+  }
   const joints = body.joints.map(([x, y, z]) => [x*scale, (y - low)*scale, z*scale])
   const footwear = shoes && !classic && fitShoes(o, clothColours[o.shoes], points, parts, scale, joints, number)
   const normals = normalsOf(points, parts.flatMap(part => [...part.index]))
@@ -421,7 +430,10 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     if (only && i >= only[0] && i < only[1]) return [band.r, band.g, band.b]
     const strand = Math.floor(i/5), colour = only === null ? facialHair[strands.regions[strand]] : base
     const c = colour.clone().lerp(silver, only === null ? jitter(strand, 91) < o.grey ? .9 : .25*o.grey : o.grey**1.4)
-    return [c.r, c.g, c.b].map(v => v*tone*(only === null ? 1.15 : 1.35))
+    c.multiplyScalar(tone*(only === null ? 1.15 : 1.35))
+    // Below strand width the scalp shows through, even on an opaque alpha-tested mesh.
+    if (only !== null && hair.scalp[i]) c.lerp(bare.color, hair.scalp[i])
+    return [c.r, c.g, c.b]
   })
   if (strands.index.length) mesh('Bristles', { ...strands, colours: dyed(strands.tones, null) }, { name: 'bristles', roughness: .56, side: DoubleSide }, i => ties(strands.roots[Math.floor(i/5)]))
   if (hair) {

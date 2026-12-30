@@ -56,6 +56,48 @@ test('every human has a face and is dressed', () => {
   }
 })
 
+test('the distant cut keeps one hair mesh and uses under 6,000 triangles for every style', () => {
+  for (const hair of Object.keys(hairStyles)) {
+    const mesh = partOf({ hair, hairDetail: 'low' }, 'Hair')
+    if (hair === 'none') {
+      assert.equal(mesh, undefined)
+      continue
+    }
+    const { index, attributes } = mesh.geometry
+    assert.ok(index.count > 0 && index.count < 6000*3, hair)
+    assert.ok(attributes.position.count < 4500 && attributes.position.array.every(Number.isFinite), hair)
+    assert.ok(attributes.uv.array.every(Number.isFinite) && mesh.material.alphaTest > 0, hair)
+    if (hair === 'chignon') assert.ok(boxOf(mesh).max.y > 1.77)
+  }
+  assert.throws(() => human({ hairDetail: 'medium' }), RangeError)
+})
+
+test('hair leaves soft contact on the scalp without changing the face, beard or brows', () => {
+  const make = options => human({ beard: 'full', ...options }).root
+  const bald = make({ hair: 'none' }), before = bald.getObjectByName('Skin').geometry.attributes
+  const eyes = boxOf(bald.getObjectByName('Eyes')).getCenter(new T.Vector3())
+  for (const hairDetail of ['high', 'low']) {
+    const root = make({ hairDetail }), after = root.getObjectByName('Skin').geometry.attributes
+    assert.deepEqual(after.position.array, before.position.array)
+    for (const key of ['color', 'position']) {
+      const strands = model => model.getObjectByName('Bristles').geometry.attributes[key].array
+      assert.deepEqual(strands(root), strands(bald))
+    }
+    const areas = new Set()
+    for (let i = 0; i < before.position.count; i++) {
+      const [x, y, z] = new T.Vector3().fromBufferAttribute(before.position, i).sub(eyes).multiplyScalar(1000).toArray()
+      const light = after.color.getX(i)/before.color.getX(i)
+      assert.ok(light > .60 && light <= 1)
+      if (y < -180 || (Math.abs(x) < 40 && Math.abs(y) < 20 && z > -25)) assert.equal(light, 1)
+      if (light >= .96 || light < .64) continue
+      if (Math.abs(x) < 40 && y > 40 && y < 70 && z > -55) areas.add('forehead')
+      if (Math.abs(x) > 60 && y > 5 && y < 30 && z > -80) areas.add('temples')
+      if (y < -35 && y > -85 && z < -105) areas.add('nape')
+    }
+    assert.deepEqual(areas, new Set(['forehead', 'temples', 'nape']))
+  }
+})
+
 test('every hairstyle and beard fits the head and leaves the face free', () => {
   const skin = boxOf(partOf({}, 'Skin')), eyes = boxOf(partOf({}, 'Eyes')), sizes = new Set()
   const looks = [...Object.keys(hairStyles).map(hair => ({ hair })), ...Object.keys(beardStyles).map(beard => ({ beard, hair: 'none' }))]
@@ -69,6 +111,8 @@ test('every hairstyle and beard fits the head and leaves the face free', () => {
     if (!mesh) continue
     const p = mesh.geometry.attributes.position, front = boxOf(root.getObjectByName('Eyes')), box = boxOf(mesh)
     assert.ok(p.array.every(Number.isFinite), name)
+    if (look.hair === 'chignon') assert.ok(box.max.y > 1.77)
+    if (look.hair) assert.ok(mesh.geometry.index.count < 33000*3, name)
     assert.ok(box.max.y < 1.75 + .13 && box.min.y > 1.1, name + ' reaches from ' + box.min.y + ' to ' + box.max.y)
     sizes.add(name + p.count + box.min.y)
     // Nothing hangs in front of the eyes.

@@ -2178,13 +2178,54 @@ A link keeps the selected height. The figure still opens standing.
 
 The default GLB has one mesh for each of `Skin`, `Shirt`, `Bindings`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
 `Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
-tapered strand. A clean-shaven figure has 30,000–47,000 triangles in 1.2–1.8 MB. A beard
-adds up to 27,000 triangles and 1.4 MB. Skin, eyes and hair carry their colours in
+tapered strand. Varying just the hairstyle on the default figure gives about 27,000–59,000
+triangles. A beard adds up to 27,000 triangles and 1.4 MB. Skin, eyes and hair carry their colours in
 COLOR_0. Skin and hair also have a PNG texture each: multiply the two, as glTF does. The
 hair is cut out with an alpha test, so it needs no sorting. Light a scene for
 skin and not for metal: the studio lowers its exposure to 0.62 for people.
 
-Choosing `none` swaps `Shirt` and any tailoring for `Arms`, `Midriff` and either
+**Hair detail.** Use `hairDetail: "high"` (default) in the Studio face view,
+about 0.65 m from the eyes. Short strands thin out at the hairline and the nape.
+The scalp contributes more colour towards their tips. Layers of tapered locks
+and a few loose strands break the outline. The chignon sits higher at the
+back so the coil shows from the front. `hairDetail: "low"` is for full figures
+a few metres away. It keeps the same cut with fewer samples and omits the
+flyaways. Pick the level at generation time. It does not change brows, beard
+or hat detail. `hair: "none"` omits both the hair and its shading.
+
+Skin vertex colours include soft contact darkening within 26 mm of hair
+samples on the reference head. This stays with the skin when posed and
+survives export. It does not follow a moving light. Locks follow the existing
+head, neck and shoulder weights. Very fine strands can disappear at distance.
+
+Counts for the `Hair` mesh alone, including any tie, before or after GLB export.
+
+| Cut | High vertices | High triangles | Low vertices | Low triangles |
+| --- | ---: | ---: | ---: | ---: |
+| `none` | 0 | 0 | 0 | 0 |
+| `buzz` | 4,758 | 5,936 | 1,202 | 1,592 |
+| `cropped` | 11,414 | 14,064 | 2,000 | 2,504 |
+| `short` | 11,414 | 14,064 | 2,000 | 2,504 |
+| `tousled` | 12,532 | 16,080 | 2,168 | 2,784 |
+| `side-parting` | 11,414 | 14,064 | 2,000 | 2,504 |
+| `combed-back` | 11,414 | 14,064 | 2,000 | 2,504 |
+| `curly` | 16,791 | 21,216 | 2,042 | 2,312 |
+| `over-ears` | 16,662 | 21,644 | 3,005 | 3,904 |
+| `balding` | 6,294 | 8,048 | 1,454 | 1,880 |
+| `pixie` | 12,532 | 16,080 | 2,168 | 2,784 |
+| `curls` | 16,791 | 21,216 | 2,042 | 2,312 |
+| `bob` | 17,547 | 22,928 | 3,005 | 3,904 |
+| `side-bob` | 16,367 | 21,216 | 3,005 | 3,904 |
+| `loose` | 22,624 | 29,900 | 3,860 | 5,164 |
+| `waves` | 19,379 | 25,192 | 3,395 | 4,464 |
+| `half-up` | 23,887 | 31,820 | 4,201 | 5,684 |
+| `high-tail` | 14,988 | 19,176 | 2,350 | 3,104 |
+| `low-tail` | 14,988 | 19,176 | 2,350 | 3,104 |
+| `plait` | 15,756 | 19,560 | 2,538 | 3,440 |
+| `top-knot` | 15,037 | 19,408 | 2,713 | 3,584 |
+| `chignon` | 15,037 | 19,408 | 2,713 | 3,584 |
+
+Choosing `shirt: "none"` swaps `Shirt` and any tailoring for `Arms`, `Midriff` and either
 `SportsTop` with `Shoulders` or `Chest`. The latter uses 1,316 triangles from the same body.
 Nipple relief and tint follow the existing skin vertices and their bone weights.
 The other choices swap `Trousers` for `Briefs` and `Legs`, or `Shoes` and `Soles` for `Feet`. A figure with

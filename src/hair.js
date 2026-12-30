@@ -51,7 +51,7 @@ export const hairStyles = {
   'low-tail': { line: 'tied', top: 8, front: 8, sides: 6, part: .45, fall: { kind: 'tail', length: 270, a: PI, arc: 1.85, leaves: [0, -.6, -.8], size: [31, 18], wave: [3, 1] } },
   plait: { line: 'tied', top: 8, front: 8, sides: 6, part: 0, fall: { kind: 'tail', length: 330, a: PI, arc: 1.85, leaves: [0, -.7, -.7], size: [23, 16], plait: true } },
   'top-knot': { line: 'tied', top: 7, front: 7, sides: 6, knot: { arc: .28, size: [38, 32, 38] } },
-  chignon: { line: 'tied', top: 8, front: 8, sides: 6, part: .5, knot: { arc: 1.75, size: [48, 36, 30] } }
+  chignon: { line: 'tied', top: 8, front: 8, sides: 6, part: .5, knot: { arc: .83, size: [54, 42, 40] } }
 }
 
 let strands
@@ -61,7 +61,7 @@ export function strandTexture() {
   const size = 256, data = new Uint8Array(size*size*4)
   const set = (x, y, tone, alpha) => { const at = 4*(y*size + x); data[at] = data[at+1] = data[at+2] = Math.round(255*tone); data[at+3] = Math.round(255*clamp(alpha)) }
   for (let x = 0, i = 0; x < size; i++) {
-    const wide = min(size - x, 2 + Math.floor(3.4*jitter(i, 1))), tone = .74 + .26*jitter(i, 2), end = .99 - .17*jitter(i, 3)**2
+    const wide = min(size - x, 2 + Math.floor(3.4*jitter(i, 1))), tone = .74 + .26*jitter(i, 2), end = .98 - .13*jitter(i, 3)**2
     for (let k = 0; k < wide; k++, x++) for (let y = 0; y < size; y++) {
       const v = (y + .5)/size, across = (k + .5)/wide*2 - 1, left = 1 - ease(v, end - .24, end)
       set(x, y, tone*(1 - .14*across*across)*(.95 + .05*sin(v*9 + x*.31)), v > end ? 0 : 1.5*(left*1.15 - abs(across)) + .5)
@@ -121,14 +121,38 @@ function insideLine([x, y, z], line, { age, figure }) {
 
 /** A growing mesh: grids of points with a tone and texture coordinates. */
 class Sheet {
-  position = []; uv = []; tones = []; index = []
-  /** at(u, v) gives [x, y, z, tone]; map(u, v) the texture place. */
+  position = []; uv = []; tones = []; index = []; scalp = []
+  /** Proximity to the locks, including the fringe and hanging hair at the neck.
+   * Group samples in cells one shadow radius wide. Never darken distant skin. */
+  light() {
+    const radius = 26, cells = new Map(), cell = x => Math.floor(x/radius)
+    const key = (x, y, z) => x + 64*(y + 64*z)
+    for (let i = 0; i < this.position.length; i += 3) {
+      const x = this.position[i], y = this.position[i+1], z = this.position[i+2]
+      const k = key(cell(x), cell(y), cell(z))
+      if (!cells.has(k)) cells.set(k, [])
+      cells.get(k).push(x, y, z)
+    }
+    return (x, y, z) => {
+      if (y < -180) return 1
+      const centre = key(cell(x), cell(y), cell(z))
+      let nearest = radius**2
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+        const points = cells.get(centre + key(a, b, c))
+        if (points) for (let i = 0; i < points.length; i += 3) {
+          nearest = min(nearest, (points[i]-x)**2 + (points[i+1]-y)**2 + (points[i+2]-z)**2)
+        }
+      }
+      return 1 - .38*(1 - nearest/radius**2)**2*ease(y, -180, -145)
+    }
+  }
+  /** at(u, v) gives [x, y, z, tone, scalp mix]; map(u, v) the texture place. */
   patch(cols, rows, at, map) {
     const first = this.tones.length
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
-      const u = i/cols, v = j/rows, [x, y, z, tone = 1] = at(u, v)
+      const u = i/cols, v = j/rows, [x, y, z, tone = 1, scalp = 0] = at(u, v)
       const [s, t] = map(u, v)
-      this.position.push(x, y, z); this.uv.push(s, t); this.tones.push(tone)
+      this.position.push(x, y, z); this.uv.push(s, t); this.tones.push(tone); this.scalp.push(scalp)
     }
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const a = first + j*(cols + 1) + i, b = a + cols + 1
@@ -158,7 +182,7 @@ function combed({ part, fall, knot, line, back, bare }, i, count, edge) {
   }
   if (part === undefined && !tied) {
     // Falling from the crown, all a little the same way.
-    const swirl = .5*(1 - .5*jitter(i, 5)), long = end*(.88 + .16*jitter(i, 2))
+    const swirl = .5*(1 - .5*jitter(i, 5)), long = end*(.77 + .26*jitter(i, 2))
     return v => [a + (1 - v)*swirl, mix(.10 + .35*jitter(i, 4), long, v)]
   }
   const gather = knot ? [PI, knot.arc] : fall?.kind === 'tail' ? [fall.a, fall.arc] : null
@@ -184,10 +208,10 @@ function fringeAt(cut, u, v, line) {
  * The hair of one head. skin and shirt are lists of triangles in local millimetres.
  * Returns position, uv, tones and index, or null for a shaved head.
  */
-export function growHair(name, { skin, shirt, age, figure }) {
+export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
   const style = hairStyles[name]
   if (!style) return null
-  const { fall, knot, curls, bare, clipped } = style, sheet = new Sheet()
+  const { fall, knot, curls, bare, clipped } = style, sheet = new Sheet(), fine = detail === 'high'
   const all = skin.flat(), back = min(...all.filter(p => p[1] > 20).map(p => p[2])), front = max(...all.filter(p => p[1] > 40).map(p => p[2]))
   const centre = [0, 13, (back + front)/2], skull = radii(skin.filter(t => t.some(p => p[1] > -110)), centre, false)
   const way = (a, arc) => unit([78*sin(a)*sin(arc), 108*cos(arc), 98*cos(a)*sin(arc)])
@@ -214,42 +238,95 @@ export function growHair(name, { skin, shirt, age, figure }) {
   const hangs = fall?.kind === 'sheet'
 
   // The body of the hair, down to a frayed edge on the skin.
-  const begin = bare ? bare.from : 0, cols = curls ? 120 : 84, rows = curls ? 44 : 22
+  const begin = bare ? bare.from : 0, cols = fine ? (curls ? 108 : 88) : 48, rows = fine ? (curls ? 32 : 21) : 13
   sheet.patch(cols, rows, (u, v) => {
-    const a = begin + u*(TAU - 2*begin), end = edge(a) + (clipped ? .015 : .03), start = bare ? bareTo(bare, a, end) : .0001, arc = mix(start, end, v)
-    const lift = bare ? mix(-4, .4, ease(v, 0, .25)) : v > .97 ? -.5 : .3
+    const a = begin + u*(TAU - 2*begin), end = edge(a) + .014*sin(31*a), start = bare ? bareTo(bare, a, end) : .0001, arc = mix(start, end, v)
+    const lift = bare ? mix(-4, .4, ease(v, 0, .25)) : v > .97 ? -.1 : .3
     const deep = curls ? .5 + .6*clamp((thick(a, arc) - mix(style.top, style.sides, ease(arc, .55, 1.2)))/curls.deep) : .84 + .05*cos(9*a + 4*arc)
-    return [...lock(a, arc, lift), deep]
-  }, (u, v) => [u*5, bare ? .1 + .86*v : .97*v**(style.line === 'natural' && !style.back ? 1.3 : 5)])
+    return [...lock(a, arc, lift), deep, .59*ease(v, .86, 1)]
+  }, (u, v) => [u*9 + .04*sin(v*4), .08 + .58*v + .32*ease(v, .91, 1)])
+
+  // Thin, curved hairs begin under the last row of dense hair. Unequal tips
+  // leave the scalp visible between them, all the way round to the nape.
+  const fringe = fine ? 280 : 86
+  for (let i = 0; i < fringe; i++) {
+    const a = begin + (i + jitter(i, 12))/fringe*(TAU - 2*begin)
+    const length = (.018 + .065*jitter(i, 13))*(clipped ? .6 : 1)
+    const drift = (.05 + .09*jitter(i, 14))*(style.line === 'tied' ? -sin(a + .3) : -.6)
+    const width = (.005 + .015*jitter(i, 15))*(fine ? 1 : 1.8), shift = jitter(i, 16)
+    sheet.patch(1, fine ? 4 : 2, (u, v) => {
+      const t = a + drift*(v*v - .5)*(clipped ? .25 : 1) + (u - .5)*width*(1 - .95*v)
+      const down = mix(edge(t), edge(a), v) + length*(v - .48) - .065*(1 - v)
+      return [...lock(t, down, .26 + 1.2*sin(PI*v)), .74 + .4*shift, (.54 + .32*shift)*ease(v, 0, .9)]
+    }, (u, v) => [shift + .03*u, .25 + .65*v])
+  }
+
+  // Corkscrews stand clear of the undercoat. Keep the final curl above the eyes.
+  if (curls) {
+    const turns = fine ? 214 : 60
+    for (let i = 0; i < turns; i++) {
+      const a = i*2.39996, arc = edge(a)*Math.sqrt((i + .5)/turns)
+      const r = curls.size*(.28 + .36*jitter(i, 9))/100, start = TAU*jitter(i, 8)
+      sheet.patch(fine ? 2 : 1, fine ? 12 : 6, (u, v) => {
+        const angle = start + TAU*(.56 + .4*jitter(i, 2))*v, bend = r*(1 + .83*(u - .5)*(1 - .94*v*v))
+        const t = a + bend*cos(angle)/max(.2, sin(arc)), down = min(edge(t) - .006, arc + bend*sin(angle) + r*v*.7)
+        const lift = -1.6 + (4 + 4*jitter(i, 5))*sin(PI*v) + 1.6*sin(PI*u)
+        return [...lock(t, down, lift), .59 + .51*sin(PI*u) + .18*cos(angle)]
+      }, (u, v) => [.1*u + i*.27, .12 + .88*v])
+    }
+  }
+
+  // A few fine strands bow out beyond the combed silhouette and tuck back in.
+  if (fine && !clipped && !bare) {
+    for (let i = 0; i < 128; i++) {
+      const a = i*2.39996, start = .12 + jitter(i, 2)*(edge(a) - .5), shift = jitter(i, 10)
+      sheet.patch(1, 7, (u, v) => {
+        const t = a + (.16 + .28*shift)*v + .011*(u - .5)*(1 - .75*v)
+        const arc = min(edge(t), start + .46*v)
+        return [...lock(t, arc, -1 + (5 + 6*jitter(i, 3))*sin(PI*v)), .88 + .25*shift]
+      }, (u, v) => [shift + .02*u, .05 + .84*v])
+    }
+  }
 
   // Locks laid over it as the hair is combed.
-  const count = clipped || curls ? 0 : bare ? 40 : style.line === 'tied' ? 84 : 110
+  const count = clipped || curls ? 0 : bare ? (fine ? 32 : 12) : fine ? 96 : 38
   for (let i = 0; i < count; i++) {
-    const path = combed(style, i, count, edge), rise = (1.2 + 3.2*jitter(i, 1))*(bare || style.line === 'tied' ? .4 : min(1, style.top/14)), shift = jitter(i, 6), tone = .86 + .22*jitter(i, 7)
-    const wide = .20 + .10*jitter(i, 8)
-    sheet.patch(3, 9, (u, v) => {
-      const [a, down] = path(v), at = a + (u - .5)*wide*(1 - .45*v)/max(.3, sin(down))
+    const path = combed(style, i, count, edge), rise = (2 + 6*jitter(i, 1))*(bare || style.line === 'tied' ? .5 : min(1, style.top/14)), shift = jitter(i, 6), tone = .86 + .22*jitter(i, 7)
+    const wide = .10 + .14*jitter(i, 8)
+    sheet.patch(fine ? 3 : 2, fine ? 11 : 6, (u, v) => {
+      const [a, down] = path(v), at = a + (u - .5)*wide*(1 - .94*v**2)/max(.3, sin(down))
       // Its roots follow the hairline over the whole width of the lock.
-      const line = bare ? bareTo(bare, at, edge(at)) - bareTo(bare, a, edge(a)) : style.line === 'tied' && i % 2 | style.back ? clamp(edge(at) - edge(a), -.25, .25) : 0, arc = down + line*(1 - v)**2
-      return [...lock(at, arc, (sin(PI*min(1, v + .08))*rise + .6)*sin(PI*(.12 + .76*u)) - (bare ? 5*(1 - ease(v, 0, .3)) + 3*(1 - ease(abs(atan2(sin(at), cos(at))) - bare.from, 0, .12)) : .5*(1 - v))), tone*(.86 + .2*sin(PI*u))]
+      const line = bare ? bareTo(bare, at, edge(at)) - bareTo(bare, a, edge(a)) : (style.line === 'tied' && i % 2) || style.back ? clamp(edge(at) - edge(a), -.25, .25) : 0, arc = min(down + line*(1 - v)**2, edge(at) - .08 + .055*jitter(i, 17))
+      return [...lock(at, arc, (sin(PI*min(1, v + .08))*rise + .6)*sin(PI*(.12 + .76*u)) - (bare ? 5*(1 - ease(v, 0, .3)) + 3*(1 - ease(abs(atan2(sin(at), cos(at))) - bare.from, 0, .12)) : .5*(1 - v))), tone*(.66 + .54*sin(PI*u))]
     }, (u, v) => [shift + .16*u, style.line === 'tied' || style.back ? mix(.97, .1, min(1, v*2.2)) : mix(.12, 1, v)])
   }
   if (style.fringe) {
     const line = edge(0)
-    for (let layer = 0; layer < 2; layer++) sheet.patch(22, 9, (u, v) => {
+    for (let layer = 0; layer < (fine ? 2 : 1); layer++) sheet.patch(fine ? 42 : 20, fine ? 12 : 7, (u, v) => {
       const [a, arc, lift] = fringeAt(style.fringe, u, v*(1 - .05*layer), line), inside = min(arc, edge(a) - .12), d = way(a, arc)
       return [...add(centre, d, skull(d) + thick(a, inside)*mix(1, .25, ease(arc, inside, line + .25)) + lift*(1 - .3*layer) + .8 - layer), .9 + .14*abs(sin(9*PI*u + 2*v)) - .12*layer]
-    }, (u, v) => [.37*layer + 1.1*u, mix(.15, 1, v)])
+    }, (u, v) => [.37*layer + 2.5*u + .07*sin(v*5), .08 + .5*v + .42*ease(v, .66, 1)])
   }
 
   if (knot) {
     const middle = lock(PI, knot.arc, knot.size[2]*.45), out = way(PI, knot.arc), [rx, ry, rz] = knot.size, up = unit(cross(out, [1, 0, 0]))
-    sheet.patch(30, 18, (u, v) => {
-      // Coiled: the turns wind round it.
-      const a = TAU*u, p = PI*(v - .5), coil = abs(sin(1.5*a + 5*p)), r = (.88 + .15*coil)*cos(p)
-      const [x, y, z] = [rx*r*sin(a), ry*r*cos(a), rz*(.92 + .10*coil)*sin(p)]
-      return [...middle.map((m, k) => m + (k ? 0 : x) + up[k]*y + out[k]*z), .72 + .34*coil]
-    }, (u, v) => [2*v + 3*u, .1 + .4*u])
+    // Wind the locks around a darker core. Their ends tuck under the next turn.
+    const wrap = (a, p, lift) => {
+      const coil = sin(3*a + 7*p), r = (.94 + .06*coil)*cos(p)
+      const x = (rx + lift)*r*sin(a), y = (ry + lift)*r*cos(a), z = (rz + lift)*(.95 + .05*coil)*sin(p)
+      return middle.map((m, k) => m + (k ? 0 : x) + up[k]*y + out[k]*z)
+    }
+    sheet.patch(fine ? 36 : 20, fine ? 22 : 12, (u, v) =>
+      [...wrap(TAU*u, PI*(v - .5), 0), .76], (u, v) => [2*v + 3*u, .1 + .4*u])
+    const loops = fine ? 38 : 10
+    for (let i = 0; i < loops; i++) {
+      const shift = jitter(i, 1), loose = fine && i%4 === 1
+      sheet.patch(loose ? 1 : 3, fine ? 20 : 10, (u, v) => {
+        const a = TAU*(i/loops - v*(.73 + .33*shift)), p = PI*(v - .5) + (u - .5)*(loose ? .021 : .28)*sin(PI*v)
+        const lift = sin(PI*v)*((loose ? 8 : 2 + 3*sin(PI*u)) + 3*shift) - 1
+        return [...wrap(a, p, lift), .72 + .37*sin(PI*u) + .25*shift]
+      }, (u, v) => [shift + (loose ? .02 : .12)*u, .1 + .9*v])
+    }
   }
   if (fall) {
     // What hangs is walked down strand by strand. Each step keeps its length and never enters the clothes.
@@ -279,27 +356,47 @@ export function growHair(name, { skin, shirt, age, figure }) {
         const a = from + u*(TAU - 2*from), over = 108*(FREE - ROOT), gone = (long(u)*share + over)*v, down = gone - over
         const off = mix(-2, 4.5, ease(min(FREE, ROOT + gone/108), .7, 1.2)) + far
         if (down <= 0) return lock(a, ROOT + gone/108, off)
-        const [swing, waves] = fall.wave ?? [1.5, 1], wave = swing*ease(v, .2, .5)*sin(TAU*waves*v + 1.7*sin(5*a))
+        const [swing, waves] = fall.wave ?? [1.5, 1], wave = swing*ease(v, .15, .55)*sin(TAU*waves*v + 1.7*sin(5*a))
         // Off the skull and in under the jaw and the nape. Long hair is swept behind the shoulders.
         const swept = ease(fall.length, 130, 240)*ease(down, 25, 150), to = PI + (a - PI)*(1 - .46*swept), top = lock(to, FREE, off)
-        const belly = .05*sin(PI*clamp(down/120)), x = 1 + belly - .2*ease(down, 50, 230), z = 1 + belly*.6 - .24*ease(down, 40, 170)
+        const belly = .035*sin(PI*clamp(down/120)), x = 1 + belly - .17*ease(down, 50, 230), z = 1 + belly*.6 - .24*ease(down, 40, 170)
         return [centre[0] + (top[0] - centre[0])*x + wave*sin(to), top[1] - down, centre[2] + (top[2] - centre[2])*z + wave*cos(to) - .05*down]
       }
-      const lay = (across, u, far, share, tone, shift, wide) => {
-        const rows = max(7, Math.round((fall.length + 90)/17)), lines = Array.from({ length: across + 1 }, (_, i) => {
-          const at = clamp(u(i/across)), lift = far*(across < 9 ? sin(PI*(.1 + .8*i/across)) : 1)
-          return settle(Array.from({ length: rows + 1 }, (_, j) => hang(at, j/rows, lift, share*(1 - .03*jitter(i, 21)))), () => 4 + lift + 1.5*jitter(i, 31), -1.1)
+      // End the underlayer sooner than the outer locks. Each lock narrows
+      // along its own wave and settles on the garment, including fine strays.
+      const rows = max(8, Math.round((fall.length + 90)/(fine ? 13 : 25)))
+      const lay = (across, middle, half, far, share, tone, shift) => {
+        const base = across > 3, loose = across === 1
+        const lines = Array.from({ length: across + 1 }, (_, i) => {
+          const s = i/across, crest = base || loose ? 1 : sin(PI*s)
+          const line = Array.from({ length: rows + 1 }, (_, j) => {
+            const v = j/rows, weight = ease(v, .1, .6)
+            const drift = (.004 + .011*shift)*weight*sin(v*10 + shift*TAU)
+            const at = base ? s : middle + drift + (s - .5)*half*2*(1 - .95*ease(v, .48, 1))
+            const lift = far*(.45 + .55*crest)*sin(PI*v) - (loose ? 2 : 0)
+            return hang(at, v, lift, share)
+          })
+          // Fair the kinks where a lock leaves the scalp or turns to
+          // meet a shoulder. Settle again outside any contact surface.
+          const smooth = line.map((p, j) => j === 0 || j === rows ? p :
+            lerp(p, lerp(line[j-1], line[j+1], .5), .55))
+          return settle(smooth, j => 3 + far*crest*sin(PI*j/rows), -1.1)
         })
-        sheet.patch(across, rows, (s, v) => { const i = Math.round(s*across); return [...lines[i][Math.round(v*rows)], tone*(.86 + .16*jitter(across < 9 ? i + 40*shift : i, 9))] }, (s, v) => [shift + wide*s, mix(.02, 1, v)])
+        sheet.patch(across, rows, (s, v) => {
+          const point = lines[Math.round(s*across)][Math.round(v*rows)]
+          return [...point, tone*(base || loose ? 1 : .62 + .54*sin(PI*s))]
+        }, (s, v) => [shift + (base ? 4 : loose ? .03 : .22)*s, .08 + .51*v + .41*ease(v, .72, 1)])
       }
-      lay(56, s => s, 0, 1, .82, 0, 3.4)
-      const locks = 34
+      lay(fine ? 54 : 26, 0, 0, 0, .79, .69, 0)
+      const locks = fine ? 40 : 22
       for (let i = 0; i < locks; i++) {
-        const middle = (i + .5 + .7*(jitter(i, 12) - .5))/locks, half = .018 + .014*jitter(i, 13)
-        lay(3, s => middle + (s - .5)*2*half, 2.5 + 4*jitter(i, 14), .84 + .2*jitter(i, 15), .92 + .2*jitter(i, 16), jitter(i, 17), .2)
+        const middle = (i + .5 + .55*(jitter(i, 12) - .5))/locks
+        const half = (.72 + .5*jitter(i, 13))/locks
+        lay(fine ? 3 : 2, middle, half, 5 + 9*jitter(i, 14), .83 + .23*jitter(i, 15), .92 + .28*jitter(i, 16), jitter(i, 17))
+        if (fine) lay(1, middle, .0013, 10 + 9*jitter(i, 4), .79 + .29*jitter(i, 8), 1.08, jitter(i, 7))
       }
     } else {
-      const rows = fall.plait ? 60 : 24, step = fall.length/rows, root = lock(fall.a, fall.arc, 2), line = [root]
+      const rows = fall.plait ? (fine ? 60 : 42) : (fine ? 36 : 18), step = fall.length/rows, root = lock(fall.a, fall.arc, 2), line = [root]
       let heading = unit(fall.leaves)
       for (let j = 1; j <= rows; j++) { heading = unit(lerp(heading, [0, -1, 0], clamp(step/42)*.8)); line.push(add(line[j-1], heading, step)) }
       const ring = (v, a) => {
@@ -311,17 +408,26 @@ export function growHair(name, { skin, shirt, age, figure }) {
       }
       const sway = v => fall.plait ? 3.5*sin(PI*15*v/2) : (fall.wave?.[0] ?? 0)*ease(v, .1, .5)*sin(TAU*(fall.wave?.[1] ?? 0)*v + 1)
       settle(line, j => 3 + ring(j/rows, 0)[1])
-      const layers = fall.plait ? [[14, 1, 1]] : [[16, .92, .9], [16, 1, 1.05]]
-      for (const [cols, size, tone] of layers) sheet.patch(cols, rows, (u, v) => {
+      const tail = (u, v, size, tone) => {
         const j = Math.round(v*rows), along = unit(sub(line[min(rows, j + 1)], line[max(0, j - 1)])), off = unit(sub(line[j], [chest[0], mix(line[j][1], chest[1], .35), chest[2]]))
         const side = unit(cross(along, off)), out = cross(side, along), a = TAU*u, [w, t, shade] = ring(v, a)
         const p = line[j].map((q, k) => q + side[k]*(w*size*sin(a) + sway(v)) + out[k]*t*size*cos(a))
         return [...(p[1] < -80 ? clear(p, 1.5) : p), shade*tone]
-      }, (u, v) => [2*u + size, fall.plait ? .1 + .5*(v*8 % 1) : mix(.05, .84, v)])
+      }
+      const cols = fall.plait ? (fine ? 20 : 10) : (fine ? 28 : 14)
+      sheet.patch(cols, rows, (u, v) => tail(u, v, 1, 1), (u, v) => [2*u, fall.plait ? .1 + .5*(v*8 % 1) : mix(.05, .84, v)])
+      if (fine) for (let i = 0; i < 24; i++) {
+        const shift = jitter(i, 4), loose = fall.plait || i%3 === 1
+        sheet.patch(loose ? 1 : 2, rows, (u, v) => {
+          const across = i/24 + (u - .5)*(loose ? .006 : .042)*(1 - v*v) + .03*sin(5*v + i)
+          const size = .94 + sin(PI*v)*(.12 + .14*shift + (loose ? .1 : .12*sin(PI*u)))
+          return tail(across, v, size, .87 + .31*shift)
+        }, (u, v) => [shift + (loose ? .02 : .12)*u, .12 + .88*v])
+      }
       // The band it is gathered in.
       const d = unit(fall.leaves), e = unit(cross(d, [1, 0, 0])), [w, t] = fall.size
       const from = sheet.tones.length
-      sheet.patch(18, 6, (u, v) => { const r = .25*(w + t) + 3.5 + 3*cos(TAU*v), h = 6 + 5*sin(TAU*v), a = TAU*u; return [...root.map((q, k) => q + d[k]*h + r*((k ? 0 : cos(a)) + e[k]*sin(a))), 1] }, () => [.5, .1])
+      sheet.patch(fine ? 18 : 12, fine ? 6 : 4, (u, v) => { const r = .25*(w + t) + 3.5 + 3*cos(TAU*v), h = 6 + 5*sin(TAU*v), a = TAU*u; return [...root.map((q, k) => q + d[k]*h + r*((k ? 0 : cos(a)) + e[k]*sin(a))), 1] }, () => [.5, .1])
       sheet.band = [from, sheet.tones.length]
     }
   }

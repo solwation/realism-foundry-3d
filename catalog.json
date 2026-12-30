@@ -566,6 +566,7 @@
         "moles":{"integer":true,"min":0,"max":12,"default":2},
         "blotches":{"min":0,"max":1,"default":0.4,"unit":"ratio"},
         "hair":{"enum":["none","buzz","cropped","short","tousled","side-parting","combed-back","curly","over-ears","balding","pixie","curls","bob","side-bob","loose","waves","half-up","high-tail","low-tail","plait","top-knot","chignon"],"default":"short"},
+        "hairDetail":{"enum":["high","low"],"default":"high","when":{"hair":["buzz","cropped","short","tousled","side-parting","combed-back","curly","over-ears","balding","pixie","curls","bob","side-bob","loose","waves","half-up","high-tail","low-tail","plait","top-knot","chignon"]}},
         "beard":{"enum":["none","stubble","moustache","goatee","short","full"],"default":"none"},
         "hairColour":{"enum":["black","espresso","brown","chestnut","auburn","honey","blond","grey","white"],"default":"brown"},
         "eyebrowColour":{"enum":["followHair","black","espresso","brown","chestnut","auburn","honey","blond","grey","white"],"default":"followHair","sameAsDefault":"brown"},
