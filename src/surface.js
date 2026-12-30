@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Color, Vector3 } from 'three'
 import { lattice, noise } from './finishes.ts'
 
 // Bodies and leaves from a formula, with smooth normals and a colour at every vertex.
@@ -80,10 +80,38 @@ export function sweep({ line, size, up = v(0, 1, 0), rows, sides, paint, spin = 
   }, rows, sides, (t, a, p, n) => paint(t, a + spin, p, n))
 }
 
+// The points of three's centripetal CatmullRomCurve3 at even steps. It works out the polynomial anew for
+// every point, and here one stretch serves hundreds.
+function centripetal(points, closed, steps) {
+  const l = points.length, last = l - (closed ? 0 : 1), out = []
+  let made = -1, terms
+  for (let k = 0; k <= steps; k++) {
+    const at = last * (k / steps)
+    let i = Math.floor(at), t = at - i
+    if (closed) i %= l
+    else if (i === l - 1) { i = l - 2; t = 1 }
+    if (i !== made) {
+      made = i
+      const b = points[i], c = points[(i + 1) % l]
+      const a = closed || i > 0 ? points[(i - 1 + l) % l] : v().subVectors(b, c).add(b), d = closed || i + 2 < l ? points[(i + 2) % l] : v().subVectors(c, b).add(c)
+      const span = (p, q) => p.distanceToSquared(q) ** .25
+      let e = span(a, b), f = span(b, c), g = span(c, d)
+      if (f < 1e-4) f = 1
+      if (e < 1e-4) e = f
+      if (g < 1e-4) g = f
+      terms = ['x', 'y', 'z'].map(w => {
+        const from = ((b[w] - a[w]) / e - (c[w] - a[w]) / (e + f) + (c[w] - b[w]) / f) * f, to = ((c[w] - b[w]) / f - (d[w] - b[w]) / (f + g) + (d[w] - c[w]) / g) * f
+        return [b[w], from, -3 * b[w] + 3 * c[w] - 2 * from - to, 2 * b[w] - 2 * c[w] + from + to]
+      })
+    }
+    const t2 = t * t, t3 = t2 * t
+    out.push(v(...terms.map(([p, q, r, s]) => p + q * t + r * t2 + s * t3)))
+  }
+  return out
+}
 // A smooth line through points, by distance along it.
 export function path(points, closed = false) {
-  const curve = new CatmullRomCurve3(points.map(p => v(...p)), closed, 'centripetal'), n = 240, list = []
-  const dense = Array.from({ length: 961 }, (_, i) => curve.getPoint(i / 960)), sum = [0]
+  const n = 240, list = [], dense = centripetal(points.map(p => v(...p)), closed, 960), sum = [0]
   for (let i = 1; i <= 960; i++) sum.push(sum[i - 1] + dense[i].distanceTo(dense[i - 1]))
   for (let i = 0, k = 1; i <= n; i++) {
     const goal = sum[960] * i / n

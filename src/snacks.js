@@ -59,9 +59,13 @@ function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star
     if (k > 0) { const [a, b] = [inside[k - 1], inside[k]]; ground[j * n + i] = a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0]) }
     else if (r <= radius) ground[j * n + i] = inside.at(-1)[1]
   }
-  for (const g of stalks) for (const [cell, , high] of columns(g, new Matrix4(), g.index.count, step)) {
-    const at = (cell[1] + Math.floor(middle)) * n + cell[0] + Math.floor(middle)
-    if (high < .045) ground[at] = Math.max(ground[at], high)
+  const centre = Math.floor(middle)
+  for (const g of stalks) {
+    const { size, i, j, high } = columns(g, new Matrix4(), g.index.count, step)
+    for (let c = 0; c < size; c++) {
+      const at = (j[c] + centre) * n + i[c] + centre
+      if (high[c] < .045) ground[at] = Math.max(ground[at], high[c])
+    }
   }
   return pieces.map((g, k) => {
     let best = null
@@ -74,42 +78,60 @@ function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star
       const cells = columns(g, pose, g.userData.solid ?? g.index.count, step)
       for (let place = 0; place < (star ? 5 : 14); place++) {
         const a = star ? out : TAU * random(), r = star ? reach * (k < 6 ? .75 + .4 * random() : .45 * random()) : reach * Math.sqrt(random()), dx = Math.round(r * Math.cos(a) / step), dz = Math.round(r * Math.sin(a) / step)
+        const { size, i, j, low } = cells, lowest = best ? best.y : Infinity
         let y = 0
-        for (const [[i, j], low] of cells) {
-          const x = i + dx + Math.floor(middle), z = j + dz + Math.floor(middle)
+        // As soon as it would lie no lower than the best so far, the rest of its cells do not matter.
+        for (let c = 0; c < size && y < lowest; c++) {
+          const x = i[c] + dx + centre, z = j[c] + dz + centre
           if (x < 0 || z < 0 || x >= n || z >= n) { y = 1; break }
-          y = Math.max(y, ground[z * n + x] - low)
+          const rest = ground[z * n + x] - low[c]
+          if (rest > y) y = rest
         }
-        if (!best || y < best.y) best = { y, dx, dz, pose, cells }
+        if (y < lowest) best = { y, dx, dz, pose, cells }
       }
     }
-    for (const [[i, j], , high] of best.cells) {
-      const at = (j + best.dz + Math.floor(middle)) * n + i + best.dx + Math.floor(middle)
-      ground[at] = Math.max(ground[at], high + best.y + clearance)
+    const { size, i, j, high } = best.cells
+    for (let c = 0; c < size; c++) {
+      const at = (j[c] + best.dz + centre) * n + i[c] + best.dx + centre
+      ground[at] = Math.max(ground[at], high[c] + best.y + clearance)
     }
     return best.pose.setPosition(best.dx * step, best.y + .0002, best.dz * step)
   })
 }
-// The cells under a turned piece, each with its lowest and highest point there.
+// The cells under a turned piece, each with its lowest and highest point there: `size` of them in flat arrays, as a pile tries thousands.
 function columns(g, pose, count, step) {
-  const { position } = g.attributes, points = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i).applyMatrix4(pose)), cells = new Map()
+  const { position } = g.attributes, m = position.count, index = g.index.array, X = new Float64Array(m), Y = new Float64Array(m), Z = new Float64Array(m), point = new Vector3()
+  let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity
+  for (let k = 0; k < m; k++) {
+    point.fromBufferAttribute(position, k).applyMatrix4(pose)
+    X[k] = point.x; Y[k] = point.y; Z[k] = point.z
+    const i = Math.floor(point.x / step), j = Math.floor(point.z / step)
+    i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j)
+  }
+  // Which cell a square of the grid is, from 1; 0 has nothing in it yet.
+  const wide = j1 - j0 + 1, most = (i1 - i0 + 1) * wide, cell = new Int32Array(most), I = new Int16Array(most), J = new Int16Array(most), low = new Float64Array(most), high = new Float64Array(most)
+  let size = 0
   const mark = (i, j, y) => {
-    const key = i * 4096 + j, c = cells.get(key)
-    if (c) { c[1] = Math.min(c[1], y); c[2] = Math.max(c[2], y) } else cells.set(key, [[i, j], y, y])
+    const at = (i - i0) * wide + j - j0, c = cell[at] - 1
+    if (c < 0) { I[size] = i; J[size] = j; low[size] = high[size] = y; cell[at] = ++size }
+    else if (y < low[c]) low[c] = y
+    else if (y > high[c]) high[c] = y
   }
   for (let t = 0; t < count; t += 3) {
-    const [a, b, c] = [0, 1, 2].map(k => points[g.index.getX(t + k)])
-    for (const p of [a, b, c]) mark(Math.floor(p.x / step), Math.floor(p.z / step), p.y)
-    const area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)
+    const a = index[t], b = index[t + 1], c = index[t + 2], ax = X[a], ay = Y[a], az = Z[a], bx = X[b], by = Y[b], bz = Z[b], cx = X[c], cy = Y[c], cz = Z[c]
+    mark(Math.floor(ax / step), Math.floor(az / step), ay)
+    mark(Math.floor(bx / step), Math.floor(bz / step), by)
+    mark(Math.floor(cx / step), Math.floor(cz / step), cy)
+    const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az)
     if (Math.abs(area) < 1e-12) continue
-    const span = (...v) => [Math.floor(Math.min(...v) / step), Math.floor(Math.max(...v) / step)], [i0, i1] = span(a.x, b.x, c.x), [j0, j1] = span(a.z, b.z, c.z)
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const iEnd = Math.floor(Math.max(ax, bx, cx) / step), jFrom = Math.floor(Math.min(az, bz, cz) / step), jEnd = Math.floor(Math.max(az, bz, cz) / step)
+    for (let i = Math.floor(Math.min(ax, bx, cx) / step); i <= iEnd; i++) for (let j = jFrom; j <= jEnd; j++) {
       const x = (i + .5) * step, z = (j + .5) * step
-      const u = ((b.x - x) * (c.z - z) - (c.x - x) * (b.z - z)) / area, w = ((c.x - x) * (a.z - z) - (a.x - x) * (c.z - z)) / area
-      if (u >= 0 && w >= 0 && u + w <= 1) mark(i, j, u * a.y + w * b.y + (1 - u - w) * c.y)
+      const u = ((bx - x) * (cz - z) - (cx - x) * (bz - z)) / area, w = ((cx - x) * (az - z) - (ax - x) * (cz - z)) / area
+      if (u >= 0 && w >= 0 && u + w <= 1) mark(i, j, u * ay + w * by + (1 - u - w) * cy)
     }
   }
-  return [...cells.values()]
+  return { size, i: I, j: J, low, high }
 }
 
 const WOOD = [.4, .185, .07]
@@ -192,7 +214,7 @@ export function snacks(options = {}) {
     return { root, food: mesh, count: 1, left: 1, point: root.userData.point = [0, boxed(mesh.geometry).max.y, 0] }
   }
 
-  let places
+  let places, rough
   const total = count, left = Math.round(served * total)
   if (bowl) {
     const line = bowlLine(bowl, light), random = noise(seed + 1)
@@ -211,7 +233,7 @@ export function snacks(options = {}) {
     }) : []
     // Use the same contact surface at both detail levels. A single sheet
     // reserves clearance for its thickness and the bubbles on both faces.
-    const rough = Array.from({ length: total }, (_, i) => piece(i, true, true))
+    rough = Array.from({ length: total }, (_, i) => piece(i, true, true))
     places = heap(bowlLine(bowl, false), bowl, rough, SERVED[food], random, sprigs.map(f => f(true)))
     if (sprigs.length) add('Dill', mergeGeometries(sprigs.map(f => f(light))), new MeshStandardMaterial({ name: 'dill', vertexColors: true, roughness: .75 }))
   } else if (food === 'pretzels') {
@@ -222,7 +244,7 @@ export function snacks(options = {}) {
     add('Ribbon', ribbon(.2, light, RIBBONS[colour]), new MeshStandardMaterial({ name: 'ribbon', vertexColors: true, roughness: .55 }))
   }
 
-  const pieces = places.slice(0, left || (food === 'heart' ? 1 : 0)).map((at, i) => ({ at, geometry: piece(i) }))
+  const pieces = places.slice(0, left || (food === 'heart' ? 1 : 0)).map((at, i) => ({ at, geometry: light && food !== 'crisps' && rough?.[i] || piece(i) }))
   const parts = pieces.map(({ at, geometry }) => geometry.clone().applyMatrix4(at))
   const ends = [0]
   for (const g of parts) ends.push(ends.at(-1) + g.index.count)
