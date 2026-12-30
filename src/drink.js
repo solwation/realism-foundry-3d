@@ -758,7 +758,9 @@ export function drink(options = {}) {
       if (ringed) { ringed.visible = there; ringed.position.y = now - level; ringed.rotation.set(Math.atan(z), 0, -Math.atan(x)); ringed.scale.setScalar(min(1, radius(now) / R)) }
       if (film) {
         film.userData.cut.value = thick * .8 * stays
-        film.material.opacity = clings
+        // As less foam clings, keep only the densest parts of the cutout.
+        // Scaling opacity would discard every fragment below half strength.
+        film.material.alphaTest = 1 - .5 * clings
         film.visible = clings > 0
       }
       settle(now, x, z, cap ? thick * stays : 0)

@@ -273,6 +273,23 @@ async function drink({ T, gpu, drawn, difference }) {
     rows.push([`foot of a surge ${detail}`, Math.abs(line(half, level * .12) - line(still, level * .12)), .02])
     rows.push([`top of a surge ${detail}, paler by`, .1 / Math.max(1e-6, line(half, level * .85) - line(still, level * .85)), 1])
     rows.push([`bubbles of a rush ${detail}`, .005 / Math.max(1e-6, difference(still, rush)), 1])
+    // Count only traces on the wall. A dry pour must leave none, then the
+    // traces should grow even below the material's usual alpha cutoff.
+    const film = root.getObjectByName('Lacing')
+    film.position.y = -level / 2
+    const trace = lace => {
+      update(2, { level: .5, tilt: [0, 0], lace })
+      return gpu([film], .0006)
+    }
+    const original = trace()
+    let last = 0
+    for (const lace of [0, .25, .5, .75, 1]) {
+      const pixels = trace(lace)
+      const count = pixels.filter((n, i) => i % 4 === 3 && n > 0).length
+      if (lace === 0 ? count !== 0 : count <= last) throw Error(`${detail} lace ${lace}: ${count} pixels after ${last}`)
+      last = count
+      if (lace === 1) rows.push([`default lacing ${detail}`, difference(original, pixels), 0])
+    }
   }
   for (const [glass, tilt, amount] of [['default', [0, 0], 1], ['wine', [.2, -.12], .8], ['tulip', [-.3, .1], .6], ['beerMug', [.1, .25], 1]]) for (const detail of ['full', 'light']) {
     const { root, level, live } = drink({ glass, foam: .01, fizz: 0 }), shape = GLASS_SHAPES[glass], floor = (shape.floor + .2) / 1000, rim = rimOf(shape) / 1000
