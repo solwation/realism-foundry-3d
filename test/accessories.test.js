@@ -111,3 +111,39 @@ test('the saved alpine GLB reloads with a fitted hat, uppers and soles', async (
   assert.equal(part(scene, 'Shoes').material.name, 'leather')
   assert.equal(part(scene, 'Hat').material.name, 'felt')
 })
+
+test('EU sizing fits each body before heel lift and keeps both soles on the ground', () => {
+  for (const shoeStyle of ['leather', 'plain', 'trainers', 'heels']) {
+    const lengths = [compact, tall].map(body => {
+      const { root } = human({ ...body, shoeStyle, shoeEU: 42 })
+      const sole = bounds(root, 'Soles')
+      near(sole.min.y, 0)
+      for (const sign of [-1, 1]) {
+        const onSide = name => points(part(root, name)).filter(p => sign*p.x > 0)
+        const base = new Box3().setFromPoints(onSide('Soles'))
+        near(base.min.y, 0)
+        for (const p of onSide('Instep').filter(p => p.y < .045)) {
+          assert.ok(p.y >= 0 && p.z >= base.min.z && p.z <= base.max.z, shoeStyle)
+        }
+      }
+      return sole.max.z - sole.min.z
+    })
+    // The projected span also depends on toe-out and arch angle.
+    assert.ok(Math.abs(lengths[0] - lengths[1]) < (shoeStyle === 'heels' ? .016 : .005))
+  }
+  const spans = [41, 42, 43].map(shoeEU => {
+    const { root } = human({ shoeStyle: 'trainers', shoeEU })
+    return bounds(root, 'Soles').getSize(new Vector3()).z
+  })
+  for (const i of [1, 2]) assert.ok(Math.abs(spans[i]-spans[i-1] - .020/3) < .0003)
+})
+
+test('relative sizing remains available and unsupported EU choices are explicit', () => {
+  const relative = { shoeStyle: 'plain', shoeSize: 1.06 }
+  const sole = opts => part(human(opts).root, 'Soles').geometry.attributes.position.array
+  assert.deepEqual(sole(relative), sole({ ...relative, shoeEU: 0 }))
+  for (const shoeEU of [35, 42.5, 47, '42', null])
+    assert.throws(() => human({ ...relative, shoeEU }), /shoeEU/)
+  for (const opts of [{}, { ...relative, shoes: 'none' }])
+    assert.throws(() => human({ ...opts, shoeEU: 42 }), /shoeEU requires/)
+})

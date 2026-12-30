@@ -281,13 +281,19 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   const o = { skin: 'light', complexion: 'random', hair: 'short', beard: 'none', hairColour: 'brown',
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
-    shoeStyle: 'classic', shoeDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots',
+    shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots',
     stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
   for (const [key, value] of Object.entries(options)) if (value !== undefined) o[key] = value
   for (const [key, [least, most]] of Object.entries(humanRanges)) {
     if (!Number.isFinite(o[key]) || o[key] < least || o[key] > most) throw RangeError(`Expected ${key} from ${least} to ${most}`)
+  }
+  if (o.shoeEU !== 0) {
+    if (!Number.isInteger(o.shoeEU) || o.shoeEU < 36 || o.shoeEU > 46)
+      throw RangeError('Expected shoeEU 36–46 or 0 for relative sizing')
+    if (o.shoes === 'none' || o.shoeStyle === 'classic')
+      throw RangeError('shoeEU requires shoes in leather, plain, trainers or heels')
   }
   const garment = { ...clothColours, none: null }
   for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {

@@ -287,6 +287,8 @@ function fields(){
     label.textContent=key==='ticks'?'Minute marks':(key.charAt(0).toUpperCase()+key.slice(1)).replace(/(?<=.)[A-Z]/g,c=>' '+c.toLowerCase())
     const input=document.createElement(p.type==='text'?'textarea':choices?'select':'input')
     input.id='option-'+key
+    if(kind==='human' && key==='shoeEU')label.textContent='Shoe size (EU)'
+    if(kind==='human' && key==='shoeSize')label.textContent='Relative shoe size'
     if(p.type==='text'){
       input.value=value
       input.maxLength=p.max
@@ -305,6 +307,9 @@ function fields(){
       input.onchange=use
     }else if(choices){
       for(const choice of choices)input.add(new Option(choice==='none'?'None':key==='ticks'?(choice===60?'On':'Off'):String(choice).replace(/[A-Z]/g,c=>' '+c.toLowerCase()),choice))
+      if(kind==='human' && key==='shoeEU'){
+        for(const option of input.options)option.text=option.value==='0'?'Relative':`EU ${option.value}`
+      }
       input.value=value
       label.append(input)
       container.append(label)
@@ -317,6 +322,10 @@ function fields(){
       }
       input.onchange=()=>{
         params[key]=typeof choices[0]==='number'?Number(input.value):input.value
+        if(kind==='human' && (key==='shoes'||key==='shoeStyle') && (params.shoes==='none'||params.shoeStyle==='classic')){
+          params.shoeEU=0
+          $('option-shoeEU').value='0'
+        }
         if(bench && key==='bays'){
           delete params.length
           fields()

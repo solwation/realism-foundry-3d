@@ -54,10 +54,14 @@ function readFeet(s) {
 
 /** How much of the leg over a foot is fitted with it (mm over the floor): whole up to the first, none from the second. */
 const FITTED = [62, 128]
-function fitFeet(s, shapes, joints, size) {
+function fitFeet(s, shapes, joints, { shoeEU, shoeSize }) {
   for (const [f, shape] of shapes.entries()) {
     const ankle = joints[f]
-    const wide = shape.wide * size, long = (shape.toe - shape.heel) * size
+    // Approximate the bare length in mm with two Paris points of toe room.
+    // Measure both feet independently before bending the arch for heels.
+    const measured = shape.toe - shape.heel
+    const long = shoeEU ? (shoeEU - 2) * 20 / 3 : measured * shoeSize
+    const wide = shape.wide * (shoeEU ? long / measured : shoeSize)
     const dx = ankle[0] - shape.middle[0], dz = ankle[2] - shape.middle[1]
     const run = dx * shape.along[0] + dz * shape.along[1], side = dx * shape.across[0] + dz * shape.across[1]
     const lengths = shape.points.map(([at]) => shape.heel + at * (shape.toe - shape.heel)), byWide = wide / shape.wide
@@ -382,7 +386,7 @@ export function fitShoes(o, upper, points, parts, scale, joints, number) {
   const sides = ['left', 'right'], ankles = sides.map(side => joints[number(side + 'Foot')].map(v => v*1000))
   const wear = { kind: o.shoeStyle, upper, ...finishes[o.shoeStyle] }, simple = o.shoeDetail === 'low'
   const rise = wear.kind === 'heels' ? o.heelRise : 0
-  fitFeet(s, shapes, ankles, o.shoeSize)
+  fitFeet(s, shapes, ankles, o)
   if (rise) raiseFeet(s, shapes, ankles, rise * 1000)
   const shoes = new Form(), soles = new Form(), hidden = new Set()
   const lift = y => y + rise * (1 - smoothstep(y, .15*scale, .42*scale))

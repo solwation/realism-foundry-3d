@@ -1387,7 +1387,13 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **shoeStyle** defaults to `classic`. Choose `leather` for laced cap toes, `plain`
   for strap loafers, `trainers` for crossed laces and rubber soles, or `heels` for
   pumps. **shoes** sets the upper colour. `none` removes the shoes in every style.
-  On the four fitted styles **shoeSize** scales the foot length and width around
+  On the four fitted styles **shoeEU** accepts whole sizes 36–46. Choose
+  **Shoe size (EU)** in Tools after selecting a fitted style. EU 42 targets
+  a 266.7 mm foot before heel lift. We allow two Paris points for toe room,
+  giving (size − 2) × 20/3 mm. Each measured heel-to-toe length determines
+  the scale for that foot and its width. Outsoles vary by style. This is a
+  modelling approximation. Classic and shoes off require the default 0.
+  With 0 or an omitted **shoeEU**, **shoeSize** scales length and width around
   the ankle from 0.92 to 1.08, default 1. **heelRise** on pumps raises the ankle
   0.018–0.042 m above its flat position, default 0.036 m. The heel itself is taller
   as the foot pivots about the ball. Stature, seat height and grip stay as requested.
