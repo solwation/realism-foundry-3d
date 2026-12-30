@@ -6,6 +6,7 @@ import { poseCloth } from './cloth.js'
 import { fitShoes, shoeStyles } from './footwear.js'
 import { walk } from './walk.js'
 import { holdMug } from './mug-grip.js'
+import { holdVessel, vessel } from './grip.js'
 import { dressHead } from './hats.js'
 import { Form } from './patches.js'
 import { humanData } from './human-data.js'
@@ -276,7 +277,7 @@ function carry(position, normal, index, weight, moves) {
  * stature from floor to crown without hair. One body for every figure, age, weight
  * and muscle. Skin colour never changes a shape. Nobody younger than 25 is modelled.
  */
-export function human({ skinMap: photo, ...options } = {}) {
+export function human({ skinMap: photo, held, ...options } = {}) {
   const o = { skin: 'light', complexion: 'random', hair: 'short', beard: 'none', hairColour: 'brown',
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
@@ -306,6 +307,8 @@ export function human({ skinMap: photo, ...options } = {}) {
   if (o.complexion !== 'random' && !skinNames.includes(o.complexion)) throw RangeError('Unknown complexion: ' + o.complexion)
   if (!Number.isInteger(o.seed) || !Number.isInteger(o.moles)) throw RangeError('Expected seed and moles as whole numbers')
   if (!Number.isInteger(o.age)) throw RangeError('Expected age in whole years')
+  if (held && !['left', 'right', 'both'].includes(o.hold)) throw RangeError('Choose the hand that holds it: left, right or both')
+  const glass = held && vessel(held)
 
   const shirt = o.shirt !== 'none', trousers = o.trousers !== 'none', shoes = o.shoes !== 'none'
   const classic = shoes && o.shoeStyle === 'classic'
@@ -442,12 +445,12 @@ export function human({ skinMap: photo, ...options } = {}) {
   if (o.hatDetail === 'high' && ['felt', 'tuft'].includes(o.hat)) fabrics.Hat = 'pile'
   if (o.shoeDetail === 'high' && o.shoeStyle === 'trainers') fabrics.Shoes = 'plain'
   for (const piece of root.children) if (fabrics[piece.name]) textile(piece, fabrics[piece.name])
-  if (bones) takePose(root, bones, o, scale)
+  if (bones) takePose(root, bones, o, scale, glass)
   return { root }
 }
 
 /** Poses the bones, and keeps them in the figure or leaves it a statue. */
-function takePose(root, bones, o, scale) {
+function takePose(root, bones, o, scale, glass) {
   const p = poser(bones), all = [...bones.values()], size = o.height/1.75, meshes = root.children.filter(m => m.isSkinnedMesh)
   const skeleton = new Skeleton(all)
   root.add(all[0])
@@ -458,11 +461,18 @@ function takePose(root, bones, o, scale) {
     const own = new Map(all.flatMap(({ name }, i) => name.startsWith(side) && /Hand|Thumb|Index|Middle|Ring|Little/.test(name) ? [[i, [name, []]]] : [])), ids = []
     for (let i = 0; i < skin.position.count; i++) if (own.has(skin.skinIndex.array[4*i])) ids.push(i)
     const pick = ({ array, itemSize }) => new array.constructor(ids.flatMap(i => [...array.subarray(itemSize*i, itemSize*(i + 1))]))
-    const [position, index, weight] = [skin.position, skin.skinIndex, skin.skinWeight].map(pick)
-    return () => {
+    const every = [skin.position, skin.skinIndex, skin.skinWeight].map(pick), some = new Map()
+    // With names, only the points on those bones.
+    return names => {
+      const key = names?.join() ?? ''
+      if (!some.has(key)) {
+        const keep = ids.flatMap((_, i) => !names || names.includes(own.get(every[1][4*i])[0]) ? [i] : [])
+        some.set(key, every.map((array, k) => names ? new array.constructor(keep.flatMap(i => [...array.subarray((k ? 4 : 3)*i, (k ? 4 : 3)*(i + 1))])) : array))
+      }
+      const [position, index, weight] = some.get(key)
       for (const [, points] of own.values()) points.length = 0
       const { position: now } = carry(position, null, index, weight, moves())
-      ids.forEach((_, i) => own.get(index[4*i])[1].push(now.subarray(3*i, 3*i + 3)))
+      for (let i = 0; i < position.length/3; i++) own.get(index[4*i])[1].push(now.subarray(3*i, 3*i + 3))
       return [...own.values()].filter(([, points]) => points.length)
     }
   }
@@ -495,7 +505,7 @@ function takePose(root, bones, o, scale) {
       gaps, over: (x, z) => { top ??= points(); return Math.max(...top.filter(q => Math.hypot(q[0] - x, q[2] - z) < .035*size).map(q => q[1])) } })
   } else if (o.stand !== 'flat') standOn(p, o.stand, scale, o.shoes !== 'none' && o.shoeStyle !== 'classic')
   for (const side of holds[o.hold]) {
-    const grip = o.hold.endsWith('-mug') ? holdMug(p, side, size, hand(side)) : holdUp(p, side, o.grip, size, hand(side), o.hold === 'both')
+    const grip = o.hold.endsWith('-mug') ? holdMug(p, side, size, hand(side)) : glass ? holdVessel(p, side, glass, size, hand(side), o.hold === 'both' ? glass.reach : 0) : holdUp(p, side, o.grip, size, hand(side), o.hold === 'both')
     root.add(grip)
     root.updateMatrixWorld(true)
     if (rigs[o.skeleton]) bones.get(side + 'Hand').attach(grip)

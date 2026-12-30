@@ -84,7 +84,7 @@ export function layHand(p, side, along, across) {
 
 /**
  * Closes a hand round an upright stem, glass or mug of the given radius until the skin
- * touches it. skin(side) gives the points of the hand as posed, as [bone name, points].
+ * touches it. skin() gives the points of the hand as posed, as [bone name, points].
  * Returns an empty object at the middle of the grip, with +Y along what is held.
  */
 export function closeHand(p, side, radius, size, skin) {
@@ -120,7 +120,7 @@ export function closeHand(p, side, radius, size, skin) {
     const index = flat(p.place(side + 'IndexProximal'))[2]
     wrap(thumb, 1, () => index*.9)
     if (pass === 12) break
-    const gaps = new Map(skin(side).map(([name, points]) => [name, Math.min(...points.map(q => { const [x, y, z] = flat(v(...q)); return Math.abs(z) < .08*size ? Math.hypot(x, y) - radius : Infinity })) + .0005]))
+    const gaps = new Map(skin().map(([name, points]) => [name, Math.min(...points.map(q => { const [x, y, z] = flat(v(...q)); return Math.abs(z) < .08*size ? Math.hypot(x, y) - radius : Infinity })) + .0005]))
     const least = names => Math.min(...names.map(name => gaps.get(name) ?? Infinity))
     // The ball of the thumb belongs to the palm, which moves what is held.
     const room = rooms.get(thumb), gap = least(thumb.slice(1))

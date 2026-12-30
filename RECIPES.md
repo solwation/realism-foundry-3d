@@ -1396,6 +1396,34 @@ beer.position.y = -.075
 root.getObjectByName('rightGrip').add(beer)
 ```
 
+One radius suits a straight glass. Pass the outline of what is held as `held`, in metres,
+and every finger closes until its skin meets the wall, stem, foot or handle at that height.
+It replaces **grip** and works for either hand or both. No prop is added.
+
+| `held` | |
+| --- | --- |
+| `radius(y)` | Outer radius at a height |
+| `from`, `to` | The lowest and highest point. `from` is 0 unless given |
+| `at` | The height of the middle of the fingers. Under 11 mm radius there, the hand takes it as a stem |
+| `handle` | Optional. `{ path, tube }`, points `[out from the axis, height]` along its middle and its radius. The fingers go through it and the thumb rests on top |
+
+The grip node then lies on the axis of the glass at `at`, with +X toward the handle:
+
+```js
+import { GLASS_SHAPES, outerRadius } from './glass.ts'
+const s = GLASS_SHAPES.beerMug, m = .001
+const held = { radius: y => outerRadius(s, y / m) * m, to: s.outer.at(-1)[1] * m, at: s.hold.at * m,
+  ...s.hold.part === 'handle' && { handle: { path: s.handle.path.map(p => p.map(v => v * m)), tube: s.handle.tube * m } } }
+const { root } = human({ hold: 'right', held, skeleton: 'humanoid' })
+const beer = glass({ shape: 'beerMug' }).root
+beer.position.y = -held.at
+root.getObjectByName('rightGrip').add(beer)
+```
+
+`held` is for code, as the outline is a function. Fitting takes 0.2–1.5 seconds more, so keep the
+figure. Skin may give up to 1.5 mm at a fold. Very large hands do not fit an Irish coffee glass:
+from about 2 m the thumb stays off its handle. [grip.js](src/grip.js) closes the hand.
+
 [skeleton.js](src/skeleton.js) holds the bones and poses. With a mug, the grip
 node sits on the centreline at the outermost bend of the handle and already
 carries the cup. The index passes through the opening, the thumb presses down
