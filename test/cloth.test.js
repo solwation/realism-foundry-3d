@@ -200,3 +200,21 @@ test('camera pans and model translations give the same lag, including during pla
     assert.equal(part(fixed, name).geometry, original)
   }
 })
+
+test('a file that older Three.js wrote swings too, and keeps the name of its paint', async () => {
+  for (const { root } of [human(), winter({ piece: 'bow' })]) {
+    const meshes = []
+    root.traverse(m => { if (m.geometry?.attributes._cloth) meshes.push(m) })
+    assert.ok(meshes.length)
+    // The exporter in r170 turns _cloth into __cloth.
+    for (const { geometry } of meshes) {
+      geometry.setAttribute('__cloth', geometry.attributes._cloth)
+      geometry.deleteAttribute('_cloth')
+    }
+    const cloth = clothMotion(root)
+    for (const { geometry } of meshes) assert.ok(geometry.attributes._cloth && !geometry.attributes.__cloth)
+    root.position.x += .05
+    assert.ok(cloth.update(1/60))
+    cloth.reset()
+  }
+})
