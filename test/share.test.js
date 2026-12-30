@@ -1,0 +1,63 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { catalog, casesFor, rejectedFor } from '../ci/cases.js'
+import { settings, modelHash, readModel } from '../tools/share.js'
+
+test('links round trip all catalogue choices, limits and presets', () => {
+  for (const [kind, { parameters }] of Object.entries(catalog.recipes)) {
+    for (const { options } of casesFor(kind)) {
+      const hash = modelHash(catalog, kind, options)
+      const model = readModel(catalog, hash)
+      assert.deepEqual(model, { kind, options: settings(catalog, kind, options), entry: null })
+      assert.deepEqual(Object.keys(model.options), Object.keys(parameters).sort())
+      assert.equal(modelHash(catalog, kind, model.options), hash)
+    }
+    for (const options of rejectedFor(kind)) assert.throws(() => modelHash(catalog, kind, options))
+  }
+  for (const entry of catalog.saved) {
+    const { kind, options } = entry
+    const saved = modelHash(catalog, kind, options, entry)
+    assert.equal(readModel(catalog, saved).entry, entry)
+    assert.notEqual(saved, modelHash(catalog, kind, options))
+  }
+})
+
+test('links resolve dependent sizes and retain intentional nulls and exact values', () => {
+  assert.equal(settings(catalog, 'spoon', { style: 'bar' }).length, .29)
+  assert.equal(settings(catalog, 'banquette', { bays: 3 }).length, 3 * .59625)
+  assert.equal(settings(catalog, 'banquette', { length: 1.2 }).bays, 2)
+  assert.equal(settings(catalog, 'mug', {}).attachment, .0495)
+  const options = { diameter: .257, depth: .1285, second: null }
+  const hash = modelHash(catalog, 'clock', options)
+  const result = readModel(catalog, hash)
+  for (const [key, value] of Object.entries(options)) assert.equal(result.options[key], value)
+  assert.equal(hash, modelHash(catalog, 'clock', { second: null, depth: .1285, diameter: .257 }))
+})
+
+test('new controls take defaults while previously encoded choices keep their meaning', () => {
+  const hash = modelHash(catalog, 'human', { seed: 65535, figure: .73 })
+  const next = structuredClone(catalog)
+  const defs = next.recipes.human.parameters
+  defs.additional = { min: 0, max: 1, default: .48 }
+  defs.age.default = 38
+  assert.deepEqual(readModel(next, hash).options, { ...readModel(catalog, hash).options, additional: .48 })
+  defs.height.unit = 'cm'
+  assert.throws(() => readModel(next, hash))
+  defs.height.unit = catalog.recipes.human.parameters.height.unit
+  defs.renamed = defs.seed
+  delete defs.seed
+  assert.throws(() => readModel(next, hash))
+})
+
+test('reject corrupt data, private inputs, unsupported versions and unknown or changed presets', () => {
+  const entry = catalog.saved.find(e => e.name === 'Walnut clock')
+  const hash = modelHash(catalog, entry.kind, entry.options, entry)
+  for (const bad of [hash + 'x', hash.slice(0,-2), hash.replace('1.', '2.'), '#model=1.???.a', '#model=1.' + 'x'.repeat(2048)]) {
+    assert.throws(() => readModel(catalog, bad))
+  }
+  assert.throws(() => modelHash(catalog, 'human', { skinMap: {} }))
+  assert.throws(() => modelHash(catalog, 'clock', {}, { ...entry, path: 'https://example.com/model.glb' }))
+  assert.throws(() => readModel({ ...catalog, saved: [] }, hash))
+  assert.throws(() => readModel({ ...catalog, saved: [{ ...entry, options: {} }] }, hash))
+  assert.throws(() => readModel({ ...catalog, schemaVersion: 2 }, hash))
+})

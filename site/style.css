@@ -77,3 +77,30 @@ dialog{padding:14px;font-size:14px}dialog button{padding:9px 7px}
 #drop{margin:8px 0}
 #photo-hint{min-height:4em}
 }
+
+/* The actions travel with the preview, including on a long list of controls. */
+.viewer-actions{position:absolute;inset:auto 24px 18px;display:flex;align-items:center;gap:10px;pointer-events:none}
+.viewer-actions button{pointer-events:auto;font-weight:600;min-height:44px;color:#223c33}
+.viewer-actions #status{position:static;width:auto;flex:1;margin:0;text-align:left}
+#share:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:7px}
+#share svg{color:inherit;width:18px}
+#edit{color:white;background:#223c33;padding-inline:26px;border-color:#223c33}
+#edit:hover{background:#305644}
+#private{font-size:14px;color:#814223}
+#manual-link{max-width:470px}
+#manual-link input{padding:10px;width:100%;margin-bottom:12px}
+#manual-link form{text-align:right}
+body.viewer main{display:block}
+body.viewer #stage{height:calc(100dvh - 76px);min-height:360px}
+body.viewer .sections a:last-child{display:none}
+#stage:has(#link-error:not([hidden])) > :not(#link-error){visibility:hidden}
+body.viewer aside,body.viewer footer,body.viewer nav[aria-label="Resources"]{display:none}
+#link-error{position:absolute;inset:0;text-align:center;padding:20vh 20px;background:#faf9f5;color:#242b28;z-index:2}
+@media(max-width:850px){
+body.viewer .sections{order:initial;flex:0 1 auto}
+body.viewer #stage{height:calc(100dvh - 60px)}
+.viewer-actions{inset:auto 12px 10px;gap:8px}
+.viewer-actions button{font-size:13px;padding:8px 10px}
+.viewer-actions #status{max-width:140px;margin-right:auto}
+#edit{padding-inline:18px}
+}

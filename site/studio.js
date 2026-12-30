@@ -3,8 +3,7 @@ import { OrbitControls } from './addons/controls/OrbitControls.js'
 import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
 import { clock, glass, shaker, jigger, strainer, scoop, corkscrew, coaster, toolMat } from './src/objects.js'
-import { GLASS_SHAPES, rimOf } from './src/glass.js'
-import { bottle, bottleHeight } from './src/bottle.js'
+import { bottle } from './src/bottle.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
 import { fridge, glassShelf, shelfHeight } from './src/storage.js'
@@ -12,14 +11,14 @@ import { lamp } from './src/lamp.js'
 import { taps } from './src/taps.js'
 import { espresso, grinder, jug } from './src/espresso.js'
 import { spoon } from './src/spoon.js'
-import { stool, banquette, loungeTable, banquetteSize } from './src/furniture.js'
+import { stool, banquette, loungeTable } from './src/furniture.js'
 import { winter } from './src/winter.js'
 import { gramophone } from './src/gramophone.js'
 import { board } from './src/timber.js'
 import { bareChestFrom, human } from './src/people.js'
 import { dog } from './src/dog.js'
 import { clone } from './addons/utils/SkeletonUtils.js'
-import { validate } from './validate.js'
+import { modelHash, readModel, settings } from './tools/share.js'
 import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
@@ -73,7 +72,14 @@ function resize(){
   renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
   camera.aspect=canvas.clientWidth/canvas.clientHeight
   camera.updateProjectionMatrix()
-  if(root)frame()
+  if(root){
+    // Retain the orbit and zoom when Edit reveals the sidebar.
+    const offset=camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance)
+    frame()
+    camera.position.copy(controls.target).addScaledVector(offset,controls.maxDistance)
+    controls.update()
+    draw()
+  }
 }
 function mount(object,reset=true){
   if(root){
@@ -100,7 +106,36 @@ function mount(object,reset=true){
   $('source').style.color=clear?'#ffd4ad':''
   if(reset)frame();else draw()
 }
-function describe(){
+let page, link, copied
+let draft={kind:'clock',options:{diameter:.32}}
+$('share').onclick=async()=>{
+  const url=link
+  try{
+    await navigator.clipboard.writeText(url)
+    if(url!==link)return
+    $('share').querySelector('span').textContent='Link copied'
+    clearTimeout(copied)
+    copied=setTimeout(()=>$('share').querySelector('span').textContent='Copy link',2200)
+  }catch{
+    if(url!==link)return
+    const dialog=$('manual-link'), input=dialog.querySelector('input')
+    input.value=url
+    dialog.showModal()
+    input.select()
+  }
+}
+
+function describe(update=true){
+  const local=kind==='human' && photoSkin
+  const hash=local?'#tools':modelHash(catalog,kind,params,active)
+  link=local?null:location.origin+location.pathname+hash
+  $('share').disabled=!!local
+  $('share').querySelector('span').textContent='Copy link'
+  $('private').hidden=!local
+  if(page==='tools')draft={kind,options:{...params},photo:photoSkin}
+  // Keep the address of the last successful render. A slider drag edits
+  // one history entry, and no photo pixels or file names enter history.
+  if(update && page!=='viewer' && location.hash!==hash)history.replaceState({page},'',hash)
   $('kind').value=kind
   $('title').textContent=active?.name ?? $('kind').selectedOptions[0].textContent
   $('source').textContent=active?'SAVED GLB':'GENERATED'
@@ -111,10 +146,10 @@ function describe(){
 const hint='Drag to orbit · Scroll or pinch to zoom'
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 motion.addEventListener('change',()=>{if(kind==='winter'&&!active)generate(false)})
-function generate(reset=true){
-  validate(catalog,kind,params)
+function generate(reset=true,update=true){
   let made
   try{
+    params=settings(catalog,kind,params)
     const options=kind==='human'&&photoSkin?{...params,skinMap:photoSkin}:params
     made=factories[kind](options,kind==='winter'?{reducedMotion:motion.matches}:undefined).root
   }
@@ -127,7 +162,8 @@ function generate(reset=true){
   status.textContent=kind==='winter'&&motion.matches?hint+' · Reduced motion turns lights off':hint
   active=null
   mount(made,reset)
-  describe()
+  describe(update)
+  return true
 }
 // Move the options that a limit depends on along with the slider.
 function follow(p,value){
@@ -153,17 +189,13 @@ function enable(){
 function fields(){
   $('skin-tools').hidden=kind!=='human'
   $('plain-skin').hidden=!photoSkin
-  const bench=kind==='banquette'?banquetteSize(params.bays,params.length):null
+  params=settings(catalog,kind,params)
+  const bench=kind==='banquette'
   const container=$('fields')
   container.replaceChildren()
   const defs=catalog.recipes[kind].parameters
   for(const [key,p] of Object.entries(defs)){
-    let value=params[key]===undefined?p.default:params[key]
-    if(kind==='glass' && key==='height' && params.height===undefined)value=(rimOf(GLASS_SHAPES[params.shape??defs.shape.default])+1)/1000
-    if(kind==='bottle' && key==='height' && value===null)value=bottleHeight(params.shape??defs.shape.default)
-    const shelfSize=kind==='glassShelf' && key==='height'
-    if(shelfSize && value===null)value=shelfHeight(params.shelves)
-    if(bench && value===null)value=bench[key]
+    const value=params[key], shelfSize=kind==='glassShelf' && key==='height'
     if(key==='second'){
       const toggle=document.createElement('label')
       toggle.textContent='Second hand'
@@ -209,15 +241,14 @@ function fields(){
         }
         const newStyle=kind==='spoon' && key==='style'
         if(newStyle){
-          params.length=params.style==='bar' ? .29 : .125
+          delete params.length
           fields()
           $('option-style').focus()
         }
         // Each shape or shelf count starts at its own nominal height.
         const natural=(kind==='bottle' && key==='shape') || (kind==='glassShelf' && key==='shelves')
         if(natural || (kind==='glass' && key==='shape')){
-          if(natural)delete params.height
-          else params.height=(rimOf(GLASS_SHAPES[params.shape])+1)/1000
+          delete params.height
           fields()
           $('option-'+key).focus()
         }
@@ -227,15 +258,19 @@ function fields(){
     }else{
       const k=p.integer?1:1000
       input.type='range'
-      input.step=kind==='bottle' && key==='height' ? .1 : key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && p.max<.03 ? .1 : ['mug','saucer','jug','spoon'].includes(kind) && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
+      input.step=kind==='bottle' && key==='height' ? .1 : key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && (p.max<.03 || key==='attachment') ? .1 : ['mug','saucer','jug','spoon'].includes(kind) && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
       input.min=shelfSize?Math.round(shelfHeight(params.shelves,true)*k):p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
       if(bench && key==='length'){
-        input.min=450*bench.bays
-        input.max=900*bench.bays
+        input.min=450*params.bays
+        input.max=900*params.bays
         input.step=.25
       }
       input.value=value===null?-1:value*k
+      if(value!==null && Math.abs(Number(input.value)-value*k)>1e-6){
+        input.step='any'
+        input.value=value*k
+      }
       const output=document.createElement('output')
       label.htmlFor=input.id
       label.append(output)
@@ -244,7 +279,6 @@ function fields(){
       show()
       input.oninput=()=>{
         params[key]=p.nullable&&input.value==='-1'?null:Number(input.value)/k
-        if(bench && key==='length')params.bays=bench.bays
         if(key==='diameter'){
           const depth=$('option-depth')
           depth.max=Math.floor(params.diameter*500)
@@ -269,6 +303,7 @@ $('random-skin').onclick=()=>{
 $('photo-skin').onclick=()=>photoDialog(map=>{photoSkin=map;close=true;fields();generate();status.textContent='Skin made from photos. It is in the GLB you download, not in the recipe.'})
 $('plain-skin').onclick=()=>{photoSkin=null;fields();generate(false)}
 $('kind').onchange=()=>{
+  photoSkin=null
   kind=$('kind').value
   params=kind==='glass'?{shape:'ipa',height:.17}:{}
   fields()
@@ -308,59 +343,113 @@ async function start(){
   const key=new T.DirectionalLight(0xfff5e1,1.7)
   key.position.set(-1,2,3);scene.add(key)
   resize()
-  const loader=new GLTFLoader()
-  const saved=await Promise.all(catalog.saved.map(entry=>loader.loadAsync(entry.path)))
-  let selected=0
-  let draft={kind:'clock',options:{diameter:.32}}
-  for(const [i,entry] of catalog.saved.entries()){
-    const choose=()=>{
-      selected=i
-      kind=entry.kind;params={...entry.options};active=entry
-      // Parse from the saved model, keeping the pristine template for future visits.
-      const copy=clone(saved[i].scene)
-      copy.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=m.material.clone()}})
-      mount(copy)
-      describe()
-    }
-    choose()
-    const img=new Image()
-    img.alt=''
-    const thumb=document.createElement('canvas')
-    thumb.width=thumb.height=180
-    const side=Math.min(canvas.width,canvas.height)*.78
-    thumb.getContext('2d').drawImage(canvas,(canvas.width-side)/2,(canvas.height-side)/2,side,side,0,0,180,180)
-    img.src=thumb.toDataURL()
-    const button=document.createElement('button')
-    button.append(img,entry.name);button.onclick=choose
-    $('saved').append(button)
+  // A direct link only needs its own preset. Build the thumbnail list on
+  // the first library visit, using the same cached GLBs for later visits.
+  const loader=new GLTFLoader(), files=new Map()
+  function saved(entry){
+    if(!files.has(entry))files.set(entry,loader.loadAsync(entry.path))
+    return files.get(entry)
   }
-  function navigate(){
-    const tools=location.hash==='#tools'
-    if(!active)draft={kind,options:{...params}}
-    $('collection').hidden=tools
-    $('generator').hidden=!tools
+  let selected=catalog.saved[0], visit=0
+  function show(entry,glb){
+    active=entry
+    kind=entry.kind
+    params=settings(catalog,kind,entry.options)
+    const copy=clone(glb.scene)
+    copy.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=m.material.clone()}})
+    mount(copy)
+  }
+  function library(files){
+    for(const [i,entry] of catalog.saved.entries()){
+      show(entry,files[i])
+      const img=new Image()
+      img.alt=''
+      const thumb=document.createElement('canvas')
+      thumb.width=thumb.height=180
+      const side=Math.min(canvas.width,canvas.height)*.78
+      thumb.getContext('2d').drawImage(canvas,(canvas.width-side)/2,(canvas.height-side)/2,side,side,0,0,180,180)
+      img.src=thumb.toDataURL()
+      const button=document.createElement('button')
+      button.append(img,entry.name)
+      button.onclick=()=>{
+        selected=entry
+        show(entry,files[i])
+        describe()
+      }
+      $('saved').append(button)
+    }
+  }
+  function layout(next){
+    page=next
+    document.body.classList.toggle('viewer',page==='viewer')
+    $('collection').hidden=page!=='library'
+    $('generator').hidden=page!=='tools'
+    $('edit').hidden=page!=='viewer'
+    $('link-error').hidden=true
     for(const a of document.querySelectorAll('.sections a')){
-      if(a.hash===(tools?'#tools':'#library'))a.setAttribute('aria-current','page')
+      if(a.hash==='#'+page)a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
-    if(tools){
-      kind=draft.kind
-      params={...draft.options}
-      fields()
-      generate()
-    }else $('saved').children[selected].click()
     window.scrollTo(0,0)
+    resize()
   }
-  $('customize').onclick=()=>{
-    draft={kind,options:{...params}}
-    location.hash='tools'
+  async function navigate(mode){
+    const current=++visit, hash=location.hash
+    const direct=hash && hash!=='#tools' && hash!=='#library'
+    $('share').disabled=$('download').disabled=$('customize').disabled=$('edit').disabled=true
+    status.textContent='Loading 3D viewer…'
+    close=false
+    photoSkin=null
+    try{
+      const model=direct?readModel(catalog,hash):null
+      const tools=hash==='#tools' || (direct && mode==='tools')
+      const gallery=!tools && (!direct || mode==='library')
+      layout(tools?'tools':gallery?'library':'viewer')
+      if(gallery && !$('saved').childElementCount){
+        const files=await Promise.all(catalog.saved.map(saved))
+        if(current!==visit)return
+        library(files)
+      }
+      if(gallery || model?.entry){
+        const entry=model?.entry??selected
+        const glb=await saved(entry)
+        if(current!==visit)return
+        selected=entry
+        show(entry,glb)
+        status.textContent=hint
+        describe(false)
+      }else{
+        const recipe=model??draft
+        kind=recipe.kind
+        params=settings(catalog,kind,recipe.options)
+        if(!model)photoSkin=draft.photo
+        if(tools)fields()
+        if(!generate(true,false))throw Error('Incompatible recipe')
+      }
+      $('download').disabled=$('customize').disabled=$('edit').disabled=false
+    }catch(error){
+      if(current!==visit)return
+      if(!direct)throw error
+      layout('viewer')
+      $('link-error').hidden=false
+      $('link-error').querySelector('a').focus()
+    }
   }
-  $('customize').disabled=false
-  window.addEventListener('hashchange',navigate)
-  selected=0
-  navigate()
-  $('download').disabled=false
-  status.textContent=hint
+  function edit(){
+    history.pushState({page:'tools'},'','#tools')
+    layout('tools')
+    fields()
+    generate(false)
+    $('kind').focus({preventScroll:true})
+  }
+  $('customize').onclick=$('edit').onclick=edit
+  // Same-tab history entries know which section was open. A copied URL
+  // always starts in the viewer, even when it came from the editor.
+  window.addEventListener('popstate',event=>navigate(event.state?.page))
+  // Reload opens a viewer. Back from its next Edit must return to that
+  // viewer even if this history entry previously held an editor.
+  if(history.state?.page)history.replaceState(null,'')
+  await navigate()
   new ResizeObserver(resize).observe(canvas)
 }
 start().catch(e=>{console.error(e);status.textContent='Preview unavailable. Check WebGL or download the GLBs from GitHub.'})

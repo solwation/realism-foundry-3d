@@ -14,6 +14,10 @@ In the library, rotate, inspect and download saved models. Open Tools to create
 a new object or customize a copy and export it as GLB. Copy its JSON recipe to give the same task to
 an AI assistant. The studio runs in your browser.
 
+Choose **Copy link** in the library or Tools. The [shared model](RECIPES.md#sharing-a-model)
+opens without the sidebar. Choose **Edit** to adjust it and copy the updated
+address to share a new version. The original link keeps its settings.
+
 [![Interactive library of saved 3D models](examples/studio.png)](https://solwation.github.io/realism-foundry-3d/)
 
 ## Build with an agent

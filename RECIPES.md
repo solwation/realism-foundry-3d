@@ -104,6 +104,28 @@ An app that installs only the `glass` module makes the vessel with
 `vesselGeometry(shape, segments, scale)` and the handle from `handleGeometry(glassHandle(shape, segments)).scale(scale, scale, scale)`
 in [handle.ts](src/handle.ts). The coffee mug's handle comes from the same code.
 
+## Sharing a model
+
+Choose **Copy link** in the [studio](https://solwation.github.io/realism-foundry-3d/).
+A library link loads the selected GLB. A Tools link rebuilds the model from its
+recipe. The recipient can orbit, zoom and choose **Edit** to open those settings.
+Valid changes update the address in place. If two sizes cannot fit together,
+the preview and link keep the last valid model. Camera position and zoom stay
+local. With a photo skin, choose **Remove photo skin** to enable sharing.
+Links never include photos, their filenames or photo-derived textures.
+
+The fragment `#model=1.<code>.<check>` carries base64url UTF-8 JSON with
+metres, recipe kind, saved example ID (or null) and named options sorted by
+key, including resolved defaults and seeds. A checksum covers the code and
+parameter units. The studio validates every option against the catalogue and
+looks up IDs only among saved examples. It rejects damaged, unsupported or
+oversized fragments (over 2,048 characters) and incompatible presets.
+
+A newly added control uses its default for older links. Removed options,
+renamed keys or changed units can make an old link incompatible. Rendering
+uses the current generator and the recipient’s motion preferences. Keep a
+downloaded GLB if you need to preserve the exact file across releases.
+
 ## Character tools
 
 [The human module](src/human.ts) reads grouped OBJ meshes and sparse targets,

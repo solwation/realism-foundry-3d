@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { catalog } from './cases.js'
+import { checkSharing } from './sharing.js'
 import { inspect } from './glb.js'
 import { listen, preview, root } from './preview.js'
 
@@ -74,17 +75,32 @@ async function check(browser, base, view) {
     await page.locator('#photos').waitFor({ state: 'hidden' })
     if (!/made from photos/.test(await page.locator('#status').textContent())) note('no skin was made')
     if (/skinMap/.test(await page.locator('#recipe').textContent())) note('the recipe carries the photo skin')
+    assert.equal(new URL(page.url()).hash, '#tools')
+    assert(await page.isDisabled('#share'))
+    assert(await page.isVisible('#private'))
     await visible()
     await download()
     await page.click('#plain-skin')
+    assert(await page.isEnabled('#share'))
+    assert.match(new URL(page.url()).hash, /^#model=1\./)
     if (await page.locator('#plain-skin').isVisible()) note('the photo skin stays')
   }
-  const shoot = name => page.screenshot({ path: join(folder, view + '-' + name + '.png') })
+  const shoot = (name, where = page) => where.screenshot({ path: join(folder, view + '-' + name + '.png') })
 
   step = 'library'
+  for (const path of ['studio.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
   await page.goto(base)
-  await page.waitForFunction(() => !document.getElementById('download').disabled)
+  await page.waitForFunction(() => !document.getElementById('download').disabled, null, { timeout: 120000 })
   assert.equal(await page.locator('#saved button').count(), catalog.saved.length)
+  step = 'share a model'
+  await checkSharing(browser, page, views[view], shoot, note)
+  if (process.argv[4] === '--sharing') {
+    await photoSkin()
+    assert.deepEqual(problems, [])
+    console.log(view, 'sharing passed')
+    return
+  }
+  await page.click('.sections a[href="#library"]')
   for (const [i, { name }] of catalog.saved.entries()) {
     step = 'saved ' + name
     await page.locator('#saved button').nth(i).click()

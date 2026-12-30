@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { inspect } from './glb.js'
+import { listen } from './preview.js'
+
+const recipe = page => page.locator('#recipe').textContent().then(JSON.parse)
+async function exported(page) {
+  // Export the scene as displayed, before Edit can regenerate it.
+  const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => document.getElementById('download').click())])
+  const data = readFileSync(await file.path())
+  assert.deepEqual((await inspect(data)).problems, [])
+  return data
+}
+// GLTFExporter finishes encoding textures asynchronously. Compare each
+// image in material order, even when it occupies a different buffer view.
+function contents(glb) {
+  const end = 20 + glb.readUInt32LE(12)
+  const json = JSON.parse(glb.toString('utf8', 20, end))
+  const bin = glb.subarray(end + 8)
+  const views = json.bufferViews
+  assert.deepEqual((json.images ?? []).map(i => i.bufferView).sort((a,b) => a-b), (json.images ?? []).map((_, i) => views.length - json.images.length + i))
+  const images = (json.images ?? []).map(image => {
+    const { byteOffset, byteLength } = views[image.bufferView]
+    delete image.bufferView
+    return bin.subarray(byteOffset, byteOffset + byteLength)
+  })
+  const geometry = bin.subarray(0, views[views.length - images.length]?.byteOffset)
+  json.bufferViews = views.slice(0, views.length - images.length)
+  return { json, geometry, images }
+}
+
+async function copy(page) {
+  await page.bringToFront()
+  await page.click('#share')
+  await page.getByText('Link copied', { exact: true }).waitFor()
+  const url = await page.evaluate(() => navigator.clipboard.readText())
+  assert.equal(url, page.url())
+  return { url, settings: await recipe(page), glb: await exported(page) }
+}
+
+export async function checkSharing(browser, page, viewport, shoot, note) {
+  // Use fresh storage, including a separate history, for each recipient.
+  async function open(sent, name) {
+    const recipient = await browser.newPage({ ...viewport, permissions: ['clipboard-read','clipboard-write'] })
+    listen(recipient, note)
+    const assets = []
+    recipient.on('request', request => { if (request.url().endsWith('.glb')) assets.push(request.url()) })
+    await recipient.goto(sent.url)
+    await recipient.locator('#edit:enabled').waitFor()
+    assert.equal(await recipient.locator('aside').isVisible(), false)
+    assert.deepEqual(await recipe(recipient), sent.settings)
+    assert.equal(assets.length, name === 'saved' ? 1 : 0)
+    assert.deepEqual(contents(await exported(recipient)), contents(sent.glb), name + ' GLB changed')
+    assert.equal(await recipient.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    await shoot(name, recipient)
+    return recipient
+  }
+  await page.context().grantPermissions(['clipboard-read','clipboard-write'])
+  await page.getByRole('button', { name: 'Walnut clock' }).click()
+  const original = await copy(page)
+  const editor = await open(original, 'saved')
+  await editor.click('#edit')
+  assert.deepEqual(await recipe(editor), original.settings)
+  const entries = await editor.evaluate(() => history.length)
+  await editor.uncheck('#second-hand')
+  await editor.locator('#option-diameter').evaluate(input => {
+    for (const mm of [402, 299, 251]) {
+      input.value = mm
+      input.dispatchEvent(new Event('input'))
+    }
+    input.dispatchEvent(new Event('change'))
+  })
+  assert.equal(await editor.evaluate(() => history.length), entries)
+  assert.equal(await editor.locator('#option-depth').getAttribute('max'), '125')
+  const changed = await copy(editor)
+  assert.equal(changed.settings.options.diameter, .251)
+  assert.equal(changed.settings.options.second, null)
+  assert.notEqual(changed.url, original.url)
+  assert(!changed.glb.equals(original.glb))
+  await shoot('edited', editor)
+  await editor.goBack()
+  await editor.locator('#edit:enabled').waitFor()
+  assert.equal(editor.url(), original.url)
+  assert((await exported(editor)).equals(original.glb))
+  await editor.goForward()
+  await editor.locator('#option-diameter').waitFor()
+  assert.equal(editor.url(), changed.url)
+  await editor.reload()
+  await editor.locator('#edit:enabled').waitFor()
+  assert.deepEqual(await recipe(editor), changed.settings)
+  await editor.click('#edit')
+  await editor.goBack()
+  await editor.locator('#edit:enabled').waitFor()
+  assert.equal(editor.url(), changed.url)
+  await editor.close()
+  const next = await open(changed, 'received')
+  await next.click('#edit')
+  assert.equal(await next.inputValue('#option-diameter'), '251')
+  assert.equal(await next.isChecked('#second-hand'), false)
+  await next.selectOption('#kind', 'mug')
+  const valid = next.url()
+  await next.locator('#option-attachment').evaluate(input => { input.value = 120; input.dispatchEvent(new Event('input')) })
+  assert.equal(next.url(), valid)
+  assert.match(await next.locator('#status').textContent(), /rim/)
+  await next.goto(original.url + 'x')
+  await next.locator('#link-error').waitFor()
+  await shoot('invalid', next)
+  await next.click('#link-error a')
+  await next.waitForURL('**/#library')
+  await next.close()
+
+  await page.bringToFront()
+  await page.click('.sections a[href="#tools"]')
+  await page.selectOption('#kind', 'winter')
+  await page.selectOption('#option-piece', 'tree')
+  await page.selectOption('#option-lights', 'off')
+  const winter = await open(await copy(page), 'winter')
+  await winter.close()
+  await page.bringToFront()
+  await page.selectOption('#kind', 'human')
+  await page.click('#random-skin')
+  const human = await copy(page)
+  assert(Number.isInteger(human.settings.options.seed))
+  const reader = await open(human, 'seeded')
+  await reader.click('#edit')
+  assert.equal(await reader.inputValue('#option-seed'), String(human.settings.options.seed))
+  await reader.close()
+  await page.bringToFront()
+}
