@@ -1722,6 +1722,7 @@ update(seconds, { level: .8 })
 - The surface leans, sloshes and rings as `root` or its parent moves. Give `tilt: [x, z]`,
   the slope of the surface, to steer it yourself. Ice slides, floats and melts a little.
 - `level` is the share that is left, `foam` the share of its foam or crema, `age` how long it has stood and `frost` how much dew it has.
+- `lace` (0–1) is how much of its foam clings to the glass above it. Send 0 while you fill the glass.
 - For a fresh pour, `rush` (0–1) is how much is left of its extra bubbles. `surge` (0–1) is how much is left of a nitro
   pour's: pale and creamy with its bubbles on their way down, it clears from the bottom up. You have the timing.
 - With `seconds` at `Infinity` it lies level and still, for a picture or for reduced motion.

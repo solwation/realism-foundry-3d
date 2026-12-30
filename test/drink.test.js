@@ -129,8 +129,11 @@ test('the surface leans, sinks and ages, and the drink never leaves its foam or 
   for (const [seconds, state] of [[1, { level: 0 }], [Infinity, {}], [2, { tilt: [9, 9] }], [2.01, { age: 600, frost: 1 }]]) update(seconds, state)
   for (const p of points(root, 'Liquid')) assert.ok(Number.isFinite(p.x + p.y + p.z))
   assert.throws(() => update(0, { level: 1.1 }), RangeError)
-  for (const name of ['surge', 'rush']) for (const n of [-.1, 1.1, NaN]) assert.throws(() => update(0, { [name]: n }), RangeError)
+  for (const name of ['lace', 'surge', 'rush']) for (const n of [-.1, 1.1, NaN]) assert.throws(() => update(0, { [name]: n }), RangeError)
   assert.throws(() => drink().live({ detail: 'best' }), RangeError)
+  // A glass that is being filled has no foam from a head above the drink.
+  const film = root.getObjectByName('Lacing')
+  for (const [state, shown] of [[{ level: .4, lace: 0 }, false], [{ level: .4 }, true]]) { update(3, state); assert.equal(film.visible, shown) }
   // It can go home in a GLB again: a fresh one has only standard materials and no shader data.
   assert.equal(drink().root.getObjectByName('Foam').geometry.attributes.drinkPart, undefined)
 })

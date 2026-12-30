@@ -736,8 +736,8 @@ export function drink(options = {}) {
     let last = null, turned = 0
     const motion = sloshing(), slope = new Vector2(), most = now => max(0, (rim - .001 - now) / radius(rim - .001))
 
-    return function update(seconds, { tilt, level: share = 1, foam: covered = 1, age: stood = age, frost: cold = frost, surge = 0, rush = 0 } = {}) {
-      for (const [name, value] of [['level', share], ['foam', covered], ['surge', surge], ['rush', rush]]) if (!Number.isFinite(value) || value < 0 || value > 1) throw RangeError(`Expected ${name} from 0 to 1`)
+    return function update(seconds, { tilt, level: share = 1, foam: covered = 1, age: stood = age, frost: cold = frost, lace: clings = 1, surge = 0, rush = 0 } = {}) {
+      for (const [name, value] of [['level', share], ['foam', covered], ['lace', clings], ['surge', surge], ['rush', rush]]) if (!Number.isFinite(value) || value < 0 || value > 1) throw RangeError(`Expected ${name} from 0 to 1`)
       const now = mix(floor, level, share), room = most(now)
       root.updateWorldMatrix(true, false)
       if (tilt) slope.set(...tilt).clampLength(0, room)
@@ -756,7 +756,11 @@ export function drink(options = {}) {
       liquid.visible = there && !(cavity.cup && cap)
       if (cap) cap.visible = there
       if (ringed) { ringed.visible = there; ringed.position.y = now - level; ringed.rotation.set(Math.atan(z), 0, -Math.atan(x)); ringed.scale.setScalar(min(1, radius(now) / R)) }
-      if (film) film.userData.cut.value = thick * .8 * stays
+      if (film) {
+        film.userData.cut.value = thick * .8 * stays
+        film.material.opacity = clings
+        film.visible = clings > 0
+      }
       settle(now, x, z, cap ? thick * stays : 0)
       blocks.forEach(({ mesh, half }, i) => {
         uniforms.drinkIceAt.value[i].set(...mesh.position, half * mesh.scale.x * .985)
