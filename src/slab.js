@@ -141,17 +141,35 @@ export const surfaceFinishes = [...Object.keys(floors), ...Object.keys(SLABS)]
 // like book-matched veneer, except along the walnut, whose grain meets itself.
 const PART = 1.68
 
-function paint(finish, tone, seed, width, depth, size) {
-  const w = Math.min(PART, width), d = Math.min(PART, depth), k = size / Math.max(w, d), columns = Math.round(w * k), rows = Math.round(d * k)
+function paint(finish, tone, seed, width, depth, size, thickness) {
+  const wood = finish === 'varnish', w = Math.min(PART, width), d = wood ? depth : Math.min(PART, depth)
+  const k = size / Math.max(w, Math.min(PART, d)), columns = Math.round(w * k), face = Math.min(size, Math.round(d * k))
+  const cut = wood ? Math.ceil(thickness * k) : 0, rows = wood ? face + 2 + cut : face
   const at = SLABS[finish].paint(SLABS[finish][tone], seed), fine = size < 1024 ? 2 : 1, data = new Uint8Array(columns * rows * 4)
   const coverage = finish === 'stone' && size === 1024 ? new Uint8Array(columns * rows) : null
-  for (let y = 0, i = 0; y < rows; y++) for (let x = 0; x < columns; x++, i += 4) {
+  for (let y = 0, i = 0; y < face; y++) for (let x = 0; x < columns; x++, i += 4) {
     // A small map averages four points, or fibres finer than its pixels turn into patterns.
     const sum = [0, 0, 0, 0]
-    for (let k = 0; k < fine * fine; k++) at((x + (k % fine + .5) / fine) / columns * w, (y + (Math.floor(k / fine) + .5) / fine) / rows * d).forEach((n, c) => { sum[c] += n / fine / fine })
+    for (let k = 0; k < fine * fine; k++) at((x + (k % fine + .5) / fine) / columns * w, (y + (Math.floor(k / fine) + .5) / fine) / face * d).forEach((n, c) => { sum[c] += n / fine / fine })
     for (let c = 0; c < 3; c++) data[i + c] = clamp(Math.round(sum[c]), 0, 255)
     if (coverage) coverage[i / 4] = Math.round(255 * sum[3])
     data[i + 3] = 255
+  }
+  if (wood) {
+    // Pack the saw cut below the face with a two-row gutter. Across the
+    // cut, arcs from successive staves repeat at the same scale in metres.
+    const { base, contrast = 1 } = SLABS[finish][tone], staves = Math.max(1, Math.round(w / .14))
+    data.copyWithin(face * columns * 4, (face - 1) * columns * 4, face * columns * 4)
+    for (let y = -1; y < cut; y++) for (let x = 0; x < columns; x++) {
+      const along = (x + .5) / columns * staves, stave = Math.floor(along)
+      const z = (along - stave - .5) * w / staves, down = thickness * (y + .5) / cut
+      const radius = Math.hypot(z, down + .016 + .04 * pick(stave, 1, seed))
+      const ring = Math.cos(2 * Math.PI * (radius / .008 + .18 * Math.sin(radius * 160)))
+      const shade = .91 + contrast * (.11 * ring - .16 * ring ** 4 + .25 * (pick(x, y, seed) - .5))
+      const i = ((face + 2 + y) * columns + x) * 4
+      for (let c = 0; c < 3; c++) data[i + c] = Math.round(base[c] * shade)
+      data[i + 3] = 255
+    }
   }
   const map = pixels(data, columns, rows, true)
   if (finish !== 'varnish') map.wrapS = MirroredRepeatWrapping
@@ -162,7 +180,7 @@ function paint(finish, tone, seed, width, depth, size) {
     return i < count ? i : 2 * count - 1 - i
   }
   const mineral = coverage && ((x, z) => coverage[mirror(z / d, rows) * columns + mirror(x / w, columns)] / 255)
-  return { map, tile: [w, d], mineral }
+  return { map, mineral, tile: [w, d * rows / face], endBand: cut / rows }
 }
 
 /** How hands, sleeves and glasses have left the polish of a whole slab, seen from above with
@@ -308,12 +326,14 @@ export function slab({ finish = 'herringbone', tone = 'natural', width = 1.5, de
   if (Object.hasOwn(floors, finish)) made = floor(options, Math.min(.001, ease), worn)
   else {
     const geometry = mergeGeometries([new PlaneGeometry(width - 2 * ease, depth - 2 * ease).rotateX(-Math.PI / 2).translate(0, thickness, 0), edge(width, depth, thickness, ease)])
-    const { map, tile, mineral } = paint(finish, tone, seed, width + 2 * thickness, depth + 2 * thickness, low ? 512 : 1024), { position: p, normal: n, uv } = geometry.attributes, { rough, metalness = 0, [tone]: { color = 0xffffff } } = SLABS[finish]
+    const { map, tile, mineral, endBand } = paint(finish, tone, seed, width + 2 * thickness, depth + 2 * thickness, low ? 512 : 1024, thickness)
+    const { position: p, normal: n, uv } = geometry.attributes, { rough, metalness = 0, [tone]: { color = 0xffffff } } = SLABS[finish]
     const uv1 = new Float32Array(2 * p.count)
     for (let i = 0; i < p.count; i++) {
       // The figure runs on down the edge.
       const down = thickness - p.getY(i), x = p.getX(i), z = p.getZ(i), sideways = Math.abs(n.getX(i)) > Math.abs(n.getZ(i))
-      uv.setXY(i, (x + width / 2 + thickness + (sideways ? Math.sign(x) * down : 0)) / tile[0], (z + depth / 2 + thickness + (sideways ? 0 : Math.sign(z) * down)) / tile[1])
+      if (sideways && endBand) uv.setXY(i, (z + depth / 2) / tile[0], 1 - endBand * (1 - down / thickness))
+      else uv.setXY(i, (x + width / 2 + thickness + (sideways ? Math.sign(x) * down : 0)) / tile[0], (z + depth / 2 + thickness + (sideways ? 0 : Math.sign(z) * down)) / tile[1])
       uv1.set([x / width + .5, z / depth + .5], 2 * i)
     }
     const polish = shine(rough, gloss), base = { name: finish, map, color }

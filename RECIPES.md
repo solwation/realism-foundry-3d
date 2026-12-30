@@ -1073,6 +1073,10 @@ unmade and includes the desktop PC, table lamp, books and headphones. The
 origin is at floor level under the centre of the whole footprint. The ladder
 is on the left when viewed from +Z. Drawer fronts face +X.
 
+The desktop and shelves share a 2 × 0.34 m print at 1280 × 512 pixels
+(384 × 160 at low detail). Each panel uses a section of the print. The ends
+use separate strips of curved grain.
+
 ```sh
 npm run make -- loftBed empty.glb
 npm run make -- loftBed study.glb '{"computer":"laptop","headphones":"stand","mattress":0.1}'
@@ -1998,7 +2002,9 @@ npm run make -- cofferedCeiling ceiling.glb '{"width":4.6,"depth":3.8,"coffer":1
   plain or red-brown. On marble it is cream, white or black.
 - `wear` is 0–1, default 0.5. Floors grey and lose their shine along the middle.
   Counter tops and stone get rings from glasses, smudges and a dull front edge.
-  The front gets scuffs on its plinth and a rubbed cap.
+  The front gets dark shoe scuffs near the seats and a rubbed cap.
+  Varnished walnut has end grain on the short cuts. The saved counter top
+  uses a 1024 × 478 colour map including those cuts.
 - `gloss` is 0–1, default 0.7. Zero is matt and one is a mirror polish.
 - `seed` gives another part of the same floor or another slab.
 - `width` and `depth` are 0.2–9.5 m and `thickness` is 0.008–0.15 m.
@@ -2107,11 +2113,13 @@ scene.add(new Mesh(mergeGeometries([plank, post]), wood))
 - Instances that share a geometry show the same piece of wood.
 
 A shader cannot travel in a GLB. The exported board, which is also what the
-studio shows, stores the same pattern in COLOR_0 and in the normals of a denser
-mesh, about 30,000 vertices or 1.3 MB for the example. Keep both when optimizing. Fibres
-finer than about 1 mm and local differences in roughness are lost. To get them
-back, load the file, call `markBoard(mesh.geometry, { seed })` and give the mesh
-a new material from `weathered`.
+studio shows, stores growth rings, knots and splits in COLOR_0 with relief
+in the normals. A 512 × 256 fibre map covers 0.36 × 0.11 m and mirrors on
+longer faces. The sawn ends show rings around the pith. Keep the vertex
+colours, normals and UVs when optimizing. The example is about 1.72 MB.
+For live detail and local changes in roughness, load the file, call
+`markBoard(mesh.geometry, { seed })` and give the mesh a new material
+from `weathered`.
 
 ## Human
 

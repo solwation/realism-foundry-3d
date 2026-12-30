@@ -160,3 +160,25 @@ test('saved beds recover free surfaces, a single duvet mask and the initial demo
     if (options.computer === 'desktop') exercise(bed)
   }
 })
+
+test('desktop and shelves sample the same two metres of MDF at one scale', () => {
+  for (const detail of ['low', 'high']) {
+    const { root } = loftBed({ detail }), desktop = root.getObjectByName('Desktop')
+    const { width, height } = desktop.material.map.image
+    assert.deepEqual([width, height], detail === 'low' ? [384, 160] : [1280, 512])
+    let panels = 0
+    root.traverse(mesh => {
+      if (mesh.material !== desktop.material) return
+      const { uv } = mesh.geometry.attributes
+      for (let i = 0; i < uv.count; i += 24) {
+        // BoxGeometry has one quad per face. Only the two cross cuts
+        // access the 30 mm margins on either side of the print.
+        for (let j = 0; j < 8; j++) assert.ok(Math.abs(uv.getX(i+j) - .5) > .485)
+        const span = Math.abs(uv.getX(i+8) - uv.getX(i+9))
+        close(span * 2, mesh === desktop ? 1.94 : .9)
+        panels++
+      }
+    })
+    assert.equal(panels, 4)
+  }
+})

@@ -204,3 +204,31 @@ test('terrazzo chips keep their polish and colour together over mirrored repeats
     assert.ok(binder > chip + 6, [binder, chip])
   }
 })
+
+test('walnut cross cuts use their own band and leave the polish coordinates alone', () => {
+  const { geometry } = sheet(slab({ finish: 'varnish', width: 1.8, depth: .6, thickness: .06 }).root)
+  const { normal, position, uv, uv1 } = geometry.attributes
+  const ends = [], rest = []
+  for (let i = 0; i < uv.count; i++) {
+    const band = Math.abs(normal.getX(i)) > .1 ? ends : rest
+    band.push(uv.getY(i))
+    near(uv1.getX(i), position.getX(i) / 1.8 + .5)
+    near(uv1.getY(i), position.getZ(i) / .6 + .5)
+  }
+  assert.ok(Math.min(...ends) > Math.max(...rest))
+  near(Math.max(...ends), 1)
+})
+
+test('rubber marks stay on the lower lacquer near the given stool', () => {
+  for (const plinth of [.08, .33]) {
+    const front = wear => counterFront({ plinth, wear }, { stools: [.6], light: () => [1, 1, 1] })
+      .root.getObjectByName('Joinery').geometry.attributes
+    const start = front(0).position.count, { position, color } = front(1)
+    assert.ok(position.count > start)
+    for (let i = start; i < position.count; i++) {
+      assert.ok(Math.abs(position.getX(i) - .6) < .28)
+      assert.ok(position.getY(i) > 0 && position.getY(i) <= Math.min(.2, plinth - .012))
+      assert.ok(color.getX(i) < .069) // linear red of the natural plinth
+    }
+  }
+})

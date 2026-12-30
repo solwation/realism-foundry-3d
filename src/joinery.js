@@ -58,9 +58,9 @@ const block = (x0, x1, y0, y1, z0, z1) => new BoxGeometry(x1 - x0, y1 - y0, z1 -
 const PANEL = [[0, -.015, 1], [.005, -.0115, 1.5], [.013, -.0155, 1.15], [.02, -.034, .5], [.028, -.043, .32],
   [.034, -.043, .5], [.034, -.043, .6], [.072, -.038, 1], [.072, -.038, 1.1], [.0755, -.028, 1.4]]
 const WOOD = {
-  natural: { frame: 0x4b2412, panel: 0x5c301c, plinth: 0x4a2210, bare: 0xa8785a },
-  light: { frame: 0x9a6b43, panel: 0xab7a50, plinth: 0x8d6039, bare: 0xd9b48d },
-  dark: { frame: 0x24130d, panel: 0x2c1912, plinth: 0x20110b, bare: 0x7a553e }
+  natural: { frame: 0x4b2412, panel: 0x5c301c, plinth: 0x4a2210 },
+  light: { frame: 0x9a6b43, panel: 0xab7a50, plinth: 0x8d6039 },
+  dark: { frame: 0x24130d, panel: 0x2c1912, plinth: 0x20110b }
 }
 const STILE = .045
 
@@ -110,11 +110,19 @@ export function counterFront({ width = 2.2, height = .92, depth = .3, plinth = .
     wood.push(paint(new PlaneGeometry(w - 2 * inset, tall - 2 * inset, 1, 2).translate(x, middle, face + out), colour.panel))
   }
 
-  // Marks of shoes, some of rubber and some worn to the wood.
+  // Rubber dragged over the lower lacquer. Group marks around seats,
+  // taper their ends and fade the rim back into the plinth.
+  const seats = stools?.length ? stools : Array.from({ length: count }, (_, i) => (i + .5) * bay - half)
   for (let i = 0, n = Math.round((low ? 7.3 : 14.6) * width * wear); i < n; i++) {
-    const r = k => pick(i, k, 51), at = stools?.length ? stools[i % stools.length] + (r(1) - .5) * .62 : (r(1) - .5) * width, rubber = r(6) < .45
-    const x = Math.max(.05 - half, Math.min(half - .05, at)), y = plinth * (.2 + .62 * r(2))
-    wood.push(paint(new CircleGeometry(1, 5).scale(.009 + .0225 * r(3), .0008 + .0017 * r(4), 1).rotateZ((r(5) - .5) * .9).translate(x, y, face + .0008), rubber ? 0x0c0807 : colour.bare, () => rubber ? 1 : 2.2))
+    const r = k => pick(i, k, 51), at = seats[i % seats.length] + (r(1) - .5) * .46
+    const x = Math.max(.05 - half, Math.min(half - .05, at)), y = Math.min(.17, plinth - .018) * (.25 + .65 * r(2))
+    const mark = new CircleGeometry(1, 5), p = mark.attributes.position
+    for (let j = 1; j <= 5; j++) p.setXY(j, p.getX(j) * (.5 + .5 * r(7 + j)), p.getY(j) * (.5 + .5 * r(12 + j)))
+    p.copyAt(6, p, 1)
+    const length = .009 + .039 * r(3), room = Math.min(y, plinth - .012 - y) - .006
+    const tilt = (r(5) - .5) * Math.min(1.55, 2 * room / length)
+    mark.scale(length, .0015 + .004 * r(4), 1).rotateZ(tilt).translate(x, y, face + .0008)
+    wood.push(paint(mark, colour.plinth, j => j ? .61 + .18 * r(j % 5 + 17) : .08 + .31 * r(6)))
   }
 
   if (fittings === 'hooks') {

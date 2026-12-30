@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Box3, BoxGeometry, Color, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { pixelRows } from '../ci/pixels.js'
 import { board, markBoard, markPlain, timberAt, timberDefaults, weathered } from '../src/timber.js'
 
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, [a, b].join(' vs '))
@@ -141,9 +142,29 @@ test('board size, origin, repeatability, light mesh and refusals', () => {
 
 test('an exported board can get the live surface again', async () => {
   const bytes = readFileSync(new URL('../examples/board.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   const mesh = scene.getObjectByName('Board')
   assert.ok(mesh instanceof Mesh && mesh.material.vertexColors)
   markBoard(mesh.geometry, { seed: 7 });
   [.6, .18, .032, 7].forEach((n, k) => near(mesh.geometry.attributes.timberBoard.getComponent(0, k), n))
+})
+
+test('saw cuts have rings around the pith and no lengthwise fibre overlay', () => {
+  const end = (y, z) => timberAt([.5, y, z], small, { ...timberDefaults, wear: 0 }, { end: true, detail: .003 }).color
+  // Equal radii on opposite sides of the centre fall in the same growth ring.
+  near(end(-.034, -.01)[0], end(.006, -.01)[0])
+  assert.notEqual(end(-.014, -.01)[0], end(.006, -.01)[0])
+  for (const length of [.3, .9]) {
+    const mesh = board({ length }).root.children[0]
+    const { width, height, data } = mesh.material.map.image
+    assert.deepEqual([width, height], [512, 256])
+    assert.ok(data.some(v => v < 170))
+    const { position, normal, uv } = mesh.geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(normal.getX(i)) > .9) {
+        near(uv.getX(i), 0)
+        near(uv.getY(i), 0)
+      } else near(uv.getX(i) * .36, position.getX(i))
+    }
+  }
 })
