@@ -43,6 +43,37 @@ test('the light version keeps the parts, pieces and places within a phone budget
   }
 })
 
+test('a seeded crisp pile curls in both directions and keeps its seasoning when picked up', () => {
+  const full = snacks(), other = snacks({ seed: 129 }), light = snacks({ detail: 'light' })
+  assert.equal(full.count, 22)
+  assert.equal(triangles(full.root), 25568)
+  assert.notDeepEqual(full.food.geometry.attributes.position.array, other.food.geometry.attributes.position.array)
+  assert.deepEqual(full.root.getObjectByName('Bowl').geometry.attributes.position.array,
+    other.root.getObjectByName('Bowl').geometry.attributes.position.array)
+  const { normalMap, roughnessMap } = full.food.material
+  for (const map of [normalMap, roughnessMap]) {
+    assert.equal(map.image.width, 128)
+    assert.equal(map.image.height, 128)
+  }
+  assert.ok(roughnessMap.image.data.some((v, i) => i % 4 === 1 && v < 70))
+  assert.ok(roughnessMap.image.data.some((v, i) => i % 4 === 1 && v > 180))
+  assert.equal(light.food.material.normalMap, null)
+  assert.equal(light.food.material.roughnessMap, null)
+  const bends = new Set()
+  while (full.left) {
+    const piece = full.take(), { position, color, tangent, uv } = piece.geometry.attributes
+    assert.equal(piece.material, full.food.material)
+    assert.equal(uv.count, position.count)
+    assert.equal(tangent.count, position.count)
+    assert.ok(tangent.array.every(Number.isFinite))
+    assert.ok(color.array.some((v, i) => i % 3 === 2 && v > .75), 'salt')
+    // Compare the centre to the mean height of opposite sides of the rim.
+    const edge = (position.getY(253) + position.getY(271)) / 2
+    bends.add(Math.sign(edge - position.getY(0)))
+  }
+  assert.deepEqual(bends, new Set([1, -1]))
+})
+
 test('surfaces hold their normals, face outward and repeat exactly', () => {
   for (const food of FOODS) for (const detail of ['full', 'light']) {
     const { root } = snacks({ food, detail }), again = snacks({ food, detail }).root

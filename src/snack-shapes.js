@@ -1,3 +1,4 @@
+import { Float32BufferAttribute } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { chalkStrokes, chalkText, flatten } from './chalk-hand.js'
 import { HALF, TAU, clamp, domed, ends, even, lerp, mix, mottle, path, poly, shade, skin, smooth, sweep, tone, v } from './surface.js'
@@ -8,33 +9,52 @@ const { abs, cos, exp, hypot, max, min, sin, sqrt } = Math
 
 // ---- Crisps ----
 
-const CRISP = { middle: tone(0xe0a63a), pale: tone(0xedc468), edge: tone(0xa85f18), burnt: tone(0x8a4a14) }
-/** A thin fried slice: saddled or folded, rippled and blistered, brown at its edge. */
-function crisp(random, light) {
-  const radius = lerp(.0195, .0255, random()), long = lerp(1.04, 1.24, random()), [f, g, h, m] = [0, 0, 0, 0].map(() => TAU * random())
-  // One way it curls up like a shell. The other way it bends a little up or down.
-  const curl = lerp(5, 15, random()), sag = lerp(-5, 3, random()), wave = lerp(.0002, .001, random()), dark = random() ** 2, thick = .0006
-  const rim = a => radius * (1 + .05 * cos(2 * a + f) + .035 * cos(3 * a + g) + .018 * cos(5 * a + h))
-  const lift = (x, z) => curl * x * x + sag * z * z + (light ? 0 : .0011 * (mottle(x + .5 + f, z + .5, .0055) - .5))
+const CRISP = { middle: tone(0xd58a1f), pale: tone(0xf6c953), edge: tone(0x994814), burnt: tone(0x7d3609) }
+const SALT = tone(0xfff9e9)
+/** A thin fried slice, curled across a slanting axis and blistered by steam. */
+function crisp(random, light, _index, { packing } = {}) {
+  const radius = lerp(.014, .021, random()), long = lerp(1, 1.31, random())
+  const [f, g, h, m] = Array.from({ length: 4 }, () => TAU * random())
+  const curl = lerp(12, 28, random()), sag = lerp(-14, 4, random()), wave = lerp(.0005, .0016, random())
+  const dark = random() ** 2, bend = random() < .4 ? -1 : 1
+  const rim = a => radius * (1 + .08 * cos(2 * a + f) + .06 * cos(3 * a + g) + .033 * cos(5 * a + h)
+    + .018 * sin(8 * a + m) + .012 * cos(11 * a - f))
   function on(p, r, a) {
     const x = r * long * rim(a) * cos(a), z = -r * rim(a) * sin(a)
-    return p.set(x, lift(x, z) + wave * r * r * cos(4 * a + m), z)
+    const u = x * cos(h) - z * sin(h), w = z * cos(h) + x * sin(h)
+    const curlUp = curl * u * u * (1 + .4 * u / radius) + sag * w * w
+    return p.set(x, bend * curlUp + wave * r * r * cos(4 * a + m), z)
   }
   const paint = (t, a, p) => {
-    const r = min(1, hypot(p.x / long, p.z) / rim(a)), spot = mottle(p.x + 1 + g, p.z + 1, .004), rough = mottle(p.x + 2, p.z + 2 + h, .011)
-    let c = mix(CRISP.middle, CRISP.pale, spot * .8)
-    c = mix(c, CRISP.edge, clamp(smooth(.72, 1.02, r + .22 * (rough - .5)) * lerp(.55, 1, dark) + .3 * dark * smooth(.6, .9, rough)))
-    return mix(c, CRISP.burnt, .5 * dark * smooth(.9, 1.02, r) * smooth(.4, .7, rough))
+    const r = min(1, hypot(p.x / long, p.z) / rim(a)), spot = mottle(p.x + 1 + g, p.z + 1, .003)
+    const rough = mottle(p.x + 2, p.z + 2 + h, .007)
+    let c = mix(CRISP.middle, CRISP.pale, clamp(.9 * spot + .32 * rough - .28 * dark))
+    c = mix(c, CRISP.edge, clamp(smooth(.73, 1.015, r + .23 * (rough - .5)) * lerp(.7, 1, dark) + .55 * dark * smooth(.54, .88, rough)))
+    return mix(c, CRISP.burnt, .6 * dark * smooth(.93, 1, r) * smooth(.4, .7, rough))
   }
-  // The light one is a single sheet, seen from both sides.
-  if (light) return skin((p, t, a) => on(p, t, a), [0, .6, 1], 7, paint).translate(0, -.002, 0)
-  const rows = [0, .1, .2, .3, .38, .44, .48, .5, .52, .56, .62, .75, 1]
-  return skin((p, t, a) => {
+  // A few extra samples for contact keep the curled tips out of the next slice.
+  if (light) return skin(on, packing ? [0, .4, .75, 1] : [0, .66, 1], packing ? 22 : 7, paint)
+  const rows = [0, .09, .18, .27, .35, .42, .47, .49, .5, .51, .55, .62, .72, .85, 1]
+  const slice = skin((p, t, a) => {
     const r = clamp(1 - abs(2 * t - 1)), side = t < .5 ? 1 : -1
     on(p, r, a)
-    p.y += side * thick * sqrt(max(0, 1 - r ** 12))
+    const bubble = smooth(.44, .84, mottle(p.x + f, p.z, .0045))
+    p.y += side * (.00042 + .00082 * bubble) * sqrt(max(0, 1 - r ** 16))
     return p
-  }, rows, 22, paint).translate(0, -.002, 0)
+  }, rows, 36, paint)
+  // Place crystals at actual vertices, clear of the thin rim.
+  const parts = [slice], pos = slice.attributes.position, normal = slice.attributes.normal
+  for (let k = 0; k < 6; k++) {
+    const i = 1 + Math.floor(180 * random()), s = lerp(.00024, .00052, random())
+    const at = v().fromBufferAttribute(pos, i).addScaledVector(v().fromBufferAttribute(normal, i), .3 * s)
+    const grain = skin((p, t, a) => p.set(s * sin(t * Math.PI) * cos(a), .7 * s * cos(t * Math.PI),
+      -s * sin(t * Math.PI) * sin(a)).add(at), [0, .5, 1], 4, () => SALT)
+    parts.push(grain)
+  }
+  const shape = mergeGeometries(parts), p = shape.attributes.position
+  const uv = new Float32BufferAttribute(new Float32Array(p.count * 2), 2)
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / .025 + f, -p.getZ(i) / .025 + g)
+  return shape.setAttribute('uv', uv)
 }
 
 // ---- Nuts ----

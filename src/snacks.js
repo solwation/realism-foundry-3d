@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { noise } from './finishes.ts'
+import { crispDetail, noise, textileTangents } from './finishes.ts'
 import { material } from './materials.js'
 import { arc, turn } from './mug.js'
 import { HEART, dillCrown, icingText, pegOf, ribbon, shapes } from './snack-shapes.js'
@@ -12,7 +12,7 @@ const RIBBONS = { blue: 0x2356a8, red: 0xb3202c, green: 0x2c7a45 }
 // Metres. How many there are, how far they may tilt, and the bowl they come in.
 const CUP = { radius: .06, height: .0425, foot: .031 }, SMALL = { radius: .047, height: .031, foot: .025 }, DISH = { radius: .09, height: .036, foot: .05, cell: .0024 }, WIDE = { radius: .1, height: .044, foot: .054, cell: .0024 }
 const SERVED = {
-  crisps: { name: 'Crisps', count: 22, tilt: .45, bowl: CUP, spread: .74 },
+  crisps: { name: 'Crisps', count: 22, clearance: .0012, tilt: .54, bowl: CUP, spread: .84 },
   nuts: { name: 'Nuts', count: 40, tilt: .5, bowl: SMALL, spread: .9 },
   buns: { name: 'Buns', count: 7, tilt: .35, bowl: DISH, spread: .62 },
   crayfish: { name: 'Crayfish', count: 9, tilt: .2, bowl: WIDE, spread: .5, star: true },
@@ -50,7 +50,7 @@ function bowlGeometry(line, sides) {
  * Drops pieces one by one into a bowl, each where it comes to lie lowest of the places tried.
  * The ground is a height for every cell, so a piece rests on what is under it and never in it.
  */
-function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star }, random, stalks = []) {
+function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star, clearance = 0 }, random, stalks = []) {
   const n = Math.ceil(2 * (radius + .05) / step), middle = n / 2, ground = new Float32Array(n * n)
   // The bowl's inside and rim, seen from above.
   const inside = line.slice(line.reduce((best, p, i) => p[1] > line[best][1] ? i : best, 0)).reverse()
@@ -85,7 +85,7 @@ function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star
     }
     for (const [[i, j], , high] of best.cells) {
       const at = (j + best.dz + Math.floor(middle)) * n + i + best.dx + Math.floor(middle)
-      ground[at] = Math.max(ground[at], high + best.y)
+      ground[at] = Math.max(ground[at], high + best.y + clearance)
     }
     return best.pose.setPosition(best.dx * step, best.y + .0002, best.dz * step)
   })
@@ -168,7 +168,10 @@ export function snacks(options = {}) {
   root.name = 'Snacks'
   const coat = new MeshStandardMaterial({ name: food, vertexColors: true, roughness: COAT[food], metalness: 0 })
   // The light crisp is one sheet.
-  if (light && food === 'crisps') coat.side = DoubleSide
+  if (food === 'crisps') {
+    if (light) coat.side = DoubleSide
+    else if (!dish || Math.round(served * count)) Object.assign(coat, crispDetail())
+  }
   function add(part, geometry, surface) {
     const mesh = new Mesh(geometry.scale(size, size, size), surface)
     mesh.name = part
@@ -176,7 +179,11 @@ export function snacks(options = {}) {
     return mesh
   }
   // Each piece has its own shape, the same one in the bowl, in the hand and for either detail.
-  const piece = (i, small = light) => shape(noise((seed + 1) * 7919 + i * 104729), small, i, { word })
+  const piece = (i, small = light, packing = false) => {
+    const geometry = shape(noise((seed + 1) * 7919 + i * 104729), small, i, { word, packing })
+    if (food === 'crisps' && !small) textileTangents(geometry, 0)
+    return geometry
+  }
   const boxed = g => { g.computeBoundingBox(); return g.boundingBox }
 
   if (!dish) {
@@ -202,8 +209,9 @@ export function snacks(options = {}) {
       const way = -HALF + a, at = (r, y) => [r * Math.cos(way), y, r * Math.sin(way)]
       return small => dillCrown(noise(seed * 3 + i), small, at(.066, .012), at(.094 * k, .095 * k))
     }) : []
-    // Both details lie alike, so the pile is worked out on the light shapes.
-    const rough = Array.from({ length: total }, (_, i) => piece(i, true))
+    // Use the same contact surface at both detail levels. A single sheet
+    // reserves clearance for its thickness and the bubbles on both faces.
+    const rough = Array.from({ length: total }, (_, i) => piece(i, true, true))
     places = heap(bowlLine(bowl, false), bowl, rough, SERVED[food], random, sprigs.map(f => f(true)))
     if (sprigs.length) add('Dill', mergeGeometries(sprigs.map(f => f(light))), new MeshStandardMaterial({ name: 'dill', vertexColors: true, roughness: .75 }))
   } else if (food === 'pretzels') {
