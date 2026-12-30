@@ -2157,6 +2157,11 @@ The figure stands on Y=0 and faces +Z, with the origin on the ground below the h
 Every human here is invented and dressed. A likeness of a real person belongs in that
 person's own project, as options and a skin map on top of this generator.
 
+**Release note · Adult proportions (#136).** Existing recipes keep their stature
+and may look different when regenerated. Shorter adults have larger heads and
+taller adults smaller heads than before. The saved Woman, Checked shirt, Walker
+and Older man reflect this change. Figure 1 at 1.75 m keeps its previous shape.
+
 ![Six invented people from the generator](examples/people.jpg)
 
 ```sh
@@ -2172,6 +2177,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 
 - **height** is the stature from floor to crown, 1.45–2.1 m, default 1.75. It includes the
   soles of any shoes. Hair and hats can extend above the crown.
+  Most of the change in height goes to the legs, torso and neck. The head
+  follows one fifth of the percentage change in height from a reference of
+  1.61 m at **figure** 0 to 1.75 m at 1, interpolated in between. This is a
+  modelling choice for adults. Eyes, hair and hats follow the head. For a
+  rigged character, take attachments from the bones of the generated figure.
 - **figure** runs from 0 (woman) to 1 (man). **age** is 25–90 in whole years. Nobody
   younger is modelled. **weight** and **muscle** run from −1 to 1.
 - **figure** shapes the face with the body. Towards 0 the brows are finer, higher and

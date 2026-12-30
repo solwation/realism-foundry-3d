@@ -704,5 +704,5 @@ export function dressHead(root, mesh, o, colour, eyeY, eyeZ, scale) {
   }
   const head = { skin: geometry('Skin'), hair: geometry('Hair') }
   const { form } = drain(fit(head, { ...o, colour }, origin, scale, landmarks, never))
-  mesh('Hat', form, finishOf({ ...o, colour }))
+  mesh('Hat', form, finishOf({ ...o, colour }), undefined, scale)
 }

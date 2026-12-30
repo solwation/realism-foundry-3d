@@ -319,6 +319,30 @@ function standOn(p, name, scale, fitted) {
   sides.forEach((side, i) => placeFoot(p, side, ankles[i], { heading: feet[i].heading, pitch: planted[i].pitch }))
 }
 
+// The two neutral adult shapes stand about 1.61 and 1.75 m tall. Give the
+// head one fifth of the relative change in stature. Work down from the crown
+// so it stays at exactly the requested height, including after a head edit.
+function stature({ points, joints }, look, { height, figure }, low, crown, number) {
+  const ratio = .2 + .8*mixed(1.61, 1.75, figure)/height
+  const neck = joints[number('neck')][1], axis = joints[number('head')][2]
+  const chin = look.eyeY - .12, lift = (crown - chin)*(1 - ratio)
+  function adjust(p, i) {
+    const y = p[i+1]
+    // Spread the difference through legs and trunk. Keep the feet still
+    // and translate the whole hand together so its grip doesn't stretch.
+    const body = lift*(.65*ease(y, .14, .67) + .35*ease(y, 1, neck - .07))
+    const head = ease(y, neck - .04, chin)
+    p[i] *= 1 + head*(ratio - 1)
+    p[i+1] += mixed(body, (crown - y)*(1 - ratio), head) - low
+    p[i+2] += head*(p[i+2] - axis)*(ratio - 1)
+  }
+  for (let i = 0; i < points.length; i += 3) adjust(points, i)
+  for (const joint of joints) adjust(joint, 0)
+  // Eyes, hair and hats use the original head units, including for points
+  // on the shoulders where long locks come to rest.
+  return { ratio, eyeY: (crown - low)/ratio + (look.eyeY - crown), eyeZ: axis/ratio + (look.eyeZ - axis) }
+}
+
 /**
  * A whole invented adult, dressed, facing +Z with the soles on Y=0. height is the
  * stature from floor to crown without hair. One body for every figure, age, weight
@@ -377,10 +401,10 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   for (const { first, count } of parts) for (let i = 3*first+1; i < 3*(first+count); i += 3) {
     low = Math.min(low, points[i]); crown = Math.max(crown, points[i])
   }
-  for (let i = 1; i < points.length; i += 3) points[i] -= low
-  const { eyeX, eyeZ, width, length, eyeSize } = look, eyeY = look.eyeY - low, scale = o.height/(crown - low)
+  const { ratio, eyeY, eyeZ } = stature(body, look, o, low, crown, number)
+  const { eyeX, width, length, eyeSize } = look, scale = o.height/(crown - low), headScale = scale*ratio
 
-  const local = i => [points[i]*1000, (points[i+1] - eyeY)*1000, (points[i+2] - eyeZ)*1000]
+  const local = i => [points[i]*1000/ratio, (points[i+1]/ratio - eyeY)*1000, (points[i+2]/ratio - eyeZ)*1000]
   const near = part => Array.from({ length: part.index.length/3 }, (_, t) => [0, 1, 2].map(k => local(3*part.index[3*t + k])))
   const torso = parts.find(p => p.name === (shirt ? 'shirt' : chest ? 'chest' : 'sportsTop'))
   const tint = chest && chestDetail(points, torso)
@@ -393,7 +417,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
       for (let k = 0; k < 3; k++) look.colours[3*i+k] *= gain
     }
   }
-  const joints = body.joints.map(([x, y, z]) => [x*scale, (y - low)*scale, z*scale])
+  const joints = body.joints.map(([x, y, z]) => [x*scale, y*scale, z*scale])
   const footwear = shoes && !classic && fitShoes(o, clothColours[o.shoes], points, parts, scale, joints, number)
   const normals = normalsOf(points, parts.flatMap(part => [...part.index]))
   // Smooth adjoining skin patches, including where three meet at a shoulder.
@@ -413,7 +437,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   }
   if (!shirt) join('skin', 'arms', 'chest', 'shoulders', 'midriff', 'tuck')
   if (!trousers) join('legs', classic ? 'ankles' : 'feet')
-  const strands = bristles(points, normals, skin, o)
+  const strands = bristles(points, normals, skin, o, ratio)
   // Bones are only needed when the figure leaves its rest pose or keeps them.
   const bones = (rigs[o.skeleton] || o.stand !== 'flat' || o.hold !== 'none') && buildBones(list, joints)
   const ties = i => [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
@@ -463,7 +487,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     }
     eyes.normal.push(...ball.normal); eyes.colours.push(...ball.colours); eyes.index.push(...ball.index.map(i => i + first))
   }
-  mesh('Eyes', eyes, { name: 'eyes', roughness: .2 })
+  mesh('Eyes', eyes, { name: 'eyes', roughness: .2 }, undefined, headScale)
   // The dark behind the lips, so an open mouth never shows the inside of the head.
   const mouth = { position: [], index: [] }
   for (let i = -11; i <= 11; i++) {
@@ -471,7 +495,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     for (const y of [-6 - 7*o.speech, 4]) mouth.position.push(x*width/1000, eyeY + (look.mouthY + y)*length/1000, eyeZ + z/1000)
     if (i > -11) mouth.index.push(a-2, a, a+1, a+1, a-1, a-2)
   }
-  mesh('Mouth', { ...mouth, normal: normalsOf(mouth.position, mouth.index) }, { name: 'mouth', color: 0x2c1512, roughness: .7 })
+  mesh('Mouth', { ...mouth, normal: normalsOf(mouth.position, mouth.index) }, { name: 'mouth', color: 0x2c1512, roughness: .7 }, undefined, headScale)
   const growth = { roughness: .56, map: strandTexture(), alphaTest: .4, side: DoubleSide }, base = new Color(hairColours[o.hairColour]), silver = new Color(0xc4beb4), band = new Color(outer)
   // The texture's streaks darken the hair, so its colour is lifted to match. Bristles turn grey one by one.
   const dyed = (tones, only) => tones.flatMap((tone, i) => {
@@ -483,17 +507,17 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     if (only !== null && hair.scalp[i]) c.lerp(bare.color, hair.scalp[i])
     return [c.r, c.g, c.b]
   })
-  if (strands.index.length) mesh('Bristles', { ...strands, colours: dyed(strands.tones, null) }, { name: 'bristles', roughness: .56, side: DoubleSide }, i => ties(strands.roots[Math.floor(i/5)]))
+  if (strands.index.length) mesh('Bristles', { ...strands, colours: dyed(strands.tones, null) }, { name: 'bristles', roughness: .56, side: DoubleSide }, i => ties(strands.roots[Math.floor(i/5)]), headScale)
   if (hair) {
     const position = hair.position.map((v, i) => v/1000 + [0, eyeY, eyeZ][i % 3])
     mesh('Hair', { position, uv: hair.uv, index: hair.index, colours: dyed(hair.tones, hair.band), normal: normalsOf(position, hair.index, true) }, { name: 'hair', ...growth }, i => {
       // Long hair follows the head down to the neck and lies still on the shoulders.
-      const y = position[3*i + 1], [head, neck] = ['head', 'neck'].map(name => body.joints[number(name)][1] - low), a = Math.round(255*ease(y, neck, head)), b = Math.round(255*ease(y, neck - .12, neck))
+      const y = position[3*i + 1], [head, neck] = ['head', 'neck'].map(name => body.joints[number(name)][1]/ratio), a = Math.round(255*ease(y, neck, head)), b = Math.round(255*ease(y, neck - .12, neck))
       return a === 255 ? [[number('head'), 0, 0, 0], [255, 0, 0, 0]] : a ? [[number('head'), number('neck'), 0, 0], [a, 255 - a, 0, 0]] : b === 255 ? [[number('neck'), 0, 0, 0], [255, 0, 0, 0]]
         : [[...b ? [number('neck')] : [0], number('upperChest'), 0, 0], [b, 255 - b, 0, 0]]
-    })
+    }, headScale)
   }
-  if (o.hat !== 'none') dressHead(root, mesh, o, clothColours[o.hatColour], eyeY, eyeZ, scale)
+  if (o.hat !== 'none') dressHead(root, mesh, o, clothColours[o.hatColour], eyeY, eyeZ, headScale)
   const fabrics = {
     Shirt: o.top === 'button-up' ? 'plain' : 'knit', Trousers: 'twill', Briefs: 'knit', SportsTop: 'knit',
     Sleeves: 'plain', Tailoring: o.top === 'polo' ? 'knit' : 'plain',
@@ -625,9 +649,9 @@ function skinTexture(o, map, facialHair) {
 }
 
 // Beard, moustache and brows, hair by hair. Each is rooted in the skin, lies the way it grows and ends in a point.
-function bristles(points, normals, part, o) {
+function bristles(points, normals, part, o, ratio) {
   const { at, eyeX, seam } = faceSurface(), beard = beardStyles[o.beard], out = { position: [], normal: [], tones: [], index: [], roots: [], regions: [] }, cells = { beard: [], brow: [] }
-  const place = i => [points[3*i], points[3*i+1], points[3*i+2]].map(v => v*1000)
+  const place = i => [points[3*i], points[3*i+1], points[3*i+2]].map(v => v*1000/ratio)
   for (let t = 0; t < part.index.length; t += 3) {
     const ids = [...part.index.subarray(t, t + 3)], home = [0, 1, 2].map(k => ids.reduce((s, i) => s + at[i - part.first][k], 0)/3)
     if (home[1] < -135 || home[1] > 32 || home[2] < -92) continue

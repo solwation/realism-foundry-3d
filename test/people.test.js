@@ -33,6 +33,35 @@ test('a human stands on Y=0 at the requested stature and repeats exactly', () =>
   }
 })
 
+test('adult stature changes mostly below the chin, with the same eyes, joints and crown', () => {
+  for (const figure of [0, .5, 1]) {
+    const sample = (height, shoes) => {
+      const { root } = human({ height, figure, shoes, hair: 'none', skeleton: 'humanoid' })
+      const skin = root.getObjectByName('Skin').geometry, eyes = root.getObjectByName('Eyes').geometry.attributes.position
+      // Same midline vertex under the chin in every mix, and the two pupil centres.
+      const chin = skin.attributes.position.getY(1126), head = height - chin
+      const ipd = eyes.getX(0) - eyes.getX(eyes.count/2)
+      const pivot = root.getObjectByName('head').getWorldPosition(new T.Vector3())
+      near(boxOf(root).min.y, 0)
+      near(boxOf(root.getObjectByName('Skin')).max.y, height)
+      assert.ok(head > .19 && head < .25 && ipd > .053 && ipd < .064)
+      assert.ok(chin < pivot.y && pivot.y < eyes.getY(0))
+      return { head, ipd, eyeDrop: height - eyes.getY(0), jointDrop: height - pivot.y, index: skin.index.array }
+    }
+    const usual = sample(1.75, 'charcoal')
+    if (figure === 1) near(usual.head, .22709, .0001)
+    if (figure === 0) near(usual.head, .20859, .0001)
+    for (const shoes of ['none', 'charcoal']) {
+      const short = sample(1.45, shoes), tall = sample(2.1, shoes)
+      // A 45% increase in stature gives less than 10% more head height.
+      const growth = tall.head/short.head
+      assert.ok(growth > 1 && growth < 1.1)
+      for (const key of ['ipd', 'eyeDrop', 'jointDrop']) near(tall[key]/short[key], growth, 1e-5)
+      for (const other of [short, tall]) assert.deepEqual(other.index, usual.index)
+    }
+  }
+})
+
 test('vertex colours stay within glTF limits for every skin and hair colour', () => {
   for (const [skin, hairColour] of [['porcelain', 'white'], ['fair', 'blond'], ['deep', 'black']]) human({ skin, hairColour, beard: 'moustache', grey: 1 }).root.traverse(({ name, geometry }) => {
     if (geometry?.attributes.color) assert.ok(geometry.attributes.color.array.every(v => v >= 0 && v <= 1), skin + ' ' + name)
@@ -170,19 +199,21 @@ test('shape comes from the body options and never from skin colour', () => {
 })
 
 test('figure shapes the face as well as the body, on the same vertices', () => {
-  // Millimetres on a bald head of the usual height, from the middle of the eyes.
+  // Sample the jaw, lips and brows at the same scale, using the distance from the
+  // eyes to the crown. The different figures now have different head sizes.
   const faceOf = options => {
     const { root } = human({ hair: 'none', ...options }), skin = root.getObjectByName('Skin').geometry, p = skin.attributes.position
     const eyes = boxOf(root.getObjectByName('Eyes')), mouth = boxOf(root.getObjectByName('Mouth')), hairs = root.getObjectByName('Bristles').geometry.attributes.position
-    const eyeY = (eyes.min.y + eyes.max.y)/2, level = (mouth.min.y + mouth.max.y)/2 - .012
+    const eyeY = (eyes.min.y + eyes.max.y)/2, mm = (boxOf(root.getObjectByName('Skin')).max.y - eyeY)/109
+    const level = (mouth.min.y + mouth.max.y)/2 - 16*mm
     let jaw = 0, cheek = 0, brow = 0, lips = 0
-    for (let i = 0; i < p.count; i++) if (p.getZ(i) > eyes.max.z - .075) {
-      if (Math.abs(p.getY(i) - level) < .004) jaw = Math.max(jaw, Math.abs(p.getX(i)))
-      if (Math.abs(p.getY(i) - eyeY + .022) < .004) cheek = Math.max(cheek, Math.abs(p.getX(i)))
-      if (Math.abs(p.getX(i)) < .004 && Math.abs(p.getY(i) - mouth.max.y + .004) < .012) lips = Math.max(lips, p.getZ(i) - mouth.max.z)
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) > eyes.max.z - 75*mm) {
+      if (Math.abs(p.getY(i) - level) < 4*mm) jaw = Math.max(jaw, Math.abs(p.getX(i)))
+      if (Math.abs(p.getY(i) - eyeY + 22*mm) < 4*mm) cheek = Math.max(cheek, Math.abs(p.getX(i)))
+      if (Math.abs(p.getX(i)) < 4*mm && Math.abs(p.getY(i) - mouth.max.y + 4*mm) < 12*mm) lips = Math.max(lips, p.getZ(i) - mouth.max.z)
     }
     for (let i = 0; i < hairs.count; i++) brow += hairs.getY(i)/hairs.count
-    return { taper: jaw/cheek, brow: (brow - eyeY)*1000, hairs: hairs.count/5, lips: lips*1000, eyes, index: skin.index.array, count: p.count }
+    return { taper: jaw/cheek, brow: (brow - eyeY)/mm, hairs: hairs.count/5, lips: lips/mm, eyes, index: skin.index.array, count: p.count }
   }
   for (const age of [30, 70]) {
     const [woman, between, man] = [0, .5, 1].map(figure => faceOf({ figure, age }))
