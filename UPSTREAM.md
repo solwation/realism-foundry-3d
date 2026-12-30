@@ -12,7 +12,8 @@ and avoids a runtime connection to GitHub. From the Foundry clone, run
 
 ```sh
 git fetch origin --tags
-node tools/sync.js update ../my-app v0.1.0 clock glass materials human
+git checkout --detach v0.3.0
+node tools/sync.js update ../my-app v0.3.0 clock glass materials human
 node tools/sync.js verify ../my-app
 ```
 
@@ -33,7 +34,8 @@ Follow [the downstream agent workflow](DOWNSTREAM.md) on every stable release.
 Use the latest published stable release from GitHub, never an arbitrary tag.
 
 Exit 0 means current. Exit 3 means an update is available. Other failures
-need investigation. On 3, have a worker review the release and run
+need investigation. On 3, have a worker review the release, check out `$tag` in
+the Foundry clone so the sync tool matches it, and run
 `node tools/sync.js update ../my-app "$tag"` in an isolated checkout.
 Inspect the diff and run host tests and a visual comparison before committing.
 The selected modules carry forward. The tool checks Git ancestry and stops on

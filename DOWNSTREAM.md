@@ -42,9 +42,12 @@ changes for upstream review. Never classify that as current.
    diff of the selected files. Trace each file through imports, saved recipes,
    generated outputs, adapters and user-visible views. Check default values,
    dimensions, origin, dependencies, file formats and mobile budgets.
-2. In an isolated clean host checkout run
-   `node tools/sync.js update "$HOST" "$tag"`, then verify again. Review
-   changes to the sync tool before using a newer implementation. A changed
+2. Review changes to the sync tool, then run `git checkout --detach "$tag"` in
+   the Foundry clone. **Always update with the tool from the target release.** An
+   older tool does not know about files added since and can install a module that
+   fails to import. In an isolated clean host checkout run
+   `node tools/sync.js update "$HOST" "$tag"`, then verify again. If an older
+   tool was used, run the same update again with the right one. A changed
    selection or removed module needs an explicit migration. Keep local placement,
    branding and settings outside the snapshot.
 3. Select checks by actual impact.
