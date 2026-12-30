@@ -1,4 +1,5 @@
 // node --test ci/recipes.js
+// PART=2/3 runs the second of three equal parts, for CI. Without it everything runs.
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
@@ -8,7 +9,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { Box3, REVISION } from 'three'
 import project from '../package.json' with { type: 'json' }
-import { casesFor, catalog, rejectedFor } from './cases.js'
+import { casesFor, catalog, dealer, rejectedFor } from './cases.js'
 import { inspect } from './glb.js'
 
 const root = join(import.meta.dirname, '..'), out = mkdtempSync(join(tmpdir(), 'foundry-recipes-'))
@@ -28,12 +29,14 @@ async function each(items, work) {
 }
 const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-5, `${what}: ${a} instead of ${b}`)
 
+const deal = dealer(process.env.PART)
 for (const kind of Object.keys(catalog.recipes)) {
+  const cases = deal(casesFor(kind)), refused = deal(rejectedFor(kind))
   test(kind + ' generates a sound file at every limit and choice', async () => {
     const { origin, parameters } = catalog.recipes[kind], problems = []
     const plain = await make(kind, {})
     assert.ok(plain.bytes, plain.error)
-    await each(casesFor(kind), async ({ name, key, value, options, isDefault }) => {
+    await each(cases, async ({ name, key, value, options, isDefault }) => {
       const { bytes, error } = await make(kind, options)
       if (!bytes) return problems.push(name + ': ' + error)
       const { problems: found, bounds, size, meshes } = await inspect(bytes)
@@ -55,7 +58,7 @@ for (const kind of Object.keys(catalog.recipes)) {
 
   test(kind + ' refuses invalid options and writes nothing', async () => {
     const accepted = []
-    await each(rejectedFor(kind), async options => {
+    await each(refused, async options => {
       const { path, bytes } = await make(kind, options)
       if (bytes || existsSync(path)) accepted.push(options)
     })
@@ -65,7 +68,7 @@ for (const kind of Object.keys(catalog.recipes)) {
 
 // Three.js itself shapes some parts, so saved files belong to the locked version.
 const skip = REVISION !== project.devDependencies.three.split('.')[1] && 'made with the locked Three.js'
-for (const { name, path, kind, options } of catalog.saved) {
+for (const { name, path, kind, options } of deal(catalog.saved)) {
   test('saved model is current: ' + name, { skip }, async () => {
     const [saved, fresh] = await Promise.all([readFileSync(join(root, path)), (await make(kind, options)).bytes].map(inspect))
     assert.deepEqual(saved.problems, [])

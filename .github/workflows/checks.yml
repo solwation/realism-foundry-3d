@@ -8,8 +8,8 @@ on:
 permissions:
   contents: read
 jobs:
-  recipes:
-    name: Recipes, Three.js ${{ matrix.three }}
+  units:
+    name: Unit tests, Three.js ${{ matrix.three }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -31,7 +31,32 @@ jobs:
         env:
           THREE: ${{ matrix.three }}
       - run: npm test
+  recipes:
+    # The slowest check, so three machines share it. See dealer in ci/cases.js.
+    name: Recipes ${{ matrix.part }}, Three.js ${{ matrix.three }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        three: ['0.170.0', locked]
+        part: ['1/3', '2/3', '3/3']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
+      - if: matrix.three != 'locked'
+        run: npm install --no-save --ignore-scripts --no-audit --no-fund "three@$THREE"
+        env:
+          THREE: ${{ matrix.three }}
       - run: node --test ci/recipes.js
+        env:
+          PART: ${{ matrix.part }}
   consumer:
     name: Install in a consumer project
     runs-on: ubuntu-latest

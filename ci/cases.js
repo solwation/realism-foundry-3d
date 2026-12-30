@@ -7,6 +7,14 @@ export const limitOf = (parameters, p) => p.maxRatioOfDiameter ? parameters.diam
 // Two colours stand for all.
 export const choicesOf = p => p.type === 'finish' ? catalog.finishes : p.type === 'colour' ? ['#14202c', '#f4e8d0'] : p.enum
 
+/** Deals everything it is handed out to several machines. '2/3' keeps every third thing, from the second on. */
+export function dealer(part = '1/1') {
+  const [mine, of] = part.split('/').map(Number)
+  if (!(Number.isInteger(mine) && Number.isInteger(of) && mine >= 1 && mine <= of)) throw Error('Expected a part such as 2/3')
+  let dealt = 0
+  return items => items.filter(() => dealt++ % of === mine - 1)
+}
+
 export function casesFor(kind) {
   const { parameters, example } = catalog.recipes[kind]
   const cases = [{ name: 'default', options: {} }, { name: 'example', options: example }]
