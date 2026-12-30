@@ -1742,6 +1742,42 @@ The shoe bends between the existing foot and toe bones. These are fitted
 surfaces without cloth, hair or strap simulation. Extreme poses can let
 strands or the trouser hem cross an edge.
 
+#### Fit a hat to a host's animated head
+
+Sync the `people` module. [fitHeadHat](src/hats.js) uses the same cuts,
+fittings and materials on a host's own head. Supply neutral head-local
+coordinates in metres, +Y up, +Z forward, with the origin inside the skull
+at eye level. Bake any head proportions into the geometry before fitting.
+Use triangulated Three.js `BufferGeometry` surfaces, indexed or unindexed,
+and `[x,y,z]` points in the same frame.
+
+```js
+import { fitHeadHat } from './src/realism-foundry-3d/hats.js'
+
+const { hat, hair } = fitHeadHat({
+  skin: headSurface, hair: looseHair.geometry,
+  ears: earTops, brows: browTops
+}, { hat: 'felt', tilt: -.1, lean: -.08, side: -1 })
+headJoint.add(hat)
+looseHair.geometry = hair
+```
+
+- `skin` includes the crown and jaw. For `felt` (default) or `tuft`, pass
+  nonempty lists `ears` and `brows` with the highest points to clear on both
+  sides. Include glasses if worn. `side` chooses the feather or brush on
+  local +X (`1`, default, the wearer's left) or −X (`-1`).
+- For `party` and `foil`, supply `chin`, a single point under the chin
+  where the strap runs. Optional `crown` replaces the skin as the support
+  for the cone, for example a continuous shell of close-cropped hair.
+- Optional `hair` supplies loose strands to press down. The result contains
+  a fitted clone with the same vertex order and a separate `hat` mesh.
+  Keep the original geometry for refitting or removing the hat. Attach both
+  to the same moving frame. The strap follows the head rigidly.
+- `tilt` toward +X and `lean` toward +Z each take −0.18 to 0.18 radians,
+  default 0.045 and −0.03. These and `side` belong only to this fitting API.
+  `hatSize`, `hatDetail`, `partyPattern` and `seed` follow the human recipe.
+  `colour` is an integer sRGB colour, default `0x3c7a4e`.
+
 ### Skin maps
 
 Pass a map of your own as `human({ ...options, skinMap })`. It is `{ data, width, height }`

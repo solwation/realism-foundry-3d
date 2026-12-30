@@ -61,6 +61,14 @@ async function use(path) {
       const points = await build(profile, { 'head/feature': .5 })
       if (points[0][0] !== 2.5) throw Error('Unexpected offline human mix')
     }
+    if (${files.includes('hats.js')}) {
+      const { SphereGeometry } = await import('three')
+      const skin = new SphereGeometry(1, 24, 16).scale(.08, .11, .1)
+      const { hat } = modules.find(m => m.fitHeadHat).fitHeadHat({
+        skin, ears: [[-.08,.02,0], [.08,.02,0]], brows: [[0,.02,.1]]
+      }, { tilt: -.1, side: -1, hatDetail: 'low' })
+      if (!hat.isMesh || !hat.geometry.index.count) throw Error('Expected a fitted hat')
+    }
     for (const lib of modules) {
       if (!Object.keys(lib).length) throw Error('Empty module')
       for (const kind of kinds) if (typeof lib[kind] === 'function') {

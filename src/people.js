@@ -1,5 +1,5 @@
 import { textile, textileTangents } from './finishes.ts'
-import { BoxGeometry, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
+import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import { bindEdges, dressHuman, lineHems } from './clothes.js'
 import { poseCloth } from './cloth.js'
@@ -8,7 +8,7 @@ import { walk } from './walk.js'
 import { holdMug } from './mug-grip.js'
 import { holdVessel, vessel } from './grip.js'
 import { dressHead } from './hats.js'
-import { Form } from './patches.js'
+import { cross, normalsOf, surfaceGeometry, unit } from './patches.js'
 import { humanData } from './human-data.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, growHair, hairStyles, jitter, lipLow, strandTexture } from './hair.js'
@@ -58,8 +58,6 @@ const ease = (x, a, b) => { const t = clamp((x - a)/(b - a)); return t*t*(3 - 2*
 const bump = (x, r) => Math.exp(-(x*x)/(r*r))
 const add = (a, b, s = 1) => a.map((v, i) => v + b[i]*s), sub = (a, b) => add(a, b, -1)
 const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
-const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
-const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v/l) }
 
 let library
 /** The shared surface: parts, triangles, bones and every body type. */
@@ -181,22 +179,6 @@ function face(body, o, skinPart) {
     colours.set([skin.r*shade*(1+.07*lips+.05*flush), skin.g*shade*(1-(.60*lips+1.3*flush)*fade), skin.b*shade*(1-(.45*lips+flush)*fade)], c)
   }
   return { colours, eyeX, eyeY, eyeZ, width, length, eyeSize, mouthY, mouthZ }
-}
-
-// weld: vertices at the same place share a normal.
-function normalsOf(position, index, weld) {
-  const out = new Float32Array(position.length), at = i => [position[3*i], position[3*i+1], position[3*i+2]]
-  for (let i = 0; i < index.length; i += 3) {
-    const [a, b, c] = [index[i], index[i+1], index[i+2]], A = at(a), n = cross(sub(at(b), A), sub(at(c), A))
-    for (const v of [a, b, c]) for (let k = 0; k < 3; k++) out[3*v+k] += n[k]
-  }
-  if (weld) {
-    const same = new Map(), key = i => at(i).map(v => Math.round(v*1e6)).join()
-    for (let i = 0; i < out.length/3; i++) { const k = key(i), sum = same.get(k) ?? [0, 0, 0]; for (let n = 0; n < 3; n++) sum[n] += out[3*i + n]; same.set(k, sum) }
-    for (let i = 0; i < out.length/3; i++) out.set(same.get(key(i)), 3*i)
-  }
-  for (let i = 0; i < out.length; i += 3) out.set(unit([...out.subarray(i, i + 3)]), i)
-  return out
 }
 
 // Concentric rings give the pupil and the edge of the iris a sharp boundary.
@@ -363,19 +345,8 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   const root = new Group()
   root.name = 'Human'
   const mesh = (name, source, material, ties, unit = scale) => {
-    const { position, normal, index, colours, uv } = source
-    const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new BufferAttribute(Float32Array.from(position, v => v*unit), 3))
-    if (normal) geometry.setAttribute('normal', new BufferAttribute(Float32Array.from(normal), 3))
-    if (colours) geometry.setAttribute('color', new BufferAttribute(Float32Array.from(colours, v => Math.min(1, v)), 3))
-    if (uv) geometry.setAttribute('uv', new BufferAttribute(Float32Array.from(uv), 2))
-    geometry.setIndex([...index])
-    if (!normal && !(source instanceof Form)) geometry.computeVertexNormals()
-    if (source instanceof Form) {
-      const n = normalsOf(position, index, true)
-      for (let i = 0; i < n.length; i += 3) if (!n[i] && !n[i+1] && !n[i+2]) n[i+1] = 1
-      geometry.setAttribute('normal', new BufferAttribute(n, 3))
-    }
+    const { position, colours } = source
+    const geometry = surfaceGeometry(source, unit)
     if (bones) {
       // Which bones carry each vertex. What sits on the head goes with it.
       const index = [], weight = []
