@@ -1,5 +1,5 @@
 import { Box3, BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute,
-  Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
+  DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { quayMap, WINDOW_SPAN, WATERLINE } from './quay.js'
 
 // Pane metres, as in UntappdBolaget boats.ts. Positive X is the bow.
@@ -18,11 +18,12 @@ const white = new Color(.83,.83,.8), dark = new Color(.07,.09,.11)
 
 // Packet of solid fittings with one draw per finish, even for the saloon windows.
 function batch() {
-  const positions = [], normals = [], colours = []
+  const positions = [], normals = [], colours = [], indices = []
   function add(g, colour) {
     const { position, normal } = g.attributes
-    for (let j = 0; j < g.index.count; j++) {
-      const i = g.index.getX(j)
+    const offset = positions.length/3
+    for (const index of g.index.array) indices.push(offset + index)
+    for (let i = 0; i < position.count; i++) {
       positions.push(position.getX(i), position.getY(i), position.getZ(i))
       normals.push(normal.getX(i), normal.getY(i), normal.getZ(i))
       colours.push(colour.r, colour.g, colour.b)
@@ -33,6 +34,7 @@ function batch() {
   }
   function mesh(name, options) {
     const g = new BufferGeometry()
+    g.setIndex(indices)
     for (const [key, values] of [['position',positions],['normal',normals],['color',colours]]) {
       g.setAttribute(key, new Float32BufferAttribute(values, 3))
     }
@@ -43,11 +45,16 @@ function batch() {
   return { add, block, mesh }
 }
 
+// Relative half-beam along the deck, shared by the sheer and the rail.
+function breadth(t) {
+  return (.8 + .2*Math.sin(Math.PI * t)) * (1-.97*t**5)
+}
+
 function hull(ferry, half, low, colour, evening) {
   const { deck, draught } = ferry ? FERRY : HULL
   const beam = ferry ? .057 : .022, stern = ferry ? .01-half : -half
-  const levels = low ? [-draught,.011,deck] : [-draught,-.009,0,.011,deck]
-  const segments = low ? 6 : 16
+  const levels = low ? [-draught,.011,deck] : [-draught,-.014,-.011,-.007,-.003,0,.0013,.011,deck]
+  const segments = low ? 6 : 40
   const position = [], index = [], colours = []
   for (let j = 0; j < levels.length; j++) {
     const y = levels[j], drop = deck-y
@@ -55,11 +62,14 @@ function hull(ferry, half, low, colour, evening) {
     const tint = colour
     for (let i = 0; i <= segments; i++) {
       const t = i / segments
-      const x = aft + t*(fore-aft)
-      const width = beam * (.8 + .2*Math.sin(Math.PI * t)) * (1-.97*t**5) * (1-.61*(drop/(deck+draught))**3)
+      // Bend the stem between the profile endpoints. Raise the gunwale
+      // towards the ends without moving the waterline or house seats.
+      const rise = low ? 0 : (ferry ? .006 : .003) * (t**5 + .45*(1-t)**4)
+      const x = aft + t*(fore-aft) + (low ? 0 : .16*drop*(1-drop/(deck+draught))*t**5)
+      const width = beam * breadth(t) * (1-.61*(drop/(deck+draught))**3)
       for (const s of [-1,1]) {
         const n = position.length/3
-        position.push(x,y,s*width)
+        position.push(x,y + rise*Math.max(0,(y-.011)/(deck-.011)),s*width)
         colours.push(tint.r,tint.g,tint.b)
         if (!i) continue
         if (s < 0) {
@@ -89,16 +99,21 @@ function hull(ferry, half, low, colour, evening) {
   const smooth = new Map(), v = new Vector3()
   const { normal, color, position: points } = faces.attributes
   for (let i = 0; i < normal.count; i += 3) {
-    const pale = ferry && Math.max(points.getY(i), points.getY(i+1), points.getY(i+2)) > .011001
+    const top = Math.max(points.getY(i), points.getY(i+1), points.getY(i+2))
+    const bottom = Math.min(points.getY(i), points.getY(i+1), points.getY(i+2))
+    const stripe = !low && top <= .00131 && bottom >= 0
+    const cap = !low && bottom > .01101
+    const tint = cap ? teak : stripe ? ochre : !low && top <= 0 ? antifouling :
+      ferry && top > .011001 ? white : colour
     for (let k=i; k<i+3; k++) {
-      if (pale) color.setXYZ(k,white.r,white.g,white.b)
-      if (Math.abs(normal.getZ(k)) < .01) continue
+      color.setXYZ(k,tint.r,tint.g,tint.b)
+      if (cap || Math.abs(normal.getZ(k)) < .01) continue
       const vertex = index[k]
       if (!smooth.has(vertex)) smooth.set(vertex,new Vector3())
       smooth.get(vertex).add(v.fromBufferAttribute(normal,k))
     }
   }
-  for (let k=0; k<normal.count; k++) if (Math.abs(normal.getZ(k)) >= .01) {
+  for (let k=0; k<normal.count; k++) if (Math.abs(normal.getZ(k)) >= .01 && smooth.has(index[k]) && Math.abs(normal.getY(k)) < .99) {
     v.copy(smooth.get(index[k])).normalize()
     normal.setXYZ(k,v.x,v.y,v.z)
   }
@@ -126,7 +141,108 @@ const upperRow = [-.178,.065,.04,.075,.0155]
 const lamps = { mast:[.077,.114], stern:[-.257,.0395], side:[.127,.066] }
 // Horizontal coordinates here are fractions of the boat's half length.
 const sail = { mast:.12, boom:-.72, cabin:[-.5,.01,.42,.025], glass:[-.36,.017,.3,.022] }
+const teak = new Color(0xb58052), ochre = new Color(0xe4b35e), antifouling = new Color(0x802d22)
 const bow = { ferry:.8, sail:.45, transom:.15 }
+
+// Each pane sits behind the lip of a four-sided rebate. The surrounding
+// skin is continuous behind it so the cabin stays opaque from either side.
+function framed(body, glass, x, y, end, top, beam, tint, sign) {
+  const edge = Math.min(.0011,(top-y)*.12)
+  const lip = sign*(beam + edge*.6)
+  body.block(x-edge,y-edge,end+edge,y,edge*2,dark,lip)
+  body.block(x-edge,top,end+edge,top+edge,edge*2,dark,lip)
+  body.block(x-edge,y,x,top,edge*2,dark,lip)
+  body.block(end,y,end+edge,top,edge*2,dark,lip)
+  glass.block(x,y,end,top,edge,tint,sign*beam)
+}
+
+function rod(body, a, b, radius, colour) {
+  const start = new Vector3(...a), delta = new Vector3(...b).sub(start)
+  const tube = new CylinderGeometry(radius,radius,delta.length(),8)
+  const mid = start.addScaledVector(delta,.5)
+  tube.rotateX(Math.atan2(delta.z,Math.hypot(delta.x,delta.y)))
+  tube.rotateZ(-Math.atan2(delta.x,delta.y))
+  body.add(tube.translate(mid.x,mid.y,mid.z),colour)
+}
+
+function passengerDeck(body) {
+  for (const [profile, tint] of [[house.funnel,antifouling],[house.cap,dark]]) {
+    const [left,base,right,top] = profile
+    body.add(new CylinderGeometry(1,1,top-base,32).scale((right-left)/2,1,.017)
+      .translate((left+right)/2,(base+top)/2,0),tint)
+  }
+  body.block(.048,.09,.127,.092,.073,dark)
+  for (const z of [-.02,0,.02]) body.block(.124,.074,.126,.084,.017,dark,z)
+  body.block(-.193,.08,.05,.082,.065,white)
+  for (const side of [-1,1]) {
+    const z = side*.043
+    for (let i=0;i<19;i++) {
+      const x = -.218 + i*.021
+      rod(body,[x,.059,z],[x,.069,z],.00062,white)
+    }
+    for (const y of [.064,.069]) rod(body,[-.218,y,z],[.16,y,z],.0007,y===.069 ? teak : white)
+    let previous
+    for (let i=0; i<=5; i++) {
+      const t = .81 + .0375*i, x = FERRY.half - (1-t)*(2*FERRY.half-.01)
+      const edge = side*.054*breadth(t)
+      const y = FERRY.deck + .006*t**5
+      const post = [x,y+.011,edge]
+      rod(body,[x,y-.0005,edge],post,.00066,white)
+      if (previous) rod(body,previous,post,.00083,teak)
+      previous = post
+    }
+    // Blank sign with a brass surround on the bulwark.
+    body.block(-.127,.018,-.067,.03,.004,ochre,side*.0534)
+    body.block(-.125,.0195,-.069,.0285,.0006,dark,side*.05555)
+    // Aft-facing bench on the promenade deck.
+    for (const x of [-.215,-.199]) body.block(x,.059,x+.002,.065,.016,dark,side*.016)
+    body.block(-.217,.065,-.194,.067,.016,teak,side*.016)
+    body.block(-.196,.067,-.194,.075,.016,teak,side*.016)
+  }
+}
+
+// Cut each panel on a triangular grid. The draft tapers towards the
+// head, leaving the luff straight along the spar or forestay.
+function canvas(root, name, tack, clew, head, evening) {
+  const points = [], indices = [], steps = 20
+  for (let row=0; row<=steps; row++) {
+    const span = steps-row, v = row/steps
+    for (let col=0; col<=span; col++) {
+      const u = col/steps, w = 1-u-v, n = points.length/3
+      points.push(w*tack[0]+u*clew[0]+v*head[0],w*tack[1]+u*clew[1]+v*head[1],
+        -.032*w*u - .003*u*Math.sin(Math.PI*v))
+      if (col < span) {
+        const next = n+span+1
+        indices.push(n,n+1,next)
+        if (col+1<span) indices.push(n+1,next+1,next)
+      }
+    }
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute(points,3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  const sailcloth = new Mesh(g,new MeshStandardMaterial({
+    color:evening ? 0x918e85 : 0xfff5dc, roughness:.85, side:DoubleSide
+  }))
+  sailcloth.name = name
+  root.add(sailcloth)
+}
+
+function rig(root, body, half, mast, evening) {
+  const x = sail.mast*half, top = [x,mast,0]
+  for (const sign of [-1,1]) {
+    rod(body,[sign*.88*half,HULL.deck+.001,0],top,.00029,dark)
+    rod(body,[x,HULL.deck,sign*.019],[x,.149,0],.00023,dark)
+    body.block(-.071,.017,-.04,.023,.004,teak,sign*.012)
+  }
+  body.block(-.074,.017,-.04,.0185,.02,dark)
+  body.block(-.074,.018,-.071,.023,.028,teak)
+  body.block(-.04,.0245,.034,.027,.028,white)
+  rod(body,[-.072,.022,0],[-.053,.026,0],.0011,teak)
+  canvas(root,'Mainsail',[x-.0016,.041],[sail.boom*half,.041],[x-.0016,.176],evening)
+  canvas(root,'Jib',[.068,.022],[.016,.036],[x+.003,.176],evening)
+}
 
 function boat(ferry, colour, low, evening) {
   const root = new Group(), body = batch(), glass = batch()
@@ -142,47 +258,51 @@ function boat(ferry, colour, low, evening) {
     for (let x = start, i = 0; x < end; x += pitch, i++) {
       const some = brightness*(.7+.3*Math.sin(i*2.4))
       const tint = evening ? new Color(some,.66*some,.32*some) : dark
-      for (const side of [-1,1]) glass.block(x,bottom,Math.min(end,x+width),top,.001,tint,side*beam)
+      for (const side of [-1,1]) {
+        if (low) glass.block(x,bottom,Math.min(end,x+width),top,.001,tint,side*beam)
+        else framed(body,glass,x,bottom,Math.min(end,x+width),top,beam,tint,side)
+      }
     }
   }
   if (ferry) {
     block(...house.mast,.004,dark)
-    block(...house.funnel,.034,new Color(.42,.06,.035))
-    block(...house.cap,.034,new Color(.05,.05,.05))
+    if (low) block(...house.funnel,.034,new Color(.42,.06,.035))
+    if (low) block(...house.cap,.034,new Color(.05,.05,.05))
     block(...house.wheelhouse,.068,white)
     block(...house.upper,.062,white.clone().multiplyScalar(.9))
     block(...house.saloon,.084,white)
     block(...house.edge,.089,white.clone().multiplyScalar(.55))
     windows(...lowerRow,.042,1)
     windows(...upperRow,.031,.8)
-    for (const sign of [-1,1]) glass.block(...house.bridgeGlass,.001,evening ? new Color(.15,.21,.2) : dark,sign*.034)
+    for (const sign of [-1,1]) {
+      const tint = evening ? new Color(.15,.21,.2) : dark
+      if (low) glass.block(...house.bridgeGlass,.001,tint,sign*.034)
+      else framed(body,glass,...house.bridgeGlass,.034,tint,sign)
+    }
     lamp(...lamps.mast,0,.004,0xffefd5)
     lamp(...lamps.stern,0,.0035,0xffefd5)
     lamp(...lamps.side,.034,.004,0x33ff75)
     lamp(...lamps.side,-.034,.004,0xff3420)
-    if (!low) {
-      for (const sign of [-1,1]) {
-        for (let i=0;i<19;i++) {
-          const x = -.218 + i*.021
-          block(x,.059,x+.001,.063,.001,white,sign*.043)
-        }
-        block(-.218,.063,.161,.064,.001,white,sign*.043)
-      }
-    }
+    if (!low) passengerDeck(body)
   } else {
     const mast = .185, [aft, base, fore, roof] = sail.cabin, [left, sill, right, head] = sail.glass
     body.add(new CylinderGeometry(.0016,.002,mast,low?5:12).translate(sail.mast*half,mast/2,0),white)
     body.add(new CylinderGeometry(.0035,.0035,(sail.mast-sail.boom)*half,low?5:12)
       .rotateZ(Math.PI/2).translate((sail.mast+sail.boom)*half/2,.0375,0),new Color(.62,.6,.55))
     block(aft*half,base,fore*half,roof,.026,white)
-    for (const sign of [-1,1]) glass.block(left*half,sill,right*half,head,.001,evening ? new Color(1,.62,.27) : dark,.013*sign)
-    lamp(sail.mast*half,mast+.004,0,.004,0xffecd4)
-    if (!low) for (const x of [-.88*half,.88*half]) {
-      const top = new Vector3(sail.mast*half,mast,0), base = new Vector3(x,HULL.deck,0)
-      const v = top.clone().sub(base)
-      body.add(new CylinderGeometry(.00034,.00034,v.length(),5)
-        .rotateZ(-Math.atan2(v.x,v.y)).translate((x+top.x)/2,(mast+base.y)/2,0),dark)
+    for (const sign of [-1,1]) {
+      const tint = evening ? new Color(1,.62,.27) : dark
+      if (low) glass.block(left*half,sill,right*half,head,.001,tint,.013*sign)
+      else {
+        const span = (right-left)*half/3
+        for (let i=0; i<3; i++) {
+          const start = left*half + i*span
+          framed(body,glass,start,sill+.001,start+span-.002,head,.013,tint,sign)
+        }
+      }
     }
+    lamp(sail.mast*half,mast+.004,0,.004,0xffecd4)
+    if (!low) rig(root,body,half,mast,evening)
   }
   root.add(hull(ferry,half,low,new Color(paint[colour]),evening),
     body.mesh('Deckhouse',{roughness:.58, color:evening ? 0x898894 : 0xffffff}),
@@ -239,7 +359,7 @@ export function waterfront({
     frame.add(panel)
   }
   function launch(name, ferry, scale, x, y, z, passing, phase, tint) {
-    const vessel = boat(ferry,tint,low,evening)
+    const vessel = boat(ferry,tint,scene || low,evening)
     vessel.name = name
     vessel.position.set(x,y,z)
     vessel.scale.setScalar(scale)

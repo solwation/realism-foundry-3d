@@ -2863,9 +2863,20 @@ The side profiles come from the bar's shader. Beam and underwater sections
 are estimates. Painted hulls are smoother than the deckhouses. The mast,
 cabin windows and ferry navigation lights emit in the evening. The 7.82 ×
 2.04 m painted quay has fixed street silhouettes and a seeded pattern of
-windows and reflections. Day and evening are baked states. Low detail halves
-both texture dimensions, cuts moorings from eight to four and omits stays or
-rails. Colour, size and motion affect the main vessel in a harbour.
+windows and reflections. Day and evening are baked states. Colour, size and
+motion affect the main vessel in a harbour.
+
+For close views, high detail adds sheer and a boot stripe to both hulls,
+framed windows, benches and railings to the ferry, and a cockpit, tiller,
+standing rigging and two set sails to the sailboat. The harbour always uses
+the distant profiles without rails, stays or sails. Low detail also halves
+both quay texture dimensions and cuts moorings from eight to four.
+
+| Item | High triangles | Low triangles |
+| --- | ---: | ---: |
+| Ferry | 7,200 | 828 |
+| Sailboat | 3,000 | 172 |
+| Harbour including quay | 2,216 | 1,528 |
 
 Sync `waterfront`. The app supplies absolute seconds and an optional wind
 strength from 0 to 1. The waterline pivot heaves and rolls. Passing vessels

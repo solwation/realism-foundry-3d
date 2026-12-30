@@ -121,3 +121,46 @@ test('the painter exposes upright lamp anchors and ranks for the host clock', ()
     assert.equal(STROLLERS.slice(0,limit).filter(w => w.side === 1).length, limit/2)
   }
 })
+
+function triangles(root) {
+  let total = 0
+  root.traverse(node => {
+    if (node.isMesh) total += (node.geometry.index ?? node.geometry.attributes.position).count/3
+  })
+  return total
+}
+
+test('the harbour always uses the distance boats within the original mobile budget', () => {
+  for (const detail of ['low','high']) {
+    const {root} = waterfront({item:'harbour',detail})
+    assert.ok(triangles(root) <= (detail === 'low' ? 1528 : 2216))
+    assert.ok(triangles(root.getObjectByName('Ferry')) <= 828)
+    assert.ok(triangles(root.getObjectByName('Mooring-0')) <= 172)
+    assert.equal(root.getObjectByName('Jib'),undefined)
+  }
+})
+
+test('the sheer rises at both ends and the sails have draft without changing hull length', () => {
+  for (const item of ['sailboat','ferry']) {
+    const {root} = waterfront({item})
+    // Preserve the original envelope including the stern light. Sampling
+    // the same curved beam more densely shifts its peak by under 0.1 mm.
+    const expected = item === 'ferry' ? [.53033,.134,.11180] : [.158,.209,.04315]
+    const size = new Box3().setFromObject(root,true).getSize(new Vector3())
+    assert.ok(size.distanceTo(new Vector3(...expected)) < .0001)
+    const {position} = root.getObjectByName('Hull').geometry.attributes
+    const box = new Box3().setFromBufferAttribute(position)
+    assert.ok(Math.abs(box.max.x-box.min.x-(item === 'ferry' ? .53 : .158)) < 1e-6)
+    assert.ok(Math.abs(box.min.y+.016)<1e-6)
+    const deck = item === 'ferry' ? FERRY.deck : .017
+    for (const x of [box.min.x,box.max.x]) {
+      assert.ok(position.array.some((value,i) =>
+        i%3 === 0 && value === x && position.getY(i/3) > deck+.001))
+    }
+    if (item === 'sailboat') for (const name of ['Mainsail','Jib']) {
+      const cloth = root.getObjectByName(name).geometry
+      const bounds = new Box3().setFromBufferAttribute(cloth.attributes.position)
+      assert.ok(bounds.max.z-bounds.min.z > .007)
+    }
+  }
+})
