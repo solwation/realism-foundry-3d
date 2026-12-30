@@ -1038,7 +1038,7 @@ npm run make -- newYear party.glb '{"piece":"bouquet","count":8,"detail":"low"}'
 | fireworks | 2.76 m across at rest, including glow | 4,320 / 1,440 |
 
 Use `count` 1–10 (default 6) for balloons, streamers or bursts and `scatter`
-12–240 for confetti. Set `size` to a scale from 0.5 to 2, `seed` to an
+12–240 for confetti. Below 96 pieces the scatter area scales with the count, keeping the foil size and density constant. Set `size` to a scale from 0.5 to 2, `seed` to an
 integer 0–65535 (571 by default) and `colour` to original, gold, rose or
 midnight. Choose low detail for phones. Confetti already uses two triangles
 per piece. Lettering accepts up to 48 characters including line breaks.

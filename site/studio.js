@@ -414,7 +414,7 @@ function fields(){
           $('option-top').focus()
         }
         enable()
-        generate(natural || newStyle || (['winter','summer','oktoberfest','newYear'].includes(kind) && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || (kind==='snacks' && ['food','serving'].includes(key)) || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
+        generate(natural || newStyle || (kind==='waterfront' && key==='item') || (['winter','summer','oktoberfest','newYear'].includes(kind) && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || (kind==='snacks' && ['food','serving'].includes(key)) || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
       }
     }else{
       const k=p.integer?1:1000
@@ -450,7 +450,7 @@ function fields(){
         show()
         generate(false)
       }
-      if(!p.integer || key==='count')input.onchange=frame
+      if(!p.integer || key==='count' || key==='scatter')input.onchange=frame
     }
   }
   if(kind==='espresso')fitGroups()

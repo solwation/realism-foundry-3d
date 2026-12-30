@@ -181,10 +181,13 @@ export function newYear({
         decor.finish('Streamer', i, new THREE.Vector3(.065 * i, 0, 0))
       }
       break
-    case 'confetti':
-      confetti(decor, -.22, .22, 0, -.14, .14, scatter)
+    case 'confetti': {
+      // Keep sparse handfuls together without changing the foil size.
+      const span = Math.sqrt(Math.min(1, scatter / 96))
+      confetti(decor, -.22 * span, .22 * span, 0, -.14 * span, .14 * span, scatter)
       decor.finish('Confetti', 0, zero)
       break
+    }
     case 'letters': sample = letters(decor, text, palette); break
     case 'fireworks': sample = fireworks(decor, count, palette); break
     default: throw RangeError('Unknown New Year piece')

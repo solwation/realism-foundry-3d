@@ -93,3 +93,14 @@ test('New Year limits are enforced by the module', () => {
     assert.throws(() => newYear(options), RangeError)
   }
 })
+
+test('a small handful covers less table with the same foil size', () => {
+  const width = scatter => {
+    const { root } = newYear({ piece: 'confetti', scatter })
+    const { min, max } = new Box3().setFromObject(root, true)
+    return max.x - min.x
+  }
+  assert.ok(width(12) < .17)
+  assert.ok(width(96) > .4)
+  assert.ok(width(240) < .46)
+})
