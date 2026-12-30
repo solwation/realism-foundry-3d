@@ -1,15 +1,23 @@
 import { MathUtils } from 'three'
 export type PourGlassId = 'default' | 'stout' | 'lager' | 'weizen' | 'ipa' | 'belgian' | 'sour' | 'snifter' | 'taster'
+/** Every shape: the beer glasses above and those for other drinks. */
+export type GlassId = PourGlassId | 'irish'
 
-/** Radius and height in millimetres. Cavity starts at floor, wall thickness 2 mm. */
+/** Radius and height in millimetres. Cavity starts at floor, wall thickness 2 mm unless given. */
 export interface GlassShape {
   outer: [number, number][]
   floor: number
+  wall?: number
+  /** Height over the floor where the cavity starts to close in a curve. A flat floor when left out. */
+  round?: number
+  /** A round handle toward +X: its radius, how much wider it gets at the joints, and points
+   *  [out from the axis, height] along its middle, from just outside the lower joint to the upper one. */
+  handle?: { tube: number; fillet: number; path: [number, number][] }
   /** Capacity over the pour, when the glass is meant to be part-filled */
   headroom?: number
 }
 
-export const GLASS_SHAPES: Readonly<Record<PourGlassId, GlassShape>> = {
+export const GLASS_SHAPES: Readonly<Record<GlassId, GlassShape>> = {
   // Shaker pint, as the classic pour.
   default: { outer: [[30, 0], [33, 3], [33, 8], [39, 132], [39, 152]], floor: 6 },
   // Nonic pint with its bulge near the rim.
@@ -34,6 +42,16 @@ export const GLASS_SHAPES: Readonly<Record<PourGlassId, GlassShape>> = {
   taster: {
     outer: [[24, 0], [26, 3], [22, 6], [4, 10], [3.5, 36], [6, 42], [21, 50], [28, 68], [26, 88], [24, 100]],
     floor: 46, headroom: 1.4,
+  },
+  // A footed glass with a handle for hot drinks. Holds 24 cl to 9 mm below the rim. Thick wall,
+  // tall bowl and a short solid stem. The handle runs from the upper wall to where the bowl meets the stem.
+  irish: {
+    outer: [[33, 0], [35, 2.5], [33, 5.5], [21, 9], [11.5, 13.5], [8.5, 21], [10.4, 27], [13.9, 33], [19.9, 42], [24.5, 50], [27.6, 57], [29.7, 64], [31.3, 72], [32.5, 83], [33.6, 104], [35, 142]],
+    floor: 34, wall: 2.6, round: 15,
+    handle: {
+      tube: 4.4, fillet: 3.6,
+      path: [[27, 36], [41.3, 36.1], [53.6, 43], [60.8, 55.3], [64, 69.2], [64.6, 83.5], [61.8, 97.5], [52.2, 107.7], [39, 110.8]],
+    },
   },
 }
 
@@ -122,7 +140,8 @@ export function outerRadius(shape: GlassShape, y: number) {
 
 /** The inside radius at height `y`, in the glass's own millimetres. */
 export function innerRadius(shape: GlassShape, y: number) {
-  return Math.max(0, outerRadius(shape, y) - WALL)
+  const r = Math.max(0, outerRadius(shape, y) - (shape.wall ?? WALL)), { floor, round } = shape
+  return round && y < floor + round ? r * Math.sqrt(Math.max(0, 1 - ((floor + round - y) / round) ** 2)) : r
 }
 
 export function rimOf(shape: GlassShape) {
@@ -168,8 +187,13 @@ export function pourGlassFor(id: PourGlassId, volumeMl: number, headMm: number) 
 /** the outline's own sample heights in [from, to): the beer and the
  *  inner wall bend where the glass bends, and spend nothing on straight runs. */
 function curveHeights(shape: GlassShape, from: number, to: number) {
-  const heights = [from]
-  for (const [, y] of smoothOutline(shape)) if (y > heights[heights.length - 1] + 0.05 && y < to - 0.05) heights.push(y)
+  const heights = [from], bends = smoothOutline(shape).map(([, y]) => y), { floor, round } = shape
+  if (round) {
+    // Even turns down the curve that closes the cavity.
+    for (let i = 1; i <= 12; i++) bends.push(floor + round * (1 - Math.cos(i * Math.PI / 24)))
+    bends.sort((a, b) => a - b)
+  }
+  for (const y of bends) if (y > heights[heights.length - 1] + 0.05 && y < to - 0.05) heights.push(y)
   return heights
 }
 
@@ -194,9 +218,30 @@ export function glassProfile(shape: GlassShape): [number, number][] {
   const rim = rimOf(shape)
   const outer = smoothOutline(shape).map(([r, y]) => [r, y] as [number, number])
   const r = outerRadius(shape, rim)
-  outer.push([r - 0.3, rim + 0.8], [r - 1, rim + 1], [r - 1.7, rim + 0.8], [r - WALL, rim])
+  const wall = shape.wall ?? WALL
+  outer.push([r - 0.15 * wall, rim + 0.8], [r - 0.5 * wall, rim + 1], [r - 0.85 * wall, rim + 0.8], [r - wall, rim])
   const inner: [number, number][] = []
   for (const y of [rim - 4, ...curveHeights(shape, shape.floor, rim - 4).reverse()]) inner.push([innerRadius(shape, y), y])
-  inner.push([innerRadius(shape, shape.floor) * 0.9, shape.floor], [0, shape.floor])
+  if (shape.round) inner[inner.length - 1][0] = 0
+  else inner.push([innerRadius(shape, shape.floor) * 0.9, shape.floor], [0, shape.floor])
   return [...outer, ...inner]
+}
+
+/** What `handleGeometry` in handle.ts needs for a shape's handle, in millimetres. It meets the
+ *  flat sides of a vessel turned with as many `segments`, so no gap opens on a light phone version. */
+export function glassHandle(shape: GlassShape, segments = 64) {
+  if (!shape.handle) throw RangeError('This glass has no handle')
+  const { tube, fillet, path } = shape.handle, turn = 2 * Math.PI / segments, flat = Math.cos(turn / 2)
+  // LatheGeometry starts at +Z. Keep the sides that face the handle.
+  const sides = Array.from({ length: segments }, (_, i) => Math.PI / 2 - (i + 0.5) * turn)
+    .map(a => [Math.cos(a), Math.sin(a)]).filter(([c]) => c > 0.5)
+  return {
+    tube, fillet, path, depth: 0.4 * (shape.wall ?? WALL),
+    around: Math.min(48, Math.max(8, Math.round(segments * 3 / 8))), bends: Math.min(80, Math.max(12, Math.round(segments * 5 / 8))), steps: segments < 48 ? 3 : 6,
+    body: {
+      at: (y: number) => outerRadius(shape, y),
+      slope: (y: number) => (outerRadius(shape, y + 1) - outerRadius(shape, y - 1)) / 2,
+      across: (r: number, z: number) => Math.min(...sides.map(([c, s]) => (r * flat - z * s) / c)),
+    },
+  }
 }

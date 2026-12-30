@@ -19,7 +19,7 @@ for(const name of ['controls/OrbitControls','exporters/GLTFExporter','loaders/GL
 }
 copy('tools/validate.js','validate.js')
 mkdirSync('dist/src',{recursive:true})
-for (const file of ['clock-detail.js','objects.js','timber.js','body-shape.js','foot-contact.js','human-data.js','people.js','mug.js','saucer.js','materials.js','dial.ts','glass.ts','finishes.ts']) {
+for (const file of ['clock-detail.js','objects.js','timber.js','body-shape.js','foot-contact.js','human-data.js','people.js','mug.js','saucer.js','materials.js','dial.ts','glass.ts','handle.ts','finishes.ts']) {
   let text=readFileSync('src/'+file,'utf8')
   if(file.endsWith('.ts'))text=stripTypeScriptTypes(text)
   writeFileSync('dist/src/'+file.replace('.ts','.js'),text.replaceAll(".ts'",".js'"))

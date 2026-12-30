@@ -6,16 +6,16 @@ import { resolve, join } from 'node:path'
 const [mode, host, ref, ...selection] = process.argv.slice(2)
 const catalog = {
   clock: ['dial.ts'],
-  glass: ['glass.ts'],
+  glass: ['glass.ts', 'handle.ts'],
   materials: ['finishes.ts'],
   human: ['human.ts'],
-  mug: ['mug.js', 'materials.js', 'finishes.ts'],
-  saucer: ['saucer.js', 'mug.js', 'materials.js', 'finishes.ts'],
+  mug: ['mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
+  saucer: ['saucer.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   timber: ['timber.js'],
   people: ['people.js', 'human-data.js', 'foot-contact.js'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.
   mannequin: ['body-shape.js', 'foot-contact.js'],
-  objects: ['objects.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'finishes.ts']
+  objects: ['objects.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']
 }
 if (!host || !['check','update','verify'].includes(mode)) throw Error('sync.js verify HOST | check/update HOST vX.Y.Z [modules...]')
 const git = (...args) => execFileSync('git', args, {cwd: import.meta.dirname})

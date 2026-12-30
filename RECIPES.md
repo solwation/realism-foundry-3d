@@ -17,6 +17,7 @@ size and angle. The panel shows the recipe. Export a variant with a new filename
 ```sh
 npm run make -- clock kitchen.glb '{"diameter":0.28,"depth":0.03,"rim":"steel","face":"porcelain","ticks":12,"second":null}'
 npm run make -- glass tulip.glb '{"shape":"ipa","height":0.17}'
+npm run make -- glass irish.glb '{"shape":"irish"}'
 ```
 
 GLB export keeps geometry and solid PBR finishes. Omit the live texture
@@ -38,14 +39,40 @@ scene.add(cup.root)
   the second hand. For distant clocks use [the single-mesh dial](src/dial.ts)
   with a 256×256 canvas, customizable ink, paper, accent and numerals.
 - **Glass** stands at Y=0. Choose default, stout, lager, weizen, ipa, belgian,
-  sour, snifter or taster. Height scales the whole vessel including the wall.
+  sour, snifter, taster or irish. Height scales the whole vessel including the wall.
   [The profile library](src/glass.ts) uses millimetres and millilitres internally.
   Use pourGlassFor and pourProfiles when matching a pour to a serving size.
+  Irish is a footed glass with a handle for hot drinks, 143 mm high. See
+  [how to fill it](#fill-the-glass-for-hot-drinks).
 - **Materials** include brass, walnut, velvet, steel, porcelain, ink, enamel,
   creamware, celadon and glass. [The registry](src/materials.js) supplies editable starting points.
   Brass, walnut and velvet accept generated colour and roughness maps at
   64–1024 pixels in powers of two. Use environment lighting for metal and
   transmission. Dispose of geometries, maps and materials when retiring an object.
+
+### Fill the glass for hot drinks
+
+The `irish` shape has two parts, `Vessel` and `Handle`, which share one material.
+The handle points toward +X. The glass is 143 mm high and 70 mm wide without the handle,
+and holds 240 ml to 9 mm below the rim. `innerRadius(shape, y)` gives the inside
+radius at a height and `fillHeight(shape, ml)` the height that a volume reaches, in
+the shape's own millimetres. `pourProfiles` turns two such heights into outlines for
+coffee with a layer of cream that both meet the wall.
+
+```js
+import { GLASS_SHAPES, fillHeight, pourProfiles, rimOf } from './src/realism-foundry-3d/glass.ts'
+import { glass } from './src/realism-foundry-3d/objects.js'
+const shape = GLASS_SHAPES.irish, height = .143, scale = height / (rimOf(shape) + 1), segments = 64
+const { liquid, cap } = pourProfiles(shape, fillHeight(shape, 170), fillHeight(shape, 205))
+const turned = line => new LatheGeometry(line.map(([r, y]) => new Vector2(r * scale, y * scale)), segments)
+scene.add(glass({ shape: 'irish', height, segments }).root,
+  new Mesh(turned(liquid), coffee), new Mesh(turned(cap), cream))
+```
+
+Use the same `segments` for the drink as for the glass, or its corners can pass the wall.
+An app that installs only the `glass` module makes the vessel from `glassProfile` and
+the handle from `handleGeometry(glassHandle(shape, segments)).scale(scale, scale, scale)`
+in [handle.ts](src/handle.ts). The coffee mug's handle comes from the same code.
 
 ## Character tools
 

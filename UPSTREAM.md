@@ -24,7 +24,8 @@ The host supplies Three.js and a TypeScript-capable build. The human module
 is standalone. The people module
 holds the whole human generator and needs only Three.js. The mannequin module holds the
 body shaping and foot contact files, which need no Three.js. Select objects for the full interactive factories and registry.
-Clock alone selects the lightweight canvas dial. Materials alone selects
+Clock alone selects the lightweight canvas dial. Glass selects the
+profiles and the handle, which need only Three.js. Materials alone selects
 the texture generators. Timber selects the weathered board finish and
 needs only Three.js. A static art pipeline can instead keep a recipe and
 regenerate the GLB with the pinned release.
