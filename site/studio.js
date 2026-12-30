@@ -7,6 +7,7 @@ import { GLASS_SHAPES, rimOf } from './src/glass.js'
 import { bottle, bottleHeight } from './src/bottle.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
+import { fridge, glassShelf, shelfHeight } from './src/storage.js'
 import { taps } from './src/taps.js'
 import { espresso, grinder, jug } from './src/espresso.js'
 import { spoon } from './src/spoon.js'
@@ -18,7 +19,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,gramophone}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,gramophone}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -137,6 +138,8 @@ function fields(){
     let value=params[key]===undefined?p.default:params[key]
     if(kind==='glass' && key==='height' && params.height===undefined)value=(rimOf(GLASS_SHAPES[params.shape??defs.shape.default])+1)/1000
     if(kind==='bottle' && key==='height' && value===null)value=bottleHeight(params.shape??defs.shape.default)
+    const shelfSize=kind==='glassShelf' && key==='height'
+    if(shelfSize && value===null)value=shelfHeight(params.shelves)
     if(key==='second'){
       const toggle=document.createElement('label')
       toggle.textContent='Second hand'
@@ -166,28 +169,28 @@ function fields(){
       container.append(label)
       input.onchange=()=>{
         params[key]=typeof choices[0]==='number'?Number(input.value):input.value
-        // Each shape starts at its own nominal height.
-        const newBottle=kind==='bottle' && key==='shape'
         const newStyle=kind==='spoon' && key==='style'
         if(newStyle){
-          params.length=params.style==='bar'?.29:.125
+          params.length=params.style==='bar' ? .29 : .125
           fields()
           $('option-style').focus()
         }
-        if(newBottle || (kind==='glass' && key==='shape')){
-          if(newBottle)delete params.height
+        // Each shape or shelf count starts at its own nominal height.
+        const natural=(kind==='bottle' && key==='shape') || (kind==='glassShelf' && key==='shelves')
+        if(natural || (kind==='glass' && key==='shape')){
+          if(natural)delete params.height
           else params.height=(rimOf(GLASS_SHAPES[params.shape])+1)/1000
           fields()
-          $('option-shape').focus()
+          $('option-'+key).focus()
         }
         enable()
-        generate(newBottle || newStyle || key==='layout' || kind==='glass')
+        generate(natural || newStyle || key==='layout' || kind==='glass')
       }
     }else{
       const k=p.integer?1:1000
       input.type='range'
       input.step=kind==='bottle' && key==='height' ? .1 : key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && p.max<.03 ? .1 : ['mug','saucer','jug','spoon'].includes(kind) && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
-      input.min=p.min*k
+      input.min=shelfSize?Math.round(shelfHeight(params.shelves,true)*k):p.min*k
       input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
       input.value=value===null?-1:value*k
       const output=document.createElement('output')

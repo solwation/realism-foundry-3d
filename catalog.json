@@ -149,6 +149,29 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "fridge": {
+      "origin":"centre of cabinet base on Y=0, glazed front toward +Z, door hinged on +X",
+      "example":{"width":0.74,"height":0.8,"shelves":2,"finish":"steel","detail":"low","open":1},
+      "parameters":{
+        "width":{"min":0.55,"max":1.2,"default":0.84},
+        "height":{"min":0.68,"max":1.2,"default":0.88},
+        "shelves":{"integer":true,"min":1,"max":4,"default":3},
+        "finish":{"enum":["brass","steel"],"default":"brass"},
+        "open":{"unit":"ratio","min":0,"max":1,"default":0},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
+    "glassShelf": {
+      "origin":"centre of base on Y=0, front edge toward +Z",
+      "example":{"width":0.74,"shelves":2,"height":0.4,"finish":"steel","detail":"low"},
+      "parameters":{
+        "width":{"min":0.32,"max":1.2,"default":0.95},
+        "shelves":{"enum":[1,2,3],"default":1},
+        "height":{"min":0.036,"max":0.95,"nullable":true,"default":null,"naturalDefault":0.066},
+        "finish":{"enum":["brass","steel"],"default":"brass"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "taps": {
       "origin":"centre of column foot on Y=0, guest toward +Z, spouts toward -Z",
       "example":{"count":2,"height":0.5,"finish":"steel","lever":"round","glaze":"green","detail":"low"},
@@ -297,6 +320,8 @@
     {"name":"Wet coaster","path":"examples/coaster.glb","kind":"coaster","options":{"wet":0.8}},
     {"name":"Bar mat and tools","path":"examples/tool-mat.glb","kind":"toolMat","options":{"detail":"low"}},
     {"name":"Teaspoon","path":"examples/spoon.glb","kind":"spoon","options":{}},
+    {"name":"Drinks fridge","path":"examples/fridge.glb","kind":"fridge","options":{}},
+    {"name":"Glass shelf","path":"examples/glass-shelf.glb","kind":"glassShelf","options":{}},
     {"name":"Tap tower","path":"examples/taps.glb","kind":"taps","options":{}},
     {"name":"Espresso machine","path":"examples/espresso.glb","kind":"espresso","options":{}},
     {"name":"Coffee grinder","path":"examples/grinder.glb","kind":"grinder","options":{}},

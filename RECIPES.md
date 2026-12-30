@@ -389,6 +389,70 @@ Turn a parent about Y to choose the side. Select the `spoon` module.
 | Espresso | 0.095 | 0.038 | 0.0164 | -0.001 | -0.099 |
 | Large latte | 0.125 | 0.0595 | 0.021 | -0.0125 | -0.053 |
 
+### Drinks fridge and glass shelf
+
+Select the `storage` module. Both models stand on Y=0 with +Z toward the
+user. The origin is at the centre of the base. Sizes are in metres. Use the
+saved [fridge](examples/fridge.glb) or [glass shelf](examples/glass-shelf.glb)
+for the bar dimensions. These are illustrative fittings for a room view
+at about 1–3 m.
+
+```sh
+npm run make -- fridge open.glb '{"width":0.74,"height":0.8,"shelves":2,"finish":"steel","detail":"low","open":1}'
+npm run make -- glassShelf rack.glb '{"width":0.74,"shelves":2,"height":0.4,"finish":"steel","detail":"low"}'
+```
+
+| Option | Fridge | Glass shelf |
+| --- | --- | --- |
+| width | 0.55–1.2, default 0.84 | 0.32–1.2, default 0.95 |
+| height | 0.68–1.2, default 0.88 | Up to 0.95, default null for the natural height below |
+| shelves | 1–4 including the floor, default 3 | 1–3 including the top, default 1 |
+| finish | brass (default) or steel trim | brass (default) or steel trim |
+| detail | high (default) or low | high (default) or low |
+| open | 0 (shut, default) to 1 (0.7 radians) | — |
+
+The fridge cabinet is 0.65 deep. Its grip brings the closed depth to 0.759.
+The left panel is fixed. The `Door` group includes the right frame, gasket,
+glass and pull. Rotate it about local Y at the front right corner
+`[width / 2, 0, 0.325]`. An emissive strip and a shaded liner suggest the
+cool light. They do not cast light on items added by the host. Glass uses
+alpha blending. Check sorting against other transparent materials in the scene.
+
+The shelf has a 0.305 deep mat with a front bead on the board below it
+(overall depth 0.308). It starts as one 0.066 high worktop, including
+0.006 of rubber. Each additional level adds 0.30 in natural height.
+Selecting a new level count in Studio returns to this height. For a custom
+height allow at least 0.036 for one thin shelf, 0.246 for two or 0.426
+for three. A taller single shelf stands on legs.
+
+```js
+import { fridge, glassShelf } from './src/realism-foundry-3d/storage.js'
+// Include the objects module to place a glass.
+import { glass } from './src/realism-foundry-3d/objects.js'
+
+const cooler = fridge({ detail: 'low' })
+cooler.door.rotation.y = 0.7
+const rack = glassShelf({ shelves: 2 })
+const first = rack.places[0]
+const cup = glass({ height: 0.14 }).root
+cup.position.set(first.x, first.y, first.z)
+rack.root.add(cup)
+```
+
+Both return `root` and `places`. The same array is in `userData.places`
+on the GLB node `Fridge` or `GlassShelf`. Each entry has zero-based
+`shelf` (bottom up), `row` (front to back), `column` (left to right)
+and local `x`, `y`, `z` at the contact surface. The default fridge has
+two rows of 11 places at each of 0.11, 0.37 and 0.58. Place flat bases
+directly there. The default mat has three rows of nine places. Width changes
+the number of columns while keeping the 0.072 bottle pitch or 0.105 glass
+pitch. The host chooses items that fit the spacing and clearance, manages
+stock and reach, and animates the door.
+
+The default fridge has 3,856 triangles across 15 meshes and the shelf 228
+across three. Low detail keeps the same places and reduces those counts
+to 744 and 36 triangles.
+
 ### Tap tower
 
 Select the `taps` module for one counter-mounted tower. The dimensions come from

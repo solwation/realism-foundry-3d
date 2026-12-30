@@ -1,0 +1,109 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, Raycaster, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { fridge, glassShelf } from '../src/storage.js'
+
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b)
+const box = root => new Box3().setFromObject(root, true)
+
+function checkPlaces(root, width, height, levels, rows, columns, pitch) {
+  const { places } = root.userData
+  const { min, max } = box(root)
+  near(min.y, 0)
+  near(max.y, height)
+  near(min.x, -width / 2)
+  near(max.x, width / 2)
+  assert.equal(places.length, levels.length * rows.length * columns)
+  root.updateMatrixWorld(true)
+  for (const [i, { x, y, z, shelf, row, column }] of places.entries()) {
+    assert.equal(i, (shelf * rows.length + row) * columns + column)
+    near(x, (column - (columns - 1) / 2) * pitch)
+    near(y, levels[shelf])
+    near(z, rows[row])
+    const ray = new Raycaster(new Vector3(x, y + .02, z), new Vector3(0, -1, 0))
+    const [surface] = ray.intersectObject(root)
+    near(surface.point.y, y)
+    near(surface.face.normal.y, 1)
+  }
+}
+
+function checkDoor(root, open) {
+  const door = root.getObjectByName('Door'), fixed = root.getObjectByName('Fixed')
+  near(door.position.distanceTo(new Vector3(.42, 0, .325)), 0)
+  near(door.rotation.y, open * .7)
+  const pane = door.getObjectByName('DoorPane')
+  assert.ok(pane.material.transparent && pane.material.opacity < .2)
+  assert.ok(door.getObjectByName('Gasket'))
+  assert.ok(root.getObjectByName('LED').material.emissive.r > .9)
+  const grip = door.getObjectByName('Handle')
+  for (const angle of [0, .35, .7]) {
+    door.rotation.y = angle
+    root.updateMatrixWorld(true)
+    // The top and bottom poles belong to the grip, clear of the standoffs.
+    const { position } = grip.geometry.attributes
+    const poles = new Box3(), vertex = new Vector3()
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(position.getY(i) - .65) > .149999) poles.expandByPoint(vertex.fromBufferAttribute(position, i))
+    }
+    const centre = grip.localToWorld(poles.getCenter(new Vector3()))
+    near(centre.x, .42 - .38 * Math.cos(angle) + .1 * Math.sin(angle))
+    near(centre.y, .65)
+    near(centre.z, .325 + .38 * Math.sin(angle) + .1 * Math.cos(angle))
+    near(box(fixed).max.x, 0)
+  }
+}
+
+test('bar dimensions, shelf contacts and moving door survive a GLB round trip', async () => {
+  for (const [make, file] of [[fridge, 'fridge'], [glassShelf, 'glass-shelf']]) {
+    const { root, places } = make()
+    const bytes = readFileSync(new URL('../examples/' + file + '.glb', import.meta.url))
+    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+    const saved = scene.getObjectByName(root.name)
+    assert.deepEqual(saved.userData.places, places)
+    for (const model of [root, saved]) {
+      if (make === fridge) {
+        checkPlaces(model, .84, .88, [.11, .37, .58], [.235, .125], 11, .072)
+        near(box(model).min.z, -.325)
+        near(box(model).max.z, .434)
+        checkDoor(model, 0)
+      } else {
+        checkPlaces(model, .95, .066, [.066], [.0975, -.0025, -.0975], 9, .105)
+        near(box(model.getObjectByName('Base')).max.z, .1525)
+      }
+    }
+  }
+})
+
+test('custom storage sizes preserve spacing and support, including on phones', () => {
+  for (const detail of ['high', 'low']) {
+    checkDoor(fridge({ detail, open: 1 }).root, 1)
+    const cooler = fridge({ width: .55, height: .68, shelves: 4, detail, finish: 'steel' })
+    checkPlaces(cooler.root, .55, .68, [.11, .2375, .365, .4925], [.235, .125], 6, .072)
+    const rack = glassShelf({ width: .32, height: .56, shelves: 3, detail, finish: 'steel' })
+    checkPlaces(rack.root, .32, .56, [.066, .313, .56], [.0975, -.0025, -.0975], 3, .105)
+    near(box(glassShelf({ shelves: 2, detail }).root).max.y, .366)
+    near(box(glassShelf({ height: .036, detail }).root).min.y, 0)
+  }
+})
+
+test('low detail cuts triangles without changing the support layout', () => {
+  function triangles(root) {
+    let count = 0
+    root.traverse(m => {
+      if (m.isMesh) count += (m.geometry.index ?? m.geometry.attributes.position).count / 3
+    })
+    return count
+  }
+  for (const make of [fridge, glassShelf]) {
+    const model = make(), phone = make({ detail: 'low' })
+    assert.deepEqual(model.places, phone.places)
+    assert.ok(triangles(phone.root) < triangles(model.root) / 2)
+    for (const bad of [{ width: .1 }, { height: NaN }, { shelves: 1.5 }, { finish: 'red' }, { detail: null }]) {
+      assert.throws(() => make(bad), RangeError)
+    }
+  }
+  assert.throws(() => fridge({ open: 1.1 }), RangeError)
+  assert.throws(() => glassShelf({ height: .2, shelves: 2 }), RangeError)
+})
