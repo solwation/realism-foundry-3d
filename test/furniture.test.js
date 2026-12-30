@@ -57,8 +57,11 @@ for (const [factory, file, width, height] of [
     for (const key of Object.keys(root.userData)) assert.deepEqual(saved.userData[key], root.userData[key])
     saved.traverse(m => {
       if (!m.isMesh) return
-      assert.equal(m.material.map.userData.width, 128)
+      const painted = file === 'stool' && { Cushion: [256, 256], Frame: [64, 512], FootRing: [1024, 64] }[m.name]
+      const { width, height } = m.material.map.userData
+      assert.deepEqual([width, height], painted || [128, 128])
       assert.ok(m.material.roughnessMap)
+      assert.equal(!!m.material.normalMap, !!root.getObjectByName(m.name).material.normalMap)
     })
   })
 
@@ -153,4 +156,68 @@ test('refuse impossible furniture dimensions and materials', () => {
     assert.throws(() => banquette(bad), RangeError)
   }
   assert.throws(() => stool({ upholstery: 'brass' }), RangeError)
+})
+
+const parts = root => Object.fromEntries(root.children.map(m => [m.name, m]))
+const triangles = root => root.children.reduce((sum, m) => sum + m.geometry.index.count / 3, 0)
+
+test('wear marks the stool without moving it, and zero leaves it factory new', () => {
+  for (const detail of ['high', 'low']) for (const upholstery of ['oxblood', 'green']) {
+    const fresh = stool({ detail, upholstery, wear: 0 }).root, used = stool({ detail, upholstery }).root, worn = parts(used)
+    assert.deepEqual(used.userData, fresh.userData)
+    assert.deepEqual(used.children.map(m => m.name), fresh.children.map(m => m.name))
+    assert.equal(triangles(used), triangles(fresh))
+    for (const m of fresh.children) for (const key of ['position', 'normal', 'index']) {
+      const [a, b] = [m, worn[m.name]].map(({ geometry }) => (geometry.attributes[key] ?? geometry.index).array)
+      assert.deepEqual(a, b, m.name + ' ' + key)
+    }
+    // The shared trim keeps its finish on nails and ferrules.
+    assert.equal(worn.Nailheads.material, worn.Ferrules.material)
+    assert.notEqual(worn.FootRing.material, worn.Ferrules.material)
+    assert.notDeepEqual(worn.Cushion.geometry.attributes.color.array, parts(fresh).Cushion.geometry.attributes.color.array)
+    if (detail === 'low') for (const { material } of used.children) {
+      for (const key of ['map', 'roughnessMap', 'metalnessMap', 'normalMap']) assert.equal(material[key], null)
+    }
+  }
+  assert.equal(stool({ wear: 0 }).root.getObjectByName('FootRing').material.map.image.width, 128)
+  for (const wear of [-.01, 1.01, NaN, '1', null]) assert.throws(() => stool({ wear }), RangeError)
+})
+
+test('worn stools repeat exactly and never share a texture that a host may dispose', () => {
+  const [a, b] = [stool().root, stool().root].map(parts)
+  for (const name of Object.keys(a)) for (const key of ['map', 'roughnessMap', 'normalMap']) {
+    const [one, two] = [a, b].map(set => set[name].material[key])
+    if (!one) continue
+    assert.notEqual(one, two)
+    assert.deepEqual(one.image.data, two.image.data)
+  }
+})
+
+test('worn maps have no join around the seat, ring or legs and no pinched centre', () => {
+  for (const options of [{}, { upholstery: 'green', metal: 'steel', radius: .26 }]) {
+    const { Cushion, FootRing, Frame } = parts(stool({ wear: 1, ...options }).root)
+    // The seat is one flat sheet: the lathe's first and last columns meet.
+    const { uv, position } = Cushion.geometry.attributes, rows = position.count / 73
+    for (let j = 0; j < rows; j++) for (const axis of ['getX', 'getY']) near(uv[axis](j), uv[axis](72 * rows + j))
+    for (let i = rows - 1; i < uv.count; i += rows) assert.deepEqual([uv.getX(i), uv.getY(i)], [.5, .5])
+    // From above one metre is about as many pixels in both directions everywhere.
+    for (let i = 0; i < uv.count; i++) {
+      const r = Math.hypot(position.getX(i), position.getZ(i)), d = Math.hypot(uv.getX(i) - .5, uv.getY(i) - .5)
+      if (r > .01 && position.getY(i) > .7) assert.ok(d / r * .56 * (options.radius ?? .188) / .188 < 1.25 && d / r > 1)
+    }
+    // The other maps wrap. Across the border they change no more than inside.
+    for (const [mesh, sides] of [[FootRing, [0, 1]], [Frame, [0]]]) for (const key of ['map', 'roughnessMap']) {
+      const { data, width, height } = mesh.material[key].image, at = (x, y) => data[4 * (y * width + x) + 1]
+      for (const side of sides) {
+        const step = k => {
+          let sum = 0
+          const [across, along] = side ? [height, width] : [width, height]
+          for (let n = 0; n < along; n++) sum += Math.abs(side ? at(n, k) - at(n, (k + 1) % across) : at(k, n) - at((k + 1) % across, n))
+          return sum / along
+        }
+        const inside = Array.from({ length: (side ? height : width) - 1 }, (_, k) => step(k))
+        assert.ok(step(inside.length) <= Math.max(...inside), `${mesh.name} ${key} joins`)
+      }
+    }
+  }
 })

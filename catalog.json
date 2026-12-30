@@ -258,6 +258,7 @@
         "radius":{"min":0.15,"max":0.26,"default":0.188},
         "upholstery":{"enum":["oxblood","wine","green"],"default":"oxblood"},
         "metal":{"enum":["brass","steel"],"default":"brass"},
+        "wear":{"unit":"ratio","min":0,"max":1,"default":0.5},
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },

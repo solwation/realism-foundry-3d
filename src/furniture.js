@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { material } from './materials.js'
 import { cushions } from './cushions.js'
+import { wearSeat, wearRing, wearLegs } from './wear.js'
 
 function range(value, min, max, label) {
   if (!Number.isFinite(value) || value < min || value > max) throw RangeError('Check ' + label)
@@ -64,10 +65,11 @@ function rod(a, b, r0, r1, sides) {
 }
 
 export function stool({
-  height = .76, radius = .188, upholstery = 'oxblood', metal = 'brass', detail = 'high'
+  height = .76, radius = .188, upholstery = 'oxblood', metal = 'brass', wear = .5, detail = 'high'
 } = {}) {
   range(height, .52, .9, 'height')
   range(radius, .15, .26, 'radius')
+  range(wear, 0, 1, 'wear')
   const { low, trim, wood, cloth } = finishes(detail, metal, upholstery)
   const root = new THREE.Group()
   root.name = 'Stool'
@@ -79,6 +81,7 @@ export function stool({
   if (!low) profile.splice(5, 0, [.174, .068], [.164, .073])
   const pad = turn(profile, around).scale(scale, 1, scale)
   tone(pad, (x, y, z) => .72 + .28 * (1 - Math.hypot(x, z) / radius))
+  if (wear) wearSeat(pad, cloth, { wear, scale, low, leather: upholstery === 'oxblood' })
   const cushion = add(root, 'Cushion', pad.translate(0, height - .082, 0), cloth)
   if (!low && upholstery !== 'oxblood') textile(cushion, 'pile')
   const beads = [hoop(.187 * scale, .0035, height - .05)]
@@ -98,10 +101,12 @@ export function stool({
     legs.push(rod(at(.115, height - .11), at(.17, .012), .016, .012, sides))
     ferrules.push(rod(at(.17, 0), at(.17, .03), .014, .014, sides))
   }
+  if (wear && !low) wearLegs(legs, wood, wear)
   add(root, 'Frame', legs, wood)
   add(root, 'Ferrules', ferrules, trim)
   const ring = { radius: .1446 * scale, y: .3 * height / .76, tube: .009 }
-  add(root, 'FootRing', hoop(ring.radius, ring.tube, ring.y), trim)
+  const tread = hoop(ring.radius, ring.tube, ring.y)
+  add(root, 'FootRing', tread, wear ? wearRing(tread, trim, { wear, low }) : trim)
   const feet = [-1, 1].map(side => [side * ring.radius / 2, ring.y + ring.tube, ring.radius * Math.sqrt(3) / 2])
   const seats = [{ seat: [0, height, 0], feet }]
   Object.assign(root.userData, { seats, ring })

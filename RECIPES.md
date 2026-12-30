@@ -863,6 +863,14 @@ default or low). The low setting omits texture maps and replaces individual
 nailheads with a continuous bead. It retains the foot ring, channel tufting,
 crown and compression.
 
+The stool looks used but looked after. `wear` goes from 0 for factory new to 1,
+default 0.5. The seat is polished where people sit and rubbed along its rolled
+edge, shoes have left fine scratches on the front of the ring, and the legs
+have a few scuffs near the floor. Leather creases, velvet lies flat. Sizes,
+contact points and triangles stay the same. The marks are the same on every
+stool, so turn stools in a row a little differently. Low detail shows the wear
+on seat and ring with vertex colours only.
+
 The stool radius measures the cushion. Individual nailheads extend a
 further 0.005. Its `ring` gives the centreline radius, height `y` and tube
 radius. Table radius measures the wood, with a further 0.001 metal band.
