@@ -36,10 +36,11 @@
 </main>
 <dialog id="photos" aria-labelledby="photos-title">
 <h2 id="photos-title">Skin from photos</h2>
-<p>Use a sharp front photo in even light. A photo of each side helps the cheeks. The photos stay on this computer. Use photos of people who have said yes.</p>
+<p>Use a sharp front photo in even light and only with permission. Photos stay on this device. Side photos are optional.</p>
 <div class="views" role="group" aria-label="View"><button data-view="front">Front</button><button data-view="left">Their left side</button><button data-view="right">Their right side</button></div>
-<label id="drop"><input id="photo-file" type="file" accept="image/*"><span>Drop a photo here or choose one</span><canvas id="photo-canvas" hidden></canvas></label>
+<label id="drop"><input id="photo-file" type="file" accept="image/*"><span>Drop a photo here or choose one</span><canvas id="photo-canvas" aria-label="Photo landmarks" aria-describedby="photo-hint" tabindex="0" hidden></canvas></label>
 <p id="photo-hint" role="status"></p>
+<div class="corrections"><select id="move-point" aria-label="Move a point" hidden></select><button id="fix-points" hidden></button></div>
 <div class="actions"><button id="undo-point">Undo point</button><button id="photo-cancel">Cancel</button><button id="make-skin" disabled>Make skin</button></div>
 </dialog>
 <footer><span>Realism Foundry 3D &nbsp; · &nbsp; <a href="./LICENSE.txt">MIT</a></span><a href="./catalog.json">JSON catalog</a><a href="./three-LICENSE.txt">Three.js license</a></footer>

@@ -845,9 +845,24 @@ const { root } = human({ skin: 'fair', skinMap })
 
 ![A freckled face, another face with even skin, and the second face with the first one's skin](examples/skin-from-photos.jpg)
 
-Right and left are the person's own. `photoViews` lists the points of each view. The result
-has `error`, the mean distance in millimetres between your points and the fitted head.
-Points that cannot be a face are refused. The tool finds the camera, lays the photos on the
+Use unmirrored photos. Right and left are the person's own. On the front photo, mark
+their right pupil on the left of the picture, then their left pupil on the right. Use
+the same order for the corners of the mouth. In **Their left side** the nose points
+left. In **Their right side** it points right.
+
+If the points do not fit, the studio returns to that photo and draws double rings
+around the marks to check. Drag a mark or choose **Move a point…** and tap the
+new position. Arrow keys move the selected mark by one pixel, or ten with Shift.
+A proposed swap or flip is reversible. Flip only if the picture really is mirrored.
+Check the marks and choose **Make skin** again. The other photos and marks stay put.
+
+`photoViews` lists the points of each view. A landmark error throws a `RangeError`
+with `view` and `marks` (the point names to check). These are suggestions from the
+geometry. The tool cannot tell which feature a mark actually touches. A successful
+result has `error`, the root mean square distance in millimetres between the points
+and the fitted head for the worst-fitting view.
+
+The tool finds the camera, lays the photos on the
 face and divides out light and skin tone. It leaves out eyes, brows, lips, nostrils and
 hair over the brow, because the generator makes those. It reads skin only and does not
 shape the head. Shaved stubble and glasses stay in the picture, so choose photos without them.

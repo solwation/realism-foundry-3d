@@ -92,9 +92,51 @@ test('a fringe in the photo leaves no print on the brow', () => {
 test('misplaced and missing points are refused', () => {
   const photo = photograph(skinMap({ seed: 1 }), 0), points = pointsOf('front', photo.see)
   assert.ok(skinFromPhotos([{ ...photo, points: pointsOf('front', photo.see, 6) }]).error < 4)
-  assert.throws(() => skinFromPhotos([{ ...photo, points: { ...points, nose: [600, 20] } }]), /Check that each/)
+  assert.throws(() => skinFromPhotos([{ ...photo, points: { ...points, nose: [600, 20] } }]), /tip of the nose/)
   assert.throws(() => skinFromPhotos([{ ...photo, points: { ...points, chin: undefined } }]), /chin/)
+  for (const name of ['extra', 'constructor']) assert.throws(() => skinFromPhotos([{ ...photo, points: { ...points, [name]: points.nose } }]), { name: 'RangeError', message: /Unknown point/ })
   assert.throws(() => skinFromPhotos([]), RangeError)
+})
+test('a failed fit identifies the view and suspects without changing the marks', () => {
+  const width = 640, height = 800, data = new Uint8Array(width*height*4).fill(127)
+  const photo = (view, yaw) => {
+    const points = pointsOf(view, ([x,y,z]) => {
+      const u = Math.cos(yaw)*x - Math.sin(yaw)*z, w = Math.sin(yaw)*x + Math.cos(yaw)*z
+      const k = 3*800/(800-w), roll = .68
+      return [320 + k*(Math.cos(roll)*u - Math.sin(roll)*y), 260 - k*(Math.sin(roll)*u + Math.cos(roll)*y)]
+    })
+    return { data, width, height, view, points }
+  }
+  const front = photo('front', 0), left = photo('left', 1.2), right = photo('right', -1.2)
+  const retry = (input, points, message, suspect, correction) => {
+    const before = structuredClone(points)
+    const photos = input === front ? [] : [front]
+    assert.throws(() => skinFromPhotos([...photos, { ...input, points }]), error => {
+      assert.ok(error instanceof RangeError)
+      assert.equal(error.view, input.view)
+      assert.match(error.message, message)
+      if (suspect) assert.deepEqual(error.marks, suspect)
+      assert.deepEqual(error.correction, correction)
+      return true
+    })
+    assert.deepEqual(points, before)
+  }
+  const eyes = ['rightEye','leftEye'], mouth = ['rightMouth','leftMouth']
+  for (const swap of [[eyes],[mouth],[eyes,mouth]]) {
+    const points = { ...front.points }
+    for (const [a,b] of swap) [points[a],points[b]] = [points[b],points[a]]
+    retry(front, points, /reverse order/, swap.flat(), { swap })
+  }
+  retry(front, { ...front.points, rightEye: [600,20] }, /right eye/, ['rightEye'])
+  retry(front, { ...front.points, chin: [70,55], nose: [520,600] }, /No single point/)
+  retry(left, { ...left.points, nose: [600,20] }, /nose/, ['nose'])
+  retry(front, { ...front.points, leftEye: front.points.rightEye }, /overlap/, eyes)
+  retry(front, Object.fromEntries(photoViews.front.map(name => [name, [2,2]])), /overlap/, eyes)
+  for (const profile of [left, right]) {
+    const flipped = Object.fromEntries(Object.entries(profile.points).map(([name,[x,y]]) => [name, [width-x,y]]))
+    retry(profile, flipped, /mirrored/, ['nose', profile.view + 'Ear'], { flip: true })
+  }
+  assert.ok(skinFromPhotos([front, left, right], { size: 256 }).error < 1)
 })
 test('no triangle of the skin stretches over the map', () => {
   const { uv, index } = faceSurface()

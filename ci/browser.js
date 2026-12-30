@@ -60,10 +60,16 @@ async function check(browser, base, view) {
     const canvas = page.locator('#photo-canvas')
     await canvas.waitFor()
     if (await page.locator('#make-skin').isEnabled()) note('a skin without points')
-    // Six points in the proportions of a face seen from the front.
+    // Mark both pairs backwards, correct them in place and retry.
+    assert.match(await page.locator('#photo-hint').textContent(), /right eye.*left of the photo/)
     const box = await canvas.boundingBox(), size = Math.min(box.width, box.height) / 330
-    for (const [x, y] of [[-29, 0], [29, 0], [0, 43], [-24, 73], [24, 73], [0, 112]]) await canvas.click({ position: { x: box.width / 2 + x * size, y: box.height * .4 + y * size } })
+    for (const [x, y] of [[29, 0], [-29, 0], [0, 43], [24, 73], [-24, 73], [0, 112]]) await canvas.click({ position: { x: box.width / 2 + x * size, y: box.height * .4 + y * size } })
+    await page.click('#make-skin')
+    await page.locator('#fix-points').waitFor()
+    assert.match(await page.locator('#photo-hint').textContent(), /pupils and mouth corners/)
     await shoot('photos')
+    await page.click('#fix-points')
+    assert.equal(await page.locator('#move-point option').count(), 7)
     await page.click('#make-skin')
     await page.locator('#photos').waitFor({ state: 'hidden' })
     if (!/made from photos/.test(await page.locator('#status').textContent())) note('no skin was made')

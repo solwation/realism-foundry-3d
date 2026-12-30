@@ -61,8 +61,19 @@ dialog{width:min(720px,94vw);max-height:94dvh;border:0;border-radius:14px;paddin
 dialog::backdrop{background:#1c2622aa}dialog h2{font:normal 27px Georgia,serif;margin:0}dialog p{margin:10px 0}
 .views,.actions{display:flex;gap:8px;flex-wrap:wrap}.views button{flex:1}.views button[aria-pressed=true]{border-color:#864425;background:#ffe8d8}
 .views .done::after{content:" ✓"}
-#drop{position:relative;justify-content:center;min-height:300px;border:2px dashed #c9c8bd;border-radius:12px;background:#f1f0e9;cursor:pointer}
+#drop{position:relative;justify-content:center;min-height:160px;border:2px dashed #c9c8bd;border-radius:12px;background:#f1f0e9;cursor:pointer}
 #drop.over{border-color:#864425;background:#ffe8d8}#drop:focus-within{outline:2px solid #864425}
 #photo-file{position:absolute;opacity:0;width:1px;height:1px}
-#photo-canvas{position:static;width:auto;height:auto;max-width:100%;max-height:56dvh;cursor:crosshair;touch-action:none}
+#photo-canvas{position:static;width:auto;height:auto;max-width:100%;max-height:clamp(200px,100dvh - 420px,480px);cursor:crosshair;touch-action:none}
 .actions{justify-content:flex-end}#make-skin{background:#223c33;color:white}
+
+#photo-hint{min-height:2.8em}#photo-hint.problem{font-weight:600;color:#853803}
+.corrections{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+#move-point{flex:1;min-width:145px;text-transform:none}
+#fix-points{background:#ffe8d8;border-color:#864425}
+@media(max-width:500px){
+dialog{padding:14px;font-size:14px}dialog button{padding:9px 7px}
+.views,.actions,.corrections{gap:5px}
+#drop{margin:8px 0}
+#photo-hint{min-height:4em}
+}

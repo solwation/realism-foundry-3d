@@ -24,7 +24,7 @@ export const photoViews = {
 /** Where a point lies on the base shape. */
 export function pointAt(name) {
   const point = facePoints[name]
-  if (!point) throw RangeError('Unknown point: ' + name)
+  if (!Object.hasOwn(facePoints, name)) throw RangeError('Unknown point: ' + name)
   // The underside of the chin, where the outline turns.
   return point.at ??= faceSurface().at.filter(p => abs(p[0]) < 4 && p[2] > 2 && p[1] < -90).reduce((a, p) => p[1] < a[1] ? p : a, [0, 0, 0])
 }
@@ -48,7 +48,7 @@ function solve(matrix, right) {
   return m.map((row, i) => row[n]/row[i])
 }
 /** The camera that sees the marked points where they are. Returns it with the mean miss in millimetres. */
-function findCamera(marks) {
+function fit(marks) {
   const homes = marks.map(([name]) => pointAt(name)), seen = marks.map(([, at]) => at), spread = i => max(...seen.map(p => p[i])) - min(...seen.map(p => p[i]))
   const middle = [0, 1].map(k => seen.reduce((s, p) => s + p[k], 0)/seen.length), size = max(spread(0), spread(1), 1)/110
   let best
@@ -64,7 +64,67 @@ function findCamera(marks) {
     const left = miss(state).slice(0, -2), error = hypot(...left)/Math.sqrt(homes.length)/exp(state[3])
     if (Number.isFinite(error) && abs(state[0]) < 1.9 && abs(state[1]) < .9 && (!best || error < best.error)) best = { state, error }
   }
-  if (!best || best.error > 18) throw RangeError('The points do not fit a face. Check that each one is in its place.')
+  return best
+}
+
+const pairs = [['rightEye', 'leftEye'], ['rightMouth', 'leftMouth']]
+const views = { front: 'Front', left: 'Their left side', right: 'Their right side' }
+
+// Explain a failed fit using the same camera as the texture projection.
+// Never infer a left/right swap just from horizontal screen coordinates.
+function match({ width, height, data, view = 'front', points }) {
+  if (!Object.hasOwn(photoViews, view)) throw RangeError('Unknown view: ' + view)
+  if (!(width > 0 && height > 0) || data?.length !== width*height*4) throw RangeError('Expected RGBA pixels')
+  function fail(message, marks, correction) {
+    throw Object.assign(RangeError(views[view] + ' — ' + message), { view, marks, correction })
+  }
+  for (const name of photoViews[view]) {
+    const p = points?.[name]
+    if (!Number.isFinite(p?.[0]) || !Number.isFinite(p?.[1])) fail('Mark ' + facePoints[name].label + '.', [name])
+  }
+  const marks = Object.entries(points)
+  for (const [name] of marks) pointAt(name)
+  const label = name => facePoints[name].label
+  for (const [i, [name, p]] of marks.entries()) {
+    const overlap = marks.slice(i+1).find(([, q]) => hypot(p[0]-q[0], p[1]-q[1]) < 1)
+    if (overlap) fail('Points overlap. Separate ' + label(name) + ' and ' + label(overlap[0]) + '.', [name, overlap[0]])
+  }
+  const best = fit(marks)
+  if (best && best.error <= 18) return projection(marks, best)
+  // Withhold one point at a time. Only single it out when removing it
+  // gives a good fit and the runner-up is clearly worse.
+  const trials = marks.map(([name], i) => ({ name, error: fit(marks.filter((_, j) => j !== i))?.error ?? Infinity }))
+    .sort((a, b) => a.error - b.error)
+  const [first, second] = trials
+  if (view === 'front') {
+    // Look along the face, from the eyes towards the mouth. The sign of
+    // the cross product stays the same even with the head tilted.
+    const [eyes, mouth] = pairs.map(([a, b]) => [0, 1].map(i => (points[a][i] + points[b][i])/2))
+    const [x, y] = mouth.map((v, i) => v - eyes[i])
+    const reversed = pairs.filter(([a, b]) => (points[b][0]-points[a][0])*y < (points[b][1]-points[a][1])*x)
+    if (reversed.length) {
+      const other = new Map(reversed.flatMap(([a, b]) => [[a, b], [b, a]]))
+      const fixed = fit(marks.map(([name, p]) => [name, points[other.get(name)] ?? p]))
+      if (fixed && fixed.error < 12 && fixed.error < first.error + 3) {
+        const what = reversed.length === 2 ? 'pupils and mouth corners' : reversed[0] === pairs[0] ? 'pupils' : 'mouth corners'
+        fail('The ' + what + ' are marked in reverse order. Their right goes on the left of the photo.', reversed.flat(), { swap: reversed })
+      }
+    }
+  }
+  if (view !== 'front') {
+    const mirror = fit(marks.map(([name, [x, y]]) => [name, [width - x, y]]))
+    if (mirror && mirror.error < 9 && mirror.error < first.error + 3 && mirror.state[0]*(view === 'left' ? 1 : -1) > .4) {
+      const side = view === 'left' ? 'left' : 'right'
+      fail('This may be the opposite side or a mirrored photo. Check the nose and ear. The nose should face ' + side + '.', ['nose', side + 'Ear'], { flip: true })
+    }
+  }
+  if (first.error < 10 && second.error > first.error*1.5 + 2) {
+    fail('Check ' + label(first.name) + '. The other points fit much better without this mark.', [first.name])
+  }
+  fail('No single point explains the poor fit. Start by checking ' + label(first.name) + ' and ' + label(second.name) + '.', [first.name, second.name])
+}
+function projection(marks, best) {
+  const homes = marks.map(([name]) => pointAt(name)), seen = marks.map(([, at]) => at)
   const see = camera(best.state), pulls = homes.map((p, i) => { const q = see(p); return [q[0], q[1], seen[i][0] - q[0], seen[i][1] - q[1]] }), soft = (9*exp(best.state[3]))**2
   // Then every place is pulled along by the marked points near it.
   return { error: best.error, yaw: best.state[0], see: p => {
@@ -113,6 +173,7 @@ export function skinFromPhotos(photos, { size = 512, strength = 1.15 } = {}) {
   if (!Array.isArray(photos) || !photos.length) throw RangeError('Expected at least one photo')
   if (![256, 512, 1024].includes(size)) throw RangeError('Expected size 256, 512 or 1024')
   if (!(strength >= 0 && strength <= 2)) throw RangeError('Expected strength from 0 to 2')
+  const cameras = photos.map(match)
   const { under, N, eyeX } = faceSurface(), count = size*size, detail = new Float32Array(count*3), total = new Float32Array(count)
   const places = Array(count), errors = []
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -129,12 +190,8 @@ export function skinFromPhotos(photos, { size = 512, strength = 1.15 } = {}) {
     if (keep > .01) places[y*size + x] = { p, n: n.map(q => q/long), keep, turn: Math.atan2(p[0], p[2] + 76) }
   }
   const sides = photos.map(photo => photo.view)
-  for (const { data, width, height, view = 'front', points } of photos) {
-    if (!photoViews[view]) throw RangeError('Unknown view: ' + view)
-    if (!(width > 0 && height > 0) || data?.length !== width*height*4) throw RangeError('Expected RGBA pixels')
-    const marks = Object.entries(points ?? {})
-    for (const name of photoViews[view]) if (!points?.[name]?.every(Number.isFinite)) throw RangeError('Mark ' + facePoints[name].label)
-    const { see, error, yaw } = findCamera(marks), away = [sin(yaw), 0, cos(yaw)], depth = new Map(), cell = q => Math.round(q[0]/width*160) + 1000*Math.round(q[1]/width*160)
+  for (const [index, { data, width, height, view = 'front' }] of photos.entries()) {
+    const { see, error, yaw } = cameras[index], away = [sin(yaw), 0, cos(yaw)], depth = new Map(), cell = q => Math.round(q[0]/width*160) + 1000*Math.round(q[1]/width*160)
     errors.push(error)
     const seen = places.map(place => {
       const q = see(place.p), key = cell(q)
