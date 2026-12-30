@@ -1,7 +1,8 @@
 # Agent entry point
 
 **One shared model per thing.** Foundry merges the best parts of the models that
-projects already have into one generator and improves it. Never add a parallel or
+projects already have into one generator and improves it. New models start here
+too, never in a project. Never add a parallel or
 simplified model. Follow [the full rule](DOWNSTREAM.md#one-shared-model-per-thing)
 for every new or changed model.
 
