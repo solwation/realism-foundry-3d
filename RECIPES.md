@@ -1047,6 +1047,36 @@ Use an authorized local image with the hoist on the left. The host sets
 the colour space and retains ownership of the texture. Neither custom
 paths nor texture objects travel in studio links.
 
+#### Drawing into a room batch
+
+For a renderer that batches by finish, import `summerParts` from the same
+module. These low-level functions draw directly in metres, with no change of
+origin. Call them with trusted dimensions and Three.js vectors. The room
+owns the geometry passed to `place`, including disposal.
+
+```js
+summerParts.easterTwigs(room, vaseFoot)
+summerParts.hangingEgg(room, support, 0.6, 2, 1)
+summerParts.flagString(room, path, 5, 0.10, right)
+summerParts.paperGarland(room, path, 0.026, 3, 1.25)
+summerParts.paperLantern(room, 0, centre, 0.105, ceilingY, 2)
+```
+
+The egg takes thread length, scale and paint index. Flags take count, width
+and a unit direction toward the fly. Paper takes radius, starting colour
+index (0–4) and pleat spacing multiplier. Lanterns take side (0 faces +Z,
+±1 faces ∓X), centre, radius, hook height and colour index (red, gold,
+green, blue, orange or lilac, starting at zero).
+
+Supply `compact`, `random()`, finish handles and the drawing methods used by
+the chosen piece. See `SummerDecor` in [summer.js](src/summer.js) for the
+signatures of `blade`, `stem` and `suspend`, and [decor.js](src/decor.js) for
+`place` and `ribbon`. A static batch can call the build callback of
+`suspend(name, pivot, build)` immediately. With no separate `flag` material,
+flags use `foliage`, the optional sRGB pair `flagColours` and a null tint
+to keep the geometry's vertex colours. Omit `lightPaper` to control brightness
+in the room. Printed faces default to the same finish as the lit paper.
+
 ### Winter decorations
 
 Select the `winter` sync module. It includes the same flame as the votive lamp.

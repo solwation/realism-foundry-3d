@@ -44,6 +44,10 @@ class SummerDecor extends DecorBatch {
     super.batch(g, mat)
   }
 
+  lightPaper(skin, light) {
+    this.glow.emissive.set(skin).lerp(new THREE.Color(light), .28).multiplyScalar(1.05)
+  }
+
   flush(parent, at) {
     for (const [material, parts] of this.parts) {
       const geometry = mergeGeometries(parts).translate(-at.x, -at.y, -at.z)
@@ -95,11 +99,11 @@ class SummerDecor extends DecorBatch {
   }
 }
 
-function vase(decor, x, color, size = 1) {
+function vase(decor, foot, color, size = 1) {
   decor.place(new THREE.LatheGeometry([
     [0, 0], [.03, 0], [.046, .02], [.05, .055], [.04, .1], [.026, .122], [.03, .13], [.028, .132],
-  ].map(([r, h]) => new THREE.Vector2(size * r, size * h)), 24).translate(x, 0, 0), decor.ceramic, color)
-  return new THREE.Vector3(x, .125 * size, 0)
+  ].map(([r, h]) => new THREE.Vector2(size * r, size * h)), 24).translate(foot.x, foot.y, foot.z), decor.ceramic, color)
+  return foot.clone().add(v(0, .125 * size, 0))
 }
 
 const EGGS = [0xf08fb4, 0xf6d24e, 0x8fcf84, 0x7fb8ea, 0xf5a35a, 0xc49ae4]
@@ -176,8 +180,8 @@ function daffodils(decor, x, y, z, facing, tall = .27) {
   }
 }
 
-function easterTwigs(decor) {
-  const mouth = vase(decor, 0, 0xf4efe2)
+function easterTwigs(decor, foot = v(0, 0, 0), kind = decor.kind ?? 0) {
+  const mouth = vase(decor, foot, 0xf4efe2)
   const twigs = decor.compact ? 11 : 14
   for (let i = 0; i < twigs; i++) {
     // Spread the twigs into a one-sided fan above the mouth of the vase.
@@ -186,7 +190,7 @@ function easterTwigs(decor) {
     const points = [0, .5, 1].map(t => new THREE.Vector3(
       mouth.x - lean * t * (.55 + .45 * t), mouth.y - .06 + height * t, mouth.z + depth * t))
     // Gather the stems inside the neck before fanning out above the rim.
-    points.splice(1, 0, v(-.018 * fan, .134, depth * .16))
+    points.splice(1, 0, foot.clone().add(v(-.018 * fan, .134, depth * .16)))
     decor.stem(points, .0026, i % 2 ? 0x5a2f22 : 0x6b3a28)
     const twig = new THREE.CatmullRomCurve3(points)
     // Fork each twig into three shoots with young leaves.
@@ -196,8 +200,8 @@ function easterTwigs(decor) {
       decor.place(new THREE.TubeGeometry(new THREE.LineCurve3(from, end), 1, .0012, 3), decor.foliage, 0x6b3a28)
       leaf(decor, from.clone().lerp(end, .9), Math.PI / 2 - way * .5, 1.15, SPRING[(i + k) % 3])
     }
-    feathers(decor, twig.getPointAt(1), Math.atan2(height, -lean), 1.05, i + decor.kind)
-    if (i % 2) feathers(decor, twig.getPointAt(.66), Math.atan2(height, -lean) + .3, .85, i + 3 + decor.kind)
+    feathers(decor, twig.getPointAt(1), Math.atan2(height, -lean), 1.05, i + kind)
+    if (i % 2) feathers(decor, twig.getPointAt(.66), Math.atan2(height, -lean) + .3, .85, i + 3 + kind)
   }
 }
 
@@ -293,7 +297,7 @@ export const SWEDISH_FLAG = { across: [0, 5, 7, 16], down: [0, 4, 6, 10], blue: 
  *  `fly`, rippling in the air and sinking a little toward its fly end. */
 function swedishFlag(decor, hoist, fly, down, width, wave = .035) {
   const { across, down: rows } = SWEDISH_FLAG
-  const [blue, yellow] = decor.colours ?? [SWEDISH_FLAG.blue, SWEDISH_FLAG.yellow]
+  const [blue, yellow] = decor.flagColours ?? decor.colours ?? [SWEDISH_FLAG.blue, SWEDISH_FLAG.yellow]
   const phase = 6.283 * decor.random(), out = fly.clone().cross(down).normalize(), unit = width / 16
   const at = (a, d) => {
     const u = a / 16
@@ -327,7 +331,8 @@ function swedishFlag(decor, hoist, fly, down, width, wave = .035) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  if (!decor.flag.map) g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))
+  if (!decor.flag?.map) g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))
+  if (!decor.flag) return decor.place(g.translate(hoist.x, hoist.y, hoist.z), decor.foliage, null)
   const mesh = new THREE.Mesh(g, decor.flag)
   mesh.name = 'Flag-' + ++decor.flags
   mesh.position.copy(hoist)
@@ -443,7 +448,7 @@ function lanternBody(decor, at, r, [skin, light], peg, toward, ribs, deep) {
     const a = -Math.PI / 2 + edge + step * i
     return new THREE.Vector2(r * Math.cos(a) * (i % 2 ? 1 : 1 - deep), .96 * r * Math.sin(a))
   })
-  decor.glow.emissive.set(skin).lerp(new THREE.Color(light), .28).multiplyScalar(1.05)
+  decor.lightPaper?.(skin, light)
   const rim = new THREE.Color(skin), lamp = new THREE.Color(light), tint = new THREE.Color(), out = new THREE.Vector3()
   decor.place(new THREE.LatheGeometry(profile, decor.compact ? 18 : 30).translate(at.x, at.y, at.z), decor.glow, skin, p => {
     out.subVectors(p, at)
@@ -460,8 +465,8 @@ function lanternBody(decor, at, r, [skin, light], peg, toward, ribs, deep) {
 /** The way the room looks at what hangs on the wall at `side`, or at the back bar (0). */
 const facingFrom = (side) => side ? v(-side, 0, 0) : v(0, 0, 1)
 
-function paperLantern(decor, side, at, r, peg) {
-  lanternBody(decor, at, r, LANTERNS[decor.kind], peg, facingFrom(side), decor.compact ? 7 : 10, .1)
+function paperLantern(decor, side, at, r, peg, kind = decor.kind ?? 0) {
+  lanternBody(decor, at, r, LANTERNS[kind], peg, facingFrom(side), decor.compact ? 7 : 10, .1)
 }
 
 /** The crayfish party's man in the moon: a round yellow lantern with a face
@@ -475,7 +480,7 @@ function moonLantern(decor, side, at, r, peg) {
   const print = (positions, color, shade) => {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-    decor.place(g, decor.ink, color, shade)
+    decor.place(g, decor.ink ?? decor.glow, color, shade)
   }
   /** A brush stroke along `points`, thick in the middle and thin at its ends. */
   const stroke = (points, width, color = 0x3f1d0c) => {
@@ -511,7 +516,7 @@ function moonLantern(decor, side, at, r, peg) {
 
 /** A garland of pleated crepe paper `r` thick in lengths of colour; `coarse`
  *  spaces its pleats where it hangs far off. */
-function paperGarland(decor, points, r, coarse) {
+function paperGarland(decor, points, r, kind, coarse) {
   const curve = new THREE.CatmullRomCurve3(points), length = curve.getLength()
   const pitch = coarse * (decor.compact ? .0125 : .0085), sides = decor.compact || coarse > 1 ? 6 : 10
   const lengths = Math.max(1, Math.round(length / .11)), pleats = Math.max(4, 2 * Math.round(length / lengths / pitch / 2))
@@ -541,21 +546,28 @@ function paperGarland(decor, points, r, coarse) {
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-    decor.place(g, decor.foliage, decor.colours?.[k % 2] ?? PAPER[k % PAPER.length])
+    decor.place(g, decor.foliage, decor.colours?.[k % 2] ?? PAPER[(k + kind) % PAPER.length])
   }
 }
+
+// Low-level builders for renderers with their own material batches and anchors.
+// As in winter-tree, the first argument is the host's drawing context.
+export const summerParts = Object.freeze({
+  vase, easterTwigs, paintedEgg, hangingEgg, feathers, daffodils, leaf, blossom, flowerRing,
+  flagstaff, flagString, tableFlag, maypole, dillCrown, paperLantern, moonLantern, paperGarland,
+})
 
 const pieces = {
   egg: d => paintedEgg(d, 0, 0, 0, 1, d.kind),
   hangingEgg: d => d.suspend('Thread', v(0, .14, 0), () => hangingEgg(d, v(0, .14, 0), .1, 1, d.kind)),
-  twigs: easterTwigs,
+  twigs: d => easterTwigs(d),
   daffodils: d => daffodils(d, 0, 0, 0, 1),
   wreath: d => flowerRing(d, 0, 0, 0, 0, .15, d.kind),
   maypole: d => maypole(d, 0, v(0, 0, 0), .345),
   lantern: d => d.suspend('Cord', v(0, .27, 0), () => paperLantern(d, 0, v(0, 0, 0), .105, .27)),
   moon: d => d.suspend('Cord', v(0, .27, 0), () => moonLantern(d, 0, v(0, 0, 0), .105, .27)),
   dill: d => dillCrown(d, v(0, 0, 0), .2),
-  garland: (d, points) => paperGarland(d, points, .028, 1),
+  garland: (d, points) => paperGarland(d, points, .028, 0, 1),
   flag: d => tableFlag(d, 1, 0, 0, 0, .5),
   flags: (d, points) => {
     const length = new THREE.CatmullRomCurve3(points).getLength()

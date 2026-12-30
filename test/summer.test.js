@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, DataTexture, Vector3 } from 'three'
+import { Box3, BufferGeometry, DataTexture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { summer } from '../src/summer.js'
+import { summer, summerParts } from '../src/summer.js'
 import catalog from '../catalog.json' with { type: 'json' }
 
 const box = root => new Box3().setFromObject(root, true)
@@ -115,5 +115,49 @@ test('the birch stems pass through the neck of the vase', () => {
       crossings++
     }
     assert.ok(crossings > 0)
+  }
+})
+
+test('room batches keep the specified pivots, flag direction, colours and paper spacing', () => {
+  const v = (x, y, z) => new Vector3(x, y, z)
+  const parts = []
+  const room = {
+    compact: true, random: () => .5, flagColours: [0xff0000, 0x00ff00],
+    place(g, material, colour) { parts.push({ g, material, colour }) },
+    stem(points) { this.path = points },
+  }
+  const ends = [v(4, 2, -1), v(4, 2, 1)]
+  summerParts.flagString(room, ends, 5, .1, v(0, 0, -1))
+  assert.deepEqual(room.path, ends)
+  assert.equal(parts.length, 5)
+  const { position, color } = parts[0].g.attributes
+  near(position.getX(0), 4)
+  near(position.getY(0), 2)
+  near(position.getZ(0), -.75)
+  assert.ok(position.getZ(2) < position.getZ(0))
+  assert.deepEqual([...color.array.slice(0, 3)], [1, 0, 0])
+  assert.ok(color.array.some((value, i) => i % 3 === 1 && value === 1))
+  parts.length = 0
+  summerParts.hangingEgg(room, ends[0], .6, 2, 1)
+  parts[0].g.computeBoundingBox()
+  near(parts[0].g.boundingBox.max.y, 2)
+  near(parts[0].g.boundingBox.min.y, 1.4)
+  parts.length = 0
+  summerParts.paperGarland(room, ends, .026, 3, 1.25)
+  assert.deepEqual(parts.slice(0, 3).map(p => p.colour), [0x2a6fbd, 0xe8752a, 0xd8321f])
+})
+
+test('all the twigs pass through the translated vase neck', () => {
+  const foot = new Vector3(-.5, 1.25, -1.34)
+  const necks = []
+  summerParts.easterTwigs({
+    compact: true, random: () => .5, place() {},
+    blade: () => new BufferGeometry(),
+    stem(points) { necks.push(points[1].clone().sub(foot)) },
+  }, foot)
+  assert.equal(necks.length, 11)
+  for (const p of necks) {
+    near(p.y, .134)
+    assert.ok(Math.hypot(p.x, p.z) < .026)
   }
 })
