@@ -2132,8 +2132,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   soles of any shoes. Hair and hats can extend above the crown.
 - **figure** runs from 0 (woman) to 1 (man). **age** is 25–90 in whole years. Nobody
   younger is modelled. **weight** and **muscle** run from −1 to 1.
+- **figure** shapes the face with the body. Towards 0 the brows are finer, higher and
+  more arched, the forehead rounder, the jaw and chin taper, the cheeks and lips are
+  fuller, the nose is finer and the neck slimmer. At 1 the face is the stored man's.
 - **headWidth**, **headLength**, **jaw**, **eyeSize**, **noseSize**, **noseWidth**, **ears**
-  and **brows** vary the face from −1 to 1. 0 is the middle.
+  and **brows** vary the face from −1 to 1. 0 is the middle for that figure.
 - **smile**, **speech** and **blink** are expressions from 0 to 1.
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.

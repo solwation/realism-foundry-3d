@@ -144,8 +144,11 @@ function pokes(inner, outer, reach = Infinity) {
 }
 
 test('shape comes from the body options and never from skin colour', () => {
-  const usual = pointsOf({}, 'Skin').array
-  for (const skin of Object.keys(skinTones)) assert.deepEqual(pointsOf({ skin }, 'Skin').array, usual, skin)
+  const usual = pointsOf({}, 'Skin').array, woman = pointsOf({ figure: 0 }, 'Skin').array
+  for (const skin of Object.keys(skinTones)) {
+    assert.deepEqual(pointsOf({ skin }, 'Skin').array, usual, skin)
+    assert.deepEqual(pointsOf({ skin, figure: 0 }, 'Skin').array, woman, skin + ' woman')
+  }
   const waist = options => {
     const p = pointsOf(options, 'Shirt')
     let most = 0
@@ -153,17 +156,65 @@ test('shape comes from the body options and never from skin colour', () => {
     return most
   }
   assert.ok(waist({ weight: -1 }) < waist({}) && waist({}) < waist({ weight: 1 }))
-  // Each slider that shapes the face moves the face, and leaves the hands alone.
-  for (const key of ['headWidth', 'headLength', 'jaw', 'eyeSize', 'noseSize', 'noseWidth', 'ears', 'smile', 'speech', 'blink']) {
-    const p = pointsOf({ [key]: humanRanges[key][1] }, 'Skin')
+  // Each slider that shapes the face moves the face of a man and of a woman, and leaves the hands alone.
+  for (const [figure, usual] of [[1, pointsOf({}, 'Skin').array], [0, woman]]) for (const key of ['headWidth', 'headLength', 'jaw', 'eyeSize', 'noseSize', 'noseWidth', 'ears', 'smile', 'speech', 'blink']) {
+    const p = pointsOf({ figure, [key]: humanRanges[key][1] }, 'Skin')
     let face = 0
     for (let i = 0; i < p.count; i++) {
       const move = Math.hypot(p.array[3*i] - usual[3*i], p.array[3*i+1] - usual[3*i+1], p.array[3*i+2] - usual[3*i+2])
       if (usual[3*i+1] > 1.45) face = Math.max(face, move)
       else if (Math.abs(usual[3*i]) > .15 && key !== 'headLength') assert.ok(move < 1e-6, key + ' moves an arm')
     }
-    assert.ok(face > .001, key + ' ' + face)
+    assert.ok(face > .001, key + ' ' + face + ' at figure ' + figure)
   }
+})
+
+test('figure shapes the face as well as the body, on the same vertices', () => {
+  // Millimetres on a bald head of the usual height, from the middle of the eyes.
+  const faceOf = options => {
+    const { root } = human({ hair: 'none', ...options }), skin = root.getObjectByName('Skin').geometry, p = skin.attributes.position
+    const eyes = boxOf(root.getObjectByName('Eyes')), mouth = boxOf(root.getObjectByName('Mouth')), hairs = root.getObjectByName('Bristles').geometry.attributes.position
+    const eyeY = (eyes.min.y + eyes.max.y)/2, level = (mouth.min.y + mouth.max.y)/2 - .012
+    let jaw = 0, cheek = 0, brow = 0, lips = 0
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) > eyes.max.z - .075) {
+      if (Math.abs(p.getY(i) - level) < .004) jaw = Math.max(jaw, Math.abs(p.getX(i)))
+      if (Math.abs(p.getY(i) - eyeY + .022) < .004) cheek = Math.max(cheek, Math.abs(p.getX(i)))
+      if (Math.abs(p.getX(i)) < .004 && Math.abs(p.getY(i) - mouth.max.y + .004) < .012) lips = Math.max(lips, p.getZ(i) - mouth.max.z)
+    }
+    for (let i = 0; i < hairs.count; i++) brow += hairs.getY(i)/hairs.count
+    return { taper: jaw/cheek, brow: (brow - eyeY)*1000, hairs: hairs.count/5, lips: lips*1000, eyes, index: skin.index.array, count: p.count }
+  }
+  for (const age of [30, 70]) {
+    const [woman, between, man] = [0, .5, 1].map(figure => faceOf({ figure, age }))
+    // A woman's jaw tapers more, her brows are finer, higher and more arched, and her lips are fuller.
+    assert.ok(woman.taper < man.taper - .04, `jaw ${woman.taper} against ${man.taper} at ${age}`)
+    assert.ok(woman.brow > between.brow + 2 && between.brow > man.brow + 2, `brows at ${woman.brow}, ${between.brow} and ${man.brow} at ${age}`)
+    assert.ok(woman.hairs < .8*man.hairs && between.hairs < man.hairs, `${woman.hairs} brow hairs against ${man.hairs}`)
+    assert.ok(woman.lips > man.lips + .7, `lips stand out ${woman.lips} against ${man.lips} at ${age}`)
+    for (const other of [woman, between]) {
+      assert.equal(other.count, man.count)
+      assert.deepEqual(other.index, man.index)
+    }
+  }
+  // The sliders still work from there.
+  const woman = faceOf({ figure: 0 })
+  assert.ok(faceOf({ figure: 0, brows: 1 }).hairs > woman.hairs && faceOf({ figure: 0, brows: -1 }).hairs < woman.hairs)
+  assert.ok(faceOf({ figure: 0, jaw: 1 }).taper > woman.taper + .02 && faceOf({ figure: 0, jaw: -1 }).taper < woman.taper - .02)
+  // The eyes keep their place in the lids: none of the face around them moves with the shaping alone.
+  for (const figure of [0, .5]) {
+    const eyes = faceOf({ figure }).eyes, wide = faceOf({ figure, jaw: 1, noseSize: 1, brows: 1 }).eyes
+    assert.deepEqual([wide.min.toArray(), wide.max.toArray()], [eyes.min.toArray(), eyes.max.toArray()])
+  }
+  // A bare neck still meets the shoulders exactly, vertex on vertex.
+  const joined = figure => {
+    const { root } = human({ figure, shirt: 'none', hair: 'none' }), skin = root.getObjectByName('Skin').geometry.attributes.position.array, edge = root.getObjectByName('Shoulders').geometry.attributes.position.array
+    const places = new Set()
+    for (let i = 0; i < skin.length; i += 3) places.add(skin.subarray(i, i + 3).join())
+    let shared = 0
+    for (let i = 0; i < edge.length; i += 3) if (places.has(edge.subarray(i, i + 3).join())) shared++
+    return shared
+  }
+  assert.ok(joined(0) > 20 && joined(0) === joined(.5) && joined(0) === joined(.89), `${joined(0)}, ${joined(.5)} and ${joined(.89)} shared`)
 })
 
 test('shaping widens or narrows a trunk and never moves what has no weight', () => {

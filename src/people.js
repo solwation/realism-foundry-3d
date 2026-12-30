@@ -102,10 +102,58 @@ function mixBody({ figure, age, weight, muscle }) {
     take(shapes[12 + sex*2 + (muscle > 0 ? 1 : 0)], w)
     if (base) take(shapes[base], -w)
   }
+  // The stored woman differs from the man mostly in size and in the length of the face.
+  const woman = 1 - figure
+  if (woman) for (let far = womanFace(), n = 0; n < far.length; n += 5) {
+    const i = 3*far[n], side = Math.sign(shapes[0][i])
+    out[i] = out[i]*(1 - woman*far[n+1]) + side*woman*far[n+2]/1000
+    out[i+1] += woman*far[n+3]/1000
+    out[i+2] += woman*far[n+4]/1000
+  }
   const points = out.subarray(marks*3), mark = i => [...out.subarray(3*i, 3*i + 3)]
   return { points, eyes: [mark(0), mark(1)], nose: mark(2), mouth: mark(3),
     joints: load().bones.map((_, i) => mark(12 + i)) }
 }
+
+// What tells a woman's face from a man's beyond that: a higher, arched brow under a rounder
+// forehead, a jaw that tapers to a smaller chin, fuller cheeks and lips, a finer nose and a
+// slimmer neck. Every vertex takes its share by its place on the base shape, in millimetres
+// round the eyes, so each mix moves the same vertices and what lies together stays together.
+// For each one: its number, how much narrower, then millimetres outwards, up and forwards.
+let womanly
+function womanFace() {
+  if (womanly) return womanly
+  const { shapes: [rest], marks, vertices } = load(), eyeX = rest[0]*1000, list = []
+  const noseY = (rest[7] - rest[1])*1000, noseZ = (rest[8] - rest[2])*1000, seam = (rest[10] - rest[1])*1000, mouthZ = (rest[11] - rest[2])*1000
+  // The marks on the nose and the mouth follow their vertices. Eyes and joints stay.
+  for (let i = 2; i < marks + vertices; i += i === 3 ? marks - 3 : 1) {
+    const ax = Math.abs(rest[3*i])*1000, y = (rest[3*i+1] - rest[1])*1000, z = (rest[3*i+2] - rest[2])*1000
+    if (ax > 110 || y > 90 || y < -200) continue
+    // Lids and eyeballs keep their fit.
+    const open = 1 - (1 - ease(Math.abs(ax - eyeX), 15, 27))*(1 - ease(Math.abs(y), 8, 17)), front = ease(z, -38, -12)
+    const brow = ease(y, 8, 17)*(1 - ease(y, 24, 62))*front*(1 - ease(ax, 54, 72))
+    const ridge = bump(y - 15, 10)*(1 - ease(ax, 34, 54))*front*open
+    const forehead = bump(y - 54, 22)*(1 - ease(ax, 28, 62))*front
+    // The corners of the mouth stay on the dark behind the lips.
+    const lower = ease(-y, 38, 96)*ease(z, -84, -30)*ease(y, -152, -118)*ease(ax, 24, 46)
+    const chin = bump(y + 108, 17)*ease(z, -8, 14)*(1 - ease(ax, 26, 44))
+    const cheek = bump(ax - 46, 15)*bump(y + 27, 15)*ease(z, -32, -6)*open
+    const tip = bump(ax, 15)*bump(y - noseY, 13)*ease(z, noseZ - 24, noseZ - 8)
+    const bridge = bump(ax, 9)*bump(y + 14, 12)*ease(z, 12, 24), wings = bump(ax - 15, 9)*bump(y - noseY + 4, 10)*ease(z, noseZ - 32, noseZ - 16)
+    // The lips meet a little under the mark. They swell away from that line, which stays closed
+    // in front of the dark behind it.
+    const part = y - seam + .7, lips = bump(ax, 19)*bump(part, 13)*ease(z - mouthZ + .016*ax*ax, -2, .5)*ease(Math.abs(part), 1.5, 6)
+    const neck = ease(-y, 118, 140)*(1 - ease(-y, 152, 182))*(1 - ease(ax, 70, 100))
+    const narrow = .17*lower + .1*chin + .12*tip + .1*wings + .03*neck
+    const outwards = 1.8*cheek
+    const up = (.6 + 4*bump(ax - 43, 11) - 1.2*bump(ax - 8, 12))*brow + .8*tip + 3*lips*Math.sign(part)
+    const forwards = -1.5*ridge + 1.5*forehead + 2*cheek - 1.5*tip - .8*bridge + 2.4*lips - .03*neck*(z + 98)
+    if (Math.abs(narrow) > 1e-4 || Math.hypot(outwards, up, forwards) > .005) list.push(i, narrow, outwards, up, forwards)
+  }
+  return womanly = Float32Array.from(list)
+}
+// A woman's brows are finer by two fifths, whatever the slider says. browAt widens by .45 a step.
+const browsOf = o => ((1 + .45*o.brows)*(.6 + .4*o.figure) - 1)/.45
 
 // Local relief on the same hm08 vertices, in the unscaled rest pose. The
 // underlying muscle targets also change fat distribution and hip width.
@@ -559,7 +607,7 @@ function skinTexture(o, map, facialHair) {
     if (!under[at + 2] && !under[at + 1] || !beard && (under[at + 1] < 4 || under[at + 1] > 32) || under[at + 1] > 40) continue
     const near = [at, 3*(j*N+i2), 3*(j2*N+i), 3*(j2*N+i2)].every(n => under[n + 1] || under[n + 2])
     const p = [0, 1, 2].map(n => !near ? under[at + n] : (under[at+n]*(1-u) + under[3*(j*N+i2)+n]*u)*(1-v) + (under[3*(j2*N+i)+n]*(1-u) + under[3*(j2*N+i2)+n]*u)*v)
-    let cover = .6*browAt(p, eyeX, o.brows), ratio = ratios.eyebrow
+    let cover = .6*browAt(p, eyeX, browsOf(o)), ratio = ratios.eyebrow
     if (beard) {
       const [cheek, lip] = beardAt(beard, Math.abs(p[0])/(2*eyeX), (p[1] - seam)/(2*eyeX), p[2]), grown = Math.max(cheek, lip)*ease(p[1], -127, -114) // The neck uses the lower rim, so the paint ends above it.
       // Cut hairs are dark points, each about half a millimetre.
@@ -584,7 +632,7 @@ function bristles(points, normals, part, o) {
     const ids = [...part.index.subarray(t, t + 3)], home = [0, 1, 2].map(k => ids.reduce((s, i) => s + at[i - part.first][k], 0)/3)
     if (home[1] < -135 || home[1] > 32 || home[2] < -92) continue
     const [a, b, c] = ids.map(place), n = cross(sub(b, a), sub(c, a)), area = Math.hypot(...n)/2
-    const brow = Math.max(...ids.map(i => browAt(at[i - part.first], eyeX, o.brows)))
+    const brow = Math.max(...ids.map(i => browAt(at[i - part.first], eyeX, browsOf(o))))
     if (brow > .02) cells.brow.push([ids, area])
     if (beard?.length) {
       const cover = Math.max(...ids.map(i => { const p = at[i - part.first]; return Math.max(...beardAt(beard, Math.abs(p[0])/(2*eyeX), (p[1] - seam)/(2*eyeX), p[2])) }))
@@ -620,7 +668,7 @@ function bristles(points, normals, part, o) {
     return { region: 'beard', flow: [across(p)*(.12 + .3*d) + lean, -1, -.7*side], long, wide: .56, lift: (beard.stands ? .42 : .2)*long, curl: .55, tone }
   })
   grow(cells.brow, 1.6, 70, (p, n) => {
-    if (browAt(p, eyeX, o.brows) < .25 + .5*jitter(n, 81)) return null
+    if (browAt(p, eyeX, browsOf(o)) < .25 + .5*jitter(n, 81)) return null
     const t = clamp((Math.abs(p[0]) - eyeX + 16)/40), angle = 1.15*(1 - t)**2 - .42*t + .3*(jitter(n, 82) - .5)
     return { region: 'eyebrow', flow: [across(p)*Math.cos(angle), Math.sin(angle), 0], long: (5.5 - 1.5*t)*(.7 + .5*jitter(n, 83)), wide: .42, lift: .5, curl: .4, tone: .7 + .4*jitter(n, 84) }
   })
