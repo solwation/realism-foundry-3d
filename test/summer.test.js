@@ -84,7 +84,9 @@ test('the saved maypole keeps both suspension pivots and the seeded flowers', as
     near(ring.position.y, .345 * .65)
     const a = root.getObjectByName(name).children[0].geometry.attributes.position
     const b = ring.children[0].geometry.attributes.position
-    assert.deepEqual(a.array, b.array)
+    // Three.js revisions differ slightly in the last bits of transformed vertices.
+    assert.equal(a.array.length, b.array.length)
+    a.array.forEach((value, i) => near(value, b.array[i]))
   }
   assert.notDeepEqual(summer({ seed: 42 }).root.children[0].children[0].geometry.attributes.position.array,
     root.children[0].children[0].geometry.attributes.position.array)
