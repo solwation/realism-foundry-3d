@@ -1,7 +1,7 @@
 import { DataTexture, SRGBColorSpace } from 'three'
 
 export const WINDOW_SPAN = { width: 7.82, height: 2.04 }
-const PAINTING = { width: 1024, height: 512 }
+export const PAINTING = { width: 1024, height: 512 }
 
 /** How high up the pane (0–1) the far quay meets the water: eye level. */
 export const WATERLINE = .36
@@ -14,20 +14,20 @@ export const WATERLINE = .36
  * the hour's threshold (`litThreshold`), so the highest burn the longest. A
  * light's reflection carries the same rank and goes out with it.
  */
-const CODE = { sky: 0, roof: .12, wall: .24, windows: [.36, .92], lamp: 1 }
+export const CODE = { sky: 0, roof: .12, wall: .24, windows: [.36, .92], lamp: 1 }
 
 /** The unlit city's night, as light per albedo (linear RGB). By day the display pass
  * divides it away again and lays `DAYLIGHT` on instead. */
-const NIGHT_LIGHT = [.032, .046, .07]
+export const NIGHT_LIGHT = [.032, .046, .07]
 /** What the daylight gives a white wall. */
-const DAYLIGHT = [.74, .76, .78]
+export const DAYLIGHT = [.74, .76, .78]
 
 /** The share of all windows lit in the evening and in the small hours. */
-const LIT = { evening: .46, late: .12 }
+export const LIT = { evening: .46, late: .12 }
 
 /** The rank a window must be over to be lit at `tod`: most are dark late at
  * night, and in full daylight everything is out, the street lamps too. */
-function litThreshold({ late, daylight }) {
+export function litThreshold({ late, daylight }) {
   const [low, high] = CODE.windows
   const lit = LIT.evening + (LIT.late - LIT.evening) * late
   const threshold = high - (high - low) * lit
@@ -43,7 +43,7 @@ const PY = H / WINDOW_SPAN.height
 const SHORE = Math.round((1 - WATERLINE) * H)
 /** The quay's height over the water, a storey, and how much a mirrored thing
  * is drawn out by the ripples. */
-const QUAY = .026
+export const QUAY = .026
 const STOREY = .045
 const STRETCH = 1.3
 
@@ -430,11 +430,12 @@ function dice(seed) {
     return s / 2 ** 32
   }
 }
-const PERSON = { height: .029, step: .0115, beyond: .06 }
-/** All who may be out, the first the hardiest: `strollersOut` says how many of them are. */
-const STROLLERS = (() => {
+export const PERSON = { height: .029, step: .0115, beyond: .06 }
+export const PROMENADE_LIMIT = { high: 20, low: 14 }
+/** The hardiest walkers come first. The host chooses how many are out. */
+export const STROLLERS = (() => {
   const random = dice(5075)
-  return Array.from({ length: 20 }, (_, i) => ({
+  return Array.from({ length: PROMENADE_LIMIT.high }, (_, i) => ({
     side: i % 2 ? -1 : 1,
     from: (Math.floor(i / 2) + .2 + .6 * random()) / 10,
     speed: (.017 + .009 * random()) * (random() < .5 ? -1 : 1),
@@ -449,7 +450,7 @@ const STROLLERS = (() => {
 function promenade(data, day, low) {
   const way = WINDOW_SPAN.width + 2 * PERSON.beyond
   const coats = [0x29304a, 0x9b2518, 0x272422, 0xa57e40, 0x275547, 0x29427c]
-  for (const who of STROLLERS.slice(0, Math.round((low ? 14 : 20) * (day ? 1 : .6)))) {
+  for (const who of STROLLERS.slice(0, Math.round((low ? PROMENADE_LIMIT.low : PROMENADE_LIMIT.high) * (day ? 1 : .6)))) {
     if (who.side < 0) continue
     for (let i = 0; i <= Number(who.pair); i++) {
       const centre = Math.round((who.from * way - PERSON.beyond - i * .01) * PX)

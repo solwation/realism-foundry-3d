@@ -2598,3 +2598,18 @@ The controller reads attachment data from the saved model. Studio uses the
 same clock interface. The GLB contains the rest pose and those attachments.
 The bar can access the rank-coded RGBA painting, skyline and lamp positions
 through `paintWaterfront(random)` in `quay.js` for its own weather shader.
+
+Use `boatElevationGlsl()` from `waterfront.js` once per fragment shader to
+draw distant boats from the same profiles as the meshes. For a ferry, call
+`ferry(q, w, heads, body, shine)` with boat-local metres (bow at positive x),
+the pixel footprint in metres and a positive heading for starboard or negative
+for port. Mirror the local x coordinate when reversing direction. For a small
+boat, call `yacht(q, w, halfLength, vec4(0., mastHeight, hullTint, light), body, shine)`.
+Start with zero `vec4 body` and `vec3 shine` for surface RGBA and emitted light.
+Apply the room clock, reflections and weather in the host. Use `swell` with
+`STORM`, `HULL` and `FERRY` for motion.
+
+Read the painting bottom row first. The lamp heights are measured above
+`WATERLINE` in `WINDOW_SPAN` metres. Use `litThreshold({ late, daylight })`
+with the alpha ranks in `CODE`. For a moving promenade use a prefix of
+`STROLLERS` up to `PROMENADE_LIMIT[detail]` on the paving at `QUAY`.

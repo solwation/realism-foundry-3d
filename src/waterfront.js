@@ -5,12 +5,12 @@ import { quayMap, WINDOW_SPAN, WATERLINE } from './quay.js'
 // Pane metres, as in UntappdBolaget boats.ts. Positive X is the bow.
 // Convert the shader's slabs to sections with a beam, retaining the forefoot,
 // transom, house footprints and window pitch in the side elevation.
-const HULL = { draught: .016, deck: .017, heave: .0011 }
+export const HULL = { draught: .016, deck: .017, heave: .0011 }
 /** The ferry by the quay, in its own size (the crossing one's is `CROSSING.scale`). */
-const FERRY = { half: .27, top: .115, draught: .016, deck: .034, heave: .0008, roll: .0035 }
+export const FERRY = { half: .27, top: .115, draught: .016, deck: .034, heave: .0008, roll: .0035 }
 /** How much more everything moves in a full storm. */
-const STORM = 1.6
-const swell = (time, pace, phase) =>
+export const STORM = 1.6
+export const swell = (time, pace, phase) =>
   (.7 + .3 * Math.sin(.23 * pace * time + 2.1 * phase))
   * (.68 * Math.sin(pace * time + phase) + .32 * Math.sin(1.618 * pace * time + 2.7 * phase))
 const paint = { navy: 0x254872, red: 0x9b3024, pine: 0x1d5751, ivory: 0xf0ebd8 }
@@ -51,7 +51,7 @@ function hull(ferry, half, low, colour, evening) {
   const position = [], index = [], colours = []
   for (let j = 0; j < levels.length; j++) {
     const y = levels[j], drop = deck-y
-    const fore = half - (ferry ? .8 : .45)*drop, aft = stern + (ferry ? 0 : .15)*drop
+    const fore = half - (ferry ? bow.ferry : bow.sail)*drop, aft = stern + (ferry ? 0 : bow.transom)*drop
     const tint = colour
     for (let i = 0; i <= segments; i++) {
       const t = i / segments
@@ -108,6 +108,26 @@ function hull(ferry, half, low, colour, evening) {
   return mesh
 }
 
+// The solid boat and its filtered side elevation use the same pane metres.
+// Each rectangle is [left, bottom, right, top], seen from starboard.
+const house = {
+  mast: [.075,.08,.079,FERRY.top],
+  funnel: [-.105,.07,-.06,.098],
+  cap: [-.105,.098,-.06,.104],
+  wheelhouse: [.05,.06,.125,.09],
+  upper: [-.19,.058,.1,.08],
+  saloon: [-.225,.03,.165,.059],
+  edge: [-.225,.0565,.165,.059],
+  bridgeGlass: [.07,.074,.123,.084]
+}
+const pitch = .0245
+const lowerRow = [-.212,.041,.155,.053,.0165]
+const upperRow = [-.178,.065,.04,.075,.0155]
+const lamps = { mast:[.077,.114], stern:[-.257,.0395], side:[.127,.066] }
+// Horizontal coordinates here are fractions of the boat's half length.
+const sail = { mast:.12, boom:-.72, cabin:[-.5,.01,.42,.025], glass:[-.36,.017,.3,.022] }
+const bow = { ferry:.8, sail:.45, transom:.15 }
+
 function boat(ferry, colour, low, evening) {
   const root = new Group(), body = batch(), glass = batch()
   const half = ferry ? FERRY.half : .079
@@ -119,27 +139,27 @@ function boat(ferry, colour, low, evening) {
     root.add(m)
   }
   function windows(start, bottom, end, top, width, beam, brightness) {
-    for (let x = start, i = 0; x < end; x += .0245, i++) {
+    for (let x = start, i = 0; x < end; x += pitch, i++) {
       const some = brightness*(.7+.3*Math.sin(i*2.4))
       const tint = evening ? new Color(some,.66*some,.32*some) : dark
       for (const side of [-1,1]) glass.block(x,bottom,Math.min(end,x+width),top,.001,tint,side*beam)
     }
   }
   if (ferry) {
-    block(.075,.08,.079,FERRY.top,.004,dark)
-    block(-.105,.07,-.06,.098,.034,new Color(.42,.06,.035))
-    block(-.105,.098,-.06,.104,.034,new Color(.05,.05,.05))
-    block(.05,.06,.125,.09,.068,white)
-    block(-.19,.058,.1,.08,.062,white.clone().multiplyScalar(.9))
-    block(-.225,.03,.165,.059,.084,white)
-    block(-.225,.0565,.165,.059,.089,white.clone().multiplyScalar(.55))
-    windows(-.212,.041,.155,.053,.0165,.042,1)
-    windows(-.178,.065,.04,.075,.0155,.031,.8)
-    for (const sign of [-1,1]) glass.block(.07,.074,.123,.084,.001,evening ? new Color(.15,.21,.2) : dark,sign*.034)
-    lamp(.077,.114,0,.004,0xffefd5)
-    lamp(-.257,.0395,0,.0035,0xffefd5)
-    lamp(.127,.066,.034,.004,0x33ff75)
-    lamp(.127,.066,-.034,.004,0xff3420)
+    block(...house.mast,.004,dark)
+    block(...house.funnel,.034,new Color(.42,.06,.035))
+    block(...house.cap,.034,new Color(.05,.05,.05))
+    block(...house.wheelhouse,.068,white)
+    block(...house.upper,.062,white.clone().multiplyScalar(.9))
+    block(...house.saloon,.084,white)
+    block(...house.edge,.089,white.clone().multiplyScalar(.55))
+    windows(...lowerRow,.042,1)
+    windows(...upperRow,.031,.8)
+    for (const sign of [-1,1]) glass.block(...house.bridgeGlass,.001,evening ? new Color(.15,.21,.2) : dark,sign*.034)
+    lamp(...lamps.mast,0,.004,0xffefd5)
+    lamp(...lamps.stern,0,.0035,0xffefd5)
+    lamp(...lamps.side,.034,.004,0x33ff75)
+    lamp(...lamps.side,-.034,.004,0xff3420)
     if (!low) {
       for (const sign of [-1,1]) {
         for (let i=0;i<19;i++) {
@@ -150,15 +170,15 @@ function boat(ferry, colour, low, evening) {
       }
     }
   } else {
-    const mast = .185
-    body.add(new CylinderGeometry(.0016,.002,mast,low?5:12).translate(.12*half,mast/2,0),white)
-    body.add(new CylinderGeometry(.0035,.0035,.84*half,low?5:12)
-      .rotateZ(Math.PI/2).translate(-.3*half,.0375,0),new Color(.62,.6,.55))
-    block(-.5*half,.01,.42*half,.025,.026,white)
-    for (const sign of [-1,1]) glass.block(-.36*half,.017,.3*half,.022,.001,evening ? new Color(1,.62,.27) : dark,.013*sign)
-    lamp(.12*half,mast+.004,0,.004,0xffecd4)
+    const mast = .185, [aft, base, fore, roof] = sail.cabin, [left, sill, right, head] = sail.glass
+    body.add(new CylinderGeometry(.0016,.002,mast,low?5:12).translate(sail.mast*half,mast/2,0),white)
+    body.add(new CylinderGeometry(.0035,.0035,(sail.mast-sail.boom)*half,low?5:12)
+      .rotateZ(Math.PI/2).translate((sail.mast+sail.boom)*half/2,.0375,0),new Color(.62,.6,.55))
+    block(aft*half,base,fore*half,roof,.026,white)
+    for (const sign of [-1,1]) glass.block(left*half,sill,right*half,head,.001,evening ? new Color(1,.62,.27) : dark,.013*sign)
+    lamp(sail.mast*half,mast+.004,0,.004,0xffecd4)
     if (!low) for (const x of [-.88*half,.88*half]) {
-      const top = new Vector3(.12*half,mast,0), base = new Vector3(x,HULL.deck,0)
+      const top = new Vector3(sail.mast*half,mast,0), base = new Vector3(x,HULL.deck,0)
       const v = top.clone().sub(base)
       body.add(new CylinderGeometry(.00034,.00034,v.length(),5)
         .rotateZ(-Math.atan2(v.x,v.y)).translate((x+top.x)/2,(mast+base.y)/2,0),dark)
@@ -240,4 +260,74 @@ export function waterfront({
   frame.position.y = -bounds.min.y
   root.updateMatrixWorld(true)
   return { root, sample:waterfrontMotion(root) }
+}
+
+/** Pixel-filtered elevations in local metres for a distant view. The host
+ * supplies the pixel footprint and composites the surface and lamp light.
+ * Expand the lamp footprints slightly so distant lights survive filtering. */
+export function boatElevationGlsl() {
+  const glsl = n => n.toFixed(4)
+  const rectangle = ([x,y,r,t]) => `vec2(${glsl(x)}, ${glsl(y)}), vec2(${glsl(r)}, ${glsl(t)})`
+  const row = r => `${rectangle(r)}, ${glsl(pitch)}, ${glsl(r[4])}`
+  const light = ([x,y],a,b,c,d) => rectangle([x+a,y+b,x+c,y+d])
+  const [aft,base,fore,roof] = sail.cabin, [left,sill,right,head] = sail.glass
+  return /* glsl */ `
+  /** How much of a pixel \`w\` wide lies between a and b. */
+  float slab(float x, float a, float b, float w) {
+    return max(min(b, x + .5 * w) - max(a, x - .5 * w), 0.) / w;
+  }
+  float block(vec2 q, vec2 a, vec2 b, vec2 w) { return slab(q.x, a.x, b.x, w.x) * slab(q.y, a.y, b.y, w.y); }
+  /** A row of windows \`wide\` across, every \`pitch\`, from a to b. */
+  float panes(vec2 q, vec2 a, vec2 b, float pitch, float wide, vec2 w) {
+    vec2 at = q.x - a.x + vec2(-.5, .5) * w.x;
+    vec2 sum = floor(at / pitch) * wide + min(mod(at, pitch), wide);
+    return block(q, a, b, w) * clamp((sum.y - sum.x) / w.x, 0., 1.);
+  }
+  void coat(inout vec4 body, vec3 albedo, float cover) { body = mix(body, vec4(albedo, 1.), cover); }
+
+  void yacht(vec2 q, vec2 w, float reach, vec4 is, inout vec4 body, inout vec3 shine) {
+    vec3 hull = mix(vec3(.13, .07, .04), vec3(.8, .81, .8), is.z);
+    float fore = reach - ${glsl(bow.sail)} * max(${glsl(HULL.deck)} - q.y, 0.);
+    if (is.y > 0.) {
+      // The mast stands a little forward, a furled sail lies along the boom.
+      coat(body, vec3(.72, .72, .7), block(q, vec2(${glsl(sail.mast)} * reach - .002, 0.), vec2(${glsl(sail.mast)} * reach + .002, is.y), w));
+      coat(body, vec3(.62, .6, .55), block(q, vec2(${glsl(sail.boom)} * reach, .034), vec2(${glsl(sail.mast)} * reach, .041), w));
+    }
+    float roof = is.y > 0. ? ${glsl(roof)} : .036;
+    coat(body, vec3(.7, .69, .66), block(q, vec2(${glsl(aft)} * reach, ${glsl(base)}), vec2(${glsl(fore)} * reach, roof), w));
+    // Extend the sill a millimetre for distant panes.
+    float cabin = block(q, vec2(${glsl(left)} * reach, roof - ${glsl(roof-sill+.001)}), vec2(${glsl(right)} * reach, roof - ${glsl(roof-head)}), w);
+    coat(body, vec3(.08, .1, .12), cabin);
+    coat(body, hull, slab(q.x, -reach + ${glsl(bow.transom)} * max(${glsl(HULL.deck)} - q.y, 0.), fore, w.x) * slab(q.y, -${glsl(HULL.draught)}, ${glsl(HULL.deck)}, w.y));
+    shine = mix(shine, vec3(0.), body.a);
+    shine += is.w * vec3(1., .62, .27) * 1.1 * cabin;
+    // A riding light at the masthead.
+    if (is.y > 0.) shine += is.w * vec3(1., .86, .62) * 1.3 * block(q, vec2(${glsl(sail.mast)} * reach - .004, is.y), vec2(${glsl(sail.mast)} * reach + .004, is.y + .008), w);
+  }
+
+  void ferry(vec2 q, vec2 w, float heads, inout vec4 body, inout vec3 shine) {
+    vec3 white = vec3(.83, .83, .8);
+    float fore = ${glsl(FERRY.half)} - ${glsl(bow.ferry)} * max(${glsl(FERRY.deck)} - q.y, 0.);
+    coat(body, vec3(.5, .5, .48), block(q, ${rectangle(house.mast)}, w));
+    coat(body, vec3(.42, .06, .035), block(q, ${rectangle([...house.funnel.slice(0,3),house.cap[3]])}, w));
+    coat(body, vec3(.05), block(q, ${rectangle(house.cap)}, w));
+    coat(body, white, block(q, ${rectangle(house.wheelhouse)}, w));
+    coat(body, white * .9, block(q, ${rectangle(house.upper)}, w));
+    coat(body, white, block(q, ${rectangle(house.saloon)}, w));
+    // Each deck's edge, a thin shade under the next.
+    coat(body, white * .55, block(q, ${rectangle(house.edge)}, w) * .8);
+    coat(body, white * .94, slab(q.x, -${glsl(FERRY.half - .01)}, fore, w.x) * slab(q.y, -${glsl(FERRY.draught)}, ${glsl(FERRY.deck)}, w.y));
+    coat(body, vec3(.05, .12, .24), slab(q.x, -${glsl(FERRY.half - .01)}, fore, w.x) * slab(q.y, -${glsl(FERRY.draught)}, .011, w.y));
+    float saloon = panes(q, ${row(lowerRow)}, w);
+    float upper = panes(q, ${row(upperRow)}, w);
+    float bridge = block(q, ${rectangle(house.bridgeGlass)}, w);
+    coat(body, vec3(.07, .09, .11), max(saloon, max(upper, bridge)));
+    shine = mix(shine, vec3(0.), body.a);
+    float some = .7 + .3 * sin(floor((q.x - (${glsl(lowerRow[0])})) / ${glsl(pitch)}) * 2.4);
+    shine += vec3(1., .66, .32) * (1.15 * saloon + .8 * upper) * some + vec3(.3, .42, .4) * .5 * bridge;
+    // Masthead and stern lights, and the side light: green to starboard, red to port.
+    shine += vec3(1., .92, .78) * 1.6 * (block(q, ${light(lamps.mast,-.005,-.004,.005,.004)}, w) + .6 * block(q, ${light(lamps.stern,-.005,-.0035,.004,.0035)}, w));
+    shine += (heads > 0. ? vec3(.06, 1., .32) : vec3(1., .08, .04)) * 1.4 * block(q, ${light(lamps.side,-.001,-.004,.009,.004)}, w);
+  }
+`
 }

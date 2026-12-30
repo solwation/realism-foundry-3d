@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { Box3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { waterfront, waterfrontMotion } from '../src/waterfront.js'
+import { boatElevationGlsl, FERRY, STORM, swell, waterfront, waterfrontMotion } from '../src/waterfront.js'
+import { CODE, PAINTING, PROMENADE_LIMIT, STROLLERS, WATERLINE, WINDOW_SPAN, litThreshold, paintWaterfront } from '../src/quay.js'
 import { animations } from '../site/playback.js'
 
 function check(root) {
@@ -79,4 +80,44 @@ test('the quay retains warm pools of light at dusk and reduced resolution on mob
   }
   assert.ok(lit > 100)
   assert.equal(waterfront({light:'day'}).root.getObjectByName('Masthead').material.emissiveIntensity,0)
+})
+
+test('each projected navigation light covers its physical lantern at either detail', () => {
+  const projection = boatElevationGlsl()
+  const lights = projection.slice(projection.indexOf('void ferry')).split('shine += ').slice(-2).join('')
+  const footprints = [...lights.matchAll(/block\(q, vec2\(([-.\d]+), ([-.\d]+)\), vec2\(([-.\d]+), ([-.\d]+)\), w\)/g)]
+    .map(match => match.slice(1).map(Number))
+  assert.equal(footprints.length, 3)
+  for (const detail of ['high','low']) {
+    const {root, sample} = waterfront({detail, motion:'passing'})
+    const ship = root.getObjectByName('Ferry')
+    for (const name of ['Masthead','SternLight','Starboard','Port']) {
+      const lamp = ship.getObjectByName(name)
+      const {x,y} = new Box3().setFromBufferAttribute(lamp.geometry.attributes.position).getCenter(new Vector3())
+      assert.ok(footprints.some(([a,b,c,d]) => x >= a && x <= c && y >= b && y <= d), name)
+    }
+    sample(7,1)
+    assert.equal(ship.position.y, FERRY.heave * swell(7,1.1,0) * (1 + STORM))
+    assert.equal(ship.rotation.z, -FERRY.roll * swell(7,.9,2) * (1 + STORM))
+    sample(null)
+    assert.equal(ship.position.y, 0)
+  }
+})
+
+test('the painter exposes upright lamp anchors and ranks for the host clock', () => {
+  const {data, lamps, skyline} = paintWaterfront()
+  assert.equal(skyline.length, PAINTING.width)
+  assert.ok(lamps.length > 10)
+  for (const {x,h} of lamps) {
+    const column = Math.floor(x * PAINTING.width / WINDOW_SPAN.width)
+    const row = Math.floor((WATERLINE + h / WINDOW_SPAN.height) * PAINTING.height)
+    assert.equal(data[4 * (row * PAINTING.width + column) + 3], 255 * CODE.lamp)
+  }
+  const dusk = litThreshold({daylight:0,late:0}), late = litThreshold({daylight:0,late:1})
+  assert.ok(CODE.windows[0] < dusk && dusk < late && late < CODE.windows[1])
+  assert.ok(litThreshold({daylight:1,late:0}) > CODE.lamp)
+  assert.equal(STROLLERS.length, PROMENADE_LIMIT.high)
+  for (const limit of Object.values(PROMENADE_LIMIT)) {
+    assert.equal(STROLLERS.slice(0,limit).filter(w => w.side === 1).length, limit/2)
+  }
 })
