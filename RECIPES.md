@@ -1259,7 +1259,7 @@ far.dispose()
 
 Choose **New Year decorations** in Studio or sync the `newYear` module.
 The saved [New Year balloons](examples/balloons.glb) are the default cluster,
-14 meshes and 113,688 bytes. All measurements use metres with +Y up, the
+14 meshes and 552,216 bytes. All measurements use metres with +Y up, the
 still bounding box centred on the floor and the viewer on +Z. Designed for
 a bar seen from about 1–3 m. The foil and metallic balloons need reflections.
 
@@ -1271,10 +1271,10 @@ npm run make -- newYear party.glb '{"piece":"bouquet","count":8,"detail":"low"}'
 
 | piece | Dimensions at default settings | Triangles high / low |
 | --- | --- | --- |
-| cluster | 405 mm across with two curling tails | 2,422 / 1,192 |
-| bouquet | 1.76 m tall including ties | 3,720 / 1,640 |
+| cluster | 406 mm across with two curling tails | 20,318 / 1,192 |
+| bouquet | 1.76 m tall including ties | 19,524 / 1,640 |
 | letters | 165 mm letters on two 1.48 m cables | 5,276 / 3,458 |
-| streamers | 11 mm wide foil, 300–540 mm drops | 708 / 268 |
+| streamers | 11 mm wide foil, 300–540 mm drops | 11,384 / 268 |
 | confetti | 96 pieces of 9 × 6 mm foil over 440 × 280 mm | 192 / 192 |
 | fireworks | 2.76 m across at rest, including glow | 4,320 / 1,440 |
 
@@ -1480,12 +1480,12 @@ inspection of an ornament. They are not measurements of products.
 | `piece` | At `size: 1` |
 | --- | --- |
 | `tree` | 2.22 m to the tip of the star, brass pot and three gifts on felt |
-| `wreath` | Fir and lights around a 260 mm ring, velvet bow at the foot |
+| `wreath` | Fir and lights around a 260 mm ring, satin bow at the foot |
 | `garland`, `lights` | One to four 1.2 m bays, two by default, with 70 mm of sag per bay |
 | `bow`, `bauble` | 227 mm across the loops or a 70 mm ball with a fluted cap and hook |
 | `paperStar` | Eight folds across 260 mm, ready for a hanging wire |
 | `candlestick` | Four wax candles on a 236 mm brass tray with moss and berries |
-| `bridge` | Seven lights on a stepped 350 mm base |
+| `bridge` | Seven lights on a stepped 350 mm painted wood base |
 
 ```sh
 npm run make -- winter wreath.glb '{"piece":"wreath"}'
@@ -1500,6 +1500,8 @@ the sprays, ornament mix and light phases. Pick red, gold or green for
 environment for metal reflections. Use `detail: "low"` on a phone to reduce
 sprays and facets and skip tinsel and cloth sheen. Tree, wreath and garland GLBs use
 `EXT_mesh_gpu_instancing` for the individually tinted sprays.
+High detail adds rounded ribbon edges and a recessed wax rim. Wax uses
+`KHR_materials_transmission` and `KHR_materials_volume` for translucency.
 
 For a custom run, supply `points` as a second argument to the live factory.
 Each pair of adjacent supports forms a bay in place of the `bays` option.
@@ -1599,7 +1601,7 @@ the host's bulbs and flames, and excludes the room itself.
 | Detail | Default foliage | Both options | Bulbs | Flames |
 | --- | ---: | ---: | ---: | ---: |
 | Low | 96,070 triangles | 66,077 triangles | 304 | 32 |
-| High | 191,793 triangles | 157,205 triangles | 465 | 32 |
+| High | 407,321 triangles | 372,733 triangles | 465 | 32 |
 
 Run `node --test test/winter-parts.test.js` to check the 72,000-triangle
 phone allowance, placement and GLB round trip. Different layouts, seeds
@@ -2443,7 +2445,7 @@ people gain 13,812–19,348 bytes each and the wreath gains 4,348.
 Each hanging edge follows a damped spring under gravity in world space.
 The limits are estimates for viewing at 1–5 m. A shirt hem can flare about
 20 mm on a sharp turn, a sleeve about 8 mm and a trouser cuff about 6 mm.
-The two velvet tails hang freely from the knot. The folds, bindings and
+The two satin tails hang freely from the knot. The folds, bindings and
 stitches use their parent edge's weights. Fitted sportswear, upholstery,
 shoe uppers, hat trim, wrapped ribbon, the tree skirt and lamp shades stay
 in place. Outward movement and the cut limit intersections. There is no
@@ -2499,7 +2501,7 @@ The plain example grows from 1,454,916 to 1,593,672 bytes.
 | T-shirt, polo, sports bra and briefs | Knit loops, opaque even in Plain |
 | Button-up, sleeves and trainer uppers | Crossed yarns |
 | Trousers | Diagonal twill |
-| Felt hat, tree skirt, velvet bows, ribbons, wine and green upholstery | Short pile over the existing shaping and welts |
+| Felt hat, tree skirt, ribbons, wine and green upholstery | Short pile over the existing shaping and welts |
 | Pleated table lamp | Silk with a separate emission map |
 | Leather (including oxblood and dog collars), shoe soles, party paper and foil, metal, glass, timber, skin, hair and fur | Retain their own finishes |
 
@@ -2510,7 +2512,7 @@ every 12 mm in the projected cut, so the scale stays fixed as sizes change.
 Projection can stretch on oblique surfaces, and posing can stretch the cut.
 Velvet seats retain the coarser crush map. The added attributes bring the saved
 banquette from 796,000 to 1,130,080 bytes and the wreath from 382,676 to
-419,716 bytes. The fitted skirt brings the banquette to 1,159,524 bytes.
+419,716 bytes. Rounded ornaments and ribbon now bring the wreath to 624,680 bytes. The fitted skirt brings the banquette to 1,159,524 bytes.
 Choose low detail for furniture, winter, lamps, hats or shoes
 to skip the fibre layer on those parts. GLB carries tangents, surface maps and
 `KHR_materials_sheen`. Viewers without sheen retain relief and roughness.

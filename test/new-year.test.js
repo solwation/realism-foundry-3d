@@ -186,3 +186,30 @@ test('Sky fireworks take their motion from the same bursts', () => {
   assert.throws(() => fireworkUniforms(0), RangeError)
   for (const o of [{ shells: 1 }, { shells: 2.5 }, { detail: 'medium' }]) assert.throws(() => fireworkGlsl({ slots: 3, ...o }), RangeError)
 })
+
+test('balloons shade continuously across the split seam and streamers have rolled edges', () => {
+  const { root } = newYear()
+  const balloon = root.getObjectByName('Balloon-2-Latex')
+  const { position, normal } = balloon.geometry.attributes
+  const read = (a, i) => new Vector3().fromBufferAttribute(a, i)
+  // The seam vertices belong to different triangles but share the same tangent plane.
+  for (let i = 0; i <= 32; i++) {
+    const first = 49 * i
+    for (const attr of [position, normal]) assert.ok(read(attr, first).distanceTo(read(attr, first + 48)) < 1e-6)
+  }
+  const strip = newYear({ piece: 'streamers', count: 1 }).root.getObjectByName('Streamer-0-Cut foil')
+  const p = strip.geometry.attributes.position
+  const thickness = read(p, 2).distanceTo(read(p, 6))
+  assert.ok(thickness > .0001 && thickness < .001)
+  assert.ok(strip.material.metalness > .7 && strip.material.roughness < .25)
+})
+
+test('compact foil and balloon batches stay within their original triangle budgets', () => {
+  for (const [piece, budget] of [['streamers', 268], ['cluster', 1192], ['bouquet', 1640]]) {
+    let count = 0
+    newYear({ piece, detail: 'low' }).root.traverse(m => {
+      if (m.isMesh) count += m.geometry.index.count / 3
+    })
+    assert.ok(count <= budget, piece)
+  }
+})

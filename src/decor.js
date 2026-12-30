@@ -84,19 +84,10 @@ export class DecorBatch {
     this.batch(geometry, mat)
   }
 
-  /** a flat ribbon wound round a curve, twisting as it goes. */
-  ribbon(points, color, width = .016, turns = 0, radius = 0, tail = false) {
-    const positions = []
-    let previous = null
-    for (const edge of sections(points, width, turns, radius, this.compact ? .024 : .009)) {
-      if (previous) {
-        const q = [previous[0], previous[1], edge[1], edge[0]]
-        for (const i of [0, 1, 2, 0, 2, 3]) positions.push(q[i].x, q[i].y, q[i].z)
-      }
-      previous = edge
-    }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  /** Leave compact strips flat. Dress ribbons have a crown and rolled edges. */
+  ribbon(points, color, width = .016, turns = 0, radius = 0, tail = false, rounded = false) {
+    const g = !this.compact && rounded ? foldedRibbon(points, width, turns, radius) :
+      flatRibbon(points, width, turns, radius, this.compact ? .024 : .009)
     this.place(g, this.cloth ?? this.velvet, color)
     if (tail) {
       const start = points[0].clone(), end = points.at(-1).clone()
@@ -107,6 +98,52 @@ export class DecorBatch {
       g.userData.tail = { start, end }
     }
   }
+}
+
+function flatRibbon(points, width, turns, radius, step) {
+  const positions = []
+  let previous = null
+  for (const edge of sections(points, width, turns, radius, step)) {
+    if (previous) {
+      const q = [previous[0], previous[1], edge[1], edge[0]]
+      for (const i of [0, 1, 2, 0, 2, 3]) positions.push(q[i].x, q[i].y, q[i].z)
+    }
+    previous = edge
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  return g
+}
+
+// An eight-point section has a slight crown between the two selvedges.
+// Keep one ring per path sample so the cloth solver moves both faces together.
+function foldedRibbon(points, width, turns, radius) {
+  const edges = sections(points, width, turns, radius, .0045)
+  const position = [], index = [], half = Math.min(.00038, width * .018)
+  const centres = edges.map(([a, b]) => a.clone().lerp(b, .5))
+  const ring = [[1, 0], [.97, 1], [0, 1], [-.97, 1], [-1, 0], [-.97, -1], [0, -1], [.97, -1]]
+  const stride = ring.length
+  for (const [i, [a, b]] of edges.entries()) {
+    const across = a.clone().sub(b).normalize()
+    const out = centres[Math.min(i + 1, edges.length - 1)].clone().sub(centres[Math.max(0, i - 1)]).cross(across).normalize()
+    for (const [j, [x, z]] of ring.entries()) {
+      const lift = half * z + width * .045 * (1 - x * x)
+      position.push(...centres[i].clone().addScaledVector(across, x * width / 2).addScaledVector(out, lift).toArray())
+      if (!i) continue
+      const k = (i - 1) * stride + j, next = (i - 1) * stride + (j + 1) % stride
+      index.push(k, next, next + stride, k, next + stride, k + stride)
+    }
+  }
+  const end = (edges.length - 1) * stride
+  for (const [a, b, c] of [[0, 1, 7], [1, 2, 6], [1, 6, 7], [2, 3, 5], [2, 5, 6], [3, 4, 5]]) {
+    index.push(a, c, b, end + a, end + b, end + c)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  g.userData.stride = stride
+  return g
 }
 
 export function sections(points, width, turns, radius, step) {

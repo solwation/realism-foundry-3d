@@ -21,7 +21,7 @@ function confetti(decor, x0, x1, y, z0, z1, count) {
 function streamer(decor, top, length, color, drift = 0, width = .011) {
   const phase = 6.283 * decor.random()
   const turns = 2.4 * Math.max(1, length / .3)
-  const steps = Math.round(5 * turns)
+  const steps = Math.round((decor.compact ? 5 : 14) * turns)
   const curl = []
   for (let k = 0; k <= steps; k++) {
     const t = k / steps
@@ -29,7 +29,7 @@ function streamer(decor, top, length, color, drift = 0, width = .011) {
     const r = .016 * t
     curl.push(new THREE.Vector3(top.x + drift * Math.sin(t * Math.PI / 2) + r * Math.cos(a), top.y - length * t, top.z + r * Math.sin(a)))
   }
-  decor.ribbon(curl, color, width, 1.25 * turns)
+  decor.ribbon(curl, color, width, 1.25 * turns, 0, false, true)
 }
 const balloonColors = [
   [0xd9a845, 'mirror'], [0xf1e6d0, 'latex'], [0x20222e, 'latex'], [0xd5d9e0, 'mirror'], [0xe0b7a4, 'latex'], [0xc98f2e, 'latex'],
@@ -64,20 +64,21 @@ function touching(bunch, tie, hold) {
 /** Draw a balloon and return its ribbon attachment. */
 function balloon(decor, { at, r, mouth }, kind) {
   const [color, finish] = decor.colors[kind % decor.colors.length]
-  const g = new THREE.SphereGeometry(r, decor.compact ? 12 : 16, decor.compact ? 8 : 12)
-  const pos = g.getAttribute('position')
+  const g = new THREE.SphereGeometry(r, decor.compact ? 12 : 48, decor.compact ? 8 : 32)
+  const { position: pos, normal } = g.attributes
   for (let i = 0; i < pos.count; i++) {
     // Drawn out toward the mouth, as a blown balloon is.
     const v = Math.max(0, -pos.getY(i) / r)
     const slim = 1 - .2 * v * v
+    // Transform the original radial normal by the inverse transpose of
+    // the stretch. Averaging the split seam independently leaves a crease.
+    const nx = normal.getX(i), ny = normal.getY(i), nz = normal.getZ(i)
+    const dy = (ny - .4 * v * (nx * nx + nz * nz) / slim) / (1.06 + .6 * v * v)
+    const length = Math.hypot(nx / slim, dy, nz / slim)
+    normal.setXYZ(i, nx / slim / length, dy / length, nz / slim / length)
     pos.setXYZ(i, pos.getX(i) * slim, pos.getY(i) * (1.06 + .2 * v * v), pos.getZ(i) * slim)
   }
-  g.computeVertexNormals()
-  const n = g.attributes.normal
-  for (let i = 0; i < pos.count; i++) {
-    if (Math.hypot(pos.getX(i), pos.getZ(i)) < 1e-7) n.setXYZ(i, 0, Math.sign(pos.getY(i)), 0)
-  }
-  const knot = new THREE.ConeGeometry(r * .11, r * .16, 6, 1, true).translate(0, -r * 1.31, 0)
+  const knot = new THREE.ConeGeometry(r * .11, r * .16, decor.compact ? 6 : 16, 1, true).translate(0, -r * 1.31, 0)
   const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), mouth)
   const tied = at.clone().addScaledVector(mouth, r * 1.3)
   // The rubber is thicker, so darker, by the mouth.
@@ -137,7 +138,7 @@ export const newYearColours = { foil, balloons: balloonColors }
 
 class Party extends DecorBatch {
   tinsel = surface('Cut foil', .26, .67, { side: THREE.DoubleSide })
-  cloth = this.tinsel
+  cloth = this.compact ? this.tinsel : surface('Cut foil', .19, .85, { side: THREE.DoubleSide })
   latex = surface('Latex', .29, .06)
   mirror = surface('Mylar', .19, .75)
 

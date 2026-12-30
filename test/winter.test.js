@@ -172,3 +172,48 @@ test('invalid support paths and recipe choices fail before building', () => {
     assert.throws(() => winter(options), RangeError)
   }
 })
+
+test('compact ornaments and candles stay within their original triangle budgets', () => {
+  for (const [piece, budget] of Object.entries({
+    bauble: 176, bow: 92, wreath: 3516, candlestick: 1068, bridge: 1092, tree: 21110, garland: 7980,
+  })) {
+    const { root } = winter({ piece, detail: 'low' })
+    const count = meshes(root).reduce((sum, m) => sum +
+      (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1), 0)
+    assert.ok(count <= budget, piece)
+  }
+})
+
+test('every bauble finish keeps the sphere smooth and the hook at the same height', () => {
+  for (const finish of ['mirror', 'satin', 'glitter']) {
+    const { root } = winter({ piece: 'bauble', finish })
+    const { geometry } = meshes(root).find(m => m.name.toLowerCase() === finish)
+    const { position, normal } = geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      const p = new Vector3().fromBufferAttribute(position, i)
+      near(p.length(), .035)
+      near(p.normalize().dot(new Vector3().fromBufferAttribute(normal, i)), 1)
+    }
+    near(bounds(root).max.y, .035 * (1 + 1.34 + .17 + .035))
+  }
+})
+
+test('the wax has a recessed pool, its flame core fades, and bridge paint survives export', async () => {
+  installCanvas()
+  for (const piece of ['candlestick', 'bridge']) {
+    const { root, twinkle } = winter({ piece })
+    const wax = root.getObjectByName('Wax')
+    assert.ok(wax.material.transmission > 0 && wax.material.transmission < .3)
+    const p = wax.geometry.attributes.position
+    assert.ok(p.getY(5) - p.getY(9) > .001)
+    const flame = root.getObjectByName('Flame 1'), core = flame.getObjectByName('Core 1')
+    assert.ok(core.material.emissiveIntensity > flame.material.emissiveIntensity)
+    twinkle(1, true)
+    assert.equal(core.material.emissive.getHex(), 0)
+    twinkle(1, false)
+    const bytes = await new GLTFExporter().parseAsync(root, { binary: true })
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
+    assert.ok(scene.getObjectByName('Flame_1').getObjectByName('Core_1'))
+    if (piece === 'bridge') assert.ok(scene.getObjectByName('Painted_wood').material.roughnessMap)
+  }
+})
