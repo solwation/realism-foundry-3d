@@ -145,7 +145,7 @@ function frame(bounds){
   }
   const lying=kind==='spoon'||kind==='scoop'
   const flat=(kind==='newYear'&&params.piece==='confetti')||(kind==='belongings'&&(['napkin','phone','bowl'].includes(params.item)||params.hanging==='no'))||kind==='coaster'||kind==='strainer'||kind==='slab'||(kind==='toolMat'&&params.layout==='bare')
-  const view=kind==='waterfront'&&['quay','harbour'].includes(params.item)?new T.Vector3(0,0,.81):kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
+  const view=kind==='waterfront'&&['quay','harbour'].includes(params.item)?new T.Vector3(0,0,.81):kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):kind==='belongings'&&!flat&&['coat','scarf'].includes(params.item)?new T.Vector3(1,.19,.5):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
   // A ceiling is seen from the floor.
   if(kind==='cofferedCeiling')view.set(-.31,-1,.69)
   camera.position.copy(controls.target).add(view.multiplyScalar(d))

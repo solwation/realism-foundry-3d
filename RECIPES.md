@@ -2861,7 +2861,8 @@ npm run make -- belongings mobile.glb '{"item":"phone","face":"up","lenses":3}'
 | --- | --- |
 | handbag | Set the base down or suspend from the handle at 244 mm. |
 | umbrella | Hook under the crook, 640 mm from grip to tip. Set `hanging` to `no` to lay it down. |
-| coat, scarf | Suspend by the gathered end or lay the folds on a seat with `hanging` set to `no`. Cuts are 460 and 330 mm long before fringe. |
+| coat | Hangs by the loop in its collar, front toward +X, 456 mm long and 341 mm across the sleeves. Set `hanging` to `no` to lay it on a seat with the skirt folded under and the sleeves crossed. |
+| scarf | Hangs over the hook with the shorter end behind, 362 mm long with its fringe. Set `hanging` to `no` for a scarf folded in four. |
 | phone | 150 × 72 × 8 mm case, camera bump above the back. Defaults to face down. |
 | menu, napkin, bowl | Stand the double-sided card in its 112 mm block, lay the 122 mm folded linen flat or use the 120 mm hollow stoneware bowl. Add food separately. |
 
@@ -2885,6 +2886,12 @@ a weave to the folded linen. The phone has a clear coat on the screen.
 Matte and polished override the body roughness and retain the colour map.
 Low detail skips these tiles and fittings and reduces tessellation, fringe
 count or small print for a phone viewport.
+
+A hanging coat or scarf swings when it moves. Sync `belongings` also brings
+`cloth.js`. Call `clothMotion(root)` once and `update(seconds)` after each move, as
+for [clothes](#cloth-motion). The part at the hook stays still, and a downloaded
+GLB swings the same way. Use low detail for a full coat rack: one draw call and
+about 1,500 triangles for a coat or 1,000 for a scarf, without the woven relief.
 
 ## Waterfront
 

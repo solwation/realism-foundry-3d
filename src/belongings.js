@@ -1,7 +1,9 @@
 import { Box3, BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Float32BufferAttribute,
   Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector3 } from 'three'
-import { hideDetail, linenDetail, lacquerDetail } from './finishes.ts'
 import { Form } from './patches.js'
+import { coatCut, cutFrame, scarfCut } from './outerwear.js'
+import { hideDetail, lacquerDetail, linenDetail, textile } from './finishes.ts'
+import { clothPanel } from './cloth.js'
 
 // UntappdBolaget patterns cut in mm. Smooth coincident poles within a patch
 // without rounding the menu's square edges.
@@ -76,11 +78,8 @@ class Pattern extends Form {
 }
 const THINGS = {
   handbag: { width: 280, height: 196, depth: 100, grip: 244 },
-  coat: { length: 460, width: 290, height: 98, grip: 50 },
-  scarf: { length: 330, width: 170, height: 50, grip: 51 },
   phone: { length: 150, width: 72, height: 8 },
 }
-const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 function lookOf(looks, count, cloth) {
   while (looks.length < count) looks.push(cloth)
 }
@@ -183,99 +182,6 @@ function trimmed(trim, otherwise) {
   const c = new Color(trim)
   return Math.max(c.r, c.g, c.b) < 0.3 ? c : otherwise
 }
-/**
- * Something of cloth, folded (mm, x along it from its grip, y up from the seat, z across), a rounded slab a fold: laid
- * flat, and hanging from the hand when turned. The near end is gathered, where it is held.
- */
-function folded(size, folds, simple, soft) {
-  const shape = new Pattern()
-  const { length, width } = size
-  folds.forEach(({ tint, low, thick, narrower, shorter, aside }, layer) => {
-    const top = layer === folds.length - 1
-    shape.patch(tint, simple ? 14 : 24, simple ? 9 : 18, (u, v) => {
-      const [cz, cy] = squared(u, 2.5)
-      const end = v === 0 || v === 1, s = v * v * (3 - 2 * v)
-      // Gathered in the first fifth, rounded off at the far end.
-      const half = end ? 0 : (width - narrower) / 2 * (0.5 + 0.5 * ease(v / 0.22)) * (1 - 0.1 * ease((v - 0.88) / 0.12))
-      // Lengthwise folds, out from where it is gathered, and a sag between them.
-      const crease = cy > 0 && !end ? soft * (top ? 1 : 0.4) * (Math.sin(7 * cz + 1.4 * Math.sin(2.6 * v) + 2 * layer) + 0.8 * Math.sin(4.4 * v + 2.4 * cz)) * cy : 0
-      // The upper fold hangs a little over the edges of the ones under it.
-      const droop = top && low > 0 ? low * 0.55 * Math.abs(cz) ** 6 * (end ? 0 : 1) : 0
-      const y = Math.max(0, low + thick / 2 - droop + (end ? 0 : cy * thick / 2 + crease))
-      return [4 + (length - 8 - shorter) * s, y, aside * s + cz * half, 0.58 + 0.34 * (cy + 1) / 2 + 0.022 * crease]
-    })
-  })
-  return shape
-}
-
-/** A winter coat, folded in with its lining showing under it, its collar at the near end, its buttons down the front
- * edge, and the scarf that goes with it laid across. */
-function coat({ accent, trim, shirt, coat: worn }, simple) {
-  const { height } = THINGS.coat
-  // Darker than the jacket they sit in.
-  const cloth = shade(accent, accent === worn ? 0.55 : 0.75), lining = shade(trim, 0.7)
-  const shape = folded(THINGS.coat, [
-    { tint: cloth, low: 0, thick: 42, narrower: 10, shorter: 0, aside: 0 },
-    { tint: lining, low: 34, thick: 20, narrower: 14, shorter: 12, aside: 12 },
-    { tint: cloth, low: 44, thick: 56, narrower: 0, shorter: 34, aside: -5 },
-  ], simple, 5)
-  // The sleeve folded back over it, its cuff toward the far end.
-  shape.patch(cloth, simple ? 8 : 14, simple ? 6 : 12, (u, v) => {
-    const [z, y] = squared(u, 2.2)
-    const end = v === 0 || v === 1, half = end ? 0 : 54 - 12 * v
-    return [70 + 330 * v, height - 13 + (end ? 5 : 10 + 14 * y + 3 * Math.sin(12 * v + 2 * z)), -52 + 74 * v + 16 * Math.sin(3 * v) + z * half, 0.7 + 0.32 * (y + 1) / 2]
-  })
-  // Its collar, turned down round the near end.
-  shape.patch(shade(accent, accent === worn ? 0.36 : 0.5), simple ? 8 : 14, 4, (u, v) => {
-    const s = 2 * u - 1
-    return [20 + 74 * v - 20 * s * s * (1 - v), height - 6 + 17 * Math.sin(Math.PI * (0.12 + 0.76 * v)) - 22 * s ** 4, s * (72 + 40 * v), 0.8 + 0.35 * v]
-  })
-  // The scarf across it, down both edges.
-  const plain = shade(shirt, 0.72)
-  const over = [[-138, 14], [-150, 50], [-134, 90], [-70, height + 14], [-30, height + 21], [10, height + 23], [50, height + 22], [80, height + 13], [128, 94], [150, 58], [153, 24], [170, 4]]
-  shape.patch(plain, simple ? 6 : 10, over.length - 1, (u, v) => {
-    const [z, y] = over[Math.round(v * (over.length - 1))]
-    const s = 2 * u - 1, ruck = 3 * Math.sin(5 * s + 9 * v)
-    return [292 + 26 * v + s * (50 - 9 * Math.sin(Math.PI * v)), Math.max(2, y + ruck - 5 * s ** 6), z, 0.84 + 0.05 * ruck]
-  })
-  const band = shape.count
-  for (let i = 0; i < (simple ? 6 : 11); i++) {
-    const x = 272 + 92 * (i / (simple ? 5 : 10))
-    shape.stroke(plain, [[x, 5, 166], [x + 2 * Math.sin(3 * i), 4, 180], [x + 5 * Math.sin(5 * i), 3, 194]], 2.8, 0.2, 1, 4)
-  }
-  shape.tone(band, (_x, _y, _z, colour) => { colour.multiplyScalar(0.92) })
-  const looks = []
-  lookOf(looks, shape.count, 'wool')
-  for (let i = 0; i < 2; i++) shape.patch(0x1c1613, simple ? 6 : 10, 2, (u, v) => {
-    const r = 11 * [1, 0.9, 0][Math.round(2 * v)]
-    return [150 + 84 * i + r * Math.cos(tau * u), height - 8 + [0, 5, 5.5][Math.round(2 * v)], 84 + r * Math.sin(tau * u)]
-  })
-  lookOf(looks, shape.count, 'leather')
-  return { shape, looks }
-}
-function scarf({ accent }, simple) {
-  const { length, width, height } = THINGS.scarf
-  const cloth = shade(accent, 1.05), stripe = shade(accent, 0.6).lerp(new Color(CREAM), 0.55)
-  const shape = folded(THINGS.scarf, [
-    { tint: cloth, low: 0, thick: 20, narrower: 0, shorter: 0, aside: 0 },
-    { tint: shade(accent, 0.85), low: 15, thick: 18, narrower: 6, shorter: 8, aside: 5 },
-    { tint: cloth, low: 28, thick: 20, narrower: 4, shorter: 22, aside: -4 },
-  ], simple, 1.7)
-  // Too few rows on a phone to draw it sharp.
-  if (!simple) shape.tone(0, (x, _y, _z, colour) => {
-    const at = x / length
-    if (at > 0.86 && at < 0.9 || at > 0.78 && at < 0.82) colour.lerp(stripe, 0.85)
-  })
-  const tassels = simple ? 7 : 13
-  for (let i = 0; i < tassels; i++) {
-    const z = (i / (tassels - 1) - 0.5) * (width - 34), lean = 5 * Math.sin(4 * i)
-    shape.stroke(shade(accent, 0.95), [[length - 12, height * 0.45, z], [length + 10, height * 0.22, z + lean / 2], [length + 28, 3, z + lean]], 3, 0.2, 1, 4)
-  }
-  const looks = []
-  lookOf(looks, shape.count, 'wool')
-  return { shape, looks }
-}
-
 /** A phone lying on its face (mm, its bottom's middle the origin, x along it): its case's back and the camera's bump. */
 function phone({ accent }, lenses, simple) {
   const { length, width, height } = THINGS.phone
@@ -443,11 +349,9 @@ const original = { umbrella: 0x15171c, handbag: 0x783c28, scarf: WINE, coat: 0x2
   phone: 0x2b2e33, menu: 0x5a3520, bowl: 0x2f4a4c, napkin: CREAM }
 
 function pattern(item, accent, simple, lenses) {
-  const outfit = { accent, shirt: CREAM, trim: 0x281e19 }
+  const outfit = { accent, trim: 0x281e19 }
   if (item === 'umbrella') return umbrellaShape(outfit, simple)
   if (item === 'handbag') return handbag(outfit, simple)
-  if (item === 'scarf') return scarf(outfit, simple)
-  if (item === 'coat') return coat(outfit, simple)
   if (item === 'phone') return phone(outfit, lenses, simple)
   const shape = new Pattern(), looks = []
   if (item === 'bowl') bowl(shape, accent, simple)
@@ -455,6 +359,15 @@ function pattern(item, accent, simple, lenses) {
   if (item === 'napkin') napkin(shape, accent, simple)
   lookOf(looks, shape.count, { bowl: 'stoneware', napkin: simple ? 'linen' : 'weave', menu: 'walnut' }[item])
   return { shape, looks }
+}
+
+function surface(name, material, maps) {
+  const roughness = { hide: .46, weave: .84, grain: .4, brass: .23, lens: .06, alloy: .24, leather: .46, trim: .62, wool: .91, satin: .31, stoneware: .25, linen: .84, walnut: .6 }[name]
+  const relief = material === 'natural' ? maps?.roughnessMap : null
+  return new MeshStandardMaterial({ name, vertexColors: true, side: DoubleSide,
+    metalness: name === 'brass' || name === 'alloy' ? .9 : 0,
+    roughness: material === 'matte' ? .95 : material === 'polished' ? .18 : maps ? 1 : roughness,
+    map: maps?.map ?? null, roughnessMap: relief ?? null, metalnessMap: relief ?? null })
 }
 
 function finish({ shape, looks }, material) {
@@ -470,15 +383,7 @@ function finish({ shape, looks }, material) {
     }
     geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   }
-  const materials = names.map(name => {
-    const roughness = { hide: .46, weave: .84, grain: .4, brass: .23, lens: .06, alloy: .24, leather: .46, wool: .91, satin: .31, stoneware: .25, linen: .84, walnut: .6 }[name]
-    const maps = detail[name]?.(128)
-    const relief = material === 'natural' ? maps?.roughnessMap : null
-    return new MeshStandardMaterial({ name, vertexColors: true, side: DoubleSide,
-      metalness: name === 'brass' || name === 'alloy' ? .9 : 0,
-      roughness: material === 'matte' ? .95 : material === 'polished' ? .18 : detail[name] ? 1 : roughness,
-      map: maps?.map ?? null, roughnessMap: relief ?? null, metalnessMap: relief ?? null })
-  })
+  const materials = names.map(name => surface(name, material, detail[name]?.(128)))
   // Each patch has a single finish. Split at the original cloth changes.
   for (let start = 0, end; start < shape.index.length; start = end) {
     const name = looks[shape.index[start]]
@@ -487,6 +392,34 @@ function finish({ shape, looks }, material) {
     geometry.addGroup(start, end - start, names.indexOf(name))
   }
   return new Mesh(geometry, materials.length === 1 ? materials[0] : materials)
+}
+
+/** The coat or scarf in the grip's own frame. */
+function garment(pivot, item, accent, material, { size, ...way }) {
+  const dye = by => shade(accent, by)
+  const { parts, ends } = item === 'coat'
+    ? coatCut({ cloth: dye(.75), under: dye(.6), lining: shade(0x281e19, 1.5), button: 0x1c1613, label: shade(CREAM, .6) }, way)
+    : scarfCut({ cloth: dye(1.05), stripe: dye(.6).lerp(new Color(CREAM), .55) }, way)
+  // Only hanging cloth is free to swing, from the point that holds it.
+  const swing = way.hanging && ends.map(end => clothPanel(pivot, 'ribbon', new Vector3(), { tip: new Vector3(...end).applyMatrix4(cutFrame).divideScalar(1000) }))
+  for (const [look, shape] of Object.entries(parts)) {
+    const { geometry, sway } = shape.skin(), mesh = new Mesh(geometry, surface(look, material))
+    mesh.name = look === 'wool' ? item : 'Trim'
+    if (look === 'wool' && !way.simple) {
+      const { name, roughness } = mesh.material
+      // The nap catches light in the cloth's own colour. Wool has no mirror
+      // along its cut edges.
+      mesh.material = new MeshPhysicalMaterial({ name, roughness, vertexColors: true, side: DoubleSide,
+        specularIntensity: .4, sheen: .2, sheenColor: new Color(accent).lerp(new Color(0xffffff), .12), sheenRoughness: .6 })
+      // Weave it from the hem on a seat, where the cloth goes round the far fold.
+      if (!way.hanging) geometry.rotateZ(Math.PI)
+      textile(mesh, item === 'coat' ? 'pile' : 'knit', size * (item === 'coat' ? 1 : .4))
+      if (!way.hanging) geometry.rotateZ(Math.PI)
+    }
+    geometry.applyMatrix4(cutFrame)
+    if (swing) sway.forEach(([end, weight], i) => swing[end - 1](mesh, i, weight))
+    pivot.add(mesh)
+  }
 }
 
 export function belongings({
@@ -498,14 +431,19 @@ export function belongings({
       !['yes','no'].includes(hanging) || !['up','down'].includes(face) || ![2,3].includes(lenses) ||
       !Number.isFinite(size) || size < .65 || size > 1.35 || screen && !screen.isTexture) throw RangeError('Check belongings options')
   const simple = detail === 'low'
-  const mesh = finish(pattern(item, palette[colour] ?? original[item], simple, lenses), material)
-  mesh.name = item
+  const accent = palette[colour] ?? original[item]
   const root = new Group(), pivot = new Group()
   root.name = 'Belongings'
   pivot.name = 'Grip'
   root.add(pivot)
-  pivot.add(mesh)
   pivot.scale.setScalar(size)
+  const cloth = item === 'coat' || item === 'scarf'
+  const mesh = cloth ? null : finish(pattern(item, accent, simple, lenses), material)
+  if (cloth) garment(pivot, item, accent, material, { size, simple, hanging: hanging === 'yes' })
+  else {
+    mesh.name = item
+    pivot.add(mesh)
+  }
   if (item === 'phone') {
     mesh.add(display(simple, screen))
     if (face === 'up') {
@@ -518,10 +456,7 @@ export function belongings({
     if (hanging === 'no') pivot.rotation.x = Math.PI / 2
   }
   if (item === 'handbag') mesh.position.y = -.244
-  if (item === 'coat' || item === 'scarf') {
-    mesh.position.y = -THINGS[item].grip / 1000
-    if (hanging === 'yes') pivot.rotation.z = -Math.PI / 2
-  }
+  if (cloth && hanging === 'yes') pivot.rotation.z = -Math.PI / 2
   const box = new Box3().setFromObject(root, true)
   box.getCenter(pivot.position).negate()
   pivot.position.y = -box.min.y
