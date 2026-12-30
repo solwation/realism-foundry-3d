@@ -35,6 +35,7 @@ import { modelHash, readModel, settings } from './tools/share.js'
 import { asset, resume, watchUpdates } from './updates.js'
 import { playback } from './site/playback.js'
 import { photoDialog } from './photo-skin.js'
+import { studioLight } from './studio-light.js'
 import { segmentPanel } from './segments.js'
 
 const $ = id=>document.getElementById(id)
@@ -83,7 +84,11 @@ for(const type of ['pointercancel','lostpointercapture']){
   canvas.addEventListener(type,e=>{if(e.pointerId===panPointer?.pointerId)releaseSpace()})
 }
 controls.zoomSpeed=.65
-const player=playback($('stage'),draw,controls)
+const player=playback($('stage'),()=>{
+  // Only moving bases need a new footprint. Orbiting reuses the depth map.
+  if(['human','dog','waterfront'].includes(kind))lightPreview.update()
+  draw()
+},controls)
 const adviseSegments=segmentPanel(()=>({catalog,kind,params,root,make:factories[kind],camera,height:canvas.height}))
 function draw(){if(root)renderer.render(scene,camera);adviseSegments()}
 // The apparent model translation is the opposite of the pan. Normalise
@@ -108,10 +113,10 @@ canvas.onkeydown=e=>{
   camera.position.setFromSpherical(orbit.makeSafe()).add(controls.target)
   controls.update()
 }
-function frame(){
+function frame(bounds){
   endPan()
   player.resetPan()
-  const bounds=new T.Box3().setFromObject(root,true)
+  bounds??=new T.Box3().setFromObject(root,true)
   const size=bounds.getSize(new T.Vector3())
   bounds.getCenter(controls.target)
   const dogs=kind==='dog'
@@ -154,7 +159,7 @@ function resize(){
     draw()
   }
 }
-let mounted
+let mounted, lightPreview
 function mount(model,reset=true){
   player.load(kind,params,model,motion.matches)
   mounted=model
@@ -162,17 +167,12 @@ function mount(model,reset=true){
   if(old)scene.remove(old)
   root=model.root
   scene.add(root)
-  // Transmission needs something behind the model to refract.
-  const night=kind==='newYear'&&['letters','fireworks'].includes(params.piece)
-  let clear=night || kind==='winter'&&params.piece==='lights'
-  root.traverse(m=>{if(m.material?.transmission || ['Shelf glass','Thin glass'].includes(m.material?.name))clear=true})
-  // The light is set for metal and glazed ware. Skin and fur need less of it.
-  renderer.toneMappingExposure={human:.62,dog:.75}[kind]??1
-  scene.background=clear?new T.Color(night?0x0c1020:0x364b51):null
+  const bounds=new T.Box3().setFromObject(root,true)
+  const clear=lightPreview.mount(root,bounds,kind,params)
   $('stage').style.color=clear?'white':''
   $('reset').style.color=$('face').style.color='#232822'
   $('source').style.color=clear?'#ffd4ad':''
-  if(reset)frame();else draw()
+  if(reset)frame(bounds);else draw()
   // Last, so that the next model can use the shaders of the one before it.
   old?.traverse(m=>{
     if(m.isInstancedMesh)m.dispose()
@@ -452,7 +452,7 @@ function fields(){
         show()
         generate(false)
       }
-      if(!p.integer || key==='count' || key==='scatter')input.onchange=frame
+      if(!p.integer || key==='count' || key==='scatter')input.onchange=()=>frame()
     }
   }
   if(kind==='espresso')fitGroups()
@@ -507,17 +507,7 @@ async function start(){
   renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
   renderer.setPixelRatio(Math.min(2,devicePixelRatio))
   renderer.toneMapping=T.ACESFilmicToneMapping
-  const room=new T.Scene()
-  room.background=new T.Color(.35,.38,.42)
-  for(const [x,y,z,w,h,power] of [[-3,1,2,1.5,5,7],[2,4,0,4,3,5],[2,0,-3,1,4,3],[0,-3,1,6,2,.07]]){
-    const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(power,power,power)}))
-    panel.position.set(x,y,z);panel.lookAt(0,0,0);room.add(panel)
-  }
-  const generator=new T.PMREMGenerator(renderer)
-  scene.environment=generator.fromScene(room,.03).texture
-  generator.dispose()
-  const key=new T.DirectionalLight(0xfff5e1,1.7)
-  key.position.set(-1,2,3);scene.add(key)
+  lightPreview=studioLight(renderer,scene)
   resize()
   // A direct link only needs its own preset. Build the thumbnail list on
   // the first library visit, using the same cached GLBs for later visits.

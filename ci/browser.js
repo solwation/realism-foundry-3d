@@ -27,24 +27,30 @@ async function check(browser, base, view) {
   const note = text => problems.push(step + ': ' + text)
   listen(page, note)
 
-  // The canvas has no fixed background, so a visible model shows as opaque, varied pixels.
+  // On the opaque glass backdrop look for
+  // edges across each row, so the smooth sweep alone cannot pass.
   const look = () => page.evaluate(() => {
     const from = document.querySelector('canvas'), to = document.createElement('canvas')
     to.width = to.height = 96
     const context = to.getContext('2d')
     context.drawImage(from, 0, 0, 96, 96)
-    const { data } = context.getImageData(0, 0, 96, 96), corner = data.slice(0, 4).join()
-    let model = 0
+    const { data } = context.getImageData(0, 0, 96, 96)
+    let model = 0, shadow = 0
     const tones = new Set()
     for (let i = 0; i < data.length; i += 4) {
-      if (data.slice(i, i + 4).join() === corner) continue
+      if (i > data.length * .6 && data[i + 3] > 4 && data[i + 3] < 60) shadow++
+      if (!data[i + 3]) continue
+      if (data[3] === 255 && (i % (96 * 4) === 0 || Math.abs(data[i] - data[i - 4]) < 10)) continue
+      // Count thin antialiased edges in the footprint, but require several
+      // tones from the model itself. The floor is at most half opaque.
       model++
-      tones.add(data[i] >> 3)
+      if (data[i + 3] > 128) tones.add(data[i] >> 3)
     }
-    return { share: model / 9216, tones: tones.size }
+    return { share: model / 9216, tones: tones.size, shadow }
   })
-  async function visible() {
+  async function visible(checkShadow = false) {
     const seen = await look()
+    if (checkShadow && seen.shadow < 8) note('no soft shadow below the model')
     if (seen.share < .003 || seen.tones < 3) note(`nothing recognizable on screen (${seen.share.toFixed(4)} of the pixels, ${seen.tones} tones)`)
   }
   async function download() {
@@ -115,7 +121,7 @@ async function check(browser, base, view) {
   const shoot = (name, where = page) => where.screenshot({ path: join(folder, view + '-' + name + '.png') })
 
   step = 'library'
-  for (const path of ['studio.js', 'site/playback.js', 'src/cloth.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
+  for (const path of ['studio.js', 'studio-light.js', 'site/playback.js', 'src/cloth.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
   await page.goto(base)
   await page.waitForFunction(() => !document.getElementById('download').disabled, null, { timeout: 120000 })
   assert.equal(await page.locator('#saved button').count(), catalog.saved.length)
@@ -269,7 +275,7 @@ async function check(browser, base, view) {
     step = 'saved ' + name
     await page.locator('#saved button').nth(i).click()
     assert.equal(await page.locator('#title').textContent(), name)
-    await visible()
+    await visible(catalog.saved[i].kind === 'bell')
     await download()
   }
   await shoot('library')
