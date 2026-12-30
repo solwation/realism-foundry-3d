@@ -2236,6 +2236,13 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   hamstrings and calves on the exposed legs. Without shoes the feet are bare.
   The studio disables **top** and **pattern** while **shirt** is `none` and
   restores both choices when a shirt colour is selected.
+- **Trousers** are cut with ease. The cloth hangs from the seat and thigh, runs
+  straight past the knee and calf, and ends in an oval hem that rests on the
+  instep and covers the heel. `denim` is sewn as jeans with ochre thread, a yoke
+  and patch pockets. Every other colour gets slanted front pockets and jetted
+  back pockets. Without a shirt the waistband, button and belt loops show.
+  **trouserDetail** defaults to `high`. Choose `low` at a distance or on a phone
+  to keep the cut and leave out the `Seams` mesh.
 - **top** defaults to `t-shirt`. Choose `polo` for short sleeves with ribbed bands and
   three buttons, or `button-up` for rolled sleeves and seven buttons to the hem.
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on any top.
@@ -2245,7 +2252,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   the clothing palette. **hatSize** scales the brim width or cone height from 0.85 to
   1.15, default 1. The band still fits the head. **partyPattern** offers `dots`,
   `spiral`, `stars`, `gores`, `confetti` and `zigzag` on both cones.
-- **shoeStyle** defaults to `classic`. Choose `leather` for laced cap toes, `plain`
+- **shoeStyle** defaults to `classic`, a plain slip-on with a round toe, a welted
+  sole and a heel. Choose `leather` for laced cap toes, `plain`
   for strap loafers, `trainers` for crossed laces and rubber soles, or `heels` for
   pumps. **shoes** sets the upper colour. `none` removes the shoes in every style.
   On the four fitted styles **shoeEU** accepts whole sizes 36–46. Choose
@@ -2296,7 +2304,7 @@ The catalog's `when` rules also lock **seat** and **grip** until they apply.
 Studio also enables **seat** on a flat humanoid for the **Sit** action.
 A link keeps the selected height. The figure still opens standing.
 
-The default GLB has one mesh for each of `Skin`, `Shirt`, `Bindings`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
+The default GLB has one mesh for each of `Skin`, `Shirt`, `Bindings`, `Trousers`, `Seams`, `Shoes`, `Soles`, `Eyes`,
 `Lashes`, `Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
 tapered strand, and `Lashes` the same for both lids. Varying just the hairstyle on the default figure gives about 28,000–60,000
 triangles. A beard adds up to 27,000 triangles and 1.4 MB. Skin, eyes, lashes and hair carry their colours in
@@ -2319,8 +2327,8 @@ Hats, extra layers and long hair can add more. At face distance you can
 see the coarser cheeks, fingers, folds and sparser beard.
 
 The default `detail: "high"` keeps existing recipes and enables the separate
-`hairDetail`, `eyeDetail`, `hatDetail` and `shoeDetail` choices. Low uses fewer hair samples
-and the low eye, hat and shoe levels regardless of those choices. Its eyes have nine sides. Switching back
+`hairDetail`, `eyeDetail`, `hatDetail`, `trouserDetail` and `shoeDetail` choices. Low uses fewer hair samples
+and the low eye, hat, trouser and shoe levels regardless of those choices. Its eyes have nine sides. Switching back
 in the studio restores them. Set detail at generation time. The same bones,
 grips, fabric motion and poses work at both levels. Vertex numbers differ
 between levels. For matching vertices use the same level and cut.
@@ -2607,7 +2615,7 @@ controller](#cloth-motion) moves the free edges.
 
 Both collared tops add a `Tailoring` mesh with vertex colours. The button-up
 adds `Sleeves` too. A pattern adds a separate colour map to `Shirt` and any
-`Sleeves`. The checked figure takes 1,477,312 bytes with 37,817 triangles.
+`Sleeves`. The checked figure takes 2,038,172 bytes with 49,728 triangles.
 No recipe migration is required.
 
 ### Fabric surfaces
@@ -2619,6 +2627,37 @@ of topstitch share an 8 × 32 tile with a pitch near 3.5 mm. The fitted collar,
 cuffs and double rolls keep their original cuts. Dimensions are estimates.
 A T-shirt with trousers adds one draw and 1,520 triangles for the edges.
 The plain example grows from 1,454,916 to 1,593,672 bytes.
+
+### Trousers and the classic shoe
+
+[clothes.js](src/clothes.js) cuts the trousers on the fitted surface before
+posing. Every vertex, triangle and bone stays, so no triangle is added. The
+crotch seam drops 22 mm and the fly spans the groin. Cloth falls from the seat
+and thigh and bridges the knee. Below the calf the leg is a straight tube. Its
+hem is about 112 mm wide and 160 mm long at 1.75 m, more where the shoe needs
+it. It sits 30 mm off the floor behind and lies on the shoe in front. The hem
+follows the foot by half and the shin by the rest, with the same bone weights on every build. Under a shirt and at the
+waistband the cloth keeps its fitted position. These are design estimates for
+a camera 1–5 m away. The break is one soft roll above the shoe. No other fold
+is modelled: a bent knee or hip shows the skinned tube. No sock is modelled
+either, so a fitted shoe can show a bare ankle inside the hem in mid-stride.
+
+`Seams` carries what is sewn on, as raised strips with vertex colours and the
+bones of the cloth under them: felled side seams and inseams, the fly, the
+pockets, and for `denim` the yoke. Without a shirt it adds the waistband, a
+17 mm button and five belt loops. It is one draw without a texture: 1,230–1,330
+triangles under a shirt and about 2,330 without. The default figure goes from
+42,194 to 43,522 triangles and from 1,703,540 to 1,748,640 bytes. With
+`"trouserDetail":"low"` it keeps 42,194 triangles and its eleven draws. The
+saved people grow by 39,480–52,580 bytes each. Whole-figure `detail: "low"`
+leaves `Seams` out and keeps its triangle count.
+
+The classic shoe keeps its 960 and 384 vertices and its two bones. Its sole is
+24 mm at the heel and 11.5 mm under the ball, with a 4 mm welt, a heel breast
+and 5.5 mm of toe spring. The upper comes straight down to the welt and the toe
+is round. The stature still includes the sole. On `ramp` and `step` the classic
+sole still sinks into the ground prop by its thickness, as before. Choose a
+fitted style there.
 
 | Surface | Treatment |
 | --- | --- |
@@ -2647,8 +2686,8 @@ No studio shader is required.
 The [Alpine hat](examples/alpine.glb) shows the feather, twisted cord and curved
 leather toe seams at 1.75 m. At this scale the felt brim is about 35 mm wide at
 the sides and the cone about 141 mm high before its topper. Those are design
-estimates for a camera 1–5 m away. The GLB contains 39,676 triangles and takes
-1,657,996 bytes. Setting both detail options to `low` gives 37,626 triangles.
+estimates for a camera 1–5 m away. The GLB contains 46,280 triangles and takes
+2,027,892 bytes. Setting the hat, shoe and trouser detail to `low` gives 43,026 triangles.
 
 [Hats](src/hats.js) fit the head over the ears and brows or rest on the scalp
 with an elastic under the chin. Hair compresses under the hat. `Hat` follows

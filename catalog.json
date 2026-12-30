@@ -587,6 +587,7 @@
         "pattern":{"enum":["plain","stripes","checks","marl"],"default":"plain","when":{"shirt":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black"]}},
         "shirt":{"enum":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black","none"],"default":"teal"},
         "trousers":{"enum":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black","none"],"default":"denim"},
+        "trouserDetail":{"enum":["high","low"],"default":"high","when":{"detail":["high"],"trousers":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black"]}},
         "shoes":{"enum":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black","none"],"default":"charcoal"},
         "shoeStyle":{"enum":["classic","leather","plain","trainers","heels"],"default":"classic","when":{"shoes":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black"]}},
         "shoeEU":{"enum":[0,36,37,38,39,40,41,42,43,44,45,46],"default":0,"when":{"shoes":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black"],"shoeStyle":["leather","plain","trainers","heels"]}},

@@ -120,8 +120,10 @@ test('a model without segments says so and names its own choice', () => {
   // The whole figure has detail even without hair. Low overrides all local choices.
   const whole = { key: 'detail', choices: ['high', 'low'], value: 'high' }
   const dressed = { hat: 'felt', shoeStyle: 'heels' }
-  assert.deepEqual(controlsOf(recipes.human, { hair: 'none' }).details, [whole, { ...whole, key: 'eyeDetail' }])
-  assert.deepEqual(controlsOf(recipes.human).details, [whole, { ...whole, key: 'hairDetail' }, { ...whole, key: 'eyeDetail' }])
-  assert.deepEqual(controlsOf(recipes.human, dressed).details.map(d => d.key), ['detail', 'hairDetail', 'eyeDetail', 'hatDetail', 'shoeDetail'])
+  assert.deepEqual(controlsOf(recipes.human, { hair: 'none' }).details, [whole, { ...whole, key: 'eyeDetail' }, { ...whole, key: 'trouserDetail' }])
+  assert.deepEqual(controlsOf(recipes.human).details, [whole, { ...whole, key: 'hairDetail' }, { ...whole, key: 'eyeDetail' }, { ...whole, key: 'trouserDetail' }])
+  assert.deepEqual(controlsOf(recipes.human, dressed).details.map(d => d.key), ['detail', 'hairDetail', 'eyeDetail', 'hatDetail', 'trouserDetail', 'shoeDetail'])
   assert.deepEqual(controlsOf(recipes.human, { ...dressed, detail: 'low' }).details, [{ ...whole, value: 'low' }])
+  // Trouser detail rests until trousers are worn.
+  assert.deepEqual(controlsOf(recipes.human, { trousers: 'none' }).details.map(d => d.key), ['detail', 'hairDetail', 'eyeDetail'])
 })

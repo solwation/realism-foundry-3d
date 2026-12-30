@@ -147,3 +147,27 @@ test('relative sizing remains available and unsupported EU choices are explicit'
   for (const opts of [{}, { ...relative, shoes: 'none' }])
     assert.throws(() => human({ ...opts, shoeEU: 42 }), /shoeEU requires/)
 })
+
+test('the classic shoe has a welted sole, a heel and a round toe on its original mesh', () => {
+  for (const shape of [{}, compact, tall]) {
+    const { root } = human(shape), size = (shape.height ?? 1.75)/1.75, name = JSON.stringify(shape)
+    const upper = part(root, 'Shoes'), sole = part(root, 'Soles')
+    assert.equal(upper.geometry.attributes.position.count, 960)
+    assert.equal(sole.geometry.attributes.position.count, 384)
+    near(bounds(root, 'Soles').min.y, 0)
+    near(bounds(root, 'Skin').max.y, shape.height ?? 1.75)
+    const left = mesh => points(mesh).filter(p => p.x > 0)
+    const [shoe, tread] = [upper, sole].map(left), box = new Box3().setFromPoints(shoe), under = new Box3().setFromPoints(tread)
+    // The welt stands out all round, and the upper ends on it.
+    for (const key of ['x', 'z']) assert.ok(under.min[key] < box.min[key] - .002*size && under.max[key] > box.max[key] + .002*size, name + key)
+    assert.ok(box.min.y > .006*size && box.min.y < under.max.y)
+    // A heel twice the sole under the ball, with daylight under the arch.
+    const long = under.max.z - under.min.z, span = (from, to) => tread.filter(p => p.z >= under.min.z + from*long && p.z <= under.min.z + to*long).map(p => p.y)
+    const thick = (from, to) => Math.max(...span(from, to)) - Math.min(...span(from, to))
+    assert.ok(thick(.05, .2) > 1.8*thick(.6, .8), name)
+    assert.ok(Math.min(...span(.32, .48)) > .004*size && Math.min(...span(.05, .2)) < 1e-5 && Math.min(...span(.6, .8)) < 1e-5, name)
+    // The toe stays wide close to its tip.
+    const across = (from, to) => { const x = shoe.filter(p => p.z >= box.min.z + from*(box.max.z - box.min.z) && p.z <= box.min.z + to*(box.max.z - box.min.z)).map(p => p.x); return Math.max(...x) - Math.min(...x) }
+    assert.ok(across(.9, .96) > .6*across(.6, .75), name)
+  }
+})

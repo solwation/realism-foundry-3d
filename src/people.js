@@ -3,7 +3,7 @@ import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, DataTexture, 
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import { bindEdges, dressHuman, lineHems } from './clothes.js'
 import { poseCloth } from './cloth.js'
-import { fitShoes, shoeStyles } from './footwear.js'
+import { fitShoes, lastClassic, shoeStyles } from './footwear.js'
 import { contacts, seatProp } from './body-contact.js'
 import { walk } from './walk.js'
 import { holdMug } from './mug-grip.js'
@@ -410,7 +410,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   const o = { detail: 'high', skin: 'light', complexion: 'random', hair: 'short', hairDetail: 'high', beard: 'none', hairColour: 'brown',
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
-    shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
+    shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
     stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
@@ -428,12 +428,12 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], animation: ['none', 'walk'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
+  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], animation: ['none', 'walk'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   const lowDetail = o.detail === 'low'
-  if (lowDetail) o.hatDetail = o.shoeDetail = o.eyeDetail = 'low'
+  if (lowDetail) o.hatDetail = o.shoeDetail = o.eyeDetail = o.trouserDetail = 'low'
   const facialHair = {}
   for (const region of ['eyebrow', 'beard', 'moustache']) {
     const key = region + 'Colour', value = o[key]
@@ -479,6 +479,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   }
   const joints = body.joints.map(([x, y, z]) => [x*scale, y*scale, z*scale])
   const footwear = shoes && !classic && fitShoes(o, clothColours[o.shoes], points, parts, scale, joints, number)
+  if (classic) lastClassic(points, parts)
   const normals = normalsOf(points, parts.flatMap(part => [...part.index]))
   // Smooth adjoining skin patches, including where three meet at a shoulder.
   function join(...names) {
@@ -524,7 +525,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     sportsTop: { name: 'stretch knit', color: outer, roughness: .8, side: DoubleSide },
     briefs: { name: 'stretch knit', color: clothColours.charcoal, roughness: .8, side: DoubleSide },
     shirt: { name: 'jersey', color: clothColours[o.shirt], roughness: .86, side: DoubleSide }, trousers: { name: 'twill', color: clothColours[o.trousers], roughness: .82, side: DoubleSide },
-    shoes: { name: 'leather', color: clothColours[o.shoes], roughness: .5 }, soles: { name: 'rubber', color: 0xd9d5ca, roughness: .8 } }
+    shoes: { name: 'leather', color: clothColours[o.shoes], roughness: .5 }, soles: { name: 'rubber', color: 0x4a3a2e, roughness: .8 } }
   for (const { name, first, count, index } of parts) {
     const split = name === 'skin' && faceSurface(), pick = values => split ? split.of.flatMap(i => [...values.subarray(3*i, 3*i + 3)]) : values
     const instep = footwear && name === 'feet'
@@ -533,7 +534,10 @@ export function human({ skinMap: photo, held, ...options } = {}) {
       index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? bare, i => ties(first + (split ? split.of[i] : i)))
   }
   if (footwear) footwear.draw(mesh)
-  const follow = bindEdges(root, mesh, o)
+  // Where each trouser vertex lies on the stored shape, in millimetres, so every build ties its hems to the bones alike.
+  const legs = parts.find(p => p.name === 'trousers'), { shapes: [stored], marks } = load()
+  const hang = legs && Float32Array.from({ length: legs.count }, (_, i) => stored[3*(marks + legs.first + i) + 1]*1000)
+  const follow = bindEdges(root, mesh, o, hang)
   if (shirt) dressHuman(root, o, mesh, faceSurface().at, follow)
   // The eyes look a little toward each other, as at somebody a pace away. The lids shade them.
   const fine = o.eyeDetail === 'high', iris = new Color(eyeColours[o.eyes]).multiplyScalar(1.5), white = new Color(0xd9d2c8), turn = [Math.cos(eyeShape.turn), Math.sin(eyeShape.turn)]

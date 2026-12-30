@@ -131,6 +131,71 @@ function read(curve, x) {
   return Math.min(Math.max(y1, y2), Math.max(Math.min(y1, y2), y))
 }
 
+/** The classic shoe is lofted in the body's own data: 24 rings from heel to toe on each foot, 20 corners round
+ * the upper and 8 round the sole, with its bones. This keeps every vertex and gives it a shoe's shape. */
+const CLASSIC = {
+  rings: 24, upper: 20, sole: 8, welt: .004,
+  // Along the shoe, 0…1: the top of the sole's edge and its underside (m), with a heel and a sprung toe.
+  top: [[0, .024], [.24, .023], [.3, .017], [.5, .0115], [.9, .0115], [1, .014]],
+  under: [[0, 0], [.262, 0], [.275, .0085], [.44, .006], [.57, 0], [.86, 0], [1, .0055]],
+  // The toe is round in plan and comes down to the welt: how high its ridge is (m).
+  toe: .7, plan: 2.7, nose: [[.7, 1], [.84, .93], [.915, .86], [.945, .8], [.969, .7], [.987, .58], [1, .42]],
+}
+export function lastClassic(points, parts) {
+  const upper = parts.find(p => p.name === 'shoes'), sole = parts.find(p => p.name === 'soles')
+  const { rings, welt } = CLASSIC, floor = Math.min(...Array.from({ length: sole.count }, (_, i) => points[3*(sole.first + i) + 1]))
+  for (const foot of [0, 1]) {
+    const at = (part, round, r, a) => 3*(part.first + (foot*rings + r)*round + a)
+    const frames = Array.from({ length: rings }, (_, r) => {
+      const a = at(sole, CLASSIC.sole, r, 0), b = at(sole, CLASSIC.sole, r, 7)
+      const dx = points[a] - points[b], dz = points[a+2] - points[b+2], wide = Math.hypot(dx, dz)
+      return { x: (points[a] + points[b])/2, z: (points[a+2] + points[b+2])/2, ux: dx/wide, uz: dz/wide }
+    })
+    // The two end rings of the old sole were set 3 mm out.
+    const first = frames[1], last = frames[rings - 2], long = Math.hypot(last.x - first.x, last.z - first.z)
+    const ahead = [(last.x - first.x)/long, (last.z - first.z)/long]
+    for (const [r, by] of [[0, .003], [rings - 1, -.003]]) { frames[r].x += by*ahead[0]; frames[r].z += by*ahead[1] }
+    const heel = frames[0], run = f => (f.x - heel.x)*ahead[0] + (f.z - heel.z)*ahead[1], length = run(frames[rings - 1])
+    const shapes = frames.map((f, r) => {
+      const local = Array.from({ length: CLASSIC.upper }, (_, a) => {
+        const i = at(upper, CLASSIC.upper, r, a)
+        return [(points[i] - f.x)*f.ux + (points[i+2] - f.z)*f.uz, points[i+1] - floor]
+      })
+      return { local, s: run(f)/length, half: Math.max(...local.map(p => Math.abs(p[0]))), low: Math.min(...local.map(p => p[1])), high: Math.max(...local.map(p => p[1])) }
+    })
+    const ball = Math.max(...shapes.map(shape => shape.half))
+    shapes.forEach((shape, r) => {
+      const f = frames[r], { s, local } = shape, edge = read(CLASSIC.top, s), base = read(CLASSIC.under, s)
+      // Round the toe: as wide as the ball for longer, then closed like a coin.
+      const u = Math.max(0, (s - CLASSIC.toe)/(1 - CLASSIC.toe)), round = Math.max(.2, (1 - u**CLASSIC.plan)**(1/CLASSIC.plan))
+      const half = u ? Math.max(shape.half, Math.min(ball, shape.half/Math.max(.2, Math.sqrt(1 - (.993*u)**2)))*round) : shape.half
+      const wide = half/shape.half, crest = edge + (shape.high - edge)*read(CLASSIC.nose, s), wall = edge + .014
+      local.forEach(([x, y], a) => {
+        const i = at(upper, CLASSIC.upper, r, a)
+        let across = x*wide, up = edge + (y - edge)*(crest - edge)/(shape.high - edge)
+        if (y < wall) {
+          // Straight down to the welt. What is under the foot goes inside the sole.
+          const side = Math.abs(x) > .5*shape.half
+          across = side ? Math.sign(x)*half : across
+          up = side ? wall - (wall - y)*(wall - edge + .001)/(wall - shape.low) : edge - .003
+        }
+        points[i] = f.x + f.ux*across
+        points[i+1] = floor + Math.max(up, edge - .003)
+        points[i+2] = f.z + f.uz*across
+      })
+      // The sole: a welt that stands out from the upper, a square edge and the tread.
+      const out = half + welt, end = r === 0 ? -welt : r === rings - 1 ? welt : 0
+      const corners = [[out - .001, edge], [out, edge - .0025], [out, base + .002], [.93*out, base]]
+      for (let a = 0; a < CLASSIC.sole; a++) {
+        const [x, y] = corners[a < 4 ? a : 7 - a], across = a < 4 ? x : -x, i = at(sole, CLASSIC.sole, r, a)
+        points[i] = f.x + f.ux*across + ahead[0]*end
+        points[i+1] = floor + Math.min(edge, Math.max(y, base))
+        points[i+2] = f.z + f.uz*across + ahead[1]*end
+      }
+    })
+  }
+}
+
 const LEATHER = {
   longer: 17, wider: 4,
   outer: [[0, 0], [0.012, 0.13], [0.04, 0.24], [0.12, 0.325], [0.25, 0.33], [0.42, 0.37], [0.56, 0.45], [0.68, 0.485], [0.8, 0.43], [0.9, 0.31], [0.96, 0.19], [0.99, 0.09], [1, 0]],

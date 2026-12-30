@@ -242,11 +242,362 @@ function hang(root, piece, points, edge, kind, bone, depth, extra = 0) {
   return paint
 }
 
+// Trousers are cut from flat cloth, so they do not follow the leg. Work on the
+// fitted surface in its standing rest pose, in metres, keeping every vertex,
+// triangle and bone weight. `worn` holds what the hem has to clear: shoes or feet.
+//  · The crotch seam drops and the fly spans the groin from thigh to thigh.
+//  · Cloth hangs from the seat, hip and thigh, and bridges the hollow of the knee.
+//  · Below the calf the leg is a straight tube to an oval hem that rests on the
+//    instep and reaches down over the heel: the break.
+// Under a shirt and at the waistband the cloth stays where it was fitted:
+// `cover` is the height of the shirt's hem.
+const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x-a)/(b-a))); return t*t*(3 - 2*t) }
+export function cutTrousers(piece, worn, size, cover = Infinity, stored) {
+  const g = piece.geometry, index = g.index.array, old = vertices(piece), n = old.length
+  const { skinIndex, skinWeight } = g.attributes
+  const feet = worn.flatMap(vertices), drops = worn.map(part => onCloth(part).cast)
+  const rings = rims(index).sort((a, b) => mean(a.map(i => old[i])).y - mean(b.map(i => old[i])).y)
+  if (rings.length !== 3) return
+  const saddle = old.filter(p => Math.abs(p.x) < .012*size)
+  if (!saddle.length) return
+  const crotch = Math.min(...saddle.map(p => p.y)), mm = size/1000
+  const fixed = new Set(rings[2]), ceiling = Math.min(cover, mean(rings[2].map(i => old[i])).y - 10*mm)
+  const free = y => 1 - smooth(y, ceiling - 70*mm, ceiling - 20*mm)
+  // 22 mm of drop under the body, fading into the inner thighs and the fly.
+  const base = old.map(p => {
+    const w = Math.exp(-((p.x/(50*mm))**2))*(1 - smooth(p.y, crotch + 20*mm, crotch + 120*mm))*smooth(p.y, crotch - 80*mm, crotch - 10*mm)
+    return new Vector3(p.x, p.y - 22*mm*w, p.z)
+  })
+  const next = base.map(p => p.clone())
+  for (const side of [1, -1]) {
+    const rim = rings.slice(0, 2).find(r => mean(r.map(i => old[i])).x*side > 0)
+    const rimY = mean(rim.map(i => old[i])).y, calf = rimY + 220*mm, knee = rimY + 440*mm
+    const own = [], above = [], hemmed = new Set(rim)
+    const rimStored = stored && rim.reduce((sum, i) => sum + stored[i], 0)/rim.length
+    for (let i = 0; i < n; i++) if (base[i].x*side > 1e-6) (base[i].y < crotch + 20*mm ? own : above).push(i)
+    // The middle of the leg at each height, from the extent of its cloth.
+    const step = 20*mm, levels = []
+    for (let y = rimY + 70*mm; y < crotch - 25*mm; y += step) {
+      const band = own.filter(i => Math.abs(base[i].y - y) < step)
+      const span = key => { const v = band.map(i => base[i][key]); return (Math.min(...v) + Math.max(...v))/2 }
+      levels.push([y, span('x'), span('z')])
+    }
+    const centre = y => {
+      const f = Math.min(levels.length - 1, Math.max(0, (y - levels[0][0])/step)), k = Math.min(levels.length - 2, Math.floor(f)), w = f - k
+      return [levels[k][1] + (levels[k+1][1] - levels[k][1])*w, levels[k][2] + (levels[k+1][2] - levels[k][2])*w]
+    }
+    const rel = new Map()
+    for (const i of [...own, ...above]) {
+      const [x, z] = centre(base[i].y), dx = base[i].x - x, dz = base[i].z - z, r = Math.hypot(dx, dz) || 1e-9
+      rel.set(i, [dx, dz, r])
+    }
+    // How far the cloth stands out towards (ux, uz) at a height: what hangs
+    // from above comes in slowly, what is held up from below more steeply.
+    // The fitted cloth stood 18 mm off the calf and 13 mm off the knee, so
+    // 8 mm of that can go. Then the leg runs straight from thigh to calf.
+    const spare = y => 8*mm*(1 - smooth(y, knee - 60*mm, knee + 150*mm))
+    const sources = [...own, ...above].filter(i => base[i].y > rimY + 75*mm)
+    const reach = (y, ux, uz) => {
+      let most = -Infinity
+      for (const j of sources) {
+        const [dx, dz, r] = rel.get(j), along = dx*ux + dz*uz
+        if (along < .3*r) continue
+        const dy = base[j].y - y, fall = .045 + .17*smooth(base[j].y, crotch - 120*mm, crotch + 40*mm)
+        most = Math.max(most, along - spare(base[j].y) - (dy > 0 ? fall*dy : -.3*dy))
+      }
+      return most
+    }
+    // The hem: an oval round the ankle that takes in the heel and both sides
+    // of the shoe. In front the shoe goes on, so the cloth rests on the instep.
+    const [ax, az] = centre(rimY + 70*mm), hemX = ax, hemZ = az + 8*mm, turns = 24
+    const around = feet.filter(p => p.x*side > 0 && p.z - hemZ < 45*mm && p.y < rimY + 30*mm)
+    const girth = Array.from({ length: turns }, (_, k) => {
+      const a = k*turn/turns, ux = Math.sin(a), uz = Math.cos(a)
+      let r = 1/((Math.abs(ux)/(56*mm))**2.2 + (Math.abs(uz)/(uz > 0 ? 84*mm : 78*mm))**2.2)**(1/2.2)
+      if (uz < .45) for (const p of around) r = Math.max(r, (p.x - hemX)*ux + (p.z - hemZ)*uz + 9*mm)
+      return r
+    })
+    const even = ring => {
+      for (let pass = 0; pass < 2; pass++) {
+        const was = [...ring]
+        for (let k = 0; k < turns; k++) ring[k] = Math.max(was[k], (was[(k+turns-1)%turns] + 2*was[k] + was[(k+1)%turns])/4)
+      }
+      return ring
+    }
+    even(girth)
+    // Straight down onto the shoe, under the edge and a little to either side of it.
+    const down = new Vector3(0, -1, 0)
+    const rest = even(girth.map((r, k) => {
+      const a = k*turn/turns, ux = Math.sin(a), uz = Math.cos(a)
+      let high = 30*mm
+      for (const off of [-8*mm, 0, 10*mm]) for (const drop of drops) {
+        const hit = drop(new Vector3(hemX + (r + off)*ux, rimY + 120*mm, hemZ + (r + off)*uz), down, rimY + 120*mm)
+        if (hit) high = Math.max(high, hit.at.y + 4*mm)
+      }
+      return high
+    }))
+    const round = (ring, ux, uz) => {
+      const f = ((Math.atan2(ux, uz)/turn % 1) + 1) % 1*turns, k = Math.floor(f)
+      return ring[k%turns] + (ring[(k+1)%turns] - ring[k%turns])*(f - k)
+    }
+    const oval = (ux, uz) => round(girth, ux, uz), hemAt = (ux, uz) => round(rest, ux, uz)
+    const support = (y, ux, uz) => {
+      let most = -Infinity
+      for (const j of own) if (Math.abs(old[j].y - y) < 22*mm) most = Math.max(most, old[j].x*ux + old[j].z*uz)
+      return most
+    }
+    const [cx, cz] = centre(calf)
+    // Which bones carry the cuff and the cloth over the calf.
+    const lead = of => { const i = of.reduce((a, b) => old[b].y < old[a].y ? b : a); return skinIndex?.getX(i) }
+    const foot = lead(rim), shin = lead(own.filter(i => old[i].y > calf))
+    for (const i of own) {
+      const p = base[i], [dx, dz, r] = rel.get(i), ux = dx/r, uz = dz/r
+      // The hem goes half the way with the foot and the rest hangs from the shin. It is shared out by
+      // where the vertex lies on the stored shape, so every build ties its hems to the bones alike.
+      if (stored && shin !== undefined && stored[i] - rimStored < 216) {
+        const share = Math.round(128*(1 - smooth(hemmed.has(i) ? 0 : 1.2*(stored[i] - rimStored + 4), 0, 110)))
+        skinIndex.setXYZW(i, shin, share ? foot : 0, 0, 0)
+        skinWeight.array.set([255 - share, share, 0, 0], 4*i)
+      }
+      if (p.y > calf) {
+        const leg = (1 - smooth(p.y, crotch - 60*mm, crotch + 20*mm))*free(p.y)
+        const out = Math.max(r - spare(p.y), reach(p.y, ux, uz)) + 3*mm - r
+        next[i].x += out*ux*leg
+        next[i].z += out*uz*leg
+        continue
+      }
+      const t = hemmed.has(i) ? 1 : Math.min(1, (calf - p.y)/(calf - rimY + 4*mm)), hem = hemAt(ux, uz)
+      const y = calf - t*(calf - hem), wide = reach(calf, ux, uz) + 3*mm, r1 = oval(ux, uz)
+      // The break: the cloth is a little long in front, so it rolls out over the
+      // shoe and folds in above that.
+      const lap = Math.max(0, uz)**2*(4*mm*Math.exp(-(((y - hem - 16*mm)/(12*mm))**2)) - 6*mm*Math.exp(-(((y - hem - 46*mm)/(16*mm))**2)))
+      const out = wide + (r1 - wide)*t + lap
+      let x = cx + (hemX - cx)*t + out*ux, z = cz + (hemZ - cz)*t + out*uz
+      // Never inside the calf: the fitted cloth stood 18 mm off the skin there.
+      if (y > rimY + 90*mm) {
+        const short = support(y, ux, uz) - 9*mm - (x*ux + z*uz)
+        if (short > 0) { x += short*ux; z += short*uz }
+      }
+      next[i].set(x, y, z)
+      // Without the stored shape the hem is shared out by its own height.
+      if (!stored && shin !== undefined) {
+        const share = Math.round(128*(1 - smooth(y, hem, hem + 110*mm)))
+        skinIndex.setXYZW(i, shin, share ? foot : 0, 0, 0)
+        skinWeight.array.set([255 - share, share, 0, 0], 4*i)
+      }
+    }
+  }
+  // Seat and fly: across the hollows between the buttocks, under them and in the groin.
+  const pelvis = []
+  for (let i = 0; i < n; i++) if (base[i].y > crotch - 60*mm) pelvis.push(i)
+  const middle = mean(pelvis.map(i => base[i])).z
+  for (const i of pelvis) {
+    const p = base[i], way = p.z > middle ? 1 : -1
+    const w = smooth(p.y, crotch - 60*mm, crotch)*free(p.y)
+    if (!w || fixed.has(i)) continue
+    let most = way*p.z
+    for (const j of pelvis) {
+      const q = base[j]
+      if ((q.z - middle)*way <= 0) continue
+      const dy = q.y - p.y
+      most = Math.max(most, way*q.z - (way > 0 ? .02 : .05)*Math.abs(q.x - p.x) - (dy > 0 ? (way > 0 ? .12 : .28)*dy : -.5*dy))
+    }
+    next[i].z += way*(most - way*p.z)*w
+  }
+  // Even out the steps between neighbours, leaving the waist where it meets the body.
+  const near = old.map(() => new Set())
+  for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
+    near[index[i+k]].add(index[i+(k+1)%3])
+    near[index[i+(k+1)%3]].add(index[i+k])
+  }
+  let move = next.map((p, i) => p.clone().sub(old[i]))
+  for (let pass = 0; pass < 3; pass++) move = move.map((m, i) => {
+    if (fixed.has(i)) return m
+    const sum = m.clone().multiplyScalar(2)
+    for (const j of near[i]) sum.add(move[j])
+    return sum.divideScalar(near[i].size + 2)
+  })
+  // The fly lies flat: melt what is left of the groin into the cloth around it.
+  let cut = old.map((p, i) => p.clone().add(move[i]))
+  const flat = cut.map(p => p.z > middle ? Math.exp(-((p.x/(75*mm))**4))*smooth(p.y, crotch - 90*mm, crotch - 30*mm)*(1 - smooth(p.y, crotch + 90*mm, crotch + 150*mm))*free(p.y) : 0)
+  for (let pass = 0; pass < 8; pass++) cut = cut.map((p, i) => {
+    if (!flat[i] || fixed.has(i)) return p
+    const sum = new Vector3()
+    for (const j of near[i]) sum.add(cut[j])
+    return p.clone().lerp(sum.divideScalar(near[i].size), .6*flat[i])
+  })
+  const { position } = g.attributes
+  for (let i = 0; i < n; i++) position.setXYZ(i, cut[i].x, cut[i].y, cut[i].z)
+  position.needsUpdate = true
+  g.computeVertexNormals()
+}
+
+// The nearest cloth along a ray, with the smooth normal there. `tie` gives a
+// point found this way the bones of its own triangle, so it bends with the cloth.
+function onCloth(piece) {
+  const points = vertices(piece), index = piece.geometry.index.array, { normal, skinIndex, skinWeight } = piece.geometry.attributes
+  const found = new Map()
+  const tie = at => {
+    const share = new Map()
+    for (const [i, w] of found.get(at)) for (let k = 4*i; k < 4*i+4; k++) {
+      share.set(skinIndex.array[k], (share.get(skinIndex.array[k]) ?? 0) + w*skinWeight.array[k])
+    }
+    const most = [...share].sort((a, b) => b[1]-a[1]).slice(0, 4)
+    while (most.length < 4) most.push([0, 0])
+    const total = most.reduce((sum, [, w]) => sum+w, 0), weights = most.map(([, w]) => Math.round(w/total*255))
+    weights[0] += 255 - weights.reduce((sum, w) => sum+w, 0)
+    return [most.map(([b], i) => weights[i] ? b : 0), weights]
+  }
+  const faces = []
+  for (let i = 0; i < index.length; i += 3) {
+    const a = points[index[i]], e1 = points[index[i+1]].clone().sub(a), e2 = points[index[i+2]].clone().sub(a)
+    faces.push([a, e1, e2, i])
+  }
+  const h = new Vector3(), s = new Vector3(), q = new Vector3()
+  const cast = (origin, way, far = .6) => {
+    let best = far, hit
+    for (const [a, e1, e2, i] of faces) {
+      const det = e1.dot(h.crossVectors(way, e2))
+      if (Math.abs(det) < 1e-12) continue
+      const u = s.subVectors(origin, a).dot(h)/det
+      if (u < 0 || u > 1) continue
+      const v = way.dot(q.crossVectors(s, e1))/det
+      if (v < 0 || u + v > 1) continue
+      const t = e2.dot(q)/det
+      if (t > 1e-6 && t < best) { best = t; hit = [i, u, v] }
+    }
+    if (!hit) return null
+    const [i, u, v] = hit, n = new Vector3(), corners = [[index[i], 1-u-v], [index[i+1], u], [index[i+2], v]]
+    for (const [k, w] of corners) n.addScaledVector(q.fromBufferAttribute(normal, k), w)
+    const at = origin.clone().addScaledVector(way, best)
+    found.set(at, corners)
+    return { at, out: n.normalize() }
+  }
+  return { cast, tie }
+}
+
+// What a tailor adds to the cut: felled side seams and inseams, a fly, front and
+// back pockets and, where no shirt hangs over it, a waistband with its button and
+// loops. Jeans get a yoke, patch pockets and ochre thread. Dimensions in mm at 1.75 m.
+// Nothing is sewn above `hem`, where a shirt hangs over the trousers.
+function sewTrousers(part, piece, cast, size, jeans, hem) {
+  const points = vertices(piece), mm = size/1000
+  const dye = piece.material.color, ink = tone => dye.clone().multiplyScalar(tone)
+  const thread = jeans ? dye.clone().lerp(new Color(0xc98a2e), .45) : ink(1.16)
+  const rings = rims(piece.geometry.index.array).map(ring => ring.map(i => points[i])).sort((a, b) => mean(a).y - mean(b).y)
+  const waist = rings[2], middle = mean(waist), floor = Math.min(...rings[0].map(p => p.y), ...rings[1].map(p => p.y))
+  const crotch = Math.min(...points.filter(p => Math.abs(p.x) < 12*mm).map(p => p.y))
+  // Along a line of stitches: each [across, lift, colour] of the profile, laid on the cloth.
+  const run = (hits, profile, closed = false) => {
+    const line = hits.filter(hit => hit && hit.at.y < hem - 8*mm)
+    if (line.length < 2) return
+    panel(part, line.map((hit, k) => {
+      const along = line[Math.min(line.length-1, k+1)].at.clone().sub(line[Math.max(0, k-1)].at)
+      const across = along.cross(hit.out).normalize()
+      return profile.map(([off, lift, colour]) => [hit.at.clone().addScaledVector(across, off*mm).addScaledVector(hit.out, lift*mm), colour, hit.at])
+    }), closed)
+  }
+  const felled = [[-5.5, .6, ink(.66)], [-2.6, 1.5, thread], [0, 1, ink(.8)], [2.6, 1.5, thread], [5.5, .6, ink(.66)]]
+  const edge = [[-4, .6, ink(.6)], [-1.5, 1.9, ink(.94)], [1.6, 2.1, thread], [4.5, 1.2, ink(1)], [7, .6, ink(.9)]]
+  const single = [[-2.4, .6, ink(.7)], [0, 1.2, thread], [2.4, .6, ink(.7)]]
+  const top = y => { let best = waist[0]; for (const p of waist) if (Math.abs(p.x - y.x) + Math.abs(p.z - y.z) < Math.abs(best.x - y.x) + Math.abs(best.z - y.z)) best = p; return best.y }
+  const band = 38*mm
+  for (const side of [1, -1]) {
+    const own = points.filter(p => p.x*side > 0)
+    const inside = y => {
+      const slab = own.filter(p => Math.abs(p.y - y) < 18*mm)
+      if (slab.length < 4) return null
+      const span = key => { const v = slab.map(p => p[key]); return (Math.min(...v) + Math.max(...v))/2 }
+      return new Vector3(span('x'), y, span('z'))
+    }
+    const heights = []
+    for (let y = floor + 6*mm; y < middle.y; y += y < floor + 110*mm ? 12*mm : 30*mm) heights.push(y)
+    // Out from the middle of the leg, and from the hip above it.
+    const outer = heights.map(y => { const from = inside(y); return from && cast(from, new Vector3(side, 0, 0)) })
+    run(outer.filter(hit => hit && hit.at.y < top(hit.at) - band), felled)
+    run(heights.filter(y => y < crotch - 14*mm).map(y => { const from = inside(y); return from && cast(from, new Vector3(-side, 0, 0), from.x*side - 3*mm) }), felled)
+    // Pockets are found from the front or the back, in the wearer's own x and y.
+    const hip = Math.max(...own.filter(p => Math.abs(p.y - crotch - 150*mm) < 30*mm).map(p => p.x*side))
+    const from = (x, y, way) => cast(new Vector3(side*x, y, middle.z + way), new Vector3(0, 0, -way), 1.4)
+    const rise = middle.y - band
+    // A slanted mouth from the waistband to the side seam, scooped on jeans.
+    const mouth = Array.from({ length: 11 }, (_, k) => {
+      const t = k/10, x = hip - (jeans ? 96 : 52)*mm*(1 - t)**(jeans ? 1.9 : 1) - 8*mm, y = rise - 4*mm - (jeans ? 78 : 150)*mm*(jeans ? t**.75 : t)
+      return from(x, y, 1)
+    })
+    run(side > 0 ? mouth : mouth.reverse(), edge)
+    if (jeans) {
+      // A patch pocket on the seat: its hemmed top, then round its five sides.
+      const cx = .47*hip, y0 = rise - 84*mm, wide = 66*mm, tall = 124*mm
+      const outline = [[-1, 0], [-.93, .55], [-.86, 1], [-.43, 1.07], [0, 1.14], [.43, 1.07], [.86, 1], [.93, .55], [1, 0]]
+      run(outline.map(([u, v]) => from(cx + u*wide, y0 - v*tall, -1)), felled)
+      run([-1, -.5, 0, .5, 1].map(u => from(cx + u*wide, y0, -1)), [[-3, .6, ink(.62)], [-1, 1.7, ink(1)], [5, 1.8, ink(1)], [7.5, 1.7, thread], [10, .6, ink(.82)]])
+    } else {
+      // A jetted pocket: two lips and the dark between them.
+      const lip = [[-5.5, .6, ink(.74)], [-2.4, 1.7, ink(1.04)], [0, .8, ink(.3)], [2.4, 1.7, ink(1.04)], [5.5, .6, ink(.74)]]
+      run([-1, -.5, 0, .5, 1].map(u => from(.5*hip + u*62*mm, rise - 66*mm, -1)), lip)
+    }
+  }
+  // The fly: its folded edge down the middle and the curved row of stitches beside it.
+  const front = (x, y) => cast(new Vector3(x, y, middle.z + 1), new Vector3(0, 0, -1), 1.4)
+  const rise = top(new Vector3(0, 0, middle.z + 1)) - band, deep = Math.min(158*mm, rise - crotch - 30*mm)
+  run(Array.from({ length: 9 }, (_, k) => front(1.5*mm, rise - 2*mm - (deep + 12*mm)*k/8)), [[-5, .6, ink(.82)], [-1, 1.6, ink(1)], [1.5, 1.9, ink(.98)], [3, .4, ink(.5)], [5.5, .6, ink(.7)]])
+  run(Array.from({ length: 12 }, (_, k) => {
+    const t = k/11, bend = Math.max(0, (t - .62)/.38)
+    return front(36*mm*Math.sqrt(1 - bend*bend) + 2*mm*bend, rise - 3*mm - deep*(.62*Math.min(1, t/.62) + .38*Math.sin(bend*Math.PI/2)))
+  }), single)
+  if (jeans) {
+    // The yoke dips to the middle of the back.
+    const back = (x, y) => cast(new Vector3(x, y, middle.z - 1), new Vector3(0, 0, 1), 1.4)
+    const reach = Math.max(...points.filter(p => Math.abs(p.y - middle.y + 70*mm) < 25*mm).map(p => Math.abs(p.x))) - 6*mm
+    run(Array.from({ length: 17 }, (_, k) => { const u = k/8 - 1; return back(u*reach, top(new Vector3(u*reach, 0, middle.z - 1)) - band - (12 + 30*(1 - Math.abs(u)))*mm) }), felled)
+  }
+  if (hem < Infinity) return
+  // Round the waist: the band stands a little proud, with a shadow below.
+  const spokes = 48, way = k => new Vector3(Math.sin(k*turn/spokes), 0, Math.cos(k*turn/spokes))
+  const depth = [[1, 2.6, .8], [4, 3, 1.05], [19, 3, 1], [34, 3, 1.05], [38, 2.4, .7], [39.5, .6, .56]]
+  const columns = Array.from({ length: spokes }, (_, k) => {
+    // Find the rim on this spoke: between two of its vertices it lies under both.
+    let low = middle.y - 60*mm, high = middle.y + 40*mm
+    if (!cast(new Vector3(0, low, middle.z), way(k))) return null
+    for (let step = 0; step < 9; step++) {
+      const y = (low + high)/2
+      if (cast(new Vector3(0, y, middle.z), way(k))) low = y
+      else high = y
+    }
+    return depth.map(([down]) => cast(new Vector3(0, low - down*mm, middle.z), way(k)))
+  })
+  if (columns.every(column => column && column.every(Boolean))) {
+    panel(part, depth.map(([, lift, tone], row) => columns.map(column => {
+      const hit = column[row]
+      return [hit.at.clone().addScaledVector(hit.out, lift*mm), ink(tone), hit.at]
+    })))
+    // Five loops for a belt, and the button that closes the band.
+    for (const k of [5, 14, 24, 34, 43]) {
+      const loop = [1, 7, 19, 32, 43].map(down => cast(new Vector3(0, columns[k][0].at.y + (1 - down)*mm, middle.z), way(k)))
+      run(loop, [[-6, 3, ink(.6)], [-4.5, 5, ink(.98)], [0, 5.4, ink(1.06)], [4.5, 5, ink(.98)], [6, 3, ink(.6)]])
+    }
+    const at = front(-1*mm, top(new Vector3(0, 0, middle.z + 1)) - 19*mm)
+    if (at) {
+      const metal = jeans ? [0x4a3c28, 0xb59a62, 0xd8c08a, 0x8f7a4c] : [.42, .7, .92, .5].map(tone => ink(tone).getHex())
+      const up = new Vector3(0, 1, 0), across = up.clone().cross(at.out).normalize()
+      const disc = (radius, lift, colour) => Array.from({ length: 16 }, (_, i) => {
+        const a = i*turn/16
+        return [at.at.clone().addScaledVector(across, mm*radius*Math.sin(a)).addScaledVector(up, mm*radius*Math.cos(a)).addScaledVector(at.out, mm*lift), new Color(colour), at.at]
+      })
+      panel(part, [disc(8.5, 2.8, metal[0]), disc(8.5, 4.6, metal[1]), disc(6.5, 5.4, metal[2]), disc(1, 4.8, metal[3])])
+    }
+  }
+}
+
 // Fold back each raw opening onto the garment along its local tangent plane.
 // Use a single draw for all turned edges. The duplicated last column closes
 // the stitch repeat without changing the source cut or splitting its weights.
-export function bindEdges(root, mesh, { top, height, detail }) {
-  const size = height/1.75, thread = [], cuffs = []
+export function bindEdges(root, mesh, { top, height, trousers, trouserDetail, detail }, stored) {
+  const size = height/1.75, thread = [], cuffs = [], swing = []
+  const legs = root.getObjectByName('Trousers'), shirt = root.getObjectByName('Shirt')
+  const cover = shirt ? Math.min(...vertices(shirt).map(p => p.y)) : Infinity
+  if (legs) cutTrousers(legs, ['Shoes', 'Instep', 'Feet'].flatMap(name => root.getObjectByName(name) ?? []), size, cover, stored)
   let front
   const part = { position: [], colours: [], uv: [], index: [] }, ties = []
   for (const name of ['Shirt', 'Trousers', 'SportsTop', 'Briefs']) {
@@ -269,6 +620,7 @@ export function bindEdges(root, mesh, { top, height, detail }) {
         cuffs[Number(centre.x > 0)] = paint
       } else if (centre.y < highest && name === 'Trousers') {
         paint = hang(root, piece, points, ring, 'trouser', 'Foot', .14*size)
+        swing[Number(centre.x > 0)] = paint
       }
       if (name === 'Shirt' && top !== 't-shirt' && ring !== bottom) continue
       const length = ring.length, run = [0]
@@ -305,6 +657,12 @@ export function bindEdges(root, mesh, { top, height, detail }) {
   })
   const binding = mesh('Bindings', part, { name: 'topstitch', side: DoubleSide, roughness: .85, map }, i => ties[i], 1)
   for (const [paint, i, point] of thread) paint(binding, i, point)
+  if (legs && trouserDetail !== 'low') {
+    const { cast, tie } = onCloth(legs)
+    const seams = trim(mesh, 'Seams', 'twill', tie, part => sewTrousers(part, legs, cast, size, trousers === 'denim', cover),
+      (piece, anchors) => anchors.forEach((point, i) => swing[Number(point.x > 0)]?.(piece, i, point)))
+    seams.material.roughness = legs.material.roughness
+  }
   return (piece, anchors) => anchors.forEach((point, i) => {
     // The polo's ribbing shares its sleeve anchors. Centre buttons and
     // placket follow the front panel all the way to its lower edge.

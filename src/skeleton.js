@@ -189,14 +189,15 @@ export function sit(p, seat, size, { under, over, gaps, hands }) {
     let height = near - .03*size*slope + .026*size
     // The palm lies down first, then each finger until its skin meets the cloth.
     const bends = new Map(digits.flatMap(digit => limb.map((part, i) => [side + digit + part, [.12, .30, .16][i]])))
-    for (let pass = 0; pass < 15; pass++) {
+    // Cut cloth stands further off the thigh than a fitted one, so the fingers need more passes to settle.
+    for (let pass = 0; pass < 22; pass++) {
       for (const name of bends.keys()) p.bones.get(name).quaternion.identity()
       p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist.setY(height), v(s*.7, -.6, -1))
       // The palm down: the index finger lies on the inside.
       layHand(p, side, along, v(-s, 0, 0))
       const across = handFrame(p, side).across.applyQuaternion(p.facing(side + 'Hand')).toArray()
       for (const [name, by] of bends) p.bend(name, across, s*by)
-      if (pass === 14) break
+      if (pass === 21) break
       const gap = gaps(side), palm = Math.min(gap.get(side + 'Hand'), gap.get(side + 'ThumbMetacarpal'))
       height -= .7*palm
       // A joint lifts all that lies too deep beyond it.

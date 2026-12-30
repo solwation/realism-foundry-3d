@@ -319,3 +319,82 @@ test('plain and printed cloth carry physical weave, independent print and rigged
     for (let i = 0; i < hems.geometry.attributes.position.count; i += 5) assert.ok(cut.has(anchor(hems, i)))
   }
 })
+
+test('trousers are cut with ease on the fitted mesh and sewn at high detail', () => {
+  const spots = mesh => Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => new Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i))
+  const wide = (list, low, high) => { const x = list.filter(p => p.y > low && p.y < high).map(p => p.x); return Math.max(...x) - Math.min(...x) }
+  for (const shape of [{}, { figure: 0, height: 1.45, weight: 1, shoeStyle: 'heels', heelRise: .042 }, { height: 2.1, weight: -1, muscle: 1, shoeStyle: 'leather' },
+    { age: 90, weight: 1, shoes: 'none' }, { figure: 0, age: 90, weight: -1, shoeStyle: 'trainers', top: 'button-up' }]) {
+    const name = JSON.stringify(shape), size = (shape.height ?? 1.75)/1.75
+    const root = human(shape).root, plain = human({ ...shape, trouserDetail: 'low' }).root
+    const legs = part(root, 'Trousers'), seams = part(root, 'Seams')
+    // The cut costs nothing: low detail has the same cloth and no seams.
+    assert.equal(part(plain, 'Seams'), undefined)
+    assert.deepEqual(part(plain, 'Trousers').geometry.attributes.position.array, legs.geometry.attributes.position.array)
+    assert.equal(legs.geometry.attributes.position.count, 1084)
+    assert.equal(legs.geometry.index.count, 2082*3)
+    assert.ok(legs.geometry.attributes.position.array.every(Number.isFinite))
+    const left = spots(legs).filter(p => p.x > .002), hem = Math.min(...left.map(p => p.y))
+    const crotch = Math.min(...spots(legs).filter(p => Math.abs(p.x) < .012*size).map(p => p.y)), at = t => hem + t*(crotch - hem)
+    // A straight leg: neither drawn in at the knee nor to the ankle.
+    const calf = wide(left, at(.42), at(.58)), knee = wide(left, at(.66), at(.8)), ankle = wide(left, at(.06), at(.18))
+    assert.ok(knee > .9*calf, `${name} knee ${knee} calf ${calf}`)
+    assert.ok(ankle > .7*calf && ankle < 1.05*calf, `${name} ankle ${ankle} calf ${calf}`)
+    // The hem comes down over the heel and rests higher on the instep.
+    const floor = Math.min(...['Soles', 'Feet'].flatMap(n => part(root, n) ? [bounds(part(root, n)).min.y] : []))
+    assert.ok(hem - floor > .02*size && hem - floor < .05*size, `${name} hem ${hem - floor}`)
+    const rim = left.filter(p => p.y < hem + .09*size), back = rim.reduce((a, b) => b.z < a.z ? b : a), front = rim.reduce((a, b) => b.z > a.z ? b : a)
+    assert.ok(front.y > back.y - .005, name)
+    const heel = Math.min(...['Shoes', 'Feet'].flatMap(n => part(root, n) ? spots(part(root, n)).filter(p => p.x > 0).map(p => p.z) : []))
+    assert.ok(back.z < heel, `${name} heel ${heel} behind the hem ${back.z}`)
+    // Seams lie on the cloth, below the shirt, in the cloth's own colours.
+    const { index, attributes: { position, color, normal } } = seams.geometry
+    assert.ok(index.count/3 > 900 && index.count/3 < 1700, name + ' ' + index.count/3)
+    assert.ok(position.array.every(Number.isFinite) && color.array.every(c => c >= 0 && c <= 1))
+    for (let i = 0; i < normal.count; i++) assert.ok(Math.abs(new Vector3().fromBufferAttribute(normal, i).length() - 1) < 1e-5)
+    assert.ok(bounds(seams).max.y < bounds(part(root, 'Shirt')).min.y + .004)
+    const box = bounds(legs).expandByScalar(.006)
+    assert.ok(spots(seams).every(p => box.containsPoint(p)), name)
+  }
+  // Jeans have ochre thread on blue cloth. Other colours are sewn tone on tone.
+  const warm = options => { const c = part(human(options).root, 'Seams').geometry.attributes.color; return Array.from({ length: c.count }, (_, i) => c.getX(i) > c.getZ(i)).filter(Boolean).length }
+  assert.ok(warm({}) > 100)
+  assert.equal(warm({ trousers: 'navy' }), 0)
+  // Without a shirt the waistband, its button and loops are sewn on too.
+  const bare = human({ shirt: 'none', skeleton: 'humanoid' }).root, band = part(bare, 'Seams'), cloth = part(bare, 'Trousers')
+  assert.ok(bounds(band).max.y > bounds(cloth).max.y - .012)
+  assert.ok(band.geometry.index.count/3 > 1700 && band.geometry.index.count/3 < 2400)
+  assert.equal(band.skeleton, cloth.skeleton)
+  for (const mesh of [band, cloth]) {
+    const { skinIndex, skinWeight } = mesh.geometry.attributes, bones = mesh.skeleton.bones
+    for (let i = 0; i < skinWeight.count; i++) {
+      assert.equal(skinWeight.array[4*i] + skinWeight.array[4*i+1] + skinWeight.array[4*i+2] + skinWeight.array[4*i+3], 255)
+      // glTF wants joint 0 wherever a weight is zero.
+      for (let k = 0; k < 4; k++) if (skinWeight.array[4*i+k]) assert.match(bones[skinIndex.array[4*i+k]].name, /hips|spine|[cC]hest|Leg|Foot/)
+        else assert.equal(skinIndex.array[4*i+k], 0)
+    }
+  }
+  // The hem goes half the way with the foot. Above the ankle the shin carries the cloth.
+  const { position, skinIndex, skinWeight } = cloth.geometry.attributes, low = bounds(cloth).min.y
+  for (let i = 0; i < position.count; i++) for (let k = 0; k < 4; k++) {
+    if (!/Foot/.test(cloth.skeleton.bones[skinIndex.array[4*i+k]].name)) continue
+    assert.ok(skinWeight.array[4*i+k] <= 128)
+    assert.ok(skinWeight.array[4*i+k] < 8 || position.getY(i) < low + .2)
+  }
+  assert.throws(() => human({ trouserDetail: 'medium' }), RangeError)
+})
+
+test('every build ties its trouser hems to the bones alike', () => {
+  const ties = options => {
+    const { skinIndex, skinWeight } = part(human({ skeleton: 'humanoid', ...options }).root, 'Trousers').geometry.attributes
+    return [skinIndex.array, skinWeight.array]
+  }
+  const [bones, weights] = ties({})
+  // The hem is shared between the shin and the foot.
+  assert.ok(weights.filter((w, i) => i % 4 === 1 && w > 0).length > 100)
+  for (const build of [{ height: 1.45, figure: 0, shoes: 'none' }, { height: 2.1, weight: 1, muscle: -1 }, { figure: .5, age: 90, shoeStyle: 'heels' }, { seat: .45 }]) {
+    const [b, w] = ties(build)
+    assert.deepEqual(b, bones)
+    assert.deepEqual(w, weights)
+  }
+})
