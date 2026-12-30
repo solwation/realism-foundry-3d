@@ -271,22 +271,24 @@ function candlestick(decor, lit) {
     decor.place(new THREE.SphereGeometry(.008, 8, 4).translate(s * .1, .008, f * .02), decor.brass, 0xb3823e)
   }
   // Moss heaped round the candles' feet, lingonberries on it.
-  const tufts = compact ? 8 : 15
-  const moss = []
-  for (let i = 0; i < tufts; i++) {
-    const r = .012 + .007 * decor.random()
-    const g = new THREE.IcosahedronGeometry(r, compact ? 0 : 1), pos = g.getAttribute('position')
-    for (let v = 0; v < pos.count; v++) pos.setY(v, pos.getY(v) * (.75 + .2 * Math.sin(900 * (pos.getX(v) + pos.getZ(v)))))
-    const x = .206 * ((i + .5) / tufts - .5), z = .017 * (i % 3 - 1)
-    moss.push({ x, z, r })
-    g.computeVertexNormals()
-    decor.place(g.translate(x, .028, z), decor.foliage, [0x5d7a36, 0x6f8c42, 0x4c6a2e][i % 3])
+  // Sink the edges into the tray. The same height function supports
+  // the lingonberries, independent of how finely the surface is sampled.
+  const moss = (x, z) => {
+    const edge = Math.max(0, 1 - (x / .115) ** 8) * Math.max(0, 1 - (z / .033) ** 4)
+    const swell = .012 + .002 * Math.sin(142 * x + 36 * z) + .002 * Math.cos(204 * z - 58 * x)
+    return .023 + Math.sqrt(edge) * (swell + .0012 * Math.sin(397 * x - 277 * z + 2 * Math.sin(243 * z + 119 * x)) * Math.sin(341 * z + 153 * x))
   }
+  const pad = new THREE.PlaneGeometry(.23, .066, compact ? 20 : 60, compact ? 4 : 16).rotateX(-Math.PI / 2)
+  const p = pad.attributes.position
+  for (let i = 0; i < p.count; i++) p.setY(i, moss(p.getX(i), p.getZ(i)))
+  pad.computeVertexNormals()
+  decor.place(pad, decor.foliage, 0x698838, p =>
+    .36 + 46 * (p.y - .023) + .38 * (decor.random() - .5))
   const berries = compact ? 5 : 11
   for (let i = 0; i < berries; i++) {
-    const { x, z, r } = moss[Math.floor(i * tufts / berries)]
+    const x = .206 * ((i + .5) / berries - .5), z = .014 * (i % 3 - 1) + .009
     const berry = new THREE.IcosahedronGeometry(.0048, compact ? 0 : 1)
-    decor.place(berry.translate(x, .028 + .52 * r, z + .55 * r), decor.ceramic, 0xb01320)
+    decor.place(berry.translate(x, moss(x, z) + .002, z), decor.ceramic, 0xb01320)
   }
   for (let k = 0; k < 4; k++) {
     // Successively shorter candles starting at the left.

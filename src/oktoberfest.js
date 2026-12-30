@@ -1,7 +1,7 @@
 import { material, steelUV } from './materials.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { DecorBatch, pointAt, surface, supportsFor } from './decor.js'
+import { DecorBatch, leafMaterial, leafSkin, pointAt, surface, supportsFor } from './decor.js'
 import { glaze as applyGlaze } from './glaze.js'
 
 const BLUE = 0x2a79c4
@@ -99,17 +99,30 @@ export function hopLeaf(compact) {
     }
     outline.push([x, y])
   })
-  const at = (x, y) => [x, -y, .3 * Math.abs(x) - .22 * y * y]
+  const at = (x, y) => [x, -y, .56 * x * x - .22 * y * y + .05 * Math.sin(Math.PI * y)]
   const position = []
   for (const side of [1, -1]) {
     for (let i = 1; i < outline.length; i++) {
       const [[x0, y0], [x1, y1]] = [outline[i - 1], outline[i]]
       const rib = (y) => at(0, THREE.MathUtils.clamp(y, .1, 1.08))
       const quad = [rib(y0), at(side * x0, y0), at(side * x1, y1), rib(y1)]
+      // Two successive points can share a height at the side lobe.
+      // Keep that outline edge, but skip a face with no projected area.
+      if (y0 === y1) continue
       for (const k of side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) position.push(...quad[k])
     }
   }
-  return whole(position)
+  const g = whole(position)
+  const { position: p, normal } = g.attributes, n = vec(0, 0, 0), tones = []
+  // Use the surface derivatives at each tooth so the lobes shade as one blade.
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = -p.getY(i)
+    n.set(-1.12 * x, -.44 * y + .05 * Math.PI * Math.cos(Math.PI * y), 1).normalize()
+    normal.setXYZ(i, n.x, n.y, n.z)
+    tones.push((.68 + .4 * y) * (x === 0 ? 1.44 : 1))
+  }
+  g.setIndex(Array.from({ length: p.count }, (_, i) => i))
+  return leafSkin(g, tones, compact ? 0 : .0016)
 }
 
 /** Without the triangles that have no area: their normals are NaN, and the bloom paints those black (#4778). */
@@ -142,7 +155,17 @@ export function hopCone(compact) {
     }
   }
   const core = new THREE.SphereGeometry(.5, compact ? 4 : 6, compact ? 2 : 4).scale(.5, 1, .5).translate(0, -.5, 0)
-  return { bracts: whole(position), core }
+  const bracts = whole(position), p = bracts.attributes.position, n = bracts.attributes.normal
+  const tones = [], aroundCone = vec(0, 0, 0)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = -p.getY(i), z = p.getZ(i)
+    aroundCone.set(x, .12 - .25 * y, z).normalize()
+    n.setXYZ(i, aroundCone.x, aroundCone.y, aroundCone.z)
+    // Each overlapping scale casts shade on the next one.
+    tones.push(.68 + .46 * (Math.hypot(x, z) - .8 * radius(Math.min(.96, y)) + .07) / .24)
+  }
+  bracts.userData.tones = tones
+  return { bracts, core }
 }
 
 /** What the hops are built from, once per season; `coarse` where they are only seen from across the room. */
@@ -364,6 +387,7 @@ export function oktoberfest({
       (points !== undefined && !strand)) throw RangeError('Check Oktoberfest piece, path, lettering and finish')
   const d = new Festival(seed, detail === 'low')
   if (piece === 'stein' && !d.compact) d.gloss = material('steel', { resolution: 128, polish: 'polished', side: THREE.DoubleSide, vertexColors: true })
+  if (piece === 'hops' && !d.compact) d.foliage = leafMaterial(d.foliage.name, d.foliage.roughness)
   d.tint = colours[colour]
   const path = points === undefined ? [vec(-.6, 0, 0), vec(0, piece === 'hops' ? -.12 : 0, 0), vec(.6, 0, 0)]
     : supportsFor(points).map(p => p.divideScalar(size))

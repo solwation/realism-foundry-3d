@@ -180,6 +180,7 @@ function mount(model,reset=true){
     for(const material of [m.material].flat()){
       material?.map?.dispose()
       material?.roughnessMap?.dispose()
+      material?.transmissionMap?.dispose()
       material?.normalMap?.dispose()
       material?.specularIntensityMap?.dispose()
       material?.emissiveMap?.dispose()

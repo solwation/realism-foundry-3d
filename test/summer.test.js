@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, BufferGeometry, CatmullRomCurve3, DataTexture, Vector3 } from 'three'
+import { Box3, CatmullRomCurve3, DataTexture, Vector3 } from 'three'
+import { pixelRows } from '../ci/pixels.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { summer, summerParts } from '../src/summer.js'
 import catalog from '../catalog.json' with { type: 'json' }
@@ -76,7 +77,7 @@ test('custom strings keep the supplied 3D endpoints in metres at either scale', 
 
 test('the saved maypole keeps both suspension pivots and the seeded flowers', async () => {
   const file = readFileSync(new URL('../examples/maypole.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(file).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(file).buffer, '')
   const { root } = summer()
   assert.equal(cost(scene), cost(root))
   for (const name of ['Left-ring', 'Right-ring']) {
@@ -154,7 +155,6 @@ test('all the twigs pass through the translated vase neck', () => {
   const necks = []
   summerParts.easterTwigs({
     compact: true, random: () => .5, place() {},
-    blade: () => new BufferGeometry(),
     stem(points) { necks.push(points[1].clone().sub(foot)) },
   }, foot)
   assert.equal(necks.length, 11)

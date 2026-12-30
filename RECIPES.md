@@ -1190,6 +1190,9 @@ npm run make -- oktoberfest stein.glb '{"colour":"wine"}'
 npm run make -- oktoberfest flag.glb '{"piece":"banner","detail":"low"}'
 ```
 
+The default hop garland uses one mesh with 6,210 triangles at high
+detail and 1,944 at low detail.
+
 JavaScript callers can supply **points** for hops or bunting, in metres
 in the parent's frame. Use 2–65 points at least 5 mm apart, up to 12 m
 of chords. The supports stay in place when size changes. The first
@@ -1382,18 +1385,24 @@ The Swedish flag uses a 16 by 10 field and a two-unit cross.
 | --- | --- | ---: |
 | egg | 42 mm painted shell | 952 / 198 |
 | hangingEgg | 100 mm thread | 964 / 210 |
-| twigs | 132 mm vase with dyed feathers | 5,880 / 2,750 |
-| daffodils | 108 mm pot diameter | 2,258 / 1,010 |
-| wreath | 150 mm ring radius with ribbon tails | 2,556 / 1,488 |
-| maypole | 345 mm nominal pole height | 5,392 / 3,676 |
+| twigs | 132 mm vase with dyed feathers | 29,988 / 2,750 |
+| daffodils | 108 mm pot diameter | 4,082 / 1,010 |
+| wreath | 150 mm ring radius with ribbon tails | 6,356 / 1,488 |
+| maypole | 345 mm nominal pole height | 13,376 / 3,676 |
 | lantern | 105 mm paper radius | 1,360 / 600 |
 | moon | Same radius with painted face | 1,892 / 844 |
-| dill | 75 mm stem rise plus seed head | 460 / 298 |
+| dill | 75 mm stem rise plus seed head | 3,154 / 162 |
 | garland | Pleated paper with 28 mm outer radius | 3,080 / 1,056 |
 | flag | 500 mm staff and 230 mm flag | 332 / 228 |
 | flags | Nine 98 mm flags at default sag | 636 / 388 |
 
-The saved high-detail maypole uses nine meshes and 459,664 bytes.
+The saved high-detail maypole uses nine meshes and 517,620 bytes.
+High-detail leaves here and on the hop garland have a pale reverse and
+a two-texel transmission mask. Stems stay opaque in the same mesh.
+Renderers supporting transmission may need a separate scene pass.
+Low detail uses one double-sided skin without transmission.
+Dill uses the same seed head as the crayfish plate.
+
 Low detail reduces tessellation, flower and leaf counts and omits fabric
 sheen. Lit paper uses a baked colour gradient and emissive material. Hosts
 supply any scene lights, motion and calendar decisions. Turn the groups
@@ -1451,11 +1460,12 @@ green, blue, orange or lilac, starting at zero).
 
 Supply `compact`, `random()`, finish handles and the drawing methods used by
 the chosen piece. See `SummerDecor` in [summer.js](src/summer.js) for the
-signatures of `blade`, `stem` and `suspend`, and [decor.js](src/decor.js) for
+signatures of `stem` and `suspend`, and [decor.js](src/decor.js) for
 `place` and `ribbon`. A static batch can call the build callback of
 `suspend(name, pivot, build)` immediately. With no separate `flag` material,
 flags use `foliage`, the optional sRGB pair `flagColours` and a null tint
-to keep the geometry's vertex colours. Omit `lightPaper` to control brightness
+to keep the geometry's vertex colours. Dill also uses a null tint.
+Omit `lightPaper` to control brightness
 in the room. Printed faces default to the same finish as the lit paper.
 
 ### Winter decorations

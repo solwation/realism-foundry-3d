@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { DecorBatch, surface, supportsFor } from './decor.js'
+import { dillCrown as crown } from './dill.js'
+import { DecorBatch, leafMaterial, leafSkin, surface, supportsFor } from './decor.js'
 import { lattice, noise } from './finishes.ts'
 
 // The bar's spring and summer ornaments, batched by finish within each pivot.
@@ -74,29 +75,44 @@ class SummerDecor extends DecorBatch {
     const curve = new THREE.CatmullRomCurve3(points)
     this.place(new THREE.TubeGeometry(curve, (this.compact ? 4 : 6) * (points.length - 1), radius, 4), this.foliage, color)
   }
+}
 
-  /** a leaf or petal: pointed at both ends, cupped along its midrib,
-   *  lying in the XY plane with its base at the origin and its tip up +Y.
-   *  `along` its length in as many pieces: a small one needs few. */
-  blade(length, width, cup = .3, along = this.compact ? 4 : 6) {
-    const positions = []
-    const point = (t, s) => {
-      const w = width / 2 * Math.sin(Math.PI * Math.pow(t, .8)) * s
-      return new THREE.Vector3(w, length * t, cup * Math.abs(w))
+// Sweep a pointed blade around an arched, slightly twisted centre line.
+// Shared vertices give the two halves a continuous normal at the midrib.
+function blade(compact, kind, length, width, cup, along) {
+  const leaf = kind === 'leaf', feather = kind === 'feather'
+  const columns = compact || kind === 'petal' ? [-1, 0, 1] : [-1, -.09, 0, .09, 1]
+  const rows = compact ? along : feather ? 14 : along + 2
+  const positions = [], tones = [], index = []
+  let previous
+  for (let i = 0; i <= rows; i++) {
+    const t = i / rows, arch = Math.sin(Math.PI * t), pole = !i || i === rows
+    const radius = width * .5 * Math.sin(Math.PI * t ** (leaf ? .78 : 1.15)) ** (feather ? .68 : .86)
+    const row = []
+    for (const s of pole ? [0] : columns) {
+      // Feather barbs sweep away from the quill, with gaps at staggered tips.
+      const edge = Math.abs(s) === 1, barb = feather && edge
+      const notch = barb && !compact && (i + s) % 3 === 0
+      const x = s * radius * (notch ? .48 : 1)
+      const y = length * t + (barb ? .7 * Math.abs(x) : 0)
+      const z = width * (cup * .46 * s * s * arch + .09 * s * arch * (2 * t - 1) + .17 * arch - .13 * t * t)
+      row.push(tones.length)
+      positions.push(x + width * .065 * arch, y, z)
+      const pigment = leaf ? .72 + .35 * t : .52 + .65 * t
+      tones.push(pigment * (s === 0 && kind !== 'petal' ? 1.52 : notch ? .78 : 1))
     }
-    for (let i = 0; i < along; i++) {
-      const t0 = i / along, t1 = (i + 1) / along
-      for (const [a, b] of [[-1, 0], [0, 1]]) {
-        const q = [point(t0, a), point(t0, b), point(t1, b), point(t1, a)]
-        // One triangle at each pointed end has zero area.
-        if (i > 0) for (const k of [0, 1, 2]) positions.push(...q[k].toArray())
-        if (i < along - 1) for (const k of [0, 2, 3]) positions.push(...q[k].toArray())
-      }
+    if (previous) for (let j = 1; j < columns.length; j++) {
+      const a = previous[j - 1] ?? previous[0], b = previous[j] ?? previous[0]
+      const c = row[j - 1] ?? row[0], d = row[j] ?? row[0]
+      if (a !== b) index.push(a, b, d)
+      if (c !== d) index.push(a, d, c)
     }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-    return g
+    previous = row
   }
+  const g = new THREE.BufferGeometry().setIndex(index)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  g.computeVertexNormals()
+  return leafSkin(g, tones, leaf && !compact ? .00012 : 0)
 }
 
 function vase(decor, foot, color, size = 1) {
@@ -150,7 +166,7 @@ function feathers(decor, at, angle, size, kind) {
     const across = 2 * (k + .5) / count - 1, down = k % 2
     const turn = angle - Math.PI / 2 + (down ? .95 : .62) * across + .22 * (decor.random() - .5)
     const long = size * (down ? .046 : .082 - .02 * across * across) * (.9 + .2 * decor.random())
-    decor.place(decor.blade(long, size * .0115, .3, decor.compact ? 3 : 4).rotateX(.12 + .3 * decor.random() + .2 * down).rotateZ(turn).translate(at.x, at.y, at.z),
+    decor.place(blade(decor.compact, 'feather', long, size * .0115, .3, decor.compact ? 3 : 4).rotateX(.12 + .3 * decor.random() + .2 * down).rotateZ(turn).translate(at.x, at.y, at.z),
       decor.cloth, color, p => (down ? 1.12 : .8) + .22 * Math.min(1, p.distanceTo(at) / long))
   }
 }
@@ -164,7 +180,7 @@ function daffodils(decor, x, y, z, facing, tall = .27) {
   for (let i = 0; i < 2 * flowers; i++) {
     // Strap leaves, standing in a loose fan.
     const a = 2.4 * i, lean = .12 + .22 * decor.random()
-    decor.place(decor.blade(tall * (.62 + .25 * decor.random()), .013, .6).rotateX(lean).rotateY(a)
+    decor.place(blade(decor.compact, 'leaf', tall * (.62 + .25 * decor.random()), .013, .6, decor.compact ? 4 : 6).rotateX(lean).rotateY(a)
       .translate(x + .02 * Math.sin(a), y + .078, z + .02 * Math.cos(a)), decor.foliage, i % 2 ? 0x4f8f3f : 0x3f7a38)
   }
   for (let i = 0; i < flowers; i++) {
@@ -174,9 +190,16 @@ function daffodils(decor, x, y, z, facing, tall = .27) {
     // The flower looks out into the room and a little down: six petals behind a trumpet.
     const nod = .12 + .25 * decor.random(), turn = facing * Math.PI / 2 + .7 * (decor.random() - .5)
     const aim = (g) => g.rotateX(nod).rotateY(turn).translate(top.x, top.y, top.z)
-    for (let k = 0; k < 6; k++) decor.place(aim(decor.blade(.031, .019, .25).rotateX(.18).rotateZ(k * Math.PI / 3 + a)), decor.cloth, decor.colours?.[0] ?? (k % 2 ? 0xf7d732 : 0xf2cb22))
-    decor.place(aim(new THREE.LatheGeometry([[.0055, 0], [.0075, .012], [.012, .022], [.0135, .0225]].map(([r, h]) => new THREE.Vector2(r, h)), decor.compact ? 8 : 12)
-      .rotateX(Math.PI / 2)), decor.velvet, 0xef8f14)
+    for (let k = 0; k < 6; k++) decor.place(aim(blade(decor.compact, 'petal', .031, .019, .25, decor.compact ? 4 : 6).rotateX(.18).rotateZ(k * Math.PI / 3 + a)), decor.cloth, decor.colours?.[0] ?? (k % 2 ? 0xf7d732 : 0xf2cb22))
+    const trumpet = new THREE.LatheGeometry([[.0001, .001], [.0075, .012], [.012, .022], [.0135, .0225]]
+      .map(([r, h]) => new THREE.Vector2(r, h)), decor.compact ? 8 : 24)
+    const { position } = trumpet.attributes
+    for (let j = 0; j < position.count; j++) {
+      const h = position.getY(j), a = Math.atan2(position.getX(j), position.getZ(j))
+      position.setY(j, h + .0013 * (h / .0225) ** 3 * Math.sin(6 * a))
+    }
+    trumpet.computeVertexNormals()
+    decor.place(aim(trumpet.rotateX(Math.PI / 2)), decor.velvet, 0xef8f14, p => .46 + .65 * p.distanceTo(top) / .026)
   }
 }
 
@@ -228,7 +251,7 @@ function blossom(decor, at, kind, size = 1, turn = 0) {
   const petals = (count, length, width, cup, tilt, color, mat) => {
     for (let k = 0; k < count; k++) {
       const a = k * 2 * Math.PI / count + .3 * kind
-      add(decor.blade(length, width, .4, 3).rotateX(tilt).rotateZ(a - Math.PI / 2).translate(0, 0, cup), mat, color)
+      add(blade(decor.compact, 'petal', length, width, .4, 3).rotateX(tilt).rotateZ(a - Math.PI / 2).translate(0, 0, cup), mat, color)
     }
   }
   if (kind === 0) {
@@ -254,7 +277,7 @@ function blossom(decor, at, kind, size = 1, turn = 0) {
 
 /** a birch leaf on a stalk, pointing along `angle` in the XY plane, or in that plane turned `turn` about the vertical. */
 function leaf(decor, at, angle, size, color, turn = 0) {
-  decor.place(decor.blade(.034 * size, .02 * size, .5, decor.compact ? 3 : 4).rotateY(.5 * (decor.random() - .5)).rotateX(.35)
+  decor.place(blade(decor.compact, 'leaf', .034 * size, .02 * size, .5, decor.compact ? 3 : 4).rotateY(.5 * (decor.random() - .5)).rotateX(.35)
     .rotateZ(angle - Math.PI / 2).rotateY(turn).translate(at.x, at.y, at.z), decor.foliage, color)
 }
 
@@ -429,14 +452,9 @@ const PAPER = [0xd8321f, 0xf2b61c, 0x2f8f49, 0x2a6fbd, 0xe8752a]
 /** A crown of dill (*krondill*): a stalk and the umbel's fine rays, each with its tuft of seed. */
 function dillCrown(decor, foot, lean) {
   const top = foot.clone().add(v(.09 * Math.sin(lean), .075, .02))
-  decor.stem([foot, foot.clone().lerp(top, .5).add(v(.004, 0, 0)), top], .0014, 0x6f8f3a)
-  const rays = decor.compact ? 9 : 14
-  for (let i = 0; i < rays; i++) {
-    const a = 2.4 * i, out = .03 * Math.sqrt((i + .5) / rays)
-    const end = top.clone().add(v(out * Math.cos(a), .022 - 8 * out * out, out * Math.sin(a)))
-    decor.place(new THREE.TubeGeometry(new THREE.LineCurve3(top, end), 1, .0006, 3), decor.foliage, 0x7f9c40)
-    decor.place(new THREE.IcosahedronGeometry(.0042, 0).scale(1, .6, 1).translate(end.x, end.y, end.z), decor.foliage, decor.colours?.[i % 2] ?? (i % 2 ? 0xb5b445 : 0x98a83c))
-  }
+  const g = crown(() => decor.random(), decor.compact, foot.toArray(), top.toArray(), decor.colours)
+  // Room renderers also use a null tint for the vertex colours of flags.
+  decor.place(g, decor.foliage, null)
 }
 
 /** A lantern's body: a round of paper over `ribs` rings of wire, card rims and the cord it hangs by, up to `peg`.
@@ -594,6 +612,9 @@ export function summer({
   const decor = new SummerDecor(seed, detail === 'low', kind, texture)
   const path = points === undefined ? [v(-.6, 0, 0), v(0, -sag, 0), v(.6, 0, 0)]
     : supportsFor(points).map(p => p.divideScalar(size))
+  if (!decor.compact && ['maypole', 'wreath', 'twigs', 'daffodils'].includes(piece)) {
+    decor.foliage = leafMaterial(decor.foliage.name, decor.foliage.roughness)
+  }
   pieces[piece](decor, path)
   const { root } = decor
   decor.flush(root, v(0, 0, 0))
