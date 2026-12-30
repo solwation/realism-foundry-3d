@@ -4,7 +4,7 @@ import { material } from './materials.js'
 import { sign, hangTags } from './tap-signs.js'
 
 const PITCH = .214, PIVOT = .247, KNOB = .43
-const SPOUT_TIP = { y: .184, z: -.091 }, SPOUT_LENGTH = .068
+const SPOUT_TIP = { y: .184, z: -.091 }, SPOUT_LENGTH = .068, TILT = .28
 const turned = (profile, sides) => new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), sides)
 
 function add(parent, name, geometry, finish) {
@@ -25,13 +25,13 @@ function crossbar(sides, count) {
 }
 
 // Back through the crossbar to the server. Give the open tip a lip and an inner wall.
-function tapOutlet(sides) {
+function outletParts(sides) {
   return [
     turned([[.02, .03], [.02, .046], [.012, .052], [.012, .074], [.009, .08], [0, .08]], sides).rotateX(-Math.PI / 2).translate(0, PIVOT, 0),
     turned([
       [0, .042], [.007, .04], [.007, .002], [.008, 0], [.01, 0], [.011, .006],
       [.011, .046], [.018, .062], [.018, .069], [.015, .072], [.016, .076], [.016, .13], [.014, .145], [.009, .154], [0, .158],
-    ], sides).scale(1, SPOUT_LENGTH / .132, 1).rotateX(.28).translate(0, SPOUT_TIP.y, SPOUT_TIP.z),
+    ], sides).scale(1, SPOUT_LENGTH / .132, 1).rotateX(TILT).translate(0, SPOUT_TIP.y, SPOUT_TIP.z),
   ]
 }
 
@@ -112,6 +112,22 @@ function leverParts(tall, sides) {
   }
 }
 
+const towerMetal = finish => material(finish, finish === 'brass' ? { color: 0xe7a44d, metalness: .94, roughness: .235 } : {})
+const polished = () => material('steel', { color: 0xd5dfe6, metalness: .95, roughness: .17 })
+
+/** One outlet on its crossbar, for a close view. It sits where the middle tap of a tower does; `tip` is
+ *  the centre of the open lip and `flow` the way the outlet points, both in the root's own metres. */
+export function tapOutlet({ segments = 40, finish = 'brass' } = {}) {
+  if (!Number.isInteger(segments) || segments < 10 || segments > 128) throw RangeError('Expected 10 to 128 segments')
+  if (!['brass', 'steel'].includes(finish)) throw RangeError('Unknown finish')
+  const root = new THREE.Group(), tip = [0, SPOUT_TIP.y, SPOUT_TIP.z], flow = [0, -Math.cos(TILT), -Math.sin(TILT)]
+  root.name = 'Tap_outlet'
+  add(root, 'Crossbar', crossbar(segments, 3), towerMetal(finish))
+  add(root, 'Outlet', mergeGeometries(outletParts(segments)), polished())
+  root.userData.points = { tip, flow }
+  return { root, tip, flow }
+}
+
 /** Metres from the foot, guest at +Z. Artwork is a separate, optional runtime input. */
 export function taps({
   count = 3, height = .467, finish = 'brass', lever = 'mixed', glaze = 'ivory', detail = 'high', tags = 'mixed'
@@ -131,7 +147,7 @@ export function taps({
   const lift = height - (tall.includes(true) ? .467 : .457)
   const root = new THREE.Group()
   root.name = 'Taps'
-  const metal = material(finish, finish === 'brass' ? { color: 0xe7a44d, metalness: .94, roughness: .235 } : {})
+  const metal = towerMetal(finish)
   const walnut = material('walnut', { color: 0x572717, metalness: .05, roughness: .28 })
   const porcelain = material('porcelain', { color: glazes[glaze], roughness: .19 })
   const brass = [turned([
@@ -158,7 +174,7 @@ export function taps({
     const n = i + 1, y = PIVOT + lift
     chrome.push(turned([[.034, 0], [.034, .048], [.026, .054], [.026, .073], [.038, .08]], sides)
       .rotateX(Math.PI / 2).translate(x, y, 0))
-    chrome.push(...tapOutlet(low ? 10 : 24).map(part => part.translate(x, lift, 0)))
+    chrome.push(...outletParts(low ? 10 : 24).map(part => part.translate(x, lift, 0)))
     brass.push(turned([[0, 0], [.092, .003], [.099, .008], [.099, .016], [.095, .021], [.088, .021]], low ? 24 : 48)
       .rotateX(Math.PI / 2).scale(1, .74, 1).translate(x, y, .069))
     const disc = new THREE.CircleGeometry(.09, low ? 24 : 48).scale(1, .74, 1)
@@ -180,7 +196,7 @@ export function taps({
     points.push({ pivot: arm.position.toArray(), knob: [x, KNOB + lift, 0], spout: [x, SPOUT_TIP.y + lift, SPOUT_TIP.z] })
   }
   add(root, 'Tower', mergeGeometries(brass), metal)
-  add(root, 'Faucets', mergeGeometries(chrome), material('steel', { color: 0xd5dfe6, metalness: .95, roughness: .17 }))
+  add(root, 'Faucets', mergeGeometries(chrome), polished())
   root.userData.points = points
   return { root, points, levers }
 }

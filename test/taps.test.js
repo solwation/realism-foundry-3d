@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Texture, Vector3 } from 'three'
+import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
-import { taps } from '../src/taps.js'
+import { tapOutlet, taps } from '../src/taps.js'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b)
 const box = root => new Box3().setFromObject(root, true)
@@ -93,4 +93,36 @@ test('runtime text and textures, card fan, castings and empty hooks', () => {
   for (const options of [{ count: 0 }, { count: 2.5 }, { count: 7 }, { height: .44 }, { detail: 'small' }, { lever: 'short' }, { finish: 'lead' }]) {
     assert.throws(() => taps(options), RangeError)
   }
+})
+
+test('one outlet for a close view is the tower\'s own, with a stream clear of its lip', () => {
+  const tower = taps({ lever: 'tall' }), sideOf = (root, name) => box(root.getObjectByName(name))
+  for (const segments of [10, 24, 40, 128]) {
+    const { root, tip, flow } = tapOutlet({ segments })
+    assert.deepEqual(tip, tower.points[1].spout)
+    assert.deepEqual(root.userData.points, { tip, flow })
+    for (const mesh of root.children) for (const name of ['position', 'normal']) assert.ok(mesh.geometry.attributes[name].array.every(Number.isFinite))
+    // The rim lies in one plane through the tip, across the flow.
+    const p = root.getObjectByName('Outlet').geometry.attributes.position, down = new Vector3(...flow), from = new Vector3(...tip)
+    near(down.length(), 1)
+    let rim = 0, past = -1
+    for (let i = 0; i < p.count; i++) {
+      const v = new Vector3().fromBufferAttribute(p, i).sub(from), along = v.dot(down)
+      past = Math.max(past, along)
+      if (Math.abs(along) < 1e-6 && Math.abs(v.length() - .01) < 1e-6) rim++
+    }
+    assert.ok(rim >= segments && past < 1e-6)
+    // Looking up the middle of the outlet one sees its own bore, and nothing is in the stream's way below.
+    root.updateMatrixWorld(true)
+    const look = (at, way) => new Raycaster(at, way).intersectObject(root)
+    assert.equal(look(from.clone().addScaledVector(down, .001), new Vector3(0, -1, 0)).length, 0)
+    assert.equal(look(from.clone().addScaledVector(down, .05), down.clone().negate())[0].object.name, 'Outlet')
+    // Same metal as in the tower, but one mesh each.
+    assert.notEqual(root.getObjectByName('Crossbar').material, root.getObjectByName('Outlet').material)
+  }
+  const { root } = tapOutlet(), whole = sideOf(tower.root, 'Faucets'), one = sideOf(root, 'Outlet'), bar = sideOf(root, 'Crossbar')
+  near(bar.max.x, .352)
+  near(bar.max.x, sideOf(tower.root, 'Tower').max.x)
+  assert.ok(whole.min.y - 1e-4 < one.min.y && one.max.z < whole.max.z)
+  for (const options of [{ segments: 9 }, { segments: 40.5 }, { finish: 'lead' }]) assert.throws(() => tapOutlet(options), RangeError)
 })

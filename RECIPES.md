@@ -561,6 +561,13 @@ to two castings last. Each `Hanger-1-1` turns at the loop and carries its
 chain and tag. An empty array on a lever leaves it bare. The host chooses
 the signs and handles movement, pouring and the rights to any supplied art.
 
+For a close view of one pour, `tapOutlet({ segments: 40, finish: 'brass' })`
+from the same module gives the crossbar and one outlet, without the tower. They
+stand where the middle tap of a 0.467 m tower has them. `Crossbar` and `Outlet`
+have their own materials. `segments` is the number of sides, 10–128. `tip` is the
+centre of the open lip, [0, 0.184, −0.091], and `flow` the way it points; both are
+in the root's `userData.points` too. Start the stream at `tip`.
+
 ### Espresso machine, grinder and milk jug
 
 A low machine with one or two groups, steam wands, a drip tray, a pressure gauge, a
