@@ -96,6 +96,19 @@ async function check(browser, base, mode) {
   assert(await page.isVisible('#edit'))
   assert.equal(await toast.textContent(), '')
 
+  // Fabric can still be settling when there is no clip to pause.
+  deployed = root
+  await page.goto(site + '?case=cloth' + modelHash(catalog, 'winter', { piece:'bow' }))
+  await ready()
+  await notice()
+  await page.locator('#stage canvas').press('Space+ArrowRight')
+  await advance(1010)
+  assert(await page.isDisabled('#update-now'))
+  assert.match(await page.textContent('#update-message'), /tyget/)
+  await advance(3000)
+  await advance(1010)
+  assert(await page.isEnabled('#update-now'))
+
   deployed = root
   const clock = catalog.saved.find(e => e.name === 'Walnut clock')
   const saved = site + modelHash(catalog, clock.kind, clock.options, clock)

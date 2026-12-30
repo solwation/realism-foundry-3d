@@ -59,7 +59,9 @@ export function watchUpdates(state, blocked, snapshot) {
 
   function busy() {
     if (pointers.size || document.querySelector('dialog[open]')) return 'Avsluta det du gör först.'
-    if ($('stage').dataset.playing === 'true') return 'Pausa uppspelningen först.'
+    if ($('stage').dataset.playing === 'true') {
+      return $('stop').disabled ? 'Vänta tills tyget stannat.' : 'Pausa uppspelningen först.'
+    }
     return blocked()
   }
 
