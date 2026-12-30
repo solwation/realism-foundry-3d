@@ -8,6 +8,7 @@ import { bottle, bottleHeight } from './src/bottle.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
 import { fridge, glassShelf, shelfHeight } from './src/storage.js'
+import { lamp } from './src/lamp.js'
 import { taps } from './src/taps.js'
 import { espresso, grinder, jug } from './src/espresso.js'
 import { spoon } from './src/spoon.js'
@@ -20,7 +21,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,gramophone}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,gramophone}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -73,6 +74,7 @@ function mount(object,reset=true){
       m.geometry?.dispose()
       m.material?.map?.dispose()
       m.material?.roughnessMap?.dispose()
+      m.material?.emissiveMap?.dispose()
       m.material?.dispose()
     })
   }
@@ -198,7 +200,7 @@ function fields(){
           $('option-'+key).focus()
         }
         enable()
-        generate(natural || newStyle || key==='layout' || kind==='glass')
+        generate(natural || newStyle || (kind==='lamp' && key==='style') || key==='layout' || kind==='glass')
       }
     }else{
       const k=p.integer?1:1000

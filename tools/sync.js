@@ -14,6 +14,7 @@ const catalog = {
   saucer: ['saucer.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   spoon: ['spoon.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   storage: ['storage.js', 'rubber-mat.js', 'materials.js', 'finishes.ts'],
+  lamp: ['lamp.js', 'materials.js', 'finishes.ts'],
   taps: ['taps.js', 'tap-signs.js', 'materials.js', 'finishes.ts'],
   espresso: ['espresso.js', 'materials.js', 'finishes.ts'],
   furniture: ['furniture.js', 'cushions.js', 'materials.js', 'finishes.ts'],

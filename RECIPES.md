@@ -457,6 +457,55 @@ The default fridge has 3,856 triangles across 15 meshes and the shelf 228
 across three. Low detail keeps the same places and reduces those counts
 to 744 and 36 triangles.
 
+### Lamps
+
+Select the `lamp` module for the [opal pendant](examples/lamp.glb), wall
+sconce, pleated counter lamp and votive. Each stands on Y=0 with +Y up.
+Measure the pendant from the bottom of its finial and the sconce from the
+bottom of its stem. The sconce faces +Z, with the wall at Z = −0.095 m.
+
+```sh
+npm run make -- lamp pendant.glb '{"drop":0.45}'
+npm run make -- lamp counter.glb '{"style":"table","size":0.8,"finish":"steel","glow":0.65,"colour":"ivory","detail":"low"}'
+```
+
+| `style` | Default height (m) | Light Y (m) | Range (m) |
+| --- | ---: | ---: | ---: |
+| pendant (default) | 0.605 | 0.12 | 5 |
+| sconce | 0.560 | 0.36 | 3.5 |
+| table | 0.477 | 0.36 | 5 |
+| votive | 0.1121 lit | 0.10 | 1.31 |
+
+The proportions come from the bar. The electric light ranges are Lunden
+estimates. The votive uses the bar's candle position and range. Set
+`size` to 0.5–2 (default 1) to scale the fixture and its range. The pendant
+rod's `drop` stays in metres, from 0.04 to 1.5 (default 0.32). Mount the
+ceiling plate at `0.285 * size + drop` above the origin. Choose `brass`
+(default) or `steel` for `finish`. Set `colour` to `warm` (default), `amber`
+or `ivory` and `glow` to 0–1 (default 1). Zero extinguishes the flame.
+
+```js
+import { Vector3 } from 'three'
+import { lamp } from './src/realism-foundry-3d/lamp.js'
+
+const { root, light, flame } = lamp({ style: 'votive' })
+root.position.set(0.92, 1.04, 0.685)
+scene.add(root)
+const position = root.localToWorld(new Vector3(...light.position))
+flame.rotation.z = 0.04
+```
+
+The same `light` data survives in `Lamp.userData.light` in the GLB.
+It holds the resting `position` in local metres, `range`, numeric sRGB
+`colour` and relative `glow`. The app supplies lights, flicker, shadows
+and bloom. Turn `Flame` at the wick or swing `Pendant` at the canopy.
+For a swinging lamp use the world position of `Opal` as its light centre.
+
+Use an environment to reflect in the metal. Check at about 1 m for the
+electric lamps and 0.25 m for the candle. For phones choose `detail: 'low'`
+(876–1,656 triangles). The default `high` uses 1,524–3,336 triangles.
+The fixtures have three meshes each, four with a burning flame.
+
 ### Tap tower
 
 Select the `taps` module for one counter-mounted tower. The dimensions come from
