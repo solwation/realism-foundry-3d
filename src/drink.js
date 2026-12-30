@@ -371,17 +371,19 @@ function garnishFor(kind, cavity, fine) {
 /**
  * What is in a glass or a cup, and the glass or cup itself. Metres, +Y up, the base centre at the origin.
  * `glass` can also be the options of your own `mug`.
- * Returns `{ root, level, inside, live }`. `inside` is the room in it: `floor`, `rim`, `radius(y)`
+ * Returns `{ root, level, inside, live, inHand }`. `inside` is the room in it: `floor`, `rim`, `radius(y)`
  * and `brim`, the top of the drink with its foam. The model as it comes is still and made of glTF materials, so it can be saved.
  * `live()` lets light through it and returns `update`, called once a frame.
  */
 export function drink(options = {}) {
   const { glass = 'default', height, volume = null, vessel = 'shown', colour = '#de9720', haze = 0, fill = 1, top = 'head', coarse = .4, age = 0, fizz = .5, bead = 1,
-    ice = 0, iceSize = .025, garnish = 'none', frost = 0, segments = 64, ...unknown } = options
+    ice = 0, iceSize = .025, garnish = 'none', frost = 0, segments = 64, brim: measured, coffeeSize = segments < 48 ? 256 : 512, ...unknown } = options
   if (Object.keys(unknown).some(key => !['foam', 'foamColour'].includes(key))) throw RangeError('Unknown option: ' + Object.keys(unknown).join(', '))
   if (!Object.hasOwn(TOPS, top)) throw RangeError('Unknown top')
   if (!GARNISHES.includes(garnish)) throw RangeError('Unknown garnish')
   if (!['shown', 'hidden'].includes(vessel)) throw RangeError('Expected vessel shown or hidden')
+  if (![128, 256, 512].includes(coffeeSize)) throw RangeError('Expected coffeeSize 128, 256 or 512')
+  if (measured !== undefined && (options.fill !== undefined || volume !== null)) throw RangeError('Choose brim, or fill and volume')
   const own = ownDrink(glass, top), { foam = own.foam, foamColour = own.foamColour } = options
   for (const [name, value] of Object.entries({ height: height ?? .1, volume: volume ?? 330, fill, foam, coarse, age, haze, fizz, bead, ice, iceSize, frost, segments })) {
     const [low, high] = limits[name]
@@ -397,7 +399,8 @@ export function drink(options = {}) {
 
   // What lies on top takes its share of the usual height, so nothing runs over.
   const bare = top === 'none' || top === 'ring', crown = pour ? min(foam, (rimOf(cavity.shape) + 6 - pour.level) * cavity.k) : foam, usual = pour ? pour.level * cavity.k + (bare ? 0 : crown) : cavity.usual
-  const brim = floor + (usual - floor) * fill, thick = bare ? 0 : min(crown, .9 * (brim - floor)), level = brim - thick
+  if (measured !== undefined && (!Number.isFinite(measured) || measured <= floor || measured >= rim)) throw RangeError('Expected brim above the floor and below the rim in metres')
+  const brim = measured ?? (floor + (usual - floor) * fill), thick = bare ? 0 : min(crown, .9 * (brim - floor)), level = brim - thick
   if (level < floor + .0005) throw RangeError('Too little in the glass. Raise fill.')
   const left = top === 'head' ? headLeft(age, coarse) : 1, state = { level, left }, R = radius(level)
   // Where it meets the glass the surface climbs, about a millimetre. On a cup's glaze it climbs less.
@@ -464,7 +467,7 @@ export function drink(options = {}) {
     const curve = Array.from({ length: ring + 1 }, (_, j) => { const t = j / ring; return 1 - (coffee ? t : t ** 1.35) })
     const flat = coffee ? (p, u, spot, way) => [.5 + .5 * p[1] * way[0], .5 - .5 * p[1] * way[1]] : (p, u, spot) => [spot[0] / FOAM_TILE, spot[2] / FOAM_TILE]
     const wall = coffee ? (p, u, spot, way) => [.5 + .497 * way[0], .5 - .497 * way[1]] : (p, u, spot) => [u * around, spot[1] / FOAM_TILE]
-    const maps = coffee ? coffeeTextures(light ? 256 : 512, top, froth) : foamTextures(size, cream ? 0 : round(coarse * 4) / 4)
+    const maps = coffee ? coffeeTextures(coffeeSize, top, froth) : foamTextures(size, cream ? 0 : round(coarse * 4) / 4)
     const coat = new MeshPhysicalMaterial({ name: 'Foam', color: coffee ? 0xffffff : froth, ...cream ? {} : { map: maps.map }, normalMap: maps.normalMap, normalScale: relief(cream ? .12 : coffee ? .35 : .55), roughness: TOPS[top].roughness })
     cap = new Mesh(join([sheet(cavity, state, sides, { uv: wall, grain: coffee ? -1 : 0 }), sheet(cavity, state, curve.map(q => (angle, way) => [1, q, over(q, way)]), { uv: flat, grain: coffee ? -1 : 1 })]), coat)
     cap.name = { crema: 'Crema', cream: 'Cream', head: 'Foam' }[top] ?? 'Milk foam'
@@ -693,7 +696,7 @@ export function drink(options = {}) {
     const drawing = COFFEE.has(top) && top !== 'crema'
     if (cap && drawing) {
       uniforms.drinkMilk = { value: 1 }
-      uniforms.drinkCrema = { value: coffeeTextures(light ? 256 : 512, 'crema', froth).map }
+      uniforms.drinkCrema = { value: coffeeTextures(coffeeSize, 'crema', froth).map }
     }
     if (cap) moving(cap, cap.material.clone(), drawing ? 'milk' : 'foam', shader => {
       // The centre spreads out while the last milk draws the pattern. At

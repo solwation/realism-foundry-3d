@@ -1742,6 +1742,13 @@ npm run make -- drink irish.glb '{"glass":"irish","colour":"#1a0a05","top":"crea
 | frost | 0 | 0–1 | Dew on the outside of a glass |
 | segments | 64 | 12–256 | Steps around. Under 48 the foam, garnish, ice and textures are lighter too: use 32 on a phone. |
 
+For a measured pour in code, set `brim` in metres from the foot to the top of the foam.
+Leave out `fill` and `volume`. This keeps the glass the same size. For sparkling wine, set
+`brim` at the highest point of the rise, below the rim. Use the live level to let it settle.
+
+For coffee you can set `coffeeSize` to 128, 256 or 512 pixels to choose how much detail
+to paint without changing the shape. Omit it for 256 below 48 segments and 512 otherwise.
+
 In code, `vessel: 'hidden'` leaves out the glass, for an app that has its own. `glass`
 can then also be your own options for [mug](#coffee-mug). The factory returns `inside`,
 the room in the glass: `floor`, `rim`, `radius(y)` and `brim`, the top of the drink.

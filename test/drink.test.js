@@ -348,3 +348,27 @@ for (const detail of ['full', 'light']) {
     assert.ok(freed)
   })
 }
+
+test('a measured pour can rise above the usual level without changing the glass', () => {
+  const ordinary = drink({ glass: 'flute', top: 'none' })
+  const brim = ordinary.level + .009
+  const raised = drink({ glass: 'flute', top: 'none', brim })
+  assert.equal(raised.level, brim)
+  assert.equal(raised.inside.rim, ordinary.inside.rim)
+  assert.equal(raised.inside.radius(brim), ordinary.inside.radius(brim))
+  const coffee = drink({ glass: 'irish', top: 'cream', foam: .018, brim: .128 })
+  assert.equal(coffee.inside.brim, .128)
+  near(coffee.level, .11)
+  for (const options of [{ brim: 0 }, { brim: NaN }, { brim: 1 }, { brim, volume: 240 }, { brim, fill: .8 }]) {
+    assert.throws(() => drink({ glass: 'flute', ...options }), RangeError)
+  }
+})
+
+test('coffee maps can be lighter without changing the curve of the cup', () => {
+  const model = coffeeSize => livePour({ glass: 'latte', top: 'heart', coffeeSize }, 'full')
+  const normal = model(), small = model(128), cap = small.find('Milk foam')
+  assert.equal(normal.find('Milk foam').material.map.image.width, 512)
+  for (const map of [cap.material.map, cap.material.normalMap, small.look().drinkCrema.value]) assert.equal(map.image.width, 128)
+  assert.deepEqual(cap.geometry.attributes.position.array, normal.find('Milk foam').geometry.attributes.position.array)
+  for (const bad of [0, 100, '128', 1024]) assert.throws(() => model(bad), RangeError)
+})
