@@ -53,6 +53,7 @@ for (const [factory, file, width, height] of [
     const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
     const saved = scene.getObjectByName(root.name)
     check(saved, width, height)
+    if (factory === banquette) checkEnds(saved)
     for (const key of Object.keys(root.userData)) assert.deepEqual(saved.userData[key], root.userData[key])
     saved.traverse(m => {
       if (!m.isMesh) return
@@ -87,6 +88,34 @@ test('bar furniture scales without shifting the base or floating the feet', () =
   check(bench.root, 1.8, .9)
   assert.equal(banquette({ length: .899 }).seats.length, 1)
   near(box(banquette({ bays: 2 }).root).max.x, .59625)
+})
+
+function checkEnds(root) {
+  const count = root.userData.seats.length
+  for (const sign of [-1, 1]) {
+    const pad = root.getObjectByName('Cushion-' + (sign < 0 ? 1 : count))
+    const bounds = box(pad)
+    near(bounds.min.y, .4)
+    assert.ok(bounds.min.z > -.235 && bounds.min.z < -.234)
+    // Probe the visible skirt across the former overlap with the rear board.
+    for (const z of [-.23, -.2, -.1, 0, .2]) {
+      const ray = new Raycaster(new Vector3(sign * (Math.abs(pad.position.x) + 1), .412, z),
+        new Vector3(-sign, 0, 0))
+      const [hit] = ray.intersectObject(pad)
+      assert.ok(hit && sign * hit.face.normal.x > .99)
+      assert.ok(sign * hit.normal.x > .9)
+    }
+  }
+}
+
+test('both cushion ends meet the plinth and clear the raised board under load', () => {
+  for (const detail of ['high', 'low']) {
+    const { root, seats, setLoads } = banquette({ bays: 2, detail })
+    checkEnds(root)
+    setLoads(seats.map(({ seat }) => ({ x: seat[0], weight: 1 })))
+    checkEnds(root)
+    for (const { seat } of seats) contact(root, seat)
+  }
 })
 
 test('loads flatten the 24 mm crown, taper into the next bay and recover without drift', () => {

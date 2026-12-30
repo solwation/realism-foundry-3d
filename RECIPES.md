@@ -827,6 +827,9 @@ radius. Table radius measures the wood, with a further 0.001 metal band.
 Use `surface.y` and `surface.radius` to place objects on the flat part of
 the top inside the bevel.
 
+The cushion skirt turns under at the top of the plinth (0.4 m) and clears
+the raised rear board by 0.5 mm at both detail levels.
+
 The banquette has eight `bays` by default, 1–10 available. A null or omitted
 `length` allows 0.59625 per bay, giving 4.77 overall for eight. Changing
 the bay count in Studio returns to this pitch. If only length is supplied,
@@ -858,7 +861,7 @@ generator for changes over time.
 | Default recipe | Meshes | Triangles, high | Triangles, low |
 | --- | ---: | ---: | ---: |
 | stool | 5 | 7,856 | 1,072 |
-| banquette | 11 | 22,612 | 5,012 |
+| banquette | 11 | 23,348 | 5,492 |
 | loungeTable | 3 | 3,200 | 960 |
 
 ### Winter decorations
@@ -1333,7 +1336,8 @@ every 12 mm in the projected cut, so the scale stays fixed as sizes change.
 Projection can stretch on oblique surfaces, and posing can stretch the cut.
 Velvet seats retain the coarser crush map. The added attributes bring the saved
 banquette from 796,000 to 1,130,080 bytes and the wreath from 382,676 to
-419,716 bytes. Choose low detail for furniture, winter, lamps, hats or shoes
+419,716 bytes. The fitted skirt brings the banquette to 1,159,524 bytes.
+Choose low detail for furniture, winter, lamps, hats or shoes
 to skip the fibre layer on those parts. GLB carries tangents, surface maps and
 `KHR_materials_sheen`. Viewers without sheen retain relief and roughness.
 No studio shader is required.

@@ -2,8 +2,10 @@ import { BufferGeometry, Float32BufferAttribute, Mesh, MathUtils } from 'three'
 
 // The lounge's seat grid, in metres from the wall. The two tight rows
 // before the front roll form the cord at the edge.
+// The raised board ends 165 mm from the wall. Leave half a millimetre
+// behind the upholstery instead of running the skirt through the board.
 const ROWS = [
-  [.0525, 0], [.42, 0], [.56, 0], [.7, .001], [.737, .008, .6],
+  [.1655, 0], [.42, 0], [.56, 0], [.7, .001], [.737, .008, .6],
   [.752, .005, 1.35], [.759, .018, .6], [.7655, .04],
 ]
 const EDGE = [[.001, .034, .08], [.009, .011, .42], [.03, 0, 1]]
@@ -57,12 +59,15 @@ function cushion(width, low) {
   for (let c = 0; c < columns - 1; c++) rim.push(c * rows + rows - 1)
   for (let r = rows - 1; r > 0; r--) rim.push((columns - 1) * rows + r)
   for (let c = columns - 1; c > 0; c--) rim.push(c * rows)
-  const rings = low ? [[.342, 0, .54]] : [[.428, 0, .82], [.424, .004, 1], [.42, 0, .7], [.342, 0, .54]]
+  const rings = low ? [] : [[.428, 0, .82], [.424, .004, 1], [.42, 0, .7]]
+  // Turn under at the plinth. The short return keeps the broad bottom
+  // triangles from pulling the normals down across the visible skirt.
+  rings.push([.405, 0, .6], [.4, 0, .54, .004])
   let last = rim
-  for (const [y, bulge, tone] of rings) {
+  for (const [y, bulge, tone, inset = 0] of rings) {
     const ring = rim.map(i => {
       const x = positions[i * 3], z = positions[i * 3 + 2]
-      return point(x, y, z + (z > .34 ? bulge : 0), tone)
+      return point(x * (1 - 2 * inset / width), y, z * (1 - inset / .36) + (z > .34 ? bulge : 0), tone)
     })
     for (let i = 0; i < ring.length; i++) {
       const j = (i + 1) % ring.length
@@ -70,7 +75,7 @@ function cushion(width, low) {
     }
     last = ring
   }
-  const base = point(0, .342, 0, .5)
+  const base = point(0, .4, 0, .5)
   for (let i = 0; i < last.length; i++) indices.push(base, last[(i + 1) % last.length], last[i])
 
   const geometry = new BufferGeometry()
