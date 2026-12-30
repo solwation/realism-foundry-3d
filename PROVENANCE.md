@@ -27,6 +27,7 @@ The original projects retain their own terms.
 | taps.js, tap-signs.js and taps.glb | Issue 29. UntappdBolaget at 2a03f497e supplied the tower, pulls and plaques (taps.ts), spacing (tap-layout.ts), outlets (tap-outlet.ts), card fan (tap-tags.ts), enamel castings (tap-charms.ts) and tray with rinsers (props.ts). Added linked chains, open lips, closed elbows and original stroke lettering. No label art, fonts, beer data or host motion. |
 | espresso.js, espresso.glb, grinder.glb and jug.glb | Written for UntappdBolaget (coffee-machine.ts at 2a03f497), moved here and refined for issue 23. The stepped crest and brass bars are general Art Deco motifs. No maker's machine was measured or copied, and it has no lettering or marks. |
 | furniture.js, cushions.js, stool.glb, banquette.glb and lounge-table.glb | Issue 36. UntappdBolaget at 2a03f497e supplied the stool, pressure profile and seat grid, channelled back, spun foot and table edge (stools.ts, cushions.ts, room.ts and table-stand.ts). Lunden at e12312f00 supplied the rounded stool shoulder, closed cushion skirt and welt, table bevel and support conventions (furniture.js and clubhousefurnishings.js). Foundry added nailheads, recessed buttons, local contact data and adjustable dimensions. Procedural finishes only. No occupants, layout, photos or product models. |
+| winter.js, winter-tree.js and wreath.glb | Issue 43. UntappdBolaget season-decor.ts at d62cb305e supplied the needle sprays, whorls, folded star, garland, cones, ribbon, ornaments, two candlesticks and slow light fades. Lunden xmastree.js and config.js at c3b0cf8fa supplied serrated tiers, soft normals, the felt skirt, wrapped parcels, golden swags and travelling light wave. Added fluted caps, joined glitter facets and adjustable supports. Flames shared with lamp.js. No host calendar, room layout, halo textures or lighting setup. |
 | gramophone.js, gramophone.glb, mahogany and gilt | Issue 27. Proportions, the horn's flare and flutes, the crank, the marks on the platter and the lifting arm from UntappdBolaget gramophone.ts and record-label.ts at e44f21208. The mouldings, column, sound box, wood grain and label are new Foundry work. Left out: the bar's ten track pictures, its seasonal ornaments and its playback. The label shows an invented star and no text. |
 | timber.js and board | New Foundry work for issue #9. Original procedural pattern and shader code, written from general knowledge of sawn timber and checked on synthetic boards only. No host code, scans, photographs or textures. |
 | body-shape.js and foot-contact.js | New Foundry work for issue 7. No host code or datasets. The mannequin made for the same issue was replaced by the human below. |
@@ -72,6 +73,7 @@ node tools/make.js jug jug.glb
 node tools/make.js stool stool.glb
 node tools/make.js banquette banquette.glb
 node tools/make.js loungeTable lounge-table.glb
+node tools/make.js winter wreath.glb '{"piece":"wreath"}'
 node tools/make.js gramophone gramophone.glb '{"segments":64}'
 node tools/make.js glass goblet.glb '{"shape":"belgian"}'
 node tools/make.js glass irish.glb '{"shape":"irish"}'

@@ -269,6 +269,22 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "winter": {
+      "origin":"centre of base on Y=0, +Z faces the room, strands run along X",
+      "example":{"piece":"garland","bays":2,"sag":0.1,"ribbon":"gold","detail":"low"},
+      "parameters":{
+        "piece":{"enum":["tree","wreath","garland","bow","bauble","paperStar","candlestick","bridge","lights"],"default":"tree"},
+        "size":{"unit":"ratio","min":0.5,"max":2,"default":1},
+        "seed":{"integer":true,"min":0,"max":65535,"default":571,"when":{"piece":["wreath","tree","garland","bauble","lights","candlestick","bridge"]}},
+        "ribbon":{"enum":["red","gold","green"],"default":"red","when":{"piece":["bow","tree","wreath","garland"]}},
+        "finish":{"enum":["mixed","mirror","satin","glitter"],"default":"mixed","when":{"piece":["bauble","tree","wreath","garland"]}},
+        "lights":{"enum":["twinkle","steady","off"],"default":"twinkle","when":{"piece":["lights","tree","wreath","garland","paperStar","candlestick","bridge"]}},
+        "lit":{"enum":[0,1,2,3,4],"default":4,"when":{"piece":["candlestick"]}},
+        "bays":{"enum":[1,2,3,4],"default":2,"when":{"piece":["garland","lights"]}},
+        "sag":{"min":0,"max":0.25,"default":0.07,"when":{"piece":["garland","lights"]}},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "gramophone": {
       "origin":"centre of base, on Y=0, horn toward +Z, crank on +X. The needle rests at Y=0.1375",
       "example":{"wood":"walnut","horn":"enamel","label":"celadon","turn":10},
@@ -402,6 +418,7 @@
     {"name":"Bar stool","path":"examples/stool.glb","kind":"stool","options":{}},
     {"name":"Tufted banquette","path":"examples/banquette.glb","kind":"banquette","options":{}},
     {"name":"Lounge table","path":"examples/lounge-table.glb","kind":"loungeTable","options":{}},
+    {"name":"Fir wreath","path":"examples/wreath.glb","kind":"winter","options":{"piece":"wreath"}},
     {"name":"Horn gramophone","path":"examples/gramophone.glb","kind":"gramophone","options":{"segments":64}}
   ],
   "localOnly": {

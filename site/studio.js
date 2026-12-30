@@ -13,6 +13,7 @@ import { taps } from './src/taps.js'
 import { espresso, grinder, jug } from './src/espresso.js'
 import { spoon } from './src/spoon.js'
 import { stool, banquette, loungeTable, banquetteSize } from './src/furniture.js'
+import { winter } from './src/winter.js'
 import { gramophone } from './src/gramophone.js'
 import { board } from './src/timber.js'
 import { bareChestFrom, human } from './src/people.js'
@@ -23,7 +24,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,gramophone,dog}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,winter,gramophone,dog}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -47,7 +48,8 @@ function frame(){
   const dogs=kind==='dog'
   // A long suspension leaves little of the shade visible at the usual distance.
   const tallPendant=kind==='lamp' && (params.style??'pendant')==='pendant' && size.y>4*size.x
-  const distance=kind==='human'?1.95:tallPendant?1.8:2.65
+  const strand=kind==='winter'&&['lights','garland'].includes(params.piece)
+  const distance=kind==='human'||strand?1.95:tallPendant?1.8:2.65
   let d=dogs?Math.max(size.y,(size.z*.75+size.x*.65)/camera.aspect)*1.95:Math.max(size.y,size.x/camera.aspect,size.z)*distance
   const eyes=root.getObjectByName('Eyes')
   $('face').hidden=!eyes
@@ -77,6 +79,7 @@ function mount(object,reset=true){
   if(root){
     scene.remove(root)
     root.traverse(m=>{
+      if(m.isInstancedMesh)m.dispose()
       m.geometry?.dispose()
       m.material?.map?.dispose()
       m.material?.roughnessMap?.dispose()
@@ -87,7 +90,7 @@ function mount(object,reset=true){
   root=object
   scene.add(root)
   // Transmission needs something behind the model to refract.
-  let clear=false
+  let clear=kind==='winter'&&params.piece==='lights'
   root.traverse(m=>{if(m.material?.transmission)clear=true})
   // The light is set for metal and glazed ware. Skin and fur need less of it.
   renderer.toneMappingExposure={human:.62,dog:.75}[kind]??1
@@ -106,17 +109,22 @@ function describe(){
   for(const [i,b] of [...$('saved').children].entries())b.setAttribute('aria-pressed',String(catalog.saved[i]===active))
 }
 const hint='Drag to orbit · Scroll or pinch to zoom'
+const motion=matchMedia('(prefers-reduced-motion: reduce)')
+motion.addEventListener('change',()=>{if(kind==='winter'&&!active)generate(false)})
 function generate(reset=true){
   validate(catalog,kind,params)
   let made
-  try{made=factories[kind](kind==='human'&&photoSkin?{...params,skinMap:photoSkin}:params).root}
+  try{
+    const options=kind==='human'&&photoSkin?{...params,skinMap:photoSkin}:params
+    made=factories[kind](options,kind==='winter'?{reducedMotion:motion.matches}:undefined).root
+  }
   catch(e){
     // Sizes that do not fit together. Keep the last model and its recipe.
     if(!(e instanceof RangeError))throw e
     status.textContent=e.message
     return
   }
-  status.textContent=hint
+  status.textContent=kind==='winter'&&motion.matches?hint+' · Reduced motion turns lights off':hint
   active=null
   mount(made,reset)
   describe()
@@ -214,7 +222,7 @@ function fields(){
           $('option-'+key).focus()
         }
         enable()
-        generate(natural || newStyle || (kind==='lamp' && key==='style') || key==='layout' || kind==='glass')
+        generate(natural || newStyle || (kind==='winter' && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || key==='layout' || kind==='glass')
       }
     }else{
       const k=p.integer?1:1000

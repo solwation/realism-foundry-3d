@@ -141,6 +141,13 @@ function votive(root, metal, sides, colour, glow) {
   add(root, 'Votive', cup, glass)
   add(root, 'Wick', new THREE.CylinderGeometry(.0009, .001, .007, 8), material('ink')).position.y = .082
   if (!glow) return
+  const flame = candleFlame(sides, colour, glow)
+  flame.position.y = .083
+  root.add(flame)
+  return flame
+}
+
+export function candleFlame(sides, colour, glow) {
   const shape = new THREE.SphereGeometry(.007, sides / 2, sides / 4).scale(1, 2.3, 1).translate(0, .013, 0)
   // Draw the top of the bar's ellipsoid to a point as the wick burns.
   const { position, uv } = shape.attributes
@@ -150,8 +157,8 @@ function votive(root, metal, sides, colour, glow) {
     position.setZ(i, position.getZ(i) * taper)
   }
   const fire = diffuser(colour, glow, 6, 0xa93b09, emission([.04, .33, .85, 1, .86, .51, .28, .12]))
-  const flame = add(root, 'Flame', shape, fire)
-  flame.position.y = .083
+  const flame = new THREE.Mesh(shape, fire)
+  flame.name = 'Flame'
   return flame
 }
 

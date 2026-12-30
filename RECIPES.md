@@ -677,6 +677,72 @@ generator for changes over time.
 | banquette | 11 | 22,612 | 5,012 |
 | loungeTable | 3 | 3,200 | 960 |
 
+### Winter decorations
+
+Select the `winter` sync module. It includes the same flame as the votive lamp.
+All pieces stand on Y=0, face +Z and use metres. The tree stands over the
+centre of its foot. Hanging pieces start at the centre of their lower bounds.
+The dimensions below are visual estimates for room views at 1–4 m and closer
+inspection of an ornament. They are not measurements of products.
+
+| `piece` | At `size: 1` |
+| --- | --- |
+| `tree` | 2.22 m to the tip of the star, brass pot and three gifts on felt |
+| `wreath` | Fir and lights around a 260 mm ring, velvet bow at the foot |
+| `garland`, `lights` | One to four 1.2 m bays, two by default, with 70 mm of sag per bay |
+| `bow`, `bauble` | 227 mm across the loops or a 70 mm ball with a fluted cap and hook |
+| `paperStar` | Eight folds across 260 mm, ready for a hanging wire |
+| `candlestick` | Four wax candles on a 236 mm brass tray with moss and berries |
+| `bridge` | Seven lights on a stepped 350 mm base |
+
+```sh
+npm run make -- winter wreath.glb '{"piece":"wreath"}'
+npm run make -- winter spruce.glb '{"seed":120,"size":0.8,"finish":"satin","detail":"low"}'
+npm run make -- winter strand.glb '{"piece":"garland","bays":3,"sag":0.13,"ribbon":"gold"}'
+npm run make -- winter tray.glb '{"piece":"candlestick","lit":2,"lights":"steady"}'
+```
+
+`size` scales all lengths by 0.5–2. `seed` (0–65535, default 571) controls
+the sprays, ornament mix and light phases. Pick red, gold or green for
+`ribbon`, and mixed, mirror, satin or glitter for `finish`. Provide a scene
+environment for metal reflections. Use `detail: "low"` on a phone to reduce
+sprays and facets and skip tinsel and cloth sheen. Tree, wreath and garland GLBs use
+`EXT_mesh_gpu_instancing` for the individually tinted sprays.
+
+For a custom run, supply `points` as a second argument to the live factory.
+Each pair of adjacent supports forms a bay in place of the `bays` option.
+Give 2–65 triples or Three.js vectors in metres, at least 5 mm apart, up
+to 12 m total before scaling. Each bay dips by `sag` (0–0.25 m) at its
+midpoint. The returned `anchors` include centring and scaling. The same
+local coordinates survive export as triples in `root.userData.supports`.
+
+```js
+import { winter } from './src/realism-foundry-3d/winter.js'
+
+const points = [[0, 0, 0], [1.2, 0.1, 0], [2, 0.1, -0.5]]
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const { root, anchors, twinkle } = winter(
+  { piece: 'garland', sag: 0.08 },
+  { points, reducedMotion: reduced.matches }
+)
+root.position.set(0, 2, 0).sub(anchors[0])
+scene.add(root)
+twinkle(elapsedSeconds, reduced.matches, 0.8)
+```
+
+Call `twinkle(seconds, reducedMotion, level)` with absolute seconds from the
+host's animation loop. The motion argument defaults to the construction
+preference and the level to 1. Pass level 0 or reduced motion to darken the
+lights and hide flames. Call once on a preference change even if the loop
+is paused. `twinkle(0, false)` restores the starting frame. Choose
+`lights: "steady"` for constant emission or `"off"` to keep it dark.
+The default is `"twinkle"`. On the tray, `lit` selects 0–4 successively
+shorter candles from the left. Each flame pivots at its wick.
+
+Studio shows a still frame and honours reduced motion on generated pieces.
+GLBs store the exported instant. The host supplies any room lights, bloom,
+dates and mounting locations.
+
 ### Horn gramophone
 
 A wind-up table gramophone: a moulded case with raised panels and brass columns, a
