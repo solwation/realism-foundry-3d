@@ -20,7 +20,7 @@ const catalog = {
   people: ['people.js', 'skeleton.js', 'hair.js', 'clothes.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'foot-contact.js'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.
   mannequin: ['body-shape.js', 'foot-contact.js'],
-  objects: ['objects.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']
+  objects: ['objects.js', 'rubber-mat.js', 'bar-tools.js', 'spoon.js', 'bottle.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']
 }
 // The module lists of this release, for ci/release.js.
 if (mode === 'modules') {

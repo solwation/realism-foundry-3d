@@ -20,6 +20,8 @@ The original projects retain their own terms.
 | Round bowl of the mug | New Foundry work for issue 15. An ellipse on a foot ring, with proportions estimated from general knowledge of cappuccino cups. No product was measured or copied. |
 | saucer.js and saucer.glb | New Foundry work for issue 16. A turned profile with proportions estimated from general knowledge of coffee saucers. No product was measured or copied. |
 | spoon.js and spoon.glb | New Foundry work for issue 25. Proportions estimated from general knowledge of teaspoons. No product was measured or copied. |
+| Bar tools and mat, issue 31 | UntappdBolaget at 2a03f497e. mixing-tools.ts supplied dimensions for mixing.glb and dash.glb, the strainer profile and the twisted shaft and knob of bar-spoon.glb. Lunden src/kitchenstuff.js at e12312f00 supplied the idea of tapering the dished bowl to half thickness at the lip. The bar style shares the existing spoon body. bottle.js adds an open brass insert and uses the existing glass and liquid. |
+| bar-tools.js, rubber-mat.js and tool-mat.glb | Same bar revision. bar-tools.ts supplied the pan and grip of scoop.glb and the handle and worm of corkscrew.glb. coaster.ts supplied the disc, UVs and damp paper response in coaster.glb. props.ts supplied the ribs, tool-mat.ts the arrangement. Shaker and jigger profiles match the existing recipes. New work includes the holes and spring of strainer.glb, the hinged wings, the scoop wall thickness and an original rosette. No emblem, branding, hands or drink logic. |
 | taps.js, tap-signs.js and taps.glb | Issue 29. UntappdBolaget at 2a03f497e supplied the tower, pulls and plaques (taps.ts), spacing (tap-layout.ts), outlets (tap-outlet.ts), card fan (tap-tags.ts), enamel castings (tap-charms.ts) and tray with rinsers (props.ts). Added linked chains, open lips, closed elbows and original stroke lettering. No label art, fonts, beer data or host motion. |
 | espresso.js, espresso.glb, grinder.glb and jug.glb | Written for UntappdBolaget (coffee-machine.ts at 2a03f497), moved here and refined for issue 23. The stepped crest and brass bars are general Art Deco motifs. No maker's machine was measured or copied, and it has no lettering or marks. |
 | gramophone.js, gramophone.glb, mahogany and gilt | Issue 27. Proportions, the horn's flare and flutes, the crank, the marks on the platter and the lifting arm from UntappdBolaget gramophone.ts and record-label.ts at e44f21208. The mouldings, column, sound box, wood grain and label are new Foundry work. Left out: the bar's ten track pictures, its seasonal ornaments and its playback. The label shows an invented star and no text. |
@@ -47,6 +49,14 @@ node tools/make.js mug mug.glb
 node tools/make.js mug cappuccino.glb '{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}'
 node tools/make.js saucer saucer.glb '{"well":0.027}'
 node tools/make.js spoon spoon.glb
+node tools/make.js glass mixing.glb '{"shape":"mixing"}'
+node tools/make.js bottle dash.glb '{"shape":"dash","liquid":"amber"}'
+node tools/make.js spoon bar-spoon.glb '{"style":"bar","length":0.29}'
+node tools/make.js strainer strainer.glb
+node tools/make.js scoop scoop.glb
+node tools/make.js corkscrew corkscrew.glb
+node tools/make.js coaster coaster.glb '{"wet":0.8}'
+node tools/make.js toolMat tool-mat.glb '{"detail":"low"}'
 node tools/make.js taps taps.glb
 node tools/make.js espresso espresso.glb
 node tools/make.js grinder grinder.glb

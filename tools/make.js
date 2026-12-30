@@ -2,7 +2,7 @@ import catalog from '../catalog.json' with {type:'json'}
 import { validate } from './validate.js'
 import { writeFile } from 'node:fs/promises'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { clock, glass, shaker, jigger } from '../src/objects.js'
+import { clock, glass, shaker, jigger, strainer, scoop, corkscrew, coaster, toolMat } from '../src/objects.js'
 import { bottle } from '../src/bottle.js'
 import { mug } from '../src/mug.js'
 import { saucer } from '../src/saucer.js'
@@ -16,7 +16,7 @@ import { installCanvas } from './node-canvas.js'
 
 installCanvas()
 const [kind, path, json = '{}'] = process.argv.slice(2)
-const factory = { clock, board, glass, human, shaker, jigger, bottle, mug, saucer, taps, espresso, grinder, jug, spoon, gramophone }
+const factory = { clock, board, glass, human, shaker, jigger, bottle, mug, saucer, taps, espresso, grinder, jug, spoon, strainer, scoop, corkscrew, coaster, toolMat, gramophone }
 if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
   throw Error('Usage: npm run make -- ' + Object.keys(factory).join('|') + ' output.glb [JSON options]')
 }

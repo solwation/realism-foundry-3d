@@ -39,7 +39,7 @@ scene.add(cup.root)
   integer hours 0–23, minutes and seconds 0–59. Set second to null to omit
   the second hand. For distant clocks use [the single-mesh dial](src/dial.ts)
   with a 256×256 canvas, customizable ink, paper, accent and numerals.
-- **Glass** stands at Y=0. Choose [one of twenty shapes](#choose-a-glass).
+- **Glass** stands at Y=0. Choose [one of twenty-one shapes](#choose-a-glass).
   Height scales the whole vessel including the wall.
   [The profile library](src/glass.ts) uses millimetres and millilitres internally.
   Use pourGlassFor and pourProfiles when matching a pour to a serving size.
@@ -64,6 +64,7 @@ scene.add(cup.root)
 | `highball` | Long drinks | 153 | 126 | wall |
 | `nosing` | Neat spirits | 116 | 33 | bowl |
 | `shot` | 4 cl | 59 | 48 | wall |
+| `mixing` | Mixing glass | 148 | 125 | wall |
 
 Each entry in `GLASS_SHAPES` ([glass.ts](src/glass.ts)) also holds plain data for the drink and the hand,
 in the shape's own millimetres. `floor` is the bottom of the cavity and `full` the usual height
@@ -153,6 +154,45 @@ npm run make -- shaker shaker.glb '{"height":0.23,"finish":"steel"}'
 npm run make -- jigger measure.glb '{"height":0.108,"finish":"brass"}'
 ```
 
+Select the `objects` sync module for the [mat and tools](examples/tool-mat.glb)
+or any of them separately. Use the factories in [objects.js](src/objects.js).
+They return a `root` in metres with +Y up, ready to stand or lie on Y=0.
+For a counter view at 0.4–1 m keep the high default and light the metal with
+an environment. On a phone use `detail: 'low'` or 24 segments for the
+spoon, glass, jigger and shaker.
+
+| Recipe | Size and options | Placement |
+| --- | --- | --- |
+| [Mixing glass](examples/mixing.glb) | `glass({ shape: 'mixing' })`, 86 mm body, 3.5 mm wall and 14 mm floor | Stand at X = −0.07 on the mat and turn −1.2 radians about Y |
+| [Strainer](examples/strainer.glb) | `strainer()`, 89 mm plate. Choose steel (default) or brass for `finish` | Centre of the spring, grip along +X. Subtract the returned `seat` from rim height to set it on a glass |
+| [Bar spoon](examples/bar-spoon.glb) | `spoon({ style: 'bar' })` has an eleven-turn shaft and a counterweight. See [spoon](#spoon) | Bowl up, handle toward +Z. Turn about Y by π/2 to lie across the mat with 15 mm overhang at either end |
+| [Ice scoop](examples/scoop.glb) | `scoop()`, 105 mm grip and 56 mm wide pan. Pan `length` 0.06–0.18 m, default 0.122. Steel (default) or brass `finish` | Open pan toward +Z. Turn about Y by π/2 to lie along the mat |
+| [Corkscrew](examples/corkscrew.glb) | `corkscrew()`, 165 mm tall. Choose walnut (default), brass or steel for `handle` | Bell on the counter. Rotate the two arms about local Z and the worm about Y |
+| [Dash bottle](examples/dash.glb) | `bottle({ shape: 'dash', liquid: 'amber' })`. See [bottles](#bottles-and-cans) | Stand upright with the paper facing +Z |
+| [Coaster](examples/coaster.glb) | `coaster()`, 96 × 3 mm. `wet` from 0 (dry default) to 1 bakes a damp ring into the gold print | Stand a glass at Y = 0.003 |
+| [Bar mat](examples/tool-mat.glb) | `toolMat()`, 260 × 130 mm. `layout` is `set` by default, or `bare` | Centre of the rubber base. Set tools at the returned `top` of 0.008 m |
+
+The assembled mat keeps the shaker at X = 0.07. In the glass frame the
+jigger stands at X = 0.016 and the spoon tip at X = −0.021. Both rest on
+the floor. The spoon leans 0.112 radians through the opening in the
+strainer. Each tool stays separate for the host to move. The scoop,
+corkscrew, dash bottle and coaster are separate props for other stations.
+
+```js
+import { toolMat, corkscrew } from './src/realism-foundry-3d/objects.js'
+const { root, top } = toolMat({ layout: 'bare', detail: 'low' })
+const { root: opener, arms, worm } = corkscrew()
+opener.position.y = top
+root.add(opener)
+arms[0].rotation.z = -1.2  // Left
+arms[1].rotation.z = 1.2   // Right
+worm.rotation.y = Math.PI // Worm carries both grip and spiral
+scene.add(root)
+```
+
+These pivots support posing. The host supplies the motion and timing.
+The models omit hands, branding, loose ice and drink selection.
+
 ### Bottles and cans
 
 One [bottle generator](src/bottle.js) covers beer, wine, spirits and drinks
@@ -169,6 +209,7 @@ npm run make -- bottle tall-can.glb '{"shape":"can","height":0.165,"detail":"low
 | Shape | Nominal height in mm, in the same order | Moving parts |
 | --- | --- | --- |
 | `beer` (default) | 236 | Crimped `Cap` centred 232 mm above the foot |
+| `dash` | 138 | Open brass `Dasher` with its pivot at the lip |
 | `can` | 116 | `Tab` pivots at the rivet and `Score` at the far edge of the opening |
 | `bordeaux`, `burgundy`, `flute`, `champagne` | 300.4, 297.4, 329.4, 326.5 | Lift `Foil` then `Cork` at the lip. The lower `Sleeve` stays in place. |
 | `malt`, `square`, `pot`, `apothecary`, `squat`, `round`, `bell` | 288.5, 275.5, 280.5, 228.5, 241.5, 242.5, 292.5 | Lift `Stopper` at the lip with its `Cap` and `Cork` |
@@ -322,9 +363,10 @@ scene.add(root)
 
 ### Spoon
 
-One closed surface with a hollow bowl, even thickness and round edges. It lies on
+The teaspoon has a hollow bowl, even thickness and round edges. It lies on
 Y=0 on the bottom of its bowl and the tip of its handle, bowl toward -Z and handle
-toward +Z. The bowl is 0.24 of the length wide.
+toward +Z. The bowl is 0.24 of the length wide. The bar style keeps an
+18 mm wide bowl at all lengths, with a thinner lip and a twisted shaft.
 
 ```sh
 npm run make -- spoon spoon.glb '{"length":0.1,"finish":"brass"}'
@@ -332,7 +374,8 @@ npm run make -- spoon spoon.glb '{"length":0.1,"finish":"brass"}'
 
 | Option | Default | Range | Meaning |
 | --- | --- | --- | --- |
-| length | 0.125 | 0.09–0.22 | Tip to tip. 0.1 is a coffee spoon, 0.125 a teaspoon, 0.2 a tablespoon. |
+| style | tea | tea, bar | The bar style rests on the bowl and the counterweight. |
+| length | 0.125 for tea, 0.29 for bar | 0.09–0.35 | Tip to tip. 0.1 is a coffee spoon, 0.125 a teaspoon, 0.2 a tablespoon. |
 | finish | steel | any finish | Steel, brass and porcelain all work |
 | segments | 48 | 16–128 | Steps around a section, and half the rows along it |
 

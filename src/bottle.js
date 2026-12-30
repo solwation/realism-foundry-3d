@@ -4,6 +4,10 @@ import * as THREE from 'three'
 // a superellipse, 2 for a circle. Label bounds are bottom, top, sweep.
 const TURN = Math.PI * 2
 const shapes = {
+  // Bitters, with an oversized paper wrap and an open, narrow pourer.
+  dash: { full: .099, label: [.008, .082, TURN], glass: [
+    [.018, 0], [.021, .004], [.021, .088], [.01722, .1], [.0085, .122], [.0085, .126],
+    [.0101, .128], [.0101, .137], [.0075, .138]] },
   beer: { full: .18, label: [.017, .105, TURN], glass: [
     [.029, 0], [.032, .002], [.033, .006], [.033, .116], [.032, .125], [.029, .135], [.02, .154],
     [.017, .166], [.013, .209], [.013, .216], [.015, .219], [.015, .222], [.013, .224], [.013, .233]] },
@@ -176,6 +180,7 @@ function fill(root, inside, full, rise, level, colour, n) {
 }
 
 function closureFor(shape) {
+  if (shape === 'dash') return 'dasher'
   if (shape === 'beer') return 'crown'
   if (shape === 'champagne') return 'wired'
   if (['burgundy', 'bordeaux', 'flute'].includes(shape)) return 'foil'
@@ -186,7 +191,7 @@ function closureFor(shape) {
 export function bottleHeight(shape) {
   if (shape === 'can') return .116
   if (!Object.hasOwn(shapes, shape)) throw RangeError('Check shape')
-  const extra = { crown: .003, foil: .0014, wired: .0255, screw: .0034, stopper: .0245 }
+  const extra = { dasher: 0, crown: .003, foil: .0014, wired: .0255, screw: .0034, stopper: .0245 }
   return shapes[shape].glass.at(-1)[1] + extra[closureFor(shape)]
 }
 
@@ -198,7 +203,10 @@ function close(root, rings, kind, n) {
   const turned = finish('Lacquer', 0x311a14, .28, .24)
   const part = (name, outline, surface, pivot = lip) => mesh(root, name, loft(outline, n), surface, pivot)
 
-  if (kind === 'crown') {
+  if (kind === 'dasher') {
+    part('Dasher', [[.0053, lip - .008], [.0054, lip - .001], [.0058, lip], [.0015, lip],
+      [.0015, lip - .008], [.0053, lip - .008]], gold)
+  } else if (kind === 'crown') {
     // Crimp only the skirt. The opener can carry the cap by its centre.
     const cap = loft([[.015, .228], [.016, .229], [.015, .235], [.013, .236], [0, .236]], 48, TURN, true)
     const crown = mesh(root, 'Cap', cap, gold, .232)
@@ -302,9 +310,12 @@ export function bottle(options = {}) {
   const rise = kind === 'wired' ? .016 : kind === 'foil' ? .012 : .006
   const [foot, , corner] = rings[0]
   const floor = .006
-  const inside = between(rings, floor, lip - .026, -.0027)
+  const inside = between(rings, floor, lip - (kind === 'dasher' ? .016 : .026), -.0027)
+  const throat = kind === 'dasher'
+    ? [[.006, lip], [.0055, lip - .004]]
+    : [[.0104, lip], [.0102, lip - .001], [.0102, lip - .025]]
   const outline = [[0, rise], [.016, rise * .57], [foot * .88, 0, corner], ...rings,
-    [.0104, lip], [.0102, lip - .001], [.0102, lip - .025], ...inside.slice().reverse(),
+    ...throat, ...inside.slice().reverse(),
     [inside[0][0] * .85, floor], [0, floor + rise]]
   const material = new THREE.MeshPhysicalMaterial({
     name: 'Glass ' + glass, color: glassColours[glass], roughness: .08, transmission: 1, ior: 1.5, thickness: .003

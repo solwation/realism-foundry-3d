@@ -61,7 +61,7 @@
       "origin":"centre of base, on Y=0, label toward +Z",
       "example":{"shape":"bordeaux","glass":"olive","liquid":"red","level":0.8},
       "parameters":{
-        "shape":{"enum":["beer","can","malt","square","pot","tall","apothecary","squat","column","round","bell","slim","bordeaux","burgundy","flute","champagne"],"default":"beer"},
+        "shape":{"enum":["beer","can","malt","square","pot","tall","apothecary","squat","column","round","bell","slim","bordeaux","burgundy","flute","champagne","dash"],"default":"beer"},
         "height":{"min":0.09,"max":0.45,"nullable":true,"default":null,"naturalDefault":0.236},
         "glass":{"enum":["amber","clear","olive","green","blue"],"default":"amber"},
         "liquid":{"enum":["gold","amber","red","straw","clear"],"default":"gold"},
@@ -102,9 +102,51 @@
       "origin":"middle of its length, lying on Y=0, bowl toward -Z and handle toward +Z",
       "example":{"length":0.1,"finish":"brass"},
       "parameters":{
-        "length":{"min":0.09,"max":0.22,"default":0.125},
+        "style":{"enum":["tea","bar"],"default":"tea"},
+        "length":{"min":0.09,"max":0.35,"default":0.125},
         "finish":{"type":"finish","default":"steel"},
         "segments":{"integer":true,"min":16,"max":128,"default":48}
+      }
+    },
+    "strainer": {
+      "origin":"centre of spring on Y=0, grip toward +X",
+      "example":{"finish":"brass"},
+      "parameters":{
+        "finish":{"enum":["steel","brass"],"default":"steel"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
+    "scoop": {
+      "origin":"middle of length on Y=0, open pan toward +Z",
+      "example":{"length":0.09,"detail":"low"},
+      "parameters":{
+        "length":{"min":0.06,"max":0.18,"default":0.122},
+        "finish":{"enum":["steel","brass"],"default":"steel"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
+    "corkscrew": {
+      "origin":"centre of bell on Y=0, arms to either side along X",
+      "example":{"handle":"brass"},
+      "parameters":{
+        "handle":{"enum":["walnut","steel","brass"],"default":"walnut"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
+    "coaster": {
+      "origin":"centre of base on Y=0, print on top",
+      "example":{"wet":0.8},
+      "parameters":{
+        "wet":{"unit":"ratio","min":0,"max":1,"default":0},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
+    "toolMat": {
+      "origin":"centre of base on Y=0, tools stand at Y=0.008",
+      "example":{"layout":"bare","detail":"low"},
+      "parameters":{
+        "layout":{"enum":["set","bare"],"default":"set"},
+        "detail":{"enum":["low","high"],"default":"high"}
       }
     },
     "taps": {
@@ -178,7 +220,7 @@
       "example":{"shape":"belgian","height":0.18},
       "parameters":{
         "shape":{"enum":["default","stout","lager","weizen","ipa","belgian","sour","snifter","taster","irish",
-          "tulip","beerMug","wine","whiteWine","coupe","flute","tumbler","highball","nosing","shot"],"default":"ipa"},
+          "tulip","beerMug","wine","whiteWine","coupe","flute","tumbler","highball","nosing","shot","mixing"],"default":"ipa"},
         "height":{"min":0.04,"max":0.5,"default":"native profile height"},
         "segments":{"integer":true,"min":12,"max":256,"default":64},
         "finish":{"type":"finish","default":"glass"}
@@ -246,6 +288,14 @@
     {"name":"Coffee mug","path":"examples/mug.glb","kind":"mug","options":{}},
     {"name":"Cappuccino cup","path":"examples/cappuccino.glb","kind":"mug","options":{"height":0.06,"radius":0.048,"bowl":1,"wall":0.0035,"handle":0.015,"tube":0.005,"attachment":0.036}},
     {"name":"Cappuccino saucer","path":"examples/saucer.glb","kind":"saucer","options":{"well":0.027}},
+    {"name":"Mixing glass","path":"examples/mixing.glb","kind":"glass","options":{"shape":"mixing"}},
+    {"name":"Dash bottle","path":"examples/dash.glb","kind":"bottle","options":{"shape":"dash","liquid":"amber"}},
+    {"name":"Bar spoon","path":"examples/bar-spoon.glb","kind":"spoon","options":{"style":"bar","length":0.29}},
+    {"name":"Cocktail strainer","path":"examples/strainer.glb","kind":"strainer","options":{}},
+    {"name":"Ice scoop","path":"examples/scoop.glb","kind":"scoop","options":{}},
+    {"name":"Wing corkscrew","path":"examples/corkscrew.glb","kind":"corkscrew","options":{}},
+    {"name":"Wet coaster","path":"examples/coaster.glb","kind":"coaster","options":{"wet":0.8}},
+    {"name":"Bar mat and tools","path":"examples/tool-mat.glb","kind":"toolMat","options":{"detail":"low"}},
     {"name":"Teaspoon","path":"examples/spoon.glb","kind":"spoon","options":{}},
     {"name":"Tap tower","path":"examples/taps.glb","kind":"taps","options":{}},
     {"name":"Espresso machine","path":"examples/espresso.glb","kind":"espresso","options":{}},

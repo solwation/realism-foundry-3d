@@ -1,0 +1,199 @@
+import {
+  Box3, BoxGeometry, CatmullRomCurve3, Color, CylinderGeometry, DataTexture, ExtrudeGeometry,
+  Group, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, Path, Shape, SRGBColorSpace, TubeGeometry, Vector2, Vector3
+} from 'three'
+import { material } from './materials.js'
+
+function group(name, parent) {
+  const part = new Group()
+  part.name = name
+  parent?.add(part)
+  return part
+}
+
+function add(root, name, geometry, finish) {
+  const mesh = new Mesh(geometry, finish)
+  mesh.name = name
+  root.add(mesh)
+  return mesh
+}
+
+function turned(profile, n) {
+  return new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), n)
+}
+
+function compact(detail) {
+  if (!['low', 'high'].includes(detail)) throw RangeError('Check detail')
+  return detail === 'low'
+}
+
+function metal(finish) {
+  if (!['steel', 'brass'].includes(finish)) throw RangeError('Check finish')
+  return material(finish)
+}
+
+// A gap in both the spring and the plate leaves room for the spoon on the -X side.
+export function strainer({ detail = 'high', finish = 'steel' } = {}) {
+  const low = compact(detail), root = group('Strainer'), surface = metal(finish)
+  const plate = new Shape(), gap = .19, radius = .0445
+  const sides = low ? 24 : 64
+  for (let i = 0; i <= sides; i++) {
+    const a = gap - Math.PI + (2 * Math.PI - 2 * gap) * i / sides
+    const x = radius * Math.cos(a), y = radius * Math.sin(a)
+    if (i) plate.lineTo(x, y)
+    else plate.moveTo(x, y)
+  }
+  plate.lineTo(-.034, .005)
+  plate.absarc(-.034, 0, .005, Math.PI / 2, -Math.PI / 2, true)
+  plate.closePath()
+  // Stagger the rings so triangulation never joins three collinear hole edges.
+  for (const [r, holes] of [[.012, 8], [.021, 14], [.030, 19]]) {
+    for (let i = 0; i < holes; i++) {
+      const a = (i + .23) / holes * 2 * Math.PI
+      if (r > .025 && Math.abs(a - Math.PI) < .35) continue
+      const hole = new Path()
+      hole.absarc(r * Math.cos(a), r * Math.sin(a), .0021, 0, 2 * Math.PI, true)
+      plate.holes.push(hole)
+    }
+  }
+  // Sample the bar's shallow crown on the punched sheet.
+  const sheet = new ExtrudeGeometry(plate, { depth: .0013, curveSegments: low ? 3 : 6, bevelEnabled: false })
+  sheet.rotateX(-Math.PI / 2)
+  const { position: p, normal } = sheet.attributes
+  for (let i = 0; i < p.count; i++) {
+    const r = Math.hypot(p.getX(i), p.getZ(i))
+    const y = r < .012 ? .003 + r / 24 : .0035 - .0015 * Math.min(1, (r - .012) / .0305)
+    p.setY(i, p.getY(i) + y - .002)
+    // Use the crown's slope, independent of how the holes triangulate.
+    if (Math.abs(normal.getY(i)) > .99) {
+      const slope = r < .012 ? -1 / 24 : .0015 / .0305
+      const up = Math.sign(normal.getY(i)) / Math.hypot(1, slope)
+      normal.setXYZ(i, up * slope * p.getX(i) / r, up, up * slope * p.getZ(i) / r)
+    }
+  }
+  add(root, 'Plate', sheet, surface)
+  const handle = new BoxGeometry(.05, .0018, .013).translate(.066, .0009, 0)
+  add(root, 'Grip', handle, surface)
+  const turns = low ? 32 : 52, steps = turns * (low ? 6 : 10)
+  const path = new CatmullRomCurve3(Array.from({ length: steps + 1 }, (_, i) => {
+    const a = gap - Math.PI + (2 * Math.PI - 2 * gap) * i / steps
+    const phase = turns * 2 * Math.PI * i / steps, r = .0365 + .0021 * Math.cos(phase)
+    return new Vector3(r * Math.cos(a), -.00215 + .0021 * Math.sin(phase), r * Math.sin(a))
+  }))
+  const spring = new TubeGeometry(path, steps, .0006, low ? 4 : 6)
+  add(root, 'Spring', spring, surface)
+  // The axis is the centre of the spring. The plate rests on the glass at Y=seat.
+  const seat = -new Box3().setFromObject(root, true).min.y
+  for (const mesh of root.children) mesh.position.y = seat
+  return { root, seat }
+}
+
+// Lay the scoop open side up, on the end of the handle and the heel of the pan.
+export function scoop({ length = .122, finish = 'steel', detail = 'high' } = {}) {
+  if (!Number.isFinite(length) || length < .06 || length > .18) throw RangeError('Check length')
+  const root = group('Ice scoop'), low = compact(detail), n = low ? 12 : 32
+  const surface = metal(finish), handle = .105, radius = .028
+  const grip = turned([[0, 0], [.0065, .002], [.0075, .012], [.0058, .03], [.0058, .08],
+    [.005, handle - .004], [.009, handle], [0, handle]], n)
+  add(root, 'Grip', grip.rotateX(Math.PI / 2), surface)
+  const pan = new Shape(), back = new Shape()
+  for (const shape of [pan, back]) shape.absarc(0, 0, radius, Math.PI, 2 * Math.PI)
+  pan.absarc(0, 0, radius - .0013, 0, -Math.PI, true)
+  for (const [name, shape, depth] of [['Pan', pan, length], ['Back', back, .0014]]) {
+    const g = new ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: n / 2 })
+    // Keep the cut edges flat and the curved inner and outer walls smooth.
+    const { position, normal } = g.attributes
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(normal.getZ(i)) > .5) continue
+      const x = position.getX(i), y = position.getY(i), r = Math.hypot(x, y)
+      const facing = x * normal.getX(i) + y * normal.getY(i)
+      if (Math.abs(facing) > .9 * r) normal.setXYZ(i, Math.sign(facing) * x / r, Math.sign(facing) * y / r, 0)
+    }
+    add(root, name, g.translate(0, 0, handle), surface)
+  }
+  const pitch = -Math.atan((radius - .0065) / (handle - .002))
+  for (const mesh of root.children) mesh.geometry.rotateX(pitch)
+  const { min, max } = new Box3().setFromObject(root, true)
+  for (const mesh of root.children) mesh.geometry.translate(0, -min.y, -(max.z + min.z) / 2)
+  return { root }
+}
+
+// Both wings hinge on the stationary bridge. The turned grip drives the worm on Y.
+export function corkscrew({ detail = 'high', handle = 'walnut' } = {}) {
+  const low = compact(detail), n = low ? 12 : 32, root = group('Corkscrew')
+  const steel = material('steel'), wood = handle === 'walnut' ? material('walnut', { color: 0x4a2614, roughness: .45 }) : metal(handle)
+  const worm = group('Worm', root)
+  worm.position.y = .065
+  const helix = new CatmullRomCurve3(Array.from({ length: 37 }, (_, i) => {
+    const a = i / 36 * 8 * Math.PI, r = .0032 * Math.min(1, (36 - i) / 5)
+    return new Vector3(r * Math.cos(a), -.052 * i / 36, r * Math.sin(a))
+  }))
+  add(worm, 'Spiral', new TubeGeometry(helix, low ? 40 : 72, .0011, low ? 5 : 8), steel)
+  add(worm, 'Grip', turned([[0, -.002], [.0045, -.002], [.0055, 0], [.0055, .012], [.0075, .014],
+    [.0125, .026], [.0148, .05], [.0135, .078], [.009, .095], [.004, .1], [0, .1]], n), wood)
+  add(root, 'Bell', turned([[.016, 0], [.018, 0], [.0185, .002], [.017, .005], [.016, .012],
+    [.015, .014], [.013, .014], [.013, .011], [.016, 0]], n), steel)
+  add(root, 'Bridge', turned([[.006, .055], [.016, .055], [.017, .058], [.016, .063],
+    [.013, .065], [.006, .065], [.006, .055]], n), steel)
+  const arms = [-1, 1].map(side => {
+    add(root, 'Rail', new BoxGeometry(.004, .047, .007).translate(side * .014, .034, 0), steel)
+    const arm = group(side < 0 ? 'Left' : 'Right', root)
+    arm.position.set(side * .018, .059, 0)
+    add(arm, 'Hinge', new CylinderGeometry(.006, .006, .009, n).rotateX(Math.PI / 2), steel)
+    add(arm, 'Pin', new CylinderGeometry(.0025, .0025, .011, n).rotateX(Math.PI / 2), wood)
+    const wing = turned([[0, -.056], [.004, -.055], [.005, -.052], [.004, -.042], [.003, -.019],
+      [.0035, -.003], [0, 0]], n)
+    add(arm, 'Lever', wing.rotateZ(side * .23), steel)
+    return arm
+  })
+  return { root, arms, worm }
+}
+
+// Bake the bar's linear damp-paper response into the print so it travels in the GLB.
+// Two rules and a rosette replace the host emblem. Only the top carries the print.
+function print(size, wet) {
+  const pixels = new Uint8Array(size * size * 4)
+  const sheen = [.045, .036, .024], ring = .32
+  const stock = new Color(0x171617).toArray(), gold = new Color(0xddae65).toArray()
+  const rgb = new Color(), out = []
+  function smoothstep(a, b, x) {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+  }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = (x + .5) / size - .5, v = (y + .5) / size - .5, r = Math.hypot(u, v)
+    const petal = .5 + .5 * Math.cos(8 * Math.atan2(v, u))
+    const ink = Math.abs(r - .46) < .008 || Math.abs(r - .42) < .005 ||
+      Math.abs(r - .12 - .22 * petal) < .013 || Math.abs(r - .085 - .11 * petal) < .01 || r < .045
+    const base = ink ? gold : stock
+    const rim = 1 - smoothstep(0, .035, Math.abs(r - ring))
+    const inside = 1 - smoothstep(ring - .02, ring + .01, r)
+    const edge = 1 - smoothstep(0, .006, Math.abs(r - ring - .028))
+    const damp = wet * (.9 * rim + .25 * inside)
+    for (let i = 0; i < 3; i++) {
+      const look = Math.max(base[i] * .55, sheen[i])
+      out[i] = base[i] + (look - base[i]) * damp + sheen[i] * 1.4 * wet * edge
+    }
+    const p = (y * size + x) * 4
+    rgb.fromArray(out).convertLinearToSRGB()
+    pixels.set([Math.round(rgb.r * 255), Math.round(rgb.g * 255), Math.round(rgb.b * 255), 255], p)
+  }
+  const map = new DataTexture(pixels, size, size)
+  map.colorSpace = SRGBColorSpace
+  map.magFilter = LinearFilter
+  map.minFilter = LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return map
+}
+
+export function coaster({ detail = 'high', wet = 0 } = {}) {
+  if (!Number.isFinite(wet) || wet < 0 || wet > 1) throw RangeError('Check wet')
+  const root = group('Coaster'), low = compact(detail)
+  const disc = new CylinderGeometry(.048, .048, .003, low ? 16 : 40)
+  const { normal, uv } = disc.attributes
+  for (let i = 0; i < uv.count; i++) if (normal.getY(i) <= 0) uv.setXY(i, 0, 0)
+  disc.rotateY(Math.PI / 2).translate(0, .0015, 0)
+  add(root, 'Print', disc, new MeshStandardMaterial({ name: 'Paper', map: print(low ? 128 : 512, wet), roughness: .8 }))
+  return { root }
+}

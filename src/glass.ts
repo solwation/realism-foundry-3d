@@ -1,7 +1,7 @@
 import { LatheGeometry, MathUtils, Vector2 } from 'three'
 export type PourGlassId = 'default' | 'stout' | 'lager' | 'weizen' | 'ipa' | 'belgian' | 'sour' | 'snifter' | 'taster'
 /** Every shape: the beer glasses above and the rest of a bar's. */
-export type GlassId = PourGlassId | 'irish' | 'tulip' | 'beerMug' | 'wine' | 'whiteWine' | 'coupe' | 'flute' | 'tumbler' | 'highball' | 'nosing' | 'shot'
+export type GlassId = PourGlassId | 'irish' | 'tulip' | 'beerMug' | 'wine' | 'whiteWine' | 'coupe' | 'flute' | 'tumbler' | 'highball' | 'nosing' | 'shot' | 'mixing'
 
 /** Where a hand holds a glass: the part, the height of the middle of the fingers and the stretch free for them. */
 export interface GlassHold { part: 'wall' | 'bowl' | 'stem' | 'handle'; at: number; from: number; to: number }
@@ -120,6 +120,11 @@ export const GLASS_SHAPES: Readonly<Record<GlassId, GlassShape & { hold: GlassHo
   shot: {
     outer: [[17.3, 0], [18.6, 0.5], [19.4, 1.7], [19.7, 5], [21.6, 31], [24, 58]],
     floor: 13, wall: 2.2, round: 5, flat: 11, full: 48, hold: { part: 'wall', at: 34, from: 4, to: 52 },
+  },
+  // Heavy mixing glass, with room for a strainer spring below the rolled rim.
+  mixing: {
+    outer: [[41, 0], [42.4, .7], [43, 2], [43, 11], [42.6, 13], [42.6, 14], [43, 17], [43, 135], [43.2, 142], [44, 145], [45, 147]],
+    wall: 3.5, floor: 14, round: 4, flat: 36, full: 125, hold: { part: 'wall', at: 62, from: 12, to: 125 },
   },
 }
 

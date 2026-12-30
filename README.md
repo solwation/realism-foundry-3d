@@ -22,7 +22,7 @@ Ask your agent to read [AGENTS.md](AGENTS.md) and [catalog.json](catalog.json).
 For example, “Make a 28 cm walnut wall clock with 12 marks and no second hand.
 Export a GLB and verify the dimensions.”
 
-- [Local recipes and tools](RECIPES.md) cover clocks, twenty glasses for beer, wine, cocktails, spirits and hot drinks, bar tools, bottles and cans, coffee mugs, cappuccino cups, saucers and spoons, a tap tower with chained tags, an espresso machine with its grinder and milk jug, a horn gramophone, weathered timber boards, whole adults with faces, hair, beards and skin (random, saved or from photos), body shaping and grounded feet, materials, head generation and voice processing.
+- [Local recipes and tools](RECIPES.md) cover clocks, twenty-one glasses for serving and mixing, [bar tools and their mat](RECIPES.md#bar-tools), bottles and cans, coffee mugs, cappuccino cups, saucers and spoons, a tap tower with chained tags, an espresso machine with its grinder and milk jug, a horn gramophone, weathered timber boards, whole adults with faces, hair, beards and skin (random, saved or from photos), body shaping and grounded feet, materials, head generation and voice processing.
 - [Downstream agent instructions](DOWNSTREAM.md) explain how to adopt each new stable release promptly.
 - [Contribute](CONTRIBUTING.md) to improve the shared recipes. Maintainers use [Dirigenten and Issueflow](.orchestra/project.md).
 

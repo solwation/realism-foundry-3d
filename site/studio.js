@@ -2,7 +2,7 @@ import * as T from 'three'
 import { OrbitControls } from './addons/controls/OrbitControls.js'
 import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
-import { clock, glass, shaker, jigger } from './src/objects.js'
+import { clock, glass, shaker, jigger, strainer, scoop, corkscrew, coaster, toolMat } from './src/objects.js'
 import { GLASS_SHAPES, rimOf } from './src/glass.js'
 import { bottle, bottleHeight } from './src/bottle.js'
 import { mug } from './src/mug.js'
@@ -18,7 +18,7 @@ import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,taps,espresso,grinder,jug,spoon,gramophone}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,taps,espresso,grinder,jug,spoon,strainer,scoop,corkscrew,coaster,toolMat,gramophone}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -48,7 +48,10 @@ function frame(){
     controls.target.add(new T.Vector3(0,-.02,-.07))
     d=.62/Math.min(1,camera.aspect)
   }
-  camera.position.copy(controls.target).add(new T.Vector3(-.32,.19,1).multiplyScalar(d))
+  const lying=kind==='spoon'||kind==='scoop'
+  const flat=kind==='coaster'||kind==='strainer'||(kind==='toolMat'&&params.layout==='bare')
+  const view=lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,.19,1)
+  camera.position.copy(controls.target).add(view.multiplyScalar(d))
   controls.minDistance=.35*d;controls.maxDistance=4*d
   controls.update()
   draw()
@@ -65,7 +68,7 @@ function mount(object,reset=true){
   if(root){
     scene.remove(root)
     const tower=root.getObjectByName('Taps')
-    root.traverse(m=>{m.geometry?.dispose();if(m.name==='Skin'||m.name==='Shirt'||tower)m.material?.map?.dispose();m.material?.dispose()})
+    root.traverse(m=>{m.geometry?.dispose();if(m.name==='Skin'||m.name==='Shirt'||tower||m.name==='Print')m.material?.map?.dispose();m.material?.dispose()})
   }
   root=object
   scene.add(root)
@@ -132,6 +135,7 @@ function fields(){
   const defs=catalog.recipes[kind].parameters
   for(const [key,p] of Object.entries(defs)){
     let value=params[key]===undefined?p.default:params[key]
+    if(kind==='glass' && key==='height' && params.height===undefined)value=(rimOf(GLASS_SHAPES[params.shape??defs.shape.default])+1)/1000
     if(kind==='bottle' && key==='height' && value===null)value=bottleHeight(params.shape??defs.shape.default)
     if(key==='second'){
       const toggle=document.createElement('label')
@@ -164,6 +168,12 @@ function fields(){
         params[key]=typeof choices[0]==='number'?Number(input.value):input.value
         // Each shape starts at its own nominal height.
         const newBottle=kind==='bottle' && key==='shape'
+        const newStyle=kind==='spoon' && key==='style'
+        if(newStyle){
+          params.length=params.style==='bar'?.29:.125
+          fields()
+          $('option-style').focus()
+        }
         if(newBottle || (kind==='glass' && key==='shape')){
           if(newBottle)delete params.height
           else params.height=(rimOf(GLASS_SHAPES[params.shape])+1)/1000
@@ -171,7 +181,7 @@ function fields(){
           $('option-shape').focus()
         }
         enable()
-        generate(newBottle)
+        generate(newBottle || newStyle || key==='layout' || kind==='glass')
       }
     }else{
       const k=p.integer?1:1000

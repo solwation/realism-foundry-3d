@@ -1,9 +1,16 @@
 import { numerals, walnutFrame } from './clock-detail.js'
-import { DoubleSide, Group, Mesh, Vector2, LatheGeometry, CylinderGeometry, TorusGeometry, BoxGeometry } from 'three'
+import { Box3, DoubleSide, Group, Mesh, Vector2, LatheGeometry, CylinderGeometry, TorusGeometry, BoxGeometry } from 'three'
 import { GLASS_SHAPES, glassHandle, rimOf, vesselGeometry } from './glass.ts'
 import { handleGeometry } from './handle.ts'
 import { handAngles } from './dial.ts'
 import { material } from './materials.js'
+import { rubberMat } from './rubber-mat.js'
+import { strainer } from './bar-tools.js'
+import { spoon } from './spoon.js'
+
+export { strainer, scoop, corkscrew, coaster } from './bar-tools.js'
+export { spoon } from './spoon.js'
+export { bottle } from './bottle.js'
 
 function range(n, low, high) {
   if (!Number.isFinite(n) || n < low || n > high) throw RangeError('Expected ' + low + ' to ' + high)
@@ -113,4 +120,31 @@ export function shaker({height=.2165, finish='steel', segments=64}={}){
     ['Shoulder',tin,[[radius - .003, -.012], [radius - .002, 0], [radius + .0018, .001], [radius + .0012, .006], [.036, .026], [.026, .04], [neck, lip - tin - .012], [neck, lip - tin], [neck - .0015, lip - tin], [neck - .002, lip - tin - .006], [0, lip - tin - .006]]],
     ['Cap',cap,[[neck + .0022, 0], [neck + .0026, .002], [neck + .0012, .026], [.015, .036], [.006, .04], [0, .0405]]]
   ])
+}
+
+// Positions in mat space. The glass, jigger, spoon, strainer and shaker remain separable.
+export function toolMat({ layout = 'set', detail = 'high' } = {}) {
+  if (!['bare', 'set'].includes(layout)) throw RangeError('Check layout')
+  if (!['low', 'high'].includes(detail)) throw RangeError('Check detail')
+  const root = rubberMat(detail), top = .008
+  if (layout === 'bare') return { root, top }
+  const segments = detail === 'low' ? 24 : 64
+  const mixing = glass({ shape: 'mixing', segments }).root
+  mixing.position.set(-.07, top, 0)
+  mixing.rotation.y = -1.2
+  const tin = shaker({ segments }).root
+  tin.position.set(.07, top, 0)
+  root.add(mixing, tin)
+  const measure = jigger({ segments }).root
+  const floor = GLASS_SHAPES.mixing.floor / 1000
+  measure.position.set(.016, floor, 0)
+  const stir = spoon({ style: 'bar', segments: detail === 'low' ? 16 : 48 }).root
+  stir.rotation.set(-Math.PI / 2, 0, .112, 'ZXY')
+  stir.position.set(-.021, floor, .0048)
+  stir.translateZ(.145)
+  stir.position.y += floor - new Box3().setFromObject(stir, true).min.y
+  const sieve = strainer({ detail })
+  sieve.root.position.y = (rimOf(GLASS_SHAPES.mixing) + 1) / 1000 - sieve.seat
+  mixing.add(measure, stir, sieve.root)
+  return { root, top }
 }
