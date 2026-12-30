@@ -53,11 +53,20 @@ async function use(path) {
   assert.ok(files.length)
   writeFileSync(join(path, 'src/app.js'), `
     const kinds = ${JSON.stringify(Object.keys(catalog.recipes))}, made = []
-    for (const lib of [${files.map((_, i) => 'm' + i)}]) {
+    const modules = [${files.map((_, i) => 'm' + i)}]
+    for (const lib of modules) {
       if (!Object.keys(lib).length) throw Error('Empty module')
       for (const kind of kinds) if (typeof lib[kind] === 'function') {
         let meshes = 0
-        lib[kind]().root.traverse(part => {
+        const { root } = lib[kind]()
+        if (kind === 'human' || kind === 'winter') {
+          const model = kind === 'human' ? root : lib.winter({ piece: 'bow' }).root
+          const cloth = modules.find(m => m.clothMotion).clothMotion(model)
+          model.position.x += .03
+          if (!cloth.update(1/60)) throw Error('Expected moving ' + kind + ' fabric')
+          cloth.reset()
+        }
+        root.traverse(part => {
           if (!part.isMesh) return
           meshes++
           const { position, normal } = part.geometry.attributes

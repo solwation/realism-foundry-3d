@@ -2,6 +2,7 @@ import { textile, textileTangents } from './finishes.ts'
 import { BoxGeometry, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, CylinderGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import { bindEdges, dressHuman, lineHems } from './clothes.js'
+import { poseCloth } from './cloth.js'
 import { fitShoes, shoeStyles } from './footwear.js'
 import { walk } from './walk.js'
 import { holdMug } from './mug-grip.js'
@@ -393,10 +394,10 @@ export function human({ skinMap: photo, ...options } = {}) {
       index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? bare, i => ties(first + (split ? split.of[i] : i)))
   }
   if (footwear) footwear.draw(mesh)
-  bindEdges(root, mesh, o.top)
+  const follow = bindEdges(root, mesh, o)
   if (!trousers) lineHems(root.getObjectByName('Briefs'))
   if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
-  if (shirt) dressHuman(root, o, mesh, faceSurface().at)
+  if (shirt) dressHuman(root, o, mesh, faceSurface().at, follow)
   const ball = eyeball(eyeColours[o.eyes]), eyes = { position: [], normal: [], colours: [], index: [] }
   for (const side of [1, -1]) {
     const first = eyes.position.length/3
@@ -510,6 +511,7 @@ function takePose(root, bones, o, scale) {
       root.children[root.children.indexOf(mesh)] = still
       still.parent = root; mesh.parent = null
     }
+    poseCloth(root, p)
     root.remove(all[0])
   }
   if (o.stand === 'flat') return

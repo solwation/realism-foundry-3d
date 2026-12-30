@@ -18,10 +18,10 @@ const catalog = {
   taps: ['taps.js', 'tap-signs.js', 'materials.js', 'finishes.ts'],
   espresso: ['espresso.js', 'materials.js', 'finishes.ts'],
   furniture: ['furniture.js', 'cushions.js', 'materials.js', 'finishes.ts'],
-  winter: ['winter.js', 'winter-tree.js', 'lamp.js', 'materials.js', 'finishes.ts'],
+  winter: ['winter.js', 'cloth.js', 'winter-tree.js', 'lamp.js', 'materials.js', 'finishes.ts'],
   gramophone: ['gramophone.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   timber: ['timber.js'],
-  people: ['people.js', 'skeleton.js', 'walk.js', 'mug-grip.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts', 'hair.js', 'clothes.js', 'footwear.js', 'hats.js', 'patches.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'foot-contact.js'],
+  people: ['people.js', 'skeleton.js', 'walk.js', 'mug-grip.js', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts', 'hair.js', 'clothes.js', 'cloth.js', 'footwear.js', 'hats.js', 'patches.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'foot-contact.js'],
   dog: ['dog.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'materials.js', 'finishes.ts'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.
   mannequin: ['body-shape.js', 'foot-contact.js'],

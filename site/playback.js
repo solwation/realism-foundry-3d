@@ -1,4 +1,5 @@
 import { rackMotion } from '../src/bar-tools.js'
+import { clothMotion } from '../src/cloth.js'
 import { AnimationMixer } from 'three'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
@@ -139,7 +140,27 @@ export function animations(kind, options, { root, clips, setPose, twinkle, withe
       return t => { material.emissiveIntensity = t === null ? start : start * (1 - .75 * cycle(t + i)) }
     }))
   }
-  return list
+  // Step after the mixer, using the same attachments on live and loaded
+  // models. A replay or a seek must never inherit the previous velocity.
+  const cloth = list.length && clothMotion(root, { reducedMotion: reduced })
+  if (!cloth) return list
+  return list.map(motion => {
+    let previous
+    return {
+      ...motion,
+      sample(seconds) {
+        motion.sample(seconds)
+        if (previous == null || seconds < previous) cloth.reset()
+        else cloth.update(seconds - previous)
+        previous = seconds
+      },
+      reset() {
+        motion.reset()
+        cloth.reset()
+        previous = undefined
+      }
+    }
+  })
 }
 
 // A single loop follows the mounted object across library, tools and shared links.

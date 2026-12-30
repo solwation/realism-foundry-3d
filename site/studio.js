@@ -156,7 +156,7 @@ const motion=matchMedia('(prefers-reduced-motion: reduce)')
 motion.addEventListener('change',()=>{
   player.stop()
   if(kind==='winter'&&!active)generate(false)
-  else if(mounted && (kind==='lamp'||kind==='winter'))player.load(kind,params,mounted,motion.matches)
+  else if(mounted && (kind==='lamp'||kind==='winter'||kind==='human'))player.load(kind,params,mounted,motion.matches)
 })
 function generate(reset=true,update=true){
   player.stop()

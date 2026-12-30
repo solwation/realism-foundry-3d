@@ -846,6 +846,7 @@ generator for changes over time.
 ### Winter decorations
 
 Select the `winter` sync module. It includes the same flame as the votive lamp.
+See [Cloth motion](#cloth-motion) to animate the ends of a bow or wreath ribbon.
 All pieces stand on Y=0, face +Z and use metres. The tree stands over the
 centre of its foot. Hanging pieces start at the centre of their lower bounds.
 The dimensions below are visual estimates for room views at 1–4 m and closer
@@ -1203,6 +1204,72 @@ Pass `animations: root.animations` to Three.js's GLTFExporter. With GLTFLoader,
 take the clip from `gltf.animations` and use `gltf.scene.getObjectByName('Human')`
 for the root. Use `SkeletonUtils.clone` for independent copies.
 
+### Cloth motion
+
+Play **Walk** on [Walker](examples/walker.glb) in the studio and watch the
+free sleeve as the arm swings. Stop to compare with the original cut. The
+`people` and `winter` sync modules both include [cloth.js](src/cloth.js).
+It also works with a static figure moved by its parent, a bow and the
+[Fir wreath](examples/wreath.glb).
+
+```js
+import { clothMotion } from './src/realism-foundry-3d/cloth.js'
+
+// Use the loaded scene, or the root returned by human() or winter().
+const cloth = clothMotion(gltf.scene, {
+  reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches
+})
+
+function tick(seconds) {
+  mixer.update(seconds)
+  // Move the actor or its parent here, before sampling the attachments.
+  cloth?.update(seconds)
+}
+// When stopping, restore the model pose first, then call cloth?.reset().
+```
+
+Use one controller per instance. Take a `SkeletonUtils.clone` of the original
+scene for each actor. Pass elapsed seconds after posing and before drawing.
+Zero pauses. A gap over 200 ms settles the fabric at the new pose, so a hidden
+tab can resume without a kick. After 2.5 seconds at rest, `cloth.sleeping`
+becomes true. Further updates only check the attachments and return false
+until they move. Call `reset()` before export, replay or disposal to discard
+private buffers and restore the original geometry. A rigid object, an old
+file or reduced motion returns `null`. If the preference changes, reset
+and recreate the controller.
+
+A GLB stores the cut, the usual skin and any clip. It carries the attachment
+data in node extras (`cloth`) and a four-byte `_CLOTH` attribute per vertex on
+affected meshes. Keep both when optimising a file. Standard viewers show the
+original fitted cut and play the ordinary clip. Weight, lag and settling run
+in the controller. No extra draws or baked frames are required. The saved
+people gain 13,812–19,348 bytes each and the wreath gains 4,348.
+
+Each hanging edge follows a damped spring under gravity in world space.
+The limits are estimates for viewing at 1–5 m. A shirt hem can flare about
+20 mm on a sharp turn, a sleeve about 8 mm and a trouser cuff about 6 mm.
+The two velvet tails hang freely from the knot. The folds, bindings and
+stitches use their parent edge's weights. Fitted sportswear, upholstery,
+shoe uppers, hat trim, wrapped ribbon, the tree skirt and lamp shades stay
+in place. Outward movement and the cut limit intersections. There is no
+general collision solver for extreme poses, other objects or the floor.
+
+For a new generator, import `clothPanel` from the same file. Build the
+panel's meshes as direct children of an owner, in its local frame in metres
+with +Y up. Give each free end its own panel, up to 255 per owner.
+
+- For a tail, call `const paint = clothPanel(owner, 'ribbon', start, { tip })`
+  with local `Vector3` positions at the attachment and the free end. Paint
+  each row with `paint(mesh, i, weight)`, from zero at the knot to one at
+  the tip. See [winter.js](src/winter.js).
+- For a fitted tube, choose `'hem'`, `'sleeve'` or `'trouser'`. Supply the
+  centre of the opening and optionally `{ joint: boneName }` on the owner's
+  shared skeleton. Pass the original local position as the fourth argument
+  to `paint` for the outward direction. Use the same position and weight on
+  both sides of each seam. Leave fixed vertices unpainted. [clothes.js](src/clothes.js)
+  follows the cut from each opening. Check joins and settling at several
+  frame rates with `node --test test/cloth.test.js`.
+
 ### Shirts
 
 The [checked shirt](examples/checked-shirt.glb) shows the button-up at 1.75 m.
@@ -1214,12 +1281,12 @@ every 60 mm. Patterns use a repeating PNG projected across the front and back,
 so checks stretch at the sides. The cloth follows the same bones as the body.
 The sleeves share the weights at their seam and follow the skin around the
 elbow. A button-up omits 778 hidden elbow triangles from `Skin` to avoid
-poke-through on bends. Vertex numbering stays the same. There is no cloth
-simulation.
+poke-through on bends. Vertex numbering stays the same. The optional [cloth
+controller](#cloth-motion) moves the free edges.
 
 Both collared tops add a `Tailoring` mesh with vertex colours. The button-up
 adds `Sleeves` too. A pattern adds a separate colour map to `Shirt` and any
-`Sleeves`. The checked figure takes 1,457,964 bytes with 37,817 triangles.
+`Sleeves`. The checked figure takes 1,477,312 bytes with 37,817 triangles.
 No recipe migration is required.
 
 ### Fabric surfaces
@@ -1230,7 +1297,7 @@ the existing openings back by 6–11 mm, lifting the fold up to 2 mm. Two rows
 of topstitch share an 8 × 32 tile with a pitch near 3.5 mm. The fitted collar,
 cuffs and double rolls keep their original cuts. Dimensions are estimates.
 A T-shirt with trousers adds one draw and 1,520 triangles for the edges.
-The plain example grows from 1,454,916 to 1,579,852 bytes.
+The plain example grows from 1,454,916 to 1,593,672 bytes.
 
 | Surface | Treatment |
 | --- | --- |
@@ -1248,7 +1315,7 @@ every 12 mm in the projected cut, so the scale stays fixed as sizes change.
 Projection can stretch on oblique surfaces, and posing can stretch the cut.
 Velvet seats retain the coarser crush map. The added attributes bring the saved
 banquette from 796,000 to 1,130,080 bytes and the wreath from 382,676 to
-415,368 bytes. Choose low detail for furniture, winter, lamps, hats or shoes
+419,716 bytes. Choose low detail for furniture, winter, lamps, hats or shoes
 to skip the fibre layer on those parts. GLB carries tangents, surface maps and
 `KHR_materials_sheen`. Viewers without sheen retain relief and roughness.
 No studio shader is required.
@@ -1259,7 +1326,7 @@ The [Alpine hat](examples/alpine.glb) shows the feather, twisted cord and curved
 leather toe seams at 1.75 m. At this scale the felt brim is about 35 mm wide at
 the sides and the cone about 141 mm high before its topper. Those are design
 estimates for a camera 1–5 m away. The GLB contains 39,676 triangles and takes
-1,638,648 bytes. Setting both detail options to `low` gives 37,626 triangles.
+1,657,996 bytes. Setting both detail options to `low` gives 37,626 triangles.
 
 [Hats](src/hats.js) fit the head over the ears and brows or rest on the scalp
 with an elastic under the chin. Hair compresses under the hat. `Hat` follows

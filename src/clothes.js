@@ -1,4 +1,5 @@
 import { BufferAttribute, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
+import { clothPanel } from './cloth.js'
 
 // All cuts use the existing dressed surface, in metres before posing.
 const turn = Math.PI*2
@@ -89,10 +90,12 @@ function bindTo(mesh, points) {
   }
 }
 
-function trim(mesh, name, material, bind, draw) {
+function trim(mesh, name, material, bind, draw, follow) {
   const part = { position: [], index: [], colours: [], anchors: [] }
   draw(part)
-  return mesh(name, part, { name: material, side: DoubleSide, roughness: .84 }, i => bind(part.anchors[i]), 1)
+  const piece = mesh(name, part, { name: material, side: DoubleSide, roughness: .84 }, i => bind(part.anchors[i]), 1)
+  follow?.(piece, part.anchors)
+  return piece
 }
 
 // Paired edges cancel. What remains is the rim of each opening.
@@ -212,10 +215,38 @@ function roll(part, sleeve, skin, dye, mm) {
   panel(part, rows)
 }
 
+// Follow the surface from a free edge to the fitted rows. Walking over
+// triangles keeps a sleeve from picking up weights on the nearby chest.
+function hang(root, piece, points, edge, kind, bone, depth, extra = 0) {
+  const centre = mean(edge.map(i => points[i]))
+  const joint = kind === 'hem' ? 'hips' : (centre.x < 0 ? 'right' : 'left') + bone
+  const mark = clothPanel(root, kind, centre, { joint })
+  const neighbours = points.map(() => []), index = piece.geometry.index.array
+  for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
+    const a = index[i+k], b = index[i+(k+1)%3]
+    neighbours[a].push(b)
+    neighbours[b].push(a)
+  }
+  const queue = [...edge], seen = new Set(queue)
+  const paint = (mesh, i, p) => mark(mesh, i, 1 - (p.y-centre.y-extra)/depth, p)
+  for (const i of queue) {
+    const point = points[i]
+    if (point.y >= centre.y+depth+extra) continue
+    paint(piece, i, point)
+    for (const j of neighbours[i]) if (!seen.has(j)) {
+      seen.add(j)
+      queue.push(j)
+    }
+  }
+  return paint
+}
+
 // Fold back each raw opening onto the garment along its local tangent plane.
 // Use a single draw for all turned edges. The duplicated last column closes
 // the stitch repeat without changing the source cut or splitting its weights.
-export function bindEdges(root, mesh, top) {
+export function bindEdges(root, mesh, { top, height }) {
+  const size = height/1.75, thread = [], cuffs = []
+  let front
   const part = { position: [], colours: [], uv: [], index: [] }, ties = []
   for (const name of ['Shirt', 'Trousers', 'SportsTop', 'Briefs']) {
     const piece = root.getObjectByName(name)
@@ -226,7 +257,18 @@ export function bindEdges(root, mesh, top) {
     // Polo and button-up collars, ribbed cuffs and rolls already enclose
     // their openings. Leave only the bottom hem on these two cuts.
     const bottom = rings.slice().sort((a, b) => mean(a.map(i => points[i])).y - mean(b.map(i => points[i])).y)[0]
+    const highest = Math.max(...rings.map(r => mean(r.map(i => points[i])).y))
     for (const ring of rings) {
+      const centre = mean(ring.map(i => points[i]))
+      let paint
+      if (name === 'Shirt' && ring === bottom) {
+        front = paint = hang(root, piece, points, ring, 'hem', null, .18*size)
+      } else if (centre.y < highest && name === 'Shirt' && top !== 'button-up') {
+        paint = hang(root, piece, points, ring, 'sleeve', 'UpperArm', .083*size)
+        cuffs[Number(centre.x > 0)] = paint
+      } else if (centre.y < highest && name === 'Trousers') {
+        paint = hang(root, piece, points, ring, 'trouser', 'Foot', .14*size)
+      }
       if (name === 'Shirt' && top !== 't-shirt' && ring !== bottom) continue
       const length = ring.length, run = [0]
       for (const [k, i] of ring.entries()) run.push(run[k] + points[i].distanceTo(points[ring[(k+1)%length]]))
@@ -244,6 +286,7 @@ export function bindEdges(root, mesh, top) {
           part.position.push(...p.clone().addScaledVector(out, lift/1000).addScaledVector(inside, v*width).toArray())
           part.colours.push(...dye.clone().multiplyScalar(tone).toArray())
           part.uv.push(run[k]*stitches/run[length], v)
+          if (paint) thread.push([paint, a, p])
           ties.push([skinIndex?.array.subarray(i*4, i*4+4), skinWeight?.array.subarray(i*4, i*4+4)])
           if (k && j) part.index.push(b-1, a-1, a, b-1, a, b)
         }
@@ -259,7 +302,14 @@ export function bindEdges(root, mesh, top) {
   const map = Object.assign(new DataTexture(pixels, 8, 32), {
     wrapS: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true
   })
-  mesh('Bindings', part, { name: 'topstitch', side: DoubleSide, roughness: .85, map }, i => ties[i], 1)
+  const binding = mesh('Bindings', part, { name: 'topstitch', side: DoubleSide, roughness: .85, map }, i => ties[i], 1)
+  for (const [paint, i, point] of thread) paint(binding, i, point)
+  return (piece, anchors) => anchors.forEach((point, i) => {
+    // The polo's ribbing shares its sleeve anchors. Centre buttons and
+    // placket follow the front panel all the way to its lower edge.
+    const paint = Math.abs(point.x) > .04*size ? cuffs[Number(point.x > 0)] : front
+    paint?.(piece, i, point)
+  })
 }
 
 // The lining closes the inside of a hem. Sharing the exact rim vertices
@@ -272,7 +322,7 @@ export function lineHems(mesh) {
   g.setIndex(index)
 }
 
-export function dressHuman(root, { top, pattern, height }, mesh, rest) {
+export function dressHuman(root, { top, pattern, height }, mesh, rest, follow) {
   if (top === 't-shirt' && pattern === 'plain') return
   const shirt = root.getObjectByName('Shirt'), dye = shirt.material.color.clone(), mm = height/1750
   let sleeves
@@ -280,7 +330,7 @@ export function dressHuman(root, { top, pattern, height }, mesh, rest) {
     const points = vertices(shirt), index = shirt.geometry.index.array, cut = openings(index, points)
     const buttoned = top === 'button-up'
     const shirtTies = bindTo(shirt, points)
-    trim(mesh, 'Tailoring', buttoned ? 'poplin' : 'rib knit', shirtTies, part => tailoring(part, index, points, cut, dye, mm, buttoned))
+    trim(mesh, 'Tailoring', buttoned ? 'poplin' : 'rib knit', shirtTies, part => tailoring(part, index, points, cut, dye, mm, buttoned), follow)
     if (buttoned) {
       const body = root.getObjectByName('Skin'), skin = vertices(body)
       // A sharp bend compresses skin and cloth differently. Omit only the
@@ -297,6 +347,13 @@ export function dressHuman(root, { top, pattern, height }, mesh, rest) {
       const bind = p => seam.has(p) ? shirtTies(p) : armTies(p)
       const thread = pattern === 'plain' ? dye : new Color(0xffffff)
       sleeves = trim(mesh, 'Sleeves', 'poplin', bind, part => cut.sleeves.forEach(edge => roll(part, edge, skin, thread, mm)))
+      const points = vertices(sleeves)
+      for (const edge of rims(sleeves.geometry.index.array)) {
+        const centre = mean(edge.map(i => points[i]))
+        if (centre.y < mean(cut.sleeves[Number(centre.x > 0)]).y - 100*mm) {
+          hang(root, sleeves, points, edge, 'sleeve', 'LowerArm', 95*mm, 31*mm)
+        }
+      }
     }
   }
   if (pattern !== 'plain') fabric(shirt, sleeves, pattern)
