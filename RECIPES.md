@@ -2306,7 +2306,7 @@ A link keeps the selected height. The figure still opens standing.
 
 The default GLB has one mesh for each of `Skin`, `Shirt`, `Bindings`, `Trousers`, `Seams`, `Shoes`, `Soles`, `Eyes`,
 `Lashes`, `Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
-tapered strand, and `Lashes` the same for both lids. Varying just the hairstyle on the default figure gives about 28,000–60,000
+tapered strand, and `Lashes` the same for both lids. Varying just the hairstyle on the default figure gives about 29,000–61,000
 triangles. A beard adds up to 27,000 triangles and 1.4 MB. Skin, eyes, lashes and hair carry their colours in
 COLOR_0. Skin, eyes and hair also have a PNG texture each: multiply the two, as glTF does. The
 hair is cut out with an alpha test, so it needs no sorting. Light a scene for
