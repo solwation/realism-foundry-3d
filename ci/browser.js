@@ -88,10 +88,27 @@ async function check(browser, base, view) {
   const shoot = (name, where = page) => where.screenshot({ path: join(folder, view + '-' + name + '.png') })
 
   step = 'library'
-  for (const path of ['studio.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
+  for (const path of ['studio.js', 'site/playback.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
   await page.goto(base)
   await page.waitForFunction(() => !document.getElementById('download').disabled, null, { timeout: 120000 })
   assert.equal(await page.locator('#saved button').count(), catalog.saved.length)
+  step = 'animation review'
+  await page.getByRole('button', { name: 'Drinks fridge' }).click()
+  assert.match(await page.textContent('#animation-source'), /Studio demo/)
+  const pixels = () => page.evaluate(() => document.querySelector('canvas').toDataURL())
+  const initial = await pixels()
+  await page.click('#play')
+  await page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'true')
+  await page.waitForFunction(start => document.querySelector('canvas').toDataURL() !== start, initial)
+  await shoot('playback')
+  await page.click('#play') // Replay
+  await page.click('#stop')
+  assert.ok(await pixels() === initial, 'the door must return to the initial pose')
+  await page.click('#play')
+  await page.getByRole('button', { name: 'Stemmed goblet' }).click()
+  assert.equal(await page.getAttribute('#stage', 'data-playing'), 'false')
+  assert.equal(await page.textContent('#animation-source'), 'No animations')
+  assert.equal(await page.isVisible('#play'), false)
   step = 'share a model'
   await checkSharing(browser, page, views[view], shoot, note)
   if (process.argv[4] === '--sharing') {

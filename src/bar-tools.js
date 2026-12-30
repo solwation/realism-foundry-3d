@@ -155,6 +155,16 @@ function edged(g) {
   return g
 }
 
+// Use the same movement on generated parts and nodes loaded from a GLB.
+export function rackMotion(worm, arms) {
+  // `turned` is how much of the way in it has been screwed. Hold it at 1 while the arms press the cork out.
+  return function pose(drive, turned = drive) {
+    worm.position.y = .065 - RACK.travel * drive
+    worm.rotation.y = -turned * RACK.travel / PITCH * 2 * Math.PI
+    arms.forEach((arm, i) => { arm.rotation.z = (i ? 1 : -1) * RACK.swing * drive })
+  }
+}
+
 // Both wings hinge on the stationary bridge. The turned grip drives the worm on Y.
 export function corkscrew({ detail = 'high', handle = 'walnut', shaft = 'none', drive = 0 } = {}) {
   if (!['none', 'rack'].includes(shaft)) throw RangeError('Check shaft')
@@ -192,12 +202,7 @@ export function corkscrew({ detail = 'high', handle = 'walnut', shaft = 'none', 
     return arm
   })
   if (!rack) return { root, arms, worm }
-  // `turned` is how much of the way in it has been screwed. Hold it at 1 while the arms press the cork out.
-  function pose(drive, turned = drive) {
-    worm.position.y = .065 - RACK.travel * drive
-    worm.rotation.y = -turned * RACK.travel / PITCH * 2 * Math.PI
-    arms.forEach((arm, i) => { arm.rotation.z = (i ? 1 : -1) * RACK.swing * drive })
-  }
+  const pose = rackMotion(worm, arms)
   pose(drive)
   return { root, arms, worm, travel: RACK.travel, pose }
 }

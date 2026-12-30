@@ -14,6 +14,7 @@ copy('icon.png')
 copy('LICENSE','LICENSE.txt')
 copy('node_modules/three/LICENSE','three-LICENSE.txt')
 for (const name of ['studio.js','style.css','updates.js']) copy('site/'+name,name)
+copy('site/playback.js')
 for (const {path} of catalog.saved) copy(path)
 for(const name of ['three.module.js','three.core.js']) copy('node_modules/three/build/'+name,'three/'+name)
 for(const name of ['geometries/RoundedBoxGeometry','controls/OrbitControls','exporters/GLTFExporter','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils','libs/fflate.module']) {

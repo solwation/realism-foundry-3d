@@ -44,6 +44,8 @@ async function check(browser, base, mode) {
     return route.fulfill({ path:join(version === before.id ? root : deployed, 'dist', path) })
   })
   await page.clock.install()
+  // Keep the six-second toast visible even when two WebGL pages render slowly.
+  await page.clock.pauseAt(new Date(Date.now() + 10000))
   const shoot = name => page.screenshot({path:join(folder, mode + '-' + name + '.png')})
   const prompt = page.locator('#update'), toast = page.locator('#updated')
   const advance = ms => page.clock.fastForward(ms)
@@ -103,11 +105,12 @@ async function check(browser, base, mode) {
   await page.click('#update-later')
   await advance(122000)
   assert(await prompt.isHidden())
-  await page.evaluate(() => { document.getElementById('stage').dataset.playing = 'true' })
+  await page.click('#play')
+  assert.equal(await page.getAttribute('#stage', 'data-playing'), 'true')
   await advance(310000)
   assert.equal(reloads, 1)
+  await page.click('#stop')
   await page.evaluate(() => {
-    delete document.getElementById('stage').dataset.playing
     document.getElementById('photos').showModal()
   })
   await advance(330000)

@@ -20,6 +20,7 @@ import { dog } from './src/dog.js'
 import { clone } from './addons/utils/SkeletonUtils.js'
 import { modelHash, readModel, settings } from './tools/share.js'
 import { asset, resume, watchUpdates } from './updates.js'
+import { playback } from './site/playback.js'
 import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
@@ -30,6 +31,7 @@ const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
 controls.enablePan=false
 controls.zoomSpeed=.65
+const player=playback($('stage'),draw)
 function draw(){if(root)renderer.render(scene,camera)}
 controls.addEventListener('change',draw)
 canvas.onkeydown=e=>{
@@ -82,7 +84,10 @@ function resize(){
     draw()
   }
 }
-function mount(object,reset=true){
+let mounted
+function mount(model,reset=true){
+  player.load(kind,params,model,motion.matches)
+  mounted=model
   if(root){
     scene.remove(root)
     root.traverse(m=>{
@@ -94,7 +99,7 @@ function mount(object,reset=true){
       m.material?.dispose()
     })
   }
-  root=object
+  root=model.root
   scene.add(root)
   // Transmission needs something behind the model to refract.
   let clear=kind==='winter'&&params.piece==='lights'
@@ -147,13 +152,18 @@ function describe(update=true){
 }
 const hint='Drag to orbit · Scroll or pinch to zoom'
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
-motion.addEventListener('change',()=>{if(kind==='winter'&&!active)generate(false)})
+motion.addEventListener('change',()=>{
+  player.stop()
+  if(kind==='winter'&&!active)generate(false)
+  else if(mounted && (kind==='lamp'||kind==='winter'))player.load(kind,params,mounted,motion.matches)
+})
 function generate(reset=true,update=true){
+  player.stop()
   let made
   try{
     params=settings(catalog,kind,params)
     const options=kind==='human'&&photoSkin?{...params,skinMap:photoSkin}:params
-    made=factories[kind](options,kind==='winter'?{reducedMotion:motion.matches}:undefined).root
+    made=factories[kind](options,kind==='winter'?{reducedMotion:motion.matches}:undefined)
   }
   catch(e){
     // Sizes that do not fit together. Keep the last model and its recipe.
@@ -332,7 +342,9 @@ $('kind').onchange=()=>{
   generate()
 }
 $('download').onclick=async()=>{
+  player.stop()
   exportsPending++
+  $('play').disabled=true
   try{
     const link=document.createElement('a')
     link.download=active?.path.split('/').pop() ?? kind+'.glb'
@@ -349,7 +361,7 @@ $('download').onclick=async()=>{
     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
     link.click()
   }catch{status.textContent='Export failed. Try another recipe.'}
-  finally{exportsPending--}
+  finally{$('play').disabled=--exportsPending>0}
 }
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('recipe').textContent);$('copy').textContent='Copied'}
@@ -386,7 +398,7 @@ async function start(){
     params=settings(catalog,kind,entry.options)
     const copy=clone(glb.scene)
     copy.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=m.material.clone()}})
-    mount(copy)
+    mount({root:copy,clips:glb.animations})
   }
   function library(files){
     for(const [i,entry] of catalog.saved.entries()){
@@ -423,6 +435,7 @@ async function start(){
     resize()
   }
   async function navigate(mode){
+    player.clear()
     const current=++visit, hash=location.hash
     const direct=hash && hash!=='#tools' && hash!=='#library'
     $('share').disabled=$('download').disabled=$('customize').disabled=$('edit').disabled=true

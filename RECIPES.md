@@ -104,6 +104,25 @@ An app that installs only the `glass` module makes the vessel with
 `vesselGeometry(shape, segments, scale)` and the handle from `handleGeometry(glassHandle(shape, segments)).scale(scale, scale, scale)`
 in [handle.ts](src/handle.ts). The coffee mug's handle comes from the same code.
 
+## Reviewing motion
+
+In the model library, Tools or a shared view, choose an animation by name
+below the preview. **Play** loops it. **Replay** starts over, and **Stop**
+restores the initial pose and light levels without moving the camera.
+Changing the selection, editing a setting or downloading also stops playback.
+A link keeps the recipe or saved file and always opens at rest.
+
+- **GLB clip** comes from the selected file. **Model clip** comes from the
+  generated object's animation list.
+- **Studio demo** moves the object's own joints or lights for inspection.
+  Try the door on Drinks fridge or the horn, record and crank on Horn
+  gramophone. In Tools, a dog has extra controls such as breathing and,
+  when standing, walking in place. A human with a humanoid skeleton can
+  turn or nod its head. Demos never add animation tracks to a GLB.
+- **No animations** means that this selection has no clips or available
+  demonstrations. Nothing plays automatically. Reduced motion disables
+  light and flame demos.
+
 ## Sharing a model
 
 Choose **Copy link** in the [studio](https://solwation.github.io/realism-foundry-3d/).
@@ -817,7 +836,9 @@ is paused. `twinkle(0, false)` restores the starting frame. Choose
 The default is `"twinkle"`. On the tray, `lit` selects 0–4 successively
 shorter candles from the left. Each flame pivots at its wick.
 
-Studio shows a still frame and honours reduced motion on generated pieces.
+Studio starts with a still frame. Select a Twinkle or Candle flicker demo
+on a generated piece to preview its motion. Reduced motion turns these
+lights off and hides the flames.
 GLBs store the exported instant. The host supplies any room lights, bloom,
 dates and mounting locations.
 

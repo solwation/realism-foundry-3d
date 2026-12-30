@@ -113,5 +113,29 @@ body.viewer #stage{height:calc(100dvh - 60px)}
 #update button:hover{border-color:#e0bb89}
 #updated{position:fixed;pointer-events:none}
 @media(max-width:740px){
-body:not(.viewer) #update,body:not(.viewer) #updated:not(:empty){position:sticky;top:max(45dvh,310px);left:auto;bottom:auto;max-width:none;border-radius:0;text-align:center;justify-content:center}
+body:not(.viewer) #update,body:not(.viewer) #updated:not(:empty){position:sticky;top:var(--stage-height);left:auto;bottom:auto;max-width:none;border-radius:0;text-align:center;justify-content:center}
+}
+
+/* Reserve the same space for static models. Changing a selection must
+   not resize the canvas or cover a joint near its lower edge. */
+body{--player:76px}
+#stage canvas{height:calc(100% - var(--player))}
+.viewer-actions{bottom:calc(var(--player) + 10px)}
+#animations{position:absolute;inset:auto 0 0;height:var(--player);display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;background:#faf9f5;color:#223c33;border-top:1px solid #dcdcd5;border-bottom:1px solid #dcdcd5}
+#animations[hidden]{display:none}
+#animations div{min-width:0}
+#animations div:has(select:not([hidden])){width:242px}
+#animation-source{display:block;color:#894320;font-weight:600;font-size:12px}
+#animation{width:100%;margin-top:2px;text-transform:none;font-weight:600;padding:7px 8px}
+#animations button{font-weight:600;min-height:44px}
+#play{background:#223c33;border-color:#223c33;color:white;width:84px;flex-shrink:0}
+#play:hover{background:#305644}
+@media(max-width:740px){
+body:not(.viewer){--stage-height:calc(max(45dvh,300px) + var(--player))}
+body:not(.viewer) #stage{height:var(--stage-height)}
+}
+@media(max-width:500px){
+#animations{padding-inline:10px;gap:6px}
+#animations button,#animation{font-size:14px;padding-inline:8px}
+#play{width:70px}
 }
