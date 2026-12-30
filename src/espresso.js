@@ -375,6 +375,9 @@ export function espresso(options = {}) {
   return { root, points }
 }
 
+/** Where coffee leaves a portafilter: the middle of its two outlets, from the middle of the basket's rim. */
+export const OUTLETS = [[-.011, -.0212, 0], [.011, -.0212, 0]]
+
 // A portafilter with its basket. The origin is the middle of the basket's rim, +Y is up and the grip points to +Z.
 // The grip reaches 149 mm out. 13 mm of ground coffee fits under the rim.
 export function portafilter({ finish = 'steel', collar = 'brass', grip = 'ink', segments = 24 } = {}) {
@@ -383,9 +386,9 @@ export function portafilter({ finish = 'steel', collar = 'brass', grip = 'ink', 
   root.name = 'Portafilter'
   all.add('Bowl', turned([[0, -.0145], [.016, -.0145], [.0245, -.0115], [.0288, -.0065], [.0296, -.0012], [.0305, -.0008], [.0305, 0], [.0282, 0], [.0274, -.0008], [.0268, -.0126], [0, -.0128]], segments))
   // Two lugs lock it in the group, and two spouts share the coffee.
-  for (const s of [-1, 1]) {
+  for (const [i, s] of [-1, 1].entries()) {
     all.add('Bowl', slab(.007, .004, .012, s * .0315, -.0045, 0, far ? 0 : .0012))
-    all.add('Bowl', pipe([v(0, -.0166, 0), v(s * .004, -.0166, 0), v(s * .0098, -.0172, 0), v(s * .011, -.0212, 0)], .0036, far ? 4 : 8, few))
+    all.add('Bowl', pipe([v(0, -.0166, 0), v(s * .004, -.0166, 0), v(s * .0098, -.0172, 0), v(...OUTLETS[i])], .0036, far ? 4 : 8, few))
   }
   all.add('Bowl', rod(v(0, -.0045, .026), v(0, -.0075, .059), .0062, few, .0054))
   all.add('Collar', rod(v(0, -.0075, .056), v(0, -.0082, .065), .0106, few, .0112))

@@ -28,11 +28,14 @@ export const TOPS = {
   tulip: { foam: .008, colour: '#a8652b', roughness: .36 }, rosetta: { foam: .008, colour: '#a8652b', roughness: .36 },
   cream: { foam: .014, colour: '#fff3dc', roughness: .45 }
 }
+/** The options for `mug` of a cup, by its name or as an app wrote them for its own. */
+const cupOf = glass => typeof glass === 'string' ? Object.hasOwn(CUPS, glass) ? CUPS[glass] : null : glass
 /** The height of a glass or cup as it comes, and the foam and its colour that each top starts with. */
 export function ownDrink(glass = 'default', top = 'head') {
-  if (!CUPS[glass] && !Object.hasOwn(GLASS_SHAPES, glass)) throw RangeError('Unknown glass or cup')
+  const cup = cupOf(glass)
+  if (!cup && !Object.hasOwn(GLASS_SHAPES, glass)) throw RangeError('Unknown glass or cup')
   const { foam, colour = '#fff0d2' } = TOPS[top]
-  return { height: CUPS[glass] ? mugCavity(CUPS[glass]).rim : (rimOf(GLASS_SHAPES[glass]) + 1) / 1000, foam, foamColour: colour }
+  return { height: cup ? mugCavity(cup).rim : (rimOf(GLASS_SHAPES[glass]) + 1) / 1000, foam, foamColour: colour }
 }
 export const GARNISHES = ['none', 'limeWheel', 'orangeSlice', 'limeTwist', 'lemonTwist', 'orangeTwist', 'cherry', 'berries', 'beans']
 const limits = { height: [.04, .5], fill: [.05, 1], foam: [0, .04], coarse: [0, 1], age: [0, 600], haze: [0, 1], fizz: [0, 1], bead: [.5, 2], ice: [0, 5], iceSize: [.015, .045], frost: [0, 1], segments: [12, 256] }
@@ -48,8 +51,10 @@ const colourOf = (value, name) => {
 
 /** The room inside a glass or cup, in metres: where its floor and rim are, its inside radius at a height, and how it is turned. */
 function cavityOf(glass, height, segments) {
-  if (Object.hasOwn(CUPS, glass)) {
-    const options = { ...CUPS[glass], segments: max(24, segments) }, inside = mugCavity(options), k = (height ?? inside.rim) / inside.rim
+  const cup = cupOf(glass)
+  if (cup) {
+    // An app's own cup keeps its number of sides, so the drink lies against them.
+    const options = typeof glass === 'string' ? { ...cup, segments: max(24, segments) } : { segments: 96, ...cup }, inside = mugCavity(options), k = (height ?? inside.rim) / inside.rim
     // Into the glaze a little, so no gap shows at the edge.
     const radius = y => cavityRadius(inside, clamp(y / k, inside.floor, inside.rim)) * k + .0002
     return { cup: options, k, columns: options.segments, phase: PI / 2, floor: inside.floor * k, rim: (inside.rim - .001) * k, lip: inside.rim * k, usual: (inside.rim - .006) * k, radius }
@@ -360,7 +365,9 @@ function garnishFor(kind, cavity, fine) {
 
 /**
  * What is in a glass or a cup, and the glass or cup itself. Metres, +Y up, the base centre at the origin.
- * Returns `{ root, level, live }`. The model as it comes is still and made of glTF materials, so it can be saved.
+ * `glass` can also be the options of your own `mug`.
+ * Returns `{ root, level, inside, live }`. `inside` is the room in it: `floor`, `rim`, `radius(y)`
+ * and `brim`, the top of the drink with its foam. The model as it comes is still and made of glTF materials, so it can be saved.
  * `live()` lets light through it and returns `update`, called once a frame.
  */
 export function drink(options = {}) {
@@ -562,9 +569,9 @@ export function drink(options = {}) {
 
   /**
    * Lets the drink move and light pass through it, in place of the still materials. `detail: 'light'` suits a phone.
-   * Returns `update(seconds, { tilt, level, age, frost })`, once a frame. The surface follows `root` by itself unless
+   * Returns `update(seconds, { tilt, level, foam, age, frost })`, once a frame. The surface follows `root` by itself unless
    * `tilt` ([x, z], its slope) is given. `level` is the share that is left, `age` how many seconds it has stood.
-   * With `seconds` at Infinity the drink lies still.
+   * `foam` is the share of the foam or crema that is there. With `seconds` at Infinity the drink lies still.
    */
   function live({ detail = 'full' } = {}) {
     if (!['full', 'light'].includes(detail)) throw RangeError('Expected detail full or light')
@@ -678,19 +685,20 @@ export function drink(options = {}) {
     }
     const motion = sloshing(), slope = new Vector2(), most = now => max(0, (rim - .001 - now) / radius(rim - .001))
 
-    return function update(seconds, { tilt, level: share = 1, age: stood = age, frost: cold = frost } = {}) {
-      if (!Number.isFinite(share) || share < 0 || share > 1) throw RangeError('Expected level from 0 to 1')
+    return function update(seconds, { tilt, level: share = 1, foam: covered = 1, age: stood = age, frost: cold = frost } = {}) {
+      for (const [name, value] of [['level', share], ['foam', covered]]) if (!Number.isFinite(value) || value < 0 || value > 1) throw RangeError(`Expected ${name} from 0 to 1`)
       const now = mix(floor, level, share), room = most(now)
       root.updateWorldMatrix(true, false)
       if (tilt) slope.set(...tilt).clampLength(0, room)
       else slope.copy(motion.step(root.matrixWorld, seconds, room).tilt)
-      const { x, y: z } = slope, stays = top === 'head' ? headLeft(stood, coarse) * (.3 + .7 * share) : 1
+      const { x, y: z } = slope, stays = covered * (top === 'head' ? headLeft(stood, coarse) * (.3 + .7 * share) : 1)
       // Aged in the still model already, so the shader starts from the whole head.
       uniforms.drinkSpan.value.set(floor, rim, stays, tilt ? 0 : motion.ripple)
       uniforms.drinkSurface.value.set(now, x, z)
       uniforms.drinkTime.value = Number.isFinite(seconds) ? seconds % 600 : 0
       const there = share > .004
-      liquid.visible = there
+      // In a cup one sees nothing of the drink under a head or crema, so its shader can rest.
+      liquid.visible = there && !(cavity.cup && cap)
       if (cap) cap.visible = there
       if (ringed) { ringed.visible = there; ringed.position.y = now - level; ringed.rotation.set(Math.atan(z), 0, -Math.atan(x)); ringed.scale.setScalar(min(1, radius(now) / R)) }
       if (film) film.userData.cut.value = thick * .8 * stays
@@ -705,5 +713,5 @@ export function drink(options = {}) {
       if (dew) dew.material.opacity = wet
     }
   }
-  return { root, level, live }
+  return { root, level, inside: { floor, rim, brim, radius }, live }
 }

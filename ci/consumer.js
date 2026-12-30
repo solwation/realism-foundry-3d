@@ -124,6 +124,21 @@ async function use(path) {
           actions.at(-1).reset()
           if (rig.getObjectByName('Seat') || !hips.position.equals(start) || rig.animations.length) throw Error('Human did not reset')
         }
+        const pours = kind === 'espresso' && modules.find(m => m.pourEspresso)
+        if (pours) {
+          const count = () => { let all = 0; root.traverse(() => all++); return all }
+          const start = count(), own = modules.find(m => m.mug).mug(modules.find(m => m.CUPS).CUPS.espresso).root
+          own.position.set(...root.userData.points.groups[1].cup)
+          root.add(own)
+          const pour = pours.pourEspresso(root), mine = pours.pourEspresso(root, { group: 2, cup: own, detail: 'light' })
+          for (const action of [pour, mine]) for (const t of [0, 5, action.duration, 2]) action.sample(t)
+          if (!root.getObjectByName('Coffee stream') || !own.getObjectByName('Crema')) throw Error('No coffee')
+          pour.reset()
+          mine.reset()
+          if (own.parent !== root) throw Error('The cup is gone')
+          own.removeFromParent()
+          if (count() !== start || root.animations.length) throw Error('The machine did not reset')
+        }
         if (kind === 'human' || kind === 'winter') {
           const model = kind === 'human' ? root : lib.winter({ piece: 'bow' }).root
           const cloth = modules.find(m => m.clothMotion).clothMotion(model)

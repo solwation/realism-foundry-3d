@@ -120,9 +120,10 @@ link keeps the recipe or saved file and always opens at rest.
 
 - **GLB clip** comes from the selected file. **Model clip** comes from the
   generated object's animation list.
-- **Library action** comes from the same [Human actions](#human-actions)
-  that projects can use. An embedded Walk clip takes precedence. **Sit**
-  settles on the seat and holds until you stop or change the selection.
+- **Library action** comes from the same [Human actions](#human-actions) and
+  [Pour espresso](#pour-an-espresso) that projects can use. An embedded Walk
+  clip takes precedence. **Sit** settles on the seat, and a poured cup stands on
+  the tray, until you stop or change the selection.
 - **Studio demo** moves the object's own joints or lights for inspection.
   Try the door on Drinks fridge or the horn, record and crank on Horn
   gramophone. In Tools, a dog has extra controls such as breathing and,
@@ -138,6 +139,7 @@ link keeps the recipe or saved file and always opens at rest.
   The camera and fabric displacement stay in the studio.
 - The controls disappear when the selected model has no available actions.
   Reduced motion disables light and flame demos as well as fabric movement.
+  A pour then keeps its flow, without the waver of the streams and the coffee.
 
 ## Sharing a model
 
@@ -840,6 +842,87 @@ root.add(cup)
 scene.add(root)
 ```
 
+#### Pour an espresso
+
+`pourEspresso(root)` runs a shot: the paddle turns, the first dark drops fall, two thin
+streams run from the two outlets of the portafilter into a cup on the tray, the coffee
+rises under its crema and grows paler, and the streams thin, let go and end in a few
+drops. It works on a machine from `espresso()` and on one loaded from a GLB, wherever it
+stands and however it is turned or scaled. Select the `espressoActions` module.
+
+```js
+import { espresso } from './src/realism-foundry-3d/espresso.js'
+import { pourEspresso } from './src/realism-foundry-3d/espresso-actions.js'
+
+const { root } = espresso()
+scene.add(root)
+const pour = pourEspresso(root, { group: 2 })
+let start = null
+pour.sample(0)              // builds the cup and the coffee, for example while loading
+button.onclick = () => { start = clock.elapsedTime }                     // run and replay
+stopButton.onclick = () => { start = null; pour.reset() }                // stop
+// In the render loop:
+if (start !== null) pour.sample(clock.elapsedTime - start)
+```
+
+`sample(seconds)` shows the shot at that many seconds since its start. The same number
+always gives the same picture, so an app can seek, pause or start over. After `duration`
+it holds the full cup. `reset()` puts the paddle back and removes and frees everything
+that the action made. The next `sample` builds it again.
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| group | 1 | 1 or 2 | Which portafilter. 1 is on the barista's left. Both can run at once. |
+| cup | none | your cup's Object3D | Without one the action puts its own espresso cup on the tray. |
+| glass, height | espresso, its own | as for a [drink](#drinks), or your options for `mug` | Which cup it is, or which glass |
+| fill, colour | 0.8, #2a1108 | as for a drink | How full it gets. The top of the crema stays under the rim. |
+| seconds | 7 | 3–40 | How long the streams run in full. A real shot takes about 25. |
+| detail | full | full, light | `light` for a phone |
+| reducedMotion | false | true, false | Leaves out the waver and the trembling |
+
+**Timing** in seconds, with `seconds` at 7: the paddle is open at 0.35, drops fall from
+1.05, the streams run from 1.7, the paddle is back at 8.7, the streams let go at 9.6 and
+the last drop falls at 11.2. `duration` is 12.2 and `flow` is `[1.7, 9.6]`, for a sound.
+More `seconds` move all that comes after the start of the streams.
+
+**Your own cup** stands upright under the outlets before the first `sample`, in any parent,
+with its base centre at its origin and +Y up. Use the point `cup` of the group. It has to
+stand still while the action runs. The action hangs the coffee in it, never moves it and
+gives it back empty. A cup that is too tall, tilted, full already or beside the streams
+gives a RangeError on the first `sample`, and nothing changes. To let the guest keep the
+coffee, put the same [drink](#drinks) in the cup afterwards:
+
+```js
+import { CUPS, drink } from './src/realism-foundry-3d/drink.js'
+import { mug } from './src/realism-foundry-3d/mug.js'
+
+const options = CUPS.espresso, cup = mug(options).root      // or options of your own
+cup.position.set(...root.userData.points.groups[0].cup)
+root.add(cup)
+const pour = pourEspresso(root, { cup, glass: options })
+// When the shot is over:
+pour.reset()
+cup.add(drink({ ...pour.contents, vessel: 'hidden' }).root)
+```
+
+`espressoActions(root, options)` lists one pour for each group, as the studio shows them.
+Orders, sounds and who may touch the machine stay in your app.
+
+**Coordinates.** Lengths are metres in the machine's own frame, and coffee falls along its
+-Y. The streams start at `OUTLETS`, two points 11 mm to each side in the frame of
+`Portafilter-1` or `-2`, so they follow a portafilter that you have moved. If you merged
+the machine and dropped its nodes, `userData.points` is enough and no paddle turns.
+
+**In a GLB** nothing of this travels: no cup, no coffee and no clip. The streams change
+their shape in every frame, which a clip cannot hold. The GLB does carry the points and
+the named paddle and portafilter that the action needs, so `pourEspresso(gltf.scene)`
+runs there. Call `reset()` before you export.
+
+**Cost.** Six draw calls and 20,000 triangles with its own cup, 8,900 with `light`. The
+streams alone are one mesh of 2,280 or 792 triangles, rewritten on the CPU in under a
+third of a millisecond. The first `sample` also draws the crema's texture, which takes a few
+hundred milliseconds once, so take it while the app loads. The look of the coffee needs WebGLRenderer.
+
 #### Steam
 
 Select **Steam** for a visible jet from the left nozzle or **Steam wands**
@@ -1538,7 +1621,9 @@ npm run make -- drink irish.glb '{"glass":"irish","colour":"#1a0a05","top":"crea
 | frost | 0 | 0–1 | Dew on the outside of a glass |
 | segments | 64 | 12–256 | Steps around. Under 48 the foam, garnish, ice and textures are lighter too: use 32 on a phone. |
 
-In code, `vessel: 'hidden'` leaves out the glass, for an app that has its own.
+In code, `vessel: 'hidden'` leaves out the glass, for an app that has its own. `glass`
+can then also be your own options for [mug](#coffee-mug). The factory returns `inside`,
+the room in the glass: `floor`, `rim`, `radius(y)` and `brim`, the top of the drink.
 Named parts: `Glass` or `Cup`, `Liquid`, `Foam` (`Crema`, `Milk foam`, `Cream`),
 `Bubbles`, `Bubble ring`, `Lacing`, `Ice-1`…, `Frost` and `Garnish`, whose own origin is
 where it sits on the rim.
@@ -1557,7 +1642,7 @@ update(seconds, { level: .8 })
 
 - The surface leans, sloshes and rings as `root` or its parent moves. Give `tilt: [x, z]`,
   the slope of the surface, to steer it yourself. Ice slides, floats and melts a little.
-- `level` is the share that is left, `age` how long it has stood and `frost` how much dew it has.
+- `level` is the share that is left, `foam` the share of its foam or crema, `age` how long it has stood and `frost` how much dew it has.
 - With `seconds` at `Infinity` it lies level and still, for a picture or for reduced motion.
 - Light comes from `scene.environment` and the scene's lamps, so the drink needs an environment.
   It shows the environment through the glass, not other objects behind it.

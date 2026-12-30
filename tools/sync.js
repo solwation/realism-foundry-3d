@@ -18,6 +18,7 @@ const catalog = {
   taps: ['taps.js', 'tap-signs.js', 'materials.js', 'finishes.ts'],
   drink: ['drink.js', 'drink-look.js', 'drink-motion.js', 'espresso.js', 'glass.ts', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   espresso: ['espresso.js', 'materials.js', 'finishes.ts'],
+  espressoActions: ['espresso-actions.js', 'drink.js', 'drink-look.js', 'drink-motion.js', 'espresso.js', 'glass.ts', 'mug.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   furniture: ['furniture.js', 'cushions.js', 'wear.js', 'materials.js', 'finishes.ts'],
   waterfront: ['waterfront.js', 'quay.js'],
   belongings: ['belongings.js', 'patches.js'],
