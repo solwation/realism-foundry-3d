@@ -425,21 +425,64 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   **seed** draws a new random one, and the same seed always gives the same skin.
   **pores**, **freckles**, **moles** and **blotches** set how much there is of each. Lines
   come with **age**. A saved skin has its own pores and lines, and takes the rest on top.
-- **stand** is `flat`, `ramp` (12°) or `step` (one foot on an 18 cm tread). The last two
-  add a separate `Ground` mesh. The ramp lifts the whole figure about 9 cm.
+- **stand** is `flat`, `ramp` (12°), `step` (one foot on an 18 cm tread) or `seat`. `ramp`
+  and `step` add a separate `Ground` mesh, and `seat` a round `Seat` that you can hide. The
+  ramp lifts the whole figure about 9 cm.
+- **seat** is the height of the sitting surface, 0.38–0.8 m, default 0.45. Feet that do not
+  reach the floor hang. The hips stay over the origin. A free hand lies on the thigh.
+- **hold** is `none`, `left`, `right` or `both`: that hand is lifted and closed round
+  something upright. **grip** is its radius, 15–50 mm, default 35.
+- **skeleton** is `none` or `humanoid`. See [Bones and poses](#bones-and-poses).
+
+**seat** and **grip** do nothing until **stand** and **hold** ask for them. `when` in the
+catalog says so, and the studio locks their sliders until then.
 
 The GLB has one mesh for each of `Skin`, `Shirt`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
 `Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
 tapered strand. A clean-shaven figure has 29,000–45,000 triangles in 1.1–1.6 MB. A beard
 adds up to 27,000 triangles and 1.4 MB. Skin, eyes and hair carry their colours in
 COLOR_0. Skin and hair also have a PNG texture each: multiply the two, as glTF does. The
-hair is cut out with an alpha test, so it needs no sorting. There is no skeleton or
-animation yet. Light a scene for
+hair is cut out with an alpha test, so it needs no sorting. Light a scene for
 skin and not for metal: the studio lowers its exposure to 0.62 for people.
 
 In code, `human(options).root` from [people.js](src/people.js) is synchronous. The sync
 module is `people`. Its data files are 1.4 MB, so load it when a figure is needed. One
 figure takes up to a second to make. Make it once and keep it.
+
+### Bones and poses
+
+![Two people sit and two stand, with glasses from this repository in their hands](examples/poses.jpg)
+
+```sh
+npm run make -- human guest.glb '{"stand":"seat","seat":0.45,"hold":"right","grip":0.033}'
+npm run make -- human walker.glb '{"figure":0,"skeleton":"humanoid"}'
+```
+
+Whatever the pose, a figure without a skeleton is a statue of plain meshes. With
+`humanoid` every mesh is skinned to the same 52 bones, and the pose is only how the bones
+are turned: set them all to no rotation and the figure stands at ease.
+
+- The bones have the names of [VRM's humanoid](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md):
+  `hips`, `spine`, `chest`, `upperChest`, `neck`, `head`, and for `left` and `right`
+  `Shoulder`, `UpperArm`, `LowerArm`, `Hand`, `UpperLeg`, `LowerLeg`, `Foot`, `Toes` and
+  three bones for each finger, such as `leftIndexProximal`.
+- At rest every bone has the figure's own axes: +X to its left, +Y up, +Z forward. The arms
+  hang at rest, so an animation made from a T-pose has to be retargeted.
+- Lift the `Shoulder` a little when an arm goes above the shoulder, as people do.
+- A hand that holds something has an empty node, `leftGrip` or `rightGrip`, at the middle of
+  the grip with +Y up along it. Put a glass there, lowered so that the grip meets its side:
+
+```js
+const { root } = human({ hold: 'right', grip: .036, skeleton: 'humanoid' })
+const beer = glass({ shape: 'stout' }).root
+beer.position.y = -.075
+root.getObjectByName('rightGrip').add(beer)
+```
+
+[skeleton.js](src/skeleton.js) holds the bones and the poses. The generator bends real
+fingers until the skin touches what is held, so a new grip needs no table of angles. Load a
+skinned GLB with `SkeletonUtils.clone` if you need several copies. There is no animation
+clip yet.
 
 ### Skin maps
 
@@ -488,7 +531,7 @@ map in that person's own project, never in this repository.
 [tools/human-data.js](tools/human-data.js) builds that data from the CC0 base mesh hm08
 and its targets, with `--check` to compare. It downloads them once, at a pinned commit,
 to a cache outside the repository. Improve the shared surface there, the face in
-`people.js`, hairstyles and beards in [hair.js](src/hair.js) and random skins in
+`people.js`, bones and poses in [skeleton.js](src/skeleton.js), hairstyles and beards in [hair.js](src/hair.js) and random skins in
 `skin-map.js`. A new cut is one row in `hairStyles`. Never add a second figure beside this one.
 
 ## Body width and grounded feet

@@ -10,10 +10,11 @@ export function casesFor(kind) {
   const { parameters, example } = catalog.recipes[kind]
   const cases = [{ name: 'default', options: {} }, { name: 'example', options: example }]
   for (const [key, p] of Object.entries(parameters)) {
-    // minWith and maxWith name the other options that a limit needs to fit.
+    // minWith and maxWith name the other options that a limit needs to fit. when names the choices that give the option something to do.
+    const wanted = Object.fromEntries(Object.entries(p.when ?? {}).map(([other, choices]) => [other, choices[0]]))
     const values = choicesOf(p)?.map(value => [value]) ?? [[p.min, p.minWith], [limitOf(parameters, p), p.maxWith]]
     for (const [value, extra] of p.nullable ? [...values, [null]] : values) {
-      cases.push({ name: key + '=' + value, key, value, options: { ...extra, [key]: value }, isDefault: value === p.default })
+      cases.push({ name: key + '=' + value, key, value, options: { ...wanted, ...extra, [key]: value }, isDefault: value === p.default && !p.when })
     }
   }
   return cases

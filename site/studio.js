@@ -112,6 +112,14 @@ function follow(p,value){
     input.previousElementSibling.querySelector('output').textContent=input.value+' mm'
   }
 }
+// Options that need another choice first, such as the height of a seat, rest until it is made.
+function enable(){
+  const defs=catalog.recipes[kind].parameters
+  for(const [key,{when={}}] of Object.entries(defs)){
+    const input=$('option-'+key)
+    if(input)input.disabled=Object.entries(when).some(([other,choices])=>!choices.includes(params[other]??defs[other].default))
+  }
+}
 function fields(){
   $('skin-tools').hidden=kind!=='human'
   $('plain-skin').hidden=!photoSkin
@@ -155,6 +163,7 @@ function fields(){
           fields()
           $('option-shape').focus()
         }
+        enable()
         generate(false)
       }
     }else{
@@ -184,6 +193,7 @@ function fields(){
       if(!p.integer)input.onchange=frame
     }
   }
+  enable()
 }
 $('random-skin').onclick=()=>{
   photoSkin=null

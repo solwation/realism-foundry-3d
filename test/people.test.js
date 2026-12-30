@@ -290,6 +290,89 @@ test('both raised stands keep their contacts', () => {
   for (const side of [1, -1]) assert.ok(gaps.filter((gap, i) => gap < 2e-3 && p.getX(i)*side > 0).length > 20)
 })
 
+// The figure as its bones show it, with every bone turned back to rest when asked.
+const seen = (options, rest) => {
+  const { root } = human(options)
+  if (rest) root.traverse(o => { if (o.isBone) { o.quaternion.identity(); if (o.name === 'hips') o.position.y = 0 } })
+  root.updateMatrixWorld(true)
+  return root
+}
+const placesOf = mesh => Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => mesh.getVertexPosition(i, new T.Vector3()).applyMatrix4(mesh.matrixWorld))
+
+test('a skeleton changes nothing until a bone turns, and then everything follows', () => {
+  const look = { figure: 0, hair: 'loose', beard: 'none', height: 1.6 }
+  const statue = human(look).root, rigged = seen({ ...look, skeleton: 'humanoid' }), names = []
+  rigged.traverse(o => { if (o.isBone) names.push(o.name) })
+  assert.equal(names.length, 52)
+  assert.equal(names[0], 'hips')
+  for (const mesh of statue.children) {
+    const own = rigged.getObjectByName(mesh.name), { skinWeight, skinIndex } = own.geometry.attributes
+    assert.ok(own.isSkinnedMesh && !mesh.isSkinnedMesh, mesh.name)
+    for (let i = 0; i < skinWeight.count; i++) {
+      assert.equal(skinWeight.array[4*i] + skinWeight.array[4*i+1] + skinWeight.array[4*i+2] + skinWeight.array[4*i+3], 255, mesh.name)
+      assert.ok(Math.max(...skinIndex.array.subarray(4*i, 4*i+4)) < 52)
+    }
+    const still = placesOf(mesh)
+    placesOf(own).forEach((p, i) => assert.ok(p.distanceTo(still[i]) < 1e-5, mesh.name))
+  }
+  // The hips carry the whole figure, with eyes, hair and shoes.
+  rigged.getObjectByName('hips').position.y += 1
+  rigged.updateMatrixWorld(true)
+  for (const mesh of statue.children) near(boxOf(rigged.getObjectByName(mesh.name)).min.y, boxOf(mesh).min.y + 1, 1e-5)
+  // A pose is only how the bones are turned, and a statue has the same pose.
+  const pose = { ...look, stand: 'seat', hold: 'left' }, posed = seen({ ...pose, skeleton: 'humanoid' }), fixed = human(pose).root
+  for (const name of ['Skin', 'Trousers', 'Hair']) {
+    const still = placesOf(fixed.getObjectByName(name))
+    placesOf(posed.getObjectByName(name)).forEach((p, i) => assert.ok(p.distanceTo(still[i]) < 1e-5, name))
+  }
+  assert.ok(!fixed.getObjectByName('hips') && fixed.getObjectByName('leftGrip'))
+  for (const bad of [{ skeleton: 'cat' }, { hold: 'toString' }, { grip: .2 }, { seat: 1 }]) assert.throws(() => human(bad), RangeError)
+})
+
+test('a seated figure rests on the seat with its soles on the floor or hanging', () => {
+  for (const [options, floor] of [[{}, true], [{ figure: 0, height: 1.45, weight: 1 }, null], [{ height: 2.1, seat: .38 }, true], [{ height: 2.1, weight: -1 }, true], [{ height: 1.6, seat: .8 }, false]]) {
+    const { root } = human({ ...options, stand: 'seat' }), seat = options.seat ?? .45, name = JSON.stringify(options)
+    const lap = placesOf(root.getObjectByName('Trousers')).filter(p => p.z < .22)
+    near(Math.min(...lap.map(p => p.y)), seat - .012, 4e-3)
+    const soles = boxOf(root.getObjectByName('Soles')).min.y
+    assert.ok(soles > -2e-3, name + ' sinks ' + soles)
+    if (floor !== null) assert.equal(soles < 2e-3, floor, name + ' ' + soles)
+    // Both hands lie on the thighs: each finger touches the cloth and none goes into it.
+    const { position, normal } = root.getObjectByName('Trousers').geometry.attributes, names = human({ skeleton: 'humanoid', hair: 'none' }).root.getObjectByName('Skin')
+    const skin = root.getObjectByName('Skin').geometry.attributes.position, { skinIndex } = names.geometry.attributes, gaps = {}
+    for (let i = 0; i < skin.count; i++) {
+      const part = names.skeleton.bones[skinIndex.getX(i)].name.match(/^(left|right)(Index|Middle|Ring|Little)/)?.[0]
+      if (!part) continue
+      let best = Infinity, j = 0
+      for (let k = 0; k < position.count; k++) {
+        const d = (position.getX(k) - skin.getX(i))**2 + (position.getY(k) - skin.getY(i))**2 + (position.getZ(k) - skin.getZ(i))**2
+        if (d < best) { best = d; j = k }
+      }
+      const gap = (skin.getX(i) - position.getX(j))*normal.getX(j) + (skin.getY(i) - position.getY(j))*normal.getY(j) + (skin.getZ(i) - position.getZ(j))*normal.getZ(j)
+      gaps[part] = Math.min(gaps[part] ?? 1, gap)
+    }
+    assert.equal(Object.keys(gaps).length, 8)
+    for (const [part, gap] of Object.entries(gaps)) assert.ok(gap > -.006 && gap < .006, [name, part, gap].join(' '))
+  }
+})
+
+test('a hand closes round what it holds', () => {
+  for (const options of [{}, { figure: 0, height: 1.5 }, { height: 2.1, muscle: 1 }]) for (const grip of [.02, .035, .05]) {
+    const { root } = human({ ...options, hold: 'both', grip, hair: 'none', skeleton: 'humanoid' }), skin = root.getObjectByName('Skin'), names = skin.skeleton.bones.map(b => b.name)
+    root.updateMatrixWorld(true)
+    const places = placesOf(skin), { skinIndex } = skin.geometry.attributes
+    for (const side of ['left', 'right']) {
+      const held = root.getObjectByName(side + 'Grip'), into = held.matrixWorld.clone().invert(), up = new T.Vector3(0, 1, 0).transformDirection(held.matrixWorld)
+      assert.ok(up.y > .95, 'upright ' + up.y)
+      for (const part of ['Hand', 'Thumb', 'Index', 'Middle', 'Ring', 'Little']) {
+        const own = places.filter((_, i) => names[skinIndex.getX(i)].startsWith(side + part)).map(p => p.clone().applyMatrix4(into)).filter(p => Math.abs(p.y) < .075)
+        const gap = Math.min(...own.map(p => Math.hypot(p.x, p.z))) - grip
+        assert.ok(gap > -.0025 && gap < .0025, [JSON.stringify(options), grip, side, part, gap].join(' '))
+      }
+    }
+  }
+})
+
 test('the saved people have the same parts as fresh ones', async () => {
   for (const file of ['woman', 'older-man']) {
     const bytes = readFileSync(new URL(`../examples/${file}.glb`, import.meta.url))

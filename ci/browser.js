@@ -109,6 +109,11 @@ async function check(browser, base, view) {
         e.dispatchEvent(new Event('change', { bubbles: true }))
       }, String(value))
       const start = await control.inputValue(), before = {}
+      // An option without anything to do is shown but cannot be moved.
+      const needs = Object.entries(p.when ?? {}), idle = await Promise.all(needs.map(([other]) => page.locator('#option-' + other).inputValue()))
+      if (needs.length && !await control.isDisabled()) note('can be moved without effect')
+      for (const [other, choices] of needs) await set(other, choices[0])
+      if (await control.isDisabled()) note('cannot be moved')
       for (const other of Object.keys({ ...p.minWith, ...p.maxWith })) before[other] = await page.locator('#option-' + other).inputValue() / 1000
       const values = await control.evaluate(e => e.tagName === 'SELECT' ? [...e.options].map(o => [o.value]) : [[e.min, 'minWith'], [e.max, 'maxWith']])
       for (const [value, extra] of [...values, [start, 'start']]) {
@@ -124,6 +129,7 @@ async function check(browser, base, view) {
         if (typeof used === 'number' ? Math.abs(shown - value) > 1e-6 : shown !== value) note('the recipe says ' + used)
         await visible()
       }
+      for (const [i, [other]] of needs.entries()) await set(other, idle[i])
     }
     if (kind === 'human') {
       step = 'face view'
