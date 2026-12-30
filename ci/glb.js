@@ -2,6 +2,7 @@
 import { Box3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import validator from 'gltf-validator'
+import { pixelRows } from './pixels.js'
 
 export async function inspect(bytes) {
   const problems = []
@@ -9,7 +10,7 @@ export async function inspect(bytes) {
   for (const { severity, code, message, pointer } of report.issues.messages) {
     if (severity < 2) problems.push(`${code} ${pointer}: ${message}`)
   }
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   const meshes = []
   scene.updateMatrixWorld(true)
   scene.traverse(mesh => {

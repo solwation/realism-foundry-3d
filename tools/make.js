@@ -7,15 +7,9 @@ import { mug } from '../src/mug.js'
 import { saucer } from '../src/saucer.js'
 import { board } from '../src/timber.js'
 import { human } from '../src/people.js'
+import { installCanvas } from './node-canvas.js'
 
-// GLTFExporter reads two binary Blobs through the browser FileReader interface.
-globalThis.FileReader ??= class {
-  async readAsArrayBuffer(blob) {
-    this.result = await blob.arrayBuffer()
-    this.onloadend()
-  }
-}
-
+installCanvas()
 const [kind, path, json = '{}'] = process.argv.slice(2)
 const factory = { clock, board, glass, human, shaker, jigger, mug, saucer }
 if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {

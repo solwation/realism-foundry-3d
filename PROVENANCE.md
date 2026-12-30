@@ -19,7 +19,10 @@ The original projects retain their own terms.
 | timber.js and board | New Foundry work for issue #9. Original procedural pattern and shader code, written from general knowledge of sawn timber and checked on synthetic boards only. No host code, scans, photographs or textures. |
 | body-shape.js and foot-contact.js | New Foundry work for issue 7. No host code or datasets. The mannequin made for the same issue was replaced by the human below. |
 | human-data.js | Derived from MakeHuman's base mesh hm08, macro and head targets, default rig and weights at makehumancommunity/makehuman a8bc2d54ff0ac92e78ff71431b1023eda42bf482, CC0 1.0 by its LICENSE.md, section C. Read as data. No MakeHuman program code, which is AGPL. |
-| people.js, posing in human.ts, tools/human-data.js and the saved people | Issue 17. Face proportions, colours, expressions, eyes and brows from Lunden's avatarhead.js at b77c0bdf2. Posing from UntappdBolaget people-build.ts at 895d80b. The clothes, shoes, hair and foot placement are new. Invented people only: no scans, photographs or likeness, and none of the hosts' named characters. |
+| people.js, posing in human.ts, tools/human-data.js and the saved people | Issues 17, 19 and 20. Face proportions, colours, expressions, eyes and brows from Lunden's avatarhead.js at b77c0bdf2. Posing from UntappdBolaget people-build.ts at 895d80b. The clothes, shoes and foot placement are new. Invented people only: no scans, photographs or likeness, and none of the hosts' named characters. |
+| hair.js | Issue 19. The cuts and the way locks are combed from UntappdBolaget guest-hairstyles.ts and regular-face.ts, and the edges of the beard from facial-hair.ts, at 973e9925a. The hanging hair, single strands, strand texture and skull map are new. |
+| skin-map.js and skin-photo.js | Issues 20 and 21. New Foundry work. The idea of a map with local contrast only comes from UntappdBolaget face-photo-map.ts at 973e9925a. No photographs. The tests draw their own. |
+| skin-library.js | Issue 20. Nine MakeHuman community skins, CC0, through UntappdBolaget's bar-faces.desktop.webp at 973e9925a (SHA-256 750e343480c4190da653f00e6b6aa7f9e0e70f6303b1c71251fc2b26ecc6f80e). Fitted to the base head as 512-pixel contrast without skin tone, eyes, hair or scalp. The sources are listed below. |
 | voice.sh | New implementation of the project's documented offline speech processing recipe. No voices or binaries. |
 | icon.png and .github/social-preview.png | Rendered by [ci/icon.js](ci/icon.js) from the human above, so nobody real is shown. |
 | Studio, registry, tools, 3D clock and examples | New Foundry work. GLBs generated from the recipes below. Studio image captured locally with procedural lighting. The Pages build serves selected Three.js modules with their MIT license (three-LICENSE.txt). |
@@ -35,9 +38,26 @@ node tools/make.js saucer saucer.glb '{"well":0.027}'
 node tools/make.js glass goblet.glb '{"shape":"belgian"}'
 node tools/make.js glass irish.glb '{"shape":"irish"}'
 node tools/make.js board board.glb '{"length":0.6,"width":0.18,"thickness":0.032,"seed":7}'
-node tools/make.js human woman.glb '{"height":1.68,"figure":0,"age":34,"skin":"tan","hairColour":"espresso","shirt":"ochre","trousers":"navy","smile":0.35}'
-node tools/make.js human older-man.glb '{"height":1.8,"age":70,"weight":0.4,"skin":"fair","hairColour":"grey","eyes":"blue","shirt":"navy","trousers":"sand","jaw":0.4}'
+node tools/make.js human woman.glb '{"height":1.68,"figure":0,"age":34,"skin":"tan","seed":12,"freckles":0.25,"hair":"waves","hairColour":"espresso","shirt":"ochre","trousers":"navy","smile":0.35}'
+node tools/make.js human older-man.glb '{"height":1.8,"age":70,"weight":0.4,"skin":"fair","complexion":"weathered","hair":"side-parting","beard":"full","hairColour":"brown","grey":0.7,"eyes":"blue","shirt":"navy","trousers":"sand","jaw":0.4}'
 ```
+
+The saved skins come from the MakeHuman community asset packs
+[skins01](https://static.makehumancommunity.org/assets/assetpacks/skins01.html) and
+[skins02](https://static.makehumancommunity.org/assets/assetpacks/skins02.html).
+UntappdBolaget checked each one's CC0 entry in the pack's catalogue.
+
+| Name | Author and asset |
+| --- | --- |
+| freckled | MargaretToigo, toigo_light_skin_female_freckles (skins01) |
+| mottled | CutOff3D, cutoff3d_indian_female_enhanced (skins01) |
+| mature | OnlyTheGhosts, onlytheghosts_middle_aged_eurasian_female (skins01) |
+| lined | OnlyTheGhosts, onlytheghosts_old_eurasian_female (skins01) |
+| speckled | MargaretToigo, toigo_light_skin_male_freckles (skins02) |
+| even | MargaretToigo, toigo_light_skin_male_bronze (skins02) |
+| rugged | Mindfront, mindfront_skin_male_african_middleage (skins02) |
+| weathered | OnlyTheGhosts, onlytheghosts_old_eurasian_male (skins02) |
+| sunny | MargaretToigo, toigo_light_skin_male_ginger (skins02) |
 
 Three.js is installed separately. FFmpeg and Piper are optional local tools.
 External inputs and outputs derived from them need independent review.

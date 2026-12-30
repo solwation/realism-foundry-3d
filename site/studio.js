@@ -8,11 +8,12 @@ import { saucer } from './src/saucer.js'
 import { board } from './src/timber.js'
 import { human } from './src/people.js'
 import { validate } from './validate.js'
+import { photoDialog } from './photo-skin.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
 const factories={clock,board,glass,human,shaker,jigger,mug,saucer}
-let catalog,kind,params,root,active,renderer,close=false
+let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
 controls.enablePan=false
@@ -57,7 +58,7 @@ function resize(){
 function mount(object,reset=true){
   if(root){
     scene.remove(root)
-    root.traverse(m=>{m.geometry?.dispose();m.material?.dispose()})
+    root.traverse(m=>{m.geometry?.dispose();if(m.name==='Skin')m.material.map?.dispose();m.material?.dispose()})
   }
   root=object
   scene.add(root)
@@ -84,7 +85,7 @@ const hint='Drag to orbit · Scroll or pinch to zoom'
 function generate(reset=true){
   validate(catalog,kind,params)
   let made
-  try{made=factories[kind](params).root}
+  try{made=factories[kind](kind==='human'&&photoSkin?{...params,skinMap:photoSkin}:params).root}
   catch(e){
     // Sizes that do not fit together. Keep the last model and its recipe.
     if(!(e instanceof RangeError))throw e
@@ -109,6 +110,8 @@ function follow(p,value){
   }
 }
 function fields(){
+  $('skin-tools').hidden=kind!=='human'
+  $('plain-skin').hidden=!photoSkin
   const container=$('fields')
   container.replaceChildren()
   const defs=catalog.recipes[kind].parameters
@@ -173,6 +176,15 @@ function fields(){
     }
   }
 }
+$('random-skin').onclick=()=>{
+  photoSkin=null
+  params={...params,complexion:'random',seed:Math.floor(Math.random()*65536),freckles:Math.round(100*Math.max(0,Math.random()*1.6-.8))/100,moles:Math.floor(Math.random()*6),blotches:Math.round(20+60*Math.random())/100}
+  close=true
+  fields()
+  generate()
+}
+$('photo-skin').onclick=()=>photoDialog(map=>{photoSkin=map;close=true;fields();generate();status.textContent='Skin made from photos. It is in the GLB you download, not in the recipe.'})
+$('plain-skin').onclick=()=>{photoSkin=null;fields();generate(false)}
 $('kind').onchange=()=>{
   kind=$('kind').value
   params=kind==='glass'?{shape:'ipa',height:.17}:{}

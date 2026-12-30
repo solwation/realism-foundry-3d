@@ -51,6 +51,28 @@ async function check(browser, base, view) {
     result.problems.forEach(note)
     return result
   }
+  // The studio's own picture of the face stands in for a photo, so nobody's face is needed here.
+  async function photoSkin() {
+    step = 'skin from photos'
+    const photo = await page.evaluate(() => document.querySelector('canvas').toDataURL('image/png').split(',')[1])
+    await page.click('#photo-skin')
+    await page.setInputFiles('#photo-file', { name: 'front.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') })
+    const canvas = page.locator('#photo-canvas')
+    await canvas.waitFor()
+    if (await page.locator('#make-skin').isEnabled()) note('a skin without points')
+    // Six points in the proportions of a face seen from the front.
+    const box = await canvas.boundingBox(), size = Math.min(box.width, box.height) / 330
+    for (const [x, y] of [[-29, 0], [29, 0], [0, 43], [-24, 73], [24, 73], [0, 112]]) await canvas.click({ position: { x: box.width / 2 + x * size, y: box.height * .4 + y * size } })
+    await shoot('photos')
+    await page.click('#make-skin')
+    await page.locator('#photos').waitFor({ state: 'hidden' })
+    if (!/made from photos/.test(await page.locator('#status').textContent())) note('no skin was made')
+    if (/skinMap/.test(await page.locator('#recipe').textContent())) note('the recipe carries the photo skin')
+    await visible()
+    await download()
+    await page.click('#plain-skin')
+    if (await page.locator('#plain-skin').isVisible()) note('the photo skin stays')
+  }
   const shoot = name => page.screenshot({ path: join(folder, view + '-' + name + '.png') })
 
   step = 'library'
@@ -111,6 +133,12 @@ async function check(browser, base, view) {
       if (!(near.share > whole.share * 1.5)) note(`the face does not fill the view (${near.share.toFixed(3)} against ${whole.share.toFixed(3)})`)
       await shoot('face')
       await page.click('#reset')
+      step = 'random skin'
+      const seed = () => page.locator('#recipe').textContent().then(text => JSON.parse(text).options.seed), first = await seed()
+      await page.click('#random-skin')
+      if (await seed() === first) note('the seed did not change')
+      await visible()
+      await photoSkin()
     } else if (await page.locator('#face').isVisible()) note('a face button without a face')
     step = kind + ' after all controls'
     await download()

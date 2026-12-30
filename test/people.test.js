@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { human, humanRanges, skinTones } from '../src/people.js'
+import { beardStyles, hairStyles, human, humanRanges, skinTones } from '../src/people.js'
 import { exampleBody } from '../ci/example-body.js'
+import { pixelRows } from '../ci/pixels.js'
 import { attachShape, bodyShape, shapeBody, shapeVertex } from '../src/body-shape.js'
 import { footDefaults, footPlanter, solveFeet } from '../src/foot-contact.js'
 
@@ -32,10 +33,16 @@ test('a human stands on Y=0 at the requested stature and repeats exactly', () =>
   }
 })
 
+test('vertex colours stay within glTF limits for every skin and hair colour', () => {
+  for (const [skin, hairColour] of [['porcelain', 'white'], ['fair', 'blond'], ['deep', 'black']]) human({ skin, hairColour, beard: 'moustache', grey: 1 }).root.traverse(({ name, geometry }) => {
+    if (geometry?.attributes.color) assert.ok(geometry.attributes.color.array.every(v => v >= 0 && v <= 1), skin + ' ' + name)
+  })
+})
+
 test('every human has a face and is dressed', () => {
   for (const figure of [0, 1]) for (const age of [25, 90]) for (const weight of [-1, 1]) {
     const { root } = human({ figure, age, weight }), skin = root.getObjectByName('Skin')
-    for (const name of ['Skin', 'Shirt', 'Trousers', 'Shoes', 'Soles', 'Eyes', 'Mouth', 'Brows', 'Hair']) assert.ok(root.getObjectByName(name), name)
+    for (const name of ['Skin', 'Shirt', 'Trousers', 'Shoes', 'Soles', 'Eyes', 'Mouth', 'Bristles', 'Hair']) assert.ok(root.getObjectByName(name), name)
     // Eyes sit in the face, in front of the ears and well below the crown.
     const eyes = boxOf(root.getObjectByName('Eyes')), head = boxOf(skin)
     assert.ok(head.max.y - eyes.max.y > .08 && head.max.y - eyes.min.y < .16, 'eye height')
@@ -47,6 +54,28 @@ test('every human has a face and is dressed', () => {
     assert.ok(pokes(skin, root.getObjectByName('Shirt'), .12) < .001, 'skin through the shirt')
     assert.ok(pokes(root.getObjectByName('Trousers'), root.getObjectByName('Shirt')) < .001, 'trousers through the shirt')
   }
+})
+
+test('every hairstyle and beard fits the head and leaves the face free', () => {
+  const skin = boxOf(partOf({}, 'Skin')), eyes = boxOf(partOf({}, 'Eyes')), sizes = new Set()
+  const looks = [...Object.keys(hairStyles).map(hair => ({ hair })), ...Object.keys(beardStyles).map(beard => ({ beard, hair: 'none' }))]
+  for (const look of looks) for (const figure of look.beard ? [1] : [0, 1]) {
+    const { root } = human({ ...look, figure }), name = JSON.stringify(look)
+    let triangles = 0
+    root.traverse(({ geometry }) => { if (geometry) triangles += geometry.index.count/3 })
+    assert.ok(triangles < 75000, name + ' has ' + triangles + ' triangles')
+    const mesh = root.getObjectByName(look.beard ? 'Bristles' : 'Hair')
+    assert.equal(Boolean(mesh), look.hair !== 'none' || Boolean(look.beard), name)
+    if (!mesh) continue
+    const p = mesh.geometry.attributes.position, front = boxOf(root.getObjectByName('Eyes')), box = boxOf(mesh)
+    assert.ok(p.array.every(Number.isFinite), name)
+    assert.ok(box.max.y < 1.75 + .13 && box.min.y > 1.1, name + ' reaches from ' + box.min.y + ' to ' + box.max.y)
+    sizes.add(name + p.count + box.min.y)
+    // Nothing hangs in front of the eyes.
+    if (!look.beard) for (let i = 0; i < p.count; i++) assert.ok(!(p.getZ(i) > front.max.z - .012 && Math.abs(p.getX(i)) < front.max.x && p.getY(i) < front.max.y + .004 && p.getY(i) > front.min.y - .1), name + ' covers the face')
+  }
+  assert.ok(eyes.max.y < skin.max.y && sizes.size >= looks.length)
+  for (const bad of [{ hair: 'mullet' }, { beard: 'toString' }, { grey: 2 }, { seed: -1 }, { moles: 1.5 }]) assert.throws(() => human(bad), RangeError)
 })
 
 // How far the inner surface stands out through the outer one, away from its edges.
@@ -264,7 +293,7 @@ test('both raised stands keep their contacts', () => {
 test('the saved people have the same parts as fresh ones', async () => {
   for (const file of ['woman', 'older-man']) {
     const bytes = readFileSync(new URL(`../examples/${file}.glb`, import.meta.url))
-    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
     assert.ok(scene.getObjectByName('Eyes') && scene.getObjectByName('Hair') && scene.getObjectByName('Shirt'))
   }
 })

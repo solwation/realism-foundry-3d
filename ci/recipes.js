@@ -80,6 +80,9 @@ for (const { name, path, kind, options } of catalog.saved) {
       mesh.matrixWorld.elements.forEach((n, k) => close(n, next.matrixWorld.elements[k], mesh.name + ' placement'))
       assert.equal(mesh.material.name, next.material.name)
       assert.equal(mesh.material.color.getHex(), next.material.color.getHex())
+      const [map, other] = [mesh, next].map(m => m.material.map?.userData)
+      assert.deepEqual([map?.width, map?.height], [other?.width, other?.height], mesh.name + ' texture')
+      if (map) assert.ok(map.rows.every((v, k) => { const d = v - other.rows[k] & 255; return d < 4 || d > 252 }), `${mesh.name} texture differs. Regenerate ${path}.`)
       for (const key of ['roughness', 'metalness']) close(mesh.material[key], next.material[key], mesh.name + ' ' + key)
     }
   })

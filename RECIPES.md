@@ -296,11 +296,15 @@ a new material from `weathered`.
 
 One generator for whole adults: Lunden's face on the bar's body, as one surface.
 The figure stands on Y=0 and faces +Z, with the origin on the ground below the hips.
-Every human is invented and dressed. Do not aim the sliders at a real person.
+Every human here is invented and dressed. A likeness of a real person belongs in that
+person's own project, as options and a skin map on top of this generator.
+
+![Six invented people from the generator](examples/people.jpg)
 
 ```sh
 npm run make -- human man.glb '{"height":1.82,"age":45,"weight":0.3}'
-npm run make -- human woman.glb '{"figure":0,"height":1.66,"skin":"brown","hairColour":"black","smile":0.4,"stand":"step"}'
+npm run make -- human woman.glb '{"figure":0,"height":1.66,"skin":"brown","hair":"plait","hairColour":"black","smile":0.4,"stand":"step"}'
+npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","grey":0.2}'
 ```
 
 - **height** is the stature from floor to crown, 1.45–2.1 m, default 1.75. It includes the
@@ -310,24 +314,80 @@ npm run make -- human woman.glb '{"figure":0,"height":1.66,"skin":"brown","hairC
 - **headWidth**, **headLength**, **jaw**, **eyeSize**, **noseSize**, **noseWidth**, **ears**
   and **brows** vary the face from −1 to 1. 0 is the middle.
 - **smile**, **speech** and **blink** are expressions from 0 to 1.
-- **skin**, **hair** (`none`, `cropped`, `short`), **hairColour**, **eyes**, **shirt**,
-  **trousers** and **shoes** choose the looks. See [catalog.json](catalog.json) for the
-  names. Skin colour never changes a shape.
+- **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
+  [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
+- **hair** is one of 21 cuts, or `none`. **beard** is `stubble`, `moustache`, `goatee`,
+  `short`, `full` or `none`. **hairColour** colours both, with the brows. **grey** from 0 to
+  1 turns a beard grey hair by hair.
+- **complexion** is the surface of the skin: `random`, or one of nine saved skins.
+  **seed** draws a new random one, and the same seed always gives the same skin.
+  **pores**, **freckles**, **moles** and **blotches** set how much there is of each. Lines
+  come with **age**. A saved skin has its own pores and lines, and takes the rest on top.
 - **stand** is `flat`, `ramp` (12°) or `step` (one foot on an 18 cm tread). The last two
   add a separate `Ground` mesh. The ramp lifts the whole figure about 9 cm.
 
 The GLB has one mesh for each of `Skin`, `Shirt`, `Trousers`, `Shoes`, `Soles`, `Eyes`,
-`Mouth`, `Brows` and `Hair`, about 36,000 triangles and 0.9 MB. Skin, eyes and hair carry
-their colours in COLOR_0. It has no UVs, skeleton or animation yet. Light a scene for
+`Mouth`, `Bristles` and `Hair`. `Bristles` holds brows and beard, where every hair is its own
+tapered strand. A clean-shaven figure has 29,000–45,000 triangles in 1.1–1.6 MB. A beard
+adds up to 27,000 triangles and 1.4 MB. Skin, eyes and hair carry their colours in
+COLOR_0. Skin and hair also have a PNG texture each: multiply the two, as glTF does. The
+hair is cut out with an alpha test, so it needs no sorting. There is no skeleton or
+animation yet. Light a scene for
 skin and not for metal: the studio lowers its exposure to 0.62 for people.
 
 In code, `human(options).root` from [people.js](src/people.js) is synchronous. The sync
-module is `people`. Its data file is 0.8 MB, so load it when a figure is needed.
+module is `people`. Its data files are 1.4 MB, so load it when a figure is needed. One
+figure takes up to a second to make. Make it once and keep it.
+
+### Skin maps
+
+Pass a map of your own as `human({ ...options, skinMap })`. It is `{ data, width, height }`
+with RGBA bytes, lowest row first. Four functions make one:
+
+- `skinMap({ seed, age, pores, freckles, moles, blotches, lines })` draws a random skin.
+- `savedSkin('weathered')` returns one of the nine, listed in `skinNames`.
+- `skinFromPhotos(photos)` in [skin-photo.js](src/skin-photo.js) reads one from photos.
+- `gainByte(gain)` writes one texel if you paint a map yourself.
+
+A map holds only what differs from even skin. Each channel is the linear gain divided by
+1.3, stored in sRGB, so 1.0 is byte 227 and nothing is lighter than 1.3. The skin tone is a
+separate option, so every map works with every tone. It wraps a cylinder round the head of
+the base shape. `skinPlace(x, y, z)` in [skin-map.js](src/skin-map.js) gives the place for
+a point in millimetres from the middle of the eyes. Leave the rim at 1.0.
+
+### Skin from photos
+
+In the studio, choose Human in Tools and then **Skin from photos…** Drop a sharp front photo
+taken in even light, mark six points, and add a photo of each side if you have them. In
+code, give the pixels and the same points:
+
+```js
+import { skinFromPhotos } from './src/realism-foundry-3d/skin-photo.js'
+const skinMap = skinFromPhotos([{ view: 'front', data, width, height, points: {
+  rightEye: [412, 508], leftEye: [604, 505], nose: [509, 640],
+  rightMouth: [434, 742], leftMouth: [588, 740], chin: [512, 872] } }])
+const { root } = human({ skin: 'fair', skinMap })
+```
+
+![A freckled face, another face with even skin, and the second face with the first one's skin](examples/skin-from-photos.jpg)
+
+Right and left are the person's own. `photoViews` lists the points of each view. The result
+has `error`, the mean distance in millimetres between your points and the fitted head.
+Points that cannot be a face are refused. The tool finds the camera, lays the photos on the
+face and divides out light and skin tone. It leaves out eyes, brows, lips, nostrils and
+hair over the brow, because the generator makes those. It reads skin only and does not
+shape the head. Shaved stubble and glasses stay in the picture, so choose photos without them.
+
+Photos are read in memory and sent nowhere. Ask the person first. Keep the photos and the
+map in that person's own project, never in this repository.
+
+### Where to improve it
 
 [tools/human-data.js](tools/human-data.js) builds that data from the CC0 base mesh hm08
 and its targets, with `--check` to compare. It downloads them once, at a pinned commit,
-to a cache outside the repository. Improve the shared surface there, and the face and hair
-in `people.js`. Never add a second figure beside this one.
+to a cache outside the repository. Improve the shared surface there, the face in
+`people.js`, hairstyles and beards in [hair.js](src/hair.js) and random skins in
+`skin-map.js`. A new cut is one row in `hairStyles`. Never add a second figure beside this one.
 
 ## Body width and grounded feet
 
