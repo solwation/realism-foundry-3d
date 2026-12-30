@@ -18,16 +18,20 @@
 5. Add an offline test, a recipe and a provenance row. Run npm test and reload
    exported files. Submit the small change here before updating consuming apps.
    Include only work you are authorized to distribute under MIT.
-6. Maintainers set the version in package.json and start the
-   [release workflow](.github/workflows/release.yml), which publishes only if
-   every check passes on that commit. Explain visual changes and migration in
-   the notes. Do not create release tags by hand.
+6. **A green push to main is a release.** GitHub publishes it as soon as every
+   check passes, if a file that projects install has changed
+   ([ci/release.js](ci/release.js)). Nobody starts it and nobody is asked, so push
+   only what is ready for every project. The commit message becomes the release
+   notes: write what looks different, and how to move from the old options.
+   The version is the next patch. Raise the version in package.json in the same
+   commit for a new model (minor) or a change that breaks saved options (minor
+   before 1.0, major after). Do not create release tags by hand.
    Every consumer can then [update the same source](UPSTREAM.md).
 
 ## Automatic checks
 
 GitHub runs [the checks](.github/workflows/checks.yml) on every pull request,
-before the studio is published and before a release. They read catalog.json, so
+before the studio and a release are published. They read catalog.json, so
 a new recipe is covered as soon as it is listed there. A new shader module needs
 its own case in ci/shaders.js.
 
