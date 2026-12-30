@@ -421,7 +421,7 @@ npm run make -- jug jug.glb '{"height":0.11,"radius":0.04}'
 | groups | 2, or 1 under 0.4 wide | 1 or 2 | |
 | style | deco | deco, plain | Deco adds a stepped crest and bars on the ends |
 | body, panel, trim, grip | steel, ink, brass, ink | any finish | |
-| segments | 32 | 12–96 | Steps around the round parts. 16 is enough across a room. |
+| segments | 32 | 12–96 | Steps around the round parts. Under 24 the smallest parts are plain too, which is enough across a room. |
 
 | Grinder and jug | Default | Range |
 | --- | --- | --- |

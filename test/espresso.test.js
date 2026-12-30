@@ -86,6 +86,17 @@ for (const options of [{}, { height: .11, radius: .04 }, { height: .15, radius: 
     }
   })
 }
+// A machine across a room needs none of the bevels of a grate's bars.
+test('few segments also make the smallest parts plain, in the same outline', () => {
+  const count = root => { let all = 0; root.traverse(part => { if (part.isMesh) all += part.geometry.index.count / 3 }); return all }
+  for (const [build, most] of [[espresso, 6000], [grinder, 3500]]) {
+    const far = build({ segments: 12 }).root, near = build({ segments: 32 }).root
+    assert.ok(count(far) < most && count(far) < count(near) / 2, count(far) + ' triangles')
+    const [a, b] = [far, near].map(root => new Box3().setFromObject(root).getSize(new Vector3()))
+    assert.ok(a.distanceTo(b) < .004, a.distanceTo(b) + ' m')
+  }
+})
+
 test('jug and grinder refuse bad sizes', () => {
   assert.throws(() => jug({ radius: .055 }), /too low/)
   assert.throws(() => jug({ height: .16 }), RangeError)
