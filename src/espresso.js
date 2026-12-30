@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferGeometry, CatmullRomCurve3, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group,
-  LatheGeometry, Matrix4, Mesh, Quaternion, Shape, SphereGeometry, TubeGeometry, Vector2, Vector3
+  InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Matrix4, Mesh, ShaderMaterial, Quaternion, Shape, SphereGeometry, TubeGeometry, Vector2, Vector3
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { material } from './materials.js'
@@ -137,6 +137,91 @@ const DEPTH = .459, GRATE = .039, GROUP_Z = .087, BROW = .129, BACK = -.228, FAC
 const machineOf = ({ width = .44, height = .232, groups = width < .4 ? 1 : 2, style = 'deco', body = 'steel', panel = 'ink', trim = 'brass', grip = 'ink', segments = 32 } = {}) =>
   ({ width, height, groups, style, body, panel, trim, grip, segments })
 
+// The same offset from the swivel for every height, in metres in wand space.
+const nozzle = () => v(0, -.045, .048)
+
+/** Sample a live plume in seconds. Reset removes the draw call and frees GPU resources. */
+export function espressoSteam(root, { wand = 1, light = false } = {}) {
+  const joint = root.getObjectByName('Wand-' + wand)
+  if (![1, 2].includes(wand) || !joint) throw RangeError('Expected an espresso wand (1 or 2)')
+  const count = light ? 12 : 28, jet = 10
+  let plume
+  function start() {
+    // One draw for the whole jet. Each camera-facing wisp has its own age and swirl.
+    const material = new ShaderMaterial({
+      transparent: true, depthWrite: false, toneMapped: false,
+      uniforms: { seconds: { value: 0 }, density: { value: 28 / count } },
+      vertexShader: `
+        attribute float phase;
+        uniform float seconds, density;
+        varying vec2 patchUV;
+        varying float opacity;
+        void main() {
+          // Fixed samples bridge the fast jet to the slower rolling cloud.
+          bool core = phase < 0.;
+          float age = core ? -.15 * phase : fract(seconds / 1.35 - phase + 1.);
+          float turn = 6.283185 * (phase * 7. + age * .85);
+          float drift = age * age;
+          vec3 origin = modelViewMatrix[3].xyz;
+          vec3 down = mat3(modelViewMatrix) * vec3(0., -1., .055);
+          float scale = length(down);
+          vec3 up = mat3(viewMatrix) * vec3(0., 1., 0.);
+          vec3 away = mat3(modelViewMatrix) * vec3(0., 0., 1.);
+          float travel = core ? -.054 * phase : .067 * (1. - exp(-10. * age));
+          vec3 centre = origin + down * travel
+            + (.245 * scale * up + .095 * away) * drift;
+          centre.xy += scale * age * smoothstep(0., .28, age) * vec2(.032 * sin(turn), .012 * cos(turn));
+          float diameter = core ? .012 + .07 * age : .011 + .114 * age;
+          patchUV = uv * 2. - 1.;
+          centre.xy += patchUV * .5 * diameter * scale;
+          gl_Position = projectionMatrix * vec4(centre, 1.);
+          opacity = core ? (.86 + .14 * sin(43. * seconds - 97. * age)) / density
+                         : smoothstep(.035, .18, age) * (1. - smoothstep(.16, 1., age));
+          opacity *= step(age * 1.35, seconds);
+        }`,
+      fragmentShader: `
+        varying vec2 patchUV;
+        varying float opacity;
+        uniform float density;
+        void main() {
+          float r = dot(patchUV, patchUV);
+          float haze = max(0., 1. - r);
+          gl_FragColor = vec4(.85, .92, 1., .31 * density * opacity * haze * haze);
+          #include <colorspace_fragment>
+        }`
+    })
+    const geometry = new InstancedBufferGeometry()
+    // The shader expands the UV corners. Keep the CPU bounds at the nozzle.
+    geometry.setIndex([0, 2, 1, 2, 3, 1])
+    geometry.setAttribute('position', new Float32BufferAttribute(new Float32Array(12), 3))
+    geometry.setAttribute('uv', new Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2))
+    const phases = Float32Array.from({ length: count + jet }, (_, i) => (i - jet) / (i < jet ? jet : count))
+    geometry.setAttribute('phase', new InstancedBufferAttribute(phases, 1))
+    geometry.instanceCount = phases.length
+    plume = new Mesh(geometry, material)
+    plume.name = 'Steam'
+    plume.position.copy(nozzle())
+    plume.frustumCulled = false
+    plume.raycast = () => {}
+    joint.add(plume)
+  }
+  return {
+    name: 'Steam',
+    sample(seconds) {
+      if (!Number.isFinite(seconds) || seconds < 0) throw RangeError('Expected nonnegative seconds')
+      if (!plume) start()
+      plume.material.uniforms.seconds.value = seconds
+    },
+    reset() {
+      if (!plume) return
+      plume.removeFromParent()
+      plume.geometry.dispose()
+      plume.material.dispose()
+      plume = null
+    }
+  }
+}
+
 // Where things go, in metres from the middle of its base with +Z toward the barista.
 // The same options as the machine. It builds no geometry, so an app can call it freely.
 export function espressoPoints(options = {}) {
@@ -266,8 +351,8 @@ export function espresso(options = {}) {
     add('Paddle lever', rod(v(.006, .001, -.004), v(.027, .0045, .001), .0032, least, .0042), ball(v(.027, .0045, .001), .0044, least))
   }, { 'Paddle hub': brass, 'Paddle lever': black }))
   // A wand swings about its ball joint under the brow.
-  points.wands.forEach(([x, y, z], i) => {
-    const joint = [x, under - .002, .112], tip = v(0, y - joint[1], z - joint[2])
+  points.wands.forEach(([x], i) => {
+    const joint = [x, under - .002, .112], tip = nozzle()
     move('Wand-' + (i + 1), joint, add => {
       add('Wand', ball(v(0, 0, 0), .0088, few), pipe([v(0, -.004, .001), v(0, -.0105, .018), v(0, -.0165, .036), v(0, -.03, .0455), v(0, tip.y + .012, tip.z - .0006)], .0038, far ? 9 : 16, least),
         rod(v(0, tip.y + .013, tip.z - .0006), v(0, tip.y + .004, tip.z), .0052, few), ball(v(0, tip.y + .0052, tip.z), .0052, few))

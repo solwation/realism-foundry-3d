@@ -1,3 +1,4 @@
+import { espressoSteam } from '../src/espresso.js'
 import { waterfrontMotion } from '../src/waterfront.js'
 import { rackMotion } from '../src/bar-tools.js'
 import { clothMotion } from '../src/cloth.js'
@@ -94,6 +95,10 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
   }
   if (kind === 'espresso') {
     demo('Paddles', ...matching(/^Paddle-\d+$/).map(p => turn(p.name, 'rotateZ', t => -.95 * cycle(t))))
+    if (!reduced && find('Wand-1')) {
+      const light = options.segments <= 16 || globalThis.matchMedia?.('(max-width: 600px)').matches
+      list.push({ ...espressoSteam(root, { light }), source: 'Library action' })
+    }
     demo('Steam wands', ...matching(/^Wand-\d+$/).map(p => turn(p.name, 'rotateZ', t => Math.sign(p.position.x) * .55 * cycle(t))))
     demo('Portafilters', ...matching(/^Portafilter-\d+$/).map(p => turn(p.name, 'rotateY', t => .45 * cycle(t))))
     const needle = find('Needle')

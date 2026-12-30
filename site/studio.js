@@ -231,7 +231,7 @@ motion.addEventListener('change',()=>{
   if($('download').disabled)return
   player.stop()
   if(kind==='winter'&&!active)generate(false)
-  else if(mounted && (kind==='lamp'||kind==='winter'||kind==='newYear'||kind==='human'))player.load(kind,params,mounted,motion.matches)
+  else if(mounted && (kind==='lamp'||kind==='winter'||kind==='newYear'||kind==='human'||kind==='espresso'))player.load(kind,params,mounted,motion.matches)
 })
 function generate(reset=true,update=true){
   player.stop()

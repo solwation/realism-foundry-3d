@@ -86,6 +86,13 @@ async function use(path) {
       for (const kind of kinds) if (typeof lib[kind] === 'function') {
         let meshes = 0
         const { root } = lib[kind]()
+        if (kind === 'espresso') {
+          const steam = lib.espressoSteam(root, { wand: 2, light: true })
+          steam.sample(.8)
+          if (!root.getObjectByName('Wand-2').getObjectByName('Steam')) throw Error('Missing steam')
+          steam.reset()
+          if (root.getObjectByName('Steam')) throw Error('Steam did not stop')
+        }
         if (kind === 'winter') {
           const room = lib.winterParts({ detail: 'low', lightTrees: true, garlandSprigs: false, externalLights: true })
           const path = [[0, 1, 0], [.2, 1.1, .2], [.4, 1, .4]]

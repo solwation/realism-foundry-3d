@@ -840,6 +840,43 @@ root.add(cup)
 scene.add(root)
 ```
 
+#### Steam
+
+Select **Steam** for a visible jet from the left nozzle or **Steam wands**
+to move the hardware. Studio skips the jet with reduced motion. The
+`espresso` module also runs it without Studio.
+
+```js
+import { espresso, espressoSteam } from './src/realism-foundry-3d/espresso.js'
+const machine = espresso().root
+scene.add(machine)
+const steam = espressoSteam(machine, { wand: 2, light: true })
+const start = performance.now()
+function frame(now) {
+  steam.sample((now - start) / 1000)
+  renderer.render(scene, camera)
+  if (now - start < 3000) requestAnimationFrame(frame)
+  else {
+    steam.reset()
+    renderer.render(scene, camera)
+  }
+}
+requestAnimationFrame(frame)
+```
+
+Choose wand 1 (left, default) or 2 (right), viewed from +Z. Apply machine
+and joint transforms before rendering. Time is absolute in seconds from
+opening the valve. Each wisp follows the nozzle, spreads, rises along world
++Y and fades over 1.35 seconds. This is a visual approximation without
+collision or fluid simulation. One draw uses 38 camera-facing quads, or
+22 with `light: true`. Studio uses the lighter version on narrow screens
+and at 16 segments or fewer.
+
+Stop sampling and call `reset()` to remove the plume and release its
+resources before export or disposal. To replay, restart the clock at zero.
+GLB keeps the named wand joints. Pass the reloaded scene to `espressoSteam`
+to recreate the runtime shader. The file has no embedded Steam clip.
+
 ### Bar stool, tufted banquette and lounge table
 
 Select the `furniture` module. Measurements are in metres, with Y up, the
