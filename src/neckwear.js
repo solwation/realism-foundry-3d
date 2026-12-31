@@ -67,7 +67,7 @@ function fall(start, under) {
 const cut = (line, steps) => max(0, ...steps.slice(1).flatMap((b, i) => { const a = steps[i]; return [.2, .4, .6, .8].map(t => line(mix(a, b, t)) - mix(line(a), line(b), t)) }))
 
 /** The knot fills the gap of the collar and the blade hangs from it to the waist. */
-function* longTie({ throat, front, low }, cloth, spent) {
+function* longTie({ throat, front, low, stopAt }, cloth, spent) {
   const { y: top, z: at } = throat, knot = low ? 3 : 8, round = low ? 8 : 20
   const seat = max(front(0, top - 14), front(6, top - 14), front(-6, top - 14))
   // From the top: half the width, half the depth and how far the knot has come down.
@@ -80,7 +80,7 @@ function* longTie({ throat, front, low }, cloth, spent) {
     return [[wide*c, y, z + deep*sign(s)*abs(s)**.8 - fold, .84 + .16*max(0, s) - .16*fold], [wide*c + 9, down], V(0, min(y, top - 4), at)]
   })
   if (spent()) yield
-  const start = top - 12, long = 432, point = 36, half = d => mix(10.5, 37, clamp((d - 4)/(long - 60))**.85)
+  const start = top - 12, long = stopAt !== undefined ? clamp(start - stopAt, 48, 432) : 432, point = min(36, long*.3), half = d => mix(10.5, 37, clamp((d - 4)/(432 - 60))**.85)
   const under = yield* mapped(Array.from({ length: 44 }, (_, i) => 6 + i*(long - 6)/43), d => {
     const w = half(d), z = max(...[-.8, -.4, 0, .4, .8].map(k => front(k*w, start - d)))
     return [d, Number.isFinite(z) ? z : -9e3]
@@ -227,7 +227,10 @@ export function* dressNeck(root, mesh, o, dyes, follow, spent) {
   }
   if (o.tie !== 'none') {
     const cloth = new Cloth(), front = lying(frontAt(drawn, worn, o.tie === 'bow' ? 70 : 40)), twill = (u, v) => .95 + .05*sin(tau*16*(u - v))
-    yield* (o.tie === 'bow' ? bowTie : longTie)({ throat, front, low }, cloth, spent)
+    // Under a closed zip jacket the blade ends just inside the zip opening so it cannot poke through the chest.
+    const lowY = min(...points.map(p => p.y))
+    const stopAt = o.jacket === 'zip' ? mix(throat.y, lowY, .16) - 10 : undefined
+    yield* (o.tie === 'bow' ? bowTie : longTie)({ throat, front, low, stopAt }, cloth, spent)
     if (spent()) yield
     yield* put('Tie', cloth, woven('silk ' + o.tiePattern, dyes.tie, 24, (u, v) => [silk[o.tiePattern](u, v), twill(u, v)]), { name: 'silk', roughness: .5 })
     // A scarf lies over the tie.

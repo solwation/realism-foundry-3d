@@ -18,6 +18,8 @@ const stops = list => y => {
 }
 
 export const jacketCuts = ['none', 'blazer', 'zip']
+export const pocketSquareStyles = ['none', 'folded', 'peaked']
+export const lapelFlowerColours = { red: 0xb52424, white: 0xf2eee4, ochre: 0xd99b26, purple: 0x6b3a8c }
 
 /** Vertices with a shade, and what carries each: a point on the shirt or its own bones. */
 export class Cut {
@@ -372,3 +374,111 @@ export function* fastenings(cut, { kind, shell, points, front, low, mm }, spent)
 }
 
 export const jacketMaterial = { side: DoubleSide, roughness: .88 }
+
+/** A breast welt pocket on the wearer's left chest, with a folded or two-peak silk pocket square emerging from it. */
+export function* pocketSquare(cut, { style, shell, points, front, dye, jacketDye, low, mm }, spent) {
+  const z = reach(shell, points, ['x', 'y', 'z'], front.centre.z)
+  const gorge = front.throat - 12*mm, h = mix(front.close, gorge, .46)
+  // Place on wearer's left chest (+X), outboard of the lapel, staying on the forward-facing chest.
+  let outer = front.width(h) + 128*mm
+  while (outer > front.width(h) + 92*mm && z(outer, h) < front.centre.z + 20*mm) outer -= 3*mm
+  const wide = 78*mm, cx = outer - wide/2, slant = .12
+  const ground = (x, y) => {
+    for (let k = 0; k < 10; k++) for (const [dx, dy] of k ? [[-1, 0], [1, 0], [0, -1], [0, 1]] : [[0, 0]]) {
+      const ahead = z(x + dx*k*2*mm, y + dy*k*2*mm)
+      if (ahead > -Infinity) return ahead
+    }
+    return front.centre.z + 40*mm
+  }
+  const put = (x, y, lift, colour) => {
+    const ahead = ground(x, y)
+    return cut.add(new Vector3(x, y, ahead + lift*mm), colour, new Vector3(x, y, ahead - 6*mm))
+  }
+  // Pocket square emerging from the welt slit.
+  const cols = low ? 6 : 16, sqWide = wide - 10*mm
+  const peak = u => style === 'peaked'
+    ? max(14*max(0, 1 - abs(u - .34)/.32), 24*max(0, 1 - abs(u - .68)/.34)) + 4
+    : 15 + 2.5*sin(PI*u) + (u > .45 ? 3.5 : 0)
+  let last
+  const layers = low ? [[0, 1.8, .76], [.6, 3.8, .96], [1, 3.4, 1.04]] : [[0, 1.6, .68], [.25, 3.4, .92], [.65, 4.4, 1], [1, 3.8, 1.06], [.96, 2.2, .72]]
+  for (const [v, lift, shade] of layers) {
+    if (spent()) yield
+    const row = Array.from({ length: cols + 1 }, (_, i) => {
+      const u = i/cols, x = cx + (u - .5)*sqWide, baseY = h + (x - cx)*slant
+      const fold = style === 'peaked' ? 1.4*sin(PI*4*u)*v : .8*sin(PI*2*u)*v
+      const y = baseY + v*peak(u)*mm
+      return put(x, y, lift + fold, dye.clone().multiplyScalar(shade))
+    })
+    if (last) cut.join(row, last, false)
+    last = row
+  }
+  // Crisp breast welt strip in the blazer's own colour, sitting just over the base of the square.
+  const weltCols = low ? 4 : 8, welt = [[4, .6, .6], [2, 4.8, 1.04], [-10, 4.8, 1], [-12, .6, .55]]
+  last = null
+  for (const [dy, lift, shade] of welt) {
+    const row = Array.from({ length: weltCols + 1 }, (_, i) => {
+      const u = i/weltCols, x = cx + (u - .5)*wide, y = h + (x - cx)*slant + dy*mm
+      return put(x, y, lift, jacketDye.clone().multiplyScalar(shade))
+    })
+    if (last) cut.join(last, row, false)
+    last = row
+  }
+}
+
+/** A layered flower (boutonniere) with green stem and sepals pinned into the wearer's left lapel. */
+export function* lapelFlower(cut, { colour, shell, points, front, low, mm }, spent) {
+  const z = reach(shell, points, ['x', 'y', 'z'], front.centre.z)
+  const gorge = front.throat - 12*mm, v = .7, h = mix(front.close + 6*mm, gorge, v)
+  const wide = 74*ease(v, -.12, .86)*mm, u = .48
+  const fx = front.width(h) - 1.5*mm + u*wide, fy = h + u*mix(4, 12, v)*mm
+  const fz = z(fx, fy)
+  if (fz === -Infinity) return
+  const d = 6*mm
+  const zx = (z(fx + d, fy) > -Infinity ? z(fx + d, fy) : fz) - (z(fx - d, fy) > -Infinity ? z(fx - d, fy) : fz)
+  const zy = (z(fx, fy + d) > -Infinity ? z(fx, fy + d) : fz) - (z(fx, fy - d) > -Infinity ? z(fx, fy - d) : fz)
+  const out = new Vector3(-zx/(2*d), -zy/(2*d), 1).normalize()
+  const right = new Vector3(1, 0, 0).addScaledVector(out, -out.x).normalize()
+  const up = new Vector3().crossVectors(out, right).normalize()
+  const centre = new Vector3(fx, fy, fz).addScaledVector(out, 6.2*mm)
+  const anchor = new Vector3(fx, fy, fz - 6*mm)
+
+  const petal = new Color(colour), stem = new Color(0x284e26), heart = petal.clone().multiplyScalar(.45)
+  const place = (rx, ry, rz) => centre.clone().addScaledVector(right, rx*mm).addScaledVector(up, ry*mm).addScaledVector(out, rz*mm)
+
+  // Short green stem tucked down-inward into the lapel buttonhole.
+  const stemSegs = low ? 4 : 6
+  let last
+  for (const [t, r, shade] of [[0, 1.8, .9], [.5, 1.4, 1], [1, 1.1, .7]]) {
+    const row = Array.from({ length: stemSegs }, (_, i) => {
+      const a = i*tau/stemSegs
+      return cut.add(place(-4*t + r*cos(a), -16*t + r*sin(a)*.4, 1 - 1.2*t + r*sin(a)*.4), stem.clone().multiplyScalar(shade), anchor)
+    })
+    if (last) cut.join(last, row)
+    last = row
+  }
+
+  // Two small green leaves framing the bloom.
+  for (const side of [-1, 1]) {
+    const base = cut.add(place(0, -1, .8), stem.clone().multiplyScalar(.7), anchor)
+    const tip = cut.add(place(side*12, -8, 2), stem.clone().multiplyScalar(1.05), anchor)
+    const a = cut.add(place(side*6, -2, 2.2), stem, anchor)
+    const b = cut.add(place(side*5, -8, 1.8), stem.clone().multiplyScalar(.85), anchor)
+    cut.index.push(base, a, tip, base, tip, b)
+  }
+
+  // Layered concentric rings of cupped, ruffled petals.
+  const rings = low ? [[5, 5, 11.5, 4.5, .95], [4, .8, 5.5, 6.5, 1.05]] : [[8, 6, 13.5, 4.2, .9], [7, 3, 9.5, 6.8, 1], [5, .8, 5.2, 8.6, 1.08]]
+  for (const [count, inner, outerR, lift, shade] of rings) {
+    if (spent()) yield
+    for (let k = 0; k < count; k++) {
+      const a0 = k*tau/count + outerR*.17, spread = tau/count*.62
+      const b0 = cut.add(place(inner*cos(a0 - spread*.35), inner*sin(a0 - spread*.35), 1.5), heart, anchor)
+      const b1 = cut.add(place(inner*cos(a0 + spread*.35), inner*sin(a0 + spread*.35), 1.5), heart, anchor)
+      const midR = mix(inner, outerR, .62)
+      const m0 = cut.add(place(midR*cos(a0 - spread*.55), midR*sin(a0 - spread*.55), lift*.78), petal.clone().multiplyScalar(shade*.92), anchor)
+      const m1 = cut.add(place(midR*cos(a0 + spread*.55), midR*sin(a0 + spread*.55), lift*.78), petal.clone().multiplyScalar(shade*.92), anchor)
+      const tip = cut.add(place(outerR*cos(a0), outerR*sin(a0), lift), petal.clone().multiplyScalar(shade*1.08), anchor)
+      cut.index.push(b0, m0, m1, b0, m1, b1, m0, tip, m1)
+    }
+  }
+}
