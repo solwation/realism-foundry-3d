@@ -8,7 +8,7 @@ const tau = 2 * PI
 const { clamp, lerp, smoothstep } = MathUtils
 
 // The bar's fittings use millimetres about the middle of the skull at eye level.
-function hit(triangles, o, d) {
+export function hit(triangles, o, d) {
   let near = Infinity
   for (let t = 0; t < triangles.length; t += 9) {
     const ax = triangles[t], ay = triangles[t + 1], az = triangles[t + 2]
@@ -30,7 +30,7 @@ function hit(triangles, o, d) {
 }
 
 /** The points round `points` (2D), from the lowest along x, anticlockwise. */
-function hull(points) {
+export function hull(points) {
   const sorted = [...points].sort((p, q) => p[0] - q[0] || p[1] - q[1])
   const half = (list) => {
     const out = []

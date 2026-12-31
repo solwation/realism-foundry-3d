@@ -2252,6 +2252,12 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   the clothing palette. **hatSize** scales the brim width or cone height from 0.85 to
   1.15, default 1. The band still fits the head. **partyPattern** offers `dots`,
   `spiral`, `stars`, `gores`, `confetti` and `zigzag` on both cones.
+- **glasses** defaults to `none`. Choose `round`, `square` or `aviator`. **glassesColour** is
+  `black` by default, or `tortoise`, `navy`, `burgundy`, `crystal`, `gold` or `silver`, the last two
+  as bare metal. **lenses** is `clear` or `dark`. Every hat fits with glasses.
+- **headphones** defaults to `none`. `over-ear` sits round both ears with a band over the hair.
+  **headphonesColour** is `black`, `white`, `silver`, `navy` or `red`. The band needs the crown of
+  the head, so headphones together with a hat give a RangeError.
 - **shoeStyle** defaults to `classic`, a plain slip-on with a round toe, a welted
   sole and a heel. Choose `leather` for laced cap toes, `plain`
   for strap loafers, `trainers` for crossed laces and rubber soles, or `heels` for
@@ -2698,6 +2704,25 @@ keeps the visible skin, `Shoes` carries the upper and `Soles` includes the heel.
 The shoe bends between the existing foot and toe bones. These are fitted
 surfaces without cloth, hair or strap simulation. Extreme poses can let
 strands or the trouser hem cross an edge.
+
+#### Glasses and headphones
+
+```sh
+npm run make -- human reader.glb '{"glasses":"round","glassesColour":"tortoise","hair":"bob"}'
+npm run make -- human listener.glb '{"headphones":"over-ear","headphonesColour":"red","glasses":"aviator","lenses":"dark"}'
+```
+
+[Both are fitted](src/headgear.js) to the drawn head, so they follow every face slider and age. The pads of
+the glasses rest on the sides of the nose and the arms on the tops of the ears. The front stands
+clear of the brows, cheeks and lashes with the lids open or shut. A blink that a host adds later
+therefore stays behind the lenses. The foam of the headphones follows the head round each ear, and
+the hair under the cups and the band is pressed flat. The band tilts forward of a bun or a high tail.
+
+The meshes are `Glasses`, `Lenses` and `Headphones`. They follow the head bone in every pose and action.
+`Lenses` is transparent and has a material of its own. Glasses add 3,472 to 3,856 triangles
+with their lenses, and headphones 5,056. At `detail: "low"` that is 744 to 792 and 1,280. The arms pass
+under the foam when both are worn. Long hair can cover an arm, as it does on people. Set these
+options at generation time. A host that reshapes the face afterwards has to generate them again.
 
 #### Fit a hat to a host's animated head
 

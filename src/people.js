@@ -9,6 +9,7 @@ import { walk } from './walk.js'
 import { holdMug } from './mug-grip.js'
 import { holdVessel, vessel } from './grip.js'
 import { dressHead } from './hats.js'
+import { dressEars, frameColours, glassesShapes, headphoneColours, headphoneShapes } from './headgear.js'
 import { cross, normalsOf, surfaceGeometry, unit } from './patches.js'
 import { roomTriangles } from './people-detail.js'
 import { humanData } from './human-data.js'
@@ -411,6 +412,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
+    glasses: 'none', glassesColour: 'black', lenses: 'clear', headphones: 'none', headphonesColour: 'black',
     stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
@@ -432,6 +434,10 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
+  for (const [key, choices] of Object.entries({ glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'], headphones: headphoneShapes, headphonesColour: Object.keys(headphoneColours) })) {
+    if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
+  }
+  if (o.headphones !== 'none' && o.hat !== 'none') throw RangeError('The band of the headphones needs the crown of the head. Choose headphones or a hat')
   const lowDetail = o.detail === 'low'
   if (lowDetail) o.hatDetail = o.shoeDetail = o.eyeDetail = o.trouserDetail = 'low'
   const facialHair = {}
@@ -606,6 +612,8 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     }, headScale)
   }
   if (o.hat !== 'none') dressHead(root, mesh, o, clothColours[o.hatColour], eyeY, eyeZ, headScale)
+  if (o.glasses !== 'none' || o.headphones !== 'none') dressEars(root, mesh, o, { ...look, eyeY, eyeZ, scale: headScale, ears: earRims(),
+    index: lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count) : undefined })
   if (lowDetail) for (const piece of root.children) if (piece.name !== 'Skin') reduceDetail(piece)
   if (!trousers) lineHems(root.getObjectByName('Briefs'))
   if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
@@ -689,6 +697,9 @@ export function faceSurface() {
   }
   return laid = { at, uv: Float32Array.from(uv), index: drawn, of, under, N, eyeX: rest[0]*1000, seam: (rest[10] - eyes[0])*1000 }
 }
+
+// The vertices of both ears that stand out from the head.
+const earRims = () => faceSurface().at.flatMap(([x, y, z], i) => Math.abs(x) > 76 && y > -50 && y < 10 && z > -100 && z < -60 ? [i] : [])
 
 // A saved skin brings its own pores and lines. Freckles, moles and blotches are laid over it.
 let worn = {}
