@@ -38,13 +38,14 @@ function choicesOf({ kind, options = {} }, recipes) {
 /**
  * Prepares a catalog and returns search(query), which lists the entries that
  * match every word, best first and otherwise in catalog order. A name counts
- * more than a kind, a kind more than a category and that more than a choice.
+ * most, then an alias, a kind or tag, a category and last a choice.
  * An empty query lists everything.
  */
-export function searcher({ saved, recipes }) {
+export function searcher({ saved, recipes, tags = {} }) {
   const index = saved.map(entry => [
     [8, words(entry.name ?? '')],
-    [4, words(entry.kind ?? '')],
+    [6, words((entry.aliases ?? []).join(' '))],
+    [4, words([entry.kind ?? '', ...(entry.tags ?? []).map(tag => tags[tag]?.label ?? tag)].join(' '))],
     [2, words(placeOf(entry.kind).join(' '))],
     [1, words(choicesOf(entry, recipes).join(' '))]
   ])
@@ -66,4 +67,50 @@ export function searcher({ saved, recipes }) {
     }
     return hits.sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(([, i]) => saved[i])
   }
+}
+
+export const sorts = { best: 'Best match', name: 'Name', category: 'Category' }
+const plain = { query: '', category: '', section: '', tags: [], sort: 'best', animated: false }
+
+/**
+ * browse(view) returns the entries to show and, for each tag, how many there
+ * are if it is chosen. keep(entry) can leave out more. Tags in one group widen the choice, groups narrow it.
+ */
+export function library(catalog) {
+  const find = searcher(catalog), vocabulary = catalog.tags ?? {}
+  const place = new Map(catalog.saved.map(entry => [entry, placeOf(entry.kind)]))
+  const alphabet = new Intl.Collator('en', { numeric: true }), name = entry => entry.name ?? ''
+  const order = {
+    name: (a, b) => alphabet.compare(name(a), name(b)),
+    category: (a, b) => alphabet.compare(place.get(a).join(), place.get(b).join()) || order.name(a, b)
+  }
+  return (view, keep = () => true) => {
+    const { query, category, section, tags, sort } = { ...plain, ...view }
+    const chosen = Map.groupBy(tags.filter(tag => Object.hasOwn(vocabulary, tag)), tag => vocabulary[tag].group)
+    const fits = (entry, except) => [...chosen].every(([group, any]) => group === except || any.some(tag => entry.tags?.includes(tag)))
+    const listed = find(query).filter(entry => {
+      const [group, part] = place.get(entry)
+      return keep(entry) && (!category || category === group && (!section || section === part))
+    })
+    const counts = Object.fromEntries(Object.entries(vocabulary).map(([tag, { group }]) =>
+      [tag, listed.filter(entry => entry.tags?.includes(tag) && fits(entry, group)).length]))
+    const found = listed.filter(entry => fits(entry))
+    return { found: order[sort] ? found.sort(order[sort]) : found, counts }
+  }
+}
+
+/** The view in an address. Anything the catalog does not know is left out. */
+export function readView(params, catalog) {
+  const get = key => params.get(key) ?? '', places = catalog.saved.map(entry => placeOf(entry.kind))
+  const category = places.some(([group]) => group === get('category')) ? get('category') : ''
+  const section = category && places.some(([group, part]) => group === category && part === get('section')) ? get('section') : ''
+  const tags = [...new Set(get('tags').split(','))].filter(tag => Object.hasOwn(catalog.tags ?? {}, tag))
+  return { query: get('q').slice(0, 100), category, section, tags, sort: Object.hasOwn(sorts, get('sort')) ? get('sort') : 'best', animated: get('animated') === '1' }
+}
+/** Writes a view to the address, without what is at its default, and keeps the rest of it. */
+export function writeView(url, view) {
+  const { query, category, section, tags, sort, animated } = { ...plain, ...view }, result = new URL(url)
+  const values = { q: query.trim(), category, section, tags: tags.join(), sort: sort === 'best' ? '' : sort, animated: animated ? '1' : '' }
+  for (const [key, value] of Object.entries(values)) value ? result.searchParams.set(key, value) : result.searchParams.delete(key)
+  return result
 }

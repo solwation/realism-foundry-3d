@@ -40,6 +40,7 @@ import { studioLight } from './studio-light.js'
 import { segmentPanel } from './segments.js'
 import { computeCameraFrame, disposeObject } from './framing.js'
 import { createLibraryIndex } from './library.js'
+import { library as browser, readView, sorts, writeView } from './search.js'
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('#stage canvas'), status = $('status')
@@ -733,9 +734,10 @@ async function start() {
   }
 
   lib = createLibraryIndex(catalog)
-  const category = $('category'), sub = $('subcategory'), search = $('search')
+  const category = $('category'), sub = $('subcategory'), search = $('search'), sort = $('sort')
   const categoryChips = $('category-chips'), animFilter = $('filter-animated')
-  let filtered = lib.items, currentPage = 1, libraryRendered = false, animatedOnly = false
+  const browse = browser(catalog)
+  let filtered = lib.items, currentPage = 1, animatedOnly = false, tags = []
 
   function choices(select, label, values) {
     select.replaceChildren(new Option(label, ''), ...[...new Set(values)].map(v => new Option(v, v)))
@@ -759,6 +761,27 @@ async function start() {
     }
   }
   renderChips()
+
+  const tagChips = new Map(Object.entries(catalog.tags).map(([tag, { label }]) => {
+    const chip = document.createElement('button')
+    chip.type = 'button'
+    chip.className = 'chip'
+    chip.onclick = () => {
+      tags = tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag]
+      filter(true)
+    }
+    return [tag, { chip, label }]
+  }))
+  for (const [name, group] of Map.groupBy(tagChips, ([tag]) => catalog.tags[tag].group)) {
+    const box = document.createElement('div'), title = document.createElement('small')
+    title.textContent = name
+    box.className = 'chip-row'
+    box.role = 'group'
+    box.ariaLabel = name
+    box.append(title, ...group.map(([, { chip }]) => chip))
+    $('tags').append(box)
+  }
+  sort.append(...Object.entries(sorts).map(([value, label]) => new Option(label, value)))
 
   function makeFallbackSvg() {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -792,14 +815,14 @@ async function start() {
   }
 
   function updateMatchStatus() {
-    const narrowed = !!(search.value.trim() || category.value || animatedOnly)
+    const narrowed = !!(search.value.trim() || category.value || animatedOnly || tags.length)
     $('clear').hidden = !narrowed
     $('search-clear').hidden = !search.value
     $('matches').textContent = !narrowed
       ? `${catalog.saved.length} models`
       : filtered.length
         ? `${filtered.length} of ${catalog.saved.length} models`
-        : 'No models match. Try another word or category.'
+        : 'No models match. Try another word, category or tag.'
     for (const chip of categoryChips.children) {
       const val = chip.textContent === 'All' ? '' : chip.textContent
       chip.setAttribute('aria-pressed', String(category.value === val))
@@ -868,30 +891,63 @@ async function start() {
       $('page-info').textContent = `${slice.start + 1}–${slice.end} of ${slice.total}`
     }
     updateMatchStatus()
-    libraryRendered = true
   }
 
-  function applyFilters({ resetPage = true } = {}) {
-    let list = lib.filter({ category: category.value, subcategory: sub.value, query: search.value })
-    if (animatedOnly) list = list.filter(item => hasAnimation(item.entry))
-    filtered = list
-    if (resetPage) currentPage = 1
+  // The address keeps the view for a shared link and for back and forward.
+  // A choice is a step back, while typing stays in the same one.
+  function filter(step = false) {
+    const view = { query: search.value, category: category.value, section: sub.value, tags, sort: sort.value, animated: animatedOnly }
+    const { found, counts } = browse(view, animatedOnly ? hasAnimation : undefined)
+    filtered = found.map(lib.get)
+    currentPage = 1
     renderPage()
+    for (const [tag, { chip, label }] of tagChips) {
+      const on = tags.includes(tag)
+      chip.textContent = label + ' ' + counts[tag]
+      chip.setAttribute('aria-pressed', String(on))
+      chip.disabled = !on && !counts[tag]
+    }
+    $('active').replaceChildren(...tags.map(tag => {
+      const { chip, label } = tagChips.get(tag), remove = document.createElement('button')
+      remove.type = 'button'
+      remove.className = 'chip'
+      remove.textContent = label + ' ×'
+      remove.ariaLabel = 'Remove ' + label
+      remove.setAttribute('aria-pressed', 'true')
+      remove.onclick = () => { chip.onclick(); search.focus() }
+      return remove
+    }))
     $('scroll-panel').scrollTop = 0
+    const url = writeView(location.href, view)
+    if (url.href !== location.href) history[step ? 'pushState' : 'replaceState']({ page }, '', url)
   }
-
-  category.onchange = () => {
+  function sections() {
     choices(sub, 'All sections', lib.sectionsFor(category.value))
     sub.disabled = !category.value
-    applyFilters()
   }
-  sub.onchange = search.oninput = () => applyFilters()
-  $('search-clear').onclick = () => { search.value = ''; applyFilters(); search.focus() }
-  animFilter.onclick = () => { animatedOnly = !animatedOnly; applyFilters() }
+  // Also after back and forward, when the address has changed.
+  function restore() {
+    const view = readView(new URLSearchParams(location.search), catalog)
+    search.value = view.query
+    category.value = view.category
+    sections()
+    sub.value = view.section
+    tags = view.tags
+    sort.value = view.sort
+    animatedOnly = view.animated
+    filter()
+  }
+  category.onchange = () => { sections(); filter(true) }
+  sub.onchange = sort.onchange = () => filter(true)
+  search.oninput = () => filter()
+  $('search-clear').onclick = () => { search.value = ''; filter(); search.focus() }
+  animFilter.onclick = () => { animatedOnly = !animatedOnly; filter(true) }
   $('clear').onclick = () => {
     search.value = category.value = ''
     animatedOnly = false
-    category.onchange()
+    tags = []
+    sections()
+    filter(true)
     search.focus()
   }
   $('page-prev').onclick = () => {
@@ -908,26 +964,14 @@ async function start() {
     $('scroll-panel').scrollTop = 0
     $('page-next').focus({ preventScroll: true })
   }
-  choices(sub, 'All sections', [])
-  sub.disabled = true
-
   function locate(entry, scroll = true) {
     const meta = lib.get(entry)
     if (!meta) return
     $('location').textContent = meta.group + ' › ' + meta.section + ' › ' + entry.name
-    let p = lib.pageOf(filtered, entry)
-    if (p < 0) {
-      search.value = ''
-      animatedOnly = false
-      category.value = meta.group
-      choices(sub, 'All sections', lib.sectionsFor(category.value))
-      sub.disabled = false
-      sub.value = meta.section
-      filtered = lib.filter({ category: category.value, subcategory: sub.value, query: '' })
-      p = lib.pageOf(filtered, entry)
-      currentPage = p > 0 ? p : 1
-      renderPage()
-    } else if (p !== currentPage) {
+    // The chosen filters stay, also when they leave out the model on screen.
+    const p = lib.pageOf(filtered, entry)
+    if (p < 0) return
+    if (p !== currentPage) {
       currentPage = p
       renderPage()
     }
@@ -1019,9 +1063,7 @@ async function start() {
       const tools = hash === '#tools' || (direct && mode === 'tools')
       const gallery = !tools && (!direct || mode === 'library')
       layout(tools ? 'tools' : gallery ? 'library' : 'viewer')
-      if (gallery && !libraryRendered) {
-        renderPage()
-      }
+      if (gallery) restore()
       if (gallery && !model?.entry && !selected) {
         unmount()
         active = null

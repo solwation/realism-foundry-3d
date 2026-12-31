@@ -686,6 +686,15 @@ aside {
   font-weight: 600;
   color: var(--text-muted);
 }
+#tag-filter { margin: 0; padding: 0; border: 0; font-size: 13px; }
+#tag-filter summary { min-height: 32px; align-content: center; }
+#tag-filter .sort { margin: 4px 0; }
+#tag-filter .sort select { text-transform: none; }
+#tags .chip-row { flex-wrap: wrap; overflow: visible; margin-bottom: 6px; }
+#tags small { width: 100%; color: var(--text-muted); }
+#tags .chip:disabled { opacity: .5; }
+#active:empty { display: none; }
+
 .link-btn {
   margin-left: auto;
   border: 0;

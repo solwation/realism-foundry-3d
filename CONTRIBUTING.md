@@ -12,6 +12,15 @@
    metalness and roughness. For example, try a matte clay preset with
    `{ color: 0xb16952, metalness: 0, roughness: .78 }`. Optional detail functions
    return a colour map and a linear roughness map with roughness in green.
+   Describe a new saved model in [catalog.json](catalog.json) so that it can be
+   found. `path` is its lasting ID, and shared links use it. `tags` and `aliases`
+   are optional. Choose tags from the `tags` list at the top level, each with a
+   label and a group: Material, Theme, Season or Use. Add a tag there only when it
+   helps to find several models or a season. Tag a material only if it is a main
+   part of the object. [The test](test/search.test.js) compares it with the saved
+   file. Aliases are other words for the thing, in English. Do not repeat the name,
+   kind, category or finishes, which are searched already. The category comes
+   from the kind, in [site/search.js](site/search.js).
 4. Preview the old and new finish under the same light. Inspect scale against
    a familiar object, intersections, seams, silhouette and grazing reflections.
    Compare a close view with the smallest intended screen size.

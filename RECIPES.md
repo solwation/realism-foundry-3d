@@ -161,6 +161,11 @@ the preview and link keep the last valid model. Camera position and zoom stay
 local. With a photo skin, choose **Remove photo skin** to enable sharing.
 Links never include photos, their filenames or photo-derived textures.
 
+The library keeps its search, category, tags and sorting in the address, for
+example `?q=clock&tags=walnut&sort=name#library`. Share such an address
+with `#library` at the end to open the list. After a model is chosen the address
+ends with that model instead, and opens it first. **Copy link** shares only the model.
+
 The fragment `#model=1.<code>.<check>` carries base64url UTF-8 JSON with
 metres, recipe kind, saved example ID (or null) and named options sorted by
 key, including resolved defaults and seeds. A checksum covers the code and
