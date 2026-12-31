@@ -281,9 +281,11 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
 - **Always fully dressed:** `shirt`, `trousers`, `shoes`, and `skirt` do not accept
   `'none'`. Skirts and dresses include opaque knit leggings underneath — no underwear
   and no bare body surface under clothes.
-- **Clothes & accessories:** `top` (`t-shirt`, `button-up`), `bottom` (`trousers`,
-  `skirt`, `dress`), trainers (`shoes`, `shoeSize`, `shoeDetail`), hair, skin tones,
-  glasses, and hats use the same option names as `human`.
+- **Clothes & accessories:** `top` (`t-shirt`, `button-up`), `sleeves` (`rolled`,
+  `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, with `jacketColour` and
+  `jacketPattern`), `bottom` (`trousers`, `skirt`, `dress`), trainers (`shoes`,
+  `shoeSize`, `shoeDetail`), hair, skin tones, glasses, and hats use the same option
+  names as `human`.
 - **Poses, actions & live face:** `stand` (`flat`, `ramp`, `step`, `seat` with `seat`
   in `0.26–0.60` m, default `0.36` m), `hold` (`none`, `left`, `right`, `both`,
   `left-mug`, `right-mug` — no alcohol), `skeleton: 'humanoid'`, `animation: 'walk'`,
@@ -3133,7 +3135,7 @@ and shows the cuffs of a button-up. A zip jacket has a stand collar and drawn-in
 under a jacket or long sleeve are not drawn, apart from the opening and a little way in under its edges, so
 they cannot come through when an arm bends. An elbow can bend to 150°.
 
-Both work with trousers, skirt and dress. A scarf lies over the jacket and a tie under it. A long sleeve or
+Both work with trousers, skirt and dress, on both `human` and `child`. A scarf lies over the jacket and a tie under it. A long sleeve or
 jacket leaves out `watch` and `bracelet`, which it would cover. When a figure sits, up to 4.5 % of the lowest
 9 cm of the jacket lies more than 3 mm inside the fold of the lap.
 

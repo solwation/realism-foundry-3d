@@ -564,6 +564,7 @@ export function child(options) { return drain(childSteps(options)) }
 export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = never) {
   const o = { detail: 'high', skin: 'light', hair: 'short', hairDetail: 'high', hairColour: 'brown',
     eyebrowColour: 'followHair', eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal',
+    sleeves: 'rolled', jacket: 'none', jacketColour: 'navy', jacketPattern: 'plain',
     trousers: 'denim', shoes: 'charcoal', bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain',
     shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high',
     partyPattern: 'dots', eyeDetail: 'high', glasses: 'none', glassesColour: 'black', lenses: 'clear',
@@ -582,7 +583,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
-    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'],
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'button-up'], sleeves: ['rolled', 'long'], jacket: jacketCuts, jacketColour: Object.keys(clothColours), jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pattern: ['plain', 'stripes', 'checks', 'marl'],
     bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
@@ -595,7 +596,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
   return yield* buildPerson({
     ...o, figure: .25, muscle: 0, beard: 'none', beardColour: 'followHair', moustacheColour: 'followHair', grey: 0,
     complexion: 'random', shoeStyle: 'trainers', shoeEU: 0, heelRise: .036,
-    headphones: 'none', headphonesColour: 'black', sleeves: 'rolled', jacket: 'none', jacketColour: 'navy', jacketPattern: 'plain', tie: 'none', tieColour: 'navy', tiePattern: 'plain',
+    headphones: 'none', headphonesColour: 'black', tie: 'none', tieColour: 'navy', tiePattern: 'plain',
     scarf: 'none', scarfColour: 'red', scarfPattern: 'plain',
     earrings: 'none', necklace: 'none', ring: 'none', bracelet: 'none', watch: 'none', metal: 'gold',
     rest: 'none', legs: 'apart', feet: 'floor',

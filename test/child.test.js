@@ -1,9 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3 } from 'three'
+import { readFileSync } from 'node:fs'
+import { Box3, Ray, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { child, childHeight, childRanges, childSteps, human, humanActions, humanFace, skinTones } from '../src/people.js'
+import { hit } from '../src/hats.js'
+import { jacketCuts } from '../src/jackets.js'
+import { child, childHeight, childRanges, childSteps, clothColours, human, humanActions, humanFace, skinTones } from '../src/people.js'
 import { animations } from '../site/playback.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import { pixelRows } from '../ci/pixels.js'
@@ -185,6 +188,139 @@ test('child supports live face, glasses, hats, low detail, merged mesh, steps an
   near(loadedFace.get().smile, 0.7, 1e-5)
   near(loadedFace.get().blink, 0.5, 1e-5)
   scene.traverse(o => { if (o.isMesh) assert.ok(!FORBIDDEN_MESHES.has(o.name)) })
+})
+
+test('child jackets and long sleeves fit ages 4, 9 and 14 across weights, poses, bottoms, detail and GLB', async () => {
+  const placed = mesh => Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld))
+  const faces = mesh => { const { array } = mesh.geometry.index; return Array.from({ length: array.length / 3 }, (_, t) => [...array.subarray(3 * t, 3 * t + 3)]) }
+
+  function buried(root, size) {
+    const [cloth, legs] = ['Jacket', 'Trousers'].map(name => { const mesh = root.getObjectByName(name); return { rest: mesh.geometry.attributes.position, faces: faces(mesh), at: placed(mesh) } })
+    let low = Infinity, inner = 0, all = 0
+    for (let i = 0; i < cloth.rest.count; i++) low = Math.min(low, cloth.rest.getY(i))
+    const thighs = legs.faces.map(face => face.map(i => legs.at[i])), ray = new Ray(), at = new Vector3()
+    for (const face of cloth.faces) {
+      if (face.every(i => cloth.rest.getY(i) > low + .09 * size) || face.every(i => Math.abs(cloth.rest.getX(i)) < .08 * size && cloth.rest.getZ(i) < 0)) continue
+      const [a, b, c] = face.map(i => cloth.at[i])
+      ray.origin.copy(a).add(b).add(c).divideScalar(3)
+      ray.direction.copy(b).sub(a).cross(at.copy(c).sub(a))
+      const area = ray.direction.length()
+      if (!area) continue
+      ray.direction.normalize()
+      all += area
+      let near = .045 * size, inside = false
+      for (const [p, q, r] of thighs) if (ray.intersectTriangle(p, q, r, false, at)) {
+        const far = at.distanceTo(ray.origin)
+        if (far < near) { near = far; inside = p.clone().sub(q).cross(at.copy(r).sub(q)).dot(ray.direction) < 0 }
+      }
+      if (inside && near > .003) inner += area
+    }
+    return 100 * inner / all
+  }
+
+  function through(root, size) {
+    const jacket = root.getObjectByName('Jacket'), shirt = root.getObjectByName('Shirt')
+    const rest = jacket.geometry.attributes.position, worn = shirt.geometry.attributes.position
+    const at = placed(jacket).map(p => p.multiplyScalar(1000)), cloth = faces(jacket).flat().flatMap(i => at[i].toArray()), drawn = new Set(shirt.geometry.index.array)
+    const ahead = new Vector3(0, 0, 1).transformDirection(root.getObjectByName('upperChest').matrixWorld), points = placed(shirt)
+    const front = Array.from({ length: rest.count }, (_, i) => i).filter(i => rest.getZ(i) > .03 * size)
+    let worst = 0, low = Infinity
+    for (let i = 0; i < rest.count; i++) low = Math.min(low, rest.getY(i))
+    for (const i of drawn) {
+      if (worn.getZ(i) < .03 * size || worn.getY(i) < low + .12 * size) continue
+      const beside = Math.min(...front.filter(j => Math.abs(rest.getY(j) - worn.getY(i)) < .02 * size && rest.getX(j) * worn.getX(i) > 0).map(j => Math.abs(rest.getX(j))))
+      if (!(Math.abs(worn.getX(i)) > beside + .008 * size)) continue
+      const p = points[i].multiplyScalar(1000).addScaledVector(ahead, -40), far = hit(cloth, p, ahead)
+      if (far < 40) worst = Math.max(worst, 40 - far)
+    }
+    return worst
+  }
+
+  // Ages 4, 9, 14 at weight limits, standing, walking, running, seated, high & low detail
+  const cases = [
+    { age: 4, weight: -1, jacket: 'zip', seat: 0.28, top: 't-shirt' },
+    { age: 4, weight: 1, jacket: 'blazer', seat: 0.28, top: 'button-up', shirt: 'white' },
+    { age: 9, weight: 0, jacket: 'blazer', seat: 0.36, top: 'button-up', shirt: 'white' },
+    { age: 14, weight: -1, jacket: 'zip', seat: 0.44, top: 't-shirt' },
+    { age: 14, weight: 1, jacket: 'blazer', seat: 0.44, top: 'button-up', shirt: 'white' }
+  ]
+  for (const { seat, ...body } of cases) for (const detail of ['high', 'low']) {
+    const options = { ...body, detail, hair: 'none', skeleton: 'humanoid' }, what = JSON.stringify(options)
+    const size = childHeight(body.age) / 1.75, { root } = child(options)
+    const look = when => {
+      root.updateMatrixWorld(true)
+      const share = buried(root, size), out = through(root, size)
+      assert.ok(share < 4.5, `${share.toFixed(1)} % of the hem in a leg, ${when} ${what}`)
+      assert.ok(out < 4, `the shirt ${out.toFixed(1)} mm through, ${when} ${what}`)
+    }
+    look('standing')
+    for (const action of humanActions(root, { seat })) {
+      for (const t of action.name === 'Sit' ? [1] : [.25, .75]) {
+        action.sample(t * action.duration)
+        look(action.name + ' ' + t)
+      }
+      action.reset()
+    }
+  }
+
+  // Sleeve arm coverage and 150° elbow bend on 4 yr, 9 yr and 14 yr children
+  for (const age of [4, 9, 14]) for (const options of [{ jacket: 'blazer', top: 'button-up' }, { jacket: 'zip', top: 't-shirt' }, { top: 'button-up', sleeves: 'long' }]) {
+    const size = childHeight(age) / 1.75
+    const { root } = child({ age, ...options, hair: 'none', skeleton: 'humanoid' })
+    const what = JSON.stringify({ age, ...options })
+    const sleeves = root.getObjectByName(options.jacket ? 'Jacket' : 'Sleeves')
+    const { position, skinIndex, skinWeight } = sleeves.geometry.attributes
+    const elbow = root.getObjectByName('leftLowerArm').getWorldPosition(new Vector3())
+    const shoulder = root.getObjectByName('leftUpperArm').getWorldPosition(new Vector3())
+    const skin = root.getObjectByName('Skin')
+    const armX = shoulder.x, armTop = shoulder.y
+    const high = Math.max(...[...new Set(skin.geometry.index.array)].filter(i => skin.geometry.attributes.position.getX(i) > armX && skin.geometry.attributes.position.getY(i) < armTop).map(i => skin.geometry.attributes.position.getY(i)))
+    const cuff = Math.min(...Array.from({ length: position.count }, (_, i) => i).filter(i => position.getX(i) > armX).map(i => position.getY(i)))
+    assert.ok(high > cuff + .01 * size && high < elbow.y - .03 * size, `${high} ${cuff} ${elbow.y} ${what}`)
+    const at = degrees => { root.getObjectByName('leftLowerArm').rotation.x = -degrees * Math.PI / 180; root.updateMatrixWorld(true); return placed(sleeves) }
+    const straight = at(0), bent = at(150), bones = sleeves.skeleton.bones.map(b => b.name)
+    assert.ok(bent.flatMap(p => p.toArray()).every(Number.isFinite))
+    const shared = Array.from({ length: position.count }, (_, i) => i).filter(i => bones[skinIndex.getX(i)] === 'leftLowerArm' && skinWeight.getY(i) > 0)
+    assert.ok(shared.length >= 12, `${shared.length} vertices bend with both bones ${what}`)
+    for (const face of faces(sleeves)) for (let k = 0; k < 3; k++) {
+      const [a, b] = [face[k], face[(k + 1) % 3]], before = straight[a].distanceTo(straight[b]), after = bent[a].distanceTo(bent[b])
+      assert.ok(after < before + .09 * size, `${before} ${after} ${what}`)
+    }
+  }
+
+  // Trousers, skirt, dress, colours, patterns, static (no skeleton), merged low detail, GLB round-trip
+  for (const bottom of ['trousers', 'skirt', 'dress']) {
+    for (const jacket of ['blazer', 'zip']) {
+      const { root } = child({ age: 9, jacket, bottom, top: 'button-up', shirt: 'white', jacketColour: 'sand', jacketPattern: 'checks' })
+      assert.ok(root.getObjectByName('Jacket') && root.getObjectByName('Fastenings'))
+      if (bottom !== 'trousers') assert.ok(root.getObjectByName('Skirt'))
+      root.traverse(o => { if (o.isMesh) assert.ok(!FORBIDDEN_MESHES.has(o.name)) })
+    }
+  }
+  const sand = child({ age: 8, jacket: 'blazer', jacketColour: 'sand' }).root.getObjectByName('Jacket')
+  assert.equal(sand.material.color.getHex(), new (sand.material.color.constructor)(clothColours.sand).getHex())
+  const checked = child({ age: 8, jacket: 'zip', jacketPattern: 'checks' }).root.getObjectByName('Jacket')
+  assert.equal(checked.material.map.name, 'checks')
+
+  // Default child has no jacket
+  const plain = child({ age: 9 }).root
+  assert.ok(!plain.getObjectByName('Jacket') && !plain.getObjectByName('Fastenings'))
+
+  // Low detail + merged mesh + GLB export
+  const merged = child({ age: 10, jacket: 'zip', jacketPattern: 'marl', detail: 'low', meshes: 'merged', skeleton: 'humanoid' }).root
+  assert.ok(!merged.getObjectByName('Jacket') && merged.getObjectByName('Figure').userData.parts)
+  installCanvas()
+  const { root: glbChild } = child({ age: 7, jacket: 'blazer', top: 'button-up', shirt: 'white', detail: 'low', skeleton: 'humanoid' })
+  const bytes = await new GLTFExporter().parseAsync(glbChild, { binary: true })
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
+  assert.deepEqual(scene.getObjectByName('Jacket').geometry.attributes.position.array, glbChild.getObjectByName('Jacket').geometry.attributes.position.array)
+
+  // Validation and catalog match
+  for (const key of ['jacket', 'jacketColour', 'jacketPattern', 'sleeves']) {
+    assert.throws(() => child({ [key]: 'toString' }), RangeError)
+  }
+  const { parameters: p } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes.child
+  assert.deepEqual([p.jacket.enum, p.jacketColour.enum], [jacketCuts, Object.keys(clothColours)])
 })
 
 test('human remains unaffected by child additions', () => {
