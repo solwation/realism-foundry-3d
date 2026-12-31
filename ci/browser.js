@@ -266,7 +266,8 @@ async function check(browser, base, view) {
   }
   await page.click('.sections a[href="#library"]')
   step = 'filtered library'
-  await showBrowse()
+  // On a phone this has to show the list by itself, although a model was open before.
+  await page.locator('#search').waitFor()
   const listed = () => page.locator('#saved button:visible').allTextContents()
   const everything = catalog.saved.map(entry => entry.name)
   await page.fill('#search', 'WALNUT')
@@ -326,7 +327,7 @@ async function check(browser, base, view) {
   await page.click('#customize')
   assert.equal(await page.inputValue('#kind'), grinder.kind)
   await page.click('.sections a[href="#library"]')
-  await page.waitForSelector('#customize:enabled')
+  await page.waitForSelector('#customize:enabled', { state: 'attached' })
   await showBrowse()
   assert.equal(await item.getAttribute('aria-pressed'), 'true')
   await page.selectOption('#category', '')

@@ -267,6 +267,12 @@ $('back-to-library').onclick = () => {
   $('scroll-panel').scrollTop = savedScrollTop
 }
 
+// Choosing the library shows its list, also after a model has been open on a phone.
+document.querySelector('.sections a[href="#library"]').addEventListener('click', () => {
+  mobileView = 'browse'
+  syncMobileMode()
+})
+
 // Grid / List view toggle
 function setListView(list) {
   $('saved').classList.toggle('list-view', list)
