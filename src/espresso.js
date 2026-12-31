@@ -489,7 +489,8 @@ export function bean(options = {}) {
   // Laid out for a length of 1.
   const half = .36, back = .225, face = .1, fold = .085, rows = segments, side = Math.max(6, Math.ceil(segments / 2)), under = Math.max(6, Math.ceil(segments / 2)), around = 2 * side + under
   const at = (i, j) => {
-    const x = -Math.cos(Math.PI * i / rows), c = Math.sin(Math.PI * i / rows), wide = half * c * (1 - .05 * x)
+    // Rounding can take the last angle past π, and a power of a sine below 0 is not a number.
+    const x = -Math.cos(Math.PI * i / rows), c = Math.max(0, Math.sin(Math.PI * i / rows)), wide = half * c * (1 - .05 * x)
     // The crease wanders a little across the face and closes at the ends.
     const middle = .13 * Math.sin(2.6 * x + .3), t = j % around
     if (t > 2 * side) {

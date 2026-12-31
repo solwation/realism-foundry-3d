@@ -83,6 +83,20 @@ test('the round size comes from the model, whatever its segments are', () => {
   near(widestRing(root).radius, .0205)
   assert.equal(widestRing(board().root), null)
 })
+test('every number of segments that a recipe allows gives a sound model', () => {
+  assert.deepEqual(Object.keys(factories).sort(), [...segmented].sort())
+  for (const kind of segmented) {
+    const { min, max } = recipes[kind].parameters.segments
+    for (let segments = min; segments <= max; segments++) factories[kind]({ segments }).root.traverse(({ name, geometry }) => {
+      if (geometry) for (const attribute of ['position', 'normal']) {
+        // One number that is not finite makes the sum so too.
+        let sum = 0
+        for (const n of geometry.attributes[attribute].array) sum += n
+        assert.ok(Number.isFinite(sum), `${kind} at ${segments}: ${attribute} of ${name}`)
+      }
+    })
+  }
+})
 test('advice compares sizes and leaves the model and its options alone', () => {
   const advise = (kind, params, { root }) => adviceFor({ recipe: recipes[kind], params, size: measure(kind, params, root), view: .3, ...screen })
   const params = Object.freeze({ radius: .1, segments: 48 }), model = saucer(params)
