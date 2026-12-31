@@ -13,7 +13,7 @@ export const gripRange = [.015, .05, .035]
 /** The height of a seat, floor to sitting surface, in metres. */
 export const seatRange = [.38, .8, .45]
 /** What a seated figure can rest on besides the seat, in metres: a surface and its near edge, and a round ring for the feet. */
-export const restRanges = { surface: [.65, 1.2, .75], surfaceEdge: [.15, .5, .26], ringHeight: [.05, .45, .05], ringRadius: [.1, .25, .145] }
+export const restRanges = { surface: [.65, 1.2, .75], surfaceEdge: [.15, .5, .26], surfaceTurn: [-60, 60, 0], ringHeight: [.05, .45, .05], ringRadius: [.1, .25, .145] }
 /** Which leg lies over the other, and where they cross. */
 export const crossings = { apart: null, 'left-knee': ['left', 'knee'], 'right-knee': ['right', 'knee'], 'left-ankle': ['left', 'ankle'], 'right-ankle': ['right', 'ankle'] }
 
@@ -229,7 +229,7 @@ function* crossLeg(p, size, side, where, between, spread) {
  * Lowers a hand until the palm lies on what gap() measures, as a map from bone to metres, then each finger until its
  * skin meets it. gap() is made in steps. place(height) puts the wrist there and returns the way the hand points.
  */
-function* layPalm(p, side, size, { height, gap: measure, place, thumb, flat, fresh = flat, roll = 0 }, spent) {
+function* layPalm(p, side, size, { height, gap: measure, place, thumb, flat, fresh = flat, roll = 0, inner = v(side === 'left' ? -1 : 1, 0, 0) }, spent) {
   const s = side === 'left' ? 1 : -1
   const bends = new Map(digits.flatMap(digit => limb.map((part, i) => [side + digit + part, (flat ? [.4, .36, .2] : [.12, .30, .16])[i]])))
   let lift = 0, ball = 0
@@ -237,7 +237,7 @@ function* layPalm(p, side, size, { height, gap: measure, place, thumb, flat, fre
     for (const name of [...bends.keys(), ...fresh ? ['Metacarpal', 'Proximal'].map(part => side + 'Thumb' + part) : []]) p.bones.get(name).quaternion.identity()
     const along = place(height)
     // The palm down: the index finger lies on the inside.
-    layHand(p, side, along, v(-s, roll, 0))
+    layHand(p, side, along, inner.clone().setY(roll))
     const across = handFrame(p, side).across.applyQuaternion(p.facing(side + 'Hand')).toArray()
     for (const [name, by] of bends) p.bend(name, across, s*by)
     // The ball of the thumb lifts out to the side.
@@ -269,28 +269,53 @@ function* layPalm(p, side, size, { height, gap: measure, place, thumb, flat, fre
 
 const short = (ring, seat) => `The feet do not reach a ring at ${ring.y} m from a seat at ${seat} m. Raise the ring or lower the seat`
 
-/** Lays a hand flat on a level surface, with the elbow as low as the surface's edge lets the arm hang. */
-function* restHand(p, side, size, { top, edge, arm }, gap, spent) {
+// Where the wrist goes on a surface: before the shoulder, or as much further over the edge as the hand needs.
+function wristOn(p, side, size, { top, edge, turn, straight = .94 }) {
   const s = side === 'left' ? 1 : -1, shoulder = p.place(side + 'UpperArm'), length = (a, b) => p.rest.get(side + a).distanceTo(p.rest.get(side + b))
-  const reach = .94*(length('UpperArm', 'LowerArm') + length('LowerArm', 'Hand')), near = edge + .035*size, x = s*.165*size
-  // Just inside the edge or a little ahead of the shoulder, so the rest of the table stays free, and no further than the arm goes.
-  const far = shoulder.z + Math.sqrt(Math.max(0, reach*reach - (x - shoulder.x)**2 - (top + .03*size - shoulder.y)**2)), wrist = v(x, 0, Math.max(near, Math.min(far, shoulder.z + .2*size)))
+  const reach = straight*(length('UpperArm', 'LowerArm') + length('LowerArm', 'Hand')), near = edge + .035*size, x = s*.165*size, level = reach*reach - (top + .03*size - shoulder.y)**2
+  if (!turn) {
+    // Just inside the edge or a little ahead of the shoulder, so the rest of the table stays free, and no further than the arm goes.
+    const far = shoulder.z + Math.sqrt(Math.max(0, level - (x - shoulder.x)**2))
+    return { shoulder, wrist: v(x, 0, Math.max(near, Math.min(far, shoulder.z + .2*size))), fits: far >= near }
+  }
+  // Straight in over an edge that runs aslant. Along it the wrist stays as near the shoulder as it can.
+  const ahead = v(Math.sin(turn), 0, Math.cos(turn)), wrist = v(x, 0, shoulder.z + .2*size), over = near - wrist.dot(ahead)
+  if (over > 0) wrist.addScaledVector(ahead, over)
+  const off = wrist.clone().sub(shoulder).setY(0), beside = off.clone().addScaledVector(ahead, -off.dot(ahead)), room = Math.sqrt(Math.max(0, level - off.dot(ahead)**2))
+  if (beside.length() > .6*room) wrist.addScaledVector(beside, .6*room/beside.length() - 1)
+  return { shoulder, wrist, fits: level > off.dot(ahead)**2 }
+}
+
+// For a surface further off the arm goes straighter, and the trunk leans until every hand in rest reaches it, no more
+// than 30 degrees. The head stays level.
+function leanTo(p, sides, size, board) {
+  const across = [Math.cos(board.turn), 0, -Math.sin(board.turn)], fits = () => sides.every(side => wristOn(p, side, size, board).fits)
+  if (!fits()) board.straight = .985
+  for (let lean = 0; lean < .52 && !fits(); lean += .02) {
+    for (const [name, by] of [['spine', .15], ['chest', .45], ['upperChest', .4], ['neck', -.25], ['head', -.45]]) p.bend(name, across, .02*by)
+  }
+}
+
+/** Lays a hand flat on a level surface, with the elbow as low as the surface's edge lets the arm hang. */
+function* restHand(p, side, size, board, gap, spent) {
+  const { top, edge, turn, arm } = board, s = side === 'left' ? 1 : -1, { shoulder, wrist, fits } = wristOn(p, side, size, board), round = new Quaternion().setFromAxisAngle(v(0, 1, 0), turn)
   if (top > shoulder.y - .06*size) throw RangeError(`A surface at ${top} m is too high to rest a hand on from this seat. The shoulder is at ${shoulder.y.toFixed(2)} m`)
-  if (far < near) throw RangeError(`The ${side} hand does not reach a surface at ${top} m with its edge ${edge} m ahead. Bring it nearer`)
+  if (!fits) throw RangeError(`The ${side} hand does not reach a surface at ${top} m with its edge ${edge} m ahead. Bring it nearer`)
+  const inner = v(-s, 0, 0).applyQuaternion(round)
   let swing = .25
   const place = height => {
-    p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist.setY(height), v(s*Math.sin(swing), -Math.cos(swing), -.2))
+    p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist.setY(height), v(s*Math.sin(swing), -Math.cos(swing), -.2).applyQuaternion(round))
     // The hand goes on from the forearm, a little straighter ahead.
     const way = p.place(side + 'Hand').sub(p.place(side + 'LowerArm')).setY(0).normalize()
-    return way.lerp(v(-s*.12, 0, 1), .45).normalize().setY(-.06).normalize()
+    return way.lerp(v(-s*.12, 0, 1).applyQuaternion(round), .45).normalize().setY(-.06).normalize()
   }
-  const height = yield* layPalm(p, side, size, { height: top + .03*size, gap, place, thumb: true, flat: true }, spent)
+  const height = yield* layPalm(p, side, size, { height: top + .03*size, gap, place, thumb: true, flat: true, inner }, spent)
   const free = () => arm(side) > .001
   if (free()) return
-  if ((yield* least(.25, 1.75, function* (by) { if (spent()) yield; swing = by; layHand(p, side, place(height), v(-s, 0, 0)); return free() })) === null)
+  if ((yield* least(.25, 1.75, function* (by) { if (spent()) yield; swing = by; layHand(p, side, place(height), inner); return free() })) === null)
     throw RangeError(`The ${side} arm does not clear the edge of a surface at ${top} m. Lower it, raise the seat or move the edge`)
   swing += .02
-  yield* layPalm(p, side, size, { height, gap, place, thumb: true, flat: true }, spent)
+  yield* layPalm(p, side, size, { height, gap, place, thumb: true, flat: true, inner }, spent)
 }
 
 /**
@@ -300,7 +325,7 @@ function* restHand(p, side, size, { top, edge, arm }, gap, spent) {
  * rested() are steps to take once the legs lie still. In a skirt knees is how far from the middle they go when the legs meet. Its cloth spans the thighs and carries the thumbs too.
  *
  * plan holds what differs from that: crossing [side, 'knee' or 'ankle'] with between to measure the legs, press() to
- * let them give where they lie on each other, ring { y, radius, tube, z, lift(side) } for the feet, and board { top, edge, arm(side), free(side) }
+ * let them give where they lie on each other, ring { y, radius, tube, z, lift(side) } for the feet, and board { top, edge, turn, arm(side), free(side) }
  * with the hands in rest flat on it. A rest out of reach throws a RangeError.
  * between and press() are made in steps.
  */
@@ -387,6 +412,7 @@ export function* sitSteps(p, seat, size, { under, over, gaps, hands, knees, rest
     if (plan.press) yield* plan.press()
   }
   if (rested) yield* rested()
+  if (board) leanTo(p, rest, size, board)
   for (const side of rest) yield* restHand(p, side, size, board, () => gaps(side, board.top), spent)
   // Over crossed knees the hand on its own thigh finds its place first.
   for (const side of crossing?.[1] === 'knee' ? [...hands].sort((a, b) => (b === crossing[0]) - (a === crossing[0])) : hands) {

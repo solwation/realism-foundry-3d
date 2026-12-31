@@ -24,27 +24,29 @@ export function seatProp(height, ring) {
 }
 
 /** The table that a hand rests on: a board from its near edge and away, on two gables. */
-export function surfaceProp({ top, edge }) {
+export function surfaceProp({ top, edge, turn }) {
   const { thick, deep, wide } = BOARD, middle = edge + deep/2
   return prop('Surface', mergeGeometries([new BoxGeometry(wide, thick, deep).translate(0, top - thick/2, middle),
-    ...[-1, 1].map(s => new BoxGeometry(.03, top - thick, deep - .1).translate(s*(wide/2 - .015), (top - thick)/2, middle))]))
+    ...[-1, 1].map(s => new BoxGeometry(.03, top - thick, deep - .1).translate(s*(wide/2 - .015), (top - thick)/2, middle))]).rotateY(turn))
 }
 
 /**
  * What a seated figure rests on besides the seat, from the recipe's own options, or undefined for none.
  * held names the hands that are taken and below how far what they hold reaches under the grip.
  */
-export function restPlan({ seat, rest, surface, surfaceEdge, legs, feet, ringHeight: ring, ringRadius }, held, below = .06) {
+export function restPlan({ seat, rest, surface, surfaceEdge, surfaceTurn, legs, feet, ringHeight: ring, ringRadius }, held, below = .06) {
   const hands = { none: [], left: ['left'], right: ['right'], both: ['left', 'right'] }[rest], taken = hands.find(side => held.includes(side))
   if (taken) throw RangeError(`The ${taken} hand holds something and cannot rest on the surface. Choose the other hand`)
   const crossing = crossings[legs]
   if (feet === 'ring' && crossing?.[1] === 'ankle') throw RangeError('Crossed ankles need the floor. Choose crossed knees or both feet on the ring')
   if (feet === 'ring' && ring > seat - PAD - TUBE) throw RangeError(`A ring at ${ring} m does not fit under a seat at ${seat} m. Lower the ring or raise the seat`)
   if (!hands.length && !crossing && feet === 'floor') return
-  return { crossing, rest: hands, below, board: hands.length ? { top: surface, edge: surfaceEdge } : undefined, ring: feet === 'ring' ? { y: ring, radius: ringRadius, tube: TUBE, z: SEAT.z } : undefined }
+  return { crossing, rest: hands, below, board: hands.length ? { top: surface, edge: surfaceEdge, turn: surfaceTurn*Math.PI/180 } : undefined, ring: feet === 'ring' ? { y: ring, radius: ringRadius, tube: TUBE, z: SEAT.z } : undefined }
 }
 
-// How far a point is from the board, below zero inside it.
+// How far ahead a point is, counted square to the board's edge, and how far to its side.
+const aheadOn = ({ turn }, x, z) => x*Math.sin(turn) + z*Math.cos(turn), besideOn = ({ turn }, x, z) => x*Math.cos(turn) - z*Math.sin(turn)
+// How far a point is from the board, below zero inside it. x and z are its own.
 function fromBoard({ top, edge }, x, y, z) {
   const { thick, deep, wide } = BOARD, out = [Math.abs(x) - wide/2, Math.abs(y - top + thick/2) - thick/2, Math.abs(z - edge - deep/2) - deep/2]
   return Math.min(Math.max(...out), 0) + Math.hypot(...out.map(d => Math.max(d, 0)))
@@ -253,10 +255,11 @@ export function contacts(root, skeleton) {
   function clearance(board, parts) {
     let least = Infinity
     for (const { position: at, index } of parts) {
-      for (let i = 0; i < at.length; i += 3) least = Math.min(least, fromBoard(board, at[i], at[i+1], at[i+2]))
+      const x = i => besideOn(board, at[i], at[i+2]), z = i => aheadOn(board, at[i], at[i+2])
+      for (let i = 0; i < at.length; i += 3) least = Math.min(least, fromBoard(board, x(i), at[i+1], z(i)))
       for (let i = 0; i < index.length; i++) {
-        const a = 3*index[i], b = 3*index[i%3 === 2 ? i - 2 : i + 1], over = (board.edge + 1e-4 - at[a+2])/(at[b+2] - at[a+2])
-        if (over > 0 && over < 1) least = Math.min(least, fromBoard(board, at[a] + over*(at[b] - at[a]), at[a+1] + over*(at[b+1] - at[a+1]), board.edge + 1e-4) - 1e-4)
+        const a = 3*index[i], b = 3*index[i%3 === 2 ? i - 2 : i + 1], over = (board.edge + 1e-4 - z(a))/(z(b) - z(a))
+        if (over > 0 && over < 1) least = Math.min(least, fromBoard(board, x(a) + over*(x(b) - x(a)), at[a+1] + over*(at[b+1] - at[a+1]), board.edge + 1e-4) - 1e-4)
       }
     }
     return least

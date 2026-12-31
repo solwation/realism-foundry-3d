@@ -651,6 +651,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   if (o.complexion !== 'random' && !skinNames.includes(o.complexion)) throw RangeError('Unknown complexion: ' + o.complexion)
   if (!Number.isInteger(o.seed) || !Number.isInteger(o.moles)) throw RangeError('Expected seed and moles as whole numbers')
   if (!Number.isInteger(o.age)) throw RangeError('Expected age in whole years')
+  if (!Number.isInteger(o.surfaceTurn)) throw RangeError('Expected surfaceTurn in whole degrees')
   if (held && !['left', 'right', 'both'].includes(o.hold)) throw RangeError('Choose the hand that holds it: left, right or both')
   if (o.bottom === 'dress' && o.shirt === 'none') throw RangeError('A dress takes its colour from the shirt. Choose a shirt colour')
   return yield* buildPerson(o, { photo, held, isChild: false }, spent)

@@ -642,6 +642,7 @@
         "rest":{"enum":["none","left","right","both"],"default":"none","when":{"stand":["seat"]}},
         "surface":{"min":0.65,"max":1.2,"default":0.75,"when":{"stand":["seat"],"rest":["left","right","both"]},"minWith":{"seat":0.38,"height":1.45,"figure":0},"maxWith":{"seat":0.8}},
         "surfaceEdge":{"min":0.15,"max":0.5,"default":0.26,"when":{"stand":["seat"],"rest":["left","right","both"]},"minWith":{"rest":"both","seat":0.76,"surface":1.04},"maxWith":{"height":2.1,"seat":0.45,"surface":0.9}},
+        "surfaceTurn":{"min":-60,"max":60,"default":0,"integer":true,"when":{"stand":["seat"],"rest":["left","right","both"]},"minWith":{"rest":"right","surfaceEdge":0.35},"maxWith":{"surfaceEdge":0.35}},
         "hold":{"enum":["none","left","right","both","left-mug","right-mug"],"default":"none"},
         "grip":{"min":0.015,"max":0.05,"default":0.035,"when":{"hold":["right","left","both"]}},
         "skeleton":{"enum":["none","humanoid"],"default":"none"},

@@ -32,14 +32,15 @@ const spread = ({ at, bone, faces }, keep, step = .004) => faces.filter(f => f.e
 })
 
 /** The hand lies flat on the board, and nothing else is where the board is. */
-function rests(parts, side, { surface = .75, surfaceEdge = .26 }, name) {
+function rests(parts, side, { surface = .75, surfaceEdge = .26, surfaceTurn = 0 }, name) {
+  const turn = surfaceTurn*Math.PI/180, ahead = p => p.x*Math.sin(turn) + p.z*Math.cos(turn), beside = p => p.x*Math.cos(turn) - p.z*Math.sin(turn)
   const { at, bone } = parts.Skin, low = part => Math.min(...at.filter((_, i) => bone[i].startsWith(side + part)).map(p => p.y)) - surface
   for (const part of ['Hand', 'IndexDistal', 'MiddleDistal', 'RingDistal', 'LittleDistal']) assert.ok(low(part) > -.0005 && low(part) < .005, `${name}: ${side}${part} is ${low(part)} from the surface`)
   // A claw stands on its fingertips. A flat hand has every joint near the surface.
   for (const part of ['IndexProximal', 'MiddleProximal', 'RingProximal', 'LittleProximal', 'ThumbDistal']) assert.ok(low(part) < .02, `${name}: ${side}${part} stands ${low(part)} up`)
-  const wrist = at.filter((_, i) => bone[i] === side + 'Hand').reduce((least, p) => Math.min(least, p.z), Infinity)
+  const wrist = at.filter((_, i) => bone[i] === side + 'Hand').reduce((least, p) => Math.min(least, ahead(p)), Infinity)
   assert.ok(wrist > surfaceEdge - .03, `${name}: the palm lies past the edge at ${wrist}`)
-  for (const [p, on] of all(parts)) assert.ok(!(Math.abs(p.x) < .4999 && p.z > surfaceEdge + .0005 && p.y < surface - .0005 && p.y > surface - .0395), `${name}: ${on} is in the board at ${p.toArray()}`)
+  for (const [p, on] of all(parts)) assert.ok(!(Math.abs(beside(p)) < .4999 && ahead(p) > surfaceEdge + .0005 && p.y < surface - .0005 && p.y > surface - .0395), `${name}: ${on} is in the board at ${p.toArray()}`)
 }
 
 test('a free hand rests flat on a surface, also at the limits', () => {
@@ -56,6 +57,25 @@ test('a free hand rests flat on a surface, also at the limits', () => {
     if (!options.hold) assert.ok(at.every((p, i) => !bone[i].startsWith(other + 'Hand') || p.y < (options.surface ?? .75) + .05), name)
   }
   for (const side of ['left', 'right']) rests(seen(human({ ...quick, ...bar, rest: 'both' }).root), side, bar, 'both')
+})
+
+test('a hand rests on a counter that runs aslant or stands further away', () => {
+  // The edge of the bar's counter is 0.43 m from the middle of its stools, which is 2 cm ahead of the origin.
+  const far = { ...bar, surfaceEdge: .45 }
+  for (const [side, options] of [
+    ['left', { ...far, surfaceTurn: 50 }], ['right', { ...far, surfaceTurn: -50, hold: 'left' }], ['left', { ...far, surfaceTurn: 50, height: 1.65, figure: 0, bottom: 'dress' }],
+    ['left', far], ['right', { ...far, height: 1.65, figure: 0, feet: 'ring', ringHeight: .3, bottom: 'skirt' }], ['left', { ...far, height: 1.65, figure: 0, hold: 'right-mug' }],
+    ['left', { ...far, surfaceTurn: 50, top: 'button-up', jacket: 'blazer' }], ['left', { ...far, height: 1.65, figure: 0, jacket: 'zip' }],
+    ['left', { surfaceTurn: 60, surfaceEdge: .35 }], ['right', { surfaceTurn: -60, surfaceEdge: .35, detail: 'high' }], ['right', { surfaceTurn: 30, ...bar }],
+    ['left', { ...far, surfaceTurn: 50, height: 1.45, figure: 0, weight: 1, muscle: -1 }], ['left', { ...far, surface: 1.1, surfaceTurn: 50, height: 2.1, weight: -1, muscle: 1 }]]) {
+    const name = `${side} ${JSON.stringify(options)}`, { root } = human({ ...quick, ...options, rest: side }), parts = seen(root)
+    rests(parts, side, options, name)
+    // The whole hand is on it, and the trunk leans no more than it needs to.
+    const turn = (options.surfaceTurn ?? 0)*Math.PI/180, { at, bone } = parts.Skin
+    assert.ok(at.every((p, i) => !RegExp(`^${side}(Hand|Thumb|Index|Middle|Ring|Little)`).test(bone[i]) || p.x*Math.sin(turn) + p.z*Math.cos(turn) > (options.surfaceEdge ?? .26)), name + ': the hand is past the edge')
+    assert.ok(v(0, 1, 0).applyQuaternion(root.getObjectByName('upperChest').getWorldQuaternion(new T.Quaternion())).y > Math.cos(.62), name + ': the trunk leans too far')
+  }
+  for (const side of ['left', 'right']) rests(seen(human({ ...quick, ...bar, surfaceTurn: 30, rest: 'both' }).root), side, { ...bar, surfaceTurn: 30 }, 'both aslant')
 })
 
 /** How deep the points lie in a closed leg, from how much of their surroundings it fills. */
@@ -164,10 +184,10 @@ test('a pose that does not fit is refused and never clamped', () => {
   for (const [options, message] of [
     [{ rest: 'left', hold: 'left' }, /left hand holds something/], [{ rest: 'both', hold: 'right-mug' }, /right hand holds something/],
     [{ legs: 'left-ankle', feet: 'ring' }, /ankles need the floor/], [{ rest: 'left', surface: 1.2 }, /too high|does not clear/], [{ rest: 'left', surface: .65, height: 1.9 }, /cuts the legs/],
-    [{ rest: 'right', surfaceEdge: .5 }, /right hand does not reach a surface at 0.75 m with its edge 0.5 m ahead/], [{ rest: 'left', surfaceEdge: .15, height: 2.1, surface: .9, weight: 1 }, /edge of the surface/],
+    [{ rest: 'right', surfaceEdge: .5, height: 1.45 }, /right hand does not reach a surface at 0.75 m with its edge 0.5 m ahead/], [{ rest: 'left', surfaceEdge: .15, height: 2.1, surface: .9, weight: 1 }, /edge of the surface/],
     [{ feet: 'ring', ringHeight: .05, seat: .8 }, /do not reach a ring at 0.05 m/], [{ feet: 'ring', ringHeight: .45 }, /does not fit under a seat/], [{ feet: 'ring', ringHeight: .15 }, /calves meet the seat at 0.45 m with the feet on a ring at 0.15 m/], [{ feet: 'ring', ringHeight: .3, seat: .76, height: 1.45, figure: 0 }, /do not reach a ring/],
     [{ legs: 'left-knee', rest: 'left' }, /cuts the legs.*cross the ankles instead/],
-    [{ surface: .5 }, /surface/], [{ surface: 1.3 }, /surface/], [{ ringHeight: .6 }, /ringHeight/], [{ ringRadius: 0 }, /ringRadius/], [{ surfaceEdge: 1 }, /surfaceEdge/], [{ rest: 'none such' }, /rest/], [{ legs: 'crossed' }, /legs/], [{ legs: 'toString' }, /legs/], [{ feet: 'bar' }, /feet/]])
+    [{ surface: .5 }, /surface/], [{ surface: 1.3 }, /surface/], [{ ringHeight: .6 }, /ringHeight/], [{ ringRadius: 0 }, /ringRadius/], [{ surfaceEdge: 1 }, /surfaceEdge/], [{ surfaceTurn: 61 }, /surfaceTurn/], [{ surfaceTurn: .5 }, /surfaceTurn/], [{ rest: 'none such' }, /rest/], [{ legs: 'crossed' }, /legs/], [{ legs: 'toString' }, /legs/], [{ feet: 'bar' }, /feet/]])
     assert.throws(() => human({ ...low, ...options }), error => error instanceof RangeError && message.test(error.message) || assert.fail(`${JSON.stringify(options)}: ${error.message}`))
 })
 

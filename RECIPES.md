@@ -2700,6 +2700,7 @@ These options do nothing in other stands.
 ```sh
 npm run make -- human at-the-table.glb '{"stand":"seat","rest":"left","surface":0.75,"hold":"right","legs":"right-ankle"}'
 npm run make -- human on-a-stool.glb '{"stand":"seat","seat":0.76,"feet":"ring","ringHeight":0.3,"rest":"right","surface":1.04}'
+npm run make -- human turned-to-the-room.glb '{"stand":"seat","seat":0.76,"rest":"left","surface":1.04,"surfaceEdge":0.45,"surfaceTurn":50}'
 npm run make -- human crossed-knees.glb '{"figure":0,"bottom":"skirt","stand":"seat","legs":"left-knee"}'
 ```
 
@@ -2713,6 +2714,11 @@ npm run make -- human crossed-knees.glb '{"figure":0,"bottom":"skirt","stand":"s
   **surface** is its height, 0.65–1.2 m, default 0.75, and **surfaceEdge** how far its near edge is ahead of
   the origin, 0.15–0.5 m, default 0.26. The wrist lies just inside the edge or 0.2 m ahead of the shoulder,
   whichever is further. With the edge at 0.15 m the hand of a man of 1.75 m ends about 0.4 m ahead.
+  When the hand would not reach, the arm straightens and the trunk leans, by up to 30 degrees with the head level.
+- **surfaceTurn** lets the edge run aslant, in whole degrees from −60 to 60, default 0. Then **surfaceEdge** is the
+  distance straight in to the edge. Above 0 the surface lies toward the person's left, so rest the left hand, and
+  below 0 toward the right. A guest turned 50° from a counter uses 50 or −50. At 60 the elbow needs the edge at
+  about 0.35 m, and tall people further off.
 - `Seat` becomes an open stool with a ring, and `Surface` is a table 1 m wide. Both are separate meshes
   that you can hide.
 
