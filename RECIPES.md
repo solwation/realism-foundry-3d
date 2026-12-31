@@ -1097,6 +1097,43 @@ generator for changes over time.
 | banquette | 11 | 23,348 | 5,492 |
 | loungeTable | 3 | 3,200 | 960 |
 
+### Sofa and armchair
+
+An upholstered sofa on turned legs, with loose crowned cushions, a cord along
+their edges and a chaise on either side or none. One seat without a chaise is the
+armchair. Select the `sofa` module.
+
+```sh
+npm run make -- sofa corner.glb '{"chaise":"left","fabric":"blueGrey"}'
+npm run make -- sofa two-seater.glb '{"width":1.9,"chaise":"none","legs":"walnut"}'
+npm run make -- sofa chair.glb '{"width":0.89,"chaise":"none"}'
+```
+
+| Option | Default | Allowed | |
+| --- | --- | --- | --- |
+| width | 2.82 m | 0.7–3.6 | Over the arms, chaise included |
+| depth | 0.89 m | 0.75–1.1 | Of the part with ordinary seats |
+| seats | auto | auto, 1–4 | Beside the chaise. Auto fits seats of about 0.9 m. Each needs 0.44 m |
+| chaise | right | left, right, none | The sitter's side |
+| chaiseWidth, chaiseDepth | 0.9, 1.58 m | 0.7–1.1, 1.2–1.9 | |
+| fabric | sage | 13 plain colours | |
+| legs | oak | oak, walnut, black | |
+| detail | high | high, low | Low has no weave and coarser cushions |
+
+The default is 12,360 triangles in two meshes, `Upholstery` and `Legs`. Low has 4,360.
+
+```js
+import { sofa } from './src/realism-foundry-3d/sofa.js'
+const { root, seats } = sofa({ chaise: 'left' })
+```
+
+Everything a host needs follows the options, in metres in the sofa's own space.
+`seats` has a `seat` point for everyone, with `feet` on the floor or `legsUp` on
+the chaise. `root.userData.surfaces` is where things can lie. `root.userData.footprint`
+is what people walk into: `solid` backs and arms, and seats that can be stood on.
+A host with its own cloth passes `sofa(options, { cloth, wood })`. Then the weave is
+left out and the host's materials are used as they are.
+
 ### Loft bed
 
 Select the `loftBed` sync module. The [clear desk](examples/loft-bed.glb)

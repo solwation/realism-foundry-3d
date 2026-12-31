@@ -13,6 +13,7 @@ import { bean, espresso, espressoPoints, grinder, jug } from './src/espresso.js'
 import { spoon } from './src/spoon.js'
 import { stool, banquette, loungeTable } from './src/furniture.js'
 import { loftBed } from './src/loft-bed.js'
+import { sofa } from './src/sofa.js'
 import { belongings } from './src/belongings.js'
 import { oktoberfest } from './src/oktoberfest.js'
 import { waterfront } from './src/waterfront.js'
@@ -41,7 +42,7 @@ import { segmentPanel } from './segments.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -146,7 +147,7 @@ function frame(bounds){
   }
   const lying=kind==='spoon'||kind==='scoop'
   const flat=(kind==='newYear'&&params.piece==='confetti')||(kind==='belongings'&&(['napkin','phone','bowl'].includes(params.item)||params.hanging==='no'))||kind==='coaster'||kind==='strainer'||kind==='slab'||(kind==='toolMat'&&params.layout==='bare')
-  const view=kind==='waterfront'&&['quay','harbour'].includes(params.item)?new T.Vector3(0,0,.81):kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):kind==='belongings'&&!flat&&['coat','scarf'].includes(params.item)?new T.Vector3(1,.19,.5):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'?.34:.19,1)
+  const view=kind==='waterfront'&&['quay','harbour'].includes(params.item)?new T.Vector3(0,0,.81):kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):kind==='belongings'&&!flat&&['coat','scarf'].includes(params.item)?new T.Vector3(1,.19,.5):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'||kind==='sofa'?.34:.19,1)
   // A ceiling is seen from the floor.
   if(kind==='cofferedCeiling')view.set(-.31,-1,.69)
   camera.position.copy(controls.target).add(view.multiplyScalar(d))
@@ -394,7 +395,7 @@ function fields(){
         container.append(help)
       }
       input.onchange=()=>{
-        params[key]=typeof choices[0]==='number'?Number(input.value):input.value
+        params[key]=choices.find(choice=>String(choice)===input.value)
         if(kind==='human' && (key==='shoes'||key==='shoeStyle') && (params.shoes==='none'||params.shoeStyle==='classic')){
           params.shoeEU=0
           $('option-shoeEU').value='0'
@@ -564,7 +565,7 @@ async function start(){
     ['Bar','Bar tools','shaker jigger strainer scoop corkscrew coaster toolMat'],
     ['Bar','Equipment','fridge glassShelf taps bell chalkboard'],
     ['Exterior','Waterfront','waterfront'],
-    ['Interior','Furniture','stool banquette loungeTable loftBed belongings'],
+    ['Interior','Furniture','sofa stool banquette loungeTable loftBed belongings'],
     ['Interior','Plants','palm'],
     ['Interior','Decor & lighting','clock lamp winter summer oktoberfest newYear gramophone'],
     ['Interior','Materials','board slab'],

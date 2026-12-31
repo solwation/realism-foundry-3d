@@ -313,6 +313,21 @@
         "detail":{"enum":["high","low"],"default":"high"}
       }
     },
+    "sofa": {
+      "origin":"centre of the seating part's footprint on Y=0, sitters facing +Z with their left arm at +X, a chaise reaching further along +Z",
+      "example":{"width":2.4,"chaise":"left","fabric":"blueGrey","legs":"walnut","detail":"low"},
+      "parameters":{
+        "width":{"min":0.7,"minWith":{"chaise":"none"},"max":3.6,"default":2.82},
+        "depth":{"min":0.75,"max":1.1,"default":0.89},
+        "seats":{"enum":["auto",1,2,3,4],"default":"auto","sameAsDefault":2},
+        "chaise":{"enum":["left","right","none"],"default":"right"},
+        "chaiseWidth":{"min":0.7,"max":1.1,"default":0.9,"when":{"chaise":["left","right"]}},
+        "chaiseDepth":{"min":1.2,"max":1.9,"default":1.58,"when":{"chaise":["left","right"]}},
+        "fabric":{"enum":["sage","sand","white","cream","greige","taupe","lightGrey","grey","blueGrey","olive","wine","charcoal","black"],"default":"sage"},
+        "legs":{"enum":["oak","walnut","black"],"default":"oak"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "loftBed": {
       "origin":"centre of footprint on Y=0, X along mattress, open front toward +Z",
       "example":{"mattress":0.1,"computer":"laptop","bedding":"unmade","duvetCover":"indigoStripe","pillowcase":"pineCheck","detail":"low"},
@@ -671,6 +686,8 @@
     {"name":"Bar stool","path":"examples/stool.glb","kind":"stool","options":{}},
     {"name":"Tufted banquette","path":"examples/banquette.glb","kind":"banquette","options":{}},
     {"name":"Lounge table","path":"examples/lounge-table.glb","kind":"loungeTable","options":{}},
+    {"name":"Sofa with a chaise","path":"examples/sofa.glb","kind":"sofa","options":{}},
+    {"name":"Armchair","path":"examples/armchair.glb","kind":"sofa","options":{"width":0.89,"chaise":"none","fabric":"wine","legs":"walnut"}},
     {"name":"Archipelago ferry","path":"examples/ferry.glb","kind":"waterfront","options":{}},
     {"name":"Evening harbour","path":"examples/harbour.glb","kind":"waterfront","options":{"item":"harbour","motion":"passing","size":1.75}},
     {"name":"Leather handbag","path":"examples/belongings.glb","kind":"belongings","options":{}},
