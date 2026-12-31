@@ -20,9 +20,10 @@ const guests = [
   { skeleton: 'humanoid', figure: 0, bottom: 'skirt', skirt: 'red', skirtPattern: 'checks' },
   { skeleton: 'humanoid', figure: 0, weight: 1, bottom: 'dress', shirt: 'blue', top: 'polo', pattern: 'stripes' },
   { skeleton: 'humanoid', jacket: 'blazer', jacketColour: 'navy', jacketPattern: 'checks', top: 'roll-neck', shirt: 'white' },
-  { skeleton: 'humanoid', figure: 0, jacket: 'zip', bottom: 'skirt', top: 'button-up' }
+  { skeleton: 'humanoid', figure: 0, jacket: 'zip', bottom: 'skirt', top: 'button-up' },
+  { stand: 'seat', figure: 0, bottom: 'skirt', rest: 'right', hold: 'left-mug', legs: 'left-ankle' }
 ]
-const props = ['Seat', 'Ground']
+const props = ['Seat', 'Surface', 'Ground']
 const both = options => ['parts', 'merged'].map(meshes => human({ detail: 'low', ...options, meshes }).root)
 const solid = root => root.children.filter(m => m.isMesh && !m.material.transparent && !props.includes(m.name))
 
@@ -57,7 +58,7 @@ test('a merged person is one opaque mesh, and only a low-detail person that asks
     assert.ok(geometry.index.array.every(i => i < count))
     // Vertices where a pattern starts again are written twice, and only those.
     assert.ok(count < 1.35*solid(parts).reduce((sum, m) => sum + m.geometry.attributes.position.count, 0))
-    for (const name of ['Seat', 'Ground']) assert.equal(Boolean(merged.getObjectByName(name)), Boolean(parts.getObjectByName(name)))
+    for (const name of props) assert.equal(Boolean(merged.getObjectByName(name)), Boolean(parts.getObjectByName(name)))
     assert.equal(Boolean(merged.getObjectByName('Handle')), Boolean(options.hold))
   }
 })

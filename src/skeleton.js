@@ -12,6 +12,10 @@ const digits = ['Index', 'Middle', 'Ring', 'Little'], limb = ['Proximal', 'Inter
 export const gripRange = [.015, .05, .035]
 /** The height of a seat, floor to sitting surface, in metres. */
 export const seatRange = [.38, .8, .45]
+/** What a seated figure can rest on besides the seat, in metres: a surface and its near edge, and a round ring for the feet. */
+export const restRanges = { surface: [.65, 1.2, .75], surfaceEdge: [.15, .5, .26], ringHeight: [.05, .45, .05], ringRadius: [.1, .25, .145] }
+/** Which leg lies over the other, and where they cross. */
+export const crossings = { apart: null, 'left-knee': ['left', 'knee'], 'right-knee': ['right', 'knee'], 'left-ankle': ['left', 'ankle'], 'right-ankle': ['right', 'ankle'] }
 
 /** Builds the bones from [name, parent index] and joints in metres. */
 export function buildBones(list, joints) {
@@ -149,6 +153,8 @@ export function* closeHandSteps(p, side, radius, size, skin, spent = never) {
 export function liftHand(p, side, size, separation = 0) {
   const s = side === 'left' ? 1 : -1, shoulder = p.place(side + 'UpperArm'), lean = p.facing('upperChest')
   const wrist = shoulder.clone().add(v(-s*.035, -.235, .255).multiplyScalar(size).applyQuaternion(lean))
+  // Over a table, what is held keeps above it.
+  if (p.above) wrist.y = Math.max(wrist.y, p.above)
   // Leave room between the two objects as both palms face the centre.
   wrist.x += s*separation
   p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist, v(s*.55, -1, -.6))
@@ -164,22 +170,190 @@ export function* holdUpSteps(p, side, radius, size, skin, both = false, spent = 
   return yield* closeHandSteps(p, side, radius, size, skin, spent)
 }
 
+// The least amount from lo to hi that is clear, or null. It may stop being clear further on. clear() is made in steps.
+function* least(lo, hi, clear, steps = 5, parts = 1) {
+  if (yield* clear(lo)) return lo
+  let k = 1
+  while (!(yield* clear(lo + (hi - lo)*k/parts))) if (++k > parts) return null
+  ;[lo, hi] = [k - 1, k].map(k => lo + (hi - lo)*k/parts)
+  for (let i = 0; i < steps; i++) { const mid = (lo + hi)/2; if (yield* clear(mid)) hi = mid; else lo = mid }
+  yield* clear(hi)
+  return hi
+}
+
+// Lays the thigh and the shin along two ways. The thigh turns about its own line until the knee bends that way.
+function layLeg(p, side, thigh, shin) {
+  const [upper, lower, end] = ['UpperLeg', 'LowerLeg', 'Foot'].map(part => side + part)
+  for (const name of [upper, lower]) p.bones.get(name).quaternion.identity()
+  p.bones.get(upper).updateMatrixWorld(true)
+  p.aim(upper, p.place(lower), p.place(upper).add(thigh))
+  const u = thigh.clone().normalize(), flat = d => d.addScaledVector(u, -d.dot(u)).normalize()
+  const front = flat(v(0, 0, 1).applyQuaternion(p.facing(upper))), to = flat(shin.clone().negate())
+  p.turn(upper, new Quaternion().setFromAxisAngle(u, Math.atan2(front.clone().cross(to).dot(u), front.dot(to))))
+  p.aim(lower, p.place(end), p.place(lower).add(shin))
+}
+
+/**
+ * Crosses one leg over the other, which already stands where it is planted. At the knee the upper thigh
+ * comes to rest on the lower one, and the shin hangs clear of it. At the ankle the shins cross in front.
+ * between.stack() is how far the thighs reach into each other at the knee, straight down, between.gap(from)
+ * how far the upper leg keeps from the other from a share of the way from hip to knee and on, between.feet() the feet, and
+ * between.floor() how high its foot hangs. The first two are made in steps. Returns what is wrong, if anything.
+ */
+function* crossLeg(p, size, side, where, between, spread) {
+  const s = side === 'left' ? 1 : -1, under = s > 0 ? 'right' : 'left', length = (a, b) => p.rest.get(side + a).distanceTo(p.rest.get(side + b))
+  const thigh = length('UpperLeg', 'LowerLeg'), hip = p.place(side + 'UpperLeg'), knee = p.place(under + 'LowerLeg'), foot = p.place(under + 'Foot')
+  if (where === 'ankle') {
+    const step = yield* least(.05*size, .4*size, function* (ahead) {
+      const at = v(foot.x - s*.12*size, foot.y, foot.z + ahead)
+      placeFoot(p, side, at, { heading: -s*.1, knee: v(s*(spread + (between.skirted ? .05 : .25)), 1, 1) })
+      return p.place(side + 'Foot').distanceTo(at) < .002 && between.feet() > .001 && (yield* between.gap(1.1, .0015)) > .0015 && (yield* between.gap(.35, -.012)) > -.012
+    }, 2, 7)
+    return step === null ? 'The ankles do not clear each other here. Choose another height for the seat' : ''
+  }
+  let lift = .13*size, over = .05, tilt = .4
+  const lay = () => {
+    // The hollow of the knee lies on the far side of the other knee, and the shin hangs on past it.
+    const x = knee.x - s*(over)*size - hip.x, y = knee.y + lift - hip.y
+    layLeg(p, side, v(x, y, Math.sqrt(Math.max(.01, thigh*thigh - x*x - y*y))), v(-s*(.1 + 2*over), -Math.cos(tilt), Math.sin(tilt)))
+    // A foot that carries nothing drops a little.
+    p.face(side + 'Foot', new Quaternion().setFromAxisAngle(v(0, 1, 0), -s*.2).multiply(new Quaternion().setFromAxisAngle(v(1, 0, 0), .32 - .5*tilt)))
+  }
+  // What the flesh gives where the knees meet.
+  for (let i = 0; i < 4; i++) { lay(); lift = clamp(lift + (yield* between.stack()) - (.03 + between.soft)*size, .06*size, .28*size) }
+  for (tilt of [.4, .5, .6, .7, .8, .9, 1]) if ((yield* least(.05, .11, function* (by) { over = by; lay(); return between.floor() > .01 && (yield* between.gap(1.35, -between.give*size)) > -between.give*size })) !== null) return ''
+  return 'The upper leg does not hang clear of the other here. Raise the seat'
+}
+
+/**
+ * Lowers a hand until the palm lies on what gap() measures, as a map from bone to metres, then each finger until its
+ * skin meets it. gap(rough) is made in steps, and a rough answer does for the first passes. place(height) puts the wrist there and returns the way the hand points.
+ */
+function* layPalm(p, side, size, { height, gap: measure, place, thumb, flat, fresh = flat, roll = 0 }, spent) {
+  const s = side === 'left' ? 1 : -1
+  const bends = new Map(digits.flatMap(digit => limb.map((part, i) => [side + digit + part, (flat ? [.4, .36, .2] : [.12, .30, .16])[i]])))
+  let lift = 0, ball = 0
+  const lay = () => {
+    for (const name of [...bends.keys(), ...fresh ? ['Metacarpal', 'Proximal'].map(part => side + 'Thumb' + part) : []]) p.bones.get(name).quaternion.identity()
+    const along = place(height)
+    // The palm down: the index finger lies on the inside.
+    layHand(p, side, along, v(-s, roll, 0))
+    const across = handFrame(p, side).across.applyQuaternion(p.facing(side + 'Hand')).toArray()
+    for (const [name, by] of bends) p.bend(name, across, s*by)
+    // The ball of the thumb lifts out to the side.
+    if (fresh) p.bend(side + 'ThumbMetacarpal', along.toArray(), -s*ball)
+    if (thumb) p.bend(side + 'ThumbProximal', along.toArray(), -s*lift)
+  }
+  for (let pass = 0, still = false; pass < 22; pass++) {
+    if (spent()) yield
+    lay()
+    if (pass === 21 || still) break
+    const was = [height, ball, lift, ...bends.values()], gap = yield* measure(pass < 13), palm = Math.min(gap.get(side + 'Hand'), fresh ? Infinity : gap.get(side + 'ThumbMetacarpal'))
+    height -= .7*palm
+    if (fresh) ball = clamp(ball - .25*(Math.min(gap.get(side + 'ThumbMetacarpal'), flat ? Infinity : gap.get(side + 'ThumbProximal')) - .001)/(.05*size), 0, .8)
+    if (thumb) lift = clamp(lift - (fresh ? .2 : .5)*(gap.get(side + 'ThumbDistal') - .001)/(.05*size), fresh ? -.6 : 0, .9)
+    // A joint lifts all that lies too deep beyond it.
+    for (const digit of digits) (flat ? limb.slice(0, 1) : limb).forEach((part, i) => {
+      const name = side + digit + part, ahead = Math.min(...limb.slice(i).map(part => gap.get(side + digit + part)))
+      bends.set(name, clamp(bends.get(name) - .5*clamp((ahead < 0 || flat ? ahead : gap.get(name) - .001)/(.045*size), -.5, .4), fresh && !flat ? -.3 : -.15, flat ? 1.1 : .8))
+    })
+    // Below a fifth of a millimetre and of a degree nobody sees that it goes on.
+    still = fresh && [height, ball, lift, ...bends.values()].every((now, i) => Math.abs(now - was[i]) < (i ? .004 : .0002))
+  }
+  // A hard surface carries the hand by what lies lowest. Cloth and skin give a little.
+  if (fresh) for (let i = 0; i < 2; i++) {
+    const lowest = Math.min(...(yield* measure()).values())
+    height -= flat ? lowest : Math.min(0, lowest + .002)
+    lay()
+  }
+  return height
+}
+
+const short = (ring, seat) => `The feet do not reach a ring at ${ring.y} m from a seat at ${seat} m. Raise the ring or lower the seat`
+
+/** Lays a hand flat on a level surface, with the elbow as low as the surface's edge lets the arm hang. */
+function* restHand(p, side, size, { top, edge, arm }, gap, spent) {
+  const s = side === 'left' ? 1 : -1, shoulder = p.place(side + 'UpperArm'), length = (a, b) => p.rest.get(side + a).distanceTo(p.rest.get(side + b))
+  const reach = .94*(length('UpperArm', 'LowerArm') + length('LowerArm', 'Hand')), near = edge + .035*size, x = s*.165*size
+  // Near the trunk, with the elbow bent beside it, but the whole hand past the edge and no further than the arm goes.
+  const far = shoulder.z + Math.sqrt(Math.max(0, reach*reach - (x - shoulder.x)**2 - (top + .03*size - shoulder.y)**2)), wrist = v(x, 0, Math.max(near, Math.min(far, shoulder.z + .2*size)))
+  if (top > shoulder.y - .06*size) throw RangeError(`A surface at ${top} m is too high to rest a hand on from this seat. The shoulder is at ${shoulder.y.toFixed(2)} m`)
+  if (far < near) throw RangeError(`The ${side} hand does not reach a surface at ${top} m with its edge ${edge} m ahead. Bring it nearer`)
+  let swing = .25
+  const place = height => {
+    p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist.setY(height), v(s*Math.sin(swing), -Math.cos(swing), -.2))
+    // The hand goes on from the forearm, a little straighter ahead.
+    const way = p.place(side + 'Hand').sub(p.place(side + 'LowerArm')).setY(0).normalize()
+    return way.lerp(v(-s*.12, 0, 1), .45).normalize().setY(-.06).normalize()
+  }
+  const height = yield* layPalm(p, side, size, { height: top + .03*size, gap, place, thumb: true, flat: true }, spent)
+  const free = () => arm(side) > .001
+  if (free()) return
+  if ((yield* least(.25, 1.75, function* (by) { if (spent()) yield; swing = by; layHand(p, side, place(height), v(-s, 0, 0)); return free() })) === null)
+    throw RangeError(`The ${side} arm does not clear the edge of a surface at ${top} m. Lower it, raise the seat or move the edge`)
+  swing += .02
+  yield* layPalm(p, side, size, { height, gap, place, thumb: true, flat: true }, spent)
+}
+
 /**
  * Sits down with the soles on the floor, or hanging when the seat is too high for them.
  * under() gives the lowest point of the lap as posed, over(x, z) its height at a place, and
  * gaps(side) how far each part of the hand is from the cloth, as a map from bone to metres.
  * rested() are steps to take once the legs lie still. In a skirt knees is how far from the middle they go when the legs meet. Its cloth spans the thighs and carries the thumbs too.
+ *
+ * plan holds what differs from that: crossing [side, 'knee' or 'ankle'] with between to measure the legs, press() to
+ * let them give where they lie on each other, ring { y, radius, tube, z, lift(side) } for the feet, and board { top, edge, arm(side), free(side) }
+ * with the hands in rest flat on it. A rest out of reach throws a RangeError.
+ * between and press() are made in steps.
  */
 export function sit(p, seat, size, { gaps, ...surfaces }) {
-  drain(sitSteps(p, seat, size, { ...surfaces, * gaps(side) { return gaps(side) } }))
+  drain(sitSteps(p, seat, size, { ...surfaces, * gaps(...of) { return gaps(...of) } }))
 }
 
 /** The same in steps. Here gaps(side) is made in steps too. */
-export function* sitSteps(p, seat, size, { under, over, gaps, hands, knees, rested }, spent = never) {
+export function* sitSteps(p, seat, size, { under, over, gaps, hands, knees, rested, plan = {} }, spent = never) {
   const sides = ['left', 'right'], ankle = p.rest.get('leftFoot').y, start = p.place('hips')
+  const { crossing, between, ring, board, rest = [] } = plan, raise = { left: 0, right: 0 }
   p.bend('hips', [1, 0, 0], -.16)
   for (const [name, by] of [['spine', .05], ['chest', .06], ['upperChest', .05], ['neck', .02]]) p.bend(name, [1, 0, 0], by)
-  const legs = () => {
+  // The leg that carries the other stands nearer the middle, with crossed ankles a little further out.
+  const plant = (side, where, spread) => {
+    const s = side === 'left' ? 1 : -1, hip = p.place(side + 'UpperLeg'), at = name => p.rest.get(side + name)
+    const thigh = at('UpperLeg').distanceTo(at('LowerLeg')), shin = at('LowerLeg').distanceTo(at('Foot')), low = where === 'ankle'
+    const rise = clamp(ankle + shin*.995 - hip.y, -.12*thigh, .6*thigh), out = Math.sqrt(thigh*thigh - rise*rise)
+    // Tucked back as far as the seat lets the calf go.
+    const foot = v(s*(low ? -.02 : .05)*size, Math.max(ankle, hip.y + rise - shin*.999 - (low ? .025*size : 0)), Math.max(hip.z + out + (low ? -.16 : -.05)*size, plan.front + (.055 + tuck)*size))
+    placeFoot(p, side, foot, { heading: s*(low ? -.08 : .1), knee: v(s*(low ? spread : -.2), 1, 1) })
+  }
+  // A foot on the ring, with the tube just ahead of the heel, or under the ball of a foot that points down.
+  let tip = 0, tuck = 0
+  const hook = (side, spread) => {
+    const s = side === 'left' ? 1 : -1, at = name => p.rest.get(side + name), hip = p.place(side + 'UpperLeg')
+    const thigh = at('UpperLeg').distanceTo(at('LowerLeg')), shin = at('LowerLeg').distanceTo(at('Foot')), heading = s*.1
+    const on = (.3 + (tip && .55))*Math.hypot(at('Toes').x - at('Foot').x, at('Toes').z - at('Foot').z), ahead = on*Math.cos(tip) - ankle*Math.sin(tip), x = s*.55*ring.radius, z = ring.z + ring.radius*Math.sqrt(1 - .55**2)
+    const knee = v(crossing ? -s*.2 : (knees === undefined ? s*.1 : s*Math.max(knees, .06*size) - hip.x) + s*spread, 1, 1), foot = v(x - ahead*Math.sin(heading), ring.y + ring.tube + ankle*Math.cos(tip) + on*Math.sin(tip) + raise[side], z - ahead*Math.cos(heading))
+    placeFoot(p, side, foot, { heading, pitch: -tip, knee })
+    const rise = (p.place(side + 'LowerLeg').y - hip.y)/thigh
+    if (foot.distanceTo(hip) > .999*(thigh + shin) || rise < -.65) return short(ring, seat)
+    if (rise > .5) return `A ring at ${ring.y} m lifts the knees too high over a seat at ${seat} m. Lower the ring or raise the seat`
+    const lift = ring.lift(side)
+    raise[side] += lift
+    foot.y += lift
+    placeFoot(p, side, foot, { heading, pitch: -tip, knee })
+  }
+  const legs = function* (planned) {
+    if (spent()) yield
+    if (planned) {
+      const planted = crossing ? sides.filter(side => side !== crossing[0]) : sides
+      // Wide cloth needs the knees further apart before the ankles can cross, and full thighs before the feet stand on a ring.
+      const spreads = !crossing ? [0, .15, .3, .5, .8, 1.2] : crossing[1] !== 'ankle' ? [0] : knees === undefined ? [.35, .6, .9, 1.3, 1.8] : [0, .1, .2, .35, .6, .9, 1.3, 1.8], last = spreads.at(-1)
+      for (const spread of spreads) {
+        if (spent()) yield
+        const wrong = [...planted.map(side => ring ? hook(side, spread) : plant(side, crossing[1], spread)), crossing && (yield* crossLeg(p, size, ...crossing, between, spread))].find(Boolean)
+        if (!wrong && !crossing && spread !== last && (yield* between.gap(.35, .0009)) < .001) continue
+        if (!wrong || spread === last) return wrong
+      }
+    }
     for (const side of sides) {
       const s = side === 'left' ? 1 : -1, hip = p.place(side + 'UpperLeg'), at = name => p.rest.get(side + name)
       const thigh = at('UpperLeg').distanceTo(at('LowerLeg')), shin = at('LowerLeg').distanceTo(at('Foot'))
@@ -189,45 +363,107 @@ export function* sitSteps(p, seat, size, { under, over, gaps, hands, knees, rest
       placeFoot(p, side, foot, { heading: s*(skirted ? .05 : .12), knee: skirted ? v(s*knees - hip.x, rise, out) : v(s*.10, 1, 1) })
     }
   }
-  legs()
+  yield* legs()
   // Down until the lap rests on the seat, which gives a little.
-  for (let i = 0; i < 3; i++) { if (spent()) yield; p.move(0, seat - .012 - under(), 0); legs() }
+  for (let i = 0; i < 3; i++) { p.move(0, seat - .012 - under(), 0); yield* legs() }
   p.move(start.x - p.place('hips').x, 0, 0)
-  if (rested) yield* rested()
-  for (const side of hands) {
-    const s = side === 'left' ? 1 : -1, hip = p.place(side + 'UpperLeg'), knee = p.place(side + 'LowerLeg'), on = hip.clone().lerp(knee, .52)
-    const way = knee.clone().sub(hip).normalize(), along = v(way.x - s*(knees === undefined ? .22 : .1), 0, way.z).normalize(), wrist = on.clone()
-    const top = t => { const q = on.clone().addScaledVector(along, t); return over(q.x, q.z) }
-    // With the knees together the hands lie further out, clear of each other.
-    if (knees !== undefined) { on.x += s*.018*size; wrist.copy(on) }
-    if (spent()) yield
-    const near = top(.03*size)
-    if (spent()) yield
-    const far = top(.13*size), slope = clamp((far - near)/(.1*size), -.5, .5)
-    along.y = slope; along.normalize()
-    let height = near - .03*size*slope + .026*size
-    // The palm lies down first, then each finger until its skin meets the cloth.
-    const bends = new Map(digits.flatMap(digit => limb.map((part, i) => [side + digit + part, [.12, .30, .16][i]])))
-    // Cut cloth stands further off the thigh than a fitted one, so the fingers need more passes to settle.
-    let lift = 0
-    for (let pass = 0; pass < 22; pass++) {
+  if (crossing || ring) {
+    // From there the legs go where they are to rest, and the lap follows them.
+    // Who has short legs for the ring points the toes down to it, and then sits further out on the seat.
+    const at = p.place('hips')
+    let wrong
+    for (const [down, ahead, out = 0] of ring ? [[0, 0], [.3, 0], [.6, 0], [.6, .04], [.75, .08], [.75, .12]] : [[0, 0], [0, 0, .03], [0, .04, .03], [0, .08, .03], [0, .04, .06], [0, .08, .06]]) {
+      tip = down
+      tuck = out
+      p.move(0, at.y - p.place('hips').y, at.z + ahead - p.place('hips').z)
+      raise.left = raise.right = 0
+      wrong = yield* legs(true)
+      for (let i = 0; i < 3; i++) {
+        const down = seat - .012 - under(true)
+        if (Math.abs(down) < .0003) break
+        p.move(0, down, 0)
+        if (spent()) yield
+        wrong = yield* legs(true)
+      }
       if (spent()) yield
-      for (const name of bends.keys()) p.bones.get(name).quaternion.identity()
-      p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist.setY(height), v(s*.7, -.6, -1))
-      // The palm down: the index finger lies on the inside.
-      layHand(p, side, along, v(-s, 0, 0))
-      const across = handFrame(p, side).across.applyQuaternion(p.facing(side + 'Hand')).toArray()
-      for (const [name, by] of bends) p.bend(name, across, s*by)
-      if (knees !== undefined) p.bend(side + 'ThumbProximal', along.toArray(), -s*lift)
-      if (pass === 21) break
-      const gap = yield* gaps(side), palm = Math.min(gap.get(side + 'Hand'), gap.get(side + 'ThumbMetacarpal'))
-      height -= .7*palm
-      if (knees !== undefined) lift = clamp(lift - .5*(gap.get(side + 'ThumbDistal') - .001)/(.05*size), 0, .9)
-      // A joint lifts all that lies too deep beyond it.
-      for (const digit of digits) limb.forEach((part, i) => {
-        const name = side + digit + part, ahead = Math.min(...limb.slice(i).map(part => gap.get(side + digit + part)))
-        bends.set(name, clamp(bends.get(name) - .5*clamp((ahead < 0 ? ahead : gap.get(name) - .001)/(.045*size), -.5, .4), -.15, .8))
-      })
+      // Thighs that slope down over the edge would lift the body off the seat.
+      if (!wrong && p.place('hips').y - at.y > (ring ? .06 : .05)*size) wrong = ring ? short(ring, seat) : `The ankles do not cross under a seat at ${seat} m without lifting the body. Choose another height`
+      if (!wrong && between.pad() < -.002) wrong = ring ? `The calves meet the seat at ${seat} m with the feet on a ring at ${ring.y} m. Lower the ring or raise the seat` : `The calves meet the front of the seat at ${seat} m. Lower the seat`
+      if (!wrong) break
     }
+    if (wrong) throw RangeError(wrong)
+    if (plan.press) yield* plan.press()
+  }
+  if (rested) yield* rested()
+  for (const side of rest) yield* restHand(p, side, size, board, () => gaps(side, board.top), spent)
+  // Over crossed knees the hand on its own thigh finds its place first.
+  for (const side of crossing?.[1] === 'knee' ? [...hands].sort((a, b) => (b === crossing[0]) - (a === crossing[0])) : hands) {
+    if (rest.includes(side)) continue
+    const lay = function* (share, turn) {
+      const s = side === 'left' ? 1 : -1, hip = p.place(side + 'UpperLeg'), knee = p.place(side + 'LowerLeg'), on = hip.clone().lerp(knee, share)
+      const way = knee.clone().sub(hip).normalize(), along = v(way.x - s*(knees === undefined ? .22 : .1), 0, way.z).normalize(), wrist = on.clone()
+      if (turn) along.lerp(v(-s, 0, .3), turn).normalize()
+      const top = t => { const q = on.clone().addScaledVector(along, t); return over(q.x, q.z) }
+      // With the knees together the hands lie further out, clear of each other.
+      if (knees !== undefined) { on.x += s*.018*size; wrist.copy(on) }
+      const elbow = v(s*.7, -.6, -1)
+      // The first place where the arm is clear of the body, or else the best one.
+      const settle = function* (lay) {
+        const own = elbow.clone(), tries = [0, .5, 1].flatMap(out => [0, .2, .4, .6, .8, 1, 1.2, 1.4].map(by => [by, out])), free = []
+        // A full body takes the elbow further out and ahead.
+        const place = ([by, out]) => { elbow.copy(own).add(v(0, .5*out, .8*out)); lay(by) }
+        for (const at of tries) { place(at); free.push(yield* between.arm(side)); if (free.at(-1) >= .004) return }
+        place(tries[free.indexOf(Math.max(...free))])
+      }
+      // Over crossed knees one hand lies along the upper thigh and the other across it.
+      const folded = crossing?.[1] === 'knee'
+      if (folded) {
+        const upper = crossing[0]
+        if (side === upper) elbow.set(s, -.55, 0)
+        const thigh = p.place(upper + 'UpperLeg'), end = p.place(upper + 'LowerLeg'), across = { along: v(-s*.8, 0, .6), at: .86 }
+        yield* settle(by => {
+          if (side === upper) { on.lerpVectors(thigh, end, .46 + .4*by).x += s*.06*size; along.set(.6*way.x, 0, way.z).normalize() }
+          else { along.copy(across.along); on.lerpVectors(thigh, end, across.at + .14*by).addScaledVector(along, -.075*size) }
+          wrist.copy(on).y = Math.max(end.y, top(.03*size)) + .03*size
+          p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist, elbow)
+          layHand(p, side, along, v(-s, 0, 0))
+        })
+      } else if (between) {
+        const own = on.clone()
+        yield* settle(by => {
+          on.copy(own).addScaledVector(way, .1*by*size).x += s*.03*by*size
+          wrist.copy(on).y = top(.03*size) + .03*size
+          p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist, elbow)
+          layHand(p, side, along, v(-s, 0, 0))
+        })
+      }
+      if (spent()) yield
+      const near = top(.03*size)
+      if (spent()) yield
+      const far = top(.13*size), slope = clamp((far - near)/(.1*size), -.5, .5)
+      along.y = slope; along.normalize()
+      // On a round thigh the hand tips to the side with it.
+      const beside = by => { const q = on.clone().addScaledVector(along, .09*size); return over(q.x + s*by*along.z, q.z - s*by*along.x) }
+      const roll = between ? clamp((beside(-.035*size) - beside(.035*size))/(.07*size), -.7, .7) : 0
+      let height = near - .03*size*slope + .026*size
+      // Cut cloth stands further off the thigh than a fitted one, so the fingers need more passes to settle.
+      yield* layPalm(p, side, size, { height, gap: rough => gaps(side, undefined, rough), thumb: knees !== undefined || !!between, fresh: !!between, roll, place: height => {
+        p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist.setY(height), elbow)
+        return along
+      } }, spent)
+    }
+    // Under a low table the hand draws back on the thigh, and then turns in over the lap, to stay outside the edge.
+    if (!board) yield* lay(.52, 0)
+    else {
+      let fits = false
+      for (const at of [[.52, 0], [.44, 0], [.36, 0], [.28, 0], [.36, .5], [.32, .5]]) {
+        yield* lay(...at)
+        if (fits = board.free(side) > 0 && (yield* between.arm(side)) > -.002) break
+      }
+      // Without room for that, the arm hangs beside the seat as it does when standing.
+      if (!fits) for (const [name, bone] of p.bones) if (name.startsWith(side) && /Arm|Hand|Thumb|Index|Middle|Ring|Little/.test(name)) bone.quaternion.identity()
+      if (!fits) p.bones.get('hips').updateMatrixWorld(true)
+    }
+    if (between) yield* plan.laid(side)
   }
 }

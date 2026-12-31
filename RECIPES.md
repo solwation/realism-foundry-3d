@@ -2244,6 +2244,9 @@ npm run make -- human jeans.glb '{"figure":1,"shirt":"none","trousers":"denim"}'
 npm run make -- human skirt.glb '{"figure":0,"height":1.68,"shirt":"white","bottom":"skirt","skirt":"red","skirtPattern":"checks","skeleton":"humanoid","animation":"walk"}'
 npm run make -- human dress.glb '{"figure":0,"shirt":"blue","top":"polo","bottom":"dress","stand":"seat"}'
 npm run make -- human blazer.glb '{"top":"roll-neck","shirt":"white","jacket":"blazer","jacketColour":"navy","skeleton":"humanoid","animation":"walk"}'
+npm run make -- human at-table.glb '{"stand":"seat","rest":"left","surface":0.76,"legs":"right-ankle","hold":"right"}'
+npm run make -- human bar-stool.glb '{"stand":"seat","seat":0.76,"feet":"ring","ringHeight":0.3,"rest":"left","surface":1.04,"figure":0}'
+npm run make -- human crossed-knees.glb '{"stand":"seat","legs":"left-knee","figure":0,"bottom":"skirt"}'
 npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","eyebrowColour":"black","beardColour":"grey","moustacheColour":"white","grey":0.2}'
 ```
 
@@ -2378,6 +2381,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   ramp lifts the whole figure about 9 cm.
 - **seat** is the height of the sitting surface, 0.38–0.8 m, default 0.45. Feet that do not
   reach the floor hang. The hips stay over the origin. A free hand lies on the thigh.
+- **legs**, **feet** and **rest** change how a seated figure sits: crossed legs, feet on the ring
+  of a stool and a hand flat on a table. See [Resting poses](#resting-poses).
 - **hold** defaults to `none`. Use `left`, `right` or `both` to lift one or both hands
   and close them round an upright object. The palms face inward and the thumbs point up. With both
   hands raised the wrists spread to leave space for two objects. Attach props to
@@ -2436,6 +2441,48 @@ table of triangle indices decoded on first low use. After changing the base
 surface, cuts or contact landmarks, regenerate with the locked Three version
 using `node tools/people-detail.js`. It cuts one half of the skin and mirrors it, so both sides of a face stay alike. Add `--check` to verify the committed table.
 
+##### Resting poses
+
+These apply with **stand** set to `seat`. They go together with a held object in the other hand,
+every garment, both levels of detail, **meshes** and **skeleton**. Lengths are in metres.
+
+| Option | Choices | Default | What it does |
+| --- | --- | --- | --- |
+| legs | `apart`, `left-knee`, `right-knee`, `left-ankle`, `right-ankle` | `apart` | The named leg lies over the other, at the knee or at the ankle |
+| feet | `floor`, `ring` | `floor` | Both soles stand on the ring of a stool |
+| ringHeight | 0.05–0.45 | 0.05 | Height of the middle of the ring's tube, which is 18 mm thick |
+| ringRadius | 0.1–0.25 | 0.145 | From the middle of the stool to the middle of the tube |
+| rest | `none`, `left`, `right`, `both` | `none` | The hand that lies flat on a surface in front |
+| surface | 0.65–1.2 | 0.75 | Height of the top of that surface, which is 40 mm thick |
+| surfaceEdge | 0.15–0.5 | 0.26 | How far ahead of the origin its near edge runs, straight across |
+
+`Surface` is a plain table to see the hand against, and with `feet` set to `ring` the `Seat` is an open
+stool. Hide both and put your own furniture there. The numbers for this library's
+[stool and lounge table](#bar-stool-tufted-banquette-and-lounge-table) are seat 0.76 with ringHeight 0.3, and
+surface 0.764. The stool stands with its axis 20 mm ahead of the origin. Turn it 45° so that a leg
+stands between the feet and not under one.
+
+The hand lies about 0.2–0.37 m ahead of the shoulder with the elbow bent, or as near as the edge lets the
+whole hand onto the surface. A hand without room between the thigh and a low table draws back towards
+the hip, and where there is no room at all that arm hangs beside the seat. To reach a ring the hips may
+move up to 0.12 m further ahead on the seat than otherwise.
+
+- **Crossed knees need free space above the knee.** The upper knee stands about 0.3 m above the
+  seat, so it does not go under a table. **Crossed ankles do**, and leave the thighs where they are.
+- A ring needs 0.35–0.4 m below the seat for a figure of 1.45–1.75 m, and 0.45 m for a heavy one
+  of 2.1 m. Closer to the seat the calves would meet its front. With `ringRadius` 0.25 less will do.
+- Shorter figures reach less far down: at 1.45 m a ring 0.4 m below the seat, at 1.65 m 0.5 m.
+- Crossed ankles need the floor, so they do not go with a ring. Crossed knees do.
+
+What does not fit is a `RangeError` that names the measure and what to change, for example `The feet
+do not reach a ring at 0.3 m from a seat at 0.76 m. Raise the ring or lower the seat`. Nothing is
+clamped, and no hand is left in the air. A hand that holds something cannot rest at the same time.
+
+The poses are found by measuring the finished skin and cloth against each other, so they take longer
+than a plain seat. The [table of times](#a-person-over-several-frames) has them. Where one thigh lies on
+the other both flatten, and that shape belongs to this pose: turn the legs with other bones only on a figure with
+`legs` set to `apart`. A long tie hangs straight down between the thighs and goes into a crossed one.
+
 ##### One mesh for a room full of people
 
 ```sh
@@ -2444,7 +2491,7 @@ npm run make -- human guest.glb '{"detail":"low","meshes":"merged","skeleton":"h
 
 With `meshes: "merged"` a low-detail person is one mesh, `Figure`, with one material. Skin, eyes, hair and
 clothes share one picture, and a smaller one holds the roughness and metal of each part. Only what is
-transparent stays a mesh of its own, such as `Lenses`. The seat, the ground and anything in a hand are separate as before.
+transparent stays a mesh of its own, such as `Lenses`. The seat, the surface, the ground and anything in a hand are separate as before.
 
 | | Parts | Merged |
 | --- | ---: | ---: |
@@ -2499,6 +2546,18 @@ Best of five runs in Node on a four-core machine:
 | Low detail with a mug | 440 ms | 8 ms |
 | High detail | 610 ms | 8 ms |
 | High detail with live expressions, a skirt and a seat | 780 ms | 10 ms |
+
+The [resting poses](#resting-poses), without hair and at high and low detail. The machine had other
+work at the time, so read them against the plain seat in the first row:
+
+| Seated | Trousers | Skirt | Longest step |
+| --- | ---: | ---: | ---: |
+| Legs apart, hands in the lap | 390 / 240 ms | 1,320 / 1,350 ms | 8 ms |
+| One hand on a surface | 470 / 450 ms | 810 / 630 ms | 16 ms |
+| Feet on a ring | 1,010 / 870 ms | 1,620 / 1,350 ms | 18 ms |
+| Crossed ankles | 1,260 / 1,070 ms | 2,190 / 1,770 ms | 18 ms |
+| Crossed knees | 1,630 / 1,320 ms | 2,020 / 1,520 ms | 12 ms |
+| Crossed knees, one foot on a ring | 2,530 / 1,350 ms | 2,450 / 1,770 ms | 19 ms |
 
 The first person of a visit also unpacks the body, and the browser has not compiled the code yet.
 In Chromium on the same machine its longest step was 15 to 18 ms, and the first mug took 14 to 24 ms.
@@ -2930,9 +2989,9 @@ skirt.hang()
 ```
 
 Keep the hanger. Making it takes about 9 ms and each `hang` about 3 ms in Node on the test machine, so use a clip
-for a crowd. `skirt.reset()` returns to the cut. It also works on a loaded GLB, since the
+for a crowd. For crossed legs call `skirt.hang({ crossed: true })`. `skirt.reset()` returns to the cut. It also works on a loaded GLB, since the
 file keeps the measurements in the extras of `Human`. The skirt does not swing after a
-stop, and it does not react to a chair's arms or a table.
+stop, and it does not react to a chair's arms. A **surface** that would cut it is refused.
 
 A skirt has 7,680 triangles at high detail and 624 at low. With `figure` 0 and short hair the
 figure goes from 43,115 to 51,255 triangles, as the legs under the cloth are kept. The

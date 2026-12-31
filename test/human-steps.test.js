@@ -7,6 +7,8 @@ const room = { detail: 'low', meshes: 'merged', skeleton: 'humanoid' }
 const kinds = {
   'one mesh on a bar stool': { ...room, seed: 3, stand: 'seat', seat: .7, bottom: 'skirt', hair: 'waves', hold: 'left' },
   'one mesh with a mug and glasses': { ...room, seed: 5, hold: 'right-mug', glasses: 'round', beard: 'full', complexion: 'freckled', necklace: 'pendant', ring: 'left-ring', watch: 'left-square' },
+  'one mesh with a hand on the table and a leg over the other': { ...room, seed: 4, stand: 'seat', surface: .75, rest: 'left', hold: 'right', legs: 'right-ankle', figure: 0, bottom: 'dress' },
+  'one mesh with crossed knees': { ...room, seed: 6, stand: 'seat', legs: 'left-knee' },
   'separate meshes that walk': { detail: 'low', skeleton: 'humanoid', animation: 'walk', headphones: 'over-ear', hair: 'short' },
   'full detail with live expressions': { seed: 7, skeleton: 'humanoid', expressions: 'live', hat: 'party', top: 'button-up', headphones: 'neck', earrings: 'hoops', bracelet: 'right-braided' },
   'one mesh in a blazer and a roll-neck, with live expressions': { ...room, seed: 2, jacket: 'blazer', top: 'roll-neck', expressions: 'live', hair: 'loose' },
