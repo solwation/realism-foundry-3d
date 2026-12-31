@@ -2309,9 +2309,27 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **glasses** defaults to `none`. Choose `round`, `square` or `aviator`. **glassesColour** is
   `black` by default, or `tortoise`, `navy`, `burgundy`, `crystal`, `gold` or `silver`, the last two
   as bare metal. **lenses** is `clear` or `dark`. Every hat fits with glasses.
-- **headphones** defaults to `none`. `over-ear` sits round both ears with a band over the hair.
-  **headphonesColour** is `black`, `white`, `silver`, `navy` or `red`. The band needs the crown of
-  the head, so headphones together with a hat give a RangeError.
+- **headphones** defaults to `none`. `over-ear` sits round both ears with a band over the hair;
+  `neck` hangs round the back of the neck with both cups resting on the upper chest, clear of the
+  collar, chin and hair. **headphonesColour** is `black`, `white`, `silver`, `navy` or `red`.
+  `over-ear` needs the crown of the head and gives a RangeError together with a hat; `neck` fits
+  with every hat.
+- **earrings** defaults to `none`. Choose `studs`, `hoops`, `drops` (gold stud, short wire and
+  teardrop pearl) or `pearl-studs`. Fitted to both ear lobes and bound to the head bone.
+- **necklace** defaults to `none`. Choose `chain` (thin silver chain), `pearls`, `pendant`
+  (thin chain with a small gold disc and eyelet) or `gold-chain` (shorter thick gold chain).
+  Draped on the skin or cloth, including folded collars, and bound to `upperChest`.
+- **ring** defaults to `none`, or `left-thumb`, `left-index`, `left-middle`, `left-ring`,
+  `left-little` and the same five on `right`. Fitted round the proximal phalanx of the chosen
+  finger and bound to its proximal finger bone.
+- **bracelet** defaults to `none`, or `left-band`, `left-braided`, `left-cuff` and the same
+  three on `right`. Fitted round the wrist and bound to the lower arm bone.
+- **watch** defaults to `none`, or `left-classic` (brown leather strap, light dial), `left-square`
+  (black rubber strap, dark dial), `left-sport` (wide green strap, large case, dark dial) and the
+  same three on `right`. Fitted proximal of any bracelet on the same wrist, bound to the lower arm bone.
+- **metal** defaults to `gold`, or `silver`, `copper` or `titanium`. Tints `ring`, `bracelet`
+  and the metal case of `watch`. Choosing a metal without wearing jewellery leaves the figure
+  unchanged.
 - **tie** defaults to `none`. Choose `long` or `bow` with the top `polo` or `button-up`, since a tie
   needs a collar. With a t-shirt it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
 - **scarf** defaults to `none`. `loop` goes once round the neck with both ends down the front, over
@@ -2957,24 +2975,38 @@ The shoe bends between the existing foot and toe bones. These are fitted
 surfaces without cloth, hair or strap simulation. Extreme poses can let
 strands or the trouser hem cross an edge.
 
-#### Glasses and headphones
+#### Glasses, headphones and jewellery
 
 ```sh
 npm run make -- human reader.glb '{"glasses":"round","glassesColour":"tortoise","hair":"bob"}'
 npm run make -- human listener.glb '{"headphones":"over-ear","headphonesColour":"red","glasses":"aviator","lenses":"dark"}'
+npm run make -- human styled.glb '{"headphones":"neck","hat":"felt","earrings":"hoops","necklace":"pendant","ring":"left-ring","bracelet":"left-braided","watch":"left-classic","metal":"gold"}'
 ```
 
-[Both are fitted](src/headgear.js) to the drawn head, so they follow every face slider and age. The pads of
-the glasses rest on the sides of the nose and the arms on the tops of the ears. The front stands
-clear of the brows, cheeks and lashes with the lids open or shut. A blink that a host adds later
-therefore stays behind the lenses, and so does every expression and gaze of a [live face](#live-face). The foam of the headphones follows the head round each ear, and
-the hair under the cups and the band is pressed flat. The band tilts forward of a bun or a high tail.
+[Glasses and headphones](src/headgear.js) are fitted to the drawn head and torso, so they follow
+every body and face slider, shirt collar and age. The pads of the glasses rest on the sides of
+the nose and the arms on the tops of the ears. The front stands clear of the brows, cheeks and
+lashes with the lids open or shut, so a blink that a host adds later stays behind the lenses,
+and so does every expression and gaze of a [live face](#live-face).
+Over-ear headphones follow the head round each ear, press the hair under the cups and band flat
+and tilt forward of a bun or high tail. `headphones: "neck"` loops behind the neck and rests
+both cups on the upper chest, clear of collars, ties, scarves, the chin and hanging hair,
+and works together with every hat.
 
-The meshes are `Glasses`, `Lenses` and `Headphones`. They follow the head bone in every pose and action.
-`Lenses` is transparent and has a material of its own. Glasses add 3,472 to 3,856 triangles
-with their lenses, and headphones 5,056. At `detail: "low"` that is 744 to 792 and 1,280. The arms pass
-under the foam when both are worn. Long hair can cover an arm, as it does on people. Set these
-options at generation time. A host that reshapes the face afterwards has to generate them again.
+[Jewellery](src/jewellery.js) fits directly to the drawn skin and clothing before posing:
+earrings on both ear lobes (`head`), necklaces draped over bare skin, t-shirts or folded collars
+(`upperChest`) and over a tie but under a scarf, rings round the proximal phalanx of the chosen finger (`leftRingProximal`, etc.),
+and bracelets and wristwatches round the wrist (`leftLowerArm` / `rightLowerArm`, with the watch
+proximal of any bracelet so both can be worn on the same wrist without colliding).
+
+The meshes are `Glasses`, `Lenses` and `Headphones` (following `head`, or `upperChest` for
+`headphones: "neck"`), plus `Jewellery` (bare metal), `Pearls` and `Watch` (strap and dial) only
+when worn. Figures without them are unchanged. `Lenses` is transparent and has a material of its
+own. Triangle counts in high / low detail: glasses with lenses 3,472–3,856 / 744–792;
+headphones 5,056 / 1,280 (`over-ear`) and 5,056 / 1,352 (`neck`); earrings 384–1,232 / 96–360;
+necklaces 832–1,328 / 192–376 (pearls 6,120 / 1,530); rings 384 / 96; bracelets 448–1,344 /
+96–384; watches 980–1,148 / 338–418. Set these options at generation time. A host that reshapes
+the body or face afterwards has to generate them again.
 
 #### Ties and scarves
 

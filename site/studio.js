@@ -299,6 +299,14 @@ function enable(){
       input.disabled=false
       continue
     }
+    if(kind==='human' && key==='metal'){
+      input.disabled=(params.ring??'none')==='none' && (params.bracelet??'none')==='none' && (params.watch??'none')==='none'
+      continue
+    }
+    if(kind==='human' && key==='headphones' && input){
+      const over=input.querySelector('option[value="over-ear"]')
+      if(over)over.disabled=(params.hat??'none')!=='none'
+    }
     if(input)input.disabled=Object.entries(when).some(([other,choices])=>!choices.includes(params[other]??defs[other].default))
   }
 }

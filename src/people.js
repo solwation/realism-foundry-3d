@@ -10,7 +10,8 @@ import { holdMug } from './mug-grip.js'
 import { holdVesselSteps, vessel } from './grip.js'
 import { dressHead } from './hats.js'
 import { dressNeck, scarfPatterns, scarfShapes, tiePatterns, tieShapes } from './neckwear.js'
-import { dressEars, frameColours, glassesShapes, headphoneColours, headphoneShapes } from './headgear.js'
+import { dressEars, dressNeckPhones, frameColours, glassesShapes, headphoneColours, headphoneShapes } from './headgear.js'
+import { braceletStyles, dressJewellery, earringShapes, metalColours, necklaceShapes, ringPlaces, watchStyles } from './jewellery.js'
 import { cross, normalsOf, normalSteps, surfaceSteps, unit } from './patches.js'
 import { drain, mapped, never } from './steps.js'
 import { unpack } from './unpack.js'
@@ -468,6 +469,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
     glasses: 'none', glassesColour: 'black', lenses: 'clear', headphones: 'none', headphonesColour: 'black',
     tie: 'none', tieColour: 'navy', tiePattern: 'plain', scarf: 'none', scarfColour: 'red', scarfPattern: 'plain',
+    earrings: 'none', necklace: 'none', ring: 'none', bracelet: 'none', watch: 'none', metal: 'gold',
     stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none', expressions: 'none', meshes: 'parts',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
@@ -491,13 +493,14 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'], headphones: headphoneShapes, headphonesColour: Object.keys(headphoneColours),
-    tie: tieShapes, tieColour: Object.keys(clothColours), tiePattern: tiePatterns, scarf: scarfShapes, scarfColour: Object.keys(clothColours), scarfPattern: scarfPatterns })) {
+    tie: tieShapes, tieColour: Object.keys(clothColours), tiePattern: tiePatterns, scarf: scarfShapes, scarfColour: Object.keys(clothColours), scarfPattern: scarfPatterns,
+    earrings: earringShapes, necklace: necklaceShapes, ring: ringPlaces, bracelet: braceletStyles, watch: watchStyles, metal: Object.keys(metalColours) })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   // A tie needs a collar and a scarf a shirt under it. Without them they are left out, as the studio shows.
   if (o.shirt === 'none' || o.top === 't-shirt') o.tie = 'none'
   if (o.shirt === 'none') o.scarf = 'none'
-  if (o.headphones !== 'none' && o.hat !== 'none') throw RangeError('The band of the headphones needs the crown of the head. Choose headphones or a hat')
+  if (o.headphones === 'over-ear' && o.hat !== 'none') throw RangeError('The band of the headphones needs the crown of the head. Choose headphones or a hat')
   // A live face is built at rest. The chosen expressions are where its targets start.
   const live = o.expressions === 'live' && rigs[o.skeleton], start = expressions.map(name => o[name])
   if (live) for (const name of expressions) o[name] = 0
@@ -762,8 +765,8 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   if (spent()) yield
   if (o.hat !== 'none') yield* dressHead(root, mesh, o, clothColours[o.hatColour], eyeY, eyeZ, headScale, spent)
   if (spent()) yield
-  if (o.glasses !== 'none' || o.headphones !== 'none') yield* dressEars(root, mesh, o, { ...look, eyeY, eyeZ, scale: headScale, ears: earRims(),
-    index: lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count) : undefined }, spent)
+  const skinIndex = lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count) : undefined
+  if (o.glasses !== 'none' || o.headphones === 'over-ear') yield* dressEars(root, mesh, o, { ...look, eyeY, eyeZ, scale: headScale, ears: earRims(), index: skinIndex }, spent)
   if (shirt && (o.tie !== 'none' || o.scarf !== 'none')) yield* dressNeck(root, mesh, o, { tie: new Color(clothColours[o.tieColour]), scarf: new Color(clothColours[o.scarfColour]) }, follow, spent)
   if (lowDetail) for (const piece of root.children) if (piece.name !== 'Skin') {
     if (spent()) yield
@@ -771,6 +774,8 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     reduceDetail(piece, covered ? 'CoveredTrousers' : piece.name)
     if (covered) tuckWaist(piece, .01*o.height/1.75)
   }
+  if (o.headphones === 'neck') yield* dressNeckPhones(root, mesh, o, { joints, number, headScale, skinIndex }, spent)
+  yield* dressJewellery(root, mesh, o, { joints, number, headScale, ears: earRims, skinIndex, skinTies: i => ties(skin.first + split.of[i]) }, spent)
   if (spent()) yield
   if (skirt && shirt) tuckShirt(root.getObjectByName('Shirt'), skirt, o.pattern)
   if (!trousers) lineHems(root.getObjectByName('Briefs'))

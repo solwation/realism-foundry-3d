@@ -6,9 +6,9 @@ import { human, humanSteps } from '../src/people.js'
 const room = { detail: 'low', meshes: 'merged', skeleton: 'humanoid' }
 const kinds = {
   'one mesh on a bar stool': { ...room, seed: 3, stand: 'seat', seat: .7, bottom: 'skirt', hair: 'waves', hold: 'left' },
-  'one mesh with a mug and glasses': { ...room, seed: 5, hold: 'right-mug', glasses: 'round', beard: 'full', complexion: 'freckled' },
+  'one mesh with a mug and glasses': { ...room, seed: 5, hold: 'right-mug', glasses: 'round', beard: 'full', complexion: 'freckled', necklace: 'pendant', ring: 'left-ring', watch: 'left-square' },
   'separate meshes that walk': { detail: 'low', skeleton: 'humanoid', animation: 'walk', headphones: 'over-ear', hair: 'short' },
-  'full detail with live expressions': { seed: 7, skeleton: 'humanoid', expressions: 'live', hat: 'party', top: 'button-up' }
+  'full detail with live expressions': { seed: 7, skeleton: 'humanoid', expressions: 'live', hat: 'party', top: 'button-up', headphones: 'neck', earrings: 'hoops', bracelet: 'right-braided' }
 }
 
 /** Every number of a person: places, normals, colours, weights, targets, textures, bones and clips. */

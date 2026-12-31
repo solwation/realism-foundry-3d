@@ -5,7 +5,7 @@ import { DoubleSide, Raycaster, Triangle, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { gazeRange, hairStyles, human, humanFace, humanRanges } from '../src/people.js'
-import { frameColours, glassesShapes, headphoneColours } from '../src/headgear.js'
+import { frameColours, glassesShapes, headphoneColours, headphoneShapes } from '../src/headgear.js'
 import { humanActions } from '../src/human-actions.js'
 import { pixelRows } from '../ci/pixels.js'
 import { installCanvas } from '../tools/node-canvas.js'
@@ -212,6 +212,111 @@ test('both follow the head through the four actions and the turn of a posed head
   check('turned')
 })
 
+test('headphones round the neck clear the collar, chin and hair, fit with hats and follow upperChest', () => {
+  const skinSurfs = ['Skin', 'Chest', 'Shoulders'], clothSurfs = ['Shirt', 'Tailoring', 'SportsTop']
+  const worldTris = (root, names) => {
+    const out = []
+    for (const name of names) {
+      const m = part(root, name)
+      if (!m) continue
+      const p = m.geometry.attributes.position, idx = m.geometry.index.array
+      for (let i = 0; i < idx.length; i += 3) {
+        const t = new Triangle(
+          new Vector3().fromBufferAttribute(p, idx[i]).multiplyScalar(1000),
+          new Vector3().fromBufferAttribute(p, idx[i+1]).multiplyScalar(1000),
+          new Vector3().fromBufferAttribute(p, idx[i+2]).multiplyScalar(1000)
+        )
+        if (t.getArea() > 1e-6) out.push(t)
+      }
+    }
+    return out
+  }
+  const cases = [
+    { top: 't-shirt', hair: 'none' },
+    { top: 'polo', hair: 'short', weight: 1, jaw: 1 },
+    { top: 'button-up', hat: 'felt', hair: 'short', headLength: 1, age: 90 },
+    { top: 'button-up', hat: 'party', figure: 0, weight: -1, height: 1.45, hair: 'bob' },
+    { shirt: 'none', figure: 0, hair: 'loose' },
+    { shirt: 'none', figure: 1, muscle: 1, height: 2.1, hair: 'none', detail: 'low' },
+    { top: 't-shirt', figure: 0, hair: 'waves', hat: 'tuft' },
+    { top: 't-shirt', figure: 0, hair: 'low-tail' },
+    { top: 't-shirt', figure: 0, hair: 'plait', detail: 'low' },
+    { top: 't-shirt', figure: 0, hair: 'high-tail', hat: 'foil' },
+  ]
+  for (const options of cases) {
+    const { root } = human({ ...options, headphones: 'neck', skeleton: 'humanoid' }), what = JSON.stringify(options)
+    root.updateMatrixWorld(true)
+    const hp = part(root, 'Headphones'), pos = hp.geometry.attributes.position
+    const body = worldTris(root, skinSurfs), cloth = worldTris(root, clothSurfs)
+    let minGap = Infinity, minCloth = Infinity
+    const hpVerts = []
+    for (let i = 0; i < pos.count; i++) {
+      const q = new Vector3().fromBufferAttribute(pos, i).multiplyScalar(1000)
+      hpVerts.push(q)
+      minGap = Math.min(minGap, outside(body, q))
+      if (cloth.length) minCloth = Math.min(minCloth, Math.abs(outside(cloth, q)))
+    }
+    assert.ok(minGap > -.2, 'neck headphones in skin: ' + minGap + ' ' + what)
+    assert.ok(minCloth > .15, 'neck headphones through cloth/collar: ' + minCloth + ' ' + what)
+    // Clear of the chin in 3D.
+    const neck = part(root, 'neck').getWorldPosition(new Vector3()).multiplyScalar(1000)
+    const head = part(root, 'head').getWorldPosition(new Vector3()).multiplyScalar(1000)
+    const sp = part(root, 'Skin').geometry.attributes.position
+    let chinDist = Infinity
+    for (let i = 0; i < sp.count; i++) {
+      const x = sp.getX(i)*1000, y = sp.getY(i)*1000, z = sp.getZ(i)*1000
+      if (Math.abs(x) < 48 && y > neck.y - 10 && y < head.y - 25 && z > neck.z + 30) {
+        const c = new Vector3(x, y, z)
+        for (let k = 0; k < hpVerts.length; k += 4) chinDist = Math.min(chinDist, c.distanceTo(hpVerts[k]))
+      }
+    }
+    assert.ok(chinDist > 25, 'too close to chin: ' + chinDist + ' ' + what)
+    // Hair does not poke forward through the inside of the band.
+    const locks = part(root, 'Hair')
+    if (locks && ['loose', 'waves', 'low-tail', 'plait'].includes(options.hair)) {
+      locks.material.side = DoubleSide
+      const { normal } = hp.geometry.attributes
+      let shown = 0, seen = 0
+      for (let i = 0; i < pos.count; i += options.detail === 'low' ? 1 : 6) {
+        const p = new Vector3().fromBufferAttribute(pos, i), n = new Vector3().fromBufferAttribute(normal, i)
+        if (p.z > neck.z/1000 || n.z > -.5) continue
+        seen++
+        shown += new Raycaster(p.addScaledVector(n, 5e-4), n.clone().negate(), 0, .012).intersectObject(locks).length > 0
+      }
+      assert.ok(seen > 15 && shown/seen < .05, 'hair inside neck band ' + shown + '/' + seen + ' ' + what)
+    }
+  }
+  // High vs low triangle budget and outward normals.
+  const [high, low] = ['high', 'low'].map(detail => human({ headphones: 'neck', hair: 'none', detail }).root)
+  const count = [high, low].map(root => part(root, 'Headphones').geometry.index.count/3)
+  assert.ok(count[0] <= 5200 && count[1] < count[0]/2, 'neck headphones tris: ' + count)
+  for (const root of [high, low]) {
+    const { index, attributes: { position } } = part(root, 'Headphones').geometry, v = local(root, 'Headphones'), boss = Array.from({ length: position.count }, (_, i) => i)
+    const find = i => { while (boss[i] !== i) i = boss[i] = boss[boss[i]]; return i }, seen = new Map()
+    v.forEach((p, i) => { const key = p.toArray().map(x => Math.round(x*1e2)).join(); if (seen.has(key)) boss[find(i)] = find(seen.get(key)); else seen.set(key, i) })
+    for (let i = 0; i < index.count; i += 3) for (const k of [1, 2]) boss[find(index.array[i+k])] = find(index.array[i])
+    const volume = new Map(), edges = new Map()
+    for (let i = 0; i < index.count; i += 3) for (const k of [0, 1, 2]) { const ends = [index.array[i+k], index.array[i+(k+1)%3]].map(j => v[j].toArray().map(x => Math.round(x*1e2)).join()), key = ends.sort().join(' '), edge = edges.get(key) ?? [0, index.array[i]]; edge[0]++; edges.set(key, edge) }
+    const loose = new Set([...edges.values()].filter(([n]) => n === 1).map(([, i]) => find(i)))
+    for (let i = 0; i < index.count; i += 3) { const [a, b, c] = [0, 1, 2].map(k => v[index.array[i+k]]), key = find(index.array[i]); volume.set(key, (volume.get(key) ?? 0) + a.dot(b.clone().cross(c))/6) }
+    const outer = [...loose].filter(key => volume.get(key) > 0).length
+    assert.deepEqual([outer, loose.size - outer], [2, 2], 'neck headphones shells')
+    assert.equal([...volume].filter(([key, x]) => x < 0 && !loose.has(key)).length, 0, 'neck headphones faces inward')
+  }
+  // Follows upperChest in all four actions, and stays still when only the head turns.
+  const { root } = human({ headphones: 'neck', hat: 'felt', skeleton: 'humanoid', hair: 'short' }), uc = part(root, 'upperChest'), hp = part(root, 'Headphones')
+  const actions = humanActions(root), at = i => uc.worldToLocal(hp.getVertexPosition(i, new Vector3()).applyMatrix4(hp.matrixWorld))
+  root.updateMatrixWorld(true)
+  const rest = [0, 80, 200].map(at)
+  for (const action of actions) for (const t of [.2, .55, .9]) {
+    action.sample(t*action.duration); root.updateMatrixWorld(true)
+    rest.forEach((p, k) => assert.ok(at([0, 80, 200][k]).distanceTo(p) < 1e-5, action.name))
+  }
+  part(root, 'head').rotation.set(.3, .5, .1)
+  root.updateMatrixWorld(true)
+  rest.forEach((p, k) => assert.ok(at([0, 80, 200][k]).distanceTo(p) < 1e-5, 'head turn'))
+})
+
 test('a GLB keeps the glasses, the see-through lenses and the headphones', async () => {
   installCanvas()
   const { root } = human({ glasses: 'round', glassesColour: 'gold', lenses: 'dark', headphones: 'over-ear', skeleton: 'humanoid', detail: 'low' })
@@ -229,5 +334,5 @@ test('a GLB keeps the glasses, the see-through lenses and the headphones', async
 
 test('the catalog offers the same choices as the generator', () => {
   const { parameters: p } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes.human
-  assert.deepEqual([p.glasses.enum, p.glassesColour.enum, p.headphonesColour.enum], [glassesShapes, Object.keys(frameColours), Object.keys(headphoneColours)])
+  assert.deepEqual([p.glasses.enum, p.glassesColour.enum, p.headphones.enum, p.headphonesColour.enum], [glassesShapes, Object.keys(frameColours), headphoneShapes, Object.keys(headphoneColours)])
 })
