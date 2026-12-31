@@ -55,6 +55,8 @@ const FELT_HAT = {
   /** How much further in the loose locks are pressed higher up, out of sight: a long one from under the brim would else
    * cut through the foot of the crown. */
   deep: 22,
+  /** How far above its band the hair of a low-detail person still lies on the scalp: the height of one of its faces. */
+  reach: 26,
   /** The felt between the band and what it lies on, the brim's thickness, and the least height of the crown. */
   felt: 2, thick: 3, height: 106,
   /** How far the crown narrows upward, how much lower it is behind, how deep its crease and its pinches go. */
@@ -130,7 +132,7 @@ function* fitFelt(skin, hair, keepOff, hat, columns, spent) {
 /** How far out of the hat's middle the crown stands at `a`, `h` (0…1) up it, before its pinches. */
 const crownOut = (fit, a, h) => round(fit.band, a) * shoulder(clamp(h, 0, 1))
 
-function* feltHat(skin, hair, keepOff, hat, simple, press, spent) {
+function* feltHat(skin, hair, keepOff, hat, simple, press, coarse, spent) {
   const p = new Vector3(), columns = simple ? 28 : 40
   const fit = yield* fitFelt(skin, hair, keepOff, hat, columns, spent)
   const { at, up, side, ahead, height } = fit
@@ -150,6 +152,8 @@ function* feltHat(skin, hair, keepOff, hat, simple, press, spent) {
     const [dark, down] = FELT_HAT.shade
     return 1 - dark * smoothstep(h, -down, 0) * (1 - smoothstep(out, round(fit.band, a) + 10, round(fit.band, a) + 50))
   }
+  // Wide faces reach down into view from a good way up under the felt: those corners stay off the scalp too.
+  const sinks = coarse ? FELT_HAT.reach : 0
   yield* press((p, loose) => {
     let { a, out, h } = inside(p)
     if (h > -FELT_HAT.ease) {
@@ -157,7 +161,7 @@ function* feltHat(skin, hair, keepOff, hat, simple, press, spent) {
       way.copy(p).sub(middle).divideScalar(far)
       const scalp = 300 - hit(skin, from.copy(middle).addScaledVector(way, 300), back.copy(way).negate())
       if (!Number.isFinite(scalp)) return
-      const lies = Math.min(far, scalp + lerp(FELT_HAT.hair, FELT_HAT.top, smoothstep(h, 8, 45))) - (loose ? clamp(h, 0, FELT_HAT.deep) : 0)
+      const lies = Math.min(far, scalp + lerp(FELT_HAT.hair, FELT_HAT.top, smoothstep(h, 8, 45))) - (loose ? clamp(h - sinks, 0, FELT_HAT.deep) : 0)
       p.addScaledVector(way, (lies - far) * smoothstep(h, -FELT_HAT.ease, 0))
       ;({ a, out, h } = inside(p))
       // And never past the felt's own inside.
@@ -271,6 +275,8 @@ const PARTY_HAT = {
   elastic: 0.85,
   /** How far outside the rim (mm) the hat presses locks and loose strands flat, and where they stand free again. */
   press: [14, 38],
+  /** How far off the scalp it leaves the hair of a low-detail person, whose few wide faces cut across the skull between their corners. */
+  clear: 6,
 }
 /** The way down the cone from the tip on the side `u` (0 and 1 the back, 0.5 the front). */
 function hatSide({ up, side, ahead, height, radius }, u) {
@@ -363,7 +369,7 @@ function elastic(head, from, to, chin) {
   })
 }
 
-function* partyHat(skin, crown, chin, hat, simple, press, spent) {
+function* partyHat(skin, crown, chin, hat, simple, press, coarse, spent) {
   const centre = new Vector3(...PARTY_HAT.centre)
   centre.z -= 1000 * hat.setBack
   const b = new Vector3(), c = new Vector3()
@@ -375,6 +381,13 @@ function* partyHat(skin, crown, chin, hat, simple, press, spent) {
     const over = b.copy(a).sub(fit.tip).dot(down), off = c.copy(b).addScaledVector(down, -over).length()
     const amount = 1 - smoothstep(off, fit.radius + PARTY_HAT.press[0], fit.radius + PARTY_HAT.press[1])
     if (!amount || a.y < centre.y) return
+    if (coarse) {
+      // Toward the middle of the skull, so that as much is left on its sides as on its top.
+      b.subVectors(a, coarse)
+      const stands = b.length(), far = hit(crown, from.copy(coarse).addScaledVector(b.divideScalar(stands), 200), c.copy(b).negate())
+      if (far < 200) a.addScaledVector(b, (200 - far + PARTY_HAT.clear - stands) * amount)
+      return
+    }
     const drop = hit(crown, from.copy(a).addScaledVector(fit.up, 60), down) - 62
     if (drop > 0 && drop < 145) a.addScaledVector(down, drop * amount)
   })
@@ -598,9 +611,9 @@ function* fit(head, o, origin, scale, landmarks, spent) {
     for (const g of head.shell ? [head.shell, head.hair?.index && head.hair] : [head.hair]) {
       if ((g?.index ?? g?.attributes.position)?.count) for (const v of yield* triangles(g, 0, mm, spent)) round.push(v)
     }
-    made = yield* feltHat(skin, round, marks, hat, simple, press, spent)
+    made = yield* feltHat(skin, round, marks, hat, simple, press, head.coarse, spent)
   } else {
-    made = yield* partyHat(skin, yield* triangles(head.crown ?? head.skin, 15, mm, spent), marks.chin, hat, simple, press, spent)
+    made = yield* partyHat(skin, yield* triangles(head.crown ?? head.skin, 15, mm, spent), marks.chin, hat, simple, press, head.coarse && new Vector3(0, 10, 0), spent)
   }
   const offset = origin.toArray(), { position } = made.form
   for (let i = 0; i < position.length; i++) position[i] += offset[i%3]
@@ -693,7 +706,7 @@ export function* dressHead(root, mesh, o, colour, eyeY, eyeZ, scale, spent) {
     chin.z -= 6
     return { chin }
   }
-  const head = { skin: geometry('Skin'), hair: geometry('Hair') }
+  const head = { skin: geometry('Skin'), hair: geometry('Hair'), coarse: o.detail === 'low' }
   const { form } = yield* fit(head, { ...o, colour }, origin, scale, landmarks, spent)
   if (spent()) yield
   yield* mesh('Hat', form, finishOf({ ...o, colour }), undefined, scale)
