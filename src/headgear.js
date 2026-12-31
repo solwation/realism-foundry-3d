@@ -69,7 +69,7 @@ export function within(triangles, low, high) {
 }
 
 /** The skin and clothes that a necklace or a band can touch. */
-export const torsoParts = ['Skin', 'Shirt', 'Tailoring', 'Chest', 'SportsTop', 'Shoulders', 'Tie']
+export const torsoParts = ['Skin', 'Shirt', 'Tailoring', 'Chest', 'SportsTop', 'Shoulders', 'Tie', 'Jacket']
 /** The triangles of these parts that touch a box, in the figure's millimetres. */
 export function* partsWithin(root, names, skinIndex, low, high, spent) {
   const kept = []
@@ -399,6 +399,8 @@ export function* dressNeckPhones(root, mesh, o, { joints, number, headScale, ski
   if (spent()) yield
   const low = o.detail === 'low', s = o.height/1.75, hs = headScale, form = new Form()
   const colour = headphoneColours[o.headphonesColour], soft = o.headphonesColour === 'white' ? 0xb9b6ad : 0x2b2b2d, metal = 0x8d9296
+  // A jacket and a roll-neck have more corners between the places measured below.
+  const spare = o.jacket !== 'none' || o.top === 'roll-neck' ? (low ? 6 : 2)*hs : 0
   const neck = V(...joints[number('neck')]).multiplyScalar(1000), head = V(...joints[number('head')]).multiplyScalar(1000)
   const shW = (joints[number('leftUpperArm')][0] - joints[number('rightUpperArm')][0])*500
   const boxLow = [-260*s, neck.y - 260*s, neck.z - 220*s], boxHigh = [260*s, head.y + 40*s, neck.z + 240*s]
@@ -442,7 +444,7 @@ export function* dressNeckPhones(root, mesh, o, { joints, number, headScale, ski
     for (let i = 0; i < 24; i++) for (const f of [0, .5, .82, 1]) {
       face = max(face, depth(f*ring[0]*cos(tau*i/24), f*ring[1]*sin(tau*i/24)) + 11.5*hs)
     }
-    middle.addScaledVector(out, face)
+    middle.addScaledVector(out, face + spare)
     return { side, hole, ring, middle, out, high, right, at, depth }
   }, spent)
 
@@ -453,7 +455,7 @@ export function* dressNeckPhones(root, mesh, o, { joints, number, headScale, ski
     const lay = (u, across, d) => { const a = tau*u; return at(across[0]*cos(a), across[1]*sin(a), d).toArray() }
     const ends = Array.from({ length: round + 1 }, (_, i) => [2*hs, 6.5*hs, 11*hs].map(w => {
       const a = tau*(i % round)/round
-      return max(-11.5*hs, depth((hole[0] + w)*cos(a), (hole[1] + w)*sin(a)) + .8*hs)
+      return max(-11.5*hs, depth((hole[0] + w)*cos(a), (hole[1] + w)*sin(a)) + .8*hs + spare)
     }))
     const rows = [
       [12*hs, u => mix(ends[u][2], 0, .25)], [12.5*hs, u => mix(ends[u][2], 0, .62)], [11.2*hs, () => -.6*hs],
@@ -523,7 +525,7 @@ export function* dressNeckPhones(root, mesh, o, { joints, number, headScale, ski
     const dir = guide.clone().sub(core), gDist = dir.length()
     dir.divideScalar(gDist)
     dirs.push(dir)
-    const surfD = i && i < links ? coreHit(dir, bandHalf*.85) + 4.5*hs : 0
+    const surfD = i && i < links ? coreHit(dir, bandHalf*.85) + 4.5*hs + spare : 0
     rawD.push(i === 0 ? footD[0] : i === links ? footD[1] : mix(footD[t < .5 ? 0 : 1], max(gDist, surfD), endBlend))
   }
   // Smooth the radial distances for a clean, springy headband arc while keeping the back snug to the neck/collar.

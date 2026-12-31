@@ -57,7 +57,7 @@ test('the tie closes the collar and ends at the waist', () => {
 })
 
 test('a scarf goes round the neck on the shoulders, and long hair lies over it', () => {
-  for (const body of bodies) for (const top of ['t-shirt', 'button-up']) {
+  for (const body of bodies) for (const top of ['t-shirt', 'button-up', 'roll-neck']) {
     const { root } = human({ ...base, ...body, top, scarf: 'loop' }), mm = (body.height ?? 1.75)/1.75, scarf = drawn(root, 'Scarf'), under = drawn(root, 'Shirt', 'Tailoring', 'Skin'), neck = drawn(root, 'Skin'), what = top + JSON.stringify(body)
     const points = placed(root, 'Scarf'), high = Math.max(...points.map(p => p.y)), loop = points.filter(p => high - p.y < 130*mm), z = loop.reduce((sum, p) => sum + p.z/loop.length, 0)
     for (let k = 0; k < 16; k++) {
@@ -82,8 +82,8 @@ test('without them a person is the same, and with them only long hair moves', ()
   for (const { name, geometry } of plain.children) if (geometry && name !== 'Hair') for (const other of [colours, worn]) assert.deepEqual(part(other, name).geometry.attributes.position.array, geometry.attributes.position.array, name)
 })
 
-test('a tie without a collar and a scarf without a shirt are left out, and unknown choices refused', () => {
-  for (const o of [{ tie: 'bow' }, { top: 'button-up', shirt: 'none', tie: 'long', scarf: 'loop' }]) {
+test('a tie without a collar and a scarf without a shirt or with a jacket are left out, and unknown choices refused', () => {
+  for (const o of [{ tie: 'bow' }, { top: 'roll-neck', tie: 'long' }, { jacket: 'blazer', scarf: 'loop' }, { top: 'button-up', shirt: 'none', tie: 'long', scarf: 'loop' }]) {
     const { root } = human({ hair: 'none', ...o })
     assert.ok(!part(root, 'Tie') && !part(root, 'Scarf'))
   }

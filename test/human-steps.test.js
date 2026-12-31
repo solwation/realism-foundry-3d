@@ -8,7 +8,12 @@ const kinds = {
   'one mesh on a bar stool': { ...room, seed: 3, stand: 'seat', seat: .7, bottom: 'skirt', hair: 'waves', hold: 'left' },
   'one mesh with a mug and glasses': { ...room, seed: 5, hold: 'right-mug', glasses: 'round', beard: 'full', complexion: 'freckled', necklace: 'pendant', ring: 'left-ring', watch: 'left-square' },
   'separate meshes that walk': { detail: 'low', skeleton: 'humanoid', animation: 'walk', headphones: 'over-ear', hair: 'short' },
-  'full detail with live expressions': { seed: 7, skeleton: 'humanoid', expressions: 'live', hat: 'party', top: 'button-up', headphones: 'neck', earrings: 'hoops', bracelet: 'right-braided' }
+  'full detail with live expressions': { seed: 7, skeleton: 'humanoid', expressions: 'live', hat: 'party', top: 'button-up', headphones: 'neck', earrings: 'hoops', bracelet: 'right-braided' },
+  'one mesh in a blazer and a roll-neck, with live expressions': { ...room, seed: 2, jacket: 'blazer', top: 'roll-neck', expressions: 'live', hair: 'loose' },
+  'one mesh in a roll-neck on a bar stool': { ...room, seed: 4, top: 'roll-neck', bottom: 'skirt', stand: 'seat', seat: .7 },
+  'separate meshes in a zipped jacket over a tie that walk': { detail: 'low', skeleton: 'humanoid', animation: 'walk', jacket: 'zip', top: 'polo', tie: 'long' },
+  'full detail in a blazer, with live expressions': { seed: 6, skeleton: 'humanoid', jacket: 'blazer', top: 'button-up', jacketPattern: 'checks', expressions: 'live' },
+  'full detail in a roll-neck': { seed: 8, skeleton: 'humanoid', top: 'roll-neck' }
 }
 
 /** Every number of a person: places, normals, colours, weights, targets, textures, bones and clips. */
@@ -42,7 +47,7 @@ test('steps wait only when the time is up', () => {
 })
 
 test('two people can be made at the same time', () => {
-  const [a, b] = Object.values(kinds), both = [humanSteps(a, () => true), humanSteps(b, () => true)], made = []
+  const a = kinds['one mesh on a bar stool'], b = kinds['one mesh in a blazer and a roll-neck, with live expressions'], both = [humanSteps(a, () => true), humanSteps(b, () => true)], made = []
   while (!made[0] || !made[1]) both.forEach((steps, i) => {
     for (let n = 0; n < 7 + i && !made[i]; n++) { const { done, value } = steps.next(); if (done) made[i] = value }
   })
@@ -50,8 +55,8 @@ test('two people can be made at the same time', () => {
   assert.deepEqual(numbersOf(made[1]), numbersOf(human(b)))
 })
 
-test('a person that is given up halfway leaves nothing behind', () => {
-  const options = kinds['one mesh with a mug and glasses'], whole = numbersOf(human(options)), { turns } = finish(humanSteps(options, () => true))
+for (const name of ['one mesh with a mug and glasses', 'one mesh in a blazer and a roll-neck, with live expressions', 'separate meshes in a zipped jacket over a tie that walk']) test('a person that is given up halfway leaves nothing behind: ' + name, () => {
+  const options = kinds[name], whole = numbersOf(human(options)), { turns } = finish(humanSteps(options, () => true))
   for (const part of [.02, .3, .6, .95]) {
     human({ ...room, seed: 12, freckles: .5 })
     const steps = humanSteps(options, () => true)
