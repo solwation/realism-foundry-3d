@@ -213,12 +213,13 @@ function fringeAt(cut, u, v, line) {
 /**
  * The hair of one head. skin and shirt are lists of triangles in local millimetres.
  * length scales how far it hangs and stands off the head, from about .5 to 1.3.
+ * grid is the length that decides how many rows hanging hair gets. Keep it the same and every length has the same mesh, to morph between.
  * Returns position, uv, tones and index, or null for a shaved head.
  */
 export function growHair(name, head) { return drain(growHairSteps(name, head)) }
 
 /** The same hair in steps. It yields wherever `spent()` is true. */
-export function* growHairSteps(name, { skin, shirt, age, figure, detail = 'high', length = 1 }, spent = never) {
+export function* growHairSteps(name, { skin, shirt, age, figure, detail = 'high', length = 1, grid = length }, spent = never) {
   const cut = hairStyles[name]
   if (!cut) return null
   const style = length === 1 ? cut : { ...cut, top: cut.top*length, front: cut.front*length, sides: cut.sides*length, fall: cut.fall && { ...cut.fall, length: cut.fall.length*length } }
@@ -379,7 +380,7 @@ export function* growHairSteps(name, { skin, shirt, age, figure, detail = 'high'
       }
       // End the underlayer sooner than the outer locks. Each lock narrows
       // along its own wave and settles on the garment, including fine strays.
-      const rows = max(room ? 5 : 8, Math.round((fall.length + 90)/samples(13, 25, 40)))
+      const rows = max(room ? 5 : 8, Math.round((cut.fall.length*grid + 90)/samples(13, 25, 40)))
       const lay = function* (across, middle, half, far, share, tone, shift) {
         const base = across > 3, loose = across === 1
         const lines = []

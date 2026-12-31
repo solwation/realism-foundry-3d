@@ -30,3 +30,14 @@ test('length cuts and lets out the hair, and 1 changes nothing', () => {
   assert(lowest(grow('low-tail', 1.2)) < lowest(grow('low-tail', 1)) - 50)
   assert.equal(hairStyles.bob.fall.length, 120)
 })
+
+test('one grid gives every length the same mesh', () => {
+  const grow = (length, grid) => growHair('loose', { ...head, detail: 'low', length, grid })
+  const [short, usual, long] = [.6, 1, 1.3].map(length => grow(length, 1))
+  for (const hair of [short, long]) {
+    assert.deepEqual(hair.index, usual.index)
+    assert.deepEqual(hair.uv, usual.uv)
+    assert.notDeepEqual(hair.position, usual.position)
+  }
+  assert.ok(grow(1.3).position.length > long.position.length, 'without it longer hair gets more rows')
+})
