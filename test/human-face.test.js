@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
+import { Box3, Ray, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { installCanvas } from '../tools/node-canvas.js'
@@ -69,7 +69,8 @@ test('beard and brows move with the skin under them, and nothing opens at the ne
   for (const options of people) {
     const { root } = human({ ...options, ...live }), skin = root.getObjectByName('Skin'), hairs = root.getObjectByName('Bristles')
     const strand = options.detail ? 3 : 5, at = positions(skin).array, hair = positions(hairs).array, what = JSON.stringify(options)
-    // Skin that meets the bare shoulders and arms, or lies under a collar, stays where it is.
+    // Skin that meets the bare shoulders and arms, or lies under a collar, stays where it is. Heights are enough
+    // for these people. A long or old chin hangs lower than the collar at the nape, far in front of it: see below.
     const collar = root.getObjectByName('Shoulders') ?? root.getObjectByName('Shirt'), top = Math.max(...drawn(collar).map(p => p.y))
     let still = 0
     for (let i = 0; i < at.length; i += 3) if (at[i + 1] < top) {
@@ -89,6 +90,53 @@ test('beard and brows move with the skin under them, and nothing opens at the ne
       near(Math.hypot(...by.map((v, k) => v - morph(skin, name)[best + k])), 0, options.detail ? .0035 : .002, what + ' ' + name)
     }
     if (options.beard) assert.ok(moved > .003, what + ' beard moves ' + moved)
+  }
+})
+
+/** Every triangle of a mesh as it is drawn, with its box, or only those with a vertex in the set. */
+function triangles(mesh, only) {
+  const at = drawn(mesh), { array } = mesh.geometry.index, list = []
+  for (let t = 0; t < array.length; t += 3) {
+    const ids = [...array.subarray(t, t + 3)]
+    if (only && !ids.some(i => only.has(i))) continue
+    const corners = ids.map(i => at[i])
+    list.push([corners, new Box3().setFromPoints(corners)])
+  }
+  return list
+}
+/** How many of the first triangles pass through the others. */
+function crossings(some, others) {
+  const ray = new Ray(), at = new Vector3(), reach = some.reduce((all, [, box]) => all.union(box), new Box3())
+  const near = others.filter(([, box]) => box.intersectsBox(reach))
+  const through = (edges, [a, b, c]) => edges.some((from, k) => {
+    const to = edges[(k + 1) % 3]
+    ray.origin.copy(from); ray.direction.subVectors(to, from).normalize()
+    return ray.intersectTriangle(a, b, c, false, at) && at.distanceTo(from) < to.distanceTo(from)
+  })
+  return some.filter(([t, box]) => near.some(([c, room]) => room.intersectsBox(box) && (through(t, c) || through(c, t)))).length
+}
+
+test('an old chin that speaks never reaches the shirt or its collar', () => {
+  const old = [{ age: 85 }, { age: 90, weight: 1, headLength: 1, jaw: 1 }, { age: 90, figure: 0, weight: -1, muscle: -1, headLength: 1 }]
+  for (const [n, shape] of old.entries()) for (const [k, top] of ['t-shirt', 'polo', 'button-up'].entries()) {
+    const options = { ...shape, top, detail: (n + k) % 2 ? 'low' : 'high' }, what = JSON.stringify(options)
+    const { root } = human({ ...options, ...live }), face = humanFace(root), skin = root.getObjectByName('Skin')
+    const cloth = ['Shirt', 'Tailoring'].map(name => root.getObjectByName(name)).filter(Boolean), worn = cloth.flatMap(mesh => triangles(mesh))
+    assert.equal(cloth.length, top === 't-shirt' ? 1 : 2)
+    const stirred = new Set()
+    for (const name of ['smile', 'speech', 'pucker']) morph(skin, name).forEach((v, i) => { if (v) stirred.add(i/3 | 0) })
+    for (const mix of [{}, { speech: 1 }, { speech: 1, smile: 1, pucker: 1 }]) {
+      face.set({ smile: 0, speech: 0, blink: 0, pucker: 0, ...mix })
+      assert.equal(crossings(triangles(skin, stirred), worn), 0, what + ' ' + JSON.stringify(mix))
+    }
+    // The measure does see a collar that is 10 cm too high.
+    const raise = new Vector3(0, .1, 0)
+    if (top === 'polo') assert.ok(crossings(triangles(skin, stirred), worn.map(([t, box]) => [t.map(p => p.clone().add(raise)), box.clone().translate(raise)])) > 0, what + ' raised')
+    // The cloth is cut to the body, not to the face.
+    if (n === k) {
+      const [still, talks] = [{}, { speech: 1, smile: 1, pucker: 1 }].map(mix => human({ ...options, ...mix }).root)
+      for (const { name } of cloth) assert.deepEqual(positions(talks.getObjectByName(name)).array, positions(still.getObjectByName(name)).array, what + ' ' + name)
+    }
   }
 })
 
