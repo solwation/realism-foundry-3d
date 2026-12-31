@@ -155,7 +155,8 @@ export function* mergeSteps(root, pieces, spent = never) {
   }
 
   if (spent()) yield
-  const colour = Uint8ClampedArray.from(total)
+  // Not `from`, which takes 200 ms in Chrome for what the constructor copies in one.
+  const colour = new Uint8ClampedArray(total)
   if (spent()) yield
   const count = parts.reduce((sum, p) => sum + p.from.length, 0), geometry = new BufferGeometry(), spans = {}, index = []
   // Every attribute that some part has, and 0 where the others lack it.

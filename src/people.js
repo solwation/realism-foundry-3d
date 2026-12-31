@@ -909,7 +909,7 @@ function browAt([x, y, z], eyeX, full) {
 
 // The skin's own map with what grows on it: the shade of a beard and the brows.
 function* skinTexture(o, map, facialHair, spent) {
-  const { under, N, eyeX, seam } = faceSurface(), { width, height, data } = map, out = Uint8Array.from(data), beard = beardStyles[o.beard], lids = mouthAndLids().lines
+  const { under, N, eyeX, seam } = faceSurface(), { width, height, data } = map, out = new Uint8Array(data), beard = beardStyles[o.beard], lids = mouthAndLids().lines
   const skin = skinColour(o.skin), silver = new Color(0xb5afa6), fade = 1 - .45*(skin.r*.21 + skin.g*.72 + skin.b*.07)
   // Lips lose colour with the years. Without lashes of their own the lids get a darker line.
   const pale = .92 - .3*ease(o.age, 40, 85)
