@@ -627,6 +627,8 @@ export function bindEdges(root, mesh, { top, height, trousers, trouserDetail, de
         swing[Number(centre.x > 0)] = paint
       }
       if (name === 'Shirt' && top !== 't-shirt' && ring !== bottom) continue
+      // At room distance the trousers end just above the shirt's hem.
+      if (name === 'Trousers' && shirt && detail === 'low' && centre.y === highest) continue
       const length = ring.length, run = [0]
       for (const [k, i] of ring.entries()) run.push(run[k] + points[i].distanceTo(points[ring[(k+1)%length]]))
       const stitches = Math.round(run[length]/.0035)
@@ -696,6 +698,14 @@ export function lineHems(mesh) {
     index.push(b, a, n+a, b, n+a, n+b)
   }
   g.setIndex(index)
+}
+
+// Under a shirt the coarse trousers end just above its hem. Slope that hidden
+// rim inwards, so no straight edge of the coarse shirt cuts through them.
+export function tuckWaist({ geometry }, depth) {
+  const { position, normal } = geometry.attributes, height = ring => ring.reduce((sum, i) => sum + position.getY(i), 0)/ring.length
+  const waist = rims(geometry.index.array).reduce((a, b) => height(b) > height(a) ? b : a)
+  for (const i of waist) position.setXYZ(i, position.getX(i) - depth*normal.getX(i), position.getY(i), position.getZ(i) - depth*normal.getZ(i))
 }
 
 /** Hangs the cut skirt on the figure, in one piece with its hem. Returns what skirtHanger needs to know of the cut. */

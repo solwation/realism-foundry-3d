@@ -2347,11 +2347,12 @@ lashes are painted on the skin's map, so they follow every face shape and expres
 
 **Whole figure detail (#143).** Choose `detail: "low"` for people a few
 metres away, around 200 screen pixels per metre. The seated guest above
-uses 6,746 triangles for the person, plus 192 for the seat. A sample of five
+uses 6,870 triangles for the person, plus 192 for the seat. A sample of five
 dressed adults including a full beard, a checked shirt and a polo ranged
-from 6,746 to 7,828 triangles, excluding seats and props. This is a target.
+from 6,870 to 7,952 triangles, excluding seats and props. This is a target.
 Hats, extra layers and long hair can add more. At face distance you can
-see the coarser cheeks, fingers, folds and sparser beard.
+see the coarser cheeks, fingers, folds and sparser beard. Under a shirt the coarse trousers end about
+12 mm above its hem, with every point near it and at the hips kept, so they stay behind the hem when a leg moves.
 
 The default `detail: "high"` keeps existing recipes and enables the separate
 `hairDetail`, `eyeDetail`, `hatDetail`, `trouserDetail` and `shoeDetail` choices. Low uses fewer hair samples
@@ -2361,7 +2362,7 @@ grips, fabric motion and poses work at both levels. Vertex numbers differ
 between levels. For matching vertices use the same level and cut.
 
 Low still builds the shared surfaces and solves the grip on the full hand.
-Generation stays synchronous. The people sync module includes a 74 kB
+Generation stays synchronous. The people sync module includes a 77 kB
 table of triangle indices decoded on first low use. After changing the base
 surface, cuts or contact landmarks, regenerate with the locked Three version
 using `node tools/people-detail.js`. Add `--check` to verify the committed table.
@@ -2383,9 +2384,9 @@ transparent stays a mesh of its own, such as `Lenses`. The seat, the ground and 
 | The same eight with one shadow light | 178 | 17 |
 | Build time, one person | 388 ms | 414 ms |
 | Build time, eight different people | 2.9 s | 3.1 s |
-| Vertices, the default person | 4,281 | 4,358 |
+| Vertices, the default person | 4,304 | 4,381 |
 | Pixels of texture in memory, without mipmaps | 1.4 MB | 1.9 MB |
-| GLB | 487 kB | 502 kB |
+| GLB | 489 kB | 503 kB |
 
 One of the eight wears glasses, which take the ninth call. The times are medians
 in Node on a busy four-core machine. Merging adds about 30 ms per person, so it saves draw calls and not build time. The weave and stitches repeat within 12 mm and become their mean colour and roughness. Patterns,

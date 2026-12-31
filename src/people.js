@@ -1,7 +1,7 @@
 import { textile, textileTangents } from './finishes.ts'
 import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { bindEdges, bindTo, dressHuman, lineHems, sewSkirt, tuckShirt } from './clothes.js'
+import { bindEdges, bindTo, dressHuman, lineHems, sewSkirt, tuckShirt, tuckWaist } from './clothes.js'
 import { clearArms, cutSkirt, skirtBones, skirtCuts, skirtHanger } from './skirt.js'
 import { poseCloth } from './cloth.js'
 import { fitShoes, lastClassic, shoeStyles } from './footwear.js'
@@ -335,8 +335,8 @@ function trianglesFor(name, count) {
 
 // Compact every attribute identically, including normalized bone and cloth
 // weights. The grip solver still measures the full hand before this step.
-function reduceDetail({ name, geometry }) {
-  const index = trianglesFor(name, geometry.index.count)
+function reduceDetail({ name, geometry }, cut = name) {
+  const index = trianglesFor(cut, geometry.index.count)
   if (!index) return
   const remap = new Uint16Array(geometry.attributes.position.count), keep = []
   for (const i of index) remap[i] = 1
@@ -702,7 +702,11 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   if (o.hat !== 'none') dressHead(root, mesh, o, clothColours[o.hatColour], eyeY, eyeZ, headScale)
   if (o.glasses !== 'none' || o.headphones !== 'none') dressEars(root, mesh, o, { ...look, eyeY, eyeZ, scale: headScale, ears: earRims(),
     index: lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count) : undefined })
-  if (lowDetail) for (const piece of root.children) if (piece.name !== 'Skin') reduceDetail(piece)
+  if (lowDetail) for (const piece of root.children) if (piece.name !== 'Skin') {
+    const covered = shirt && piece.name === 'Trousers'
+    reduceDetail(piece, covered ? 'CoveredTrousers' : piece.name)
+    if (covered) tuckWaist(piece, .01*o.height/1.75)
+  }
   if (skirt && shirt) tuckShirt(root.getObjectByName('Shirt'), skirt, o.pattern)
   if (!trousers) lineHems(root.getObjectByName('Briefs'))
   if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))

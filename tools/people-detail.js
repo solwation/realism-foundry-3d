@@ -50,9 +50,35 @@ function contactPoints() {
 }
 const grip = contactPoints(), { at, seam } = faceSurface()
 
+// A coarse edge from the waistband to the thigh cuts through the hem of the
+// shirt when the leg moves. Under a shirt, end the trousers a little above the
+// hem and keep every vertex beside it, so both follow the body as one. Keep the
+// hips too: a long triangle there turns inside out when the figure sits.
+const LAP = .012, BAND = .035
+function underShirt(trousers, shirt) {
+  const hem = [], { position } = shirt.attributes, open = new Map()
+  for (let i = 0; i < shirt.index.count; i += 3) for (let k = 0; k < 3; k++) {
+    const edge = [shirt.index.getX(i+k), shirt.index.getX(i + (k+1)%3)], name = edge.sort((a, b) => a - b).join()
+    open.set(name, open.has(name) ? null : edge)
+  }
+  const rim = new Set([...open.values()].filter(Boolean).flat()), lowest = Math.min(...[...rim].map(i => position.getY(i)))
+  // The armholes and the neck are the other openings, far above.
+  for (const i of rim) if (position.getY(i) < lowest + .1) hem.push([position.getX(i), position.getY(i), position.getZ(i)])
+  const at = trousers.attributes.position, above = Array.from({ length: at.count }, (_, i) => {
+    const far = p => Math.hypot(p[0] - at.getX(i), p[2] - at.getZ(i))
+    return at.getY(i) - hem.reduce((a, b) => far(b) < far(a) ? b : a)[1]
+  })
+  const index = []
+  for (let i = 0; i < trousers.index.count; i += 3) {
+    const face = [0, 1, 2].map(k => trousers.index.getX(i+k))
+    if (Math.min(...face.map(i => above[i])) < LAP) index.push(...face)
+  }
+  return { index: Uint32Array.from(index), band: above.map((y, i) => y > -BAND || Math.abs(at.getX(i)) > .1 && at.getY(i) > .7) }
+}
+
 const triangles = {}
 const budgets = {
-  Skin: 3710, Shirt: 590, Trousers: 620, Shoes: 280, Soles: 160,
+  Skin: 3710, Shirt: 590, Trousers: 620, CoveredTrousers: 820, Shoes: 280, Soles: 160,
   Sleeves: 220, SportsTop: 290, Shoulders: 210, Arms: 170,
   Chest: 390, Midriff: 200, Briefs: 210, Legs: 580, Ankles: 220, Feet: 580,
 }
@@ -60,7 +86,9 @@ for (const options of [{ top: 'polo' }, { top: 'button-up' },
   { shirt: 'none', trousers: 'none', figure: 0 },
   { shirt: 'none', trousers: 'none', shoes: 'none' }]) {
   const { root } = human({ ...options, hair: 'none' })
-  for (const { name, geometry } of root.children) {
+  const shirt = root.getObjectByName('Shirt')
+  for (const [{ name, geometry }, lap] of root.children.flatMap(piece =>
+    piece.name === 'Trousers' && shirt ? [[piece], [piece, underShirt(piece.geometry, shirt.geometry)]] : [[piece]])) {
     if (!budgets[name]) continue
     const { position, normal } = geometry.attributes
     let index = geometry.index.array
@@ -69,7 +97,8 @@ for (const options of [{ top: 'polo' }, { top: 'button-up' },
     if (name === 'SportsTop' || name === 'Briefs') {
       index = index.subarray(0, index.findIndex(i => i >= position.count/2))
     }
-    const key = name + index.length
+    const cut = (lap ? 'Covered' : '') + name, key = cut + index.length
+    if (lap) index = lap.index
     if (triangles[key]) continue
     // Keep seams and openings, plus the landmarks used to measure height.
     const lock = new Uint8Array(position.count), shading = normal.array.slice()
@@ -86,10 +115,11 @@ for (const options of [{ top: 'polo' }, { top: 'button-up' },
       // Keep support both under the palms and over the seat.
       if (name === 'Trousers' && y > .48 && y < .88 && (normal.getZ(i) > .3 || y > .74 && normal.getZ(i) < -.5)) lock[i] = 1
       if (y > 1.748 || (name === 'Feet' && y < .005)) lock[i] = 1
+      if (lap?.band[i]) lock[i] = 1
     }
     const [out] = MeshoptSimplifier.simplifyWithAttributes(index, position.array, 3,
-      shading, 3, [.006, .006, .006], lock, budgets[name]*3, 1, ['LockBorder'])
-    console.log(name, index.length/3, '→', out.length/3)
+      shading, 3, [.006, .006, .006], lock, budgets[cut]*3, 1, ['LockBorder'])
+    console.log(key, index.length/3, '→', out.length/3)
     triangles[key] = Array.from(out)
   }
 }
