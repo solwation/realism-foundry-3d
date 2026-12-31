@@ -1,8 +1,8 @@
-import { placeOf, searcher } from './search.js'
+import { placeOf } from './search.js'
 
 /**
  * Library pagination, category/section helpers and thumbnail path mapping.
- * Delegates taxonomy (placeOf) and ranked search (searcher) to site/search.js.
+ * Search, tags, filters and sorting are in site/search.js.
  */
 
 export const DEFAULT_PAGE_SIZE = 100
@@ -21,15 +21,13 @@ export function thumbnailPathFor(entry) {
 }
 
 /**
- * Prepare a catalog index using site/search.js (placeOf, searcher) so filtering
- * and paginating 1,000+ models stays well under 100 ms.
+ * Prepare a catalog index: the place, thumbnail and page of each entry.
  */
 export function createLibraryIndex(catalogOrSaved) {
   const catalog = Array.isArray(catalogOrSaved)
     ? { saved: catalogOrSaved, recipes: {} }
     : catalogOrSaved
   const saved = catalog.saved ?? []
-  const find = searcher(catalog)
 
   const items = saved.map((entry, index) => {
     const [group, section] = placeOf(entry.kind)
@@ -50,19 +48,6 @@ export function createLibraryIndex(catalogOrSaved) {
       category,
       [...new Set(items.filter(item => item.group === category).map(item => item.section))]
     )
-  }
-
-  function filter({ category = '', subcategory = '', query = '' } = {}) {
-    const matched = query.trim() ? find(query) : saved
-    const result = []
-    for (let i = 0; i < matched.length; i++) {
-      const item = byEntry.get(matched[i])
-      if (!item) continue
-      if (category && item.group !== category) continue
-      if (category && subcategory && item.section !== subcategory) continue
-      result.push(item)
-    }
-    return result
   }
 
   function paginate(filtered, page = 1, pageSize = DEFAULT_PAGE_SIZE) {
@@ -92,7 +77,6 @@ export function createLibraryIndex(catalogOrSaved) {
     categories,
     sectionsFor: category => sectionsByCategory.get(category) ?? [],
     get: entry => byEntry.get(entry),
-    filter,
     paginate,
     pageOf
   }

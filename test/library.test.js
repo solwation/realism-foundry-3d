@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import catalog from '../catalog.json' with { type: 'json' }
 import { createLibraryIndex, DEFAULT_PAGE_SIZE, thumbnailPathFor } from '../site/library.js'
+import { library } from '../site/search.js'
 import { computeCameraFrame, disposeObject } from '../site/framing.js'
 
 test('thumbnailPathFor maps saved GLBs to canonical WebP paths and respects overrides', () => {
@@ -12,19 +13,11 @@ test('thumbnailPathFor maps saved GLBs to canonical WebP paths and respects over
   assert.equal(thumbnailPathFor({}), null)
 })
 
-test('createLibraryIndex classifies, filters and paginates catalog.saved', () => {
+test('createLibraryIndex classifies and paginates catalog.saved', () => {
   const lib = createLibraryIndex(catalog)
   assert.equal(lib.items.length, catalog.saved.length)
   assert.ok(lib.categories.includes('Kitchen'))
   assert.ok(lib.sectionsFor('Kitchen').includes('Coffee equipment'))
-
-  const coffee = lib.filter({ category: 'Kitchen', subcategory: 'Coffee equipment' })
-  assert.ok(coffee.length >= 4)
-  assert.ok(coffee.every(item => item.group === 'Kitchen' && item.section === 'Coffee equipment'))
-
-  const clocks = lib.filter({ query: 'walnut clock' })
-  assert.equal(clocks.length, 1)
-  assert.equal(clocks[0].entry.name, 'Walnut clock')
 
   const page = lib.paginate(lib.items, 1, DEFAULT_PAGE_SIZE)
   assert.equal(page.page, 1)
@@ -36,10 +29,10 @@ test('filtering 1,000+ synthetic models completes well under 100 ms', () => {
     const base = catalog.saved[i % catalog.saved.length]
     return { ...base, name: `${base.name} #${i + 1}`, path: `examples/model-${i + 1}.glb` }
   })
-  const lib = createLibraryIndex(synthetic)
+  const lib = createLibraryIndex(synthetic), browse = library({ ...catalog, saved: synthetic })
 
   const t0 = performance.now()
-  const filtered = lib.filter({ category: 'Kitchen', query: 'coffee' })
+  const filtered = browse({ category: 'Kitchen', query: 'coffee', tags: ['ceramic'], sort: 'name' }).found
   const elapsed = performance.now() - t0
   assert.ok(filtered.length > 0)
   assert.ok(elapsed < 100, `expected < 100 ms, took ${elapsed.toFixed(2)} ms`)
