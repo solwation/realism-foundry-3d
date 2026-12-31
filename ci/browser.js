@@ -130,7 +130,11 @@ async function check(browser, base, view) {
   await page.waitForFunction(() => document.getElementById('stage').getAttribute('aria-busy') === 'false')
   assert.equal(initialGlbs.length, 0, 'library browse must make zero .glb requests before selection')
   assert.equal(await page.locator('#saved button').count(), catalog.saved.length)
+  const showBrowse = async () => {
+    if (await page.locator('#back-to-library').isVisible()) await page.click('#back-to-library')
+  }
   const pick = async name => {
+    await showBrowse()
     await page.getByRole('button', { name, exact: true }).click()
     await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
   }
@@ -252,6 +256,7 @@ async function check(browser, base, view) {
   await canvas.press('Space+ArrowRight')
   await active(false)
   step = 'share a model'
+  await showBrowse()
   await checkSharing(browser, page, views[view], shoot, note)
   if (process.argv[4] === '--sharing') {
     await photoSkin()
@@ -261,6 +266,7 @@ async function check(browser, base, view) {
   }
   await page.click('.sections a[href="#library"]')
   step = 'filtered library'
+  await showBrowse()
   const listed = () => page.locator('#saved button:visible').allTextContents()
   const everything = catalog.saved.map(entry => entry.name)
   await page.fill('#search', 'WALNUT')
@@ -277,6 +283,7 @@ async function check(browser, base, view) {
   await page.keyboard.press('Tab')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'category')
   await pick('Beagle')
+  await showBrowse()
   assert.deepEqual(await listed(), ['Beagle'])
   assert.equal(await page.textContent('#title'), 'Beagle')
   await page.fill('#search', '')
@@ -297,10 +304,12 @@ async function check(browser, base, view) {
   assert.equal(await page.inputValue('#kind'), grinder.kind)
   await page.click('.sections a[href="#library"]')
   await page.waitForSelector('#customize:enabled')
+  await showBrowse()
   assert.equal(await item.getAttribute('aria-pressed'), 'true')
   await page.selectOption('#category', '')
   for (const [i, { name }] of catalog.saved.entries()) {
     step = 'saved ' + name
+    await showBrowse()
     await page.locator('#saved button').nth(i).click()
     await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
     assert.equal(await page.locator('#title').textContent(), name)

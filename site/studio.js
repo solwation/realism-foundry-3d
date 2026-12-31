@@ -41,879 +41,1067 @@ import { segmentPanel } from './segments.js'
 import { computeCameraFrame, disposeObject } from './framing.js'
 import { createLibraryIndex } from './library.js'
 
-const $ = id=>document.getElementById(id)
-const canvas=document.querySelector('canvas'),status=$('status')
-const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
-let catalog,kind,params,root,active,renderer,close=false,photoSkin=null,contextLost=false
-const camera=new T.PerspectiveCamera(36,1,.001,80)
-const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
-// OrbitControls handles two-finger pan and pinch as a single gesture.
-// Capture Space + primary drag before orbit takes the pointer.
-controls.touches.TWO=T.TOUCH.DOLLY_PAN
-let space=false, panPointer=null
-function endPan(){
-  const id=panPointer?.pointerId
-  panPointer=null
-  if(id!=null && canvas.hasPointerCapture(id))canvas.releasePointerCapture(id)
+const $ = id => document.getElementById(id)
+const canvas = document.querySelector('#stage canvas'), status = $('status')
+const factories = {clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+let catalog, kind, params, root, active, renderer, close = false, photoSkin = null, contextLost = false
+const camera = new T.PerspectiveCamera(36, 1, .001, 80)
+const scene = new T.Scene(), controls = new OrbitControls(camera, canvas)
+
+const animatedKinds = new Set([
+  'clock','fridge','taps','shaker','toolMat','bottle','corkscrew','espresso',
+  'gramophone','bell','chalkboard','dog','lamp','loftBed','newYear','winter','palm','waterfront'
+])
+function hasAnimation(entry) {
+  if (entry.kind === 'human') return entry.options?.skeleton === 'humanoid'
+  if (entry.kind === 'waterfront') return entry.options?.item !== 'quay'
+  if (entry.kind === 'winter') return entry.options?.lights === 'twinkle'
+  return animatedKinds.has(entry.kind)
 }
-function releaseSpace(){
-  space=false
+
+controls.touches.TWO = T.TOUCH.DOLLY_PAN
+let space = false, panPointer = null
+function endPan() {
+  const id = panPointer?.pointerId
+  panPointer = null
+  if (id != null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+}
+function releaseSpace() {
+  space = false
   endPan()
 }
-window.addEventListener('keydown',e=>{
-  if(e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented)return
-  if(e.target!==canvas && !(e.target===document.body && canvas.matches(':hover')))return
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (!$('controls-help').hidden) closeHelp()
+    if (document.body.classList.contains('immersive')) setImmersive(false)
+  }
+  if (e.code !== 'Space' || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
+  if (e.target !== canvas && !(e.target === document.body && canvas.matches(':hover'))) return
   e.preventDefault()
-  if(!e.repeat)space=true
+  if (!e.repeat) space = true
 })
-window.addEventListener('keyup',e=>{if(e.code==='Space')releaseSpace()})
-window.addEventListener('blur',releaseSpace)
-canvas.addEventListener('blur',releaseSpace)
-document.addEventListener('visibilitychange',()=>{
+window.addEventListener('keyup', e => { if (e.code === 'Space') releaseSpace() })
+window.addEventListener('blur', releaseSpace)
+canvas.addEventListener('blur', releaseSpace)
+document.addEventListener('visibilitychange', () => {
   releaseSpace()
-  if(!document.hidden && !contextLost && root)draw()
+  if (!document.hidden && !contextLost && root) draw()
 })
-canvas.addEventListener('pointerdown',e=>{
-  if(!space||e.pointerType!=='mouse'||e.button!==0||!controls.enabled)return
+canvas.addEventListener('pointerdown', e => {
+  if (!space || e.pointerType !== 'mouse' || e.button !== 0 || !controls.enabled) return
   e.stopImmediatePropagation()
-  canvas.focus({preventScroll:true})
+  canvas.focus({ preventScroll: true })
   canvas.setPointerCapture(e.pointerId)
-  panPointer=e
-},true)
-canvas.addEventListener('pointermove',e=>{
-  if(e.pointerId!==panPointer?.pointerId)return
-  controls.pan(e.clientX-panPointer.clientX,e.clientY-panPointer.clientY)
-  panPointer=e
+  panPointer = e
+}, true)
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerId !== panPointer?.pointerId) return
+  controls.pan(e.clientX - panPointer.clientX, e.clientY - panPointer.clientY)
+  panPointer = e
 })
-canvas.addEventListener('pointerup',e=>{if(e.pointerId===panPointer?.pointerId)endPan()})
-for(const type of ['pointercancel','lostpointercapture']){
-  canvas.addEventListener(type,e=>{if(e.pointerId===panPointer?.pointerId)releaseSpace()})
+canvas.addEventListener('pointerup', e => { if (e.pointerId === panPointer?.pointerId) endPan() })
+for (const type of ['pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(type, e => { if (e.pointerId === panPointer?.pointerId) releaseSpace() })
 }
-controls.zoomSpeed=.65
-const player=playback($('stage'),()=>{
-  // Only moving bases need a new footprint. Orbiting reuses the depth map.
-  if(['human','dog','waterfront'].includes(kind))lightPreview.update()
+controls.zoomSpeed = .65
+
+const player = playback($('stage'), () => {
+  if (['human', 'dog', 'waterfront'].includes(kind)) lightPreview.update()
   draw()
-},controls)
-const adviseSegments=segmentPanel(()=>({catalog,kind,params,root,make:factories[kind],camera,height:canvas.height}))
-function draw(){
-  if(contextLost || document.hidden || !renderer)return
-  // Keep the markings distinct from the face even on a 3 m × 5 mm clock.
-  // At the closest zoom the rim is still over a third of the distance away.
-  const near=kind==='clock'?controls.getDistance()*.2:.001
-  if(camera.near!==near){
-    camera.near=near
+}, controls)
+const adviseSegments = segmentPanel(() => ({ catalog, kind, params, root, make: factories[kind], camera, height: canvas.height }))
+
+function draw() {
+  if (contextLost || document.hidden || !renderer) return
+  const near = kind === 'clock' ? controls.getDistance() * .2 : .001
+  if (camera.near !== near) {
+    camera.near = near
     camera.updateProjectionMatrix()
   }
-  if(root)renderer.render(scene,camera)
+  if (root) renderer.render(scene, camera)
   adviseSegments()
 }
-// The apparent model translation is the opposite of the pan. Normalise
-// by the distance before each change so opposite finger movements in a
-// pinch cancel even when OrbitControls changes the zoom between events.
-const target=controls.target.clone(), shift=new T.Vector3()
-let lastDistance=controls.getDistance()
-controls.addEventListener('change',()=>{
-  shift.subVectors(target,controls.target)
-  const pan=root && !exportsPending && lastDistance && shift.lengthSq()>1e-14 && player.pan(shift.divideScalar(lastDistance))
+
+const target = controls.target.clone(), shift = new T.Vector3()
+let lastDistance = controls.getDistance()
+controls.addEventListener('change', () => {
+  shift.subVectors(target, controls.target)
+  const pan = root && !exportsPending && lastDistance && shift.lengthSq() > 1e-14 && player.pan(shift.divideScalar(lastDistance))
   target.copy(controls.target)
-  lastDistance=controls.getDistance()
-  if(!pan)draw()
+  lastDistance = controls.getDistance()
+  if (!pan) draw()
 })
-canvas.onkeydown=e=>{
-  const delta={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowDown:[0,.12],ArrowUp:[0,-.12]}[e.key]
-  if(!delta)return
+canvas.onkeydown = e => {
+  const delta = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowDown: [0, .12], ArrowUp: [0, -.12] }[e.key]
+  if (!delta) return
   e.preventDefault()
-  if(space)return controls.pan(Math.sign(delta[0])*24,Math.sign(delta[1])*24)
-  const orbit=new T.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
-  orbit.theta+=delta[0];orbit.phi+=delta[1]
+  if (space) return controls.pan(Math.sign(delta[0]) * 24, Math.sign(delta[1]) * 24)
+  const orbit = new T.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
+  orbit.theta += delta[0]; orbit.phi += delta[1]
   camera.position.setFromSpherical(orbit.makeSafe()).add(controls.target)
   controls.update()
 }
-function frame(bounds){
+
+function frame(bounds) {
   endPan()
   player.resetPan()
-  bounds??=new T.Box3().setFromObject(root,true)
-  const framed=computeCameraFrame(bounds,kind,params,camera.aspect)
+  bounds ??= new T.Box3().setFromObject(root, true)
+  const framed = computeCameraFrame(bounds, kind, params, camera.aspect)
   controls.target.copy(framed.target)
-  let d=framed.distance
-  const eyes=partBox(root,'Eyes')
-  $('face').hidden=!eyes
-  $('face').setAttribute('aria-pressed',String(close))
-  if(eyes&&close){
+  let d = framed.distance
+  const eyes = partBox(root, 'Eyes')
+  $('face').hidden = !eyes
+  $('face').setAttribute('aria-pressed', String(close))
+  if (eyes && close) {
     eyes.getCenter(controls.target)
-    controls.target.add(new T.Vector3(0,-.02,-.07))
-    d=.62/Math.min(1,camera.aspect)
-    const dir=framed.position.clone().sub(framed.target).divideScalar(framed.distance||1)
-    camera.position.copy(controls.target).addScaledVector(dir,d)
-  }else{
+    controls.target.add(new T.Vector3(0, -.02, -.07))
+    d = .62 / Math.min(1, camera.aspect)
+    const dir = framed.position.clone().sub(framed.target).divideScalar(framed.distance || 1)
+    camera.position.copy(controls.target).addScaledVector(dir, d)
+  } else {
     camera.position.copy(framed.position)
   }
-  controls.minDistance=.35*d;controls.maxDistance=4*d
+  controls.minDistance = .35 * d; controls.maxDistance = 4 * d
   target.copy(controls.target)
   controls.update()
   draw()
 }
-$('reset').onclick=()=>{close=false;frame()}
-$('face').onclick=()=>{close=!close;frame()}
-function resize(){
-  if(!renderer || contextLost || !canvas.clientWidth || !canvas.clientHeight)return
-  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1))
-  renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
-  camera.aspect=canvas.clientWidth/canvas.clientHeight
+$('reset').onclick = () => { close = false; frame() }
+$('face').onclick = () => { close = !close; frame() }
+
+function resize() {
+  if (!renderer || contextLost || !canvas.clientWidth || !canvas.clientHeight) return
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
+  camera.aspect = canvas.clientWidth / canvas.clientHeight
   camera.updateProjectionMatrix()
-  if(root){
-    // Retain the orbit and zoom when Edit reveals the sidebar.
-    const offset=camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance)
+  if (root) {
+    const offset = camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance)
     frame()
-    camera.position.copy(controls.target).addScaledVector(offset,controls.maxDistance)
+    camera.position.copy(controls.target).addScaledVector(offset, controls.maxDistance)
     controls.update()
     draw()
   }
 }
+
 let mounted, lightPreview
-function unmount(){
+function unmount() {
   player.clear()
-  mounted=null
-  const old=root
-  root=null
-  if(old){
+  mounted = null
+  const old = root
+  root = null
+  if (old) {
     scene.remove(old)
-    disposeObject(old,{keepTextures:new Set([scene.environment])})
+    disposeObject(old, { keepTextures: new Set([scene.environment]) })
     renderer?.renderLists.dispose()
   }
-  $('face').hidden=true
-  if(renderer && !contextLost){
-    scene.background=null
+  $('face').hidden = true
+  if (renderer && !contextLost) {
+    scene.background = null
     renderer.clear()
   }
 }
-function mount(model,reset=true){
-  player.load(kind,params,model,motion.matches)
-  mounted=model
-  const old=root
-  if(old)scene.remove(old)
-  root=model.root
+
+function mount(model, reset = true) {
+  player.load(kind, params, model, motion.matches)
+  mounted = model
+  const old = root
+  if (old) scene.remove(old)
+  root = model.root
   scene.add(root)
-  const bounds=new T.Box3().setFromObject(root,true)
-  const clear=lightPreview.mount(root,bounds,kind,params)
-  $('stage').style.color=clear?'white':''
-  $('reset').style.color=$('face').style.color='#232822'
-  $('source').style.color=clear?'#ffd4ad':''
-  if(reset)frame(bounds);else draw()
-  // Last, so that the next model can use the shaders of the one before it.
-  if(old){
-    disposeObject(old,{keepTextures:new Set([scene.environment])})
+  const bounds = new T.Box3().setFromObject(root, true)
+  const clear = lightPreview.mount(root, bounds, kind, params)
+  $('stage').style.color = clear ? 'white' : ''
+  $('source').style.color = clear ? '#ffd4ad' : ''
+  if (reset) frame(bounds); else draw()
+  if (old) {
+    disposeObject(old, { keepTextures: new Set([scene.environment]) })
     renderer.renderLists.dispose()
   }
 }
-let page, link, copied, invalid=false, exportsPending=0
-let draft={kind:'clock',options:{diameter:.32}}
-$('share').onclick=async()=>{
-  const url=link
-  try{
+
+// Help popover, immersive mode, panel toggle
+function closeHelp() {
+  $('controls-help').hidden = true
+  $('help-toggle').setAttribute('aria-expanded', 'false')
+}
+$('help-toggle').onclick = () => {
+  const open = $('controls-help').hidden
+  $('controls-help').hidden = !open
+  $('help-toggle').setAttribute('aria-expanded', String(open))
+}
+$('help-close').onclick = () => { closeHelp(); $('help-toggle').focus() }
+
+function setImmersive(on) {
+  document.body.classList.toggle('immersive', on)
+  $('fullscreen').setAttribute('aria-pressed', String(on))
+  resize()
+}
+$('fullscreen').onclick = () => setImmersive(!document.body.classList.contains('immersive'))
+
+$('toggle-panel').onclick = () => {
+  const collapsed = document.body.classList.toggle('panel-collapsed')
+  $('toggle-panel').setAttribute('aria-expanded', String(!collapsed))
+  resize()
+}
+
+// Mobile portrait browse vs detail mode
+const mobilePortraitMQ = matchMedia('(max-width: 740px) and (min-height: 461px)')
+let mobileView = 'browse', savedScrollTop = 0
+
+function syncMobileMode() {
+  const isPhonePortrait = mobilePortraitMQ.matches && page === 'library'
+  document.body.classList.toggle('mobile-browse', isPhonePortrait && mobileView === 'browse')
+  document.body.classList.toggle('mobile-detail', isPhonePortrait && mobileView === 'detail')
+  $('back-to-library').hidden = !(isPhonePortrait && mobileView === 'detail')
+  if (isPhonePortrait && mobileView === 'detail') {
+    requestAnimationFrame(() => resize())
+  }
+}
+mobilePortraitMQ.addEventListener('change', syncMobileMode)
+
+$('back-to-library').onclick = () => {
+  mobileView = 'browse'
+  syncMobileMode()
+  $('scroll-panel').scrollTop = savedScrollTop
+}
+
+// Grid / List view toggle
+function setListView(list) {
+  $('saved').classList.toggle('list-view', list)
+  $('view-grid').setAttribute('aria-pressed', String(!list))
+  $('view-list').setAttribute('aria-pressed', String(list))
+}
+$('view-grid').onclick = () => setListView(false)
+$('view-list').onclick = () => setListView(true)
+
+let page, link, copied, invalid = false, exportsPending = 0, lib = null
+let draft = { kind: 'clock', options: { diameter: .32 } }
+
+$('share').onclick = async () => {
+  const url = link
+  try {
     await navigator.clipboard.writeText(url)
-    if(url!==link)return
-    $('share').querySelector('span').textContent='Link copied'
+    if (url !== link) return
+    $('share').querySelector('span').textContent = 'Link copied'
     clearTimeout(copied)
-    copied=setTimeout(()=>$('share').querySelector('span').textContent='Copy link',2200)
-  }catch{
-    if(url!==link)return
-    const dialog=$('manual-link'), input=dialog.querySelector('input')
-    input.value=url
+    copied = setTimeout(() => $('share').querySelector('span').textContent = 'Copy link', 2200)
+  } catch {
+    if (url !== link) return
+    const dialog = $('manual-link'), input = dialog.querySelector('input')
+    input.value = url
     dialog.showModal()
     input.select()
   }
 }
 
-function describe(update=true){
-  invalid=false
-  const local=kind==='human' && photoSkin
-  const hash=local?'#tools':modelHash(catalog,kind,params,active)
-  link=local?null:location.origin+location.pathname+hash
-  $('share').disabled=!!local
-  $('share').querySelector('span').textContent='Copy link'
-  $('private').hidden=!local
-  if(page==='tools')draft={kind,options:{...params},photo:photoSkin}
-  // Keep the address of the last successful render. A slider drag edits
-  // one history entry, and no photo pixels or file names enter history.
-  if(update && page!=='viewer' && location.hash!==hash)history.replaceState({page},'',hash)
-  $('kind').value=kind
-  $('title').textContent=active?.name ?? $('kind').selectedOptions[0].textContent
-  $('source').textContent=active?'SAVED GLB':'GENERATED'
-  $('recipe').textContent=JSON.stringify({kind,options:params},null,2)
-  $('copy').textContent='Copy JSON'
-  for(const b of $('saved').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b._entry===active))
+function setStatus(text, isNotice = false) {
+  status.textContent = text
+  status.classList.toggle('notice', isNotice)
 }
-const hint='Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
-const motion=matchMedia('(prefers-reduced-motion: reduce)')
-motion.addEventListener('change',()=>{
-  if($('download').disabled)return
+
+function describe(update = true) {
+  invalid = false
+  const local = kind === 'human' && photoSkin
+  const hash = local ? '#tools' : modelHash(catalog, kind, params, active)
+  link = local ? null : location.origin + location.pathname + hash
+  $('share').disabled = !!local
+  $('share').querySelector('span').textContent = 'Copy link'
+  $('private').hidden = !local
+  if (page === 'tools') draft = { kind, options: { ...params }, photo: photoSkin }
+  if (update && page !== 'viewer' && location.hash !== hash) history.replaceState({ page }, '', hash)
+  $('kind').value = kind
+  $('title').textContent = active?.name ?? $('kind').selectedOptions[0]?.textContent ?? kind
+  $('source').textContent = active ? 'SAVED GLB' : 'GENERATED'
+  const meta = active ? lib?.get(active) : null
+  $('stage-category').hidden = !meta
+  if (meta) $('stage-category').textContent = `${meta.group} · ${meta.section}`
+  $('recipe').textContent = JSON.stringify({ kind, options: params }, null, 2)
+  $('copy').textContent = 'Copy JSON'
+  for (const b of $('saved').querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', String(b._entry === active))
+  }
+}
+
+const hint = 'Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+motion.addEventListener('change', () => {
+  if ($('download').disabled) return
   player.stop()
-  if(kind==='winter'&&!active)generate(false)
-  else if(mounted && (kind==='lamp'||kind==='winter'||kind==='newYear'||kind==='human'||kind==='espresso'))player.load(kind,params,mounted,motion.matches)
+  if (kind === 'winter' && !active) generate(false)
+  else if (mounted && (kind === 'lamp' || kind === 'winter' || kind === 'newYear' || kind === 'human' || kind === 'espresso')) {
+    player.load(kind, params, mounted, motion.matches)
+  }
 })
-function generate(reset=true,update=true){
+
+function generate(reset = true, update = true) {
   player.stop()
   let made
-  try{
-    params=settings(catalog,kind,params)
-    const options=kind==='human'&&photoSkin?{...params,skinMap:photoSkin}:params
-    made=factories[kind](options,kind==='winter'?{reducedMotion:motion.matches}:undefined)
-  }
-  catch(e){
-    // Sizes that do not fit together. Keep the last model and its recipe.
-    if(!(e instanceof RangeError))throw e
-    invalid=true
-    status.textContent=e.message
+  try {
+    params = settings(catalog, kind, params)
+    const options = kind === 'human' && photoSkin ? { ...params, skinMap: photoSkin } : params
+    made = factories[kind](options, kind === 'winter' ? { reducedMotion: motion.matches } : undefined)
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e
+    invalid = true
+    setStatus(e.message, true)
     return
   }
-  // Light passes through the drink on screen. The saved file gets the materials of a GLB.
-  made.live?.({detail:innerWidth<700?'light':'full'})(2,{tilt:[0,0]})
-  status.textContent=kind==='winter'&&motion.matches?hint+' · Reduced motion turns lights off':hint
-  active=null
-  mount(made,reset)
+  made.live?.({ detail: innerWidth < 700 ? 'light' : 'full' })(2, { tilt: [0, 0] })
+  setStatus(kind === 'winter' && motion.matches ? hint + ' · Reduced motion turns lights off' : hint, false)
+  active = null
+  mount(made, reset)
   describe(update)
   return true
 }
-// Move the options that a limit depends on along with the slider.
-function follow(p,value){
-  const [end,extra]=value<p.default?[p.min,p.minWith]:[p.max,p.maxWith]
-  for(const key of Object.keys({...p.minWith,...p.maxWith})){
-    const start=catalog.recipes[kind].parameters[key].default
-    const x=start+((extra?.[key]??start)-start)*(value-p.default)/(end-p.default)
-    params[key]=Math.round(x*1e4)/1e4
-    const input=$('option-'+key)
-    input.value=params[key]*1000
-    input.previousElementSibling.querySelector('output').textContent=input.value+' mm'
+
+function follow(p, value) {
+  const [end, extra] = value < p.default ? [p.min, p.minWith] : [p.max, p.maxWith]
+  for (const key of Object.keys({ ...p.minWith, ...p.maxWith })) {
+    const start = catalog.recipes[kind].parameters[key].default
+    const x = start + ((extra?.[key] ?? start) - start) * (value - p.default) / (end - p.default)
+    params[key] = Math.round(x * 1e4) / 1e4
+    const input = $('option-' + key)
+    input.value = params[key] * 1000
+    input.previousElementSibling.querySelector('output').textContent = input.value + ' mm'
   }
 }
-// Options that need another choice first, such as the height of a seat, rest until it is made.
-function enable(){
-  if(kind==='human'){
-    const dress=params.bottom==='dress', skirted=dress || params.bottom==='skirt'
-    $('shirt-help').hidden=params.shirt!=='none'
-    $('trousers-help').hidden=params.trousers!=='none' || skirted
-    $('bottom-help').hidden=!dress
-    // A dress is one garment with its bodice, so it needs a colour there.
-    $('option-shirt').querySelector('option[value="none"]').disabled=dress
+
+function enable() {
+  if (kind === 'human') {
+    const dress = params.bottom === 'dress', skirted = dress || params.bottom === 'skirt'
+    $('shirt-help').hidden = params.shirt !== 'none'
+    $('trousers-help').hidden = params.trousers !== 'none' || skirted
+    $('bottom-help').hidden = !dress
+    $('option-shirt').querySelector('option[value="none"]').disabled = dress
   }
-  const defs=catalog.recipes[kind].parameters
-  for(const [key,{when={}}] of Object.entries(defs)){
-    const input=$('option-'+key)
-    // The standing rig also uses the seat height in its temporary Sit action.
-    if(kind==='human' && key==='seat' && params.skeleton==='humanoid' && (params.stand??'flat')==='flat'){
-      input.disabled=false
+  const defs = catalog.recipes[kind].parameters
+  for (const [key, { when = {} }] of Object.entries(defs)) {
+    const input = $('option-' + key)
+    if (kind === 'human' && key === 'seat' && params.skeleton === 'humanoid' && (params.stand ?? 'flat') === 'flat') {
+      input.disabled = false
       continue
     }
-    if(kind==='human' && key==='metal'){
-      input.disabled=(params.ring??'none')==='none' && (params.bracelet??'none')==='none' && (params.watch??'none')==='none'
+    if (kind === 'human' && key === 'metal') {
+      input.disabled = (params.ring ?? 'none') === 'none' && (params.bracelet ?? 'none') === 'none' && (params.watch ?? 'none') === 'none'
       continue
     }
-    if(kind==='human' && key==='headphones' && input){
-      const over=input.querySelector('option[value="over-ear"]')
-      if(over)over.disabled=(params.hat??'none')!=='none'
+    if (kind === 'human' && key === 'headphones' && input) {
+      const over = input.querySelector('option[value="over-ear"]')
+      if (over) over.disabled = (params.hat ?? 'none') !== 'none'
     }
-    if(input)input.disabled=Object.entries(when).some(([other,choices])=>!choices.includes(params[other]??defs[other].default))
+    if (input) input.disabled = Object.entries(when).some(([other, choices]) => !choices.includes(params[other] ?? defs[other].default))
   }
 }
-// A narrow machine fits a single group. Keep that choice when widened
-// again, so a user-selected single group survives edits and sharing.
-function fitGroups(){
-  const input=$('option-groups')
-  const single=espressoPoints({width:params.width}).groups.length===1
-  input.querySelector('option[value="2"]').disabled=single
-  if(single){
-    params.groups=1
-    input.value='1'
+
+function fitGroups() {
+  const input = $('option-groups')
+  const single = espressoPoints({ width: params.width }).groups.length === 1
+  input.querySelector('option[value="2"]').disabled = single
+  if (single) {
+    params.groups = 1
+    input.value = '1'
   }
 }
-function fields(){
-  $('skin-tools').hidden=kind!=='human'
-  $('plain-skin').hidden=!photoSkin
-  params=settings(catalog,kind,params)
-  const bench=kind==='banquette'
-  const container=$('fields')
+
+function groupNameFor(recipeKind, key, p) {
+  if (recipeKind === 'human') {
+    if (['headWidth','headLength','jaw','eyeSize','eyeOpening','noseSize','noseWidth','noseBridge','noseTip','ears','brows'].includes(key)) return 'Facial proportions'
+    if (['smile','speech','blink','pucker','expressions'].includes(key)) return 'Expressions'
+    if (['skeleton','animation','stand','seat','hold','grip','meshes','detail'].includes(key)) return 'Pose & Rig'
+    if (['shirt','top','pattern','collar','tie','scarf','scarfPattern','bottom','trousers','trouserDetail','skirt','skirtPattern','shoes','shoeStyle','shoeEU','shoeSize','heelRise','shoeDetail','hat','hatColour','glasses','headphones','ring','bracelet','watch','metal'].includes(key)) return 'Clothing & Accessories'
+    return 'Body & Appearance'
+  }
+  if (p.type === 'finish' || p.type === 'colour' || /colour|finish|glaze|fabric|wood|rim|face|hands|accent|glass|liquid|skin/i.test(key)) return 'Materials & Finish'
+  if (['segments','detail','sides','seed'].includes(key)) return 'Detail & Variation'
+  return 'Dimensions & Structure'
+}
+
+function fields() {
+  $('skin-tools').hidden = kind !== 'human'
+  $('plain-skin').hidden = !photoSkin
+  params = settings(catalog, kind, params)
+  const bench = kind === 'banquette'
+  const container = $('fields')
   container.replaceChildren()
-  const defs=catalog.recipes[kind].parameters
-  for(const [key,p] of Object.entries(defs)){
-    const value=params[key], shelfSize=kind==='glassShelf' && key==='height'
-    if(key==='second'){
-      const toggle=document.createElement('label')
-      toggle.textContent='Second hand'
-      const check=document.createElement('input')
-      check.type='checkbox'
-      check.id='second-hand'
-      check.checked=value!==null
-      check.onchange=()=>{
-        params.second=check.checked?p.default:null
+  const defs = catalog.recipes[kind].parameters
+  const entries = Object.entries(defs)
+  const useGroups = entries.length >= 8
+  const groupContainers = new Map()
+
+  function targetFor(key, p) {
+    if (!useGroups) return container
+    const name = groupNameFor(kind, key, p)
+    if (!groupContainers.has(name)) {
+      const details = document.createElement('details')
+      details.className = 'param-group'
+      details.open = name !== 'Facial proportions' && name !== 'Detail & Variation'
+      const summary = document.createElement('summary')
+      summary.textContent = name
+      details.append(summary)
+      container.append(details)
+      groupContainers.set(name, details)
+    }
+    return groupContainers.get(name)
+  }
+
+  for (const [key, p] of entries) {
+    const host = targetFor(key, p)
+    const value = params[key], shelfSize = kind === 'glassShelf' && key === 'height'
+    if (key === 'second') {
+      const toggle = document.createElement('label')
+      toggle.textContent = 'Second hand'
+      const check = document.createElement('input')
+      check.type = 'checkbox'
+      check.id = 'second-hand'
+      check.checked = value !== null
+      check.onchange = () => {
+        params.second = check.checked ? p.default : null
         fields()
         generate(false)
         $('second-hand').focus()
       }
       toggle.append(check)
-      container.append(toggle)
-      if(!check.checked)continue
+      host.append(toggle)
+      if (!check.checked) continue
     }
-    const choices=p.type==='finish'?catalog.finishes:kind==='bottle' && key==='closure'?bottleClosures(params.shape):p.enum
-    const label=document.createElement('label')
-    if(p.type==='colour'){
-      const input=document.createElement('input')
-      input.type='color'
-      input.id='option-'+key
-      input.value=value
-      input.oninput=()=>{params[key]=input.value;generate(false)}
-      label.append(key==='colour'?'Colour':'Foam colour',input)
-      container.append(label)
+    const choices = p.type === 'finish' ? catalog.finishes : kind === 'bottle' && key === 'closure' ? bottleClosures(params.shape) : p.enum
+    const label = document.createElement('label')
+    if (p.type === 'colour') {
+      const input = document.createElement('input')
+      input.type = 'color'
+      input.id = 'option-' + key
+      input.value = value
+      input.oninput = () => { params[key] = input.value; generate(false) }
+      label.append(key === 'colour' ? 'Colour' : 'Foam colour', input)
+      host.append(label)
       continue
     }
-    label.textContent=key==='ticks'?'Minute marks':(key.charAt(0).toUpperCase()+key.slice(1)).replace(/(?<=.)[A-Z]/g,c=>' '+c.toLowerCase())
-    const input=document.createElement(p.type==='text'?'textarea':choices?'select':'input')
-    input.id='option-'+key
-    if(kind==='human' && key==='detail')label.textContent='Whole figure detail'
-    if(kind==='human' && key==='bottom')label.textContent='Lower garment'
-    if(kind==='human' && key==='shoeEU')label.textContent='Shoe size (EU)'
-    if(kind==='human' && key==='shoeSize')label.textContent='Relative shoe size'
-    if(p.type==='text'){
-      input.value=value
-      input.maxLength=p.max
-      label.htmlFor=input.id
-      container.append(label,input)
-      // Draw a moment after the last key, so that typing stays quick.
+    label.textContent = key === 'ticks' ? 'Minute marks' : (key.charAt(0).toUpperCase() + key.slice(1)).replace(/(?<=.)[A-Z]/g, c => ' ' + c.toLowerCase())
+    const input = document.createElement(p.type === 'text' ? 'textarea' : choices ? 'select' : 'input')
+    input.id = 'option-' + key
+    if (kind === 'human' && key === 'detail') label.textContent = 'Whole figure detail'
+    if (kind === 'human' && key === 'bottom') label.textContent = 'Lower garment'
+    if (kind === 'human' && key === 'shoeEU') label.textContent = 'Shoe size (EU)'
+    if (kind === 'human' && key === 'shoeSize') label.textContent = 'Relative shoe size'
+    if (p.type === 'text') {
+      input.value = value
+      input.maxLength = p.max
+      label.htmlFor = input.id
+      host.append(label, input)
       let wait
-      const use=()=>{
+      const use = () => {
         clearTimeout(wait)
-        // A model picked in the meantime keeps its own text.
-        if(page!=='tools' || !input.isConnected || params[key]===input.value)return
-        params[key]=input.value
-        generate(kind==='newYear')
+        if (page !== 'tools' || !input.isConnected || params[key] === input.value) return
+        params[key] = input.value
+        generate(kind === 'newYear')
       }
-      input.oninput=()=>{clearTimeout(wait);wait=setTimeout(use,250)}
-      input.onchange=use
-    }else if(choices){
-      for(const choice of choices)input.add(new Option(choice==='none'?'None':key==='ticks'?(choice===60?'On':'Off'):String(choice).replace(/[A-Z]/g,c=>' '+c.toLowerCase()),choice))
-      if(kind==='human' && key==='shoeEU'){
-        for(const option of input.options)option.text=option.value==='0'?'Relative':`EU ${option.value}`
+      input.oninput = () => { clearTimeout(wait); wait = setTimeout(use, 250) }
+      input.onchange = use
+    } else if (choices) {
+      for (const choice of choices) input.add(new Option(choice === 'none' ? 'None' : key === 'ticks' ? (choice === 60 ? 'On' : 'Off') : String(choice).replace(/[A-Z]/g, c => ' ' + c.toLowerCase()), choice))
+      if (kind === 'human' && key === 'shoeEU') {
+        for (const option of input.options) option.text = option.value === '0' ? 'Relative' : `EU ${option.value}`
       }
-      input.value=value
+      input.value = value
       label.append(input)
-      container.append(label)
-      if(kind==='human' && ['shirt','trousers','bottom'].includes(key)){
-        const help=document.createElement('div')
-        help.id=key+'-help'
-        help.textContent=key==='bottom'
+      host.append(label)
+      if (kind === 'human' && ['shirt', 'trousers', 'bottom'].includes(key)) {
+        const help = document.createElement('div')
+        help.id = key + '-help'
+        help.className = 'param-help'
+        help.textContent = key === 'bottom'
           ? 'Shirt, Top and Pattern choose the colour and cut of the whole dress.'
-          : key==='trousers'
+          : key === 'trousers'
           ? 'Fitted briefs stay on. Muscle shapes the exposed thighs and calves.'
-          : `With no shirt, Figure shows a sports bra below ${bareChestFrom*100}% and a bare chest from ${bareChestFrom*100}%.`
-        input.setAttribute('aria-describedby',help.id)
-        container.append(help)
+          : `With no shirt, Figure shows a sports bra below ${bareChestFrom * 100}% and a bare chest from ${bareChestFrom * 100}%.`
+        input.setAttribute('aria-describedby', help.id)
+        host.append(help)
       }
-      input.onchange=()=>{
-        params[key]=choices.find(choice=>String(choice)===input.value)
-        if(kind==='human' && (key==='shoes'||key==='shoeStyle') && (params.shoes==='none'||params.shoeStyle==='classic')){
-          params.shoeEU=0
-          $('option-shoeEU').value='0'
+      input.onchange = () => {
+        params[key] = choices.find(choice => String(choice) === input.value)
+        if (kind === 'human' && (key === 'shoes' || key === 'shoeStyle') && (params.shoes === 'none' || params.shoeStyle === 'classic')) {
+          params.shoeEU = 0
+          $('option-shoeEU').value = '0'
         }
-        if(kind==='human' && key==='bottom' && params.bottom==='dress' && params.shirt==='none'){
-          params.shirt=defs.shirt.default
-          $('option-shirt').value=params.shirt
+        if (kind === 'human' && key === 'bottom' && params.bottom === 'dress' && params.shirt === 'none') {
+          params.shirt = defs.shirt.default
+          $('option-shirt').value = params.shirt
         }
-        if(bench && key==='bays'){
+        if (bench && key === 'bays') {
           delete params.length
           fields()
           $('option-bays').focus()
           generate()
           return
         }
-        const newStyle=kind==='spoon' && key==='style'
-        if(newStyle){
+        const newStyle = kind === 'spoon' && key === 'style'
+        if (newStyle) {
           delete params.length
           fields()
           $('option-style').focus()
         }
-        // Each shape, closure or shelf count starts at its own nominal height.
-        const natural=(kind==='bottle' && ['shape','closure'].includes(key)) || (kind==='glassShelf' && key==='shelves')
-        if(natural || (kind==='glass' && key==='shape')){
+        const natural = (kind === 'bottle' && ['shape', 'closure'].includes(key)) || (kind === 'glassShelf' && key === 'shelves')
+        if (natural || (kind === 'glass' && key === 'shape')) {
           delete params.height
-          if(kind==='bottle' && !bottleClosures(params.shape).includes(params.closure))delete params.closure
+          if (kind === 'bottle' && !bottleClosures(params.shape).includes(params.closure)) delete params.closure
           fields()
-          $('option-'+key).focus()
+          $('option-' + key).focus()
         }
-        // The level of detail picks the sides until they are chosen.
-        if(kind==='coaster' && key==='detail'){
+        if (kind === 'coaster' && key === 'detail') {
           delete params.segments
           fields()
           $('option-detail').focus()
         }
-        if(kind==='drink' && key==='glass'){
+        if (kind === 'drink' && key === 'glass') {
           delete params.height
           fields()
           $('option-glass').focus()
         }
-        // Every kind of foam starts with its own thickness and colour.
-        if(kind==='drink' && key==='top'){
+        if (kind === 'drink' && key === 'top') {
           delete params.foam
           delete params.foamColour
           fields()
           $('option-top').focus()
         }
         enable()
-        generate(natural || newStyle || (kind==='waterfront' && key==='item') || (['winter','summer','oktoberfest','newYear'].includes(kind) && ['piece','bays'].includes(key)) || (kind==='lamp' && key==='style') || (kind==='snacks' && ['food','serving'].includes(key)) || key==='layout' || key==='stand' && kind==='chalkboard' || kind==='glass')
+        generate(natural || newStyle || (kind === 'waterfront' && key === 'item') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass')
       }
-    }else{
-      const k=p.integer?1:1000
-      input.type='range'
-      input.step=kind==='bottle' && key==='height' ? .1 : key==='height' && kind==='shaker' ? .5 : p.unit==='ratio' ? 10 : kind==='mug' && (p.max<.03 || key==='attachment') ? .1 : ['mug','saucer','jug','bean','spoon','bell','drink'].includes(kind) && !p.integer ? .5 : kind==='board' && p.max<=.03 ? .5 : 1
-      input.min=shelfSize?Math.round(shelfHeight(params.shelves,true)*k):p.min*k
-      input.max=p.maxRatioOfDiameter?(params.diameter??defs.diameter.default)*500:p.max*k
-      if(bench && key==='length'){
-        input.min=450*params.bays
-        input.max=900*params.bays
-        input.step=.25
+    } else {
+      const k = p.integer ? 1 : 1000
+      input.type = 'range'
+      input.step = kind === 'bottle' && key === 'height' ? .1 : key === 'height' && kind === 'shaker' ? .5 : p.unit === 'ratio' ? 10 : kind === 'mug' && (p.max < .03 || key === 'attachment') ? .1 : ['mug', 'saucer', 'jug', 'bean', 'spoon', 'bell', 'drink'].includes(kind) && !p.integer ? .5 : kind === 'board' && p.max <= .03 ? .5 : 1
+      input.min = shelfSize ? Math.round(shelfHeight(params.shelves, true) * k) : p.min * k
+      input.max = p.maxRatioOfDiameter ? (params.diameter ?? defs.diameter.default) * 500 : p.max * k
+      if (bench && key === 'length') {
+        input.min = 450 * params.bays
+        input.max = 900 * params.bays
+        input.step = .25
       }
-      input.value=value===null?-1:value*k
-      if(value!==null && Math.abs(Number(input.value)-value*k)>1e-6){
-        input.step='any'
-        input.value=value*k
+      input.value = value === null ? -1 : value * k
+      if (value !== null && Math.abs(Number(input.value) - value * k) > 1e-6) {
+        input.step = 'any'
+        input.value = value * k
       }
-      const output=document.createElement('output')
-      label.htmlFor=input.id
+      const output = document.createElement('output')
+      label.htmlFor = input.id
       label.append(output)
-      container.append(label,input)
-      const show=()=>{output.textContent=input.value==='-1'?'Off':p.unit==='ratio'?input.value/10+' %':input.value+(p.integer?'':' mm')}
+      host.append(label, input)
+      const show = () => { output.textContent = input.value === '-1' ? 'Off' : p.unit === 'ratio' ? input.value / 10 + ' %' : input.value + (p.integer ? '' : ' mm') }
       show()
-      input.oninput=()=>{
-        params[key]=p.nullable&&input.value==='-1'?null:Number(input.value)/k
-        if(key==='diameter' && defs.depth?.maxRatioOfDiameter){
-          const depth=$('option-depth')
-          depth.max=Math.floor(params.diameter*500)
-          if(params.depth>params.diameter/2){params.depth=Number(depth.value)/1000;depth.previousElementSibling.querySelector('output').textContent=depth.value+' mm'}
+      input.oninput = () => {
+        params[key] = p.nullable && input.value === '-1' ? null : Number(input.value) / k
+        if (key === 'diameter' && defs.depth?.maxRatioOfDiameter) {
+          const depth = $('option-depth')
+          depth.max = Math.floor(params.diameter * 500)
+          if (params.depth > params.diameter / 2) { params.depth = Number(depth.value) / 1000; depth.previousElementSibling.querySelector('output').textContent = depth.value + ' mm' }
         }
-        if(kind==='espresso' && key==='width')fitGroups()
-        if(kind==='mug' && key==='height')follow(p,params.height)
+        if (kind === 'espresso' && key === 'width') fitGroups()
+        if (kind === 'mug' && key === 'height') follow(p, params.height)
         show()
         generate(false)
       }
-      if(!p.integer || key==='count' || key==='scatter')input.onchange=()=>frame()
+      if (!p.integer || key === 'count' || key === 'scatter') input.onchange = () => frame()
     }
   }
-  if(kind==='espresso')fitGroups()
+  if (kind === 'espresso') fitGroups()
   enable()
 }
-$('random-skin').onclick=()=>{
-  photoSkin=null
-  params={...params,complexion:'random',seed:Math.floor(Math.random()*65536),freckles:Math.round(100*Math.max(0,Math.random()*1.6-.8))/100,moles:Math.floor(Math.random()*6),blotches:Math.round(20+60*Math.random())/100}
-  close=true
+
+$('random-skin').onclick = () => {
+  photoSkin = null
+  params = { ...params, complexion: 'random', seed: Math.floor(Math.random() * 65536), freckles: Math.round(100 * Math.max(0, Math.random() * 1.6 - .8)) / 100, moles: Math.floor(Math.random() * 6), blotches: Math.round(20 + 60 * Math.random()) / 100 }
+  close = true
   fields()
   generate()
 }
-$('photo-skin').onclick=()=>photoDialog(map=>{photoSkin=map;close=true;fields();generate();status.textContent='Skin made from photos. It is in the GLB you download, not in the recipe.'})
-$('plain-skin').onclick=()=>{photoSkin=null;fields();generate(false)}
-$('kind').onchange=()=>{
-  photoSkin=null
-  kind=$('kind').value
-  params=kind==='glass'?{shape:'ipa',height:.17}:{}
+$('photo-skin').onclick = () => photoDialog(map => { photoSkin = map; close = true; fields(); generate(); setStatus('Skin made from photos. It is in the GLB you download, not in the recipe.', true) })
+$('plain-skin').onclick = () => { photoSkin = null; fields(); generate(false) }
+
+$('kind').onchange = () => {
+  photoSkin = null
+  kind = $('kind').value
+  params = kind === 'glass' ? { shape: 'ipa', height: .17 } : {}
   fields()
   generate()
 }
-$('download').onclick=async()=>{
+
+$('reset-params').onclick = () => {
+  photoSkin = null
+  params = kind === 'glass' ? { shape: 'ipa', height: .17 } : {}
+  close = false
+  fields()
+  generate()
+}
+
+$('kind-search').oninput = () => {
+  const q = $('kind-search').value.trim().toLowerCase()
+  for (const group of $('kind').querySelectorAll('optgroup')) {
+    let any = false
+    for (const opt of group.children) {
+      const match = !q || opt.textContent.toLowerCase().includes(q) || opt.value.toLowerCase().includes(q) || group.label.toLowerCase().includes(q)
+      opt.hidden = !match
+      if (match) any = true
+    }
+    group.hidden = !any
+  }
+}
+
+$('download').onclick = async () => {
   player.stop()
   exportsPending++
-  $('play').disabled=$('animation').disabled=true
-  try{
-    const link=document.createElement('a')
-    link.download=active?.path.split('/').pop() ?? kind+'.glb'
+  $('play').disabled = $('animation').disabled = true
+  try {
+    const link = document.createElement('a')
+    link.download = active?.path.split('/').pop() ?? kind + '.glb'
     let blob
-    if(active){
-      const response=await fetch(asset(active.path))
-      if(!response.ok)throw Error('Missing GLB')
-      blob=await response.blob()
-    }else{
-      const bytes=await new GLTFExporter().parseAsync(kind==='drink'?drink(params).root:root,{binary:true,animations:root.animations})
-      blob=new Blob([bytes],{type:'model/gltf-binary'})
+    if (active) {
+      const response = await fetch(asset(active.path))
+      if (!response.ok) throw Error('Missing GLB')
+      blob = await response.blob()
+    } else {
+      const bytes = await new GLTFExporter().parseAsync(kind === 'drink' ? drink(params).root : root, { binary: true, animations: root.animations })
+      blob = new Blob([bytes], { type: 'model/gltf-binary' })
     }
-    link.href=URL.createObjectURL(blob)
-    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+    link.href = URL.createObjectURL(blob)
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
     link.click()
-  }catch{status.textContent='Export failed. Try another recipe.'}
-  finally{$('play').disabled=$('animation').disabled=--exportsPending>0}
+  } catch { setStatus('Export failed. Try another recipe.', true) }
+  finally { $('play').disabled = $('animation').disabled = --exportsPending > 0 }
 }
-$('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText($('recipe').textContent);$('copy').textContent='Copied'}
-  catch{$('copy').textContent='Select the JSON above to copy'}
+
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('recipe').textContent); $('copy').textContent = 'Copied' }
+  catch { $('copy').textContent = 'Select the JSON above to copy' }
 }
-async function start(){
-  const response=await fetch(asset('./catalog.json'))
-  if(!response.ok)throw Error('Missing catalog')
-  catalog=await response.json()
-  renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
-  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1))
-  renderer.toneMapping=T.ACESFilmicToneMapping
-  lightPreview=studioLight(renderer,scene)
-  canvas.addEventListener('webglcontextlost',event=>{
+
+async function start() {
+  const response = await fetch(asset('./catalog.json'))
+  if (!response.ok) throw Error('Missing catalog')
+  catalog = await response.json()
+  renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  lightPreview = studioLight(renderer, scene)
+  canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault()
-    contextLost=true
+    contextLost = true
     player.stop()
-    const alert=$('unavailable')
-    alert.hidden=false
-    alert.querySelector('button').onclick=()=>location.reload()
+    const alert = $('unavailable')
+    alert.hidden = false
+    alert.querySelector('button').onclick = () => location.reload()
   })
-  canvas.addEventListener('webglcontextrestored',()=>{
-    contextLost=false
-    $('unavailable').hidden=true
-    lightPreview=studioLight(renderer,scene)
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false
+    $('unavailable').hidden = true
+    lightPreview = studioLight(renderer, scene)
     resize()
-    if(root){
-      const bounds=new T.Box3().setFromObject(root,true)
-      lightPreview.mount(root,bounds,kind,params)
+    if (root) {
+      const bounds = new T.Box3().setFromObject(root, true)
+      lightPreview.mount(root, bounds, kind, params)
       draw()
     }
   })
   resize()
 
-  const loader=new GLTFLoader()
-  let selected=null, visit=0, selectionToken=0, activeFetch=null
-  function cancelActiveLoad(){
+  const loader = new GLTFLoader()
+  let selected = null, visit = 0, selectionToken = 0, activeFetch = null
+  function cancelActiveLoad() {
     selectionToken++
-    if(activeFetch){
+    if (activeFetch) {
       activeFetch.abort()
-      activeFetch=null
+      activeFetch = null
     }
   }
-  async function loadSavedGlb(entry,signal){
-    const res=await fetch(asset(entry.path),{signal})
-    if(!res.ok)throw Error('HTTP '+res.status)
-    const buffer=await res.arrayBuffer()
-    if(signal.aborted)throw new DOMException('Aborted','AbortError')
-    const glb=await loader.parseAsync(buffer,'')
-    if(signal.aborted){
+  async function loadSavedGlb(entry, signal) {
+    const res = await fetch(asset(entry.path), { signal })
+    if (!res.ok) throw Error('HTTP ' + res.status)
+    const buffer = await res.arrayBuffer()
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+    const glb = await loader.parseAsync(buffer, '')
+    if (signal.aborted) {
       disposeObject(glb.scene)
-      throw new DOMException('Aborted','AbortError')
+      throw new DOMException('Aborted', 'AbortError')
     }
     return glb
   }
-  function show(entry,glb){
-    active=entry
-    kind=entry.kind
-    params=settings(catalog,kind,entry.options)
-    mount({root:glb.scene,clips:glb.animations})
+  function show(entry, glb) {
+    active = entry
+    kind = entry.kind
+    params = settings(catalog, kind, entry.options)
+    mount({ root: glb.scene, clips: glb.animations })
   }
-  const lib=createLibraryIndex(catalog)
-  const category=$('category'), sub=$('subcategory'), search=$('search')
-  let filtered=lib.items, currentPage=1, libraryRendered=false
 
-  function choices(select,label,values){
-    select.replaceChildren(new Option(label,''),...[...new Set(values)].map(v=>new Option(v,v)))
+  lib = createLibraryIndex(catalog)
+  const category = $('category'), sub = $('subcategory'), search = $('search')
+  const categoryChips = $('category-chips'), animFilter = $('filter-animated')
+  let filtered = lib.items, currentPage = 1, libraryRendered = false, animatedOnly = false
+
+  function choices(select, label, values) {
+    select.replaceChildren(new Option(label, ''), ...[...new Set(values)].map(v => new Option(v, v)))
   }
-  choices(category,'All models',lib.categories)
+  choices(category, 'All models', lib.categories)
 
-  function makeFallbackSvg(){
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
-    svg.setAttribute('viewBox','0 0 24 24')
-    svg.setAttribute('fill','none')
-    svg.setAttribute('stroke','currentColor')
-    svg.setAttribute('stroke-width','1.5')
-    svg.setAttribute('aria-hidden','true')
+  function renderChips() {
+    categoryChips.replaceChildren()
+    for (const label of ['All', ...lib.categories]) {
+      const value = label === 'All' ? '' : label
+      const chip = document.createElement('button')
+      chip.type = 'button'
+      chip.className = 'chip'
+      chip.textContent = label
+      chip.setAttribute('aria-pressed', String(category.value === value))
+      chip.onclick = () => {
+        category.value = value
+        category.onchange()
+      }
+      categoryChips.append(chip)
+    }
+  }
+  renderChips()
+
+  function makeFallbackSvg() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('viewBox', '0 0 24 24')
+    svg.setAttribute('fill', 'none')
+    svg.setAttribute('stroke', 'currentColor')
+    svg.setAttribute('stroke-width', '1.5')
+    svg.setAttribute('aria-hidden', 'true')
     svg.classList.add('thumb-fallback')
-    const path=document.createElementNS('http://www.w3.org/2000/svg','path')
-    path.setAttribute('d','M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Zm0 9 8-4.5M12 12v9M12 12 4 7.5')
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    path.setAttribute('d', 'M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Zm0 9 8-4.5M12 12v9M12 12 4 7.5')
     svg.append(path)
     return svg
   }
 
-  const thumbObserver=typeof IntersectionObserver==='function'
-    ? new IntersectionObserver(entries=>{
-      for(const io of entries){
-        if(!io.isIntersecting)continue
-        const img=io.target
+  const thumbObserver = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(entries => {
+      for (const io of entries) {
+        if (!io.isIntersecting) continue
+        const img = io.target
         thumbObserver.unobserve(img)
-        if(img.dataset.src && !img.getAttribute('src'))img.src=img.dataset.src
+        if (img.dataset.src && !img.getAttribute('src')) img.src = img.dataset.src
       }
-    },{root:$('scroll-panel'),rootMargin:'200px 0px'})
+    }, { root: $('scroll-panel'), rootMargin: '200px 0px' })
     : null
 
-  function updatePressed(){
-    for(const b of $('saved').querySelectorAll('button')){
-      b.setAttribute('aria-pressed',String(b._entry===active))
+  function updatePressed() {
+    for (const b of $('saved').querySelectorAll('button')) {
+      b.setAttribute('aria-pressed', String(b._entry === active))
     }
   }
 
-  function updateMatchStatus(){
-    const narrowed=!!(search.value.trim() || category.value)
-    $('clear').hidden=!narrowed
-    $('matches').textContent=!narrowed?''
-      :filtered.length?filtered.length+' of '+catalog.saved.length+' models'
-      :'No models match. Try another word or category.'
+  function updateMatchStatus() {
+    const narrowed = !!(search.value.trim() || category.value || animatedOnly)
+    $('clear').hidden = !narrowed
+    $('search-clear').hidden = !search.value
+    $('matches').textContent = !narrowed
+      ? `${catalog.saved.length} models`
+      : filtered.length
+        ? `${filtered.length} of ${catalog.saved.length} models`
+        : 'No models match. Try another word or category.'
+    for (const chip of categoryChips.children) {
+      const val = chip.textContent === 'All' ? '' : chip.textContent
+      chip.setAttribute('aria-pressed', String(category.value === val))
+    }
+    animFilter.setAttribute('aria-pressed', String(animatedOnly))
   }
 
-  function renderPage(){
+  function renderPage() {
     thumbObserver?.disconnect()
-    const slice=lib.paginate(filtered,currentPage)
-    currentPage=slice.page
-    const frag=document.createDocumentFragment()
-    for(const item of slice.items){
-      const button=document.createElement('button')
-      button.type='button'
-      button._entry=item.entry
-      button.setAttribute('aria-pressed',String(item.entry===active))
-      const wrap=document.createElement('span')
-      wrap.className='thumb-wrap'
-      if(item.thumbnail){
-        const img=new Image()
-        img.alt=''
-        img.width=72
-        img.height=68
-        img.loading='lazy'
-        img.decoding='async'
-        const src=asset('./'+item.thumbnail)
-        img.onerror=()=>{wrap.replaceChildren(makeFallbackSvg())}
-        if(thumbObserver){
-          img.dataset.src=src
+    const slice = lib.paginate(filtered, currentPage)
+    currentPage = slice.page
+    const frag = document.createDocumentFragment()
+    for (const item of slice.items) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button._entry = item.entry
+      button.setAttribute('aria-label', item.entry.name)
+      button.setAttribute('aria-pressed', String(item.entry === active))
+
+      const wrap = document.createElement('span')
+      wrap.className = 'card-thumb'
+      if (hasAnimation(item.entry)) wrap.dataset.animated = 'true'
+      if (item.thumbnail) {
+        const img = new Image()
+        img.alt = ''
+        img.loading = 'lazy'
+        img.decoding = 'async'
+        const src = asset('./' + item.thumbnail)
+        img.onerror = () => { wrap.replaceChildren(makeFallbackSvg()) }
+        if (thumbObserver) {
+          img.dataset.src = src
           thumbObserver.observe(img)
-        }else{
-          img.src=src
+        } else {
+          img.src = src
         }
         wrap.append(img)
-      }else{
+      } else {
         wrap.append(makeFallbackSvg())
       }
-      button.append(wrap,item.entry.name)
-      button.onclick=()=>{selectEntry(item.entry,{updateHash:true,locateItem:true})}
+
+      const body = document.createElement('span')
+      body.className = 'card-body'
+      body.dataset.meta = `${item.group} · ${item.section}`
+      const titleEl = document.createElement('span')
+      titleEl.className = 'card-title'
+      titleEl.textContent = item.entry.name
+      body.append(titleEl)
+
+      button.append(wrap, body)
+      button.onclick = () => {
+        savedScrollTop = $('scroll-panel').scrollTop
+        if (mobilePortraitMQ.matches && page === 'library') {
+          mobileView = 'detail'
+          syncMobileMode()
+        }
+        selectEntry(item.entry, { updateHash: true, locateItem: true })
+      }
       frag.append(button)
     }
     $('saved').replaceChildren(frag)
-    const nav=$('pagination')
-    nav.hidden=slice.pages<=1
-    if(!nav.hidden){
-      $('page-prev').disabled=slice.page<=1
-      $('page-next').disabled=slice.page>=slice.pages
-      $('page-info').textContent=`${slice.start+1}–${slice.end} of ${slice.total}`
+    const nav = $('pagination')
+    nav.hidden = slice.pages <= 1
+    if (!nav.hidden) {
+      $('page-prev').disabled = slice.page <= 1
+      $('page-next').disabled = slice.page >= slice.pages
+      $('page-info').textContent = `${slice.start + 1}–${slice.end} of ${slice.total}`
     }
     updateMatchStatus()
-    libraryRendered=true
+    libraryRendered = true
   }
 
-  function applyFilters({resetPage=true}={}){
-    filtered=lib.filter({category:category.value,subcategory:sub.value,query:search.value})
-    if(resetPage)currentPage=1
+  function applyFilters({ resetPage = true } = {}) {
+    let list = lib.filter({ category: category.value, subcategory: sub.value, query: search.value })
+    if (animatedOnly) list = list.filter(item => hasAnimation(item.entry))
+    filtered = list
+    if (resetPage) currentPage = 1
     renderPage()
-    $('scroll-panel').scrollTop=0
+    $('scroll-panel').scrollTop = 0
   }
 
-  category.onchange=()=>{
-    choices(sub,'All sections',lib.sectionsFor(category.value))
-    sub.disabled=!category.value
+  category.onchange = () => {
+    choices(sub, 'All sections', lib.sectionsFor(category.value))
+    sub.disabled = !category.value
     applyFilters()
   }
-  sub.onchange=search.oninput=()=>applyFilters()
-  $('clear').onclick=()=>{
-    search.value=category.value=''
+  sub.onchange = search.oninput = () => applyFilters()
+  $('search-clear').onclick = () => { search.value = ''; applyFilters(); search.focus() }
+  animFilter.onclick = () => { animatedOnly = !animatedOnly; applyFilters() }
+  $('clear').onclick = () => {
+    search.value = category.value = ''
+    animatedOnly = false
     category.onchange()
     search.focus()
   }
-  $('page-prev').onclick=()=>{
-    if(currentPage>1){
+  $('page-prev').onclick = () => {
+    if (currentPage > 1) {
       currentPage--
       renderPage()
-      $('scroll-panel').scrollTop=0
-      $('page-prev').focus({preventScroll:true})
+      $('scroll-panel').scrollTop = 0
+      $('page-prev').focus({ preventScroll: true })
     }
   }
-  $('page-next').onclick=()=>{
+  $('page-next').onclick = () => {
     currentPage++
     renderPage()
-    $('scroll-panel').scrollTop=0
-    $('page-next').focus({preventScroll:true})
+    $('scroll-panel').scrollTop = 0
+    $('page-next').focus({ preventScroll: true })
   }
-  choices(sub,'All sections',[])
-  sub.disabled=true
+  choices(sub, 'All sections', [])
+  sub.disabled = true
 
-  function locate(entry){
-    const meta=lib.get(entry)
-    if(!meta)return
-    $('location').textContent=meta.group+' › '+meta.section+' › '+entry.name
-    let p=lib.pageOf(filtered,entry)
-    if(p<0){
-      search.value=''
-      category.value=meta.group
-      choices(sub,'All sections',lib.sectionsFor(category.value))
-      sub.disabled=false
-      sub.value=meta.section
-      filtered=lib.filter({category:category.value,subcategory:sub.value,query:''})
-      p=lib.pageOf(filtered,entry)
-      currentPage=p>0?p:1
+  function locate(entry, scroll = true) {
+    const meta = lib.get(entry)
+    if (!meta) return
+    $('location').textContent = meta.group + ' › ' + meta.section + ' › ' + entry.name
+    let p = lib.pageOf(filtered, entry)
+    if (p < 0) {
+      search.value = ''
+      animatedOnly = false
+      category.value = meta.group
+      choices(sub, 'All sections', lib.sectionsFor(category.value))
+      sub.disabled = false
+      sub.value = meta.section
+      filtered = lib.filter({ category: category.value, subcategory: sub.value, query: '' })
+      p = lib.pageOf(filtered, entry)
+      currentPage = p > 0 ? p : 1
       renderPage()
-    }else if(p!==currentPage){
-      currentPage=p
+    } else if (p !== currentPage) {
+      currentPage = p
       renderPage()
     }
-    const button=[...$('saved').querySelectorAll('button')].find(b=>b._entry===entry)
-    button?.scrollIntoView({block:'nearest'})
+    const button = [...$('saved').querySelectorAll('button')].find(b => b._entry === entry)
+    if (scroll) button?.scrollIntoView({ block: 'nearest' })
   }
 
-  async function selectEntry(entry,{updateHash=true,locateItem=true}={}){
+  async function selectEntry(entry, { updateHash = true, locateItem = true } = {}) {
     cancelActiveLoad()
-    const token=selectionToken
-    const controller=new AbortController()
-    activeFetch=controller
-    selected=entry
-    active=entry
+    const token = selectionToken
+    const controller = new AbortController()
+    activeFetch = controller
+    selected = entry
+    active = entry
     updatePressed()
-    $('browse-prompt').hidden=true
-    $('load-error').hidden=true
-    $('link-error').hidden=true
-    $('share').disabled=$('download').disabled=$('customize').disabled=$('edit').disabled=true
-    $('stage').ariaBusy='true'
-    link=null
-    close=false
-    photoSkin=null
-    try{
-      const glb=await loadSavedGlb(entry,controller.signal)
-      if(token!==selectionToken){
+    $('browse-prompt').hidden = true
+    $('load-error').hidden = true
+    $('link-error').hidden = true
+    $('share').disabled = $('download').disabled = $('customize').disabled = $('edit').disabled = true
+    $('stage').ariaBusy = 'true'
+    link = null
+    close = false
+    photoSkin = null
+    try {
+      const glb = await loadSavedGlb(entry, controller.signal)
+      if (token !== selectionToken) {
         disposeObject(glb.scene)
         return
       }
-      activeFetch=null
-      show(entry,glb)
-      status.textContent=hint
+      activeFetch = null
+      show(entry, glb)
+      setStatus(hint, false)
       describe(updateHash)
-      if(locateItem && page==='library')locate(entry)
-      $('download').disabled=$('customize').disabled=$('edit').disabled=false
-      $('stage').ariaBusy='false'
-    }catch(error){
-      if(error?.name==='AbortError' || token!==selectionToken)return
-      activeFetch=null
+      if (locateItem && page === 'library') locate(entry)
+      $('download').disabled = $('customize').disabled = $('edit').disabled = false
+      $('stage').ariaBusy = 'false'
+    } catch (error) {
+      if (error?.name === 'AbortError' || token !== selectionToken) return
+      activeFetch = null
       unmount()
-      active=null
-      updatePressed()
-      $('stage').ariaBusy='false'
-      const alert=$('load-error')
-      alert.querySelector('p').textContent=`Could not load ${entry.name}. Check your connection and try again.`
-      $('retry-load').onclick=()=>selectEntry(entry,{updateHash,locateItem})
-      alert.hidden=false
+      $('stage').ariaBusy = 'false'
+      const alert = $('load-error')
+      alert.querySelector('p').textContent = `Could not load ${entry.name}. Check your connection and try again.`
+      alert.hidden = false
+      $('retry-load').onclick = () => selectEntry(entry, { updateHash, locateItem })
       $('retry-load').focus()
     }
   }
 
-  function layout(next){
-    page=next
-    document.body.classList.toggle('viewer',page==='viewer')
-    $('customize').hidden=page!=='library'
-    $('scroll-panel').scrollTop=0
-    $('collection').hidden=page!=='library'
-    $('generator').hidden=page!=='tools'
-    $('edit').hidden=page!=='viewer'
-    $('link-error').hidden=true
-    $('load-error').hidden=true
-    $('browse-prompt').hidden=true
-    for(const a of document.querySelectorAll('.sections a')){
-      if(a.hash==='#'+page)a.setAttribute('aria-current','page')
+  function layout(next) {
+    page = next
+    document.body.classList.toggle('viewer', page === 'viewer')
+    document.body.classList.toggle('page-tools', page === 'tools')
+    if (page !== 'library') {
+      document.body.classList.remove('mobile-browse', 'mobile-detail')
+      $('back-to-library').hidden = true
+    }
+    $('customize').hidden = page !== 'library'
+    $('scroll-panel').scrollTop = 0
+    $('collection').hidden = page !== 'library'
+    $('generator').hidden = page !== 'tools'
+    $('edit').hidden = page !== 'viewer'
+    $('browse-prompt').hidden = true
+    $('load-error').hidden = true
+    $('link-error').hidden = true
+    closeHelp()
+    for (const a of document.querySelectorAll('.sections a')) {
+      if (a.hash === '#' + page) a.setAttribute('aria-current', 'page')
       else a.removeAttribute('aria-current')
     }
-    window.scrollTo(0,0)
+    window.scrollTo(0, 0)
+    syncMobileMode()
     resize()
   }
-  async function navigate(mode){
+
+  async function navigate(mode) {
     cancelActiveLoad()
     player.clear()
-    const current=++visit, hash=location.hash
-    const direct=hash && hash!=='#tools' && hash!=='#library'
-    $('share').disabled=$('download').disabled=$('customize').disabled=$('edit').disabled=true
-    $('stage').ariaBusy='true'
-    link=null
-    close=false
-    photoSkin=null
+    const current = ++visit, hash = location.hash
+    const direct = hash && hash !== '#tools' && hash !== '#library'
+    $('share').disabled = $('download').disabled = $('customize').disabled = $('edit').disabled = true
+    $('stage').ariaBusy = 'true'
+    link = null
+    close = false
+    photoSkin = null
     let model
-    try{
-      model=direct?readModel(catalog,hash):null
-      const tools=hash==='#tools' || (direct && mode==='tools')
-      const gallery=!tools && (!direct || mode==='library')
-      layout(tools?'tools':gallery?'library':'viewer')
-      if(gallery && !libraryRendered){
+    try {
+      model = direct ? readModel(catalog, hash) : null
+      const tools = hash === '#tools' || (direct && mode === 'tools')
+      const gallery = !tools && (!direct || mode === 'library')
+      layout(tools ? 'tools' : gallery ? 'library' : 'viewer')
+      if (gallery && !libraryRendered) {
         renderPage()
       }
-      if(gallery && !model?.entry && !selected){
-        // Browse-first: render library metadata & lazy thumbnails with zero GLB requests.
+      if (gallery && !model?.entry && !selected) {
         unmount()
-        active=null
+        active = null
         updatePressed()
-        $('title').textContent=''
-        $('source').textContent=''
-        $('location').textContent=`${catalog.saved.length} models · Select one to preview`
-        $('browse-prompt').hidden=false
-        $('stage').ariaBusy='false'
+        $('title').textContent = ''
+        $('source').textContent = ''
+        $('stage-category').hidden = true
+        $('location').textContent = `${catalog.saved.length} models · Select one to preview`
+        $('browse-prompt').hidden = false
+        $('stage').ariaBusy = 'false'
         return
       }
-      if(gallery || model?.entry){
-        const entry=model?.entry??selected
-        const controller=new AbortController()
-        activeFetch=controller
-        const glb=await loadSavedGlb(entry,controller.signal)
-        if(current!==visit){
+      if (gallery || model?.entry) {
+        const entry = model?.entry ?? selected
+        const controller = new AbortController()
+        activeFetch = controller
+        const glb = await loadSavedGlb(entry, controller.signal)
+        if (current !== visit) {
           disposeObject(glb.scene)
           return
         }
-        activeFetch=null
-        selected=entry
-        show(entry,glb)
-        status.textContent=hint
+        activeFetch = null
+        selected = entry
+        show(entry, glb)
+        setStatus(hint, false)
         describe(false)
-        if(gallery)locate(entry)
-      }else{
-        const recipe=model??draft
-        kind=recipe.kind
-        params=settings(catalog,kind,recipe.options)
-        if(!model)photoSkin=draft.photo
-        if(tools)fields()
-        if(!generate(true,false))throw Error('Incompatible recipe')
+        if (gallery) locate(entry, entry !== catalog.saved[0])
+      } else {
+        const recipe = model ?? draft
+        kind = recipe.kind
+        params = settings(catalog, kind, recipe.options)
+        if (!model) photoSkin = draft.photo
+        if (tools) fields()
+        if (!generate(true, false)) throw Error('Incompatible recipe')
       }
-      $('download').disabled=$('customize').disabled=$('edit').disabled=false
-      $('stage').ariaBusy='false'
-    }catch(error){
-      if(error?.name==='AbortError' || current!==visit)return
-      activeFetch=null
+      $('download').disabled = $('customize').disabled = $('edit').disabled = false
+      $('stage').ariaBusy = 'false'
+    } catch (error) {
+      if (error?.name === 'AbortError' || current !== visit) return
+      activeFetch = null
       layout('viewer')
-      const alert=$('link-error')
-      alert.querySelector('p').textContent=direct && !model?.entry
-        ?'The link is incomplete, invalid or from an unsupported version.'
-        :'The model could not be loaded. Check your connection and try again.'
-      $('stage').ariaBusy='false'
-      alert.hidden=false
+      const alert = $('link-error')
+      alert.querySelector('p').textContent = direct && !model?.entry
+        ? 'The link is incomplete, invalid or from an unsupported version.'
+        : 'The model could not be loaded. Check your connection and try again.'
+      $('stage').ariaBusy = 'false'
+      alert.hidden = false
       alert.querySelector('a').focus()
     }
   }
-  // Following the same hash again does not fire popstate.
-  $('link-error').querySelector('a').onclick=()=>{
-    if(location.hash==='#library')navigate()
+
+  $('link-error').querySelector('a').onclick = () => {
+    if (location.hash === '#library') navigate()
   }
-  function edit(){
-    history.pushState({page:'tools'},'','#tools')
+  function edit() {
+    history.pushState({ page: 'tools' }, '', '#tools')
     layout('tools')
     fields()
     generate(false)
-    $('kind').focus({preventScroll:true})
+    $('kind').focus({ preventScroll: true })
   }
-  $('customize').onclick=$('edit').onclick=edit
-  // Same-tab history entries know which section was open. A copied URL
-  // always starts in the viewer, even when it came from the editor.
-  window.addEventListener('popstate',event=>navigate(event.state?.page))
-  const previous=resume()
+  $('customize').onclick = $('edit').onclick = edit
+
+  window.addEventListener('popstate', event => navigate(event.state?.page))
+  const previous = resume()
   await navigate(previous?.page)
-  if(previous && visit===1 && !$('download').disabled){
-    close=previous.close
+  if (previous && visit === 1 && !$('download').disabled) {
+    close = previous.close
     frame()
     camera.position.fromArray(previous.offset).multiplyScalar(controls.maxDistance).add(controls.target)
     controls.update()
-    $('scroll-panel').scrollTop=previous.scroll
+    $('scroll-panel').scrollTop = previous.scroll
   }
-  watchUpdates(previous,()=>{
-    if(photoSkin || draft.photo)return 'Väntar medan du använder en fotobaserad hud.'
-    if(exportsPending)return 'Vänta på exporten.'
-    if(invalid || $('download').disabled)return 'Välj en giltig modell först.'
-  },()=>({
-    page,hash:link?new URL(link).hash:'#library',close,scroll:$('scroll-panel').scrollTop,
-    offset:camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance).toArray()
+  watchUpdates(previous, () => {
+    if (photoSkin || draft.photo) return 'Väntar medan du använder en fotobaserad hud.'
+    if (exportsPending) return 'Vänta på exporten.'
+    if (invalid || $('download').disabled) return 'Välj en giltig modell först.'
+  }, () => ({
+    page, hash: link ? new URL(link).hash : '#library', close, scroll: $('scroll-panel').scrollTop,
+    offset: camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance).toArray()
   }))
   new ResizeObserver(resize).observe(canvas)
 }

@@ -1,91 +1,326 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Realism Foundry 3D · Object studio</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Realism Foundry 3D · Asset Library &amp; Studio</title>
 <link rel="icon" href="./icon.png"><link rel="stylesheet" href="./style.css">
 <script type="importmap">/* imports */</script>
 </head>
 <body class="viewer">
-<header><strong><img src="./icon.png" width="34" height="34" alt="">Realism Foundry 3D</strong>
-<nav class="sections" aria-label="Studio"><a href="#library">Model library</a><a href="#tools">Tools</a></nav>
-<nav aria-label="Resources"><a href="https://github.com/solwation/realism-foundry-3d/blob/main/AGENTS.md">Agent guide ↗</a><a href="https://github.com/solwation/realism-foundry-3d">GitHub ↗</a></nav></header>
-<main>
-<section id="stage" aria-label="Interactive 3D preview" aria-busy="true">
-<div id="loading" role="status">Loading 3D model…</div>
-<canvas tabindex="0" aria-label="Drag or use arrow keys to rotate. To pan, hold Space while dragging or pressing an arrow key, or slide two fingers. Scroll or pinch to zoom."></canvas>
-<div class="caption"><small id="source"></small><h1 id="title"></h1></div>
-<button id="face" aria-pressed="false" hidden>Face</button>
-<button id="reset" title="Reset camera">↺ &nbsp; Reset view</button>
-<div class="viewer-actions">
-<p id="status" role="status"></p>
-<button id="share" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14 14 10M8 10l-3 3a4.25 4.25 0 0 0 6 6l3-3M16 14l3-3a4.25 4.25 0 0 0-6-6l-3 3"/></svg><span role="status">Copy link</span></button>
-<button id="edit" hidden>Edit</button>
-</div>
-<section id="animations" aria-label="Animations" hidden>
-<div><label for="animation">Animation</label><span id="animation-source" role="status"></span></div>
-<select id="animation" aria-describedby="animation-source"></select>
-<button id="play">Play</button>
-<button id="stop" title="Stop and restore the initial pose">Stop</button>
-</section>
-<div id="browse-prompt" hidden><h1>Model library</h1><p>Choose a model from the library to load its interactive 3D preview.</p></div>
-<div id="load-error" role="alert" hidden><h1>Could not load model</h1><p></p><button id="retry-load" type="button">Retry</button></div>
-<div id="unavailable" role="alert" hidden><h1>Preview unavailable</h1><p>Check your connection and WebGL, or <a href="https://github.com/solwation/realism-foundry-3d/tree/main/examples">download models from GitHub</a>.</p><button>Reload preview</button></div>
-<div id="link-error" role="alert" hidden><h1>Cannot open this model</h1><p></p><a href="#library">Return to the model library</a></div>
-</section>
-<div id="update" lang="sv" hidden>
-<span role="status" id="update-message"></span>
-<button id="update-now">Nu</button><button id="update-later">Senare</button>
-</div>
-<div id="updated" lang="sv" role="status"></div>
-<aside>
-<div id="scroll-panel">
-<section id="collection">
-<input id="search" type="search" aria-label="Search models" placeholder="Search models" autocomplete="off" spellcheck="false">
-<div class="filters">
-<select id="category" aria-label="Category"></select>
-<select id="subcategory" aria-label="Subcategory"></select>
-</div>
-<div class="found"><span id="matches" role="status"></span><button id="clear" hidden>Clear filters</button></div>
-<p id="location" role="status"></p>
-<div id="saved"></div>
-<nav id="pagination" aria-label="Library pages" hidden><button id="page-prev" type="button">Previous</button><span id="page-info" role="status"></span><button id="page-next" type="button">Next</button></nav>
+<header class="topbar">
+  <a class="brand" href="#library">
+    <img src="./icon.png" width="32" height="32" alt="">
+    <strong>Realism Foundry 3D</strong>
+  </a>
+  <nav class="sections" aria-label="Studio">
+    <a href="#library">Model library</a>
+    <a href="#tools">Tools</a>
+  </nav>
+  <nav class="resources" aria-label="Resources">
+    <a href="https://github.com/solwation/realism-foundry-3d/blob/main/AGENTS.md">Agent guide ↗</a>
+    <a href="https://github.com/solwation/realism-foundry-3d">GitHub ↗</a>
+  </nav>
+</header>
 
-</section>
-<section id="generator" hidden>
-<small>MODEL GENERATOR</small>
-<label>Object<select id="kind"><option value="clock">Wall clock</option><option value="board">Timber board</option><option value="glass">Drinking glass</option><option value="drink">Drink in a glass or cup</option><option value="human">Human</option><option value="shaker">Cocktail shaker</option><option value="jigger">Double jigger</option><option value="bottle">Bottles and cans</option><option value="mug">Coffee mug</option><option value="saucer">Saucer</option><option value="spoon">Spoon</option><option value="strainer">Cocktail strainer</option><option value="scoop">Ice scoop</option><option value="corkscrew">Corkscrew</option><option value="coaster">Coaster</option><option value="toolMat">Bar mat</option><option value="fridge">Drinks fridge</option><option value="glassShelf">Glass shelf</option><option value="lamp">Lamp</option><option value="taps">Tap tower</option><option value="espresso">Espresso machine</option><option value="grinder">Coffee grinder</option><option value="jug">Milk jug</option><option value="bean">Coffee bean</option><option value="stool">Bar stool</option><option value="banquette">Tufted banquette</option><option value="loungeTable">Lounge table</option><option value="belongings">Belongings</option><option value="sofa">Sofa or armchair</option><option value="loftBed">Loft bed</option><option value="winter">Winter decorations</option><option value="summer">Spring and summer decorations</option><option value="bell">Reception bell</option><option value="chalkboard">Chalkboard</option><option value="snacks">Snacks</option><option value="palm">Potted palm</option><option value="gramophone">Gramophone</option><option value="dog">Dog</option><option value="oktoberfest">Oktoberfest</option><option value="waterfront">Waterfront</option><option value="newYear">New Year decorations</option><option value="slab">Floor or slab</option><option value="counterFront">Counter front</option><option value="cofferedCeiling">Coffered ceiling</option></select></label>
-<div id="skin-tools" hidden><button id="random-skin">New random skin</button><button id="photo-skin">Skin from photos…</button><button id="plain-skin" hidden>Remove photo skin</button></div>
-<p id="private" hidden>Sharing is unavailable for photo skins. Choose Remove photo skin to share the other settings.</p>
-<div id="fields"></div>
-<details id="segments"><summary>Segments by distance</summary>
-<p id="segment-intro"></p>
-<table id="segment-table" hidden><thead><tr><th scope="col">Distance</th><th scope="col">Suggested</th><th scope="col" id="segment-now"></th><td></td></tr></thead><tbody id="segment-rows"></tbody></table>
-<p id="segment-why"></p></details>
-</section>
-<details><summary>Recipe for agents</summary><pre id="recipe"></pre><button id="copy">Copy JSON</button></details>
-</div>
-<div class="commands">
-<button id="customize" disabled>Customize</button>
-<button id="download" disabled>Download GLB &nbsp; ↓</button>
-</div>
-</aside>
+<main>
+  <section id="stage" aria-label="Interactive 3D preview" aria-busy="true">
+    <div id="loading" role="status">Loading 3D model…</div>
+    <canvas tabindex="0" aria-label="Drag or use arrow keys to rotate. To pan, hold Space while dragging or pressing an arrow key, or slide two fingers. Scroll or pinch to zoom."></canvas>
+
+    <div class="stage-top">
+      <div class="stage-title-group">
+        <button id="back-to-library" class="icon-pill" type="button" hidden>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          <span>Library</span>
+        </button>
+        <div class="caption">
+          <div class="caption-meta">
+            <small id="source"></small>
+            <span id="stage-category" class="stage-badge" hidden></span>
+          </div>
+          <h1 id="title"></h1>
+        </div>
+      </div>
+
+      <div class="stage-tools" role="toolbar" aria-label="Viewport controls">
+        <button id="face" class="stage-btn" type="button" aria-pressed="false" hidden>Face</button>
+        <button id="reset" class="stage-btn" type="button" title="Reset camera">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span class="btn-label">Reset view</span>
+        </button>
+        <button id="help-toggle" class="stage-btn icon-only" type="button" aria-expanded="false" aria-controls="controls-help" title="Navigation controls">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+          <span class="sr-only">Controls help</span>
+        </button>
+        <button id="fullscreen" class="stage-btn icon-only" type="button" aria-pressed="false" title="Toggle immersive view">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          <span class="sr-only">Immersive view</span>
+        </button>
+        <button id="toggle-panel" class="stage-btn icon-only" type="button" aria-expanded="true" aria-controls="inspector-panel" title="Toggle side panel">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>
+          <span class="sr-only">Toggle panel</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="controls-help" class="help-popover" role="dialog" aria-label="3D navigation controls" hidden>
+      <div class="help-head">
+        <strong>3D Controls</strong>
+        <button id="help-close" type="button" class="close-btn" aria-label="Close help">×</button>
+      </div>
+      <ul>
+        <li><span>Orbit</span><kbd>Drag</kbd> / <kbd>← ↑ ↓ →</kbd></li>
+        <li><span>Pan</span><kbd>Space</kbd> + drag · 2 fingers</li>
+        <li><span>Zoom</span><kbd>Scroll</kbd> / Pinch</li>
+        <li><span>Reset</span><kbd>Reset view</kbd> button</li>
+      </ul>
+    </div>
+
+    <div class="viewer-actions">
+      <p id="status" role="status"></p>
+      <div class="viewer-action-btns">
+        <button id="share" type="button" disabled>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14 14 10M8 10l-3 3a4.25 4.25 0 0 0 6 6l3-3M16 14l3-3a4.25 4.25 0 0 0-6-6l-3 3"/></svg>
+          <span role="status">Copy link</span>
+        </button>
+        <button id="edit" type="button" hidden>Edit</button>
+      </div>
+    </div>
+
+    <section id="animations" aria-label="Animations" hidden>
+      <div><label for="animation">Animation</label><span id="animation-source" role="status"></span></div>
+      <select id="animation" aria-describedby="animation-source"></select>
+      <button id="play" type="button">Play</button>
+      <button id="stop" type="button" title="Stop and restore the initial pose">Stop</button>
+    </section>
+
+    <div id="browse-prompt" hidden>
+      <div class="prompt-card">
+        <small>REALISM FOUNDRY 3D</small>
+        <h1>Model library</h1>
+        <p>Choose a model from the library to load its interactive 3D preview.</p>
+      </div>
+    </div>
+    <div id="load-error" role="alert" hidden>
+      <h1>Could not load model</h1>
+      <p></p>
+      <button id="retry-load" type="button">Retry</button>
+    </div>
+    <div id="unavailable" role="alert" hidden>
+      <h1>Preview unavailable</h1>
+      <p>Check your connection and WebGL, or <a href="https://github.com/solwation/realism-foundry-3d/tree/main/examples">download models from GitHub</a>.</p>
+      <button type="button">Reload preview</button>
+    </div>
+    <div id="link-error" role="alert" hidden>
+      <h1>Cannot open this model</h1>
+      <p></p>
+      <a href="#library">Return to the model library</a>
+    </div>
+  </section>
+
+  <div id="update" lang="sv" hidden>
+    <span role="status" id="update-message"></span>
+    <button id="update-now" type="button">Nu</button>
+    <button id="update-later" type="button">Senare</button>
+  </div>
+  <div id="updated" lang="sv" role="status"></div>
+
+  <aside id="inspector-panel" aria-label="Library and controls">
+    <div id="scroll-panel">
+      <section id="collection" aria-label="Model library">
+        <div class="library-header">
+          <div class="search-box">
+            <svg class="search-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="search" type="search" placeholder="Search 3D models, materials…" aria-label="Search models" autocomplete="off" spellcheck="false">
+            <button id="search-clear" type="button" class="clear-btn" aria-label="Clear search" tabindex="-1" hidden>×</button>
+          </div>
+
+          <div class="filters">
+            <select id="category" aria-label="Category"></select>
+            <select id="subcategory" aria-label="Subcategory"></select>
+            <div class="view-switch" role="group" aria-label="Layout view">
+              <button id="view-grid" type="button" aria-pressed="true" title="Card grid">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                <span class="sr-only">Grid view</span>
+              </button>
+              <button id="view-list" type="button" aria-pressed="false" title="Compact list">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                <span class="sr-only">List view</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="category-chips" class="chip-row" role="group" aria-label="Categories"></div>
+
+          <div class="found">
+            <button id="filter-animated" type="button" class="filter-chip" aria-pressed="false">
+              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Animated
+            </button>
+            <span id="matches" role="status" aria-live="polite"></span>
+            <button id="clear" type="button" class="link-btn" hidden>Clear filters</button>
+          </div>
+
+          <p id="location" role="status"></p>
+        </div>
+
+        <div id="saved" class="card-grid"></div>
+        <nav id="pagination" aria-label="Library pages" hidden>
+          <button id="page-prev" type="button">Previous</button>
+          <span id="page-info" role="status"></span>
+          <button id="page-next" type="button">Next</button>
+        </nav>
+      </section>
+
+      <section id="generator" hidden aria-label="Model customizer">
+        <div class="gen-header">
+          <div>
+            <small>MODEL GENERATOR</small>
+            <p class="gen-sub">Procedural parameters · deterministic GLB</p>
+          </div>
+          <button id="reset-params" type="button" class="subtle-btn" title="Restore recipe defaults">Reset defaults</button>
+        </div>
+
+        <div class="kind-picker">
+          <div class="search-box compact">
+            <svg class="search-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="kind-search" type="search" placeholder="Filter generators…" aria-label="Filter generators" autocomplete="off">
+          </div>
+          <label class="kind-label">Object
+            <select id="kind">
+              <optgroup label="Kitchen">
+                <option value="espresso">Espresso machine</option>
+                <option value="grinder">Coffee grinder</option>
+                <option value="jug">Milk jug</option>
+                <option value="bean">Coffee bean</option>
+                <option value="mug">Coffee mug</option>
+                <option value="saucer">Saucer</option>
+                <option value="spoon">Spoon</option>
+              </optgroup>
+              <optgroup label="Bar">
+                <option value="glass">Drinking glass</option>
+                <option value="drink">Drink in a glass or cup</option>
+                <option value="bottle">Bottles and cans</option>
+                <option value="snacks">Snacks</option>
+                <option value="shaker">Cocktail shaker</option>
+                <option value="jigger">Double jigger</option>
+                <option value="strainer">Cocktail strainer</option>
+                <option value="scoop">Ice scoop</option>
+                <option value="corkscrew">Corkscrew</option>
+                <option value="coaster">Coaster</option>
+                <option value="toolMat">Bar mat</option>
+                <option value="fridge">Drinks fridge</option>
+                <option value="glassShelf">Glass shelf</option>
+                <option value="taps">Tap tower</option>
+                <option value="bell">Reception bell</option>
+                <option value="chalkboard">Chalkboard</option>
+              </optgroup>
+              <optgroup label="Interior">
+                <option value="clock">Wall clock</option>
+                <option value="lamp">Lamp</option>
+                <option value="gramophone">Gramophone</option>
+                <option value="stool">Bar stool</option>
+                <option value="banquette">Tufted banquette</option>
+                <option value="loungeTable">Lounge table</option>
+                <option value="sofa">Sofa or armchair</option>
+                <option value="loftBed">Loft bed</option>
+                <option value="belongings">Belongings</option>
+                <option value="palm">Potted palm</option>
+                <option value="winter">Winter decorations</option>
+                <option value="summer">Spring and summer decorations</option>
+                <option value="oktoberfest">Oktoberfest</option>
+                <option value="newYear">New Year decorations</option>
+                <option value="board">Timber board</option>
+                <option value="slab">Floor or slab</option>
+                <option value="counterFront">Counter front</option>
+                <option value="cofferedCeiling">Coffered ceiling</option>
+              </optgroup>
+              <optgroup label="Exterior">
+                <option value="waterfront">Waterfront</option>
+              </optgroup>
+              <optgroup label="Characters">
+                <option value="human">Human</option>
+                <option value="dog">Dog</option>
+              </optgroup>
+            </select>
+          </label>
+        </div>
+
+        <div id="skin-tools" hidden>
+          <button id="random-skin" type="button">New random skin</button>
+          <button id="photo-skin" type="button">Skin from photos…</button>
+          <button id="plain-skin" type="button" hidden>Remove photo skin</button>
+        </div>
+        <p id="private" hidden>Sharing is unavailable for photo skins. Choose Remove photo skin to share the other settings.</p>
+
+        <div id="fields"></div>
+
+        <details id="segments" class="panel-details">
+          <summary>Segments by distance</summary>
+          <p id="segment-intro"></p>
+          <table id="segment-table" hidden>
+            <thead><tr><th scope="col">Distance</th><th scope="col">Suggested</th><th scope="col" id="segment-now"></th><td></td></tr></thead>
+            <tbody id="segment-rows"></tbody>
+          </table>
+          <p id="segment-why"></p>
+        </details>
+      </section>
+
+      <details id="recipe-panel" class="panel-details">
+        <summary>Recipe for agents</summary>
+        <pre id="recipe"></pre>
+        <button id="copy" type="button">Copy JSON</button>
+      </details>
+    </div>
+
+    <div class="commands">
+      <button id="customize" type="button" disabled>Customize</button>
+      <button id="download" type="button" disabled>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Download GLB</span>
+      </button>
+    </div>
+  </aside>
 </main>
+
 <dialog id="manual-link" aria-labelledby="manual-title">
-<h2 id="manual-title">Copy this link</h2>
-<p>Automatic copying is unavailable. Select and copy the address below.</p>
-<input aria-label="Model link" readonly><form method="dialog"><button>Close</button></form>
+  <h2 id="manual-title">Copy this link</h2>
+  <p>Automatic copying is unavailable. Select and copy the address below.</p>
+  <input aria-label="Model link" readonly>
+  <form method="dialog"><button>Close</button></form>
 </dialog>
+
 <dialog id="photos" aria-labelledby="photos-title">
-<h2 id="photos-title">Skin from photos</h2>
-<p>Use a sharp front photo in even light and only with permission. Photos stay on this device. Side photos are optional.</p>
-<div class="views" role="group" aria-label="View"><button data-view="front">Front</button><button data-view="left">Their left side</button><button data-view="right">Their right side</button></div>
-<label id="drop"><input id="photo-file" type="file" accept="image/*"><span>Drop a photo here or choose one</span><canvas id="photo-canvas" aria-label="Photo landmarks" aria-describedby="photo-hint" tabindex="0" hidden></canvas></label>
-<p id="photo-hint" role="status"></p>
-<div class="corrections"><select id="move-point" aria-label="Move a point" hidden></select><button id="fix-points" hidden></button></div>
-<div class="actions"><button id="undo-point">Undo point</button><button id="photo-cancel">Cancel</button><button id="make-skin" disabled>Make skin</button></div>
+  <h2 id="photos-title">Skin from photos</h2>
+  <p>Use a sharp front photo in even light and only with permission. Photos stay on this device. Side photos are optional.</p>
+  <div class="views" role="group" aria-label="View">
+    <button type="button" data-view="front">Front</button>
+    <button type="button" data-view="left">Their left side</button>
+    <button type="button" data-view="right">Their right side</button>
+  </div>
+  <label id="drop">
+    <input id="photo-file" type="file" accept="image/*">
+    <span>Drop a photo here or choose one</span>
+    <canvas id="photo-canvas" aria-label="Photo landmarks" aria-describedby="photo-hint" tabindex="0" hidden></canvas>
+  </label>
+  <p id="photo-hint" role="status"></p>
+  <div class="corrections">
+    <select id="move-point" aria-label="Move a point" hidden></select>
+    <button id="fix-points" type="button" hidden></button>
+  </div>
+  <div class="actions">
+    <button id="undo-point" type="button">Undo point</button>
+    <button id="photo-cancel" type="button">Cancel</button>
+    <button id="make-skin" type="button" disabled>Make skin</button>
+  </div>
 </dialog>
-<footer><span>Realism Foundry 3D &nbsp; · &nbsp; <a href="./LICENSE.txt">MIT</a></span><a href="./catalog.json">JSON catalog</a><a href="./three-LICENSE.txt">Three.js license</a></footer>
+
+<footer>
+  <span>Realism Foundry 3D &nbsp;·&nbsp; <a href="./LICENSE.txt">MIT</a></span>
+  <a href="./catalog.json">JSON catalog</a>
+  <a href="./three-LICENSE.txt">Three.js license</a>
+</footer>
+
 <script type="module">
 // Keep recovery available even if the viewer module itself cannot load.
 import('./studio.js').catch(error=>{
