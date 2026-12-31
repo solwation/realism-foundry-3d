@@ -250,6 +250,21 @@ access. Foundry uses this same builder for its standard figures. To compare
 against the committed data with a populated local directory, run
 `NO_NETWORK=1 HM_DATA=/path/to/data node tools/human-data.js --check`.
 
+**Children.** `age: childAgeOf(years)` gives a body of 4–14 years from the source's
+own shapes for a small child, a child and a young adult. Other ages are refused.
+`ageOf` stays the adults'. Scale the result to the height you want, since the mix's own
+height is up to 24 cm short of measured children's, least at 8 to 10 years. Measured
+against 4,127 children in Snyder 1977, stature in head heights:
+
+| Years | 4 | 6 | 8 | 10 | 12 | 14 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Measured, both sexes | 5.66 | 6.23 | 6.75 | 7.06 | 7.44 | 7.77 |
+| Boy | 5.76 | 6.26 | 6.66 | 6.90 | 7.04 | 7.15 |
+| Girl | 5.77 | 6.31 | 6.76 | 7.04 | 7.12 | 7.23 |
+
+At 12 and 14 the head is 5 to 8 % too large, because more of the adult shape
+would also bring an adult's build. There is no ready `child` figure yet.
+
 ## Speech clips
 
 [The voice recipe](tools/voice.sh) accepts a local WAV or UTF-8 text with a

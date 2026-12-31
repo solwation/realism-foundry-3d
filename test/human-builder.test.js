@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boneShare, eyeOf, humanBuilder, idsOf, parseObj, parseSkeleton, parseTarget, parseWeights, Pose } from '../src/human.ts'
+import { ageOf, boneShare, childAgeOf, eyeOf, humanBuilder, idsOf, macroWeights, parseObj, parseSkeleton, parseTarget, parseWeights, Pose } from '../src/human.ts'
 
 const profile = { male: false, age: .5, muscle: .5, weight: .5, height: .75, ethnic: { african: 1, asian: 0, caucasian: 0 } }
 const base = parseObj(`v 0 0 0
@@ -63,4 +63,29 @@ test('offline builds retry unavailable targets and reject unsafe details before 
   await assert.rejects(build(average, { '../other': 1 }), RangeError)
   await assert.rejects(build(average, { invalid: NaN }), RangeError)
   assert.equal(count, 3)
+})
+
+const plainBody = age => macroWeights({ male: false, age, muscle: .5, weight: .5, height: .5, ethnic: { african: 1, asian: 0, caucasian: 0 } })
+const shares = age => Object.fromEntries([...plainBody(age)].filter(([name]) => name.startsWith('african')).map(([name, w]) => [name.split('-')[2], +w.toFixed(4)]))
+
+test('adults mix the young and the old shape alone, as before there were children', () => {
+  assert.deepEqual([...plainBody(ageOf(25))], [['african-female-young', 1], ['universal-female-young-averagemuscle-averageweight', 1]])
+  for (const years of [18, 25, 30, 57.5, 90]) {
+    const old = 2 * ageOf(years) - 1, expected = new Map()
+    for (const [age, w] of [['young', 1 - old], ['old', old]]) if (w > 1e-6) expected.set(`african-female-${age}`, w).set(`universal-female-${age}-averagemuscle-averageweight`, w)
+    assert.deepEqual([...plainBody(ageOf(years))], [...expected], years + ' years')
+  }
+})
+
+test('children from 4 to 14 mix the small child, the child and a little of the young adult', () => {
+  assert.deepEqual(shares(childAgeOf(4)), { baby: .7143, child: .2857 })
+  assert.deepEqual(shares(childAgeOf(9)), { child: 1 })
+  assert.deepEqual(shares(childAgeOf(14)), { child: .6875, young: .3125 })
+  let last = 0
+  for (let years = 4; years <= 14; years += .25) {
+    const age = childAgeOf(years), sum = Object.values(shares(age)).reduce((a, b) => a + b, 0)
+    assert.ok(age > last && age < .5 && Math.abs(sum - 1) < 1e-3, years + ' years')
+    last = age
+  }
+  for (const years of [3.9, 14.1, -1, NaN, undefined]) assert.throws(() => childAgeOf(years), RangeError)
 })
