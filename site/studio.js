@@ -415,7 +415,7 @@ function groupNameFor(recipeKind, key, p) {
   if (recipeKind === 'human') {
     if (['headWidth','headLength','jaw','eyeSize','eyeOpening','noseSize','noseWidth','noseBridge','noseTip','ears','brows'].includes(key)) return 'Facial proportions'
     if (['smile','speech','blink','pucker','expressions'].includes(key)) return 'Expressions'
-    if (['skeleton','animation','stand','seat','hold','grip','meshes','detail'].includes(key)) return 'Pose & Rig'
+    if (['skeleton','animation','stand','seat','legs','feet','ringHeight','ringRadius','rest','surface','surfaceEdge','hold','grip','meshes','detail'].includes(key)) return 'Pose & Rig'
     if (['shirt','top','pattern','collar','tie','scarf','scarfPattern','bottom','trousers','trouserDetail','skirt','skirtPattern','shoes','shoeStyle','shoeEU','shoeSize','heelRise','shoeDetail','hat','hatColour','glasses','headphones','ring','bracelet','watch','metal'].includes(key)) return 'Clothing & Accessories'
     return 'Body & Appearance'
   }

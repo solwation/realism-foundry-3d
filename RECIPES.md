@@ -2391,6 +2391,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   ramp lifts the whole figure about 9 cm.
 - **seat** is the height of the sitting surface, 0.38–0.8 m, default 0.45. Feet that do not
   reach the floor hang. The hips stay over the origin. A free hand lies on the thigh.
+- **legs**, **feet** and **rest** choose how a seated person rests. See [Resting poses](#resting-poses).
 - **hold** defaults to `none`. Use `left`, `right` or `both` to lift one or both hands
   and close them round an upright object. The palms face inward and the thumbs point up. With both
   hands raised the wrists spread to leave space for two objects. Attach props to
@@ -2408,7 +2409,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **meshes** defaults to `parts`. Choose `merged` with **detail** set to `low` to
   [draw the whole person in one call](#one-mesh-for-a-room-full-of-people). High detail always has its parts.
 
-The catalog's `when` rules also lock **seat** and **grip** until they apply.
+The catalog's `when` rules also lock **seat**, **grip** and the resting poses until they apply.
 Studio also enables **seat** on a flat humanoid for the **Sit** action.
 A link keeps the selected height. The figure still opens standing.
 
@@ -2656,6 +2657,38 @@ and the middle finger supports the lower curve. [mug-grip.js](src/mug-grip.js)
 fits the hand to one fixed size for every figure, including seated poses.
 The 90 mm tall mug uses `{ radius: .04, handle: .029, tube: .004, attachment: .0495 }`.
 Changing its dimensions would require fitting the hand again.
+
+### Resting poses
+
+With **stand** set to `seat` a person can also rest on a table, cross the legs and use a stool's ring.
+These options do nothing in other stands.
+
+```sh
+npm run make -- human at-the-table.glb '{"stand":"seat","rest":"left","surface":0.75,"hold":"right","legs":"right-ankle"}'
+npm run make -- human on-a-stool.glb '{"stand":"seat","seat":0.76,"feet":"ring","ringHeight":0.3,"rest":"right","surface":1.04}'
+npm run make -- human crossed-knees.glb '{"figure":0,"bottom":"skirt","stand":"seat","legs":"left-knee"}'
+```
+
+- **legs** is `apart` by default. `left-knee` lays the left thigh over the right one, and `left-ankle`
+  crosses the left shin in front of the right one with both feet by the floor. `right-knee` and
+  `right-ankle` are the other way round.
+- **feet** is `floor` by default. `ring` puts both feet on a round tube 18 mm thick, or with crossed knees the
+  lower one. **ringHeight** is the height of its middle, 0.05–0.45 m, default 0.05, and **ringRadius** its
+  radius, 0.1–0.25 m, default 0.145. The ring has the middle of the seat, 2 cm ahead of the origin.
+- **rest** is `none` by default. `left`, `right` or `both` lays that hand flat on a level surface.
+  **surface** is its height, 0.65–1.2 m, default 0.75, and **surfaceEdge** how far its near edge is ahead of
+  the origin, 0.15–0.5 m, default 0.26. The wrist lies just inside the edge or 0.2 m ahead of the shoulder,
+  whichever is further. With the edge at 0.15 m the hand of a man of 1.75 m ends about 0.4 m ahead.
+- `Seat` becomes an open stool with a ring, and `Surface` is a table 1 m wide. Both are separate meshes
+  that you can hide.
+
+All sizes are used as given. A pose that does not fit is refused with a RangeError that says what to
+change, for example when the hand does not reach, the board cuts the thighs or the calves meet the seat.
+A leg over the knee needs free space above it, so it does not go under a table. Crossed ankles do.
+What a hand holds is lifted clear of the table and of a raised knee.
+
+Crossed knees take longer to make than the other poses, since both legs give way where they meet. Use
+[`humanSteps`](#one-mesh-for-a-room-full-of-people) to spread the work over frames.
 
 ### Walking
 
