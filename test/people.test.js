@@ -189,7 +189,7 @@ test('shape comes from the body options and never from skin colour', () => {
   }
   assert.ok(waist({ weight: -1 }) < waist({}) && waist({}) < waist({ weight: 1 }))
   // Each slider that shapes the face moves the face of a man and of a woman, and leaves the hands alone.
-  for (const [figure, usual] of [[1, pointsOf({}, 'Skin').array], [0, woman]]) for (const key of ['headWidth', 'headLength', 'jaw', 'eyeSize', 'noseSize', 'noseWidth', 'ears', 'smile', 'speech', 'blink']) {
+  for (const [figure, usual] of [[1, pointsOf({}, 'Skin').array], [0, woman]]) for (const key of ['headWidth', 'headLength', 'jaw', 'eyeSize', 'eyeOpening', 'noseSize', 'noseWidth', 'noseBridge', 'noseTip', 'ears', 'smile', 'speech', 'blink']) {
     const p = pointsOf({ figure, [key]: humanRanges[key][1] }, 'Skin')
     let face = 0
     for (let i = 0; i < p.count; i++) {

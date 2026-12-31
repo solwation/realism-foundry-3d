@@ -76,15 +76,17 @@ function clear(root, what) {
 }
 
 test('glasses rest on the nose and the ears at every face limit, clear of the eyes and lashes', () => {
-  const sliders = ['headWidth', 'headLength', 'jaw', 'eyeSize', 'noseSize', 'noseWidth', 'ears', 'brows', 'smile', 'speech', 'blink', 'figure', 'weight', 'age', 'height']
+  const sliders = ['headWidth', 'headLength', 'jaw', 'eyeSize', 'eyeOpening', 'noseSize', 'noseWidth', 'noseBridge', 'noseTip', 'ears', 'brows', 'smile', 'speech', 'blink', 'figure', 'weight', 'age', 'height']
   let turn = 0
   for (const key of sliders) for (const end of [0, 1]) fitted({ [key]: humanRanges[key][end], glasses: shapes[turn++ % 3], hair: 'none' })
-  const wide = { headWidth: 1, headLength: 1, noseWidth: 1, noseSize: 1, ears: 1, eyeSize: 1, brows: 1 }
+  const wide = { headWidth: 1, headLength: 1, noseWidth: 1, noseSize: 1, noseBridge: 1, noseTip: 1, ears: 1, eyeSize: 1, eyeOpening: 1, brows: 1 }
   const flip = o => Object.fromEntries(Object.entries(o).map(([key, v]) => [key, -v]))
   for (const glasses of shapes) for (const [look, blink] of [[wide, 1], [flip(wide), 0]]) {
     fitted({ ...look, glasses, blink, figure: 0, age: 90, weight: 1, hair: 'none' })
     fitted({ ...look, noseWidth: -look.noseWidth, ears: -look.ears, glasses, blink, weight: -1, smile: 1, hair: 'none' })
     fitted({ ...look, eyeSize: -look.eyeSize, glasses, blink, detail: 'low', hair: 'none' })
+    fitted({ ...look, noseBridge: -look.noseBridge, eyeOpening: -look.eyeOpening, glasses, blink, figure: 0, hair: 'none' })
+    fitted({ ...look, noseTip: -look.noseTip, glasses, blink, figure: .5, age: 60, hair: 'none' })
   }
   // Once an arm lost its place between two bends and cut through the temple.
   fitted({ glasses: 'round', height: 2.02, weight: .85, muscle: -1, headWidth: -1, headLength: -1, jaw: -1, eyeSize: -.89, noseSize: 1, noseWidth: -1, ears: -1, brows: 1, smile: .95, age: 25, hair: 'none' })
@@ -92,7 +94,7 @@ test('glasses rest on the nose and the ears at every face limit, clear of the ey
 
 test('a blink never moves the glasses', () => {
   // The corner of the eye once pushed a pad 2 to 3 mm.
-  for (const glasses of shapes) for (const look of [{}, { eyeSize: 1, noseSize: -1 }]) {
+  for (const glasses of shapes) for (const look of [{}, { eyeSize: 1, noseSize: -1 }, { eyeOpening: 1, noseBridge: -1 }]) {
     const [open, shut] = [0, 1].map(blink => local(human({ ...look, glasses, blink }).root, 'Glasses'))
     assert.ok(Math.max(...open.map((p, i) => p.distanceTo(shut[i]))) < .3, glasses)
   }

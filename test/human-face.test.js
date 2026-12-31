@@ -24,7 +24,9 @@ const people = [
   {},
   { figure: 0, age: 80, weight: 1, eyeSize: 1, headWidth: 1, jaw: -1, shirt: 'none', trousers: 'none', beard: 'goatee' },
   { figure: .4, height: 2, eyeSize: -1, headLength: 1, beard: 'full', detail: 'low' },
-  { eyeDetail: 'low', beard: 'moustache', stand: 'step' }
+  { eyeDetail: 'low', beard: 'moustache', stand: 'step' },
+  { figure: 0, eyeOpening: 1, noseBridge: 1, noseTip: -1, beard: 'moustache' },
+  { eyeOpening: -1, noseBridge: -1, noseTip: 1, age: 60, beard: 'full' }
 ]
 
 test('a live face is chosen, needs the rig and refuses what it does not know', () => {
@@ -91,7 +93,7 @@ test('beard and brows move with the skin under them, and nothing opens at the ne
 })
 
 test('the gaze turns both eyes in place, under open and closed lids', () => {
-  for (const options of [{}, { eyeSize: 1, headWidth: 1, headLength: -1, figure: 0 }, { detail: 'low' }]) {
+  for (const options of [{}, { eyeSize: 1, headWidth: 1, headLength: -1, figure: 0 }, { detail: 'low' }, { eyeOpening: 1, figure: 0 }, { eyeOpening: -1 }]) {
     const { root } = human({ ...options, ...live }), face = humanFace(root), eyes = root.getObjectByName('Eyes'), what = JSON.stringify(options)
     const { bones } = eyes.skeleton, carrier = i => bones[eyes.geometry.attributes.skinIndex.getX(i)].name
     const { uv } = eyes.geometry.attributes
@@ -180,7 +182,8 @@ function pupils(root) {
 test('the lids follow the eyes, so most of both pupils shows wherever they may look', () => {
   // As far as look() goes in every direction, and half as far below.
   const edge = Array.from({ length: 12 }, (_, i) => { const a = i*Math.PI/6, up = Math.sin(a); return [gazeRange.side*Math.cos(a), up*(up > 0 ? gazeRange.up : gazeRange.down)].map(v => v*.9999) })
-  for (const options of [{}, { age: 85 }, { eyeSize: -1 }, { eyeSize: 1 }, { eyeDetail: 'low', age: 85 }, { figure: 0, age: 90, weight: 1 }]) for (const detail of ['high', 'low']) {
+  for (const options of [{}, { age: 85 }, { eyeSize: -1 }, { eyeSize: 1 }, { eyeDetail: 'low', age: 85 }, { figure: 0, age: 90, weight: 1 },
+    ...[-1, 1].flatMap(eyeOpening => [{ eyeOpening }, { eyeOpening, figure: 0 }, { eyeOpening, age: 90, weight: 1, eyeSize: -1 }])]) for (const detail of ['high', 'low']) {
     const { root } = human({ ...options, detail, ...live }), face = humanFace(root), what = JSON.stringify([options, detail])
     for (const [side, up] of [...edge, ...edge.map(gaze => gaze.map(v => v/2))]) {
       face.look(side, up)
@@ -192,6 +195,31 @@ test('the lids follow the eyes, so most of both pupils shows wherever they may l
       face.set({ blink: 0 }); face.look(0)
       for (const call of calls) call === 'set' ? face.set({ blink: 1 }) : face.look(side, up)
       assert.deepEqual(pupils(root), [0, 0], `${what} shut at ${side}, ${up}`)
+    }
+  }
+})
+
+test('eyeOpening moves the lids over a still eye, noseBridge and noseTip shape the profile, on the same vertices', () => {
+  const at = (options, name = 'Skin') => { const mesh = human({ hair: 'none', ...options }).root.getObjectByName(name); return Array.from({ length: positions(mesh).count }, (_, i) => new Vector3().fromBufferAttribute(positions(mesh), i).multiplyScalar(1000)) }
+  for (const base of [{}, { figure: 0, age: 85, eyeSize: 1, noseSize: -1 }, { figure: .4, headWidth: -1, headLength: 1, detail: 'low' }]) {
+    const what = JSON.stringify(base), usual = at(base), eyes = at({ ...base, eyeDetail: 'low' }, 'Eyes')
+    const moves = (key, value) => at({ ...base, [key]: value }).map((p, i) => p.sub(usual[i]))
+    const ends = moves => ['x', 'y', 'z'].map(k => [Math.min(...moves.map(p => p[k])), Math.max(...moves.map(p => p[k]))])
+    for (const value of [-1, 1]) {
+      // The eyeball keeps its place and size, whatever the lids do.
+      assert.ok(furthest(at({ ...base, eyeDetail: 'low', eyeOpening: value }, 'Eyes'), eyes) < 1e-9, what)
+      const [, [down, up]] = ends(moves('eyeOpening', value)), wide = up - down
+      assert.ok(wide > .7 && wide < 4, `${what} lids at ${value}: ${down} to ${up}`)
+      if (value > 0) assert.ok(up > -down)
+      const [, , [back, ahead]] = ends(moves('noseBridge', value)), [, [low, high]] = ends(moves('noseTip', value))
+      assert.ok(value > 0 ? ahead > 2.5 && back > -.01 : back < -1.8 && ahead < .01, `${what} bridge at ${value}: ${back} to ${ahead}`)
+      assert.ok(value > 0 ? high > 3.5 && low > -.01 : low < -3.5 && high < .01, `${what} tip at ${value}: ${low} to ${high}`)
+    }
+    if (base.detail) for (const key of ['eyeOpening', 'noseBridge', 'noseTip']) {
+      assert.throws(() => human({ ...base, [key]: 1.01 }), RangeError)
+      // Half way is between, so a slider never jumps.
+      const [half, whole] = [.5, 1].map(v => Math.max(...moves(key, v).map(p => p.length())))
+      assert.ok(half > .3*whole && half < .75*whole, `${what} ${key} ${half} of ${whole}`)
     }
   }
 })

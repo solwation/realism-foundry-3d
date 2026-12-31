@@ -140,6 +140,20 @@ export function lidAt(line, across) {
 }
 
 /**
+ * Opens an eye wider, up to 1, or narrows it, down to -1. The lids slide over the round of the eye, by up to 28 % of
+ * their opening. A narrow eye still shows most of the pupil, straight ahead and at the ends of the live gaze. Where the
+ * upper lid already hangs low the lower one does the rest. In a coarse face straight edges cut across the round of the
+ * lower lid, so it stays lower. Takes and returns a place like shut.
+ */
+export function openLids(lines, [across, up, forward], amount, coarse) {
+  if (abs(across) > N || forward < -8) return [across, up, forward]
+  const top = lidAt(lines.upper, 0), base = lidAt(lines.lower, 0), most = .28*(top - base), least = eyeShape.pupil - .5, lowest = -13.2*sin(gazeRange.down) - (coarse ? 1.2 : .7)
+  const rise = amount < 0 ? min(.8*most, max(0, top - least)) : .8*most, drop = amount < 0 ? min(most - rise, max(0, lowest - base)) : .2*most
+  const upper = lidAt(lines.upper, across), lower = lidAt(lines.lower, across), by = amount*(upper - lower)/(top - base)*ease(forward, -8, 2)
+  const to = up + by*(up >= (upper + lower)/2 ? rise*(1 - ease(up - upper, 0, 13)) : -drop*(1 - ease(lower - up, 0, 10)))
+  return [across, to, forward > 0 ? sqrt(max(0, forward*forward + up*up - to*to)) : forward]
+}
+/**
  * Closes the lids by `blink`. The upper lid comes down over the eye to meet the lower one, which
  * rises a little, and the skin above and below follows. Returns the place moved, in the eye's millimetres.
  */

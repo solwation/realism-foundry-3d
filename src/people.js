@@ -20,7 +20,7 @@ import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, growHair, hairStyles, jitter, lipLow, noise, strandTexture } from './hair.js'
 import { buildBones, gripRange, headingOf, holdUp, placeFoot, poser, seatRange } from './skeleton.js'
 import { byteGain, gainByte, savedSkin, skinLayout, skinMap, skinNames, skinPlace, skinRanges } from './skin-map.js'
-import { eyeball, eyeShape, irisTexture, lashes, lidAt, lidLines, lidShade, lift, liftLines, lipAt, lipLine, lipMarks, lipSides, shut, shutLines, tears } from './face-detail.js'
+import { eyeball, eyeShape, irisTexture, lashes, lidAt, lidLines, lidShade, lift, liftLines, lipAt, lipLine, lipMarks, lipSides, openLids, shut, shutLines, tears } from './face-detail.js'
 
 // One generator for whole adults. Head, hands, clothes and shoes share a surface
 // built by tools/human-data.js, so a face always fits its body. Invented people only.
@@ -49,7 +49,8 @@ export const humanRanges = {
   age: [25, 90, 30],     // whole years
   weight: [-1, 1, 0], muscle: [-1, 1, 0],
   headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
-  noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], ears: [-1, 1, 0], brows: [-1, 1, 0],
+  eyeOpening: [-1, 1, 0], noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], noseBridge: [-1, 1, 0], noseTip: [-1, 1, 0],
+  ears: [-1, 1, 0], brows: [-1, 1, 0],
   grey: [0, 1, 0],
   seed: [0, 65535, 1], pores: [0, 1, .5], freckles: [0, 1, 0], moles: [0, 12, 2], blotches: [0, 1, .4],
   shoeSize: [.92, 1.08, 1], heelRise: [.018, .042, .036], hatSize: [.85, 1.15, 1],
@@ -240,10 +241,10 @@ function face(body, o, skinPart) {
     const socket = (1-ease(Math.abs(ax-eyeX), 11, 23))*(1-ease(Math.abs(y), 7, 19))*ease(z, -7, 7)
     const ear = ease(ax, 61, 72)*bump(y+11, 40)*bump(z+71, 32)
     const lower = ease(-y, 27, 84)*ease(z, -78, 0)
-    const tip = bump(ax, 16)*bump(y-noseY, 14)*ease(z, noseZ-24, noseZ-8)
+    const tip = bump(ax, 16)*bump(y-noseY, 14)*ease(z, noseZ-24, noseZ-8), bridge = bump(ax, 10)*bump(y-noseY*.58, 16)*ease(z, 10, 26)
     x += socket*(x-side*eyeX)*(eyeSize-1) + ear*(x-side*63)*.16*o.ears
-    y += socket*(y*(eyeSize-1)) + ear*(y+10)*.16*o.ears
-    z += ear*(z+71)*.16*o.ears + tip*21*.22*o.noseSize
+    y += socket*(y*(eyeSize-1)) + ear*(y+10)*.16*o.ears + tip*5*o.noseTip
+    z += ear*(z+71)*.16*o.ears + tip*21*.22*o.noseSize + bridge*(o.noseBridge > 0 ? 4 : 2.5)*o.noseBridge
     x *= (1+jaw*lower*head)*(1+tip*.2*o.noseWidth)*(1+(width-1)*head)
     y *= 1+(length-1)*head
     // Expressions, on the finished proportions. The jaw takes what lies below the lips with it.
@@ -263,7 +264,16 @@ function face(body, o, skinPart) {
   // Each eye in its own millimetres, from the nose to the temple, as the sliders have left it.
   const eye = { across: eyeSize*width, up: eyeSize*length, middle: eyeX*width }
   const inEye = (side, [x, y, z]) => [(side*x - eye.middle)/eye.across, y/eye.up, z]
-  const lines = Object.fromEntries([1, -1].map(side => [side, lidLines(lids[side].map(ids => ids.map(i => inEye(side, bent[i - first].at))))]))
+  const linesNow = () => Object.fromEntries([1, -1].map(side => [side, lidLines(lids[side].map(ids => ids.map(i => inEye(side, bent[i - first].at))))]))
+  let lines = linesNow()
+  if (o.eyeOpening) {
+    // The eye stays as it is and the lids slide over it. Lashes, tears and a blink start from where they end.
+    for (const found of bent) if (found) {
+      const side = found.side || 1, [across, up, forward] = openLids(lines[side], inEye(side, found.at), o.eyeOpening, o.detail === 'low')
+      found.at = [side*(eye.middle + across*eye.across), up*eye.up, forward]
+    }
+    lines = linesNow()
+  }
   // How far the lips of this face stand apart, and a little more to press them together.
   const apart = Math.max(0, bent[lipMarks.upperEdge - first].at[1] - bent[lipMarks.lowerRidge - first].at[1]) + .5
   for (let i = first; i < first + skinPart.count; i++) {

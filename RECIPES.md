@@ -2221,8 +2221,16 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **figure** shapes the face with the body. Towards 0 the brows are finer, higher and
   more arched, the forehead rounder, the jaw and chin taper, the cheeks and lips are
   fuller, the nose is finer and the neck slimmer. At 1 the face is the stored man's.
-- **headWidth**, **headLength**, **jaw**, **eyeSize**, **noseSize**, **noseWidth**, **ears**
-  and **brows** vary the face from −1 to 1. 0 is the middle for that figure.
+- **headWidth**, **headLength**, **jaw**, **eyeSize**, **eyeOpening**, **noseSize**, **noseWidth**,
+  **noseBridge**, **noseTip**, **ears** and **brows** vary the face from −1 to 1. 0 is the middle for
+  that figure.
+  - **eyeOpening** moves the lids over an eye that keeps its size: 1 sets them 28% wider apart and −1
+    brings them up to 28% closer. A narrow eye stops where a lid would hide the pupil, so it
+    narrows by 14–28% (7–24% at low detail). Where the upper lid already hangs low, as with age, the
+    lower one rises instead. Lashes, tears, blinks and the live gaze start from the new lids.
+  - **noseBridge** arches the bridge up to 4 mm forward at 1 and hollows it up to 2.5 mm at −1.
+    **noseTip** lifts the tip up to 5 mm at 1 and lowers it as much at −1. Glasses, a moustache and
+    the expressions follow the nose.
 - **smile**, **speech**, **blink** and **pucker** are expressions from 0 to 1. At rest the lips
   meet. Speech lowers the jaw and the lower lip. The upper lip stays. A blink brings the upper
   lid down over the eye to the lower one, with its lashes. A pucker draws the corners of the
