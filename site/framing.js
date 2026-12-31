@@ -14,7 +14,7 @@ export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
     (kind === 'oktoberfest' && ['hops', 'bunting', 'arch'].includes(params.piece)) ||
     (kind === 'winter' && ['lights', 'garland'].includes(params.piece)) ||
     (kind === 'summer' && ['flags', 'garland'].includes(params.piece))
-  const distance = kind === 'human' || strand ? 1.95 : tallPendant ? 1.8 : 2.65
+  const distance = kind === 'human' || kind === 'child' || strand ? 1.95 : tallPendant ? 1.8 : 2.65
   const d = dogs
     ? Math.max(size.y, (size.z * .75 + size.x * .65) / aspect) * 1.95
     : Math.max(size.y, size.x / aspect, size.z) * distance

@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { boneShare, cross, eyeOf, humanBuilder, idsOf, parseObj, parseSkeleton, parseTarget, parseWeights, Pose, rotation, sub, dot, unit } from '../src/human.ts'
+import { boneShare, childAgeOf, cross, eyeOf, humanBuilder, idsOf, parseObj, parseSkeleton, parseTarget, parseWeights, Pose, rotation, sub, dot, unit } from '../src/human.ts'
 
 const COMMIT = 'a8bc2d54ff0ac92e78ff71431b1023eda42bf482'
 const cache = process.env.HM_DATA ?? join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'realism-foundry-3d', COMMIT)
@@ -57,18 +57,32 @@ function person({ male, age, muscle = .5, weight = .5 }) {
   const detail = 'head/head-fat-' + (weight ? 'incr' : 'decr')
   return build({ male, age, muscle, weight, height: .5, ethnic }, weight === .5 ? {} : { [detail]: .8 })
 }
-// Two sexes by two ages by three weights, then two muscle shapes for each sex.
+// Gender-neutral child shape from MakeHuman's CC0 baby and child targets via childAgeOf.
+// Scaled uniformly so its head matches the adult base scale in millimetres, preserving all
+// child proportions while letting face, eye, hair and hat pipelines reuse the same head scale.
+async function childPerson({ years, weight = .5 }, refEyeX) {
+  const age = childAgeOf(years), detail = 'head/head-fat-' + (weight ? 'incr' : 'decr')
+  const extra = weight === .5 ? {} : { [detail]: .5 }
+  const [boy, girl] = await Promise.all([true, false].map(male => build({ male, age, muscle: .5, weight, height: .5, ethnic }, extra)))
+  const out = boy.map((p, i) => [(p[0] + girl[i][0]) / 2, (p[1] + girl[i][1]) / 2, (p[2] + girl[i][2]) / 2])
+  const lEye = eyeOf(out, eyeIds[0]).centre, rEye = eyeOf(out, eyeIds[1]).centre
+  const k = refEyeX / (Math.abs(lEye[0] - rEye[0]) / 2)
+  return out.map(([x, y, z]) => [x * k, y * k, z * k])
+}
+// Two sexes by two ages by three weights, then two muscle shapes for each sex,
+// followed by two child age anchors (4 and 9 years) by three weights (indices 16..21).
 const list = []
 for (const male of [true, false]) for (const age of [.5, 1]) for (const weight of [.5, 0, 1]) list.push({ male, age, weight })
 for (const male of [true, false]) for (const muscle of [0, 1]) list.push({ male, age: .5, muscle })
+for (const years of [4, 9]) for (const weight of [.5, 0, 1]) list.push({ child: true, years, weight })
 
 // Standing at ease: feet under the hips, arms down, elbows and fingers a little bent.
-function relax(rest) {
+function relax(rest, child = false) {
   const pose = new Pose(skeleton, rest), hips = ['L', 'R'].map(s => pose.head('upperleg01.' + s))
   const middle = hips[0].map((v, k) => (v + hips[1][k])/2)
   for (const [s, side] of [['L', 1], ['R', -1]]) {
     const hip = pose.head('upperleg01.' + s), ankle = pose.head('foot.' + s)
-    pose.reach('upperleg01.' + s, 'lowerleg01.' + s, 'foot.' + s, [side*Math.max(.85, Math.abs(hip[0])*.98), ankle[1], middle[2] - .22], [side*.12, 0, 1])
+    pose.reach('upperleg01.' + s, 'lowerleg01.' + s, 'foot.' + s, [side*(child ? Math.abs(hip[0])*.98 : Math.max(.85, Math.abs(hip[0])*.98)), ankle[1], middle[2] - .22], [side*.12, 0, 1])
     // Toes a little out and level, as the rest pose has them.
     const was = pose.rest.get('foot.' + s), length = sub(was.tail, was.head), flat = Math.hypot(length[0], length[2]), head = pose.head('foot.' + s)
     pose.aim('foot.' + s, pose.tail('foot.' + s), [head[0] + side*flat*Math.sin(.16), head[1] + length[1], head[2] + flat*Math.cos(.16)])
@@ -97,8 +111,14 @@ function relax(rest) {
 
 // Every shape as [x, y, z] in metres, on y = 0 below the hips.
 const shapes = []
+let refEyeX
 for (const profile of list) {
-  const { points, pose, middle } = relax(await person(profile))
+  const raw = profile.child ? await childPerson(profile, refEyeX) : await person(profile)
+  if (refEyeX === undefined) {
+    const l = eyeOf(raw, eyeIds[0]).centre, r = eyeOf(raw, eyeIds[1]).centre
+    refEyeX = Math.abs(l[0] - r[0]) / 2
+  }
+  const { points, pose, middle } = relax(raw, Boolean(profile.child))
   let floor = Infinity
   for (const i of idsOf(base.faces.filter(f => f.group === 'body'))) floor = Math.min(floor, points[i][1])
   const place = p => [(p[0] - middle[0])/10, (p[1] - floor)/10, (p[2] - middle[2])/10]

@@ -136,7 +136,8 @@ export function humanActions(root, { seat = seatRange[2], height, clips = root.a
   if (!skin?.isSkinnedMesh || bones?.[0]?.name !== 'hips') return []
   const figure = bones[0].parent
   if (!figure || figure.getObjectByName('Ground') || figure.getObjectByName('Seat')) return []
-  if (!Number.isFinite(seat) || seat < seatRange[0] || seat > seatRange[1]) throw RangeError('Invalid seat height')
+  const minSeat = figure.name === 'Child' ? .26 : seatRange[0]
+  if (!Number.isFinite(seat) || seat < minSeat || seat > seatRange[1]) throw RangeError('Invalid seat height')
   const joints = new Map(bones.map(b => [b.name, b]))
   const part = name => figurePart(figure, name)
   if (['head', 'neck', 'spine', 'chest', 'upperChest'].some(name => !joints.has(name)) ||

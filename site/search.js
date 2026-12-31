@@ -13,7 +13,7 @@ const groups = [
   ['Interior', 'Decor & lighting', 'clock lamp winter summer oktoberfest newYear gramophone'],
   ['Interior', 'Materials', 'board slab'],
   ['Interior', 'Panelling & ceilings', 'counterFront cofferedCeiling'],
-  ['Characters', 'People', 'human'],
+  ['Characters', 'People', 'human child'],
   ['Characters', 'Animals', 'dog']
 ]
 /** [category, subcategory] of a kind. */

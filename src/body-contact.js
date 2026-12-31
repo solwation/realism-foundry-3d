@@ -227,7 +227,7 @@ export function contacts(root, skeleton) {
   }
   // How near the middle the knees come when the thighs meet, from the bare legs at rest.
   function together() {
-    const { position } = figurePart(root, 'Legs').geometry.attributes, place = name => new Vector3().setFromMatrixPosition(skeleton.boneInverses[skeleton.bones.findIndex(b => b.name === name)].clone().invert())
+    const { position } = (figurePart(root, 'Legs') ?? figurePart(root, 'Trousers')).geometry.attributes, place = name => new Vector3().setFromMatrixPosition(skeleton.boneInverses[skeleton.bones.findIndex(b => b.name === name)].clone().invert())
     const hip = place('leftUpperLeg'), knee = place('leftLowerLeg')
     let room = Infinity
     for (let i = 0; i < position.count; i++) {
@@ -454,7 +454,7 @@ export function contacts(root, skeleton) {
       if (spent()) yield
       const over = skirt && spread(skirt)
       if (spent()) yield
-      cloth = skirt ? [over, posed(figurePart(root, 'Legs'))] : surfaces.map(posed)
+      cloth = skirt ? [over, posed(figurePart(root, 'Legs') ?? figurePart(root, 'Trousers'))] : surfaces.map(posed)
       if (spent()) yield
       top = [...points(), ...skirt ? each(over.position) : []]
       // Between crossed legs the nearest point alone does not tell on which side of the cloth a finger is.

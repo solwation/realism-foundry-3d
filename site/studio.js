@@ -29,7 +29,7 @@ import { drink } from './src/drink.js'
 import { board } from './src/timber.js'
 import { slab } from './src/slab.js'
 import { counterFront, cofferedCeiling } from './src/joinery.js'
-import { bareChestFrom, human } from './src/people.js'
+import { bareChestFrom, child, childHeight, human } from './src/people.js'
 import { partBox } from './src/merged-figure.js'
 import { dog } from './src/dog.js'
 import { modelHash, readModel, settings } from './tools/share.js'
@@ -44,7 +44,7 @@ import { library as browser, readView, sorts, writeView } from './search.js'
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('#stage canvas'), status = $('status')
-const factories = {clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {clock,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let catalog, kind, params, root, active, renderer, close = false, photoSkin = null, contextLost = false
 const camera = new T.PerspectiveCamera(36, 1, .001, 80)
 const scene = new T.Scene(), controls = new OrbitControls(camera, canvas)
@@ -54,7 +54,7 @@ const animatedKinds = new Set([
   'gramophone','bell','chalkboard','dog','lamp','loftBed','newYear','winter','palm','waterfront'
 ])
 function hasAnimation(entry) {
-  if (entry.kind === 'human') return entry.options?.skeleton === 'humanoid'
+  if (entry.kind === 'human' || entry.kind === 'child') return entry.options?.skeleton === 'humanoid'
   if (entry.kind === 'waterfront') return entry.options?.item !== 'quay'
   if (entry.kind === 'winter') return entry.options?.lights === 'twinkle'
   return animatedKinds.has(entry.kind)
@@ -107,7 +107,7 @@ for (const type of ['pointercancel', 'lostpointercapture']) {
 controls.zoomSpeed = .65
 
 const player = playback($('stage'), () => {
-  if (['human', 'dog', 'waterfront'].includes(kind)) lightPreview.update()
+  if (['human', 'child', 'dog', 'waterfront'].includes(kind)) lightPreview.update()
   draw()
 }, controls)
 const adviseSegments = segmentPanel(() => ({ catalog, kind, params, root, make: factories[kind], camera, height: canvas.height }))
@@ -336,7 +336,7 @@ motion.addEventListener('change', () => {
   if ($('download').disabled) return
   player.stop()
   if (kind === 'winter' && !active) generate(false)
-  else if (mounted && (kind === 'lamp' || kind === 'winter' || kind === 'newYear' || kind === 'human' || kind === 'espresso')) {
+  else if (mounted && (kind === 'lamp' || kind === 'winter' || kind === 'newYear' || kind === 'human' || kind === 'child' || kind === 'espresso')) {
     player.load(kind, params, mounted, motion.matches)
   }
 })
@@ -385,7 +385,7 @@ function enable() {
   const defs = catalog.recipes[kind].parameters
   for (const [key, { when = {} }] of Object.entries(defs)) {
     const input = $('option-' + key)
-    if (kind === 'human' && key === 'seat' && params.skeleton === 'humanoid' && (params.stand ?? 'flat') === 'flat') {
+    if ((kind === 'human' || kind === 'child') && key === 'seat' && params.skeleton === 'humanoid' && (params.stand ?? 'flat') === 'flat') {
       input.disabled = false
       continue
     }
@@ -412,7 +412,7 @@ function fitGroups() {
 }
 
 function groupNameFor(recipeKind, key, p) {
-  if (recipeKind === 'human') {
+  if (recipeKind === 'human' || recipeKind === 'child') {
     if (['headWidth','headLength','jaw','eyeSize','eyeOpening','noseSize','noseWidth','noseBridge','noseTip','ears','brows'].includes(key)) return 'Facial proportions'
     if (['smile','speech','blink','pucker','expressions'].includes(key)) return 'Expressions'
     if (['skeleton','animation','stand','seat','legs','feet','ringHeight','ringRadius','rest','surface','surfaceEdge','hold','grip','meshes','detail'].includes(key)) return 'Pose & Rig'
@@ -487,10 +487,10 @@ function fields() {
     label.textContent = key === 'ticks' ? 'Minute marks' : (key.charAt(0).toUpperCase() + key.slice(1)).replace(/(?<=.)[A-Z]/g, c => ' ' + c.toLowerCase())
     const input = document.createElement(p.type === 'text' ? 'textarea' : choices ? 'select' : 'input')
     input.id = 'option-' + key
-    if (kind === 'human' && key === 'detail') label.textContent = 'Whole figure detail'
-    if (kind === 'human' && key === 'bottom') label.textContent = 'Lower garment'
+    if ((kind === 'human' || kind === 'child') && key === 'detail') label.textContent = 'Whole figure detail'
+    if ((kind === 'human' || kind === 'child') && key === 'bottom') label.textContent = 'Lower garment'
     if (kind === 'human' && key === 'shoeEU') label.textContent = 'Shoe size (EU)'
-    if (kind === 'human' && key === 'shoeSize') label.textContent = 'Relative shoe size'
+    if ((kind === 'human' || kind === 'child') && key === 'shoeSize') label.textContent = 'Relative shoe size'
     if (p.type === 'text') {
       input.value = value
       input.maxLength = p.max
@@ -605,6 +605,11 @@ function fields() {
         }
         if (kind === 'espresso' && key === 'width') fitGroups()
         if (kind === 'mug' && key === 'height') follow(p, params.height)
+        if (kind === 'child' && key === 'age') {
+          params.height = childHeight(params.age)
+          const h = $('option-height')
+          if (h) { h.value = Math.round(params.height * 1000); h.previousElementSibling.querySelector('output').textContent = h.value + ' mm' }
+        }
         show()
         generate(false)
       }

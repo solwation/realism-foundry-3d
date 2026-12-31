@@ -284,7 +284,7 @@ export function skirtHanger(root, skeleton) {
   const start = joints.map(row => row.map(i => rest[i].clone().sub(rest[find('hips')]))), size = legs[0].hip.distanceTo(legs[0].knee)/.415
   // The bearing points of the bare legs and seat: the outermost ones in each direction at each height.
   const samples = []
-  for (const name of ['Briefs', 'Legs']) {
+  for (const name of figurePart(root, 'Legs') ? ['Briefs', 'Legs'] : ['Trousers']) {
     const g = figurePart(root, name)?.geometry
     if (!g) continue
     const { position, normal, skinIndex, skinWeight } = g.attributes, most = new Map()

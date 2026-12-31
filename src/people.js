@@ -64,6 +64,34 @@ export const humanRanges = {
 /** Shirt → None keeps the sports bra until the last tenth of the Figure slider. */
 export const bareChestFrom = .9
 
+/** Child seat height range (m), floor to sitting surface: [least, most, default]. */
+export const childSeatRange = [.26, .6, .36]
+// Median stature (m) and stature in head heights for ages 4–14 (Snyder et al. 1977, UM-HSRI-77-17, both sexes).
+const childHeights = [1.01, 1.08, 1.15, 1.21, 1.27, 1.33, 1.38, 1.44, 1.49, 1.55, 1.6]
+const childHeadsTall = [5.66, 5.95, 6.23, 6.49, 6.75, 6.91, 7.06, 7.25, 7.44, 7.6, 7.77]
+
+/** Default stature (m) for a child of `age` (4–14 whole years), from Snyder 1977 medians. */
+export function childHeight(age = 9) {
+  if (!Number.isInteger(age) || age < 4 || age > 14) throw RangeError('Expected age from 4 to 14 in whole years')
+  return childHeights[age - 4]
+}
+
+export const childHairStyles = Object.fromEntries(Object.entries(hairStyles).filter(([name]) => name !== 'balding'))
+
+/** Numbers as [least, most, default] for a child (4–14 years). height defaults to childHeight(age). */
+export const childRanges = {
+  height: [1, 1.6, null],
+  age: [4, 14, 9],       // whole years
+  weight: [-1, 1, 0],
+  headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
+  eyeOpening: [-1, 1, 0], noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], noseBridge: [-1, 1, 0], noseTip: [-1, 1, 0],
+  ears: [-1, 1, 0], brows: [-1, 1, 0],
+  seed: [0, 65535, 1], pores: [0, 1, .2], freckles: [0, 1, 0], moles: [0, 12, 1], blotches: [0, 1, .2],
+  shoeSize: [.92, 1.08, 1], hatSize: [.85, 1.15, 1],
+  seat: childSeatRange, grip: gripRange, // metres
+  smile: [0, 1, 0], speech: [0, 1, 0], blink: [0, 1, 0], pucker: [0, 1, 0]
+}
+
 const holds = { none: [], left: ['left'], right: ['right'], both: ['left', 'right'], 'left-mug': ['left'], 'right-mug': ['right'] }, rigs = { none: false, humanoid: true }
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
@@ -130,30 +158,53 @@ function* hemTies(spent) {
 }
 
 // Two sexes by two ages by three weights, then the muscle of each sex.
-function* mixBody({ figure, age, weight, muscle }, spent) {
-  const { shapes, marks } = load(), out = Float32Array.from(shapes[0]), old = (age - 25)/65
+// For children (4–14 years): neutral mix of stored 4-year (16..18), 9-year (19..21) and young adult shapes.
+function* mixBody({ figure, age, weight, muscle }, spent, isChild = false) {
+  const { shapes, marks } = load(), out = Float32Array.from(shapes[0])
   const take = (shape, w) => { if (w) for (let i = 0; i < out.length; i++) out[i] += shape[i]*w }
-  for (const [sex, a] of [[0, figure], [1, 1 - figure]]) {
-    if (spent()) yield
-    for (const [o, b] of [[0, 1 - old], [1, old]]) for (const [n, c] of [[0, 1 - Math.abs(weight)], [weight < 0 ? 1 : 2, Math.abs(weight)]]) {
-      const shape = sex*6 + o*3 + n
-      if (!shape) continue
-      if (spent()) yield
-      take(shapes[shape], a*b*c)
+  const weights = [[0, 1 - Math.abs(weight)], [weight < 0 ? 1 : 2, Math.abs(weight)]]
+  if (isChild) {
+    if (age <= 9) {
+      const t = (age - 4)/5
+      for (const [n, c] of weights) {
+        if (spent()) yield
+        take(shapes[16 + n], (1 - t)*c)
+        take(shapes[19 + n], t*c)
+      }
+    } else {
+      // Matches childAgeOf(age) in human.ts: linear from 9 yr (100% child) to 14 yr (68.75% child, 31.25% young).
+      const t = (age - 9)/16
+      for (const [n, c] of weights) {
+        if (spent()) yield
+        take(shapes[19 + n], (1 - t)*c)
+        if (n) take(shapes[n], t*c/2)
+        take(shapes[6 + n], t*c/2)
+      }
     }
-    // Muscle is stored against the young shape of the same sex.
-    const w = a*Math.abs(muscle), base = sex*6
-    take(shapes[12 + sex*2 + (muscle > 0 ? 1 : 0)], w)
-    if (base) take(shapes[base], -w)
-  }
-  // The stored woman differs from the man mostly in size and in the length of the face.
-  if (spent()) yield
-  const woman = 1 - figure
-  if (woman) for (let far = womanFace(), n = 0; n < far.length; n += 5) {
-    const i = 3*far[n], side = Math.sign(shapes[0][i])
-    out[i] = out[i]*(1 - woman*far[n+1]) + side*woman*far[n+2]/1000
-    out[i+1] += woman*far[n+3]/1000
-    out[i+2] += woman*far[n+4]/1000
+  } else {
+    const old = (age - 25)/65
+    for (const [sex, a] of [[0, figure], [1, 1 - figure]]) {
+      if (spent()) yield
+      for (const [o, b] of [[0, 1 - old], [1, old]]) for (const [n, c] of weights) {
+        const shape = sex*6 + o*3 + n
+        if (!shape) continue
+        if (spent()) yield
+        take(shapes[shape], a*b*c)
+      }
+      // Muscle is stored against the young shape of the same sex.
+      const w = a*Math.abs(muscle), base = sex*6
+      take(shapes[12 + sex*2 + (muscle > 0 ? 1 : 0)], w)
+      if (base) take(shapes[base], -w)
+    }
+    // The stored woman differs from the man mostly in size and in the length of the face.
+    if (spent()) yield
+    const woman = 1 - figure
+    if (woman) for (let far = womanFace(), n = 0; n < far.length; n += 5) {
+      const i = 3*far[n], side = Math.sign(shapes[0][i])
+      out[i] = out[i]*(1 - woman*far[n+1]) + side*woman*far[n+2]/1000
+      out[i+1] += woman*far[n+3]/1000
+      out[i+2] += woman*far[n+4]/1000
+    }
   }
   const points = out.subarray(marks*3), mark = i => [...out.subarray(3*i, 3*i + 3)]
   return { points, eyes: [mark(0), mark(1)], nose: mark(2), mouth: mark(3),
@@ -460,15 +511,28 @@ function standOn(p, name, scale, fitted) {
 // The two neutral adult shapes stand about 1.61 and 1.75 m tall. Give the
 // head one fifth of the relative change in stature. Work down from the crown
 // so it stays at exactly the requested height, including after a head edit.
-function stature({ points, joints }, look, { height, figure }, low, crown, number) {
-  const ratio = .2 + .8*mixed(1.61, 1.75, figure)/height
+// For children, follow Snyder 1977 head-to-stature ratios across 4–14 years
+// (including the 5–8% smaller head at 12 and 14) with the same 20% height rule.
+function stature({ points, joints }, look, { height, figure, age }, low, crown, number, isChild = false) {
   const neck = joints[number('neck')][1], axis = joints[number('head')][2]
-  const chin = look.eyeY - .12, lift = (crown - chin)*(1 - ratio)
+  const chin = look.eyeY - .12
+  let ratio
+  if (isChild) {
+    // Vertex 1126 is the midline chin on the shared hm08 skin surface (matching people.test.js).
+    const currentHeadShare = (crown - points[3*1126 + 1])/(crown - low)
+    const targetHeadShare = 1/childHeadsTall[age - 4]
+    ratio = (targetHeadShare/currentHeadShare)*(.2 + .8*childHeight(age)/height)
+  } else {
+    ratio = .2 + .8*mixed(1.61, 1.75, figure)/height
+  }
+  const lift = (crown - chin)*(1 - ratio)
+  const legA = isChild ? low + .12*(neck - low) : .14, legB = isChild ? low + .55*(neck - low) : .67
+  const trunkA = isChild ? low + .72*(neck - low) : 1, trunkB = isChild ? neck - .05 : neck - .07
   function adjust(p, i) {
     const y = p[i+1]
     // Spread the difference through legs and trunk. Keep the feet still
     // and translate the whole hand together so its grip doesn't stretch.
-    const body = lift*(.65*ease(y, .14, .67) + .35*ease(y, 1, neck - .07))
+    const body = lift*(.65*ease(y, legA, legB) + .35*ease(y, trunkA, trunkB))
     const head = ease(y, neck - .04, chin)
     p[i] *= 1 + head*(ratio - 1)
     p[i+1] += mixed(body, (crown - y)*(1 - ratio), head) - low
@@ -488,6 +552,55 @@ function stature({ points, joints }, look, { height, figure }, low, crown, numbe
  * and muscle. Skin colour never changes a shape. Nobody younger than 25 is modelled.
  */
 export function human(options) { return drain(humanSteps(options)) }
+
+/**
+ * A whole invented child (4–14 years), always fully dressed, facing +Z with the
+ * soles on Y=0. height defaults to the Snyder 1977 median stature for age.
+ */
+export function child(options) { return drain(childSteps(options)) }
+
+/** Child generator in steps for a host that spreads the work over several frames. */
+export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = never) {
+  const o = { detail: 'high', skin: 'light', hair: 'short', hairDetail: 'high', hairColour: 'brown',
+    eyebrowColour: 'followHair', eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal',
+    trousers: 'denim', shoes: 'charcoal', bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain',
+    shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high',
+    partyPattern: 'dots', eyeDetail: 'high', glasses: 'none', glassesColour: 'black', lenses: 'clear',
+    stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none', expressions: 'none', meshes: 'parts',
+    ...Object.fromEntries(Object.entries(childRanges).map(([key, [,, value]]) => [key, value])) }
+  for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
+  for (const [key, value] of Object.entries(options)) if (value !== undefined) o[key] = value
+  if (!Number.isInteger(o.age) || o.age < childRanges.age[0] || o.age > childRanges.age[1]) {
+    throw RangeError(`Expected age from ${childRanges.age[0]} to ${childRanges.age[1]} in whole years`)
+  }
+  if (o.height === null) o.height = childHeight(o.age)
+  for (const [key, [least, most]] of Object.entries(childRanges)) {
+    if (!Number.isFinite(o[key]) || o[key] < least || o[key] > most) throw RangeError(`Expected ${key} from ${least} to ${most}`)
+  }
+  for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: childHairStyles, shirt: clothColours, trousers: clothColours, shoes: clothColours, skirt: clothColours, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
+    if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
+  }
+  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'],
+    bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'] })) {
+    if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
+  }
+  if (o.eyebrowColour !== 'followHair' && (typeof o.eyebrowColour !== 'string' || !Object.hasOwn(hairColours, o.eyebrowColour))) {
+    throw RangeError(`Unknown eyebrowColour: ${o.eyebrowColour}`)
+  }
+  if (photo && (!(photo.width > 0 && photo.height > 0) || photo.data?.length !== photo.width*photo.height*4)) throw RangeError('Expected a skin map as { data, width, height } in RGBA')
+  if (!Number.isInteger(o.seed) || !Number.isInteger(o.moles)) throw RangeError('Expected seed and moles as whole numbers')
+  if (held && !['left', 'right', 'both'].includes(o.hold)) throw RangeError('Choose the hand that holds it: left, right or both')
+  return yield* buildPerson({
+    ...o, figure: .25, muscle: 0, beard: 'none', beardColour: 'followHair', moustacheColour: 'followHair', grey: 0,
+    complexion: 'random', shoeStyle: 'trainers', shoeEU: 0, heelRise: .036,
+    headphones: 'none', headphonesColour: 'black', tie: 'none', tieColour: 'navy', tiePattern: 'plain',
+    scarf: 'none', scarfColour: 'red', scarfPattern: 'plain',
+    earrings: 'none', necklace: 'none', ring: 'none', bracelet: 'none', watch: 'none', metal: 'gold',
+    rest: 'none', legs: 'apart', feet: 'floor',
+    ...Object.fromEntries(Object.entries(restRanges).map(([key, [,, value]]) => [key, value]))
+  }, { photo, held, isChild: true }, spent)
+}
 
 /** The same person for a host that spreads the work over several frames. It yields wherever `spent()` is true. */
 export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = never) {
@@ -530,6 +643,16 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   if (o.shirt === 'none' || o.top === 't-shirt') o.tie = 'none'
   if (o.shirt === 'none') o.scarf = 'none'
   if (o.headphones === 'over-ear' && o.hat !== 'none') throw RangeError('The band of the headphones needs the crown of the head. Choose headphones or a hat')
+  if (photo && (!(photo.width > 0 && photo.height > 0) || photo.data?.length !== photo.width*photo.height*4)) throw RangeError('Expected a skin map as { data, width, height } in RGBA')
+  if (o.complexion !== 'random' && !skinNames.includes(o.complexion)) throw RangeError('Unknown complexion: ' + o.complexion)
+  if (!Number.isInteger(o.seed) || !Number.isInteger(o.moles)) throw RangeError('Expected seed and moles as whole numbers')
+  if (!Number.isInteger(o.age)) throw RangeError('Expected age in whole years')
+  if (held && !['left', 'right', 'both'].includes(o.hold)) throw RangeError('Choose the hand that holds it: left, right or both')
+  if (o.bottom === 'dress' && o.shirt === 'none') throw RangeError('A dress takes its colour from the shirt. Choose a shirt colour')
+  return yield* buildPerson(o, { photo, held, isChild: false }, spent)
+}
+
+function* buildPerson(o, { photo, held, isChild }, spent) {
   // A live face is built at rest. The chosen expressions are where its targets start.
   const live = o.expressions === 'live' && rigs[o.skeleton], start = expressions.map(name => o[name])
   if (live) for (const name of expressions) o[name] = 0
@@ -542,28 +665,24 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (value !== 'followHair' && (typeof value !== 'string' || !Object.hasOwn(hairColours, value))) throw RangeError(`Unknown ${key}: ${value}`)
     facialHair[region] = new Color(hairColours[value === 'followHair' ? o.hairColour : value])
   }
-  if (photo && (!(photo.width > 0 && photo.height > 0) || photo.data?.length !== photo.width*photo.height*4)) throw RangeError('Expected a skin map as { data, width, height } in RGBA')
-  if (o.complexion !== 'random' && !skinNames.includes(o.complexion)) throw RangeError('Unknown complexion: ' + o.complexion)
-  if (!Number.isInteger(o.seed) || !Number.isInteger(o.moles)) throw RangeError('Expected seed and moles as whole numbers')
-  if (!Number.isInteger(o.age)) throw RangeError('Expected age in whole years')
-  if (held && !['left', 'right', 'both'].includes(o.hold)) throw RangeError('Choose the hand that holds it: left, right or both')
   const glass = held && vessel(held)
   const plan = o.stand === 'seat' ? restPlan(o, holds[o.hold], glass ? glass.at - glass.from : undefined) : undefined
 
   const dress = o.bottom === 'dress', skirted = o.bottom !== 'trousers'
-  if (dress && o.shirt === 'none') throw RangeError('A dress takes its colour from the shirt. Choose a shirt colour')
-  const shirt = o.shirt !== 'none', trousers = !skirted && o.trousers !== 'none', shoes = o.shoes !== 'none'
+  const shirt = o.shirt !== 'none', trousers = isChild ? true : !skirted && o.trousers !== 'none', shoes = o.shoes !== 'none'
   const classic = shoes && o.shoeStyle === 'classic'
   const chest = !shirt && o.figure >= bareChestFrom
-  const worn = { skin: true, shirt, trousers, shoes: classic, soles: classic, chest,
-    sportsTop: !shirt && !chest, shoulders: !shirt && !chest, arms: !shirt, midriff: !shirt, tuck: !shirt && trousers,
-    briefs: !trousers, legs: !trousers, ankles: !trousers && classic, feet: !classic }
+  const worn = isChild
+    ? { skin: true, shirt: true, trousers: true, feet: true }
+    : { skin: true, shirt, trousers, shoes: classic, soles: classic, chest,
+      sportsTop: !shirt && !chest, shoulders: !shirt && !chest, arms: !shirt, midriff: !shirt, tuck: !shirt && trousers,
+      briefs: !trousers, legs: !trousers, ankles: !trousers && classic, feet: !classic }
   const { parts: cuts, bones: list, carried } = yield* readBody(spent), parts = cuts.filter(p => worn[p.name])
   yield* layFace(spent)
   if (spent()) yield
   yield* partFace(spent)
   if (spent()) yield
-  const body = yield* mixBody(o, spent), { points } = body, skin = parts[0], look = yield* face(body, o, skin, spent)
+  const body = yield* mixBody(o, spent, isChild), { points } = body, skin = parts[0], look = yield* face(body, o, skin, spent)
   const number = name => list.findIndex(b => b[0] === name)
   if (spent()) yield
   if (!trousers) legDetail(points, parts, body.joints, number, o)
@@ -572,7 +691,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     low = Math.min(low, points[i]); crown = Math.max(crown, points[i])
   }
   if (spent()) yield
-  const { ratio, eyeY, eyeZ } = stature(body, look, o, low, crown, number)
+  const { ratio, eyeY, eyeZ } = stature(body, look, o, low, crown, number, isChild)
   const { eyeX, width, length, eyeSize } = look, scale = o.height/(crown - low), headScale = scale*ratio
 
   const local = i => [points[i]*1000/ratio, (points[i+1]/ratio - eyeY)*1000, (points[i+2]/ratio - eyeZ)*1000]
@@ -580,7 +699,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   const torso = parts.find(p => p.name === (shirt ? 'shirt' : chest ? 'chest' : 'sportsTop'))
   const tint = chest && chestDetail(points, torso)
   if (spent()) yield
-  const hair = yield* growHairSteps(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), age: o.age, figure: o.figure, detail: lowDetail ? 'room' : o.hairDetail }, spent)
+  const hair = yield* growHairSteps(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), age: isChild ? 25 : o.age, figure: isChild ? .5 : o.figure, detail: lowDetail ? 'room' : o.hairDetail }, spent)
   if (spent()) yield
   if (hair) {
     // Bake before splitting the UV seam. The same soft contact survives a GLB round trip.
@@ -648,7 +767,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   const ties = i => hem?.get(i) ?? [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
 
   const root = new Group()
-  root.name = 'Human'
+  root.name = isChild ? 'Child' : 'Human'
   const mesh = function* (name, source, material, ties, unit = scale) {
     if (spent()) yield
     const { position, colours } = source
@@ -670,10 +789,11 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   const outer = clothColours[o.shirt] ?? clothColours.navy
   const bare = { name: 'skin', color: skinColour(o.skin), roughness: .58 }
   if (spent()) yield
-  const cloth = { skin: { name: 'skin', roughness: .58, map: yield* skinTexture(o, photo ?? (yield* complexionOf(o, spent)), facialHair, spent) },
+  const cloth = { skin: { name: 'skin', roughness: .58, map: yield* skinTexture(o, photo ?? (yield* complexionOf(isChild ? { ...o, age: 25, lines: 0 } : o, spent)), facialHair, spent) },
     sportsTop: { name: 'stretch knit', color: outer, roughness: .8, side: DoubleSide },
     briefs: { name: 'stretch knit', color: clothColours.charcoal, roughness: .8, side: DoubleSide },
-    shirt: { name: 'jersey', color: clothColours[o.shirt], roughness: .86, side: DoubleSide }, trousers: { name: 'twill', color: clothColours[o.trousers], roughness: .82, side: DoubleSide },
+    shirt: { name: 'jersey', color: clothColours[o.shirt], roughness: .86, side: DoubleSide },
+    trousers: { name: isChild && skirted ? 'knit' : 'twill', color: clothColours[isChild && skirted ? 'charcoal' : o.trousers], roughness: .82, side: DoubleSide },
     shoes: { name: 'leather', color: clothColours[o.shoes], roughness: .5 }, soles: { name: 'rubber', color: 0x4a3a2e, roughness: .8 } }
   for (const { name, first, count, index } of parts) {
     if (spent()) yield
@@ -814,7 +934,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
   if (spent()) yield
   const fabrics = {
-    Shirt: o.top === 'button-up' ? 'plain' : 'knit', Trousers: 'twill', Briefs: 'knit', SportsTop: 'knit',
+    Shirt: o.top === 'button-up' ? 'plain' : 'knit', Trousers: isChild && skirted ? 'knit' : 'twill', Briefs: 'knit', SportsTop: 'knit',
     Sleeves: 'plain', Tailoring: o.top === 'polo' ? 'knit' : 'plain', Skirt: !dress ? 'twill' : o.top === 'button-up' ? 'plain' : 'knit',
   }
   if (o.hatDetail === 'high' && ['felt', 'tuft'].includes(o.hat)) fabrics.Hat = 'pile'
@@ -934,11 +1054,11 @@ const earRims = () => faceSurface().at.flatMap(([x, y, z], i) => Math.abs(x) > 7
 
 // A saved skin brings its own pores and lines. Freckles, moles and blotches are laid over it.
 let worn = {}
-function* complexionOf({ complexion, seed, age, pores, freckles, moles, blotches }, spent) {
-  const key = [complexion, seed, age, pores, freckles, moles, blotches].join()
+function* complexionOf({ complexion, seed, age, pores, freckles, moles, blotches, lines }, spent) {
+  const key = [complexion, seed, age, pores, freckles, moles, blotches, lines].join()
   // The last one is kept, so other changes to the same person are quick.
   if (worn.key === key) return worn.map
-  const map = complexion === 'random' ? yield* skinMapSteps({ seed, age, pores, freckles, moles, blotches }, spent)
+  const map = complexion === 'random' ? yield* skinMapSteps({ seed, age, pores, freckles, moles, blotches, lines }, spent)
     : yield* savedSkinSteps(complexion, yield* skinMapSteps({ seed, pores: 0, lines: 0, freckles, moles, blotches }, spent), spent)
   worn = { key, map }
   return map

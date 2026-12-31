@@ -262,8 +262,37 @@ against 4,127 children in Snyder 1977, stature in head heights:
 | Boy | 5.76 | 6.26 | 6.66 | 6.90 | 7.04 | 7.15 |
 | Girl | 5.77 | 6.31 | 6.76 | 7.04 | 7.12 | 7.23 |
 
-At 12 and 14 the head is 5 to 8 % too large, because more of the adult shape
-would also bring an adult's build. There is no ready `child` figure yet.
+At 12 and 14 the head is 5 to 8 % too large in the raw mix, because more of the
+adult shape would also bring an adult's build. The shared `child` generator below
+adjusts head-to-stature along the measured Snyder 1977 curve across 4–14 years.
+
+### `child` — shared child figure (4–14 years)
+
+`child(options)` and `childSteps(options, spent)` in `src/people.js` (delivered by
+the `people` sync module alongside `human`) generate a gender-neutral child from 4
+to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
+
+- **Default height by age** (`childHeight(age)`, Snyder 1977 combined medians):
+  4 yr = `1.01` m, 5 yr = `1.08` m, 6 yr = `1.15` m, 7 yr = `1.21` m, 8 yr = `1.27` m,
+  9 yr = `1.33` m (default), 10 yr = `1.38` m, 11 yr = `1.44` m, 12 yr = `1.49` m,
+  13 yr = `1.55` m, 14 yr = `1.60` m. Omit `height` (or pass `null`) to use the age median.
+- **No adult traits:** `figure`, `muscle`, `beard`, `beardColour`, `moustacheColour`,
+  `grey`, `complexion`, and `balding` are not accepted and throw `RangeError`.
+- **Always fully dressed:** `shirt`, `trousers`, `shoes`, and `skirt` do not accept
+  `'none'`. Skirts and dresses include opaque knit leggings underneath — no underwear
+  and no bare body surface under clothes.
+- **Clothes & accessories:** `top` (`t-shirt`, `button-up`), `bottom` (`trousers`,
+  `skirt`, `dress`), trainers (`shoes`, `shoeSize`, `shoeDetail`), hair, skin tones,
+  glasses, and hats use the same option names as `human`.
+- **Poses, actions & live face:** `stand` (`flat`, `ramp`, `step`, `seat` with `seat`
+  in `0.26–0.60` m, default `0.36` m), `hold` (`none`, `left`, `right`, `both`,
+  `left-mug`, `right-mug` — no alcohol), `skeleton: 'humanoid'`, `animation: 'walk'`,
+  `humanActions(root)` (`Idle`, `Walk`, `Run`, `Sit`), `expressions: 'live'` with
+  `humanFace(root)`, `detail: 'low'`, and `meshes: 'merged'`.
+
+```sh
+node tools/make.js child child.glb '{"age":8,"skin":"light","seed":7,"freckles":0.3,"hair":"tousled","hairColour":"auburn","shirt":"red","pattern":"stripes","trousers":"denim","shoes":"navy","smile":0.4}'
+```
 
 ## Speech clips
 

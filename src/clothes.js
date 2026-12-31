@@ -613,7 +613,7 @@ export function* bindEdges(root, mesh, { top, height, trousers, trouserDetail, d
   const size = height/1.75, thread = [], cuffs = [], swing = []
   const legs = root.getObjectByName('Trousers'), shirt = root.getObjectByName('Shirt')
   const cover = shirt ? Math.min(...vertices(shirt).map(p => p.y)) : Infinity
-  if (legs) yield* cutTrousers(legs, ['Shoes', 'Instep', 'Feet'].flatMap(name => root.getObjectByName(name) ?? []), size, cover, stored, spent)
+  if (legs && !tucked) yield* cutTrousers(legs, ['Shoes', 'Instep', 'Feet'].flatMap(name => root.getObjectByName(name) ?? []), size, cover, stored, spent)
   let front
   const part = { position: [], colours: [], uv: [], index: [] }, ties = []
   for (const name of ['Shirt', 'Trousers', 'SportsTop', 'Briefs']) {
@@ -681,7 +681,7 @@ export function* bindEdges(root, mesh, { top, height, trousers, trouserDetail, d
   const binding = yield* mesh('Bindings', part, { name: 'topstitch', side: DoubleSide, roughness: .85, map }, i => ties[i], 1)
   if (spent()) yield
   for (const [paint, i, point] of thread) paint(binding, i, point)
-  if (legs && trouserDetail !== 'low') {
+  if (legs && !tucked && trouserDetail !== 'low') {
     const { cast, tie } = onCloth(legs)
     const seams = yield* trim(mesh, 'Seams', 'twill', tie, part => sewTrousers(part, legs, cast, size, trousers === 'denim', cover, spent),
       (piece, anchors) => anchors.forEach((point, i) => swing[Number(point.x > 0)]?.(piece, i, point)))

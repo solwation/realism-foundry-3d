@@ -130,8 +130,8 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     if (strut) demo('Fold strut', turn('Strut', 'rotateX', t => (strut.userData.folded - strut.userData.open) * cycle(t)))
     if (find('Hook')) demo('Swing on hook', turn('Board', 'rotateZ', t => .05 * sin(2 * t)))
   }
-  if (kind === 'human' && find('head')?.isBone) {
-    for (const action of humanActions(root, { seat: options.seat, height: options.height, clips })) {
+  if ((kind === 'human' || kind === 'child') && find('head')?.isBone) {
+    for (const action of humanActions(root, { seat: options.seat, height: options.height ?? undefined, clips })) {
       if (!list.some(item => item.name === action.name)) list.push({ ...action, source: 'Library action' })
     }
     demo('Look around', turn('neck', 'rotateY', t => .18 * sin(t)), turn('head', 'rotateY', t => .43 * sin(t)))
