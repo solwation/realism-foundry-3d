@@ -6,7 +6,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import { animations } from '../site/playback.js'
 import { inspect } from '../ci/glb.js'
-import { dog, poses } from '../src/dog.js'
+import { dog, dogSteps, poses } from '../src/dog.js'
 import { bodyOf, breeds } from '../src/dog-body.js'
 import { coats } from '../src/dog-coat.js'
 import { solid } from '../src/implicit.js'
@@ -256,6 +256,21 @@ test('the coat is repeatable and has sound normals, tangents and texture places'
       }
     }
   }
+})
+
+test('a dog made in steps is the same dog, and no step is long', () => {
+  for (const breed of ['beagle', 'spitz']) {
+    const whole = dog({ breed, pose: 'sleeping', ...light }), steps = dogSteps({ breed, pose: 'sleeping', ...light }, () => true)
+    // Another breed in between, so that both make their own skin.
+    dog({ breed: 'whippet', ...light })
+    let turns = 0, step
+    while (!(step = steps.next()).done) turns++
+    assert.ok(turns > 5000, `${breed} yields ${turns} times`)
+    const parts = root => { const out = []; root.traverse(m => out.push([m.name, m.position.toArray(), m.quaternion.toArray(), m.geometry && Object.entries(m.geometry.attributes).map(([name, a]) => [name, a.array]), m.geometry?.index?.array])); return out }
+    assert.deepEqual(parts(step.value.root), parts(whole.root))
+    assert.equal(dogSteps({ breed, ...light }).next().done, true)
+  }
+  assert.throws(() => dogSteps({ breed: 'cat' }).next(), /Unknown breed/)
 })
 
 test('a dark short coat has a sheen across smooth hair, and it stays in the file', async () => {

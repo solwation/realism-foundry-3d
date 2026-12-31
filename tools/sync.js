@@ -20,7 +20,7 @@ const catalog = {
   espresso: ['espresso.js', 'materials.js', 'finishes.ts'],
   espressoActions: ['espresso-actions.js', 'drink.js', 'drink-look.js', 'drink-motion.js', 'espresso.js', 'glass.ts', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   furniture: ['furniture.js', 'cushions.js', 'wear.js', 'materials.js', 'finishes.ts'],
-  waterfront: ['waterfront.js', 'quay.js'],
+  waterfront: ['waterfront.js', 'quay.js', 'steps.js'],
   belongings: ['belongings.js', 'outerwear.js', 'cloth.js', 'patches.js', 'finishes.ts'],
   bedLinen: ['bedding.js', 'loft-parts.js', 'finishes.ts'],
   loftBed: ['loft-bed.js', 'loft-parts.js', 'bedding.js', 'loft-desk.js', 'lamp.js', 'materials.js', 'finishes.ts', 'timber.js'],
@@ -33,13 +33,13 @@ const catalog = {
   chalkboard: ['chalkboard.js', 'chalk-hand.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   snacks: ['snacks.js', 'snack-shapes.js', 'dill.js', 'surface.js', 'chalk-hand.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   palm: ['palm.js', 'surface.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
-  hats: ['hats.js', 'patches.js', 'finishes.ts'],
+  hats: ['hats.js', 'steps.js', 'patches.js', 'finishes.ts'],
   timber: ['timber.js'],
   surfaces: ['slab.js', 'parquet.js', 'joinery.js', 'fine-detail.js', 'materials.js', 'finishes.ts'],
-  people: ['people.js', 'face-detail.js', 'skeleton.js', 'body-contact.js', 'human-actions.js', 'walk.js', 'mug-grip.js', 'grip.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts', 'hair.js', 'clothes.js', 'cloth.js', 'footwear.js', 'hats.js', 'patches.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'people-detail.js', 'foot-contact.js'],
+  people: ['people.js', 'face-detail.js', 'skeleton.js', 'body-contact.js', 'human-actions.js', 'walk.js', 'mug-grip.js', 'grip.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts', 'hair.js', 'clothes.js', 'cloth.js', 'footwear.js', 'hats.js', 'steps.js', 'patches.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'people-detail.js', 'foot-contact.js'],
   // For a host that closes the hands of its own rigged figures.
   grip: ['grip.js', 'skeleton.js'],
-  dog: ['dog.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'materials.js', 'finishes.ts'],
+  dog: ['dog.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.
   mannequin: ['body-shape.js', 'foot-contact.js'],
   objects: ['objects.js', 'rubber-mat.js', 'bar-tools.js', 'metalwork.js', 'spoon.js', 'bottle.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']

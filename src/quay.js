@@ -1,4 +1,5 @@
 import { DataTexture, SRGBColorSpace } from 'three'
+import { drain, never } from './steps.js'
 
 export const WINDOW_SPAN = { width: 7.82, height: 2.04 }
 export const PAINTING = { width: 1024, height: 512 }
@@ -70,7 +71,7 @@ const step = (from, to, x) => {
 
 /** A separable Gaussian over the rows `[from, to)`, in place. Both passes run
  * along the rows, which is what keeps it cheap on a phone. */
-function blur(field, channels, sx, sy, from, to) {
+function* blur(field, channels, sx, sy, from, to, spent) {
   /** Half of the symmetric kernel, from its middle out. */
   const kernel = (sigma) => {
     const half = Array.from({ length: Math.ceil(2.2 * sigma) + 1 }, (_, i) => Math.exp(-((i / sigma) ** 2) / 2))
@@ -82,6 +83,7 @@ function blur(field, channels, sx, sy, from, to) {
   const line = new Float32Array(row)
   const count = to - from
   for (let y = 0; y < count; y++) {
+    if (spent()) yield
     const at = y * row
     for (let i = 0; i < row; i++) line[i] = ky[0] * source[at + i]
     for (let j = 1; j < ky.length; j++) {
@@ -106,7 +108,10 @@ const SRGB = Uint8Array.from({ length: 4097 }, (_, i) => {
   return Math.round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055))
 })
 
-export function paintWaterfront(random = dice(4798)) {
+export function paintWaterfront(random) { return drain(waterfrontSteps(random)) }
+
+/** The same picture for a host that spreads the work over several frames. It yields wherever `spent()` is true. */
+export function* waterfrontSteps(random = dice(4798), spent = never) {
   /** The unlit night (linear), what glows on it, what each texel is, and the
    * rank of the light on it (0: none). */
   const dark = new Float32Array(W * H * 3)
@@ -320,19 +325,24 @@ export function paintWaterfront(random = dice(4798)) {
   }
 
   // Farthest: a low ridge of roofs in the haze.
-  for (let x = -.1; x < WINDOW_SPAN.width;) x += house(pick(['pitched', 'office', 'gable', 'pitched']), x, .05, 5 + Math.floor(random() * 3), .74) + between(-.02, .06)
+  for (let x = -.1; x < WINDOW_SPAN.width;) {
+    if (spent()) yield
+    x += house(pick(['pitched', 'office', 'gable', 'pitched']), x, .05, 5 + Math.floor(random() * 3), .74) + between(-.02, .06)
+  }
   // Then the taller town: two churches, two towers, and houses between.
   const spires = [between(1.55, 1.85), between(5.75, 6.05)]
   church(spires[0], .1, .74, .15, .5, [.36, .16, .11], [.14, .3, .25], 1)
   church(spires[1], .1, .56, .17, .46, [.5, .47, .42], [.09, .1, .12], -1)
   for (const x of [between(3.35, 3.6), between(4.1, 4.3), between(7.1, 7.3)]) house('tower', x, .05, 9 + Math.floor(random() * 3), .5)
   for (let x = -.15; x < WINDOW_SPAN.width;) {
+    if (spent()) yield
     const near = spires.some(s => x > s - .75 && x < s + .55)
     x += house(pick(['mansard', 'pitched', 'office', 'gable']), x, .04, near ? 4 : 5 + Math.floor(random() * 2), .36) + between(0, .1)
   }
   // The quay's own row, no kind twice in a row and here and there a street.
   const KINDS = ['mansard', 'gable', 'pitched', 'gable', 'warehouse', 'office', 'mansard']
   for (let x = -.12, last = ''; x < WINDOW_SPAN.width;) {
+    if (spent()) yield
     const kind = pick(KINDS.filter(k => k !== last || k === 'gable'))
     const floors = kind === 'warehouse' ? 3 : kind === 'office' ? 4 + Math.floor(random() * 2) : 3 + Math.floor(random() * 3)
     x += house(kind, x, QUAY, floors, 0) + (random() < .22 ? between(.03, .07) : 0)
@@ -367,6 +377,7 @@ export function paintWaterfront(random = dice(4798)) {
     return mix(mix(at(xi, yi), at(xi + 1, yi), fx), mix(at(xi, yi + 1), at(xi + 1, yi + 1), fx), fy)
   }
   for (let y = SHORE; y < H; y++) {
+    if (spent()) yield
     const d = (y + .5 - SHORE) / PY
     const swell = 9 / (.5 + 4 * d)
     for (let x = 0; x < W; x++) {
@@ -387,11 +398,11 @@ export function paintWaterfront(random = dice(4798)) {
   while (!code.subarray(top * W, (top + 1) * W).some(Boolean)) top++
   top -= 12
   const soft = .0072
-  blur(dark, 3, soft * PX, soft * PY, top, H)
-  blur(glow, 3, soft * PX, soft * PY, SHORE - Math.ceil(.62 * PY), H)
+  yield* blur(dark, 3, soft * PX, soft * PY, top, H, spent)
+  yield* blur(glow, 3, soft * PX, soft * PY, SHORE - Math.ceil(.62 * PY), H, spent)
   // The mirrored roofs' edge dissolves in the ripples.
-  blur(code, 1, .6, 1.1, top, SHORE)
-  blur(code, 1, 3, 9, SHORE, H)
+  yield* blur(code, 1, .6, 1.1, top, SHORE, spent)
+  yield* blur(code, 1, 3, 9, SHORE, H, spent)
 
   // How high the roofs reach, read off the finished picture itself.
   const skyline = new Float32Array(W)
@@ -412,6 +423,7 @@ export function paintWaterfront(random = dice(4798)) {
 
   const data = new Uint8Array(W * H * 4)
   for (let y = 0; y < H; y++) {
+    if (spent()) yield
     for (let x = 0; x < W; x++) {
       const i = y * W + x, o = ((H - 1 - y) * W + x) * 4
       for (let k = 0; k < 3; k++) {

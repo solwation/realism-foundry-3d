@@ -1,20 +1,11 @@
 import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three'
 import { textile } from './finishes.ts'
 import { Form, jitter, surfaceGeometry } from './patches.js'
+import { drain, never } from './steps.js'
 
 const { sin, cos, PI } = Math
 const tau = 2 * PI
 const { clamp, lerp, smoothstep } = MathUtils
-
-// A fit is made in steps, so a host can spread one over several frames. Each loop
-// yields where `spent` says that this frame's time is used up.
-const never = () => false
-function drain(steps) {
-  for (;;) {
-    const { done, value } = steps.next()
-    if (done) return value
-  }
-}
 
 // The bar's fittings use millimetres about the middle of the skull at eye level.
 function hit(triangles, o, d) {

@@ -1,6 +1,7 @@
 // Turns soft solids into one closed skin. A solid is a list of parts, each with a
 // distance function in local units. Neighbouring parts melt together, so a leg grows
 // out of a body without a seam. Small parts get small triangles (dual contouring).
+import { never } from './steps.js'
 
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x
 const lerp = (a, b, t) => a + (b - a)*t
@@ -126,8 +127,8 @@ export function solid(parts) {
 }
 
 /** parts: [{ d, k, cell, cut }], symmetric about x = 0. Returns positions, normals,
- * triangles and, for each vertex, the parts near it. */
-export function skinOf(parts, { centre, size, levels, roughest = Infinity, relax = 3 }) {
+ * triangles and, for each vertex, the parts near it. A generator: see steps.js. */
+export function* skinSteps(parts, { centre, size, levels, roughest = Infinity, relax = 3 }, spent = never) {
   const f = solid(parts), all = parts.map((_, i) => i), unit = size/2**levels, half = size/2
   const o = centre.map(c => c - half), leaves = Array.from({ length: levels + 1 }, () => new Map()), side = 2**levels + 1
   const key = (i, j, k) => (i*side + j)*side + k, corners = new Map()
@@ -139,7 +140,7 @@ export function skinOf(parts, { centre, size, levels, roughest = Infinity, relax
     if (v === undefined) corners.set(id, v = f(o[0] + i*unit, o[1] + j*unit, o[2] + k*unit, list))
     return v
   }
-  function split(i, j, k, level, list) {
+  function* split(i, j, k, level, list) {
     if (i >= middle) return // the other half is a mirror image
     const n = 2**(levels - level), s = n*unit, x = Math.abs(o[0] + (i + n/2)*unit), y = o[1] + (j + n/2)*unit, z = o[2] + (k + n/2)*unit, reach = s*.87
     const ds = list.map(p => parts[p].d(x, y, z))
@@ -151,14 +152,15 @@ export function skinOf(parts, { centre, size, levels, roughest = Infinity, relax
     list.forEach((p, q) => { if (Math.abs(ds[q]) < Math.max(0, near) + reach*.9 || !parts[p].cut && ds[q] < 0 && ds[q] < near + reach*.5) cell = Math.min(cell, parts[p].cell) })
     if (s > Math.min(cell, roughest)*1.42 && level < levels || level < 3) {
       const h = n/2
-      for (let c = 0; c < 8; c++) split(i + (c & 1)*h, j + (c >> 1 & 1)*h, k + (c >> 2)*h, level + 1, kept)
+      for (let c = 0; c < 8; c++) yield* split(i + (c & 1)*h, j + (c >> 1 & 1)*h, k + (c >> 2)*h, level + 1, kept)
     } else {
+      if (spent()) yield
       const one = { i, j, k, n, list: kept, sum: [0, 0, 0], count: 0, id: -1 }, i2 = 2*middle - n - i
       leaves[level].set(key(i, j, k), one)
       leaves[level].set(key(i2, j, k), { ...one, i: i2, sum: [0, 0, 0], twin: one })
     }
   }
-  split(0, 0, 0, 0, all)
+  yield* split(0, 0, 0, 0, all)
   // The leaf that holds a point given in half units.
   const find = (x, y, z) => {
     for (let level = levels; level >= 3; level--) {
@@ -168,6 +170,7 @@ export function skinOf(parts, { centre, size, levels, roughest = Infinity, relax
   }
   const quads = [], used = []
   for (const map of leaves) for (const leaf of map.values()) {
+    if (spent()) yield
     const { i, j, k, n, list } = leaf, base = [i, j, k]
     for (let axis = 0; axis < 3; axis++) {
       const b = (axis + 1) % 3, c = (axis + 2) % 3
@@ -219,12 +222,13 @@ export function skinOf(parts, { centre, size, levels, roughest = Infinity, relax
     }
   }
   const mirror = data => used.forEach(({ twin }, id) => { if (twin) for (let a = 0; a < 3; a++) data[3*id + a] = (a ? 1 : -1)*data[3*twin.id + a] })
-  used.forEach((leaf, id) => {
-    if (leaf.twin) return
+  for (const [id, leaf] of used.entries()) {
+    if (leaf.twin) continue
+    if (spent()) yield
     const p = leaf.sum.map((v, a) => o[a] + v/leaf.count), start = [...p]
     settle(p, start, leaf.n*unit, leaf.list)
     p.forEach((v, a) => { position[3*id + a] = v })
-  })
+  }
   mirror(position)
   // Spread the corners evenly along the surface, so that thin rims are not jagged.
   const sum = new Float64Array(used.length*3), degree = new Uint16Array(used.length)
@@ -235,21 +239,23 @@ export function skinOf(parts, { centre, size, levels, roughest = Infinity, relax
       for (let a = 0; a < 3; a++) { sum[3*l.id + a] += position[3*next + a]; sum[3*next + a] += position[3*l.id + a] }
       degree[l.id]++; degree[next]++
     })
-    used.forEach((leaf, id) => {
-      if (leaf.twin) return
+    for (const [id, leaf] of used.entries()) {
+      if (leaf.twin) continue
+      if (spent()) yield
       const p = [0, 1, 2].map(a => position[3*id + a]), s = leaf.n*unit, l = slope(...p, s*.12, leaf.list), n = g.map(v => v/l)
       const d = p.map((v, a) => sum[3*id + a]/degree[id] - v), off = d[0]*n[0] + d[1]*n[1] + d[2]*n[2]
       const q = p.map((v, a) => v + .5*(d[a] - off*n[a]))
       settle(q, p, s, leaf.list)
       q.forEach((v, a) => { position[3*id + a] = v })
-    })
+    }
     mirror(position)
   }
-  used.forEach((leaf, id) => {
-    if (leaf.twin) return
+  for (const [id, leaf] of used.entries()) {
+    if (leaf.twin) continue
+    if (spent()) yield
     const l = slope(position[3*id], position[3*id + 1], position[3*id + 2], leaf.n*unit*.22, leaf.list)
     g.forEach((v, a) => { normal[3*id + a] = v/l })
-  })
+  }
   mirror(normal)
   const index = []
   for (const q of quads) {

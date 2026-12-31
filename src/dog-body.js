@@ -1,4 +1,5 @@
-import { cone, ball, loft, leaf, place, placed, turned, smooth, skinOf } from './implicit.js'
+import { cone, ball, loft, leaf, place, placed, turned, smooth, skinSteps } from './implicit.js'
+import { drain, never } from './steps.js'
 
 // The anatomy of a dog, in centimetres, standing, front along +Z and ground at y = 0.
 // Trunk rows are [z, top, bottom, half width]. Joints are [x, y, z] of the left side.
@@ -185,8 +186,9 @@ export function partsOf(breed, thicker = 1) {
   return { parts, frame: { o, pitch, eye, R, yaw, jaw: jawAt, open, eyeAt: placed(o, pitch, eye), ear: placed(o, pitch, root), earTip: placed(o, pitch, tipAt), lids: [.66, .22], claws, zz, jawLocal: hinge, mouth: { N, D, zz }, on: p => placed(o, pitch, p), size: { S, W, N, D, E }, neck: { o: [0, by, bz], up, length, from: neck.from, to: neck.to } } }
 }
 
-export function bodyOf(breed, coarse = 1) {
+export function bodyOf(breed, coarse) { return drain(bodySteps(breed, coarse)) }
+export function* bodySteps(breed, coarse = 1, spent = never) {
   const { parts, frame } = partsOf(breed, coarse > 2 ? 1.6 : 1), b = breeds[breed]
   const front = frame.on([0, 0, frame.zz(20)])[2], back = b.tail.base[1] - b.tail.length, half = 1.06*Math.max((front - back)/2, b.withers*.75), unit = .16*b.build**.8, levels = Math.ceil(Math.log2(2*half/unit))
-  return { ...skinOf(parts.map(p => ({ ...p, cell: p.cell*coarse })), { centre: [0, unit*2**(levels - 1) - .28*half, (front + back)/2], size: unit*2**levels, levels }), parts, frame }
+  return { ...yield* skinSteps(parts.map(p => ({ ...p, cell: p.cell*coarse })), { centre: [0, unit*2**(levels - 1) - .28*half, (front + back)/2], size: unit*2**levels, levels }, spent), parts, frame }
 }

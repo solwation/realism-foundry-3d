@@ -2861,6 +2861,15 @@ npm run make -- dog visitor.glb '{"breed":"dachshund","pose":"sitting","collar":
 The sync module is `dog`. The factory takes one to three seconds at full detail, so make the
 dog before it is seen. Another dog of the same breed right after is much faster.
 
+`dogSteps(options, spent)` makes the same dog without holding the page. It is a generator
+that yields wherever `spent()` returns true, and its result is what `dog` returns:
+
+```js
+import { dogSteps } from './src/realism-foundry-3d/dog.js'
+const steps = dogSteps({ breed: 'spitz', detail: 'light' }, () => performance.now() > frameEnd)
+// Call steps.next() each frame, with a new frameEnd, until done is true.
+```
+
 ```js
 import { dog } from './src/realism-foundry-3d/dog.js'
 const { root, joints, setPose, withers } = dog({ breed: 'whippet', pose: 'lying', detail: 'light' })
@@ -3092,6 +3101,7 @@ The controller reads attachment data from the saved model. Studio uses the
 same clock interface. The GLB contains the rest pose and those attachments.
 The bar can access the rank-coded RGBA painting, skyline and lamp positions
 through `paintWaterfront(random)` in `quay.js` for its own weather shader.
+`waterfrontSteps(random, spent)` paints it over several frames, as `dogSteps` does for a dog.
 
 Use `boatElevationGlsl()` from `waterfront.js` once per fragment shader to
 draw distant boats from the same profiles as the meshes. For a ferry, call

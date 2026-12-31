@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { Box3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { boatElevationGlsl, FERRY, STORM, swell, waterfront, waterfrontMotion } from '../src/waterfront.js'
-import { CODE, PAINTING, PROMENADE_LIMIT, STROLLERS, WATERLINE, WINDOW_SPAN, litThreshold, paintWaterfront } from '../src/quay.js'
+import { CODE, PAINTING, PROMENADE_LIMIT, STROLLERS, WATERLINE, WINDOW_SPAN, litThreshold, paintWaterfront, waterfrontSteps } from '../src/quay.js'
 import { animations } from '../site/playback.js'
 
 function check(root) {
@@ -120,6 +120,15 @@ test('the painter exposes upright lamp anchors and ranks for the host clock', ()
   for (const limit of Object.values(PROMENADE_LIMIT)) {
     assert.equal(STROLLERS.slice(0,limit).filter(w => w.side === 1).length, limit/2)
   }
+})
+
+test('the painting made in steps is the same painting', () => {
+  const steps = waterfrontSteps(undefined, () => true)
+  let turns = 0, step
+  while (!(step = steps.next()).done) turns++
+  assert.ok(turns > 2 * PAINTING.height, 'yields between rows')
+  assert.deepEqual(step.value, paintWaterfront())
+  assert.equal(waterfrontSteps().next().done, true)
 })
 
 function triangles(root) {
