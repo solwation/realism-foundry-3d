@@ -8,7 +8,7 @@ import { mapped } from './steps.js'
 const turn = Math.PI*2
 const byte = value => Math.min(255, Math.round(255*value))
 const mean = points => points.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(points.length)
-const vertices = mesh => {
+export const vertices = mesh => {
   const p = mesh.geometry.attributes.position
   return Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i))
 }
@@ -130,8 +130,11 @@ function openings(index, points) {
   return { neck, sleeves: mean(a).x < mean(b).x ? [a, b] : [b, a], hem }
 }
 
+/** The rim of the neck of a shirt. */
+export const neckOf = (index, points) => openings(index, points).neck
+
 // Follow the front of the chest at each stitch of the placket.
-function frontAt(index, points, width) {
+export function frontAt(index, points, width) {
   const strip = []
   for (let i = 0; i < index.length; i += 3) {
     const tri = [points[index[i]], points[index[i+1]], points[index[i+2]]]

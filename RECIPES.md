@@ -2312,6 +2312,10 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **headphones** defaults to `none`. `over-ear` sits round both ears with a band over the hair.
   **headphonesColour** is `black`, `white`, `silver`, `navy` or `red`. The band needs the crown of
   the head, so headphones together with a hat give a RangeError.
+- **tie** defaults to `none`. Choose `long` or `bow` with the top `polo` or `button-up`, since a tie
+  needs a collar. With a t-shirt it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
+- **scarf** defaults to `none`. `loop` goes once round the neck with both ends down the front, over
+  any top. **scarfColour** uses the clothing palette and **scarfPattern** is `plain`, `stripes` or `checks`.
 - **shoeStyle** defaults to `classic`, a plain slip-on with a round toe, a welted
   sole and a heel. Choose `leather` for laced cap toes, `plain`
   for strap loafers, `trainers` for crossed laces and rubber soles, or `heels` for
@@ -2971,6 +2975,21 @@ The meshes are `Glasses`, `Lenses` and `Headphones`. They follow the head bone i
 with their lenses, and headphones 5,056. At `detail: "low"` that is 744 to 792 and 1,280. The arms pass
 under the foam when both are worn. Long hair can cover an arm, as it does on people. Set these
 options at generation time. A host that reshapes the face afterwards has to generate them again.
+
+#### Ties and scarves
+
+```sh
+npm run make -- human guest.glb '{"top":"button-up","shirt":"white","tie":"long","tiePattern":"stripes"}'
+npm run make -- human winter-guest.glb '{"scarf":"loop","scarfPattern":"checks","hair":"waves","figure":0}'
+```
+
+[Both are laid](src/neckwear.js) on the drawn shirt, so they follow every body. The knot fills the gap of the
+collar. The blade and the ends of the scarf lie taut over the chest and hang plumb below it. They move with the
+shirt in every pose and action. A scarf can be worn over a tie, and long hair lies over the scarf. The
+chin can press into the loop when a host tips the head far forward.
+
+The meshes are `Tie` and `Scarf`. A long tie has 1,720 triangles, a bow tie 2,232 and a scarf 6,692. At
+`detail: "low"` that is 80, 368 and 584, without the fringe. A tie sits under a scarf, never over it.
 
 #### Fit a hat to a host's animated head
 
