@@ -7,10 +7,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { Box3, REVISION } from 'three'
+import { REVISION } from 'three'
 import project from '../package.json' with { type: 'json' }
 import { casesFor, catalog, dealer, rejectedFor } from './cases.js'
 import { inspect } from './glb.js'
+import { partBox } from '../src/merged-figure.js'
 
 const root = join(import.meta.dirname, '..'), out = mkdtempSync(join(tmpdir(), 'foundry-recipes-'))
 after(() => rmSync(out, { recursive: true, force: true }))
@@ -48,7 +49,7 @@ for (const kind of Object.keys(catalog.recipes)) {
       if (/Y=0/.test(origin) && Math.abs(bounds.min.y) > 1e-5) problems.push(name + ': base at ' + bounds.min.y)
       for (const [param, axis] of [['height', 'y'], ['diameter', 'x']]) {
         // measure names the mesh whose top is the stated height, such as a crown under hair.
-        const { measure } = parameters[param] ?? {}, measured = measure ? new Box3().setFromObject(meshes.find(m => m.name === measure), true).max[axis] : size[axis]
+        const { measure } = parameters[param] ?? {}, measured = measure ? meshes.map(m => partBox(m, measure)).find(Boolean).max[axis] : size[axis]
         const expected = value ?? parameters[param]?.naturalDefault ?? value
         if (key === param && Math.abs(measured - expected) > 1e-5) problems.push(`${name}: measures ${measured}`)
       }

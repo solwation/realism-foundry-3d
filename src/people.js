@@ -12,6 +12,7 @@ import { dressHead } from './hats.js'
 import { dressEars, frameColours, glassesShapes, headphoneColours, headphoneShapes } from './headgear.js'
 import { cross, normalsOf, surfaceGeometry, unit } from './patches.js'
 import { roomTriangles } from './people-detail.js'
+import { mergeFigure } from './merged-figure.js'
 import { humanData } from './human-data.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, growHair, hairStyles, jitter, lipLow, noise, strandTexture } from './hair.js'
@@ -413,7 +414,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
     glasses: 'none', glassesColour: 'black', lenses: 'clear', headphones: 'none', headphonesColour: 'black',
-    stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none',
+    stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none', meshes: 'parts',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
   for (const [key, value] of Object.entries(options)) if (value !== undefined) o[key] = value
@@ -430,7 +431,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], animation: ['none', 'walk'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
+  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
@@ -626,6 +627,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   for (const piece of root.children) if (fabrics[piece.name]) textile(piece, fabrics[piece.name])
   if (bones) takePose(root, bones, o, scale, glass)
   if (lowDetail) reduceDetail(root.getObjectByName('Skin'))
+  if (lowDetail && o.meshes === 'merged') mergeFigure(root, root.children.filter(({ isMesh, name }) => isMesh && !['Seat', 'Ground'].includes(name)))
   return { root }
 }
 

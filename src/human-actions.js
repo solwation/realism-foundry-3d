@@ -1,5 +1,6 @@
 import { AnimationMixer, MathUtils, Skeleton, Vector3 } from 'three'
 import { contacts, seatProp } from './body-contact.js'
+import { figurePart } from './merged-figure.js'
 import { placeFoot, poser, seatRange } from './skeleton.js'
 import { gait, running, walking } from './walk.js'
 
@@ -116,13 +117,13 @@ function sitting(root, bones, size, held, seat) {
 /** Idle, Walk, Run and Sit for a flat Foundry Human. Time is absolute in seconds.
  * Switching entries or calling reset restores the original rig. No clip is added. */
 export function humanActions(root, { seat = seatRange[2], height, clips = root.animations } = {}) {
-  const skin = root.getObjectByName('Skin'), bones = skin?.skeleton?.bones
+  const skin = figurePart(root, 'Skin'), bones = skin?.skeleton?.bones
   if (!skin?.isSkinnedMesh || bones?.[0]?.name !== 'hips') return []
   const figure = bones[0].parent
   if (!figure || figure.getObjectByName('Ground') || figure.getObjectByName('Seat')) return []
   if (!Number.isFinite(seat) || seat < seatRange[0] || seat > seatRange[1]) throw RangeError('Invalid seat height')
   const joints = new Map(bones.map(b => [b.name, b]))
-  const part = name => figure.getObjectByName(name)
+  const part = name => figurePart(figure, name)
   if (['head', 'neck', 'spine', 'chest', 'upperChest'].some(name => !joints.has(name)) ||
       sides.some(side => ['UpperLeg', 'LowerLeg', 'Foot', 'UpperArm', 'LowerArm', 'Hand'].some(name => !joints.has(side + name))) ||
       !(part('Soles') || part('Feet')) || !(part('Trousers') || part('Briefs') && part('Legs'))) return []

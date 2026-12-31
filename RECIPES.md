@@ -2305,6 +2305,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   **skeleton** set to `humanoid`. On other ground or without the rig, the studio
   locks the control and the generator returns the chosen pose without a clip.
   Existing recipes and links keep their original pose.
+- **meshes** defaults to `parts`. Choose `merged` with **detail** set to `low` to
+  [draw the whole person in one call](#one-mesh-for-a-room-full-of-people). High detail always has its parts.
 
 The catalog's `when` rules also lock **seat** and **grip** until they apply.
 Studio also enables **seat** on a flat humanoid for the **Sit** action.
@@ -2344,6 +2346,38 @@ Generation stays synchronous. The people sync module includes a 74 kB
 table of triangle indices decoded on first low use. After changing the base
 surface, cuts or contact landmarks, regenerate with the locked Three version
 using `node tools/people-detail.js`. Add `--check` to verify the committed table.
+
+##### One mesh for a room full of people
+
+```sh
+npm run make -- human guest.glb '{"detail":"low","meshes":"merged","skeleton":"humanoid","shirt":"red","top":"button-up","pattern":"checks"}'
+```
+
+With `meshes: "merged"` a low-detail person is one mesh, `Figure`, with one material. Skin, eyes, hair and
+clothes share one picture, and a smaller one holds the roughness and metal of each part. Only what is
+transparent stays a mesh of its own, such as `Lenses`. The seat, the ground and anything in a hand are separate as before.
+
+| | Parts | Merged |
+| --- | ---: | ---: |
+| Draw calls, the default person | 10 | 1 |
+| Draw calls, eight different people | 90 | 9 |
+| The same eight with one shadow light | 178 | 17 |
+| Build time, one person | 388 ms | 414 ms |
+| Build time, eight different people | 2.9 s | 3.1 s |
+| Vertices, the default person | 4,281 | 4,358 |
+| Pixels of texture in memory, without mipmaps | 1.4 MB | 1.9 MB |
+| GLB | 487 kB | 502 kB |
+
+One of the eight wears glasses, which take the ninth call. The times are medians
+in Node on a busy four-core machine. Merging adds about 30 ms per person, so it saves draw calls and not build time. The weave and stitches repeat within 12 mm and become their mean colour and roughness. Patterns,
+prints and hair keep theirs. The pale bloom at the edges of cloth becomes a little light all over it.
+At 200 pixels per metre that is hard to see. Use the parts for a close-up of the clothes.
+
+The bones, actions and fabric motion work as with the parts, also after a GLB round trip.
+`userData.parts` on `Figure` lists the first vertex and the number of vertices for each part, and
+[figurePart(root, 'Shirt')](src/merged-figure.js) returns them.
+The actions need that list, so keep the order of the vertices if you process the file.
+`partBox(root, 'Eyes')` gives the space that a part fills in its present pose. To colour or hide a part on its own, use `parts`.
 
 **Hair detail with whole figure detail set to high.** Use `hairDetail: "high"` (default) in the Studio face view,
 about 0.65 m from the eyes. Short strands thin out at the hairline and the nape.
@@ -2529,8 +2563,8 @@ The motion assumes a level floor and clear space behind the figure.
 For loose clothing, update [cloth motion](#cloth-motion) after posing.
 
 With GLTFLoader, use `humanActions(gltf.scene, { clips: gltf.animations, seat: .52 })`
-for one intact Foundry figure. The helper uses the original Skin mesh to
-measure stature. Keep the rig, mesh names and binding intact. Only the
+for one intact Foundry figure. The helper uses the original Skin mesh, or
+its part of a merged figure, to measure stature. Keep the rig, mesh names and binding intact. Only the
 explicit recipe option `animation: 'walk'` embeds a clip on a compatible
 figure. The actions never add clips. Call the active action's `reset()`
 before exporting to restore the initial pose and remove the temporary seat.

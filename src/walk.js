@@ -1,4 +1,5 @@
 import { AnimationClip, MathUtils, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three'
+import { figurePart } from './merged-figure.js'
 import { placeFoot } from './skeleton.js'
 
 const { smoothstep } = MathUtils
@@ -50,7 +51,7 @@ export function walk(root, p, size, held) {
 export function gait(root, p, size, held, pattern) {
   const run = pattern === running, stride = pattern.stride*size, { duration } = pattern
   const hips = p.bones.get('hips'), start = hips.position.clone()
-  const sole = (root.getObjectByName('Soles') ?? root.getObjectByName('Feet')).geometry.attributes.position
+  const sole = (figurePart(root, 'Soles') ?? figurePart(root, 'Feet')).geometry.attributes.position
   const legs = ['left', 'right'].map((side, i) => {
     const [hip, knee, ankle] = ['UpperLeg', 'LowerLeg', 'Foot'].map(joint => p.rest.get(side + joint))
     return { side, sign: i ? -1 : 1, foot: roll(sole, ankle), reach: .997*(hip.distanceTo(knee) + knee.distanceTo(ankle)) }

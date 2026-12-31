@@ -29,6 +29,7 @@ import { board } from './src/timber.js'
 import { slab } from './src/slab.js'
 import { counterFront, cofferedCeiling } from './src/joinery.js'
 import { bareChestFrom, human } from './src/people.js'
+import { partBox } from './src/merged-figure.js'
 import { dog } from './src/dog.js'
 import { clone } from './addons/utils/SkeletonUtils.js'
 import { modelHash, readModel, settings } from './tools/share.js'
@@ -135,11 +136,11 @@ function frame(bounds){
   const strand=(kind==='oktoberfest'&&['hops','bunting','arch'].includes(params.piece)) || (kind==='winter'&&['lights','garland'].includes(params.piece)) || (kind==='summer'&&['flags','garland'].includes(params.piece))
   const distance=kind==='human'||strand?1.95:tallPendant?1.8:2.65
   let d=dogs?Math.max(size.y,(size.z*.75+size.x*.65)/camera.aspect)*1.95:Math.max(size.y,size.x/camera.aspect,size.z)*distance
-  const eyes=root.getObjectByName('Eyes')
+  const eyes=partBox(root,'Eyes')
   $('face').hidden=!eyes
   $('face').setAttribute('aria-pressed',String(close))
   if(eyes&&close){
-    new T.Box3().setFromObject(eyes,true).getCenter(controls.target)
+    eyes.getCenter(controls.target)
     controls.target.add(new T.Vector3(0,-.02,-.07))
     d=.62/Math.min(1,camera.aspect)
   }

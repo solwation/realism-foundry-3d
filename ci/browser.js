@@ -280,6 +280,11 @@ async function check(browser, base, view) {
   await page.click('.sections a[href="#tools"]')
   const offered = await page.locator('#kind option').evaluateAll(all => all.map(o => o.value))
   assert.deepEqual([...offered].sort(), Object.keys(catalog.recipes).sort(), 'studio and catalog list the same recipes')
+  const set = (name, value) => page.locator('#option-' + name).evaluate((e, value) => {
+    e.value = value
+    e.dispatchEvent(new Event('input', { bubbles: true }))
+    e.dispatchEvent(new Event('change', { bubbles: true }))
+  }, String(value))
   for (const kind of offered) {
     step = kind
     await page.selectOption('#kind', kind === offered[0] ? offered[1] : offered[0])
@@ -293,11 +298,6 @@ async function check(browser, base, view) {
       const control = page.locator('#option-' + key)
       step = `${kind} ${key}`
       if (!await control.count()) { note('no control'); continue }
-      const set = (name, value) => page.locator('#option-' + name).evaluate((e, value) => {
-        e.value = value
-        e.dispatchEvent(new Event('input', { bubbles: true }))
-        e.dispatchEvent(new Event('change', { bubbles: true }))
-      }, String(value))
       const start = await control.inputValue(), before = {}
       // An option without anything to do is shown but cannot be moved.
       const needs = Object.entries(p.when ?? {}), idle = await Promise.all(needs.map(([other]) => page.locator('#option-' + other).inputValue()))
@@ -326,13 +326,18 @@ async function check(browser, base, view) {
       for (const [i, [other]] of needs.entries()) await set(other, idle[i])
     }
     if (kind === 'human') {
-      step = 'face view'
-      const whole = await look()
-      await page.click('#face')
-      const near = await look()
-      if (!(near.share > whole.share * 1.5)) note(`the face does not fill the view (${near.share.toFixed(3)} against ${whole.share.toFixed(3)})`)
-      await shoot('face')
-      await page.click('#reset')
+      for (const meshes of ['parts', 'merged']) {
+        step = 'face view of ' + meshes
+        const merged = meshes === 'merged'
+        if (merged) { await set('detail', 'low'); await set('meshes', meshes) }
+        const whole = await look()
+        await page.click('#face')
+        const near = await look()
+        if (!(near.share > whole.share * 1.5)) note(`the face does not fill the view (${near.share.toFixed(3)} against ${whole.share.toFixed(3)})`)
+        await shoot(merged ? 'face-merged' : 'face')
+        await page.click('#reset')
+        if (merged) { await set('meshes', 'parts'); await set('detail', 'high') }
+      }
       step = 'random skin'
       const seed = () => page.locator('#recipe').textContent().then(text => JSON.parse(text).options.seed), first = await seed()
       await page.click('#random-skin')

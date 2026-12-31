@@ -36,7 +36,7 @@ const catalog = {
   hats: ['hats.js', 'steps.js', 'patches.js', 'finishes.ts'],
   timber: ['timber.js'],
   surfaces: ['slab.js', 'parquet.js', 'joinery.js', 'fine-detail.js', 'materials.js', 'finishes.ts'],
-  people: ['people.js', 'face-detail.js', 'skeleton.js', 'body-contact.js', 'human-actions.js', 'walk.js', 'mug-grip.js', 'grip.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts', 'hair.js', 'clothes.js', 'cloth.js', 'footwear.js', 'hats.js', 'headgear.js', 'steps.js', 'patches.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'people-detail.js', 'foot-contact.js'],
+  people: ['people.js', 'face-detail.js', 'skeleton.js', 'body-contact.js', 'human-actions.js', 'walk.js', 'mug-grip.js', 'grip.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts', 'hair.js', 'clothes.js', 'cloth.js', 'footwear.js', 'hats.js', 'headgear.js', 'steps.js', 'patches.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'people-detail.js', 'merged-figure.js', 'foot-contact.js'],
   // For a host that closes the hands of its own rigged figures.
   grip: ['grip.js', 'skeleton.js'],
   dog: ['dog.js', 'dog-skin.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],

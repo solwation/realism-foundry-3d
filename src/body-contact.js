@@ -1,4 +1,5 @@
 import { CylinderGeometry, Matrix4, Mesh, MeshStandardMaterial } from 'three'
+import { figurePart } from './merged-figure.js'
 import { unit } from './patches.js'
 import { sit } from './skeleton.js'
 
@@ -33,7 +34,7 @@ export function contacts(root, skeleton) {
   const all = skeleton.bones
   const moves = () => all.map((bone, i) => new Matrix4().multiplyMatrices(bone.matrixWorld, skeleton.boneInverses[i]).elements)
   const posed = mesh => { const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes; return carry(position.array, normal.array, skinIndex.array, skinWeight.array, moves()) }
-  const skin = root.getObjectByName('Skin').geometry.attributes, feel = {}, hand = side => {
+  const skin = figurePart(root, 'Skin').geometry.attributes, feel = {}, hand = side => {
     const own = new Map(all.flatMap(({ name }, i) => name.startsWith(side) && /Hand|Thumb|Index|Middle|Ring|Little/.test(name) ? [[i, [name, []]]] : [])), ids = []
     for (let i = 0; i < skin.position.count; i++) if (own.has(skin.skinIndex.array[4*i])) ids.push(i)
     const pick = ({ array, itemSize }) => new array.constructor(ids.flatMap(i => [...array.subarray(itemSize*i, itemSize*(i + 1))]))
@@ -54,7 +55,7 @@ export function contacts(root, skeleton) {
   }
   function settle(p, seat, size, held) {
     // Either trousers or the briefs and exposed thighs support the hands.
-    const surfaces = (!root.getObjectByName('Trousers') ? ['Briefs', 'Legs'] : ['Trousers']).map(name => root.getObjectByName(name))
+    const surfaces = (!figurePart(root, 'Trousers') ? ['Briefs', 'Legs'] : ['Trousers']).map(name => figurePart(root, name))
     const shins = new Set(all.flatMap((b, i) => /LowerLeg|Foot|Toes/.test(b.name) ? [i] : []))
     const lap = surfaces.map(({ geometry }) => {
       const { skinIndex, skinWeight } = geometry.attributes
