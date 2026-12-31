@@ -285,6 +285,8 @@ async function check(browser, base, view) {
     e.dispatchEvent(new Event('input', { bubbles: true }))
     e.dispatchEvent(new Event('change', { bubbles: true }))
   }, String(value))
+  // What an option depends on is a size, shown in millimetres, or a choice.
+  const metres = text => text === '' || isNaN(text) ? text : text / 1000, shown = value => typeof value === 'number' ? value * 1000 : value
   for (const kind of offered) {
     step = kind
     await page.selectOption('#kind', kind === offered[0] ? offered[1] : offered[0])
@@ -308,19 +310,19 @@ async function check(browser, base, view) {
       if (needs.length && !await control.isDisabled()) note('can be moved without effect')
       for (const [other, choices] of needs) await set(other, choices[0])
       if (await control.isDisabled()) note('cannot be moved')
-      for (const other of Object.keys({ ...p.minWith, ...p.maxWith })) before[other] = await page.locator('#option-' + other).inputValue() / 1000
+      for (const other of Object.keys({ ...p.minWith, ...p.maxWith })) before[other] = metres(await page.locator('#option-' + other).inputValue())
       const values = p.type === 'colour' ? choicesOf(p).map(colour => [colour]) : p.samples?.map(text => [text]) ?? await control.evaluate(e => e.tagName === 'SELECT' ? [...e.options].map(o => [o.value]) : [[e.min, 'minWith'], [e.max, 'maxWith']])
       for (const [value, extra] of [...values, [start, 'start']]) {
         step = `${kind} ${key}=${value}`
         // Sizes that depend on each other pass through states that do not fit, so set the value last.
-        for (const [other, size] of Object.entries(extra === 'start' ? before : p[extra] ?? {})) await set(other, size * 1000)
+        for (const [other, size] of Object.entries(extra === 'start' ? before : p[extra] ?? {})) await set(other, shown(size))
         await set(key, value)
-        if (extra === 'start') for (const [other, size] of Object.entries(before)) await set(other, size * 1000)
+        if (extra === 'start') for (const [other, size] of Object.entries(before)) await set(other, shown(size))
         const status = await page.locator('#status').textContent()
         if (!status.startsWith('Drag to orbit')) note('the studio says "' + status + '"')
         const used = JSON.parse(await page.locator('#recipe').textContent()).options[key]
-        const shown = typeof used === 'number' && !p.integer && !p.enum ? used * 1000 : used
-        if (typeof used === 'number' ? Math.abs(shown - value) > 1e-6 : shown !== value) note('the recipe says ' + used)
+        const now = typeof used === 'number' && !p.integer && !p.enum ? used * 1000 : used
+        if (typeof used === 'number' ? Math.abs(now - value) > 1e-6 : now !== value) note('the recipe says ' + used)
         await visible()
       }
       for (const [i, [other]] of needs.entries()) await set(other, idle[i])
