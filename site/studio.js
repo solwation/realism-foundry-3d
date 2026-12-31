@@ -677,6 +677,7 @@ $('plain-skin').onclick = () => { photoSkin = null; fields(); generate(false) }
 
 $('kind').onchange = () => {
   photoSkin = null
+  close = false
   kind = $('kind').value
   params = kind === 'glass' ? { shape: 'ipa', height: .17 } : {}
   fields()
