@@ -692,14 +692,15 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
       }
       for (let i = 0; i < from.index.length; i += 3) to.index.push(start + from.index[i], start + from.index[i + (side > 0 ? 1 : 2)], start + from.index[i + (side > 0 ? 2 : 1)])
     }
+    // Coarse lids close a few millimetres in front of the eye and leave a slit. It sinks back and rolls up a little, or it would show.
+    const sunk = (eye, blink) => fine || !blink ? eye : { ...eye, position: eye.position.map((v, i) => v + [0, 2, -5][i%3]*blink) }
     const ball = eyeball(lowDetail ? 'room' : o.eyeDetail, live && !fine), shaded = (tone, x, y, red = 0) => {
       // Behind closed lids the eye is in the dark, so no light corner shows where they meet.
       const [open, pink] = lidShade(lines, x, y), light = open*(1 - .8*ease(o.blink, .6, 1))
       eyes.colours.push(tone.r*light, tone.g*light*(1 - .3*pink*(1 - red)), tone.b*light*(1 - .27*pink*(1 - red)))
     }
-    put(eyes, ball, true, (i, x, y) => { shaded(tones[ball.part[i]], x, y); eyes.uv.push(ball.uv[2*i], ball.uv[2*i + 1]); carriers.push(n + (side > 0 ? 1 : 3)) })
-    // Coarse lids close a few millimetres in front of the eye and leave a slit. It sinks back and rolls up a little, or it would show.
-    if (live) put(shutEyes, fine ? ball : { ...ball, position: ball.position.map((v, i) => v + [0, 2, -5][i%3]) }, true, () => {})
+    put(eyes, sunk(ball, o.blink), true, (i, x, y) => { shaded(tones[ball.part[i]], x, y); eyes.uv.push(ball.uv[2*i], ball.uv[2*i + 1]); carriers.push(n + (side > 0 ? 1 : 3)) })
+    if (live) put(shutEyes, sunk(ball, 1), true, () => {})
     if (!fine) continue
     const moist = tears(lines), hairs = lashes(lines, o.blink, side > 0 ? 40 : 60)
     put(eyes, moist, false, (i, x, y) => { shaded(wet, x, y, 1); eyes.uv.push(.02, .02); carriers.push(number('head')) })
