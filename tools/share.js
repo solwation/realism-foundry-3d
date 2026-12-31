@@ -37,7 +37,7 @@ function check(defs, options, code) {
 }
 
 const id = entry => entry.path.slice('examples/'.length, -'.glb'.length)
-const limit = 2048
+const limit = 4096
 
 function encode(catalog, kind, options, entry) {
   const payload = [catalog.units, kind, entry ? id(entry) : null, options]

@@ -301,7 +301,7 @@ export function contacts(root, skeleton) {
       // How far a forearm and its hand keep from the body.
       * arm(side) {
         if (spent()) yield
-        torso ??= yield* solid(limb([figurePart(root, 'Shirt') ?? figurePart(root, 'Skin')], /^(hips|spine|chest|upperChest)$/i)())
+        torso ??= yield* solid(limb([figurePart(root, 'Jacket') ?? figurePart(root, 'Shirt') ?? figurePart(root, 'Skin')], /^(hips|spine|chest|upperChest)$/i)())
         if (spent()) yield
         const points = (forearms[side] ??= limb(worn(), RegExp('^' + side + '(LowerArm|Hand|Thumb|Index|Middle|Ring|Little)')))().flatMap(({ position }) => each(position)).map(q => new Vector3(...q))
         let least = Infinity
@@ -387,7 +387,7 @@ export function contacts(root, skeleton) {
     // Round the raised hip the seat of the trousers stays inside the shirt.
     if (figurePart(root, 'Trousers') && figurePart(root, 'Shirt')) {
       if (spent()) yield
-      const mesh = figurePart(root, 'Shirt'), shirt = yield* signedDistance(corners({ ...posed(mesh), index: mesh.geometry.index.array }), spent)
+      const mesh = figurePart(root, 'Jacket') ?? figurePart(root, 'Shirt'), shirt = yield* signedDistance(corners({ ...posed(mesh), index: mesh.geometry.index.array }), spent)
       for (const [i, point] of legs[0].entries()) {
         if (!(i & 15) && spent()) yield
         if (q.fromArray(point.at).z > hips[0].z + .06*size) continue

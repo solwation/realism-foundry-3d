@@ -171,7 +171,7 @@ metres, recipe kind, saved example ID (or null) and named options sorted by
 key, including resolved defaults and seeds. A checksum covers the code and
 parameter units. The studio validates every option against the catalogue and
 looks up IDs only among saved examples. It rejects damaged, unsupported or
-oversized fragments (over 2,048 characters) and incompatible presets.
+oversized fragments (over 4,096 characters) and incompatible presets.
 
 A newly added control uses its default for older links. Removed options,
 renamed keys or changed units can make an old link incompatible. Rendering
@@ -2349,7 +2349,12 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   A shirt is tucked into a skirt. Both work with every figure, age, weight and muscle. See
   [Skirts and dresses](#skirts-and-dresses).
 - **top** defaults to `t-shirt`. Choose `polo` for short sleeves with ribbed bands and
-  three buttons, or `button-up` for rolled sleeves and seven buttons to the hem.
+  three buttons, `button-up` for rolled sleeves and seven buttons to the hem, or `roll-neck` for a
+  knitted jumper with long sleeves and a turned-down collar.
+- **sleeves** defaults to `rolled`. Choose `long` for a button-up with cuffs.
+- **jacket** defaults to `none`. Choose `blazer`, open over any top, or `zip`, closed up to the chest.
+  **jacketColour** uses the clothing palette and **jacketPattern** the patterns of a shirt.
+  Without a shirt it is left out. See [Jackets, roll-neck and long sleeves](#jackets-roll-neck-and-long-sleeves).
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on any top.
   The second yarn comes from **shirt**. The folded collar and placket stay solid.
 - **hat** defaults to `none`. For felt, choose `felt` with a feather or `tuft` with a brush.
@@ -2382,7 +2387,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   and the metal case of `watch`. Choosing a metal without wearing jewellery leaves the figure
   unchanged.
 - **tie** defaults to `none`. Choose `long` or `bow` with the top `polo` or `button-up`, since a tie
-  needs a collar. With a t-shirt it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
+  needs a collar. With a t-shirt or roll-neck it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
 - **scarf** defaults to `none`. `loop` goes once round the neck with both ends down the front, over
   any top. **scarfColour** uses the clothing palette and **scarfPattern** is `plain`, `stripes` or `checks`.
 - **shoeStyle** defaults to `classic`, a plain slip-on with a round toe, a welted
@@ -3106,6 +3111,29 @@ chin can press into the loop when a host tips the head far forward.
 
 The meshes are `Tie` and `Scarf`. A long tie has 1,720 triangles, a bow tie 2,232 and a scarf 6,692. At
 `detail: "low"` that is 80, 368 and 584, without the fringe. A tie sits under a scarf, never over it.
+
+#### Jackets, roll-neck and long sleeves
+
+```sh
+npm run make -- human blazer.glb '{"top":"button-up","shirt":"white","jacket":"blazer","tie":"long"}'
+npm run make -- human zip.glb '{"jacket":"zip","jacketColour":"sand","detail":"low","meshes":"merged","skeleton":"humanoid"}'
+npm run make -- human jumper.glb '{"top":"roll-neck","shirt":"red"}'
+```
+
+The [blazer](examples/blazer.glb) shows one over a roll-neck. [A jacket](src/jackets.js) is the surface of the
+shirt moved out 9–10 mm at 1.75 m and cut open in front, so it follows every body and goes with the same
+bones and the same swing of the hem. A blazer has lapels, a turned-down collar, two buttons and pocket flaps,
+and shows the cuffs of a button-up. A zip jacket has a stand collar and drawn-in cuffs. The cloth and skin
+under a jacket or long sleeve are not drawn, apart from the opening and a little way in under its edges, so
+they cannot come through when an arm bends. An elbow can bend to 150°.
+
+Both work with trousers, skirt and dress. A scarf lies over the jacket and a tie under it. A long sleeve or
+jacket leaves out `watch` and `bracelet`, which it would cover. When a figure sits, up to 4.5 % of the lowest
+9 cm of the jacket lies more than 3 mm inside the fold of the lap.
+
+The meshes are `Jacket` and `Fastenings`, and long sleeves are `Sleeves`. In high / low detail a blazer has
+5,319 / 1,971 triangles and a zip jacket 5,823 / 1,773, less what they cover. A low merged guest goes from
+6,855 triangles in a t-shirt to 8,739 in a button-up and blazer. Coats and waistcoats are not made here yet.
 
 #### Fit a hat to a host's animated head
 

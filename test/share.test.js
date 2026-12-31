@@ -56,7 +56,7 @@ test('new controls take defaults while previously encoded choices keep their mea
 test('reject corrupt data, private inputs, unsupported versions and unknown or changed presets', () => {
   const entry = catalog.saved.find(e => e.name === 'Walnut clock')
   const hash = modelHash(catalog, entry.kind, entry.options, entry)
-  for (const bad of [hash + 'x', hash.slice(0,-2), hash.replace('1.', '2.'), '#model=1.???.a', '#model=1.' + 'x'.repeat(2048)]) {
+  for (const bad of [hash + 'x', hash.slice(0,-2), hash.replace('1.', '2.'), '#model=1.???.a', '#model=1.' + 'x'.repeat(4096)]) {
     assert.throws(() => readModel(catalog, bad))
   }
   assert.throws(() => modelHash(catalog, 'human', { skinMap: {} }))

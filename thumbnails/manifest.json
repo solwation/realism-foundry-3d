@@ -53,6 +53,10 @@
       "thumbnail": "thumbnails/belongings.webp",
       "hash": "7abcdbb10693523451608a83dad007de"
     },
+    "examples/blazer.glb": {
+      "thumbnail": "thumbnails/blazer.webp",
+      "hash": "99a821398295e532bcc8b7f27da51714"
+    },
     "examples/board.glb": {
       "thumbnail": "thumbnails/board.webp",
       "hash": "57e08a41f4c216d514da25417f5d24f3"

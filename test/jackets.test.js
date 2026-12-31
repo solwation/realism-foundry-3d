@@ -1,0 +1,130 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Ray, Vector3 } from 'three'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { pixelRows } from '../ci/pixels.js'
+import { installCanvas } from '../tools/node-canvas.js'
+import { hit } from '../src/hats.js'
+import { jacketCuts } from '../src/jackets.js'
+import { clothColours, human, humanActions } from '../src/people.js'
+
+const part = (root, name) => root.getObjectByName(name)
+const base = { top: 'button-up', shirt: 'white', hair: 'none', skeleton: 'humanoid' }
+const bodies = [{}, { weight: 1, age: 85, muscle: 1 }, { weight: -1, muscle: -1, height: 2.1 }, { figure: 0, height: 1.45, weight: 1 }]
+const placed = mesh => Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld))
+const faces = mesh => { const { array } = mesh.geometry.index; return Array.from({ length: array.length/3 }, (_, t) => [...array.subarray(3*t, 3*t + 3)]) }
+
+// The share of the lowest 9 cm of the jacket, in per cent, that lies more than 3 mm inside a leg, as for a shirt in people-detail.test.js.
+function buried(root) {
+  const [cloth, legs] = ['Jacket', 'Trousers'].map(name => { const mesh = part(root, name); return { rest: mesh.geometry.attributes.position, faces: faces(mesh), at: placed(mesh) } })
+  let low = Infinity, inner = 0, all = 0
+  for (let i = 0; i < cloth.rest.count; i++) low = Math.min(low, cloth.rest.getY(i))
+  const thighs = legs.faces.map(face => face.map(i => legs.at[i])), ray = new Ray(), at = new Vector3()
+  for (const face of cloth.faces) {
+    if (face.every(i => cloth.rest.getY(i) > low + .09) || face.every(i => Math.abs(cloth.rest.getX(i)) < .08 && cloth.rest.getZ(i) < 0)) continue
+    const [a, b, c] = face.map(i => cloth.at[i])
+    ray.origin.copy(a).add(b).add(c).divideScalar(3)
+    ray.direction.copy(b).sub(a).cross(at.copy(c).sub(a))
+    const area = ray.direction.length()
+    if (!area) continue
+    ray.direction.normalize()
+    all += area
+    let near = .045, inside = false
+    for (const [p, q, r] of thighs) if (ray.intersectTriangle(p, q, r, false, at)) {
+      const far = at.distanceTo(ray.origin)
+      if (far < near) { near = far; inside = p.clone().sub(q).cross(at.copy(r).sub(q)).dot(ray.direction) < 0 }
+    }
+    if (inside && near > .003) inner += area
+  }
+  return 100*inner/all
+}
+
+// How many millimetres any place of the shirt beside the opening stands out in front of the jacket.
+function through(root) {
+  const jacket = part(root, 'Jacket'), shirt = part(root, 'Shirt'), rest = jacket.geometry.attributes.position, worn = shirt.geometry.attributes.position
+  const at = placed(jacket).map(p => p.multiplyScalar(1000)), cloth = faces(jacket).flat().flatMap(i => at[i].toArray()), drawn = new Set(shirt.geometry.index.array)
+  const ahead = new Vector3(0, 0, 1).transformDirection(part(root, 'upperChest').matrixWorld), points = placed(shirt)
+  const front = Array.from({ length: rest.count }, (_, i) => i).filter(i => rest.getZ(i) > .03)
+  let worst = 0, low = Infinity
+  for (let i = 0; i < rest.count; i++) low = Math.min(low, rest.getY(i))
+  for (const i of drawn) {
+    // The lowest part lies over the lap when the legs bend, and is measured against them above.
+    if (worn.getZ(i) < .03 || worn.getY(i) < low + .12) continue
+    const beside = Math.min(...front.filter(j => Math.abs(rest.getY(j) - worn.getY(i)) < .02 && rest.getX(j)*worn.getX(i) > 0).map(j => Math.abs(rest.getX(j))))
+    if (!(Math.abs(worn.getX(i)) > beside + .008)) continue
+    // From 40 mm behind it, the first cloth ahead is the jacket's.
+    const p = points[i].multiplyScalar(1000).addScaledVector(ahead, -40), far = hit(cloth, p, ahead)
+    if (far < 40) worst = Math.max(worst, 40 - far)
+  }
+  return worst
+}
+
+test('a jacket hangs outside the legs and the shirt on every body, standing, in the four actions and on a seat', () => {
+  for (const [n, body] of bodies.entries()) for (const detail of ['high', 'low']) {
+    const options = { ...base, ...body, detail, jacket: n % 2 ? 'zip' : 'blazer' }, what = JSON.stringify(options), { root } = human(options)
+    const look = when => {
+      root.updateMatrixWorld(true)
+      const share = buried(root), out = through(root)
+      assert.ok(share < 4.5, `${share.toFixed(1)} % of the hem in a leg, ${when} ${what}`)
+      assert.ok(out < 4, `the shirt ${out.toFixed(1)} mm through, ${when} ${what}`)
+    }
+    look('standing')
+    for (const action of humanActions(root)) for (const t of action.name === 'Sit' ? [1] : [.25, .75]) { action.sample(t*action.duration); look(action.name + ' ' + t) }
+  }
+})
+
+test('a jacket goes with crossed legs and a hand on a table', () => {
+  for (const [options, most] of [[{ jacket: 'blazer', legs: 'left-knee' }, 8], [{ jacket: 'zip', legs: 'right-ankle', detail: 'low' }, 8], [{ jacket: 'blazer', rest: 'left' }, 4.5], [{ jacket: 'zip', rest: 'both', top: 't-shirt', detail: 'low' }, 4.5]]) {
+    const { root } = human({ ...base, stand: 'seat', ...options }), share = buried(root)
+    assert.ok(share < most, `${share.toFixed(1)} % ${JSON.stringify(options)}`)
+    assert.ok(placed(part(root, 'Jacket')).every(p => p.toArray().every(Number.isFinite)))
+  }
+  assert.ok(part(human({ ...base, stand: 'seat', jacket: 'blazer', legs: 'left-knee', bottom: 'skirt' }).root, 'Jacket'))
+})
+
+test('a long sleeve is one whole cloth from the shoulder to the cuff at any bend, with no arm drawn under it', () => {
+  for (const options of [{ jacket: 'blazer' }, { jacket: 'zip', top: 't-shirt' }, { sleeves: 'long' }, { top: 'roll-neck' }]) for (const detail of ['high', 'low']) {
+    const { root } = human({ ...base, ...options, detail }), what = JSON.stringify({ ...options, detail }), sleeves = part(root, options.jacket ? 'Jacket' : 'Sleeves')
+    const { position, skinIndex, skinWeight } = sleeves.geometry.attributes, elbow = part(root, 'leftLowerArm').getWorldPosition(new Vector3())
+    // Skin starts again inside the cuff, or at low detail at least below what bends.
+    const skin = part(root, 'Skin'), high = Math.max(...[...new Set(skin.geometry.index.array)].filter(i => skin.geometry.attributes.position.getX(i) > .17 && skin.geometry.attributes.position.getY(i) < 1.4).map(i => skin.geometry.attributes.position.getY(i)))
+    const cuff = Math.min(...Array.from({ length: position.count }, (_, i) => i).filter(i => position.getX(i) > .17).map(i => position.getY(i)))
+    assert.ok(high > cuff + .015 && high < elbow.y - .045, `${high} ${cuff} ${what}`)
+    // Bend the elbow: no edge between the two bones stretches open, since both sides share their vertices.
+    const at = degrees => { part(root, 'leftLowerArm').rotation.x = -degrees*Math.PI/180; root.updateMatrixWorld(true); return placed(sleeves) }
+    const straight = at(0), bent = at(150), bones = sleeves.skeleton.bones.map(b => b.name)
+    assert.ok(bent.flatMap(p => p.toArray()).every(Number.isFinite))
+    const shared = Array.from({ length: position.count }, (_, i) => i).filter(i => bones[skinIndex.getX(i)] === 'leftLowerArm' && skinWeight.getY(i) > 0)
+    assert.ok(shared.length >= 12, `${shared.length} vertices bend with both bones ${what}`)
+    for (const face of faces(sleeves)) for (let k = 0; k < 3; k++) {
+      const [a, b] = [face[k], face[(k + 1)%3]], before = straight[a].distanceTo(straight[b]), after = bent[a].distanceTo(bent[b])
+      assert.ok(after < before + .09, `${before} ${after} ${what}`)
+    }
+  }
+})
+
+test('jackets, the roll-neck and long sleeves can be combined, and unknown choices are refused', () => {
+  const worn = o => human({ hair: 'none', ...o }).root
+  assert.ok(!part(worn({ shirt: 'none', jacket: 'blazer' }), 'Jacket'), 'no jacket without a shirt')
+  assert.ok(!part(worn({ top: 'roll-neck', tie: 'long' }), 'Tie'), 'no tie on a roll-neck')
+  assert.ok(!part(worn({ jacket: 'zip', watch: 'left-classic' }), 'Watch'), 'the sleeve covers a watch')
+  for (const bottom of ['skirt', 'dress']) assert.ok(part(worn({ jacket: 'blazer', bottom }), 'Jacket') && part(worn({ jacket: 'zip', bottom }), 'Skirt'))
+  const sand = part(worn({ jacket: 'blazer', jacketColour: 'sand' }), 'Jacket'), checked = part(worn({ jacket: 'blazer', jacketPattern: 'checks' }), 'Jacket')
+  assert.equal(sand.material.color.getHex(), new (sand.material.color.constructor)(clothColours.sand).getHex())
+  assert.equal(checked.material.map.name, 'checks')
+  for (const key of ['jacket', 'jacketColour', 'jacketPattern', 'sleeves', 'top']) assert.throws(() => human({ [key]: 'toString' }), RangeError)
+  const { parameters: p } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes.human
+  assert.deepEqual([p.jacket.enum, p.jacketColour.enum], [jacketCuts, Object.keys(clothColours)])
+})
+
+test('at low detail a jacket is light and joins the one mesh, and a GLB keeps it', async () => {
+  const { root } = human({ ...base, jacket: 'blazer', jacketPattern: 'marl', detail: 'low' })
+  assert.ok(part(root, 'Jacket').geometry.index.count/3 < 2200, String(part(root, 'Jacket').geometry.index.count/3))
+  const merged = human({ ...base, jacket: 'blazer', detail: 'low', meshes: 'merged' }).root
+  assert.ok(!part(merged, 'Jacket') && part(merged, 'Figure').userData.parts)
+  installCanvas()
+  const data = await new GLTFExporter().parseAsync(root, { binary: true }), { scene } = await new GLTFLoader().register(pixelRows).parseAsync(data, '')
+  assert.deepEqual(part(scene, 'Jacket').geometry.attributes.position.array, part(root, 'Jacket').geometry.attributes.position.array)
+})

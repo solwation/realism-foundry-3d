@@ -235,6 +235,9 @@ export function* dressNeck(root, mesh, o, dyes, follow, spent) {
     for (let i = 0; i < cloth.position.length; i += 3) worn.push(new Vector3().fromArray(cloth.position, i).multiplyScalar(1000))
   }
   if (o.scarf !== 'none') {
+    // It lies over a jacket too.
+    const jacket = root.getObjectByName('Jacket')
+    if (jacket) { for (const i of jacket.geometry.index.array) drawn.push(i + worn.length); worn.push(...scaled(jacket)) }
     const cloth = new Cloth(), skin = root.getObjectByName('Skin'), body = scaled(skin), wall = [], near = p => abs(p.x) < 175 && p.y > throat.y - 160 && p.y < throat.y + 120
     for (const [list, faces] of [[worn, drawn], [body, skin.geometry.index.array]]) for (let i = 0; i < faces.length; i += 3) {
       if (!(i % 768) && spent()) yield
