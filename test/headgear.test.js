@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { DoubleSide, Raycaster, Triangle, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { hairStyles, human, humanRanges } from '../src/people.js'
+import { gazeRange, hairStyles, human, humanFace, humanRanges } from '../src/people.js'
 import { frameColours, glassesShapes, headphoneColours } from '../src/headgear.js'
 import { humanActions } from '../src/human-actions.js'
 import { pixelRows } from '../ci/pixels.js'
@@ -14,8 +14,10 @@ import { installCanvas } from '../tools/node-canvas.js'
 const shapes = glassesShapes.slice(1), part = (root, name) => root.getObjectByName(name)
 const middle = root => { const p = part(root, 'Eyes').geometry.attributes.position; return new Vector3().fromBufferAttribute(p, 0).add(new Vector3().fromBufferAttribute(p, p.count/2)).multiplyScalar(.5) }
 const local = (root, name) => {
-  const p = part(root, name).geometry.attributes.position, at = middle(root)
-  return Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i).sub(at).multiplyScalar(1000))
+  const mesh = part(root, name), at = middle(root)
+  // With the expressions and the gaze of a live face.
+  root.updateMatrixWorld(true)
+  return Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => mesh.getVertexPosition(i, new Vector3()).sub(at).multiplyScalar(1000))
 }
 const triangles = (root, name, floor = -Infinity) => {
   const v = local(root, name), { array } = part(root, name).geometry.index, out = []
@@ -55,7 +57,10 @@ function lensGap(root, points) {
   return gap
 }
 function fitted(options) {
-  const { root } = human(options), what = JSON.stringify(options), skin = triangles(root, 'Skin', -90)
+  return clear(human(options).root, JSON.stringify(options))
+}
+function clear(root, what) {
+  const skin = triangles(root, 'Skin', -90)
   const points = local(root, 'Glasses'), gaps = points.map(p => outside(skin, p)), least = keep => Math.min(...gaps.filter((_, i) => keep(points[i])))
   assert.ok(points.every(p => Number.isFinite(p.x + p.y + p.z)), what)
   assert.ok(Math.min(...gaps) > -.3, 'glasses in the skin: ' + Math.min(...gaps) + what)
@@ -90,6 +95,18 @@ test('a blink never moves the glasses', () => {
   for (const glasses of shapes) for (const look of [{}, { eyeSize: 1, noseSize: -1 }]) {
     const [open, shut] = [0, 1].map(blink => local(human({ ...look, glasses, blink }).root, 'Glasses'))
     assert.ok(Math.max(...open.map((p, i) => p.distanceTo(shut[i]))) < .3, glasses)
+  }
+})
+
+test('a live face stays clear of the glasses in every expression and gaze', () => {
+  const looks = [{}, { detail: 'low', weight: 1, eyeSize: 1 }, { figure: 0, age: 80, noseSize: -1, eyeSize: 1 }]
+  for (const [i, look] of looks.entries()) for (const glasses of i ? [shapes[i]] : shapes) {
+    const options = { ...look, glasses, hair: 'none', skeleton: 'humanoid', expressions: 'live' }, { root } = human(options), face = humanFace(root)
+    for (const [mix, side, up] of [[{ blink: 1 }, 1, 0], [{ blink: .5, smile: 1 }, -.7, .7], [{ blink: 0, smile: 1, speech: 1, pucker: 1 }, 0, 1], [{}, -1, 0], [{}, .7, -.7]]) {
+      face.set(mix)
+      face.look(side*gazeRange.side, up*(up > 0 ? gazeRange.up : gazeRange.down))
+      clear(root, JSON.stringify({ ...options, ...mix, side, up }))
+    }
   }
 })
 

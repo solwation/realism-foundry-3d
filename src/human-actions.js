@@ -1,4 +1,4 @@
-import { AnimationMixer, MathUtils, Skeleton, Vector3 } from 'three'
+import { AnimationMixer, Box3, MathUtils, Skeleton, Vector3 } from 'three'
 import { contacts, seatProp } from './body-contact.js'
 import { figurePart } from './merged-figure.js'
 import { placeFoot, poser, seatRange } from './skeleton.js'
@@ -53,7 +53,8 @@ function sitting(root, bones, size, held, seat) {
     return ankle
   })
   const turns = bones.flatMap(bone => {
-    if (held.some(side => bone.name.startsWith(side) && !/Leg|Foot|Shoulder/.test(bone.name))) return []
+    // The gaze of a live face stays with the host.
+    if (bone.name.endsWith('Eye') || held.some(side => bone.name.startsWith(side) && !/Leg|Foot|Shoulder/.test(bone.name))) return []
     const joint = p.bones.get(bone.name)
     return [{ bone, joint, rest: bone.quaternion.clone(), target: joint.quaternion.clone() }]
   })
@@ -129,9 +130,9 @@ export function humanActions(root, { seat = seatRange[2], height, clips = root.a
       !(part('Soles') || part('Feet')) || !(part('Trousers') || part('Briefs') && part('Legs'))) return []
   const held = sides.filter(side => figure.getObjectByName(side + 'Grip'))
   // A loaded GLB without a recipe still has its exact bind-pose crown.
+  // The box of the geometry would add the reach of a live face's targets.
   if (height === undefined) {
-    if (!skin.geometry.boundingBox) skin.geometry.computeBoundingBox()
-    height = skin.geometry.boundingBox.max.y
+    height = new Box3().setFromBufferAttribute(skin.geometry.attributes.position).max.y
   }
   if (!(height > 0) || !Number.isFinite(height)) throw RangeError('Invalid figure height')
   const size = height/1.75

@@ -141,6 +141,10 @@ async function use(path) {
           if (!rig.getObjectByName('Seat') || hips.position.equals(start)) throw Error('Sit did not start')
           actions.at(-1).reset()
           if (rig.getObjectByName('Seat') || !hips.position.equals(start) || rig.animations.length) throw Error('Human did not reset')
+          const live = lib.human({ skeleton: 'humanoid', detail: 'low', expressions: 'live' }).root, face = lib.humanFace(live)
+          face.set({ smile: 1, blink: .5 })
+          face.look(.2, -.1)
+          if (lib.humanFace(rig) || !live.getObjectByName('Skin').morphTargetInfluences.includes(1) || !live.getObjectByName('leftEye').quaternion.y) throw Error('Missing live face')
         }
         const pours = kind === 'espresso' && modules.find(m => m.pourEspresso)
         if (pours) {

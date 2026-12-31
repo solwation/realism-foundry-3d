@@ -3,6 +3,7 @@ import { waterfrontMotion } from '../src/waterfront.js'
 import { rackMotion } from '../src/bar-tools.js'
 import { clothMotion } from '../src/cloth.js'
 import { humanActions } from '../src/human-actions.js'
+import { expressions, gazeRange, humanFace } from '../src/human-face.js'
 import { espressoActions } from '../src/espresso-actions.js'
 import { AnimationMixer, Vector3 } from 'three'
 
@@ -135,6 +136,21 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     }
     demo('Look around', turn('neck', 'rotateY', t => .18 * sin(t)), turn('head', 'rotateY', t => .43 * sin(t)))
     demo('Nod', turn('head', 'rotateX', t => .24 * sin(2 * t)))
+    const face = humanFace(root)
+    if (face) {
+      // One expression after the other for two seconds each, then back to those chosen in the recipe.
+      const start = face.get(), rest = Object.fromEntries(expressions.map(name => [name, 0]))
+      demo('Expressions', t => {
+        const at = expressions[Math.floor((t ?? 0) / 2) % expressions.length]
+        face.set(t === null ? start : { ...rest, [at]: (1 - Math.cos(tau * t / 2)) / 2 })
+      })
+      // The eyes go round the edge of their reach and blink on the way.
+      demo('Move the eyes', t => {
+        const out = Math.min(1, t ?? 0), up = Math.cos(t ?? 0)
+        face.look(gazeRange.side * sin(t ?? 0) * out, (up > 0 ? gazeRange.up : gazeRange.down) * up * out)
+        face.set(t === null ? start : { ...start, blink: Math.max(start.blink, 1 - 6 * Math.abs(t % 3 - 1.5)) })
+      })
+    }
   }
   if (kind === 'dog') {
     if (setPose) {

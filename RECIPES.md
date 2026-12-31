@@ -138,7 +138,7 @@ link keeps the recipe or saved file and always opens at rest.
   Try the door on Drinks fridge or the horn, record and crank on Horn
   gramophone. In Tools, a dog has extra controls such as breathing and,
   when standing, walking in place. A human with a humanoid skeleton can
-  turn or nod its head. Demos never add animation tracks to a GLB.
+  turn or nod its head, and with live expressions show them and move its eyes. Demos never add animation tracks to a GLB.
 - Pan to see loose fabric move. Try [Walker](examples/walker.glb), the
   [Fir wreath](examples/wreath.glb) or a bow in Tools. Hold **Space** and
   drag, slide two fingers or focus the preview and hold **Space** while
@@ -2221,9 +2221,10 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   fuller, the nose is finer and the neck slimmer. At 1 the face is the stored man's.
 - **headWidth**, **headLength**, **jaw**, **eyeSize**, **noseSize**, **noseWidth**, **ears**
   and **brows** vary the face from −1 to 1. 0 is the middle for that figure.
-- **smile**, **speech** and **blink** are expressions from 0 to 1. At rest the lips meet. Speech
-  lowers the jaw and the lower lip. The upper lip stays. A blink brings the upper lid down over
-  the eye to the lower one, with its lashes.
+- **smile**, **speech**, **blink** and **pucker** are expressions from 0 to 1. At rest the lips
+  meet. Speech lowers the jaw and the lower lip. The upper lip stays. A blink brings the upper
+  lid down over the eye to the lower one, with its lashes. A pucker draws the corners of the
+  mouth together and the lips forward, as in “oo”.
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
 - Choose **None** (`"none"`) for **shirt**, **trousers** or **shoes** independently.
@@ -2304,6 +2305,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **animation** defaults to `none`. Choose `walk` with **stand** set to `flat` and
   **skeleton** set to `humanoid`. On other ground or without the rig, the studio
   locks the control and the generator returns the chosen pose without a clip.
+- **expressions** defaults to `none`, a face fixed as built. Choose `live` with **skeleton** set
+  to `humanoid` to change the expressions and the gaze afterwards. See [Live face](#live-face).
   Existing recipes and links keep their original pose.
 - **meshes** defaults to `parts`. Choose `merged` with **detail** set to `low` to
   [draw the whole person in one call](#one-mesh-for-a-room-full-of-people). High detail always has its parts.
@@ -2446,7 +2449,7 @@ npm run make -- human walker.glb '{"height":1.72,"skin":"tan","shirt":"teal","tr
 ```
 
 Whatever the pose, a figure without a skeleton is a statue of plain meshes. With
-`humanoid` the body and clothes share the same 52 bones. Props stay rigid.
+`humanoid` the body and clothes share the same 52 bones. A [live face](#live-face) has four more for the eyes. Props stay rigid.
 
 - The bones have the names of [VRM's humanoid](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md):
   `hips`, `spine`, `chest`, `upperChest`, `neck`, `head`, and for `left` and `right`
@@ -2526,6 +2529,70 @@ function tick(seconds) {
 Pass `animations: root.animations` to Three.js's GLTFExporter. With GLTFLoader,
 take the clip from `gltf.animations` and use `gltf.scene.getObjectByName('Human')`
 for the root. Use `SkeletonUtils.clone` for independent copies.
+
+### Live face
+
+```sh
+npm run make -- human talker.glb '{"skeleton":"humanoid","expressions":"live","smile":0.2}'
+```
+
+With `expressions: 'live'` the figure smiles, speaks, blinks, puckers and looks around without
+being built again:
+
+```js
+import { human, humanFace } from './realism-foundry-3d/people.js'
+
+const { root } = human({ skeleton: 'humanoid', expressions: 'live' })
+const face = humanFace(root)          // null for a figure without live expressions
+face.set({ smile: .4, blink: 1 })     // any of smile, speech, blink and pucker, 0–1. The others stay
+face.look(.25, -.1)                   // radians: toward the figure's own left, then up
+face.get()                            // { smile: .4, speech: 0, blink: 1, pucker: 0 }
+```
+
+`look` turns both eyes up to 0.3 rad to either side, 0.2 up and 0.3 down, which `gazeRange` holds. Aside
+and up or down together the reach is an ellipse: `(side/0.3)² + (up/0.2)²` is at most 1, with 0.3 for
+down. A gaze outside it is refused with a RangeError, so turn the `head` and `neck` bones for more.
+
+The upper lids follow the eyes. They lift when the figure looks up or aside and sink when it looks down,
+so more than half of each pupil shows from the front out to the edge of the reach. There is no need to add
+**blink** for that. The exception is an old face at low detail that looks nearly straight ahead: its lids
+hang over more than half of one pupil, as they do without a live face. A blink of 1 closes the eyes whatever they look at, `get().blink` is always the value
+that you set, and `set` and `look` can come in any order. The pose is read back from the figure, so this
+also holds for a new `humanFace` on the same figure or on a loaded GLB.
+
+Skin, lashes, mouth, brows and beard follow together, and the neck stays where it meets the body.
+Every mix of expressions has the shape of the same figure built with those values. The recipe's own
+**smile**, **speech**, **blink** and **pucker** are where the live ones start. The
+[actions](#human-actions) and clips move the body only, so set the face before, during or after them.
+
+Live expressions and the gaze work with [merged figures](#one-mesh-for-a-room-full-of-people) too, where the targets lie on `Figure`.
+
+The file holds the expressions as morph targets named `smile`, `speech`, `blink` and `pucker` on
+`Skin`, `Eyes`, `Lashes`, `Mouth` and `Bristles`, each on the meshes that it moves. A fifth, `lids`,
+raises the upper lids for the gaze. The eyes turn on two more bones, `leftEye` and `rightEye` as in VRM. Each lies in a `leftEyeSocket` or
+`rightEyeSocket` scaled to the eye, so turn the eye bones and leave the sockets alone. With
+GLTFLoader use `humanFace(gltf.scene)`, or drive the targets and bones from any engine. Then set `lids`
+yourself: 1 for eyes that look all the way up, 0.75 all the way aside and -0.4 all the way down, times
+1 minus the blink.
+
+What it adds to a GLB, in kB, with the default hair and clothes:
+
+| Figure | Without | Live | Live, gzip |
+| --- | ---: | ---: | ---: |
+| `detail: "high"` | 2,035 | 3,171 | 1,339 |
+| `detail: "high"`, full beard | 3,779 | 6,652 | 2,802 |
+| `detail: "low"` | 571 | 827 | 417 |
+| `detail: "low"`, `meshes: "merged"` | 548 | 1,074 | 403 |
+| `detail: "low"`, full beard | 714 | 1,043 | 563 |
+
+Building a high figure takes about 0.1 s longer. For a crowd choose `detail: "low"` and give only the nearest
+guests a live face. Triangles stay the same.
+
+A built blink also darkens the eye behind the lids. Morph targets in glTF carry no colour, so on a
+very old face with the largest eyes a pale corner can show between closed lids. With a low eye
+(**detail** or **eyeDetail** `low`) a live eye has no raised cornea, and it sinks back and rolls up a little
+as the lids close, since it would show through them. The few triangles of a low lid open wider than a
+real one when the figure looks up or aside. At a few metres that reads as a glance. Use high for a close-up.
 
 ### Human actions
 
@@ -2749,7 +2816,7 @@ npm run make -- human listener.glb '{"headphones":"over-ear","headphonesColour":
 [Both are fitted](src/headgear.js) to the drawn head, so they follow every face slider and age. The pads of
 the glasses rest on the sides of the nose and the arms on the tops of the ears. The front stands
 clear of the brows, cheeks and lashes with the lids open or shut. A blink that a host adds later
-therefore stays behind the lenses. The foam of the headphones follows the head round each ear, and
+therefore stays behind the lenses, and so does every expression and gaze of a [live face](#live-face). The foam of the headphones follows the head round each ear, and
 the hair under the cups and the band is pressed flat. The band tilts forward of a bun or a high tail.
 
 The meshes are `Glasses`, `Lenses` and `Headphones`. They follow the head bone in every pose and action.

@@ -14,11 +14,12 @@ import { cross, normalsOf, surfaceGeometry, unit } from './patches.js'
 import { roomTriangles } from './people-detail.js'
 import { mergeFigure } from './merged-figure.js'
 import { humanData } from './human-data.js'
+import { addTargets, expressions, targetNames } from './human-face.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, growHair, hairStyles, jitter, lipLow, noise, strandTexture } from './hair.js'
 import { buildBones, gripRange, headingOf, holdUp, placeFoot, poser, seatRange } from './skeleton.js'
 import { byteGain, gainByte, savedSkin, skinLayout, skinMap, skinNames, skinPlace, skinRanges } from './skin-map.js'
-import { eyeball, eyeShape, irisTexture, lashes, lidAt, lidLines, lidShade, lipAt, lipLine, lipMarks, lipSides, shut, shutLines, tears } from './face-detail.js'
+import { eyeball, eyeShape, irisTexture, lashes, lidAt, lidLines, lidShade, lift, liftLines, lipAt, lipLine, lipMarks, lipSides, shut, shutLines, tears } from './face-detail.js'
 
 // One generator for whole adults. Head, hands, clothes and shoes share a surface
 // built by tools/human-data.js, so a face always fits its body. Invented people only.
@@ -37,6 +38,7 @@ export const clothColours = {
   sand: 0xb7a684, ochre: 0xc9912e, red: 0xa5382f, purple: 0x6a4a90, denim: 0x3f5673, black: 0x1f2125
 }
 export { humanActions } from './human-actions.js'
+export { gazeRange, humanFace } from './human-face.js'
 export { beardStyles, hairStyles, savedSkin, skinLayout, skinMap, skinNames }
 
 /** Numbers as [least, most, default]. Shape and face values are 0 at the middle. */
@@ -51,7 +53,7 @@ export const humanRanges = {
   seed: [0, 65535, 1], pores: [0, 1, .5], freckles: [0, 1, 0], moles: [0, 12, 2], blotches: [0, 1, .4],
   shoeSize: [.92, 1.08, 1], heelRise: [.018, .042, .036], hatSize: [.85, 1.15, 1],
   seat: seatRange, grip: gripRange, // metres
-  smile: [0, 1, 0], speech: [0, 1, 0], blink: [0, 1, 0]
+  smile: [0, 1, 0], speech: [0, 1, 0], blink: [0, 1, 0], pucker: [0, 1, 0]
 }
 
 /** Shirt → None keeps the sports bra until the last tenth of the Figure slider. */
@@ -218,6 +220,9 @@ function chestDetail(points, { first, count, nipples }) {
   return colours
 }
 
+// How far a full pucker brings the lips forward, in millimetres, and how much closer together, by the distance from the middle.
+const pursed = across => [6*(1-ease(across, 8, 36)), .34*(1-ease(across, 20, 46))]
+
 // The face sliders, colours and expressions, in millimetres around the eyes.
 function face(body, o, skinPart) {
   const { points, eyes, nose, mouth } = body, rest = load().shapes[0], marks = load().marks
@@ -243,9 +248,13 @@ function face(body, o, skinPart) {
     // Expressions, on the finished proportions. The jaw takes what lies below the lips with it.
     const below = ease(-(y/length-mouthY), .15, 1.15), drop = ease(z, mouthZ-32, mouthZ+4)*(1-ease(ax, 8, 31))*head
     const smile = bump(ax-24, 18)*bump(y/length-mouthY, 21)*ease(z, mouthZ-24, mouthZ+4)
-    return { at: [x, y, z], ax, socket, ear, below, drop, smile, side }
+    // A pucker moves the space round the mouth as one, so lips that meet stay together.
+    const purse = (1-ease(Math.abs(y/length-mouthY), 9, 25))*ease(z, mouthZ-32, mouthZ-8)*head
+    return { at: [x, y, z], ax, socket, ear, below, drop, smile, purse, side }
   }
   const { lips: lipOf, lids, rest: home } = mouthAndLids(), first = skinPart.first, bent = new Array(skinPart.count)
+  // For live expressions: the vertices that each one moves, and where it takes them.
+  const moved = o.expressions === 'live' ? targetNames.map(name => ({ name, ids: [], at: [], face: { smile: 0, speech: 0, blink: 0, pucker: 0, [name]: 1 } })) : []
   for (let i = first; i < first + skinPart.count; i++) {
     const p = [points[3*i]*1000, (points[3*i+1]-eyeY)*1000, (points[3*i+2]-eyeZ)*1000]
     if (p[1] > -160 && Math.abs(p[0]) < 120) bent[i - first] = { p, ...bend(p) }
@@ -260,7 +269,7 @@ function face(body, o, skinPart) {
     const c = 3*(i - first), found = bent[i - first]
     let shade = 1, flush = 0
     if (found) {
-      const { at, ax, socket, ear, below, drop, smile, side, p: [, y, z] } = found, [rx, ry, rz] = home[i - first], lip = lipOf[i - first], wide = Math.abs(rx)
+      const { at, ax, socket, ear, below, drop, smile, purse, side, p: [, y, z] } = found, [rx, ry, rz] = home[i - first], lip = lipOf[i - first], wide = Math.abs(rx)
       const mx = Math.abs(restMark(marks + i, 0)), my = restMark(marks + i, 1) - restMark(3, 1), mz = restMark(marks + i, 2) - restMark(3, 2)
       const inner = (1-ease(mx, 17, 27))*(1-ease(Math.abs(my), 6, 17))*(1-ease(mz+.016*mx*mx, -2, 1))*ease(mz, -32, -18)
       const seam = bump(ry - lipLine(rx) + .4, 1.5)*(1 - ease(wide, 21.5, 25))*ease(rz, 9, 15)
@@ -280,20 +289,30 @@ function face(body, o, skinPart) {
         const along = (1 - .2*ease(wide, 8, 20))*(1 - ease(wide, 21.5, 23.2)), top = 1 - ease(-72.5 - ry, .3, 6), edge = 1 - ease(ry + 71.6, 0, 5)
         at[1] += (lip*top*(.6*apart + .3) - (1 - lip)*edge*.4*apart)*along
       }
-      const open = (lip >= 0 ? lip : below)*drop
-      at[1] += o.speech*-7*open + o.smile*5*smile
-      at[2] += o.speech*-2*open
-      at[0] += o.smile*side*3*smile
-      if (o.blink && near) {
-        const closed = shut(line, inEye(side || 1, at), o.blink)
-        at[1] = closed[1]*eye.up; at[2] = closed[2]
+      const open = (lip >= 0 ? lip : below)*drop, [x0, y0, z0] = at, [ahead, together] = pursed(ax)
+      const show = e => {
+        const to = [x0, y0, z0]
+        to[1] += e.speech*-7*open + e.smile*5*smile
+        to[2] += e.speech*-2*open + e.pucker*purse*ahead
+        to[0] += e.smile*side*3*smile - e.pucker*purse*together*x0
+        if (e.blink && near) {
+          const closed = shut(line, inEye(side || 1, to), e.blink)
+          to[1] = closed[1]*eye.up; to[2] = closed[2]
+        }
+        if (e.lids && near) to[1] = lift(line, inEye(side || 1, to), o.detail === 'low')[1]*eye.up
+        return [to[0]/1000, to[1]/1000 + eyeY, to[2]/1000 + eyeZ]
       }
-      points[3*i] = at[0]/1000; points[3*i+1] = at[1]/1000 + eyeY; points[3*i+2] = at[2]/1000 + eyeZ
+      points.set(show(o), 3*i)
+      for (const one of moved) {
+        const to = show(one.face)
+        if (to.some((v, k) => Math.fround(v) !== points[3*i + k])) { one.ids.push(i); one.at.push(...to) }
+      }
     }
     const fade = 1 - .45*tone
     colours.set([skin.r*shade*(1+.05*flush), skin.g*shade*(1-1.3*flush*fade), skin.b*shade*(1-flush*fade)], c)
   }
-  return { colours, eyeX, eyeY, eyeZ, width, length, eyeSize, mouthY, mouthZ, eye, lines }
+  for (const one of moved) one.at = Float32Array.from(one.at)
+  return { colours, eyeX, eyeY, eyeZ, width, length, eyeSize, mouthY, mouthZ, eye, lines, moved }
 }
 
 // One triangle list per cut, shared by every shape and pose.
@@ -320,6 +339,8 @@ function reduceDetail({ name, geometry }) {
       data[i*itemSize+k] = array[keep[i]*itemSize+k]
     geometry.setAttribute(key, new BufferAttribute(data, itemSize, normalized))
   }
+  for (const list of Object.values(geometry.morphAttributes)) for (const [n, { name, array }] of list.entries())
+    list[n] = Object.assign(new BufferAttribute(Float32Array.from(keep.flatMap(i => [...array.subarray(3*i, 3*i+3)])), 3), { name })
   geometry.setIndex(index.map(i => remap[i]))
 }
 
@@ -397,6 +418,7 @@ function stature({ points, joints }, look, { height, figure }, low, crown, numbe
     p[i+2] += head*(p[i+2] - axis)*(ratio - 1)
   }
   for (let i = 0; i < points.length; i += 3) adjust(points, i)
+  for (const { at } of look.moved) for (let i = 0; i < at.length; i += 3) adjust(at, i)
   for (const joint of joints) adjust(joint, 0)
   // Eyes, hair and hats use the original head units, including for points
   // on the shoulders where long locks come to rest.
@@ -414,7 +436,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
     glasses: 'none', glassesColour: 'black', lenses: 'clear', headphones: 'none', headphonesColour: 'black',
-    stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none', meshes: 'parts',
+    stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none', expressions: 'none', meshes: 'parts',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
   for (const [key, value] of Object.entries(options)) if (value !== undefined) o[key] = value
@@ -431,7 +453,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
+  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
@@ -439,6 +461,10 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   if (o.headphones !== 'none' && o.hat !== 'none') throw RangeError('The band of the headphones needs the crown of the head. Choose headphones or a hat')
+  // A live face is built at rest. The chosen expressions are where its targets start.
+  const live = o.expressions === 'live' && rigs[o.skeleton], start = expressions.map(name => o[name])
+  if (live) for (const name of expressions) o[name] = 0
+  else o.expressions = 'none'
   const lowDetail = o.detail === 'low'
   if (lowDetail) o.hatDetail = o.shoeDetail = o.eyeDetail = o.trouserDetail = 'low'
   const facialHair = {}
@@ -487,26 +513,43 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   const joints = body.joints.map(([x, y, z]) => [x*scale, y*scale, z*scale])
   const footwear = shoes && !classic && fitShoes(o, clothColours[o.shoes], points, parts, scale, joints, number)
   if (classic) lastClassic(points, parts)
-  const normals = normalsOf(points, parts.flatMap(part => [...part.index]))
-  // Smooth adjoining skin patches, including where three meet at a shoulder.
-  function join(...names) {
-    const vertices = new Map()
-    for (const { name, first, count } of parts) if (names.includes(name)) {
-      for (let i = 3*first; i < 3*(first+count); i += 3) {
-        const key = [points[i], points[i+1], points[i+2]].join()
-        if (!vertices.has(key)) vertices.set(key, [])
-        vertices.get(key).push(i)
+  const smoothed = points => {
+    const normals = normalsOf(points, parts.flatMap(part => [...part.index]))
+    // Smooth adjoining skin patches, including where three meet at a shoulder.
+    function join(...names) {
+      const vertices = new Map()
+      for (const { name, first, count } of parts) if (names.includes(name)) {
+        for (let i = 3*first; i < 3*(first+count); i += 3) {
+          const key = [points[i], points[i+1], points[i+2]].join()
+          if (!vertices.has(key)) vertices.set(key, [])
+          vertices.get(key).push(i)
+        }
+      }
+      for (const positions of vertices.values()) if (positions.length > 1) {
+        const n = unit([0, 1, 2].map(k => positions.reduce((sum, i) => sum + normals[i+k], 0)))
+        for (const i of positions) normals.set(n, i)
       }
     }
-    for (const positions of vertices.values()) if (positions.length > 1) {
-      const n = unit([0, 1, 2].map(k => positions.reduce((sum, i) => sum + normals[i+k], 0)))
-      for (const i of positions) normals.set(n, i)
-    }
+    if (!shirt) join('skin', 'arms', 'chest', 'shoulders', 'midriff', 'tuck')
+    if (!trousers) join('legs', classic ? 'ankles' : 'feet')
+    return normals
   }
-  if (!shirt) join('skin', 'arms', 'chest', 'shoulders', 'midriff', 'tuck')
-  if (!trousers) join('legs', classic ? 'ankles' : 'feet')
+  const normals = smoothed(points)
+  // The whole body once more with each live expression at 1.
+  const faces = look.moved.map(({ name, ids, at }) => {
+    const p = points.slice()
+    ids.forEach((id, n) => p.set(at.subarray(3*n, 3*n + 3), 3*id))
+    return { name, points: p, normals: smoothed(p) }
+  })
   // Bones are only needed when the figure leaves its rest pose or keeps them.
-  const bones = (rigs[o.skeleton] || o.stand !== 'flat' || o.hold !== 'none') && buildBones(list, joints)
+  // A live eye turns inside a socket that carries its width and height, so it stays round under the lids.
+  const n = list.length, sockets = live ? [['leftEyeSocket', number('head')], ['leftEye', n], ['rightEyeSocket', number('head')], ['rightEye', n + 2]] : []
+  for (const [name] of sockets) joints.push([(name.startsWith('left') ? 1 : -1)*look.eye.middle/1000, eyeY, eyeZ].map(v => v*headScale))
+  const bones = (rigs[o.skeleton] || o.stand !== 'flat' || o.hold !== 'none') && buildBones([...list, ...sockets], joints)
+  if (live) for (const side of ['left', 'right']) {
+    bones.get(side + 'EyeSocket').scale.set(look.eye.across, look.eye.up, 1)
+    bones.get(side + 'EyeSocket').updateMatrixWorld(true)
+  }
   const ties = i => [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
 
   const root = new Group()
@@ -514,6 +557,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   const mesh = (name, source, material, ties, unit = scale) => {
     const { position, colours } = source
     const geometry = surfaceGeometry(source, unit)
+    if (source.moved) addTargets(geometry, source, source.moved, unit)
     if (bones) {
       // Which bones carry each vertex. What sits on the head goes with it.
       const index = [], weight = []
@@ -523,6 +567,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     }
     const part = new (bones ? SkinnedMesh : Mesh)(geometry, new MeshStandardMaterial({ metalness: 0, vertexColors: Boolean(colours), ...material }))
     part.name = name
+    for (const [key, i] of Object.entries(part.morphTargetDictionary ?? {})) part.morphTargetInfluences[i] = start[expressions.indexOf(key)] ?? 0
     root.add(part)
     return part
   }
@@ -536,7 +581,8 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   for (const { name, first, count, index } of parts) {
     const split = name === 'skin' && faceSurface(), pick = values => split ? split.of.flatMap(i => [...values.subarray(3*i, 3*i + 3)]) : values
     const instep = footwear && name === 'feet'
-    mesh(instep ? 'Instep' : name[0].toUpperCase() + name.slice(1), { position: pick(points.subarray(3*first, 3*(first + count))), normal: pick(normals.subarray(3*first, 3*(first + count))),
+    const surface = (points, normals) => ({ position: pick(points.subarray(3*first, 3*(first + count))), normal: pick(normals.subarray(3*first, 3*(first + count))) })
+    mesh(instep ? 'Instep' : name[0].toUpperCase() + name.slice(1), { ...surface(points, normals), moved: live && name === 'skin' && Object.fromEntries(faces.map(face => [face.name, surface(face.points, face.normals)])),
       colours: name === 'chest' ? tint : undefined,
       index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? bare, i => ties(first + (split ? split.of[i] : i)))
   }
@@ -549,6 +595,8 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   // The eyes look a little toward each other, as at somebody a pace away. The lids shade them.
   const fine = o.eyeDetail === 'high', iris = new Color(eyeColours[o.eyes]).multiplyScalar(1.5), white = new Color(0xd9d2c8), turn = [Math.cos(eyeShape.turn), Math.sin(eyeShape.turn)]
   const eyes = { position: [], normal: [], colours: [], uv: [], index: [] }, fringe = { position: [], normal: [], colours: [], index: [] }
+  // The same with closed lids, and the bone that carries each vertex: a live eye turns in its socket.
+  const shutEyes = { position: [], normal: [], index: [] }, shutFringe = { position: [], normal: [], index: [] }, liftFringe = { position: [], normal: [], index: [] }, carriers = []
   const tones = { iris, wall: iris.clone().multiplyScalar(.2), rim: white.clone().lerp(iris, .25).multiplyScalar(fine ? .62 : .7), white }
   const lash = facialHair.eyebrow.clone().lerp(new Color(0x050404), .75).lerp(new Color(0x8a8580), .35*o.grey), wet = new Color(0xc4978a)
   for (const side of [1, -1]) {
@@ -565,31 +613,42 @@ export function human({ skinMap: photo, held, ...options } = {}) {
       }
       for (let i = 0; i < from.index.length; i += 3) to.index.push(start + from.index[i], start + from.index[i + (side > 0 ? 1 : 2)], start + from.index[i + (side > 0 ? 2 : 1)])
     }
-    const ball = eyeball(lowDetail ? 'room' : o.eyeDetail), shaded = (tone, x, y, red = 0) => {
+    const ball = eyeball(lowDetail ? 'room' : o.eyeDetail, live && !fine), shaded = (tone, x, y, red = 0) => {
       // Behind closed lids the eye is in the dark, so no light corner shows where they meet.
       const [open, pink] = lidShade(lines, x, y), light = open*(1 - .8*ease(o.blink, .6, 1))
       eyes.colours.push(tone.r*light, tone.g*light*(1 - .3*pink*(1 - red)), tone.b*light*(1 - .27*pink*(1 - red)))
     }
-    put(eyes, ball, true, (i, x, y) => { shaded(tones[ball.part[i]], x, y); eyes.uv.push(ball.uv[2*i], ball.uv[2*i + 1]) })
+    put(eyes, ball, true, (i, x, y) => { shaded(tones[ball.part[i]], x, y); eyes.uv.push(ball.uv[2*i], ball.uv[2*i + 1]); carriers.push(n + (side > 0 ? 1 : 3)) })
+    // Coarse lids close a few millimetres in front of the eye and leave a slit. It sinks back and rolls up a little, or it would show.
+    if (live) put(shutEyes, fine ? ball : { ...ball, position: ball.position.map((v, i) => v + [0, 2, -5][i%3]) }, true, () => {})
     if (!fine) continue
     const moist = tears(lines), hairs = lashes(lines, o.blink, side > 0 ? 40 : 60)
-    put(eyes, moist, false, (i, x, y) => { shaded(wet, x, y, 1); eyes.uv.push(.02, .02) })
+    put(eyes, moist, false, (i, x, y) => { shaded(wet, x, y, 1); eyes.uv.push(.02, .02); carriers.push(number('head')) })
     put(fringe, hairs, false, i => fringe.colours.push(...[lash.r, lash.g, lash.b].map(v => v*hairs.tones[i])))
+    if (!live) continue
+    const closed = shutLines(look.lines[side], 1)
+    put(shutEyes, tears(closed), false, () => {})
+    put(shutFringe, lashes(closed, 1, side > 0 ? 40 : 60), false, () => {})
+    put(liftFringe, lashes(liftLines(look.lines[side]), 0, side > 0 ? 40 : 60), false, () => {})
   }
-  mesh('Eyes', eyes, { name: 'eyes', roughness: .24, map: irisTexture() }, undefined, headScale)
-  if (fine) mesh('Lashes', fringe, { name: 'lashes', roughness: 1, side: DoubleSide }, undefined, headScale)
+  mesh('Eyes', { ...eyes, moved: live && { blink: shutEyes } }, { name: 'eyes', roughness: .24, map: irisTexture() }, live ? i => [[carriers[i], 0, 0, 0], [255, 0, 0, 0]] : undefined, headScale)
+  if (fine) mesh('Lashes', { ...fringe, moved: live && { blink: shutFringe, lids: liftFringe } }, { name: 'lashes', roughness: 1, side: DoubleSide }, undefined, headScale)
   // The dark behind the lips, so an open mouth never shows the inside of the head.
-  const mouth = { position: [], index: [] }
-  for (let i = -11; i <= 11; i++) {
-    const x = 2.5*i, z = look.mouthZ - 1.5 - .018*x*x, a = (i + 11)*2
-    for (const y of [-6 - 7*o.speech, 4]) mouth.position.push(x*width/1000, eyeY + (look.mouthY + y)*length/1000, eyeZ + z/1000)
-    if (i > -11) mouth.index.push(a-2, a, a+1, a+1, a-1, a-2)
+  const mouthOf = ({ speech, pucker }) => {
+    const mouth = { position: [], index: [] }
+    for (let i = -11; i <= 11; i++) {
+      // It follows the lips forward and together, a little higher so no light falls in above it.
+      const x = 2.5*i, [ahead, together] = pursed(Math.abs(x)), z = look.mouthZ - 1.5 - .018*x*x + ahead*pucker, a = (i + 11)*2
+      for (const y of [-6 - 7*speech, 4 + 3*pucker]) mouth.position.push(x*(1 - together*pucker)*width/1000, eyeY + (look.mouthY + y)*length/1000, eyeZ + z/1000)
+      if (i > -11) mouth.index.push(a-2, a, a+1, a+1, a-1, a-2)
+    }
+    return { ...mouth, normal: normalsOf(mouth.position, mouth.index) }
   }
-  mesh('Mouth', { ...mouth, normal: normalsOf(mouth.position, mouth.index) }, { name: 'mouth', color: 0x2c1512, roughness: .7 }, undefined, headScale)
+  mesh('Mouth', { ...mouthOf(o), moved: live && Object.fromEntries(look.moved.map(({ name, face }) => [name, mouthOf(face)])) }, { name: 'mouth', color: 0x2c1512, roughness: .7 }, undefined, headScale)
   // The beard and brows follow the actual, coarser cheeks for this cut.
   const split = faceSurface()
   const roots = lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count).map(i => skin.first + split.of[i]) : skin.index
-  const strands = bristles(points, normals, roots, skin.first, o, ratio)
+  const strands = bristles([{ points, normals }, ...faces], roots, skin.first, o, ratio)
   const strandSize = lowDetail ? 3 : 5
   const growth = { roughness: .56, map: strandTexture(), alphaTest: .4, side: DoubleSide }, base = new Color(hairColours[o.hairColour]), silver = new Color(0xc4beb4), band = new Color(outer)
   // The texture's streaks darken the hair, so its colour is lifted to match. Bristles turn grey one by one.
@@ -602,7 +661,8 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     if (only !== null && hair.scalp[i]) c.lerp(bare.color, hair.scalp[i])
     return [c.r, c.g, c.b]
   })
-  if (strands.index.length) mesh('Bristles', { ...strands, colours: dyed(strands.tones, null) }, { name: 'bristles', roughness: .56, side: DoubleSide }, i => ties(strands.roots[Math.floor(i/strandSize)]), headScale)
+  // The raised lids end below the brows, so no hair needs a copy for them.
+  if (strands.index.length) mesh('Bristles', { ...strands, moved: live && Object.fromEntries(faces.map(({ name }, i) => [name, name !== 'lids' && strands.moved[i]])), colours: dyed(strands.tones, null) }, { name: 'bristles', roughness: .56, side: DoubleSide }, i => ties(strands.roots[Math.floor(i/strandSize)]), headScale)
   if (hair) {
     const position = hair.position.map((v, i) => v/1000 + [0, eyeY, eyeZ][i % 3])
     mesh('Hair', { position, uv: hair.uv, index: hair.index, colours: dyed(hair.tones, hair.band), normal: normalsOf(position, hair.index, true) }, { name: 'hair', ...growth }, i => {
@@ -771,9 +831,10 @@ function skinTexture(o, map, facialHair) {
 }
 
 // Beard, moustache and brows, hair by hair. Each is rooted in the skin, lies the way it grows and ends in a point.
-function bristles(points, normals, index, offset, o, ratio) {
-  const { at, eyeX, seam } = faceSurface(), beard = beardStyles[o.beard], out = { position: [], normal: [], tones: [], index: [], roots: [], regions: [] }, cells = { beard: [], brow: [] }
-  const place = i => [points[3*i], points[3*i+1], points[3*i+2]].map(v => v*1000/ratio)
+// The first of the faces decides where they grow. The others, a live face with each expression, only carry them along.
+function bristles(faces, index, offset, o, ratio) {
+  const { at, eyeX, seam } = faceSurface(), beard = beardStyles[o.beard], out = { position: [], normal: [], tones: [], index: [], roots: [], regions: [], moved: faces.slice(1).map(() => ({ position: [] })) }, cells = { beard: [], brow: [] }
+  const [{ points }] = faces, placeOn = points => i => [points[3*i], points[3*i+1], points[3*i+2]].map(v => v*1000/ratio), place = placeOn(points)
   for (let t = 0; t < index.length; t += 3) {
     const ids = [index[t], index[t+1], index[t+2]], home = [0, 1, 2].map(k => ids.reduce((s, i) => s + at[i - offset][k], 0)/3)
     if (home[1] < -135 || home[1] > 32 || home[2] < -92) continue
@@ -797,13 +858,18 @@ function bristles(points, normals, index, offset, o, ratio) {
       const w = [1 - u - v, u, v], blend = of => ids.reduce((s, i, k) => add(s, of(i), w[k]), [0, 0, 0]), home = blend(i => at[i - offset])
       const hair = shape(home, n)
       if (!hair) continue
-      const normal = unit(blend(i => [...normals.subarray(3*i, 3*i+3)])), root = blend(place), { flow, long, wide, lift, curl, tone } = hair
-      const lie = unit(add(flow, normal, -dot(flow, normal))), side = cross(lie, normal), first = out.tones.length
+      const { flow, long, wide, lift, curl, tone } = hair, first = out.tones.length
       // Bowed out from the root and in again toward the tip.
       const blade = room ? [[0, 0, 1], [1, .32, 0]] : [[0, 0, 1], [.5, .62, .8], [1, 1 - curl, 0]]
-      for (const [t, stand, thin] of blade) for (const s of thin ? [-1, 1] : [0]) {
-        const p = add(add(add(root, lie, long*t), normal, .1 + lift*stand), side, s*wide*Math.sqrt(group)*thin/2)
-        out.position.push(...p.map(q => q/1000)); out.normal.push(...unit(add(normal, side, s*.5))); out.tones.push(tone*(.84 + .3*t))
+      for (const [f, { points, normals }] of faces.entries()) {
+        const normal = unit(blend(i => [...normals.subarray(3*i, 3*i+3)])), root = blend(placeOn(points)), to = f ? out.moved[f - 1] : out
+        const lie = unit(add(flow, normal, -dot(flow, normal))), side = cross(lie, normal)
+        for (const [t, stand, thin] of blade) for (const s of thin ? [-1, 1] : [0]) {
+          const p = add(add(add(root, lie, long*t), normal, .1 + lift*stand), side, s*wide*Math.sqrt(group)*thin/2)
+          to.position.push(...p.map(q => q/1000))
+          // A hair barely turns with the face. Leaving that out halves what a beard adds.
+          if (!f) { out.normal.push(...unit(add(normal, side, s*.5))); out.tones.push(tone*(.84 + .3*t)) }
+        }
       }
       out.roots.push(ids[0]); out.regions.push(hair.region)
       out.index.push(first, first + 1, first + 2)

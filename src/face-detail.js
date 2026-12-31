@@ -1,5 +1,6 @@
 import { ClampToEdgeWrapping, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three'
 import { ease, jitter, noise } from './hair.js'
+import { gazeRange } from './human-face.js'
 
 // Eyes and lips for people.js: the eyeball with its iris, where the lids meet it, the lashes,
 // the tear line, which lip every vertex of the mouth belongs to and what is painted on the lips.
@@ -60,12 +61,16 @@ const builds = {
   room: { steps: 9, rows: [[0, rise(0), 'iris'], [2, rise(2), 'iris'], [4, rise(4), 'iris'], [IRIS, rise(IRIS), 'iris'], [IRIS, rise(IRIS), 'rim'], [7.3, 0, 'white'], [10, 0, 'white'], [12.8, 0, 'white'], [R, 0, 'white']] }
 }
 const balls = {}
-/** One eyeball looking along +Z: places, normals, where the iris map lies and what each vertex is. */
-export function eyeball(detail) {
-  if (balls[detail]) return balls[detail]
+/**
+ * One eyeball looking along +Z: places, normals, where the iris map lies and what each vertex is.
+ * round leaves out the low cornea's rise, which coarse lids cannot cover once the eye turns under them.
+ */
+export function eyeball(detail, round = false) {
+  const key = detail + round
+  if (balls[key]) return balls[key]
   const { steps, rows } = builds[detail], position = [], normal = [], uv = [], part = [], index = []
   for (const [row, [out, forward, name]] of rows.entries()) {
-    const z = forward || globe(out, 0), drawn = name === 'iris'
+    const z = !round && forward || globe(out, 0), drawn = name === 'iris'
     for (let i = 0; i < steps; i++) {
       const t = i*PI*2/steps, x = out*cos(t), y = out*sin(t), a = row*steps + i, b = row*steps + (i + 1) % steps
       position.push(x, y, z)
@@ -79,7 +84,7 @@ export function eyeball(detail) {
       if (row && rows[row - 1][0] !== out) { index.push(a - steps, a, b); if (rows[row - 1][0]) index.push(b, b - steps, a - steps) }
     }
   }
-  return balls[detail] = { position, normal, uv, part, index }
+  return balls[key] = { position, normal, uv, part, index }
 }
 function domeNormal(out, t) {
   const slope = (rise(out + .01) - rise(max(0, out - .01)))/(out ? .02 : .01)
@@ -156,6 +161,27 @@ export function shutLines(lines, blink) {
   const front = name => lines[name].map(([y, z], i) => { const [, up, forward] = shut(lines, [i - N, y, z], blink); return [up, forward] })
   return { ...lines, upper: move('upper', -overlap[0]), lower: move('lower', overlap[1]), upperFront: front('upperFront'), lowerFront: front('lowerFront') }
 }
+
+// How far the upper lid has to rise at `across` to clear the pupil at the edge of the live gaze.
+const rising = (lines, across) => {
+  const top = eyeShape.pupil + .5 + 13.2*sin(gazeRange.up)*(1 - ease(abs(across), 2, 9))
+  return max(0, top - lidAt(lines.upper, across))*ease(across - lines.inner, 0, 4)*ease(lines.outer - across, 0, 4)
+}
+/**
+ * Raises the upper lid, and the skin above it, for eyes that look as far as they go. Takes and returns a
+ * place like shut. In a coarse face one triangle can span the whole lid, so all the skin above the edge
+ * has to clear the pupil, and higher, since straight edges cut across the round of it.
+ */
+export function lift(lines, [across, up, forward], coarse) {
+  const upper = lidAt(lines.upper, across)
+  if (abs(across) > N || forward < -8 || up < (upper + lidAt(lines.lower, across))/2) return [across, up, forward]
+  const rise = coarse ? max(0, 8.5 - up)*max(ease(up - upper, .5, 2), ease(across - lines.inner, -6, 1)*ease(lines.outer - across, 0, 4))
+    : rising(lines, across)*(1 - ease(up - upper, 0, 9))
+  return [across, up + rise*ease(forward, -8, 2), forward]
+}
+/** The same lines with the upper lid raised. */
+export const liftLines = lines => ({ ...lines, upper: lines.upper.map((y, i) => y + rising(lines, i - N)),
+  upperFront: lines.upperFront.map(([y, z], i) => lift(lines, [i - N, y, z]).slice(1)) })
 
 /** How the lids shade a place on the eyeball: [light left, how red]. The lashes and the brow keep light off the top. */
 export function lidShade(lines, across, up) {

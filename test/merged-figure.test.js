@@ -7,7 +7,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
 import { clothMotion } from '../src/cloth.js'
 import { figurePart, mergeFigure, partBox } from '../src/merged-figure.js'
-import { human, humanActions } from '../src/people.js'
+import { targetNames } from '../src/human-face.js'
+import { gazeRange, human, humanActions, humanFace } from '../src/people.js'
 import { installCanvas } from '../tools/node-canvas.js'
 
 const guests = [
@@ -162,5 +163,23 @@ test('a merged person in a GLB still finds its parts, walks and sits', async () 
     for (const r of [root, scene]) { humanActions(r, { height: 1.75 }).find(action => action.name === name).sample(.8); r.updateMatrixWorld(true) }
     for (let i = 0; i < figure.geometry.attributes.position.count; i += 97)
       assert.ok(root.getObjectByName('Figure').getVertexPosition(i, p).distanceTo(figure.getVertexPosition(i, q)) < 1e-5, name)
+  }
+})
+
+test('live expressions and the gaze work in one mesh', () => {
+  const pair = both({ skeleton: 'humanoid', expressions: 'live', smile: .4, beard: 'full', glasses: 'square' }), { morphTargetDictionary } = pair[1].getObjectByName('Figure')
+  assert.deepEqual(Object.keys(morphTargetDictionary).sort(), [...targetNames].sort())
+  assert.equal(humanFace(pair[1]).get().smile, .4)
+  assert.equal(apart(pair, 1), 0)
+  for (const values of [{ smile: 0, blink: 1 }, { smile: 1, speech: 1, blink: .4, pucker: .7 }]) {
+    // Up, aside and down: the lids of the one mesh follow the eyes as those of the parts do.
+    for (const [side, up] of [[0, gazeRange.up], [-.2, .1], [.2, -.2]]) {
+      for (const root of pair) { humanFace(root).set(values); humanFace(root).look(side, up); humanActions(root)[1].sample(.4) }
+      const [parts, merged] = pair.map((root, i) => { const { morphTargetDictionary: at, morphTargetInfluences: w } = root.getObjectByName(i ? 'Figure' : 'Skin'); return w[at.lids] })
+      assert.equal(merged, parts)
+      assert.equal(values.blink === 1, merged === 0)
+      assert.equal(humanFace(pair[1]).get().blink, values.blink)
+      assert.equal(apart(pair, 1), 0)
+    }
   }
 })
