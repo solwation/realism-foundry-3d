@@ -206,11 +206,13 @@ function fringeAt(cut, u, v, line) {
 
 /**
  * The hair of one head. skin and shirt are lists of triangles in local millimetres.
+ * length scales how far it hangs and stands off the head, from about .5 to 1.3.
  * Returns position, uv, tones and index, or null for a shaved head.
  */
-export function growHair(name, { skin, shirt, age, figure, detail = 'high' }) {
-  const style = hairStyles[name]
-  if (!style) return null
+export function growHair(name, { skin, shirt, age, figure, detail = 'high', length = 1 }) {
+  const cut = hairStyles[name]
+  if (!cut) return null
+  const style = length === 1 ? cut : { ...cut, top: cut.top*length, front: cut.front*length, sides: cut.sides*length, fall: cut.fall && { ...cut.fall, length: cut.fall.length*length } }
   const { fall, knot, curls, bare, clipped } = style, sheet = new Sheet(), fine = detail === 'high', room = detail === 'room'
   // Full hair, low hair on a full figure, and low detail for the entire figure.
   const samples = (high, low, distant) => fine ? high : room ? distant : low

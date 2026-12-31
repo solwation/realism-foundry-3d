@@ -2508,6 +2508,14 @@ A glass held less than 5 cm above its foot, such as a tumbler, gets a level hand
 forearm stays above the table. A project with its own rigged figures can install the
 `grip` module alone and call `holdVessel` with a `poser` on bones named as here.
 
+A project with a head of its own can install the `hair` module alone. `growHair(style, { skin,
+shirt, age, figure, detail, length })` in [hair.js](src/hair.js) takes the triangles of the
+bare head and of the clothed shoulders in millimetres from the middle of the eyes, and returns
+the hair in the same place. Draw it with `strandTexture()`, `alphaTest: .4` and both sides,
+in vertex colours made from `tones`. Skin shows through by `scalp`, `band` is the hair tie, and
+`light()` tells how much the hair darkens a point of the skin. `length` from .5 to 1.3 cuts or
+lets out any style. Detail `low` has 1,600–5,700 triangles and `room` 550–1,450.
+
 [skeleton.js](src/skeleton.js) holds the bones and poses. With a mug, the grip
 node sits on the centreline at the outermost bend of the handle and already
 carries the cup. The index passes through the opening, the thumb presses down
