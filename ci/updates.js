@@ -37,7 +37,7 @@ async function check(browser, base, mode) {
       if (stale) return route.fulfill({ path:join(root, 'dist/index.html') })
     }
     const version = url.searchParams.get('v')
-    if (/\.(js|css|glb)$/.test(path) || path === 'catalog.json') {
+    if (/\.(js|css|glb|webp)$/.test(path) || path === 'catalog.json') {
       if (![before.id, after.id].includes(version)) errors.push('Unversioned ' + path)
       if (path.endsWith('.glb') && hold) await hold
     }
@@ -173,7 +173,7 @@ async function check(browser, base, mode) {
 }
 try {
   for (const dir of ['tools','site','src']) cpSync(join(root,dir), join(fixture,dir), {recursive:true})
-  for (const dir of ['examples','node_modules']) symlinkSync(join(root,dir), join(fixture,dir), 'junction')
+  for (const dir of ['examples','thumbnails','node_modules']) symlinkSync(join(root,dir), join(fixture,dir), 'junction')
   for (const file of ['package.json','catalog.json','LICENSE','icon.png']) cpSync(join(root,file), join(fixture,file))
   appendFileSync(join(fixture,'src/materials.js'), "\ndocument.documentElement.dataset.materials='new'\n")
   const changed = structuredClone(catalog)

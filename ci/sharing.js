@@ -70,6 +70,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   }
   await page.context().grantPermissions(['clipboard-read','clipboard-write'])
   await page.getByRole('button', { name: 'Walnut clock' }).click()
+  await page.waitForFunction(() => document.getElementById('title').textContent === 'Walnut clock' && !document.getElementById('share').disabled)
   const original = await copy(page)
   const editor = await open(original, 'saved')
   await editor.click('#edit')

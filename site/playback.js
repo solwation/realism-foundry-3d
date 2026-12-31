@@ -217,7 +217,7 @@ export function playback(stage, draw, controls) {
   const description = panel.querySelector('#animation-source')
   const shift = new Vector3()
   // `held` is the time at which an action that plays once came to rest. Its last pose stays without redrawing.
-  let list = [], playing, frame, start, last, held, cloth
+  let list = [], playing, frame, start, last, held, cloth, pausedHidden = false, hiddenAt = 0
   function state() {
     stage.dataset.playing = String(frame != null)
     stopButton.disabled = !playing
@@ -230,9 +230,36 @@ export function playback(stage, draw, controls) {
       ? playing.source + ' · ' + select.selectedIndex + ' of ' + list.length
       : list.length === 1 ? list[0].source + ' · 1 action' : list.length + ' actions'
   }
+  // Pause animation frames while the tab is hidden to avoid background CPU/GPU work.
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (frame != null) {
+          cancelAnimationFrame(frame)
+          frame = null
+          pausedHidden = true
+          hiddenAt = performance.now()
+        }
+      } else if (pausedHidden) {
+        pausedHidden = false
+        const now = performance.now()
+        if (start != null) start += now - hiddenAt
+        if (last != null) last = now
+        if (playing || (cloth && !cloth.sleeping)) {
+          frame = requestAnimationFrame(step)
+        }
+      }
+    })
+  }
   // Combine all pointer changes in a frame, then step the cloth once,
   // after posing. A large drag must stay below the solver's teleport limit.
   function step(now) {
+    if (typeof document !== 'undefined' && document.hidden) {
+      frame = null
+      pausedHidden = true
+      hiddenAt = now
+      return
+    }
     shift.multiplyScalar(controls.getDistance()).clampLength(0, .35)
     let settling = false, resting = false
     if (playing) {
@@ -274,6 +301,7 @@ export function playback(stage, draw, controls) {
     return true
   }
   function stop() {
+    pausedHidden = false
     if (!playing && frame == null && !cloth?.sleeping) return
     cancelAnimationFrame(frame)
     if (playing) playing.reset()

@@ -32,20 +32,19 @@ import { counterFront, cofferedCeiling } from './src/joinery.js'
 import { bareChestFrom, human } from './src/people.js'
 import { partBox } from './src/merged-figure.js'
 import { dog } from './src/dog.js'
-import { clone } from './addons/utils/SkeletonUtils.js'
 import { modelHash, readModel, settings } from './tools/share.js'
 import { asset, resume, watchUpdates } from './updates.js'
 import { playback } from './site/playback.js'
 import { photoDialog } from './photo-skin.js'
 import { studioLight } from './studio-light.js'
 import { segmentPanel } from './segments.js'
-import { placeOf, searcher } from './search.js'
+import { computeCameraFrame, disposeObject } from './framing.js'
+import { createLibraryIndex } from './library.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
 const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
-const buttons=new Map() // The library's button for each saved entry.
-let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
+let catalog,kind,params,root,active,renderer,close=false,photoSkin=null,contextLost=false
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
 // OrbitControls handles two-finger pan and pinch as a single gesture.
@@ -70,7 +69,10 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{if(e.code==='Space')releaseSpace()})
 window.addEventListener('blur',releaseSpace)
 canvas.addEventListener('blur',releaseSpace)
-document.addEventListener('visibilitychange',releaseSpace)
+document.addEventListener('visibilitychange',()=>{
+  releaseSpace()
+  if(!document.hidden && !contextLost && root)draw()
+})
 canvas.addEventListener('pointerdown',e=>{
   if(!space||e.pointerType!=='mouse'||e.button!==0||!controls.enabled)return
   e.stopImmediatePropagation()
@@ -95,6 +97,7 @@ const player=playback($('stage'),()=>{
 },controls)
 const adviseSegments=segmentPanel(()=>({catalog,kind,params,root,make:factories[kind],camera,height:canvas.height}))
 function draw(){
+  if(contextLost || document.hidden || !renderer)return
   // Keep the markings distinct from the face even on a 3 m × 5 mm clock.
   // At the closest zoom the rim is still over a third of the distance away.
   const near=kind==='clock'?controls.getDistance()*.2:.001
@@ -131,14 +134,9 @@ function frame(bounds){
   endPan()
   player.resetPan()
   bounds??=new T.Box3().setFromObject(root,true)
-  const size=bounds.getSize(new T.Vector3())
-  bounds.getCenter(controls.target)
-  const dogs=kind==='dog'
-  // A long suspension leaves little of the shade visible at the usual distance.
-  const tallPendant=kind==='lamp' && (params.style??'pendant')==='pendant' && size.y>4*size.x
-  const strand=(kind==='oktoberfest'&&['hops','bunting','arch'].includes(params.piece)) || (kind==='winter'&&['lights','garland'].includes(params.piece)) || (kind==='summer'&&['flags','garland'].includes(params.piece))
-  const distance=kind==='human'||strand?1.95:tallPendant?1.8:2.65
-  let d=dogs?Math.max(size.y,(size.z*.75+size.x*.65)/camera.aspect)*1.95:Math.max(size.y,size.x/camera.aspect,size.z)*distance
+  const framed=computeCameraFrame(bounds,kind,params,camera.aspect)
+  controls.target.copy(framed.target)
+  let d=framed.distance
   const eyes=partBox(root,'Eyes')
   $('face').hidden=!eyes
   $('face').setAttribute('aria-pressed',String(close))
@@ -146,13 +144,11 @@ function frame(bounds){
     eyes.getCenter(controls.target)
     controls.target.add(new T.Vector3(0,-.02,-.07))
     d=.62/Math.min(1,camera.aspect)
+    const dir=framed.position.clone().sub(framed.target).divideScalar(framed.distance||1)
+    camera.position.copy(controls.target).addScaledVector(dir,d)
+  }else{
+    camera.position.copy(framed.position)
   }
-  const lying=kind==='spoon'||kind==='scoop'
-  const flat=(kind==='newYear'&&params.piece==='confetti')||(kind==='belongings'&&(['napkin','phone','bowl'].includes(params.item)||params.hanging==='no'))||kind==='coaster'||kind==='strainer'||kind==='slab'||(kind==='toolMat'&&params.layout==='bare')
-  const view=kind==='waterfront'&&['quay','harbour'].includes(params.item)?new T.Vector3(0,0,.81):kind==='loftBed'?new T.Vector3(.45,.32,1):dogs?new T.Vector3(-.78,.3,.68):kind==='belongings'&&!flat&&['coat','scarf'].includes(params.item)?new T.Vector3(1,.19,.5):lying?new T.Vector3(-.67,.76,.31):flat?new T.Vector3(-.22,.84,.63):new T.Vector3(-.32,kind==='loungeTable'||kind==='sofa'?.34:.19,1)
-  // A ceiling is seen from the floor.
-  if(kind==='cofferedCeiling')view.set(-.31,-1,.69)
-  camera.position.copy(controls.target).add(view.multiplyScalar(d))
   controls.minDistance=.35*d;controls.maxDistance=4*d
   target.copy(controls.target)
   controls.update()
@@ -161,6 +157,8 @@ function frame(bounds){
 $('reset').onclick=()=>{close=false;frame()}
 $('face').onclick=()=>{close=!close;frame()}
 function resize(){
+  if(!renderer || contextLost || !canvas.clientWidth || !canvas.clientHeight)return
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1))
   renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
   camera.aspect=canvas.clientWidth/canvas.clientHeight
   camera.updateProjectionMatrix()
@@ -174,6 +172,22 @@ function resize(){
   }
 }
 let mounted, lightPreview
+function unmount(){
+  player.clear()
+  mounted=null
+  const old=root
+  root=null
+  if(old){
+    scene.remove(old)
+    disposeObject(old,{keepTextures:new Set([scene.environment])})
+    renderer?.renderLists.dispose()
+  }
+  $('face').hidden=true
+  if(renderer && !contextLost){
+    scene.background=null
+    renderer.clear()
+  }
+}
 function mount(model,reset=true){
   player.load(kind,params,model,motion.matches)
   mounted=model
@@ -188,19 +202,10 @@ function mount(model,reset=true){
   $('source').style.color=clear?'#ffd4ad':''
   if(reset)frame(bounds);else draw()
   // Last, so that the next model can use the shaders of the one before it.
-  old?.traverse(m=>{
-    if(m.isInstancedMesh)m.dispose()
-    m.geometry?.dispose()
-    for(const material of [m.material].flat()){
-      material?.map?.dispose()
-      material?.roughnessMap?.dispose()
-      material?.transmissionMap?.dispose()
-      material?.normalMap?.dispose()
-      material?.specularIntensityMap?.dispose()
-      material?.emissiveMap?.dispose()
-      material?.dispose()
-    }
-  })
+  if(old){
+    disposeObject(old,{keepTextures:new Set([scene.environment])})
+    renderer.renderLists.dispose()
+  }
 }
 let page, link, copied, invalid=false, exportsPending=0
 let draft={kind:'clock',options:{diameter:.32}}
@@ -238,7 +243,7 @@ function describe(update=true){
   $('source').textContent=active?'SAVED GLB':'GENERATED'
   $('recipe').textContent=JSON.stringify({kind,options:params},null,2)
   $('copy').textContent='Copy JSON'
-  for(const [entry,b] of buttons)b.setAttribute('aria-pressed',String(entry===active))
+  for(const b of $('saved').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b._entry===active))
 }
 const hint='Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -543,104 +548,254 @@ async function start(){
   if(!response.ok)throw Error('Missing catalog')
   catalog=await response.json()
   renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1))
   renderer.toneMapping=T.ACESFilmicToneMapping
   lightPreview=studioLight(renderer,scene)
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault()
+    contextLost=true
+    player.stop()
+    const alert=$('unavailable')
+    alert.hidden=false
+    alert.querySelector('button').onclick=()=>location.reload()
+  })
+  canvas.addEventListener('webglcontextrestored',()=>{
+    contextLost=false
+    $('unavailable').hidden=true
+    lightPreview=studioLight(renderer,scene)
+    resize()
+    if(root){
+      const bounds=new T.Box3().setFromObject(root,true)
+      lightPreview.mount(root,bounds,kind,params)
+      draw()
+    }
+  })
   resize()
-  // A direct link only needs its own preset. Build the thumbnail list on
-  // the first library visit, using the same cached GLBs for later visits.
-  const loader=new GLTFLoader(), files=new Map()
-  function saved(entry){
-    if(!files.has(entry))files.set(entry,loader.loadAsync(asset(entry.path)).catch(error=>{
-      files.delete(entry) // Returning to the library must retry a failed download.
-      throw error
-    }))
-    return files.get(entry)
+
+  const loader=new GLTFLoader()
+  let selected=null, visit=0, selectionToken=0, activeFetch=null
+  function cancelActiveLoad(){
+    selectionToken++
+    if(activeFetch){
+      activeFetch.abort()
+      activeFetch=null
+    }
   }
-  let selected=catalog.saved[0], visit=0
+  async function loadSavedGlb(entry,signal){
+    const res=await fetch(asset(entry.path),{signal})
+    if(!res.ok)throw Error('HTTP '+res.status)
+    const buffer=await res.arrayBuffer()
+    if(signal.aborted)throw new DOMException('Aborted','AbortError')
+    const glb=await loader.parseAsync(buffer,'')
+    if(signal.aborted){
+      disposeObject(glb.scene)
+      throw new DOMException('Aborted','AbortError')
+    }
+    return glb
+  }
   function show(entry,glb){
     active=entry
     kind=entry.kind
     params=settings(catalog,kind,entry.options)
-    const copy=clone(glb.scene)
-    copy.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=m.material.clone()}})
-    mount({root:copy,clips:glb.animations})
+    mount({root:glb.scene,clips:glb.animations})
   }
-  const paths=new Map(catalog.saved.map(entry=>[entry,placeOf(entry.kind)]))
-  const find=searcher(catalog), search=$('search')
-  const category=$('category'), sub=$('subcategory')
+  const lib=createLibraryIndex(catalog)
+  const category=$('category'), sub=$('subcategory'), search=$('search')
+  let filtered=lib.items, currentPage=1, libraryRendered=false
+
   function choices(select,label,values){
     select.replaceChildren(new Option(label,''),...[...new Set(values)].map(v=>new Option(v,v)))
   }
-  choices(category,'All models',[...paths.values()].map(path=>path[0]))
-  function filter(){
-    const found=find(search.value).filter(entry=>{
-      const [group,section]=paths.get(entry)
-      return !category.value || category.value===group && (!sub.value || sub.value===section)
-    })
-    // Best match first, also for the keyboard. Without a search this is the catalog order.
-    for(const button of buttons.values())button.hidden=true
-    for(const entry of found){
-      const button=buttons.get(entry)
-      if(!button)continue
-      button.hidden=false
-      $('saved').append(button)
+  choices(category,'All models',lib.categories)
+
+  function makeFallbackSvg(){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+    svg.setAttribute('viewBox','0 0 24 24')
+    svg.setAttribute('fill','none')
+    svg.setAttribute('stroke','currentColor')
+    svg.setAttribute('stroke-width','1.5')
+    svg.setAttribute('aria-hidden','true')
+    svg.classList.add('thumb-fallback')
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path')
+    path.setAttribute('d','M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Zm0 9 8-4.5M12 12v9M12 12 4 7.5')
+    svg.append(path)
+    return svg
+  }
+
+  const thumbObserver=typeof IntersectionObserver==='function'
+    ? new IntersectionObserver(entries=>{
+      for(const io of entries){
+        if(!io.isIntersecting)continue
+        const img=io.target
+        thumbObserver.unobserve(img)
+        if(img.dataset.src && !img.getAttribute('src'))img.src=img.dataset.src
+      }
+    },{root:$('scroll-panel'),rootMargin:'200px 0px'})
+    : null
+
+  function updatePressed(){
+    for(const b of $('saved').querySelectorAll('button')){
+      b.setAttribute('aria-pressed',String(b._entry===active))
     }
+  }
+
+  function updateMatchStatus(){
     const narrowed=!!(search.value.trim() || category.value)
     $('clear').hidden=!narrowed
     $('matches').textContent=!narrowed?''
-      :found.length?found.length+' of '+catalog.saved.length+' models'
+      :filtered.length?filtered.length+' of '+catalog.saved.length+' models'
       :'No models match. Try another word or category.'
+  }
+
+  function renderPage(){
+    thumbObserver?.disconnect()
+    const slice=lib.paginate(filtered,currentPage)
+    currentPage=slice.page
+    const frag=document.createDocumentFragment()
+    for(const item of slice.items){
+      const button=document.createElement('button')
+      button.type='button'
+      button._entry=item.entry
+      button.setAttribute('aria-pressed',String(item.entry===active))
+      const wrap=document.createElement('span')
+      wrap.className='thumb-wrap'
+      if(item.thumbnail){
+        const img=new Image()
+        img.alt=''
+        img.width=72
+        img.height=68
+        img.loading='lazy'
+        img.decoding='async'
+        const src=asset('./'+item.thumbnail)
+        img.onerror=()=>{wrap.replaceChildren(makeFallbackSvg())}
+        if(thumbObserver){
+          img.dataset.src=src
+          thumbObserver.observe(img)
+        }else{
+          img.src=src
+        }
+        wrap.append(img)
+      }else{
+        wrap.append(makeFallbackSvg())
+      }
+      button.append(wrap,item.entry.name)
+      button.onclick=()=>{selectEntry(item.entry,{updateHash:true,locateItem:true})}
+      frag.append(button)
+    }
+    $('saved').replaceChildren(frag)
+    const nav=$('pagination')
+    nav.hidden=slice.pages<=1
+    if(!nav.hidden){
+      $('page-prev').disabled=slice.page<=1
+      $('page-next').disabled=slice.page>=slice.pages
+      $('page-info').textContent=`${slice.start+1}–${slice.end} of ${slice.total}`
+    }
+    updateMatchStatus()
+    libraryRendered=true
+  }
+
+  function applyFilters({resetPage=true}={}){
+    filtered=lib.filter({category:category.value,subcategory:sub.value,query:search.value})
+    if(resetPage)currentPage=1
+    renderPage()
     $('scroll-panel').scrollTop=0
   }
+
   category.onchange=()=>{
-    choices(sub,'All sections',[...paths.values()].filter(path=>path[0]===category.value).map(path=>path[1]))
+    choices(sub,'All sections',lib.sectionsFor(category.value))
     sub.disabled=!category.value
-    filter()
+    applyFilters()
   }
-  category.onchange()
-  sub.onchange=search.oninput=filter
+  sub.onchange=search.oninput=()=>applyFilters()
   $('clear').onclick=()=>{
     search.value=category.value=''
     category.onchange()
     search.focus()
   }
+  $('page-prev').onclick=()=>{
+    if(currentPage>1){
+      currentPage--
+      renderPage()
+      $('scroll-panel').scrollTop=0
+      $('page-prev').focus({preventScroll:true})
+    }
+  }
+  $('page-next').onclick=()=>{
+    currentPage++
+    renderPage()
+    $('scroll-panel').scrollTop=0
+    $('page-next').focus({preventScroll:true})
+  }
+  choices(sub,'All sections',[])
+  sub.disabled=true
+
   function locate(entry){
-    const [group,section]=paths.get(entry)
-    $('location').textContent=group+' › '+section+' › '+entry.name
-    const button=buttons.get(entry)
-    if(button.hidden){
+    const meta=lib.get(entry)
+    if(!meta)return
+    $('location').textContent=meta.group+' › '+meta.section+' › '+entry.name
+    let p=lib.pageOf(filtered,entry)
+    if(p<0){
       search.value=''
-      category.value=group
-      category.onchange()
-      sub.value=section
-      filter()
+      category.value=meta.group
+      choices(sub,'All sections',lib.sectionsFor(category.value))
+      sub.disabled=false
+      sub.value=meta.section
+      filtered=lib.filter({category:category.value,subcategory:sub.value,query:''})
+      p=lib.pageOf(filtered,entry)
+      currentPage=p>0?p:1
+      renderPage()
+    }else if(p!==currentPage){
+      currentPage=p
+      renderPage()
     }
-    button.scrollIntoView({block:'nearest'})
+    const button=[...$('saved').querySelectorAll('button')].find(b=>b._entry===entry)
+    button?.scrollIntoView({block:'nearest'})
   }
-  function library(files){
-    for(const [i,entry] of catalog.saved.entries()){
-      show(entry,files[i])
-      const img=new Image()
-      img.alt=''
-      const thumb=document.createElement('canvas')
-      thumb.width=thumb.height=180
-      const side=Math.min(canvas.width,canvas.height)*.78
-      thumb.getContext('2d').drawImage(canvas,(canvas.width-side)/2,(canvas.height-side)/2,side,side,0,0,180,180)
-      img.src=thumb.toDataURL()
-      const button=document.createElement('button')
-      button.append(img,entry.name)
-      button.onclick=()=>{
-        selected=entry
-        show(entry,files[i])
-        describe()
-        locate(entry)
+
+  async function selectEntry(entry,{updateHash=true,locateItem=true}={}){
+    cancelActiveLoad()
+    const token=selectionToken
+    const controller=new AbortController()
+    activeFetch=controller
+    selected=entry
+    active=entry
+    updatePressed()
+    $('browse-prompt').hidden=true
+    $('load-error').hidden=true
+    $('link-error').hidden=true
+    $('share').disabled=$('download').disabled=$('customize').disabled=$('edit').disabled=true
+    $('stage').ariaBusy='true'
+    link=null
+    close=false
+    photoSkin=null
+    try{
+      const glb=await loadSavedGlb(entry,controller.signal)
+      if(token!==selectionToken){
+        disposeObject(glb.scene)
+        return
       }
-      buttons.set(entry,button)
-      $('saved').append(button)
+      activeFetch=null
+      show(entry,glb)
+      status.textContent=hint
+      describe(updateHash)
+      if(locateItem && page==='library')locate(entry)
+      $('download').disabled=$('customize').disabled=$('edit').disabled=false
+      $('stage').ariaBusy='false'
+    }catch(error){
+      if(error?.name==='AbortError' || token!==selectionToken)return
+      activeFetch=null
+      unmount()
+      active=null
+      updatePressed()
+      $('stage').ariaBusy='false'
+      const alert=$('load-error')
+      alert.querySelector('p').textContent=`Could not load ${entry.name}. Check your connection and try again.`
+      $('retry-load').onclick=()=>selectEntry(entry,{updateHash,locateItem})
+      alert.hidden=false
+      $('retry-load').focus()
     }
-    filter()
   }
+
   function layout(next){
     page=next
     document.body.classList.toggle('viewer',page==='viewer')
@@ -650,6 +805,8 @@ async function start(){
     $('generator').hidden=page!=='tools'
     $('edit').hidden=page!=='viewer'
     $('link-error').hidden=true
+    $('load-error').hidden=true
+    $('browse-prompt').hidden=true
     for(const a of document.querySelectorAll('.sections a')){
       if(a.hash==='#'+page)a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
@@ -658,6 +815,7 @@ async function start(){
     resize()
   }
   async function navigate(mode){
+    cancelActiveLoad()
     player.clear()
     const current=++visit, hash=location.hash
     const direct=hash && hash!=='#tools' && hash!=='#library'
@@ -672,15 +830,31 @@ async function start(){
       const tools=hash==='#tools' || (direct && mode==='tools')
       const gallery=!tools && (!direct || mode==='library')
       layout(tools?'tools':gallery?'library':'viewer')
-      if(gallery && !buttons.size){
-        const files=await Promise.all(catalog.saved.map(saved))
-        if(current!==visit)return
-        library(files)
+      if(gallery && !libraryRendered){
+        renderPage()
+      }
+      if(gallery && !model?.entry && !selected){
+        // Browse-first: render library metadata & lazy thumbnails with zero GLB requests.
+        unmount()
+        active=null
+        updatePressed()
+        $('title').textContent=''
+        $('source').textContent=''
+        $('location').textContent=`${catalog.saved.length} models · Select one to preview`
+        $('browse-prompt').hidden=false
+        $('stage').ariaBusy='false'
+        return
       }
       if(gallery || model?.entry){
         const entry=model?.entry??selected
-        const glb=await saved(entry)
-        if(current!==visit)return
+        const controller=new AbortController()
+        activeFetch=controller
+        const glb=await loadSavedGlb(entry,controller.signal)
+        if(current!==visit){
+          disposeObject(glb.scene)
+          return
+        }
+        activeFetch=null
         selected=entry
         show(entry,glb)
         status.textContent=hint
@@ -696,8 +870,9 @@ async function start(){
       }
       $('download').disabled=$('customize').disabled=$('edit').disabled=false
       $('stage').ariaBusy='false'
-    }catch{
-      if(current!==visit)return
+    }catch(error){
+      if(error?.name==='AbortError' || current!==visit)return
+      activeFetch=null
       layout('viewer')
       const alert=$('link-error')
       alert.querySelector('p').textContent=direct && !model?.entry
@@ -737,7 +912,7 @@ async function start(){
     if(exportsPending)return 'Vänta på exporten.'
     if(invalid || $('download').disabled)return 'Välj en giltig modell först.'
   },()=>({
-    page,hash:new URL(link).hash,close,scroll:$('scroll-panel').scrollTop,
+    page,hash:link?new URL(link).hash:'#library',close,scroll:$('scroll-panel').scrollTop,
     offset:camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance).toArray()
   }))
   new ResizeObserver(resize).observe(canvas)

@@ -11,7 +11,8 @@
     "test": "node --test",
     "make": "node tools/make.js",
     "preview": "node tools/preview.js",
-    "build": "node tools/build.js"
+    "build": "node tools/build.js",
+    "thumbnails": "node tools/thumbnails.js"
   },
   "peerDependencies": {
     "three": ">=0.170.0 <0.189.0"

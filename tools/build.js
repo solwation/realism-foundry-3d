@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, readdirSync, copyFileSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { dirname, relative } from 'node:path'
 import catalog from '../catalog.json' with { type: 'json' }
+import { thumbnailPathFor } from '../site/library.js'
 
 rmSync('dist',{recursive:true,force:true})
 function copy(file,dest=file){
@@ -13,9 +14,13 @@ copy('catalog.json')
 copy('icon.png')
 copy('LICENSE','LICENSE.txt')
 copy('node_modules/three/LICENSE','three-LICENSE.txt')
-for (const name of ['studio.js','studio-light.js','style.css','updates.js','search.js']) copy('site/'+name,name)
+for (const name of ['studio.js','studio-light.js','framing.js','library.js','search.js','style.css','updates.js']) copy('site/'+name,name)
 copy('site/playback.js')
-for (const {path} of catalog.saved) copy(path)
+for (const entry of catalog.saved) {
+  copy(entry.path)
+  const thumb = thumbnailPathFor(entry)
+  if (thumb && existsSync(thumb)) copy(thumb)
+}
 for(const name of ['three.module.js','three.core.js']) copy('node_modules/three/build/'+name,'three/'+name)
 for(const name of ['geometries/RoundedBoxGeometry','controls/OrbitControls','exporters/GLTFExporter','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils','libs/fflate.module']) {
   copy('node_modules/three/examples/jsm/'+name+'.js','addons/'+name+'.js')

@@ -121,10 +121,22 @@ async function check(browser, base, view) {
   const shoot = (name, where = page) => where.screenshot({ path: join(folder, view + '-' + name + '.png') })
 
   step = 'library'
-  for (const path of ['studio.js', 'studio-light.js', 'site/playback.js', 'src/cloth.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
+  for (const path of ['studio.js', 'studio-light.js', 'framing.js', 'library.js', 'search.js', 'site/playback.js', 'src/cloth.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
+  const initialGlbs = []
+  const trackGlb = req => { if (new URL(req.url()).pathname.endsWith('.glb')) initialGlbs.push(req.url()) }
+  page.on('request', trackGlb)
   await page.goto(base)
-  await page.waitForFunction(() => !document.getElementById('download').disabled, null, { timeout: 120000 })
+  await page.locator('#saved button').first().waitFor()
+  await page.waitForFunction(() => document.getElementById('stage').getAttribute('aria-busy') === 'false')
+  assert.equal(initialGlbs.length, 0, 'library browse must make zero .glb requests before selection')
   assert.equal(await page.locator('#saved button').count(), catalog.saved.length)
+  const pick = async name => {
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
+  }
+  await pick('Brass clock')
+  assert.equal(initialGlbs.length, 1, 'selecting one model must fetch only that .glb')
+  page.off('request', trackGlb)
   step = 'camera pan'
   await checkPan(page, view === 'phone')
   step = 'animation review'
@@ -146,7 +158,7 @@ async function check(browser, base, view) {
     }))
     assert(controls.every(c => c.y === controls[0].y && c.height === controls[0].height && c.height >= 44))
   }
-  await page.getByRole('button', { name: 'Drinks fridge' }).click()
+  await pick('Drinks fridge')
   await checkActions()
   assert.match(await page.textContent('#animation-source'), /Studio demo/)
   const initial = await pixels()
@@ -158,7 +170,7 @@ async function check(browser, base, view) {
   await page.click('#stop')
   await checkActions()
   assert.ok(await pixels() === initial, 'the door must return to the initial pose')
-  await page.getByRole('button', { name: 'Espresso machine' }).click()
+  await pick('Espresso machine')
   await checkActions()
   const machine = await pixels()
   await action.selectOption({ label:'Steam wands' })
@@ -170,12 +182,12 @@ async function check(browser, base, view) {
   assert.ok(await pixels() === machine, 'None restores both actions')
   await page.click('#play')
   await active(true)
-  await page.getByRole('button', { name: 'Stemmed goblet' }).click()
+  await pick('Stemmed goblet')
   assert(await player.isHidden())
   step = 'cloth follows pan'
   await active(false)
   assert.equal(await page.locator('#drag').count(), 0)
-  await page.getByRole('button', { name: 'Walker', exact: true }).click()
+  await pick('Walker')
   await checkActions()
   const rest = await pixels()
   // Catch even one moving frame on a slow software renderer.
@@ -235,7 +247,7 @@ async function check(browser, base, view) {
   await canvas.press('ArrowLeft')
   await active(false)
   await wakes(() => canvas.press('Space+ArrowRight'))
-  await page.getByRole('button', { name: 'Stemmed goblet' }).click()
+  await pick('Stemmed goblet')
   await active(false)
   await canvas.press('Space+ArrowRight')
   await active(false)
@@ -264,7 +276,7 @@ async function check(browser, base, view) {
   await page.fill('#search', 'beagle')
   await page.keyboard.press('Tab')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'category')
-  await page.getByRole('button', { name: 'Beagle', exact: true }).click()
+  await pick('Beagle')
   assert.deepEqual(await listed(), ['Beagle'])
   assert.equal(await page.textContent('#title'), 'Beagle')
   await page.fill('#search', '')
@@ -274,6 +286,7 @@ async function check(browser, base, view) {
   const item = page.getByRole('button', { name: grinder.name, exact: true })
   await item.focus()
   await page.keyboard.press('Enter')
+  await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, grinder.name)
   assert.equal(await page.locator('#title').textContent(), grinder.name)
   for (const selector of ['footer', '#customize', '#download']) {
     assert(await page.locator(selector).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1))
@@ -289,6 +302,7 @@ async function check(browser, base, view) {
   for (const [i, { name }] of catalog.saved.entries()) {
     step = 'saved ' + name
     await page.locator('#saved button').nth(i).click()
+    await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
     assert.equal(await page.locator('#title').textContent(), name)
     await visible(catalog.saved[i].kind === 'bell')
     await download()
