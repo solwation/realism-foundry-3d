@@ -55,6 +55,8 @@ function growing() {
     }
   }
 }
+/** Takes the leaves' vertices like growing(), but keeps only how high they reach. */
+const measuring = () => ({ measures: true, index: [], count: 0, top: -Infinity, add(p) { this.top = max(this.top, Math.fround(p.y)); return this.count++ } })
 /** The same attributes for a part that stands still. */
 function still(g) {
   const { count } = g.attributes.position
@@ -76,6 +78,7 @@ function leaflet(out, l) {
     // Broadest a third of the way out, then a long taper.
     const half = tip ? 0 : l.width * min(1, .4 + 2 * t) * (1 - t ** 2.2), sway = l.sway + l.more * t * t
     const paint = (side, rib) => {
+      if (out.measures) return
       let c = shade(l.body, lerp(.72, 1.12, smooth(0, .7, t)) * (side < 0 ? .86 : 1.06))
       if (rib) c = mix(c, RIB, .34 * (1 - .6 * t))
       return l.dry ? mix(c, DRY, l.dry * smooth(.45, .9, t)) : c
@@ -95,7 +98,8 @@ function leaflet(out, l) {
   }
 }
 
-/** The crown about the axis, at its natural size. The soil is at y = 0 and a wall is toward -Z. */
+/** The crown about the axis, at its natural size. The soil is at y = 0 and a wall is toward -Z.
+ * To measure it takes only the fronds that can be the tallest. */
 function crown(out, { fronds, foot, spread, wall, seed }, tier) {
   const random = noise(seed), reach = spread / 2, close = 1 - clamp(wall / reach)
   const about = (value, part, r = random) => value * (1 + part * (2 * r() - 1))
@@ -105,7 +109,7 @@ function crown(out, { fronds, foot, spread, wall, seed }, tier) {
     if (p.z < 0) p.z = -eased(-p.z, wall)
     return p
   }
-  const spin = TAU * random()
+  const spin = TAU * random(), grown = []
   for (let i = 0; i < fronds; i++) {
     // 0 the oldest, drooping at the outside. 1 the newest, upright in the middle.
     const youth = i / (fronds - 1), spear = i === fronds - 1 ? 1 : i === fronds - 2 ? .45 : 0
@@ -114,14 +118,14 @@ function crown(out, { fronds, foot, spread, wall, seed }, tier) {
     const own = noise(floor(random() * 65536)), azimuth = spin + GOLDEN * i + .3 * (random() - .5)
     const upright = 1 - .95 * close * max(0, -sin(azimuth))
     const from = about(lerp(14, 2, youth), .3) * upright * DEG, to = about(lerp(138, 48, youth ** 1.6), .14) * upright * DEG
-    const grown = about(lerp(1.08, 1.5, sin(Math.PI * min(1, .7 * youth))) * (1 - .24 * spear), .07)
+    const tall = about(lerp(1.08, 1.5, sin(Math.PI * min(1, .7 * youth))) * (1 - .24 * spear), .07)
     const bare = lerp(.36, .46, random()), roll = .7 * (random() - .5), drift = .5 * (random() - .5), phase = TAU * random()
     const kind = LEAF[floor(3 * random())]
 
     const STEPS = 48, leanAt = s => from + (to - from) * s ** 2.5
     let across = 0, farthest = 0
-    for (let k = 0; k < STEPS; k++) farthest = max(farthest, across += grown / STEPS * sin(leanAt(k / STEPS)))
-    const length = grown * min(1, .76 * reach / farthest), spine = [], along = [], up = []
+    for (let k = 0; k < STEPS; k++) farthest = max(farthest, across += tall / STEPS * sin(leanAt(k / STEPS)))
+    const length = tall * min(1, .76 * reach / farthest), spine = [], along = [], up = []
     // Old stalks clasp the stem lowest and farthest out. Without a stem they come out of the soil in a clump.
     const at = foot.bare ? v(cos(azimuth), 0, sin(azimuth)).multiplyScalar(lerp(.075, .012, youth)).setY(-.012)
       : v(cos(azimuth), 0, sin(azimuth)).multiplyScalar(lerp(foot.radius * .62, .002, youth ** .7)).add(foot.at).setY(foot.at.y + lerp(-.03, .1, youth))
@@ -136,42 +140,49 @@ function crown(out, { fronds, foot, spread, wall, seed }, tier) {
     // Metres that a point on the frond stirs. Zero with no slope at the root.
     const tip = lerp(.016, .009, youth), stir = s => tip * s * s
 
-    let before = 0
-    for (let k = 0; k <= tier.rings; k++) {
-      const s = .985 * (k / tier.rings) ** 1.25, centre = sampled(spine, s), n = sampled(up, s).normalize(), side = v().crossVectors(sampled(along, s), n).normalize()
-      // A broad sheath at the root, then a slim stalk with a channel on its upper side.
-      const radius = lerp(.0098, .002, s ** .8), clasp = exp(-15 * s), first = out.count
-      const c = mix(mix(mix(SHEATH, STALK, foot.bare ? smooth(.05, .3, s) : smooth(-.12, .12, s)), FRESH, .55 * fresh + .15 * s), DRY, .25 * clasp * (1 - youth))
-      for (let j = 0; j < tier.sides; j++) {
-        const a = TAU * j / tier.sides, channel = tier.sides > 4 ? 1 - .5 * max(0, cos(a)) ** 4 * (1 - clasp) * (1 - s) : 1
-        const p = centre.clone().addScaledVector(n, (radius + .004 * clasp) * channel * cos(a)).addScaledVector(side, (radius + .013 * clasp) * sin(a))
-        out.add(held(p), shade(c, 1 + .1 * cos(a)), 0, stir(s), phase - 1.2 * s)
-        if (!k) continue
-        const next = (j + 1) % tier.sides
-        out.index.push(before + j, first + j, first + next, before + j, first + next, before + next)
+    const long = about(lerp(.3, .35, sin(Math.PI * youth)) * (1 - .35 * spear), .06, own)
+    // No leaflet's tip is higher than its own length above the stalk.
+    grown.push({ limit: max(...spine.map(p => p.y)) + 1.08 * long + 1.2 * tier.leaf + .03, grow })
+    function grow() {
+      let before = 0
+      for (let k = 0; k <= tier.rings; k++) {
+        const s = .985 * (k / tier.rings) ** 1.25, centre = sampled(spine, s), n = sampled(up, s).normalize(), side = v().crossVectors(sampled(along, s), n).normalize()
+        // A broad sheath at the root, then a slim stalk with a channel on its upper side.
+        const radius = lerp(.0098, .002, s ** .8), clasp = exp(-15 * s), first = out.count
+        const c = mix(mix(mix(SHEATH, STALK, foot.bare ? smooth(.05, .3, s) : smooth(-.12, .12, s)), FRESH, .55 * fresh + .15 * s), DRY, .25 * clasp * (1 - youth))
+        for (let j = 0; j < tier.sides; j++) {
+          const a = TAU * j / tier.sides, channel = tier.sides > 4 ? 1 - .5 * max(0, cos(a)) ** 4 * (1 - clasp) * (1 - s) : 1
+          const p = centre.clone().addScaledVector(n, (radius + .004 * clasp) * channel * cos(a)).addScaledVector(side, (radius + .013 * clasp) * sin(a))
+          out.add(held(p), shade(c, 1 + .1 * cos(a)), 0, stir(s), phase - 1.2 * s)
+          if (!k) continue
+          const next = (j + 1) % tier.sides
+          out.index.push(before + j, first + j, first + next, before + j, first + next, before + next)
+        }
+        before = first
       }
-      before = first
-    }
 
-    const long = about(lerp(.3, .35, sin(Math.PI * youth)) * (1 - .35 * spear), .06, own), broad = tier.leaf * (1 - .4 * spear)
-    const body = mix(kind, FRESH, .85 * fresh)
-    for (let k = 0; k < tier.pairs; k++) for (const hand of [-1, 1]) {
-      const u = clamp((k + .5 + .22 * hand + .3 * (own() - .5)) / tier.pairs), s = lerp(bare, .985, u)
-      const t = sampled(along, s).normalize(), n = sampled(up, s).normalize()
-      const angle = (lerp(68, 20, u ** 1.15) + 12 * (own() - .5)) * (1 - .72 * spear) * DEG
-      leaflet(out, {
-        held, root: sampled(spine, s), normal: n,
-        way: t.clone().multiplyScalar(cos(angle)).addScaledVector(v().crossVectors(t, n), hand * sin(angle)).addScaledVector(n, .24 + .16 * own()),
-        length: long * sin(Math.PI * (.2 + .64 * u)) * about(1, .08, own),
-        width: about(broad * lerp(1, .72, u), .12, own), fold: lerp(.45, 1.1, spear),
-        // An old leaflet hangs from half way. A new one holds itself up.
-        droop: lerp(.95, .15, max(youth, spear)) * about(1, .3, own), segments: tier.segments,
-        body: shade(body, about(lerp(.92, 1.18, u), .13, own)),
-        dry: youth < .6 && own() < lerp(.3, .08, youth / .6) ? .5 + .5 * own() : 0,
-        sway: stir(s), more: tip * .5 * s, phase: phase - 1.2 * s
-      })
+      const broad = tier.leaf * (1 - .4 * spear)
+      const body = mix(kind, FRESH, .85 * fresh)
+      for (let k = 0; k < tier.pairs; k++) for (const hand of [-1, 1]) {
+        const u = clamp((k + .5 + .22 * hand + .3 * (own() - .5)) / tier.pairs), s = lerp(bare, .985, u)
+        const t = sampled(along, s).normalize(), n = sampled(up, s).normalize()
+        const angle = (lerp(68, 20, u ** 1.15) + 12 * (own() - .5)) * (1 - .72 * spear) * DEG
+        leaflet(out, {
+          held, root: sampled(spine, s), normal: n,
+          way: t.clone().multiplyScalar(cos(angle)).addScaledVector(v().crossVectors(t, n), hand * sin(angle)).addScaledVector(n, .24 + .16 * own()),
+          length: long * sin(Math.PI * (.2 + .64 * u)) * about(1, .08, own),
+          width: about(broad * lerp(1, .72, u), .12, own), fold: lerp(.45, 1.1, spear),
+          // An old leaflet hangs from half way. A new one holds itself up.
+          droop: lerp(.95, .15, max(youth, spear)) * about(1, .3, own), segments: tier.segments,
+          body: shade(body, about(lerp(.92, 1.18, u), .13, own)),
+          dry: youth < .6 && own() < lerp(.3, .08, youth / .6) ? .5 + .5 * own() : 0,
+          sway: stir(s), more: tip * .5 * s, phase: phase - 1.2 * s
+        })
+      }
     }
   }
+  if (out.measures) grown.sort((a, b) => b.limit - a.limit)
+  for (const { limit, grow } of grown) if (!out.measures || limit > out.top) grow()
 }
 
 /** A ringed stem from under the soil, with the sheath that the stalks come out of. */
@@ -285,13 +296,14 @@ export function palm(options = {}) {
   // The crown sets the height. Its size and its room depend on each other, so close in on both.
   let size = grown / 1.75, plant
   for (let i = 0; i < 6; i++) {
-    const high = stem * grown / size, out = growing(), base = stem ? stemGeometry(high, seed, light) : null
-    crown(out, { fronds, foot: base?.foot ?? { bare: true }, spread: spread / size, wall: wall / size, seed }, TIERS[detail])
-    plant = base ? mergeGeometries([base.geometry, out.geometry()]) : out.geometry()
-    plant.computeBoundingBox()
-    const next = grown / plant.boundingBox.max.y
-    if (abs(next / size - 1) < .002 || i === 5) { size = next; break }
+    const base = stem ? stemGeometry(stem * grown / size, seed, light) : null
+    const grow = out => { crown(out, { fronds, foot: base?.foot ?? { bare: true }, spread: spread / size, wall: wall / size, seed }, TIERS[detail]); return out }
+    base?.geometry.computeBoundingBox()
+    const next = grown / max(grow(measuring()).top, base?.geometry.boundingBox.max.y ?? 0)
+    const found = abs(next / size - 1) < .002 || i === 5
+    if (found) plant = base ? mergeGeometries([base.geometry, grow(growing()).geometry()]) : grow(growing()).geometry()
     size = next
+    if (found) break
   }
   plant.scale(size, size, size)
   const { sway } = plant.attributes

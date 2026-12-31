@@ -10,10 +10,24 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = (x, a, b)
 const bump = (x, r) => Math.exp(-x*x/(r*r)), mix = (a, b, t) => a + (b - a)*t
 const centre = /^(Hips|Loin|Chest|Neck|Nape|Head|Jaw|Tail\d)$/
 
+/** From and to of every side of the triangles: each vertex and the next one round. */
+function edgesOf(index) {
+  const edges = new Uint32Array(2*index.length)
+  for (let i = 0, e = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { edges[e++] = index[i + k]; edges[e++] = index[i + (k + 1) % 3] }
+  return edges
+}
+/** Adds to every vertex the `wide` numbers of its neighbours. Apart, because it runs for millions of them. */
+function spread(next, now, edges, wide) {
+  for (let e = 0; e < edges.length; e += 2) {
+    const a = edges[e]*wide, b = edges[e + 1]*wide
+    for (let j = 0; j < wide; j++) next[a + j] += now[b + j]
+  }
+}
+
 /** Four joints and weights for each vertex, from the parts it lies on, evened out along the skin. */
 function* weigh({ position, index, lists, parts }, order, spent) {
   const count = lists.length, id = Object.fromEntries(order.map((name, i) => [name, i]))
-  const wide = order.length
+  const wide = order.length, edges = edgesOf(index)
   let now = new Float32Array(count*wide), next = new Float32Array(count*wide)
   const even = data => { for (let i = 0; i < data.length; i += wide) { let t = 0; for (let j = i; j < i + wide; j++) t += data[j]; for (let j = i; j < i + wide; j++) data[j] /= t } }
   for (let i = 0; i < count; i++) {
@@ -29,10 +43,7 @@ function* weigh({ position, index, lists, parts }, order, spent) {
   for (let pass = 0; pass < 6; pass++) {
     if (spent()) yield
     for (let i = 0; i < next.length; i++) next[i] = 3*now[i]
-    for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
-      const a = index[i + k]*wide, b = index[i + (k + 1) % 3]*wide
-      for (let j = 0; j < wide; j++) if (now[b + j]) next[a + j] += now[b + j]
-    }
+    spread(next, now, edges, wide)
     even(next);
     [now, next] = [next, now]
   }
@@ -252,7 +263,7 @@ export function* dogSteps(options = {}, spent = never) {
   /** The hair direction at every vertex, running evenly from one part of the body to the next. */
   function* comb() {
     let now = new Float32Array(count*3)
-    const n = new Vector3(), way = new Vector3(), lay = (out, i) => {
+    const edges = edgesOf(index), n = new Vector3(), way = new Vector3(), lay = (out, i) => {
       n.fromArray(normal, 3*i)
       way.addScaledVector(n, -way.dot(n))
       if (way.lengthSq() > 1e-6) way.normalize().toArray(out, 3*i)
@@ -261,7 +272,7 @@ export function* dogSteps(options = {}, spent = never) {
     for (let pass = 0; pass < 24; pass++) {
       if (spent()) yield
       const next = now.slice()
-      for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) next[3*index[i + k] + j] += now[3*index[i + (k + 1) % 3] + j]
+      spread(next, now, edges, 3)
       for (let i = 0; i < count; i++) { way.fromArray(next, 3*i); lay(next, i) }
       now = next
     }

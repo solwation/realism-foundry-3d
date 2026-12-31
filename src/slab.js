@@ -39,16 +39,44 @@ export function moulding(w, d, profile) {
   return g
 }
 
-// Each finish gives [r, g, b] at a point in metres, 0–255.
+// A table, because the grain of one worktop asks for four million sines. TURN * x is the place of x in it.
+const SINES = Float64Array.from({ length: 16384 }, (_, i) => Math.sin(i * Math.PI / 8192)), TURN = 8192 / Math.PI
+
+// Each finish makes a painter. It is told where the columns and the rows of points are, in metres, and
+// that a pixel is the mean of `fine` by `fine` of them. Then it writes the colours of one row of pixels,
+// 0–255, in four numbers for each.
 // Straight walnut grain that ripples round the darker heartwood. It repeats after 1.68 m along X.
 function walnut({ base, contrast = 1 }, seed) {
-  const random = noise(4320 + seed), fibres = Array.from({ length: 2048 }, () => random() - .5), scale = 1024 / 1.68
-  return (x, z) => {
-    const t = x * scale * Math.PI / 512, y = z * scale
-    const d = y + 6 * Math.sin(t + y * .026) + 1.8 * Math.sin(t * 3 - y * .037), ring = d + 19 * Math.sin(d * .032 + Math.sin(t))
-    const shade = .95 + contrast * (.13 * Math.sin(.16 * ring) + .09 * Math.sin(.47 * ring) + .06 * Math.sin(2.4 * ring)
-      + .28 * fibres[(Math.floor(4 * d) % 2048 + 2048) % 2048] + .17 * (random() - .5))
-    return [base[0] * shade, base[1] * shade, base[2] * shade]
+  const random = noise(4320 + seed), fibres = Float64Array.from({ length: 2048 }, random), scale = 1024 / 1.68
+  // noise() again, written out below: the specks are drawn one for each point.
+  let state = fibres[2047] * 4294967296 | 0
+  return (xs, zs, fine) => {
+    // What only the column decides.
+    const turn = xs.map(x => x * scale * Math.PI / 512), wave = turn.map(Math.sin)
+    return (row, out) => {
+      let s = state
+      for (let x = 0; x < xs.length / fine; x++) {
+        let sum = 0
+        for (let v = 0; v < fine; v++) for (let u = 0; u < fine; u++) {
+          const t = turn[fine * x + u], y = zs[fine * row + v] * scale
+          const d = y + 6 * SINES[TURN * (t + y * .026) & 16383] + 1.8 * SINES[TURN * (t * 3 - y * .037) & 16383]
+          const ring = TURN * (d + 19 * SINES[TURN * (d * .032 + wave[fine * x + u]) & 16383])
+          s = Math.imul(s, 1664525) + 1013904223 | 0
+          sum += .95 + contrast * (.13 * SINES[.16 * ring & 16383] + .09 * SINES[.47 * ring & 16383] + .06 * SINES[2.4 * ring & 16383]
+            + .28 * (fibres[Math.floor(4 * d) & 2047] - .5) + .17 * ((s >>> 0) / 4294967296 - .5))
+        }
+        for (let c = 0; c < 3; c++) out[4 * x + c] = base[c] * sum / fine / fine
+      }
+      state = s
+    }
+  }
+}
+/** A painter from a function that gives the colour of any point. */
+const anywhere = at => (xs, zs, fine) => (row, out) => {
+  out.fill(0)
+  for (let i = 0; i < xs.length * fine; i++) {
+    const x = i % xs.length
+    at(xs[x], zs[fine * row + Math.floor(i / xs.length)]).forEach((n, c) => { out[4 * Math.floor(x / fine) + c] += n / fine / fine })
   }
 }
 // Veins follow the bed of the stone in sets of wandering lines. Each line has its own strength,
@@ -126,11 +154,11 @@ const RED_WALNUT = 0xbb9386
 /** The slab finishes: how to paint them, the polish they start from and the three tones. */
 const SLABS = {
   varnish: { paint: walnut, rough: .13, metalness: .16, natural: { base: [119, 60, 33], color: RED_WALNUT }, light: { base: [186, 134, 84], contrast: .55 }, dark: { base: [119, 60, 33], color: 0x6b4a40 } },
-  marble: { paint: marble, rough: .11,
+  marble: { paint: (...own) => anywhere(marble(...own)), rough: .11,
     natural: { base: [.89, .885, .87], cloud: [.585, .605, .62], vein: [.36, .38, .4], strength: .9 },
     light: { base: [.91, .87, .8], cloud: [.76, .665, .54], vein: [.5, .37, .24], strength: .85 },
     dark: { base: [.06, .058, .062], cloud: [.15, .145, .148], vein: [.86, .83, .78], strength: .9 } },
-  stone: { paint: speckled, rough: .16,
+  stone: { paint: (...own) => anywhere(speckled(...own)), rough: .16,
     natural: { base: [139, 137, 131], chips: [[68, 73, 75], [202, 195, 178], [104, 100, 92], [174, 151, 129]] },
     light: { base: [205, 200, 187], chips: [[153, 145, 127], [238, 234, 224], [174, 177, 175], [211, 176, 144]] },
     dark: { base: [42, 43, 46], chips: [[22, 23, 26], [90, 94, 97], [68, 60, 53], [119, 108, 93]] } }
@@ -145,15 +173,18 @@ function paint(finish, tone, seed, width, depth, size, thickness) {
   const wood = finish === 'varnish', w = Math.min(PART, width), d = wood ? depth : Math.min(PART, depth)
   const k = size / Math.max(w, Math.min(PART, d)), columns = Math.round(w * k), face = Math.min(size, Math.round(d * k))
   const cut = wood ? Math.ceil(thickness * k) : 0, rows = wood ? face + 2 + cut : face
-  const at = SLABS[finish].paint(SLABS[finish][tone], seed), fine = size < 1024 ? 2 : 1, data = new Uint8Array(columns * rows * 4)
+  const fine = size < 1024 ? 2 : 1, data = new Uint8Array(columns * rows * 4)
   const coverage = finish === 'stone' && size === 1024 ? new Uint8Array(columns * rows) : null
-  for (let y = 0, i = 0; y < face; y++) for (let x = 0; x < columns; x++, i += 4) {
-    // A small map averages four points, or fibres finer than its pixels turn into patterns.
-    const sum = [0, 0, 0, 0]
-    for (let k = 0; k < fine * fine; k++) at((x + (k % fine + .5) / fine) / columns * w, (y + (Math.floor(k / fine) + .5) / fine) / face * d).forEach((n, c) => { sum[c] += n / fine / fine })
-    for (let c = 0; c < 3; c++) data[i + c] = clamp(Math.round(sum[c]), 0, 255)
-    if (coverage) coverage[i / 4] = Math.round(255 * sum[3])
-    data[i + 3] = 255
+  // A small map averages four points, or fibres finer than its pixels turn into patterns.
+  const points = (count, metres) => Float64Array.from({ length: count * fine }, (_, i) => (Math.floor(i / fine) + (i % fine + .5) / fine) / count * metres)
+  const row = SLABS[finish].paint(SLABS[finish][tone], seed)(points(columns, w), points(face, d), fine), line = new Float64Array(4 * columns)
+  for (let y = 0, i = 0; y < face; y++) {
+    row(y, line)
+    for (let x = 0; x < columns; x++, i += 4) {
+      for (let c = 0; c < 3; c++) data[i + c] = Math.max(0, Math.min(255, line[4 * x + c] + .5))
+      if (coverage) coverage[i / 4] = Math.round(255 * line[4 * x + 3])
+      data[i + 3] = 255
+    }
   }
   if (wood) {
     // Pack the saw cut below the face with a two-row gutter. Across the
@@ -194,18 +225,29 @@ function polishMap({ width, depth, rough = .13, wear = .5, seed = 1, wiped }, mi
   const random = noise(4381 + seed), broad = lattice(9, random), fine = lattice(160, random)
   const pixel = Math.max(.0013, Math.max(width, depth) / 2560), columns = Math.max(8, Math.round(width / pixel)), rows = Math.max(8, Math.round(depth / pixel)), px = columns / width
   const field = new Float32Array(columns * rows)
-  for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
-    const u = (x + .5) / columns, v = (y + .5) / rows, wx = (u - .5) * width, wz = (v - .5) * depth
-    let r = rough + .035 * (broad(u, v) - .5) + .02 * (fine(u, v) - .5)
-    if (mineralAt) r += rough * (.12 - .34 * mineralAt(u * width, v * depth))
-    const dist = wiped ? Math.hypot((wx - wiped.x) / wiped.rx, (wz - wiped.z) / wiped.rz) : 1
-    if (dist < 1) {
-      const dx = wx - wiped.x, dz = wz - wiped.z, k = (1 - dist) ** .7
-      r = r * (1 - k) + (.58 * rough + .02 * (.5 + .5 * Math.sin(40 * Math.hypot(dx, dz) + 6 * Math.atan2(dz, dx)))) * k
-    }
+  // A row runs at one height through both noises, so it only has to blend their columns.
+  const [wide, narrow] = [[broad, 9, .035], [fine, 160, .02]].map(([at, cells, amount]) => {
+    const blend = Float64Array.from({ length: columns }, (_, x) => (x + .5) / columns * cells), left = Int32Array.from(blend), line = new Float64Array(cells + 1)
+    for (let x = 0; x < columns; x++) { const f = blend[x] - left[x]; blend[x] = f * f * (3 - 2 * f) }
+    return { at, cells, amount, blend, left, line }
+  })
+  for (let y = 0; y < rows; y++) {
+    const v = (y + .5) / rows, wz = (v - .5) * depth, field0 = y * columns
+    for (const { at, cells, line } of [wide, narrow]) for (let c = 0; c <= cells; c++) line[c] = at(c / cells, v)
     // Edges go dull where elbows and cuffs rest.
-    const front = Math.max(0, 1 - (1 - v) * depth / .035), rear = Math.max(0, 1 - v * depth / .02)
-    field[y * columns + x] = r + 2 * wear * (.14 * front * front + .06 * rear)
+    const front = Math.max(0, 1 - (1 - v) * depth / .035), rear = Math.max(0, 1 - v * depth / .02), dull = 2 * wear * (.14 * front * front + .06 * rear)
+    const reach = wiped ? 1 - ((wz - wiped.z) / wiped.rz) ** 2 : 0
+    for (let x = 0; x < columns; x++) {
+      let r = rough
+      for (const { amount, blend, left, line } of [wide, narrow]) r += amount * (line[left[x]] + (line[left[x] + 1] - line[left[x]]) * blend[x] - .5)
+      if (mineralAt) r += rough * (.12 - .34 * mineralAt((x + .5) / columns * width, v * depth))
+      const dx = ((x + .5) / columns - .5) * width - (wiped?.x ?? 0)
+      if (reach > 0 && (dx / wiped.rx) ** 2 < reach) {
+        const dz = wz - wiped.z, k = (1 - Math.hypot(dx / wiped.rx, dz / wiped.rz)) ** .7
+        r = r * (1 - k) + (.58 * rough + .02 * (.5 + .5 * Math.sin(40 * Math.hypot(dx, dz) + 6 * Math.atan2(dz, dx)))) * k
+      }
+      field[field0 + x] = r + dull
+    }
   }
   const stamp = (cx, cz, radius, apply) => {
     const x0 = Math.floor((cx + width / 2 - radius) * px), x1 = Math.ceil((cx + width / 2 + radius) * px)
@@ -231,7 +273,10 @@ function polishMap({ width, depth, rough = .13, wear = .5, seed = 1, wiped }, mi
     stamp(cx, cz, radius, dist => strength * Math.max(0, 1 - dist / radius) ** 2)
   }
   const data = new Uint8Array(columns * rows * 4)
-  field.forEach((r, i) => data.set([0, clamp(Math.round(r * 255), 0, 255), 255, 255], 4 * i))
+  for (let i = 0; i < field.length; i++) {
+    data[4 * i + 1] = clamp(Math.round(field[i] * 255), 0, 255)
+    data[4 * i + 2] = data[4 * i + 3] = 255
+  }
   const map = pixels(data, columns, rows, false)
   map.wrapS = map.wrapT = ClampToEdgeWrapping
   map.channel = 1
@@ -268,26 +313,44 @@ function floor({ finish, tone, width, depth, thickness, wear, gloss, seed, detai
     normal.push(...n)
     uv.push(a / tile[0], b / tile[1])
     uv1.push(x / width + .5, z / depth + .5)
-    color.push(...shade.map((k, c) => Math.min(1, k * age * mix(1, TIRED[c], .4 * used * (light ? .4 : 1)) / gain)))
+    for (let c = 0; c < 3; c++) color.push(Math.min(1, shade[c] * age * mix(1, TIRED[c], .4 * used * (light ? .4 : 1)) / gain))
   }
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => along(x * width / 2, z * depth / 2)), low2 = k => Math.min(...corners.map(c => c[k])), high2 = k => Math.max(...corners.map(c => c[k]))
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => along(x * width / 2, z * depth / 2)), [low0, low1] = [0, 1].map(k => Math.min(...corners.map(c => c[k]))), [high0, high1] = [0, 1].map(k => Math.max(...corners.map(c => c[k])))
   // Blocks overlap a little inside the joint. Less, and the background glitters through from afar.
-  const seen = new Set(), pieces = low ? 1 : Math.max(2, Math.round(length / .25)), step = finish === 'herringbone' ? w : length / 2, hair = .0005
-  for (let b = (Math.floor(low2(1) / w) + .5) * w; b < high2(1) + w; b += w) for (let a = low2(0); a < high2(0) + step; a += step) {
-    const { i, j, turned, rect: [a0, b0, a1, b1] } = blockAt(finish, finish === 'herringbone' ? (Math.floor(a / w) + .5) * w : a, b), id = i + ' ' + j
-    if (seen.has(id)) continue
-    seen.add(id)
-    const [r0, r1, r2] = [1, 2, 3].map(salt => pick(i, j, salt) - .5), bright = 1 + amount * .6 * r0, warm = amount * .15 * r1
+  const herringbone = finish === 'herringbone', inside = [width / 2 - ease, depth / 2 - ease], pieces = low ? 1 : Math.max(2, Math.round(length / .25)), hair = .0005
+  // How far a point is outside the floor, or inside with a minus.
+  const beyond = (a, b) => Math.max(Math.abs((a - shift[0]) * cos - (b - shift[1]) * sin) - inside[0], Math.abs((a - shift[0]) * sin + (b - shift[1]) * cos) - inside[1])
+  function lay({ i, j, turned, rect: [a0, b0, a1, b1] }) {
+    // Most blocks lie whole on the floor or whole outside it.
+    const reach = Math.hypot(a1 - a0, b1 - b0) / 2 + 2 * hair, out = beyond((a0 + a1) / 2, (b0 + b1) / 2)
+    if (out > reach) return
+    const r0 = pick(i, j, 1) - .5, r1 = pick(i, j, 2) - .5, r2 = pick(i, j, 3) - .5, bright = 1 + amount * .6 * r0, warm = amount * .15 * r1
     const lie = [.032 * r1, 1, .032 * r2], long = Math.hypot(...lie), n = lie.map(k => k / long), shade = [bright + warm, bright, bright - warm]
     for (let k = 0; k < pieces; k++) {
       const p = k / pieces, q = (k + 1) / pieces
       const [c0, d0, c1, d1] = turned ? [a0, mix(b0, b1, p), a1, mix(b0, b1, q)] : [mix(a0, a1, p), b0, mix(a0, a1, q), b1]
-      let shape = [[c0 - hair, d0 - hair], [c0 - hair, d1 + hair], [c1 + hair, d1 + hair], [c1 + hair, d0 - hair]].map(([a, b]) => back(a, b))
-      for (const [axis, size] of [[0, width], [1, depth]]) for (const sign of [-1, 1]) shape = cut(shape, axis, sign, size / 2 - ease)
+      let shape = [back(c0 - hair, d0 - hair), back(c0 - hair, d1 + hair), back(c1 + hair, d1 + hair), back(c1 + hair, d0 - hair)]
+      if (out > -reach) for (const axis of [0, 1]) for (const sign of [-1, 1]) shape = cut(shape, axis, sign, inside[axis])
       if (shape.length < 3) continue
       const first = position.length / 3
       for (const [x, z] of shape) vertex(x, thickness, z, n, shade)
       for (let v = 2; v < shape.length; v++) index.push(first, first + v - 1, first + v)
+    }
+  }
+  if (herringbone) {
+    // Only the squares where a block starts: every tenth for each of the two ways it can lie.
+    const round = 2 * Math.round(length / w), [x0, y0, x1, y1] = [low0 - length, low1 - length, high0, high1].map(n => Math.floor(n / w))
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const k = ((x - y) % round + round) % round
+      if (k && k !== round - 1 || beyond((x + .5) * w, (y + .5) * w) > length + w) continue
+      lay(blockAt(finish, (x + .5) * w, (y + .5) * w))
+    }
+  } else {
+    const seen = new Set()
+    for (let b = (Math.floor(low1 / w) + .5) * w; b < high1 + w; b += w) for (let a = low0; a < high0 + length / 2; a += length / 2) {
+      const block = blockAt(finish, a, b), id = block.i + ' ' + block.j
+      if (!seen.has(id)) lay(block)
+      seen.add(id)
     }
   }
   // The edge and the underside.

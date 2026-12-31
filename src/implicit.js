@@ -45,11 +45,12 @@ export function loft(rows, { power = 2, egg = 0, soft = 1 } = {}) {
   }
   return (x, y, z) => {
     const top = at(z, 1), bottom = at(z, 2), h = (top - bottom)/2, ny = (y - (top + bottom)/2)/h, w = at(z, 3)*(1 + egg*clamp(ny, -1.2, 1.2))
-    const a = Math.abs(x)/w, b = Math.abs(ny), r = power === 2 ? Math.sqrt(a*a + b*b) : (a**power + b**power)**(1/power)
+    // Powers are slow, so each is taken once: (a/r)**(power - 1) is a**power/a*r/r**power.
+    const a = Math.abs(x)/w, b = Math.abs(ny), pa = power === 2 ? a*a : a**power, pb = power === 2 ? b*b : b**power, sum = pa + pb, r = power === 2 ? Math.sqrt(sum) : sum**(1/power)
     let d
     if (r < 1e-4) d = -Math.min(w, h)
     else {
-      const gx = (a/r)**(power - 1)/w, gy = (b/r)**(power - 1)/h
+      const gx = a ? pa/a*r/sum/w : 0, gy = b ? pb/b*r/sum/h : 0
       d = (r - 1)/Math.sqrt(gx*gx + gy*gy)
     }
     return smax(d, Math.max(z0 - z, z - z1), soft)
@@ -109,8 +110,7 @@ export const placed = (o, pitch, [x, y, z]) => {
 }
 
 function smax(a, b, k) { const h = Math.max(k - Math.abs(a - b), 0)/k; return Math.max(a, b) + h*h*k/4 }
-function join(f, part, d) {
-  const { k, cut } = part
+function join(f, { k, cut }, d) {
   if (cut) return smax(f, -d, k)
   const h = Math.max(k - Math.abs(f - d), 0)/k
   return Math.min(f, d) - h*h*k/4
@@ -121,7 +121,10 @@ export function solid(parts) {
   return (x, y, z, list) => {
     let f = 1e3
     x = Math.abs(x)
-    for (const i of list) f = join(f, parts[i], parts[i].d(x, y, z))
+    for (let n = 0; n < list.length; n++) {
+      const part = parts[list[n]]
+      f = join(f, part, part.d(x, y, z))
+    }
     return f
   }
 }
@@ -132,7 +135,7 @@ export function* skinSteps(parts, { centre, size, levels, roughest = Infinity, r
   const f = solid(parts), all = parts.map((_, i) => i), unit = size/2**levels, half = size/2
   const o = centre.map(c => c - half), leaves = Array.from({ length: levels + 1 }, () => new Map()), side = 2**levels + 1
   const key = (i, j, k) => (i*side + j)*side + k, corners = new Map()
-  const middle = 2**(levels - 1)
+  const middle = 2**(levels - 1), rows = Array.from({ length: levels + 1 }, () => new Float64Array(parts.length))
   const corner = (i, j, k, list) => {
     if (i > middle) i = 2*middle - i
     const id = key(i, j, k)
@@ -143,13 +146,21 @@ export function* skinSteps(parts, { centre, size, levels, roughest = Infinity, r
   function* split(i, j, k, level, list) {
     if (i >= middle) return // the other half is a mirror image
     const n = 2**(levels - level), s = n*unit, x = Math.abs(o[0] + (i + n/2)*unit), y = o[1] + (j + n/2)*unit, z = o[2] + (k + n/2)*unit, reach = s*.87
-    const ds = list.map(p => parts[p].d(x, y, z))
-    let near = Infinity, value = 1e3
-    list.forEach((p, q) => { if (!parts[p].cut) near = Math.min(near, ds[q]); value = join(value, parts[p], ds[q]) })
+    // One row of distances for each level, since a cube is done with its own before the next one starts.
+    const ds = rows[level], count = list.length
+    let near = Infinity, value = 1e3, cell = Infinity
+    for (let q = 0; q < count; q++) {
+      const part = parts[list[q]], d = ds[q] = part.d(x, y, z)
+      if (!part.cut && d < near) near = d
+      value = join(value, part, d)
+    }
     if (Math.abs(value) > reach*1.7 + .02) return
-    const kept = list.filter((p, q) => (parts[p].cut ? ds[q] < 2.4*reach + 1.2*parts[p].k - near : ds[q] < near + 2.4*reach + 1.2*parts[p].k))
-    let cell = Infinity
-    list.forEach((p, q) => { if (Math.abs(ds[q]) < Math.max(0, near) + reach*.9 || !parts[p].cut && ds[q] < 0 && ds[q] < near + reach*.5) cell = Math.min(cell, parts[p].cell) })
+    const kept = []
+    for (let q = 0; q < count; q++) {
+      const part = parts[list[q]], d = ds[q], room = 2.4*reach + 1.2*part.k
+      if (part.cut ? d < room - near : d < near + room) kept.push(list[q])
+      if (Math.abs(d) < Math.max(0, near) + reach*.9 || !part.cut && d < 0 && d < near + reach*.5) cell = Math.min(cell, part.cell)
+    }
     if (s > Math.min(cell, roughest)*1.42 && level < levels || level < 3) {
       const h = n/2
       for (let c = 0; c < 8; c++) yield* split(i + (c & 1)*h, j + (c >> 1 & 1)*h, k + (c >> 2)*h, level + 1, kept)
@@ -163,61 +174,67 @@ export function* skinSteps(parts, { centre, size, levels, roughest = Infinity, r
   yield* split(0, 0, 0, 0, all)
   // The leaf that holds a point given in half units.
   const find = (x, y, z) => {
+    x >>= 1; y >>= 1; z >>= 1
     for (let level = levels; level >= 3; level--) {
-      const m = 2**(levels - level), at = v => Math.floor(v/2/m)*m, leaf = leaves[level].get(key(at(x), at(y), at(z)))
+      const m = levels - level, leaf = leaves[level].get(key(x >> m << m, y >> m << m, z >> m << m))
       if (leaf) return leaf
     }
   }
-  const quads = [], used = []
+  const quads = [], used = [], values = new Float64Array(8), base = [0, 0, 0], point = [0, 0, 0], hit = [0, 0, 0]
+  const RING = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
   for (const map of leaves) for (const leaf of map.values()) {
     if (spent()) yield
-    const { i, j, k, n, list } = leaf, base = [i, j, k]
+    const { i, j, k, n, list } = leaf
+    // Corner c is n further along X, Y and Z where its bits are set.
+    let below = 0
+    for (let c = 0; c < 8; c++) if ((values[c] = corner(i + (c & 1)*n, j + (c >> 1 & 1)*n, k + (c >> 2)*n, list)) < 0) below++
+    if (!below || below === 8) continue
+    base[0] = i; base[1] = j; base[2] = k
     for (let axis = 0; axis < 3; axis++) {
       const b = (axis + 1) % 3, c = (axis + 2) % 3
       for (let e = 0; e < 4; e++) {
-        const p = [...base]
-        if (e & 1) p[b] += n
-        if (e & 2) p[c] += n
-        const q = [...p]
-        q[axis] += n
-        const u = corner(...p, list), v = corner(...q, list)
+        const from = (e & 1) << b | (e >> 1) << c, u = values[from], v = values[from | 1 << axis]
         if (u < 0 === v < 0) continue
         // Around the edge. Only the smallest leaves own it, and the first of those.
         const around = []
-        let mine = true
-        for (const [sb, sc] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-          const m = p.map(w => 2*w)
-          m[axis] += n
-          m[b] += sb
-          m[c] += sc
-          const other = find(...m)
-          if (!other || other.n < n) { mine = false; break }
+        let first
+        for (const [sb, sc] of RING) {
+          point[axis] = 2*base[axis] + n
+          point[b] = 2*(base[b] + (e & 1)*n) + sb
+          point[c] = 2*(base[c] + (e >> 1)*n) + sc
+          const other = find(point[0], point[1], point[2])
+          if (!other || other.n < n) break
+          if (!first && other.n === n) first = other
           around.push(other)
         }
-        if (!mine || around.find(l => l.n === n) !== leaf) continue
-        const t = u/(u - v), hit = p.map(w => w*unit)
-        hit[axis] += t*n*unit
-        for (const l of new Set(around)) {
+        if (around.length < 4 || first !== leaf) continue
+        hit[axis] = base[axis]*unit + u/(u - v)*n*unit
+        hit[b] = (base[b] + (e & 1)*n)*unit
+        hit[c] = (base[c] + (e >> 1)*n)*unit
+        for (let q = 0; q < 4; q++) {
+          const l = around[q]
+          if (around.indexOf(l) < q) continue
           if (l.id < 0) l.id = used.push(l) - 1
           l.count++
-          hit.forEach((w, a) => { l.sum[a] += w })
+          for (let a = 0; a < 3; a++) l.sum[a] += hit[a]
         }
         quads.push(u < 0 ? around : around.reverse())
       }
     }
   }
   const position = new Float64Array(used.length*3), normal = new Float32Array(used.length*3), lists = used.map(l => l.list)
-  const g = [0, 0, 0]
+  const g = [0, 0, 0], p = [0, 0, 0], start = [0, 0, 0]
   const slope = (x, y, z, h, list) => {
     g[0] = f(x + h, y, z, list) - f(x - h, y, z, list)
     g[1] = f(x, y + h, z, list) - f(x, y - h, z, list)
     g[2] = f(x, y, z + h, list) - f(x, y, z - h, list)
-    return Math.hypot(...g) || 1
+    return Math.hypot(g[0], g[1], g[2]) || 1
   }
   const settle = (p, start, s, list) => {
     for (let step = 0; step < 4; step++) {
-      const v = f(...p, list), l = slope(...p, s*.12, list), move = clamp(v*.24*s/l, -.4*s, .4*s)
+      const v = f(p[0], p[1], p[2], list)
       if (Math.abs(v) < s*.002) break
+      const l = slope(p[0], p[1], p[2], s*.12, list), move = clamp(v*.24*s/l, -.4*s, .4*s)
       for (let a = 0; a < 3; a++) p[a] = clamp(p[a] - g[a]/l*move, start[a] - s, start[a] + s)
     }
   }
@@ -234,19 +251,22 @@ export function* skinSteps(parts, { centre, size, levels, roughest = Infinity, r
   const sum = new Float64Array(used.length*3), degree = new Uint16Array(used.length)
   for (let round = 0; round < relax; round++) {
     sum.fill(0); degree.fill(0)
-    for (const q of quads) q.forEach((l, k) => {
-      const next = q[(k + 1) % 4].id
-      for (let a = 0; a < 3; a++) { sum[3*l.id + a] += position[3*next + a]; sum[3*next + a] += position[3*l.id + a] }
-      degree[l.id]++; degree[next]++
-    })
+    for (const q of quads) for (let k = 0; k < 4; k++) {
+      const one = q[k].id, next = q[(k + 1) % 4].id
+      for (let a = 0; a < 3; a++) { sum[3*one + a] += position[3*next + a]; sum[3*next + a] += position[3*one + a] }
+      degree[one]++; degree[next]++
+    }
     for (const [id, leaf] of used.entries()) {
       if (leaf.twin) continue
       if (spent()) yield
-      const p = [0, 1, 2].map(a => position[3*id + a]), s = leaf.n*unit, l = slope(...p, s*.12, leaf.list), n = g.map(v => v/l)
-      const d = p.map((v, a) => sum[3*id + a]/degree[id] - v), off = d[0]*n[0] + d[1]*n[1] + d[2]*n[2]
-      const q = p.map((v, a) => v + .5*(d[a] - off*n[a]))
-      settle(q, p, s, leaf.list)
-      q.forEach((v, a) => { position[3*id + a] = v })
+      const s = leaf.n*unit
+      let off = 0
+      for (let a = 0; a < 3; a++) start[a] = position[3*id + a]
+      const l = slope(start[0], start[1], start[2], s*.12, leaf.list)
+      for (let a = 0; a < 3; a++) off += (sum[3*id + a]/degree[id] - start[a])*(g[a]/l)
+      for (let a = 0; a < 3; a++) p[a] = start[a] + .5*(sum[3*id + a]/degree[id] - start[a] - off*(g[a]/l))
+      settle(p, start, s, leaf.list)
+      for (let a = 0; a < 3; a++) position[3*id + a] = p[a]
     }
     mirror(position)
   }
