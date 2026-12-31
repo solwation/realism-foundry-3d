@@ -373,7 +373,10 @@ function enable() {
     $('shirt-help').hidden = params.shirt !== 'none'
     $('trousers-help').hidden = params.trousers !== 'none' || skirted
     $('bottom-help').hidden = !dress
-    $('option-shirt').querySelector('option[value="none"]').disabled = dress
+    const jacket = (params.jacket ?? 'none') !== 'none'
+    $('jacket-help').hidden = !jacket
+    // A dress is one garment with its bodice, and a jacket is worn over a top. Both need a colour there.
+    $('option-shirt').querySelector('option[value="none"]').disabled = dress || jacket
   }
   const defs = catalog.recipes[kind].parameters
   for (const [key, { when = {} }] of Object.entries(defs)) {
@@ -409,7 +412,7 @@ function groupNameFor(recipeKind, key, p) {
     if (['headWidth','headLength','jaw','eyeSize','eyeOpening','noseSize','noseWidth','noseBridge','noseTip','ears','brows'].includes(key)) return 'Facial proportions'
     if (['smile','speech','blink','pucker','expressions'].includes(key)) return 'Expressions'
     if (['skeleton','animation','stand','seat','hold','grip','meshes','detail'].includes(key)) return 'Pose & Rig'
-    if (['shirt','top','pattern','collar','tie','scarf','scarfPattern','bottom','trousers','trouserDetail','skirt','skirtPattern','shoes','shoeStyle','shoeEU','shoeSize','heelRise','shoeDetail','hat','hatColour','glasses','headphones','ring','bracelet','watch','metal'].includes(key)) return 'Clothing & Accessories'
+    if (['shirt','top','pattern','collar','tie','tieColour','tiePattern','scarf','scarfColour','scarfPattern','jacket','jacketColour','jacketPattern','bottom','trousers','trouserDetail','skirt','skirtPattern','shoes','shoeStyle','shoeEU','shoeSize','heelRise','shoeDetail','hat','hatColour','hatSize','hatDetail','partyPattern','glasses','glassesColour','lenses','headphones','headphonesColour','earrings','necklace','ring','bracelet','watch','metal'].includes(key)) return 'Clothing & Accessories'
     return 'Body & Appearance'
   }
   if (p.type === 'finish' || p.type === 'colour' || /colour|finish|glaze|fabric|wood|rim|face|hands|accent|glass|liquid|skin/i.test(key)) return 'Materials & Finish'
@@ -506,11 +509,13 @@ function fields() {
       input.value = value
       label.append(input)
       host.append(label)
-      if (kind === 'human' && ['shirt', 'trousers', 'bottom'].includes(key)) {
+      if (kind === 'human' && ['shirt', 'trousers', 'bottom', 'jacket'].includes(key)) {
         const help = document.createElement('div')
         help.id = key + '-help'
         help.className = 'param-help'
-        help.textContent = key === 'bottom'
+        help.textContent = key === 'jacket'
+          ? 'Worn over the shirt. The top shows at the neck and in the opening.'
+          : key === 'bottom'
           ? 'Shirt, Top and Pattern choose the colour and cut of the whole dress.'
           : key === 'trousers'
           ? 'Fitted briefs stay on. Muscle shapes the exposed thighs and calves.'
@@ -524,7 +529,7 @@ function fields() {
           params.shoeEU = 0
           $('option-shoeEU').value = '0'
         }
-        if (kind === 'human' && key === 'bottom' && params.bottom === 'dress' && params.shirt === 'none') {
+        if (kind === 'human' && (key === 'bottom' && params.bottom === 'dress' || key === 'jacket' && params.jacket !== 'none') && params.shirt === 'none') {
           params.shirt = defs.shirt.default
           $('option-shirt').value = params.shirt
         }

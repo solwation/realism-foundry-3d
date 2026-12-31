@@ -2243,6 +2243,7 @@ npm run make -- human sportswear.glb '{"figure":0,"shirt":"none","trousers":"non
 npm run make -- human jeans.glb '{"figure":1,"shirt":"none","trousers":"denim"}'
 npm run make -- human skirt.glb '{"figure":0,"height":1.68,"shirt":"white","bottom":"skirt","skirt":"red","skirtPattern":"checks","skeleton":"humanoid","animation":"walk"}'
 npm run make -- human dress.glb '{"figure":0,"shirt":"blue","top":"polo","bottom":"dress","stand":"seat"}'
+npm run make -- human blazer.glb '{"top":"roll-neck","shirt":"white","jacket":"blazer","jacketColour":"navy","skeleton":"humanoid","animation":"walk"}'
 npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","eyebrowColour":"black","beardColour":"grey","moustacheColour":"white","grey":0.2}'
 ```
 
@@ -2300,9 +2301,15 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   A shirt is tucked into a skirt. Both work with every figure, age, weight and muscle. See
   [Skirts and dresses](#skirts-and-dresses).
 - **top** defaults to `t-shirt`. Choose `polo` for short sleeves with ribbed bands and
-  three buttons, or `button-up` for rolled sleeves and seven buttons to the hem.
+  three buttons, `button-up` for rolled sleeves and seven buttons to the hem, or
+  `roll-neck` for long sleeves with ribbed cuffs and a collar folded over once.
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on any top.
   The second yarn comes from **shirt**. The folded collar and placket stay solid.
+- **jacket** defaults to `none`. Choose `blazer` for an open jacket with lapels, or `zip` for a
+  closed one with a standing collar and gathered cuffs. **jacketColour** defaults to
+  `charcoal` and **jacketPattern** to `plain`, with the colours and patterns of the other
+  clothes. A jacket goes over any **top** and with trousers, a skirt or a dress.
+  `"shirt":"none"` is refused with it. See [Jackets and roll-necks](#jackets-and-roll-necks).
 - **hat** defaults to `none`. For felt, choose `felt` with a feather or `tuft` with a brush.
   The paper cone comes with a pompom (`party`) or streamers (`foil`). **hatColour** uses
   the clothing palette. **hatSize** scales the brim width or cone height from 0.85 to
@@ -2320,7 +2327,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   teardrop pearl) or `pearl-studs`. Fitted to both ear lobes and bound to the head bone.
 - **necklace** defaults to `none`. Choose `chain` (thin silver chain), `pearls`, `pendant`
   (thin chain with a small gold disc and eyelet) or `gold-chain` (shorter thick gold chain).
-  Draped on the skin or cloth, including folded collars, and bound to `upperChest`.
+  Draped on the skin or cloth, including folded collars, and bound to `upperChest`. A **jacket**
+  leaves no room for a necklace, a bracelet or a watch, so with one they are left out.
 - **ring** defaults to `none`, or `left-thumb`, `left-index`, `left-middle`, `left-ring`,
   `left-little` and the same five on `right`. Fitted round the proximal phalanx of the chosen
   finger and bound to its proximal finger bone.
@@ -2333,9 +2341,9 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   and the metal case of `watch`. Choosing a metal without wearing jewellery leaves the figure
   unchanged.
 - **tie** defaults to `none`. Choose `long` or `bow` with the top `polo` or `button-up`, since a tie
-  needs a collar. With a t-shirt it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
+  needs a collar. With a t-shirt or a roll-neck it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
 - **scarf** defaults to `none`. `loop` goes once round the neck with both ends down the front, over
-  any top. **scarfColour** uses the clothing palette and **scarfPattern** is `plain`, `stripes` or `checks`.
+  any top. With a **jacket** it is left out. **scarfColour** uses the clothing palette and **scarfPattern** is `plain`, `stripes` or `checks`.
 - **shoeStyle** defaults to `classic`, a plain slip-on with a round toe, a welted
   sole and a heel. Choose `leather` for laced cap toes, `plain`
   for strap loafers, `trainers` for crossed laces and rubber soles, or `heels` for
@@ -2939,9 +2947,9 @@ the groin while running.
 
 | Surface | Treatment |
 | --- | --- |
-| T-shirt, polo, sports bra and briefs | Knit loops, opaque even in Plain |
-| Button-up, sleeves and trainer uppers | Crossed yarns |
-| Trousers and skirt | Diagonal twill. A dress takes the weave of its top |
+| T-shirt, polo, roll-neck, sports bra and briefs | Knit loops, opaque even in Plain |
+| Button-up, its sleeves, zipped jacket and trainer uppers | Crossed yarns |
+| Trousers, skirt and blazer | Diagonal twill. A dress takes the weave of its top |
 | Felt hat, tree skirt, ribbons, wine and green upholstery | Short pile over the existing shaping and welts |
 | Pleated table lamp | Silk with a separate emission map |
 | Leather (including oxblood and dog collars), shoe soles, party paper and foil, metal, glass, timber, skin, hair and fur | Retain their own finishes |
@@ -2958,6 +2966,53 @@ Choose low detail for furniture, winter, lamps, hats or shoes
 to skip the fibre layer on those parts. GLB carries tangents, surface maps and
 `KHR_materials_sheen`. Viewers without sheen retain relief and roughness.
 No studio shader is required.
+
+### Jackets and roll-necks
+
+[jacket.js](src/jacket.js) cuts the jacket from the wearer's own shirt. The cloth lies 7–9 mm
+outside it, more under a collar, and has the same bones, so both bend as one. From the armpit
+down it hangs from what stands out. It ends about 62 mm below the shirt and covers the
+waistband. There it takes the bones of the trousers or the skirt, so a raised thigh lifts it, and the lower
+edge of the shirt with it.
+The sleeves reach the wrists. The arms hang a little wider, so that the sleeves go clear of the hem.
+All lengths are design estimates for 1.75 m and a camera 1–5 m away.
+
+`blazer` stands open over the shirt. It has notched lapels, rounded front corners,
+two buttons on the wearer's right, three on each cuff, hip flaps, a breast welt and pressed seams. The cloth and
+its lining are 2.6 mm thick at every edge. The collar folds 3–12 mm from the neck, or close against
+a shirt's collar or a roll-neck, and falls about 46 mm. In front it is sewn to the lapel for half
+of the lapel's width and then leaves an open notch of about 30 mm. `zip` closes to the upper chest and has a standing collar, a
+44 mm band round the hem and gathered cuffs. Under either a `button-up` gets long sleeves and shows
+5 mm at the wrists. A tie is worn under either: `zip` goes over the blade and opens wider and
+38 mm further down round a bow tie. The roll of a `roll-neck` ends below the jaw of that very head.
+
+A jacket adds `Jacket` and `Fastenings`. A roll-neck adds `Tailoring` and `Sleeves`. What they
+hide of the shirt, the arms and the lower garment is left out of the triangles, so take a jacket
+off by making the figure again. Hair that hangs rests on the collar and the shoulders. The jacket
+follows the body but does not swing after it, and [cloth motion](#cloth-motion) leaves it still.
+Coats, waistcoats and hoods are not included.
+
+Earrings, a ring and headphones go with a jacket. `headphones: "neck"` hangs outside its collar,
+or outside the roll of a `roll-neck`. A necklace, a bracelet and a watch are left out with a jacket.
+With a `roll-neck` alone they lie outside the cloth, a bracelet and a watch 10 mm further up the arm,
+above the crease of a bent wrist. On short, broad people an arm that hangs down can still press a
+watch about 13 mm into the side of the shirt.
+
+With short hair and the skeleton:
+
+| Clothes | Triangles, high | Bytes, high | Triangles, low | Bytes, low |
+| --- | --- | --- | --- | --- |
+| T-shirt | 43,522 | 2,034,764 | 6,855 | 570,088 |
+| Roll-neck | 45,072 | 2,177,976 | 6,903 | 617,716 |
+| Blazer over a T-shirt | 49,688 | 2,509,308 | 8,481 | 730,088 |
+| Zipped jacket over a T-shirt | 47,111 | 2,406,152 | 7,794 | 690,736 |
+| Checked blazer over a button-up | 51,774 | 2,681,192 | 9,180 | 806,484 |
+
+On the test machine a jacket adds 0.3–0.6 s to the making of a figure at high detail and about 0.1 s at low.
+Made [over several frames](#a-person-over-several-frames), its longest step is no longer than without a jacket.
+The tests draw what is worn below against the jacket at the limits of **height**, **figure**, **weight** and **muscle**.
+A few square centimetres can show in the fold at the front of the hem on the way down to a seat, and at
+low detail at the hip while running.
 
 ### Hats and fitted shoes
 
@@ -2992,7 +3047,7 @@ lashes with the lids open or shut, so a blink that a host adds later stays behin
 and so does every expression and gaze of a [live face](#live-face).
 Over-ear headphones follow the head round each ear, press the hair under the cups and band flat
 and tilt forward of a bun or high tail. `headphones: "neck"` loops behind the neck and rests
-both cups on the upper chest, clear of collars, ties, scarves, the chin and hanging hair,
+both cups on the upper chest, clear of collars, jackets, ties, scarves, the chin and hanging hair,
 and works together with every hat.
 
 [Jewellery](src/jewellery.js) fits directly to the drawn skin and clothing before posing:

@@ -24,13 +24,13 @@ const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 const jointName = (row, column) => `Skirt${row}_${column}`
 
 /** How far the points of an outline [x, z, …] reach in every direction. */
-function reach(outline, out = new Float64Array(ways).fill(-Infinity)) {
+export function reach(outline, out = new Float64Array(ways).fill(-Infinity)) {
   for (let i = 0; i < outline.length; i += 2) for (let w = 0; w < ways; w++) out[w] = Math.max(out[w], outline[i]*across[w] + outline[i+1]*ahead[w])
   return out
 }
 
 /** The taut ring with that reach, as corners [x, z] from the back round the figure's left, and its length. */
-function ringOf(reached) {
+export function ringOf(reached) {
   let ring = [[-9, -9], [9, -9], [9, 9], [-9, 9]]
   for (let w = 0; w < ways; w++) {
     const next = [], out = p => p[0]*across[w] + p[1]*ahead[w] - reached[w]
@@ -62,7 +62,7 @@ function round({ ring, run, length }, share) {
 const mean = outline => { const low = [Infinity, Infinity], high = [-Infinity, -Infinity]; outline.forEach((v, i) => { low[i%2] = Math.min(low[i%2], v); high[i%2] = Math.max(high[i%2], v) }); return [0, 1].map(k => (low[k] + high[k])/2) }
 
 /** Where a surface crosses a height, as [x, z, …]. */
-function section(points, index, y) {
+export function section(points, index, y) {
   const out = []
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
     const a = 3*index[i+k], b = 3*index[i+(k+1)%3], da = points[a+1] - y, db = points[b+1] - y

@@ -361,11 +361,12 @@ function* addRing(metal, skinGeo, skinIndex, skinTies, o, { joints, number, s, l
 }
 
 /** Measures the exact wrist cross-section at `dist` mm proximal of the hand joint. */
-function* wristFrame(root, skinIndex, side, dist, halfW, n, { joints, number, s }, spent) {
+function* wristFrame(root, skinIndex, side, dist, halfW, n, { o, joints, number, s }, spent) {
   const elbow = V(...joints[number(side + 'LowerArm')]).multiplyScalar(1000)
   const hand = V(...joints[number(side + 'Hand')]).multiplyScalar(1000)
   const armDir = hand.clone().sub(elbow).normalize()
-  const base = hand.clone().addScaledVector(armDir, -dist)
+  // A sleeve creases where the hand bends, so on one they sit a little higher.
+  const base = hand.clone().addScaledVector(armDir, -dist - (o.top === 'roll-neck' ? 10*s : 0))
 
   // Dorsal (back of wrist) direction from the hand's own frame so watch faces point outward.
   const midP = V(...joints[number(side + 'MiddleProximal')]).multiplyScalar(1000)
@@ -391,7 +392,8 @@ function* wristFrame(root, skinIndex, side, dist, halfW, n, { joints, number, s 
     .addScaledVector(out, rOut && rIn ? (rOut - rIn)/2 : 0)
     .addScaledVector(across, rAc && rOp ? (rAc - rOp)/2 : 0)
 
-  const clear = 1.0*s, raw = []
+  // The faces of a coarse sleeve stand out between the rays.
+  const clear = (o.top === 'roll-neck' && o.detail === 'low' ? 3.5 : 1)*s, raw = []
   for (let i = 0; i < n; i++) {
     if (spent()) yield
     const th = tau*i/n, dir = out.clone().multiplyScalar(cos(th)).addScaledVector(across, sin(th))
@@ -532,8 +534,8 @@ export function* dressJewellery(root, mesh, o, { joints, number, headScale, ears
     yield* addNecklace(metal, pearls, torsoTris, o, { neck, neckZ, s, low, ucBone: number('upperChest') }, spent)
   }
   if (o.ring !== 'none') yield* addRing(metal, skinGeo, skinIndex, skinTies, o, { joints, number, s, low }, spent)
-  if (o.bracelet !== 'none') yield* addBracelet(metal, root, skinIndex, o, { joints, number, s, low }, spent)
-  if (o.watch !== 'none') yield* addWatch(metal, watch, root, skinIndex, o, { joints, number, s, low }, spent)
+  if (o.bracelet !== 'none') yield* addBracelet(metal, root, skinIndex, o, { o, joints, number, s, low }, spent)
+  if (o.watch !== 'none') yield* addWatch(metal, watch, root, skinIndex, o, { o, joints, number, s, low }, spent)
 
   const put = function* (name, form, material) {
     if (!form.position.length) return

@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Ray, Triangle, Vector3 } from 'three'
+import { Triangle, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { installCanvas } from '../tools/node-canvas.js'
+import { crossings, drawn, triangles } from '../ci/crossings.js'
 import { pixelRows } from '../ci/pixels.js'
 import { gazeRange, human, humanActions, humanFace } from '../src/people.js'
 import { animations } from '../site/playback.js'
@@ -12,13 +13,6 @@ const live = { skeleton: 'humanoid', expressions: 'live' }, names = ['smile', 's
 const near = (a, b, delta, what = '') => assert.ok(Math.abs(a - b) < delta, `${what} ${a} expected near ${b}`)
 const positions = mesh => mesh.geometry.attributes.position
 const morph = (mesh, name, key = 'position') => mesh.geometry.morphAttributes[key]?.[mesh.morphTargetDictionary[name]]?.array
-/** Every vertex as it is drawn, with the live expressions and the bones. */
-function drawn(mesh) {
-  let top = mesh
-  while (top.parent) top = top.parent
-  top.updateMatrixWorld(true)
-  return Array.from({ length: positions(mesh).count }, (_, i) => mesh.getVertexPosition(i, new Vector3()))
-}
 const furthest = (a, b) => a.reduce((most, p, i) => Math.max(most, p.distanceTo(b[i])), 0)
 const people = [
   {},
@@ -108,29 +102,6 @@ test('beard and brows move with the skin under them, and nothing opens at the ne
   }
 })
 
-/** Every triangle of a mesh as it is drawn, with its box, or only those with a vertex in the set. */
-function triangles(mesh, only) {
-  const at = drawn(mesh), { array } = mesh.geometry.index, list = []
-  for (let t = 0; t < array.length; t += 3) {
-    const ids = [...array.subarray(t, t + 3)]
-    if (only && !ids.some(i => only.has(i))) continue
-    const corners = ids.map(i => at[i])
-    list.push([corners, new Box3().setFromPoints(corners)])
-  }
-  return list
-}
-/** How many of the first triangles pass through the others. */
-function crossings(some, others) {
-  const ray = new Ray(), at = new Vector3(), reach = some.reduce((all, [, box]) => all.union(box), new Box3())
-  const near = others.filter(([, box]) => box.intersectsBox(reach))
-  const through = (edges, [a, b, c]) => edges.some((from, k) => {
-    const to = edges[(k + 1) % 3]
-    ray.origin.copy(from); ray.direction.subVectors(to, from).normalize()
-    return ray.intersectTriangle(a, b, c, false, at) && at.distanceTo(from) < to.distanceTo(from)
-  })
-  return some.filter(([t, box]) => near.some(([c, room]) => room.intersectsBox(box) && (through(t, c) || through(c, t)))).length
-}
-
 test('an old chin that speaks never reaches the shirt or its collar', () => {
   const old = [{ age: 85 }, { age: 90, weight: 1, headLength: 1, jaw: 1 }, { age: 90, figure: 0, weight: -1, muscle: -1, headLength: 1 }]
   for (const [n, shape] of old.entries()) for (const [k, top] of ['t-shirt', 'polo', 'button-up'].entries()) {
@@ -151,6 +122,45 @@ test('an old chin that speaks never reaches the shirt or its collar', () => {
     if (n === k) {
       const [still, talks] = [{}, { speech: 1, smile: 1, pucker: 1 }].map(mix => human({ ...options, ...mix }).root)
       for (const { name } of cloth) assert.deepEqual(positions(talks.getObjectByName(name)).array, positions(still.getObjectByName(name)).array, what + ' ' + name)
+    }
+  }
+})
+
+// The shortest way from the second surface to the first, from corners and middles.
+function shortest(some, others) {
+  const face = new Triangle(), at = new Vector3(), way = new Vector3()
+  let best = Infinity
+  for (const [from, to, sign] of [[some, others, 1], [others, some, -1]]) for (const [[a, b, c]] of from) for (const p of [a, b, c, a.clone().lerp(b, .5), b.clone().lerp(c, .5), c.clone().lerp(a, .5)]) for (const [corners, box] of to) {
+    if (box.distanceToPoint(p) >= best) continue
+    const far = face.set(...corners).closestPointToPoint(p, at).distanceTo(p)
+    if (far < best) { best = far; way.subVectors(p, at).multiplyScalar(sign) }
+  }
+  return way
+}
+
+test('an old chin that speaks never reaches the roll of a roll-neck', () => {
+  const full = { speech: 1, smile: 1, pucker: 1 }
+  const old = [{ age: 85 }, { age: 90, weight: 1, headLength: 1, jaw: 1 }, { age: 90, figure: 0, weight: -1, muscle: -1, headLength: 1 }, { age: 90, figure: 1, weight: 1, muscle: 1, headLength: -1, jaw: -1 }]
+  for (const shape of old) for (const detail of ['high', 'low']) {
+    const options = { ...shape, top: 'roll-neck', detail }, what = JSON.stringify(options)
+    const { root } = human({ ...options, ...live }), face = humanFace(root), skin = root.getObjectByName('Skin'), stirred = new Set()
+    for (const name of ['smile', 'speech', 'pucker']) morph(skin, name).forEach((v, i) => { if (v) stirred.add(i/3 | 0) })
+    const worn = figure => ['Shirt', 'Tailoring'].flatMap(name => triangles(figure.getObjectByName(name))), cloth = worn(root)
+    // The measure sees the roll as soon as it is moved by the shortest way to the chin. At high detail that is
+    // forward: the skin that speech moves lies in front of the roll, not over it.
+    const roll = triangles(root.getObjectByName('Tailoring')), way = shortest(triangles(skin, stirred), roll), room = way.length()
+    assert.ok(room > .004, what + ' room ' + room)
+    way.setLength(room + .003)
+    assert.ok(crossings(triangles(skin, stirred), roll.map(([corners, box]) => [corners.map(p => p.clone().add(way)), box.clone().translate(way)])) > 0, what + ' moved')
+    for (const mix of [{}, { speech: 1 }, { smile: 1 }, { pucker: 1 }, full]) {
+      face.set({ smile: 0, speech: 0, blink: 0, pucker: 0, ...mix })
+      assert.equal(crossings(triangles(skin, stirred), cloth), 0, what + ' live ' + JSON.stringify(mix))
+    }
+    // Built with the open mouth, the same skin stays clear too, and the roll is as high as at rest.
+    for (const mix of [{ speech: 1 }, full]) {
+      const built = human({ ...options, ...mix }).root
+      assert.equal(crossings(triangles(built.getObjectByName('Skin'), stirred), worn(built)), 0, what + ' built ' + JSON.stringify(mix))
+      assert.deepEqual(positions(built.getObjectByName('Tailoring')).array, positions(root.getObjectByName('Tailoring')).array, what)
     }
   }
 })
