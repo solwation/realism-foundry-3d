@@ -4,7 +4,7 @@ import { handFrame, liftHand } from './skeleton.js'
 
 // Use the same mug for every hand, with room for one finger through its bow.
 // Coordinates in the hand are across the palm, up and forward to the mug.
-export function holdMug(p, side, size, skin) {
+export function* holdMug(p, side, size, skin, spent) {
   liftHand(p, side, size)
   const { along } = handFrame(p, side)
   along.applyQuaternion(p.facing(side + 'Hand')).setY(0).normalize()
@@ -28,6 +28,7 @@ export function holdMug(p, side, size, skin) {
     }))
   }
   const radius = .04, handle = .029, tube = .004, attachment = .0495
+  if (spent()) yield
   const { root } = mug({ radius, handle, tube, attachment })
   const bow = root.getObjectByName('Handle').geometry
   bow.computeBoundingBox()
@@ -35,7 +36,9 @@ export function holdMug(p, side, size, skin) {
 
   // Pass the middle phalanx through the opening. Look for the section of
   // finger with most room between the cup wall and the inside of the tube.
+  if (spent()) yield
   curl('Index', [.31, 1.48, 2.5])
+  if (spent()) yield
   const index = points('Index'), centre = p.place(side + 'IndexIntermediate').lerp(p.place(side + 'IndexDistal'), .5).sub(base)
   const y = centre.y
   let best = -Infinity, x, z
@@ -58,8 +61,9 @@ export function holdMug(p, side, size, skin) {
   if (!(best > .0003)) throw RangeError('The index finger does not fit through this handle')
   // Support the lower bend from below and oppose it with the thumb above.
   // Leave a fraction of a millimetre for contact between skin vertices.
-  function fit(digit, pose, low, high) {
+  function* fit(digit, pose, low, high) {
     for (let i = 0; i < 8; i++) {
+      if (spent()) yield
       const mid = (low + high)/2
       pose(mid)
       const gap = Math.min(...points(digit).map(([a, b, c]) => Math.hypot(a-x, Math.hypot(b-y, handle+z-c) - handle) - tube))
@@ -67,12 +71,12 @@ export function holdMug(p, side, size, skin) {
       else high = mid
     }
   }
-  fit('Middle', angle => curl('Middle', [angle, angle+1.23, angle+2.16]), .86, 1.56)
+  yield* fit('Middle', angle => curl('Middle', [angle, angle+1.23, angle+2.16]), .86, 1.56)
   curl('Ring', [.95, 2.25, 3.2])
   curl('Little', [.95, 2.24, 3.2])
   const meta = side + 'ThumbMetacarpal', thumb = side + 'ThumbProximal', tip = side + 'ThumbDistal'
   p.aim(meta, p.place(thumb), spot(.017*size, .024*size, -.045*size))
-  fit('Thumb', h => p.aim(thumb, p.place(tip), spot(x, h*size, .002*size)), .022, .059)
+  yield* fit('Thumb', h => p.aim(thumb, p.place(tip), spot(x, h*size, .002*size)), .022, .059)
 
   const grip = new Object3D()
   grip.name = side + 'Grip'

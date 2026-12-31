@@ -1,7 +1,8 @@
 import { CylinderGeometry, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { figurePart } from './merged-figure.js'
 import { cross, unit } from './patches.js'
-import { sit } from './skeleton.js'
+import { sitSteps } from './skeleton.js'
+import { drain, never } from './steps.js'
 import { skirtHanger } from './skirt.js'
 
 /** One round support for both a seated recipe and a standing figure sitting down. */
@@ -78,7 +79,8 @@ export function contacts(root, skeleton) {
     }
     return knee.x - room
   }
-  function settle(p, seat, size, held) {
+  const settle = (p, seat, size, held) => drain(settleSteps(p, seat, size, held))
+  function* settleSteps(p, seat, size, held, spent = never) {
     // Either trousers or the briefs and exposed thighs support the hands.
     const surfaces = (!figurePart(root, 'Trousers') ? ['Briefs', 'Legs'] : ['Trousers']).map(name => figurePart(root, name))
     const shins = new Set(all.flatMap((b, i) => /LowerLeg|Foot|Toes/.test(b.name) ? [i] : []))
@@ -90,25 +92,48 @@ export function contacts(root, skeleton) {
       const { position } = posed(mesh)
       return lap[n].map(i => [...position.subarray(3*i, 3*i + 3)])
     })
-    // A skirt lies on the lap and under the hands, once the legs have found the seat.
-    const skirt = figurePart(root, 'Skirt'), drape = () => { if (skirt && !top && !cloth) skirtHanger(root, skeleton).hang() }
+    const skirt = figurePart(root, 'Skirt'), hands = ['left', 'right'].filter(side => !held.includes(side))
     let top, cloth
-    const gaps = side => {
-      drape()
-      cloth ??= skirt ? [spread(skirt), posed(figurePart(root, 'Legs'))] : surfaces.map(posed)
-      feel[side] ??= hand(side)
-      return new Map(feel[side]().map(([name, points]) => [name, Math.min(...points.map(p => {
-        let best = Infinity, at = 0, nearest
-        for (const surface of cloth) for (let i = 0; i < surface.position.length; i += 3) {
-          const d = (surface.position[i] - p[0])**2 + (surface.position[i+1] - p[1])**2 + (surface.position[i+2] - p[2])**2
-          if (d < best) { best = d; at = i; nearest = surface }
-        }
-        return [0, 1, 2].reduce((sum, k) => sum + (p[k] - nearest.position[at + k])*nearest.normal[at + k], 0)
-      }))]))
+    function* rested() {
+      if (skirt) {
+        // It lies on the lap and under the hands, once the legs have found the seat.
+        if (spent()) yield
+        const hanger = skirtHanger(root, skeleton)
+        if (spent()) yield
+        hanger.hang()
+      }
+      if (!hands.length) return
+      if (spent()) yield
+      const over = skirt && spread(skirt)
+      if (spent()) yield
+      cloth = skirt ? [over, posed(figurePart(root, 'Legs'))] : surfaces.map(posed)
+      if (spent()) yield
+      top = [...points(), ...skirt ? each(over.position) : []]
     }
-    sit(p, seat, size, { knees: skirt ? together() : undefined, hands: ['left', 'right'].filter(side => !held.includes(side)), under: () => Math.min(...points().map(q => q[1])),
-      gaps, over: (x, z) => { drape(); top ??= [...points(), ...skirt ? each(spread(skirt).position) : []]; return Math.max(...top.filter(q => Math.hypot(q[0] - x, q[2] - z) < .035*size).map(q => q[1])) } })
-    drape()
+    function* gaps(side) {
+      feel[side] ??= hand(side)
+      const found = new Map()
+      for (const [name, points] of feel[side]()) {
+        let least = Infinity
+        for (const p of points) {
+          if (spent()) yield
+          const [x, y, z] = p
+          let best = Infinity, at = 0, nearest
+          for (const surface of cloth) {
+            const { position } = surface
+            for (let i = 0; i < position.length; i += 3) {
+              const dx = position[i] - x, dy = position[i + 1] - y, dz = position[i + 2] - z, d = dx*dx + dy*dy + dz*dz
+              if (d < best) { best = d; at = i; nearest = surface }
+            }
+          }
+          least = Math.min(least, [0, 1, 2].reduce((sum, k) => sum + (p[k] - nearest.position[at + k])*nearest.normal[at + k], 0))
+        }
+        found.set(name, least)
+      }
+      return found
+    }
+    yield* sitSteps(p, seat, size, { knees: skirt ? together() : undefined, hands, rested, under: () => Math.min(...points().map(q => q[1])),
+      gaps, over: (x, z) => Math.max(...top.filter(q => Math.hypot(q[0] - x, q[2] - z) < .035*size).map(q => q[1])) }, spent)
   }
-  return { posed, hand, settle }
+  return { posed, hand, settle, settleSteps }
 }

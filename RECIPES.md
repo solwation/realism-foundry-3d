@@ -2362,7 +2362,8 @@ grips, fabric motion and poses work at both levels. Vertex numbers differ
 between levels. For matching vertices use the same level and cut.
 
 Low still builds the shared surfaces and solves the grip on the full hand.
-Generation stays synchronous. The people sync module includes a 77 kB
+Generation stays synchronous unless you
+[make the person over several frames](#a-person-over-several-frames). The people sync module includes a 77 kB
 table of triangle indices decoded on first low use. After changing the base
 surface, cuts or contact landmarks, regenerate with the locked Three version
 using `node tools/people-detail.js`. Add `--check` to verify the committed table.
@@ -2398,6 +2399,48 @@ The bones, actions and fabric motion work as with the parts, also after a GLB ro
 [figurePart(root, 'Shirt')](src/merged-figure.js) returns them.
 The actions need that list, so keep the order of the vertices if you process the file.
 `partBox(root, 'Eyes')` gives the space that a part fills in its present pose. To colour or hide a part on its own, use `parts`.
+
+##### A person over several frames
+
+`human` holds the page while it works. When a guest has to come in while the room is already
+moving, use [humanSteps](src/people.js). It makes exactly the same person, and is a generator
+that yields wherever `spent()` returns true:
+
+```js
+import { humanSteps } from './src/realism-foundry-3d/people.js'
+
+let frameEnd = 0
+const steps = humanSteps({ seed: 7, detail: 'low', meshes: 'merged', skeleton: 'humanoid' }, () => performance.now() > frameEnd)
+let next = steps
+renderer.setAnimationLoop(() => {
+  frameEnd = performance.now() + 4 // Milliseconds of this frame for the guest.
+  const step = next?.next()
+  if (step?.done) { scene.add(step.value.root); next = null }
+  renderer.render(scene, camera)
+})
+```
+
+A step can run past `spent()` by as long as the longest piece of work between two questions.
+Best of five runs in Node on a four-core machine:
+
+| Person | `human`, in one go | Longest step |
+| --- | ---: | ---: |
+| Low detail, one mesh, sitting with a glass | 540 ms | 6 ms |
+| Low detail, separate meshes | 520 ms | 5 ms |
+| Low detail, walking | 510 ms | 8 ms |
+| Low detail with a mug | 440 ms | 8 ms |
+| High detail | 610 ms | 8 ms |
+| High detail with live expressions, a skirt and a seat | 780 ms | 10 ms |
+
+The first person of a visit also unpacks the body, and the browser has not compiled the code yet.
+In Chromium on the same machine its longest step was 15 to 18 ms, and the first mug took 14 to 24 ms.
+All the steps together take about as long as `human` does.
+
+Several people can be made at the same time, each with steps of their own. To give one up, stop
+calling `next()` and drop the generator. Nothing reaches the graphics card before you draw the
+finished person, so there is nothing to dispose. The first draw still sends its geometry and
+textures and may compile a shader. Call `renderer.compileAsync(root, camera, scene)` before
+adding the root when that shows.
 
 **Hair detail with whole figure detail set to high.** Use `hairDetail: "high"` (default) in the Studio face view,
 about 0.65 m from the eyes. Short strands thin out at the hairline and the nape.

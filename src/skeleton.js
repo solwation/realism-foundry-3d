@@ -1,4 +1,5 @@
 import { Bone, Matrix4, Object3D, Quaternion, Vector3 } from 'three'
+import { drain, never } from './steps.js'
 
 // The bones of a figure and the poses they take. At rest every bone has the axes of the
 // figure: +X to its left, +Y up and +Z forward. A joint turned here turns all below it.
@@ -87,7 +88,9 @@ export function layHand(p, side, along, across) {
  * touches it. skin() gives the points of the hand as posed, as [bone name, points].
  * Returns an empty object at the middle of the grip, with +Y along what is held.
  */
-export function closeHand(p, side, radius, size, skin) {
+export function closeHand(p, side, radius, size, skin) { return drain(closeHandSteps(p, side, radius, size, skin)) }
+
+export function* closeHandSteps(p, side, radius, size, skin, spent = never) {
   const own = handFrame(p, side), turned = p.facing(side + 'Hand'), [along, axis, palm] = [own.along, own.across, own.palm].map(d => d.clone().applyQuaternion(turned))
   const knuckle = p.place(side + 'MiddleProximal'), thumb = ['Metacarpal', 'Proximal', 'Distal'].map(part => side + 'Thumb' + part)
   const fingers = digits.map(digit => limb.map(part => side + digit + part)), rooms = new Map([...fingers, thumb].map(names => [names, .008*size]))
@@ -115,6 +118,7 @@ export function closeHand(p, side, radius, size, skin) {
   // to the other. Bracket contact once the palm has settled.
   let lo = 0, hi = .03*size
   for (let pass = 0; pass < 13; pass++) {
+    if (spent()) yield
     middle = knuckle.clone().addScaledVector(palm, radius + deep).addScaledVector(along, -Math.min(.012*size, radius*.6))
     if (pass <= 5) for (const names of fingers) wrap(names, -1, z => z)
     const index = flat(p.place(side + 'IndexProximal'))[2]
@@ -153,18 +157,25 @@ export function liftHand(p, side, size, separation = 0) {
 }
 
 /** Lifts a hand and closes its fingers round a cylinder. */
-export function holdUp(p, side, radius, size, skin, both = false) {
+export function holdUp(p, side, radius, size, skin, both = false) { return drain(holdUpSteps(p, side, radius, size, skin, both)) }
+
+export function* holdUpSteps(p, side, radius, size, skin, both = false, spent = never) {
   liftHand(p, side, size, both ? radius : 0)
-  return closeHand(p, side, radius, size, skin)
+  return yield* closeHandSteps(p, side, radius, size, skin, spent)
 }
 
 /**
  * Sits down with the soles on the floor, or hanging when the seat is too high for them.
  * under() gives the lowest point of the lap as posed, over(x, z) its height at a place, and
  * gaps(side) how far each part of the hand is from the cloth, as a map from bone to metres.
- * In a skirt knees is how far from the middle they go when the legs meet. Its cloth spans the thighs and carries the thumbs too.
+ * rested() are steps to take once the legs lie still. In a skirt knees is how far from the middle they go when the legs meet. Its cloth spans the thighs and carries the thumbs too.
  */
-export function sit(p, seat, size, { under, over, gaps, hands, knees }) {
+export function sit(p, seat, size, { gaps, ...surfaces }) {
+  drain(sitSteps(p, seat, size, { ...surfaces, * gaps(side) { return gaps(side) } }))
+}
+
+/** The same in steps. Here gaps(side) is made in steps too. */
+export function* sitSteps(p, seat, size, { under, over, gaps, hands, knees, rested }, spent = never) {
   const sides = ['left', 'right'], ankle = p.rest.get('leftFoot').y, start = p.place('hips')
   p.bend('hips', [1, 0, 0], -.16)
   for (const [name, by] of [['spine', .05], ['chest', .06], ['upperChest', .05], ['neck', .02]]) p.bend(name, [1, 0, 0], by)
@@ -180,15 +191,19 @@ export function sit(p, seat, size, { under, over, gaps, hands, knees }) {
   }
   legs()
   // Down until the lap rests on the seat, which gives a little.
-  for (let i = 0; i < 3; i++) { p.move(0, seat - .012 - under(), 0); legs() }
+  for (let i = 0; i < 3; i++) { if (spent()) yield; p.move(0, seat - .012 - under(), 0); legs() }
   p.move(start.x - p.place('hips').x, 0, 0)
+  if (rested) yield* rested()
   for (const side of hands) {
     const s = side === 'left' ? 1 : -1, hip = p.place(side + 'UpperLeg'), knee = p.place(side + 'LowerLeg'), on = hip.clone().lerp(knee, .52)
     const way = knee.clone().sub(hip).normalize(), along = v(way.x - s*(knees === undefined ? .22 : .1), 0, way.z).normalize(), wrist = on.clone()
     const top = t => { const q = on.clone().addScaledVector(along, t); return over(q.x, q.z) }
     // With the knees together the hands lie further out, clear of each other.
     if (knees !== undefined) { on.x += s*.018*size; wrist.copy(on) }
-    const near = top(.03*size), far = top(.13*size), slope = clamp((far - near)/(.1*size), -.5, .5)
+    if (spent()) yield
+    const near = top(.03*size)
+    if (spent()) yield
+    const far = top(.13*size), slope = clamp((far - near)/(.1*size), -.5, .5)
     along.y = slope; along.normalize()
     let height = near - .03*size*slope + .026*size
     // The palm lies down first, then each finger until its skin meets the cloth.
@@ -196,6 +211,7 @@ export function sit(p, seat, size, { under, over, gaps, hands, knees }) {
     // Cut cloth stands further off the thigh than a fitted one, so the fingers need more passes to settle.
     let lift = 0
     for (let pass = 0; pass < 22; pass++) {
+      if (spent()) yield
       for (const name of bends.keys()) p.bones.get(name).quaternion.identity()
       p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist.setY(height), v(s*.7, -.6, -1))
       // The palm down: the index finger lies on the inside.
@@ -204,7 +220,7 @@ export function sit(p, seat, size, { under, over, gaps, hands, knees }) {
       for (const [name, by] of bends) p.bend(name, across, s*by)
       if (knees !== undefined) p.bend(side + 'ThumbProximal', along.toArray(), -s*lift)
       if (pass === 21) break
-      const gap = gaps(side), palm = Math.min(gap.get(side + 'Hand'), gap.get(side + 'ThumbMetacarpal'))
+      const gap = yield* gaps(side), palm = Math.min(gap.get(side + 'Hand'), gap.get(side + 'ThumbMetacarpal'))
       height -= .7*palm
       if (knees !== undefined) lift = clamp(lift - .5*(gap.get(side + 'ThumbDistal') - .001)/(.05*size), 0, .9)
       // A joint lifts all that lies too deep beyond it.

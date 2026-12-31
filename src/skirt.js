@@ -1,5 +1,6 @@
 import { Bone, Matrix4, Quaternion, Vector3 } from 'three'
 import { figurePart } from './merged-figure.js'
+import { mapped } from './steps.js'
 
 // A skirt on the shared body, for a skirt of its own or the lower half of a dress.
 //
@@ -77,13 +78,14 @@ function section(points, index, y) {
  * the shirt, `body` those of what it covers, `joints` maps the hips and legs to their places. Returns the
  * shape for the arms, the bones and the mesh.
  */
-export function cutSkirt({ cloth, body, shirt, joints, size, dress }) {
+export function* cutSkirt({ cloth, body, shirt, joints, size, dress }, spent) {
   const hip = joints.leftUpperLeg, knee = joints.leftLowerLeg, height = share => mix(hip[1], knee[1], share), mm = size/1000
   const extent = ({ points, index }) => { let y = -Infinity; for (const i of index) y = Math.max(y, points[3*i+1]); return y }
   const top = extent(cloth), waist = top + (shirt ? 45 : -4)*mm, hem = height(shares.at(-1))
   const free = waist - 60*mm
   const flare = (dress ? 62 : 42)*mm, step = 8*mm, count = Math.ceil((waist - hem)/step), levels = []
   for (let i = 0; i <= count; i++) {
+    if (spent()) yield
     const y = mix(waist, hem, i/count), now = new Float64Array(ways).fill(-Infinity)
     // The fitted waistband dips in front, so take the closed outline a little below it.
     reach(section(cloth.points, cloth.index, Math.min(y, top - 45*mm)), now)
@@ -128,11 +130,13 @@ export function cutSkirt({ cloth, body, shirt, joints, size, dress }) {
 }
 
 /** The angle that keeps both hands off a skirt, and turns the arms by it: the rest pose itself gets wider. */
-export function clearArms(skirt, points, joints, { list, carried, first = 0, count, gap }) {
+export function* clearArms(skirt, points, joints, { list, carried, first = 0, count, gap }, spent) {
+  if (spent()) yield
   const names = list.map(([name]) => name), arm = side => new Set(names.flatMap((name, i) => name.startsWith(side) && /UpperArm|LowerArm|Hand|Thumb|Index|Middle|Ring|Little/.test(name) ? [i] : []))
   const sides = [['left', 1], ['right', -1]].map(([side, sign]) => ({ sign, own: arm(side), at: joints[names.indexOf(side + 'UpperArm')], ids: [] }))
   const near = []
   for (const side of sides) for (let i = first; i < first + count; i++) {
+    if (!(i & 1023) && spent()) yield
     let w = 0
     for (let k = 0; k < 4; k++) if (side.own.has(carried[8*i+k])) w += carried[8*i+4+k]/255
     if (w) { side.ids.push([i, w]); if (w > .999 && side.sign > 0) near.push([points[3*i], points[3*i+1], points[3*i+2]]) }
@@ -158,8 +162,10 @@ export function clearArms(skirt, points, joints, { list, carried, first = 0, cou
     return least
   }
   let low = 0, high = .5
+  if (spent()) yield
   if (room(0) >= gap) return 0
-  for (let i = 0; i < 12; i++) { const middle = (low + high)/2; if (room(middle) < gap) low = middle; else high = middle }
+  if (spent()) yield
+  for (let i = 0; i < 12; i++) { if (spent()) yield; const middle = (low + high)/2; if (room(middle) < gap) low = middle; else high = middle }
   for (const { sign, own, at, ids } of sides) {
     const swing = (p, i, w) => {
       const a = sign*high*w, c = Math.cos(a), s = Math.sin(a), x = p[i] - at[0], y = p[i+1] - at[1]
@@ -193,7 +199,7 @@ export function skirtBones(bones, skirt) {
  * under a point above the first joints, `seat(point)` those of fitted trousers. Without a rig neither is needed.
  * Tones are factors on the dye.
  */
-export function skirtSurface(skirt, { low, follow, seat, period }) {
+export function* skirtSurface(skirt, { low, follow, seat, period }, spent) {
   const { waist, hem, free, size, dress, heights, first } = skirt, mm = size/1000
   const sides = low ? 24 : 96, part = { position: [], index: [], tones: [], uv: [], ties: [] }
   // Down the cloth: height, how far it stands off the ring and how bright it is.
@@ -212,6 +218,7 @@ export function skirtSurface(skirt, { low, follow, seat, period }) {
   const girth = ringOf(skirt.at(mix(waist, hem, .5))).length, tiles = Math.max(1, Math.round(girth/period))
   const deep = (dress ? 20 : 11)*mm, folds = 8
   for (const [row, [y, off, tone]] of line.entries()) {
+    if (spent()) yield
     const ring = ringOf(skirt.at(y)), t = ease(free - y, 40*mm, free - hem + 60*mm)
     const point = share => {
       const [[x, z], [a, b], [c, d]] = [0, -.5/sides, .5/sides].map(by => skirt.snug(round(ring, share + by), y)), l = Math.hypot(c-a, d-b) || 1
@@ -243,7 +250,7 @@ export function skirtSurface(skirt, { low, follow, seat, period }) {
   part.tie = i => Array.isArray(part.ties[i][0]) ? part.ties[i] : follow(v(...part.ties[i]))
   // What the hanger must know, also in a saved file: reach per joint row in tenths of a millimetre, and the bones the upper rows go with.
   if (seat) part.keep = { reach: heights.map(y => Array.from(skirt.at(y), r => Math.round(r*1e4))),
-    carry: heights.slice(0, fitted).flatMap(y => { const ring = ringOf(skirt.at(y)); return Array.from({ length: columns }, (_, c) => { const [x, z] = round(ring, c/columns); return seat(v(x, y, z)).map(a => [...a]) }) }) }
+    carry: (yield* mapped(heights.slice(0, fitted), y => { const ring = ringOf(skirt.at(y)); return Array.from({ length: columns }, (_, c) => { const [x, z] = round(ring, c/columns); return seat(v(x, y, z)).map(a => [...a]) }) }, spent)).flat() }
   return part
 }
 

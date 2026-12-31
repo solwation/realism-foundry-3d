@@ -11,3 +11,13 @@ export function drain(steps) {
     if (done) return value
   }
 }
+
+/** The list with every entry made by `make`, in steps. */
+export function* mapped(list, make, spent) {
+  const out = []
+  for (const [i, entry] of list.entries()) {
+    if (spent()) yield
+    out.push(make(entry, i))
+  }
+  return out
+}

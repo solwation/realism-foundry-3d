@@ -1,6 +1,7 @@
-import { gunzipSync } from 'three/addons/libs/fflate.module.js'
 import { ease, jitter, noise } from './hair.js'
 import { skinLibrary } from './skin-library.js'
+import { drain, never } from './steps.js'
+import { unpack } from './unpack.js'
 
 // Skin maps for people.js. A map says how much lighter, darker or redder each place of a
 // face is than the plain skin tone, so one map works on every tone and in any light. It
@@ -47,7 +48,10 @@ const folds = [
  * the lines unless lines is given. Nothing here depends on the skin's colour.
  * Returns { data, width, height } in RGBA with the first row at the lower edge.
  */
-export function skinMap(options = {}) {
+export function skinMap(options) { return drain(skinMapSteps(options)) }
+
+/** The same map in steps. It yields wherever `spent()` is true. */
+export function* skinMapSteps(options = {}, spent = never) {
   const o = Object.fromEntries(Object.entries(skinRanges).map(([key, [,, value]]) => [key, value])), size = options.size ?? 512
   for (const [key, value] of Object.entries(options)) {
     if (key === 'size') { if (![64, 128, 256, 512, 1024].includes(value)) throw RangeError('Expected size 64, 128, 256, 512 or 1024'); continue }
@@ -70,6 +74,7 @@ export function skinMap(options = {}) {
   const eye = (x, y) => abs(abs(x) - 32) < 17 && abs(y) < 9, lips = (x, y) => abs(x) < 27 && y < -56 && y > -78
   // Freckles gather over the nose and cheeks.
   for (let i = 0, n = Math.round(1500*o.freckles); i < n; i++) {
+    if (spent()) yield
     const x = (draw(i, 11) - .5)*190, y = 75 - 170*draw(i, 12), here = .16 + .84*exp(-(((abs(x) - 24)/34)**2) - ((y + 26)/24)**2)
     if (draw(i, 13) < here && !eye(x, y) && !lips(x, y)) spot(x, y, .45 + .85*draw(i, 14)**2, (.10 + .20*draw(i, 15))*(.5 + .5*o.freckles), dark, .9, .8 + .4*draw(i, 16))
   }
@@ -81,10 +86,11 @@ export function skinMap(options = {}) {
   // Age spots, mostly at the temples and high on the cheeks.
   for (let i = 0, n = Math.round(26*ease(old, .45, 1)); i < n; i++) { const s = draw(i, 31) < .5 ? -1 : 1; spot(s*(44 + 40*draw(i, 32)), -34 + 88*draw(i, 33), 1.4 + 2.8*draw(i, 34)**2, .08 + .10*draw(i, 35), dark, .8, .7 + .6*draw(i, 36)) }
   // Lines, each a little uneven and never the same on both sides.
-  folds.forEach(({ at, deep, wide, from: begins }, f) => {
+  for (const [f, { at, deep, wide, from: begins }] of folds.entries()) {
     const grown = ease(old, begins, begins + .55)
-    if (!grown) return
+    if (!grown) continue
     for (const s of [-1, 1]) {
+      if (spent()) yield
       const strength = deep*grown*(.7 + .6*draw(f, s + 42)), steps = 60
       for (let k = 0; k <= steps; k++) {
         const t = k/steps*(at.length - 1), i = Math.min(at.length - 2, Math.floor(t)), w = t - i, p = at[Math.max(0, i - 1)], a = at[i], b = at[i + 1], q = at[Math.min(at.length - 1, i + 2)]
@@ -94,9 +100,10 @@ export function skinMap(options = {}) {
         spot(s*(x + wide*1.2), y + wob - wide*1.6, wide*1.2, -strength*fade*.05, dark)
       }
     }
-  })
+  }
   const data = new Uint8Array(count*4), plain = gainByte(1)
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    if (!(i & 63) && spent()) yield
     const a = ((i + .5)/size - .5)*2*round, y = yOf(j), p = [R*sin(a), y, R*cos(a) + middle], ax = abs(p[0]), k = j*size + i
     const rim = ease(round - abs(a), 0, .3)*ease(y, from, from + 22)*ease(to - y, 0, 24)
     if (!rim) { data.set([plain, plain, plain, 255], 4*k); continue }
@@ -117,9 +124,11 @@ export function skinMap(options = {}) {
 export const skinNames = Object.keys(skinLibrary)
 const unpacked = new Map()
 /** One of the nine saved skins, in the same form as skinMap. over: a map to lay on top of it. */
-export function savedSkin(name, over) {
+export function savedSkin(name, over) { return drain(savedSkinSteps(name, over)) }
+
+export function* savedSkinSteps(name, over, spent = never) {
   if (!Object.hasOwn(skinLibrary, name)) throw RangeError('Unknown skin map: ' + name)
-  if (!unpacked.has(name)) unpacked.set(name, gunzipSync(Uint8Array.from(atob(skinLibrary[name]), c => c.charCodeAt(0))))
+  if (!unpacked.has(name)) unpacked.set(name, yield* unpack(skinLibrary[name], spent))
   const bytes = unpacked.get(name), size = 512, small = 128, data = new Uint8Array(size*size*4)
   if (over && over.width !== size) throw RangeError('Expected a map of 512 to lay over')
   const tint = (plane, x, y) => {
@@ -127,6 +136,7 @@ export function savedSkin(name, over) {
     return .02*((at(i, j)*(1 - u + i) + at(i + 1, j)*(u - i))*(1 - v + j) + (at(i, j + 1)*(1 - u + i) + at(i + 1, j + 1)*(u - i))*(v - j))
   }
   for (let y = 0, k = 0; y < size; y++) for (let x = 0; x < size; x++, k++) {
+    if (!(x & 63) && spent()) yield
     const light = .03*(bytes[k] - 128), red = Math.max(-.02, tint(0, x, y)), blue = tint(1, x, y), more = c => over ? byteGain(over.data[4*k + c]) : 1
     data[4*k] = quick(exp(light + red)*more(0)); data[4*k + 1] = quick(exp(light - red - blue)*more(1)); data[4*k + 2] = quick(exp(light + blue)*more(2)); data[4*k + 3] = 255
   }

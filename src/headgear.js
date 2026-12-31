@@ -2,6 +2,7 @@ import { DoubleSide, Vector3 } from 'three'
 import { lashes, shutLines } from './face-detail.js'
 import { hit, hull } from './hats.js'
 import { Form, jitter } from './patches.js'
+import { mapped } from './steps.js'
 
 // Glasses and headphones for people.js, fitted to the drawn head. Everything here is in
 // the head's own millimetres round the middle of the eyes: across, up and forward.
@@ -76,7 +77,7 @@ function outline({ rx, hy, power, drop = 0, tilt = 0 }, a, less = 0) {
  * Glasses that rest on the sides of this nose and on the tops of these ears. The front stands clear of the
  * brows, the cheeks and the lashes, with the eyes open or shut, so a blink never moves them.
  */
-function glasses({ skin, brows, strap, eye, lines, ears }, o, low) {
+function* glasses({ skin, brows, strap, eye, lines, ears }, o, low, spent) {
   const shape = frames[o.glasses], size = clamp(eye.middle/28.8, .9, 1.1), kind = { ...shape, rx: shape.rx*size, hy: shape.hy*size }, { tube, arm } = kind
   const centre = eye.middle + kind.out*size, drop = -2.5*size, form = new Form(), glass = new Form()
   const [tint] = frameColours[o.glassesColour], paint = tint
@@ -89,6 +90,7 @@ function glasses({ skin, brows, strap, eye, lines, ears }, o, low) {
   const skinAt = (x, y) => 200 - hit(face, V(x, y, 200), ahead)
   const [foot, ridge] = kind.attach, count = low ? 16 : 36, outer = centre + outline(kind, foot)[0]
   for (let i = 0; i < count; i++) for (const less of [-tube[0], tube[0]]) {
+    if (spent()) yield
     const p = rim(1, tau*i/count, less, -tube[1])
     front = max(front, front + skinAt(p.x, p.y) + .8 - p.z)
   }
@@ -101,6 +103,7 @@ function glasses({ skin, brows, strap, eye, lines, ears }, o, low) {
     for (let i = 0; i < position.length; i += 3) front = max(front, front + position[i+2] + 1.2 - (place(1, eye.middle + position[i]*eye.across, position[i+1]*eye.up).z - .4))
   }
 
+  if (spent()) yield
   const steps = low ? 16 : o.glasses === 'square' ? 56 : 44, sides = low ? 4 : 8, ends = o.glasses === 'square' ? 3 : 2
   const inwards = side => { const middle = place(side, centre, drop); return path => i => path[i].clone().sub(middle).setZ(0) }
   for (const side of [1, -1]) {
@@ -121,6 +124,7 @@ function glasses({ skin, brows, strap, eye, lines, ears }, o, low) {
   if (kind.bar) sweep(form, paint, arch(2.1, kind.bar, .4), sides, () => [tube[1], tube[0]], { out: level })
 
   for (const side of [1, -1]) {
+    if (spent()) yield
     // A pad lies flat on the nose, a little behind the front.
     // Only the nose counts here, since the corner of the eye beside it moves in a blink.
     const flank = within(skin, side > 0 ? [0, -30, -5] : [-15, -30, -5], side > 0 ? [15, 14, 80] : [0, 14, 80]), across = V(-side, 0, 0), y = -8*size
@@ -145,12 +149,13 @@ function glasses({ skin, brows, strap, eye, lines, ears }, o, low) {
     const from = rim(side, 3.35, 0, -tube[1]*.6), to = point(half[0]*(o.glasses === 'square' ? 1.5 : .6), 0, 0), bent = from.clone().lerp(to, .5).add(V(side*.8, .6, -.8))
     sweep(form, paint, [from, bent, to], low ? 3 : 6, () => o.glasses === 'square' ? [1.2, 1.5] : [.45, .45])
 
-    armOf(side)
+    yield* armOf(side)
   }
   return { form, glass, metal: Boolean(frameColours[o.glassesColour][1]) }
 
   // The arm runs beside the temple to the top of the ear, rests on it and bends down behind it.
-  function armOf(side) {
+  function* armOf(side) {
+    if (spent()) yield
     const box = side > 0 ? [[36, -60, -160], [110, 50, 40]] : [[-110, -60, -160], [-36, 50, 40]], beside = within(skin, ...box), over = strap ? within(strap, ...box) : []
     const inward = V(-side, 0, 0), outward = V(side, 0, 0), down = V(0, -1, 0)
     const reach = (y, z) => max(...[beside, over].map(t => 140 - min(140, hit(t, V(side*140, y, z), inward))))
@@ -161,6 +166,7 @@ function glasses({ skin, brows, strap, eye, lines, ears }, o, low) {
     const x = skull + tip[0] + air
     // How high the ear stands under the arm.
     const top = z => max(...[-1, 0, 1].map(k => high + 9 - min(90, hit(beside, V(side*(x + k*tip[0]), high + 9, z), down))))
+    if (spent()) yield
     let rest = -Infinity, crest = fore
     for (let z = fore; z >= aft; z--) { const y = top(z); if (y > rest) { rest = y; crest = z } }
     let back = aft - 6
@@ -171,7 +177,7 @@ function glasses({ skin, brows, strap, eye, lines, ears }, o, low) {
     const heightAt = z => mix(corner.y, y, clamp((start.z - z)/(start.z - crest)))
     // Taut round whatever it passes: the temple, and the elastic of a paper hat.
     const need = [], tall = max(arm[1], .8)
-    for (let z = start.z - 9; z > crest + 12; z -= .8) need.push([z, max(...[-tall, 0, tall].map(k => reach(heightAt(z) + k, z))) + arm[0] + air])
+    for (let z = start.z - 9; z > crest + 12; z -= .8) { if (spent()) yield; need.push([z, max(...[-tall, 0, tall].map(k => reach(heightAt(z) + k, z))) + arm[0] + air]) }
     corner.x = max(outer + 2.6, need[0][1])
     corner.z = place(side, corner.x, corner.y).z - .4
     const ends = [[corner.z - 4, corner.x], [crest + 6, x]], taut = hull([...ends, ...need.filter(([z]) => z < corner.z - 4.5)].flatMap(([z, r]) => [[z, r], [z, 0]])).filter(p => p[1] > 1).sort((p, q) => q[0] - p[0])
@@ -188,6 +194,7 @@ function glasses({ skin, brows, strap, eye, lines, ears }, o, low) {
     // Behind the ear it follows the skull, never the ear.
     const n = low ? 4 : 9, long = 40*size
     for (let i = 0; i <= n; i++) {
+      if (spent()) yield
       const t = i/n, turn = 48*PI/180, s = long*t, bend = ease(t, 0, .35), z = back - s*mix(.9, cos(turn), bend), h = y - s*sin(turn)*mix(.35, 1, bend)
       const from = 40, bone = max(...[-tip[1], 0, tip[1]].map(k => from + min(45, hit(beside, V(side*from, h + k, z), outward))))
       path.push(V(side*mix(x, bone + tip[0] + air, ease(t, 0, .4)), h, z))
@@ -205,9 +212,9 @@ function glasses({ skin, brows, strap, eye, lines, ears }, o, low) {
  * Headphones over the ears: soft rings that follow the head round each ear, and a band that
  * lies taut over the hair. Presses the hair under them flat, as the real thing does.
  */
-function headphones({ skin, hair, press, ears }, o, low) {
+function* headphones({ skin, hair, press, ears }, o, low, spent) {
   const form = new Form(), colour = headphoneColours[o.headphonesColour], soft = o.headphonesColour === 'white' ? 0xb9b6ad : 0x2b2b2d, metal = 0x8d9296
-  const cups = [1, -1].map(side => {
+  const cups = yield* mapped([1, -1], side => {
     const mine = ears.filter(p => p.x*side > 0), least = [1, 2].map(k => min(...mine.map(p => p.getComponent(k)))), most = [1, 2].map(k => max(...mine.map(p => p.getComponent(k))))
     const beside = within(skin, side > 0 ? [35, -100, -165] : [-150, -100, -165], side > 0 ? [150, 70, 5] : [-35, 70, 5])
     const y = (least[0] + most[0])/2, z = (least[1] + most[1])/2, hole = [max(20, (most[1] - least[1])/2 + 2), max(27, (most[0] - least[0])/2 + 2)], ring = hole.map(v => v + 16)
@@ -226,7 +233,7 @@ function headphones({ skin, hair, press, ears }, o, low) {
     for (const p of mine) face = max(face, p.clone().sub(middle).dot(out) + 2.5)
     middle.addScaledVector(out, face)
     return { side, hole, ring, middle, out, high, fore, at, depth }
-  })
+  }, spent)
 
   // The hair under a ring lies flat, and rises again round it.
   const rel = V()
@@ -236,7 +243,7 @@ function headphones({ skin, hair, press, ears }, o, low) {
       const cell = (i, j) => { const key = i*100 + j; if (!grid.has(key)) grid.set(key, depth((2*i/cells - 1)*span*ring[0], (2*j/cells - 1)*span*ring[1])); return grid.get(key) }
       return mix(mix(cell(i, j), cell(i+1, j), a-i), mix(cell(i, j+1), cell(i+1, j+1), a-i), b-j)
     }
-    press(p => {
+    yield* press(p => {
       rel.copy(p).sub(middle)
       const u = rel.dot(fore), v = rel.dot(high), d = rel.dot(out), q = hypot(u/ring[0], v/ring[1])
       if (q >= span || d < -60) return
@@ -247,6 +254,7 @@ function headphones({ skin, hair, press, ears }, o, low) {
 
   const round = low ? 14 : 36
   for (const { side, hole, ring, at, depth } of cups) {
+    if (spent()) yield
     const lay = (u, across, d) => { const a = -side*tau*u; return at(across[0]*cos(a), across[1]*sin(a), d).toArray() }
     // The foam stops where the head falls away too far, behind the jaw.
     const ends = Array.from({ length: round + 1 }, (_, i) => [2.5, 8, 13.5].map(w => { const a = -side*tau*(i % round)/round; return max(-34, depth((hole[0] + w)*cos(a), (hole[1] + w)*sin(a)) - .5) }))
@@ -262,12 +270,14 @@ function headphones({ skin, hair, press, ears }, o, low) {
     form.patch(colour, round, shell.length - 1, (u, v) => { const [r, d, shade] = shell[Math.round(v*(shell.length - 1))]; return [...lay(u, ring.map(w => w*r), d), shade] })
   }
 
+  if (spent()) yield
   // The band stands on the cups. It tilts to the place where the hair is lowest, in front of a bun or a tail.
   const base = cups[0].middle.clone().add(cups[1].middle).multiplyScalar(.5), roof = within(skin, [-110, 0, -190], [110, 200, 60]), locks = hair ? within(hair, [-140, 20, -220], [140, 260, 80]) : []
-  const cut = lean => {
+  const cut = function* (lean) {
     const up = V(0, cos(lean), sin(lean)), way = V(), wide = V(0, -sin(lean), cos(lean)), found = []
     let above = 0
     for (let k = 0; k <= 20; k++) {
+      if (spent()) yield
       const a = mix(35, 145, k/20)*PI/180
       way.set(cos(a), up.y*sin(a), up.z*sin(a))
       let scalp = 0, thick = 0
@@ -281,7 +291,9 @@ function headphones({ skin, hair, press, ears }, o, low) {
     }
     return { lean, up, wide, found, cost: above + 24*lean*lean }
   }
-  const { up, wide, found } = (hair ? [0, .14, .28, .42, .56, -.14, -.28] : [0]).map(cut).reduce((a, b) => b.cost < a.cost ? b : a)
+  const cuts = []
+  for (const lean of hair ? [0, .14, .28, .42, .56, -.14, -.28] : [0]) cuts.push(yield* cut(lean))
+  const { up, wide, found } = cuts.reduce((a, b) => b.cost < a.cost ? b : a)
   // Where the band enters each cup.
   const feet = cups.map(({ ring, middle, out }) => { const p = middle.clone().addScaledVector(out, 5.5).addScaledVector(up, ring[1]*.93).sub(base); return [p.x, p.dot(up)] })
   const ringed = hull([...feet, ...found]), first = ringed.findIndex(p => p === feet[0]), taut = [...ringed.slice(first), ...ringed.slice(0, first)]
@@ -298,13 +310,14 @@ function headphones({ skin, hair, press, ears }, o, low) {
   const lay = (i, d) => { const [x, h] = [0, 1].map(k => line[i][k] + normals[i][k]*(lift(i) + d)); return base.clone().add(V(x, 0, 0)).addScaledVector(up, h) }
   const out = i => V(normals[i][0], 0, 0).addScaledVector(up, normals[i][1])
   const inside = line.map((_, i) => { const p = lay(i, 0).sub(base); return [atan2(p.dot(up), p.x), hypot(p.x, p.dot(up))] })
-  press(p => {
+  yield* press(p => {
     rel.copy(p).sub(base)
     const h = rel.dot(up), s = abs(rel.dot(wide)), r = hypot(rel.x, h), a = atan2(h, rel.x)
     if (h < 25 || s > 46) return
     const i = clamp(inside.findIndex(q => q[0] >= a), 1, links), t = clamp((a - inside[i-1][0])/(inside[i][0] - inside[i-1][0])), most = mix(inside[i-1][1], inside[i][1], t) - .4
     if (r > most) { const k = (most/r - 1)*(1 - ease(s, 14, 46)); p.x += rel.x*k; p.addScaledVector(up, h*k) }
   })
+  if (spent()) yield
   // The pad over the crown, the covered band and the bare steel that slides into each cup.
   const some = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i), tops = some(Math.round(.24*links), links - Math.round(.24*links)), sides = low ? 6 : 10
   sweep(form, soft, tops.map(i => lay(i, thickPad*.5 + .1)), sides, t => { const k = ease(min(t, 1-t), 0, .1); return [mix(.6, thickPad*.5 + .1, k), mix(8, 12, k)] }, { out: i => out(tops[i]), power: 3 })
@@ -319,39 +332,42 @@ function headphones({ skin, hair, press, ears }, o, low) {
  * describe the eyes, ears lists the vertices of both ears, and index picks the triangles of
  * the skin that will be drawn. Headphones press the Hair mesh where it lies under them.
  */
-export function dressEars(root, mesh, o, { eye, lines, eyeY, eyeZ, scale, ears, index }) {
+export function* dressEars(root, mesh, o, { eye, lines, eyeY, eyeZ, scale, ears, index }, spent) {
   const low = o.detail === 'low', origin = V(0, eyeY, eyeZ), geometry = name => root.getObjectByName(name)?.geometry
   const mm = (p, i, q) => q.fromBufferAttribute(p, i).divideScalar(scale).sub(origin).multiplyScalar(1000)
-  const skin = surface(geometry('Skin'), mm, index), put = (name, form, material) => {
+  const skin = surface(geometry('Skin'), mm, index)
+  if (spent()) yield
+  const put = function* (name, form, material) {
     const at = origin.toArray()
     for (let i = 0; i < form.position.length; i++) form.position[i] += at[i % 3]
-    mesh(name, form, material, undefined, scale)
+    yield* mesh(name, form, material, undefined, scale)
   }
   const skinned = geometry('Skin').attributes.position, rims = ears.map(i => mm(skinned, i, V()))
   if (o.glasses !== 'none') {
     const hairs = geometry('Bristles')?.attributes.position, brows = []
     for (let i = 0; i < hairs?.count; i++) { const p = mm(hairs, i, V()); if (p.y > 5) brows.push(p) }
-    const hat = geometry('Hat'), { form, glass, metal } = glasses({ skin, brows, ears: rims, strap: hat && surface(hat, mm), eye, lines }, o, low)
+    const hat = geometry('Hat'), { form, glass, metal } = yield* glasses({ skin, brows, ears: rims, strap: hat && surface(hat, mm), eye, lines }, o, low, spent)
     if (o.glassesColour === 'tortoise') for (let i = 0; i < form.colours.length; i += 3) {
       // Amber and dark patches a few millimetres wide.
       const [x, y, z] = [0, 1, 2].map(k => Math.round(form.position[i+k]*1000/(k === 2 ? 5 : 3.2))), t = .35 + 1.5*jitter(x*7 + y*13 + z*29, 3)**1.6
       for (let k = 0; k < 3; k++) form.colours[i+k] *= t*(k ? 1 : 1.12)
     }
-    put('Glasses', form, metal ? { name: 'frame', metalness: 1, roughness: .28 } : { name: 'frame', roughness: .3 })
+    yield* put('Glasses', form, metal ? { name: 'frame', metalness: 1, roughness: .28 } : { name: 'frame', roughness: .3 })
     const dark = o.lenses === 'dark'
-    put('Lenses', glass, { name: 'lenses', color: dark ? 0x14161a : 0xe4ecec, roughness: .06, transparent: true, opacity: dark ? .9 : .13, depthWrite: false, side: DoubleSide, vertexColors: false })
+    yield* put('Lenses', glass, { name: 'lenses', color: dark ? 0x14161a : 0xe4ecec, roughness: .06, transparent: true, opacity: dark ? .9 : .13, depthWrite: false, side: DoubleSide, vertexColors: false })
   }
   if (o.headphones !== 'none') {
     const locks = geometry('Hair'), p = V()
-    const press = move => {
+    const press = function* (move) {
       if (!locks) return
       const { position } = locks.attributes
       for (let i = 0; i < position.count; i++) {
+        if (!(i & 63) && spent()) yield
         move(mm(position, i, p))
         p.multiplyScalar(.001).add(origin).multiplyScalar(scale)
         position.setXYZ(i, p.x, p.y, p.z)
       }
     }
-    put('Headphones', headphones({ skin, hair: locks && surface(locks, mm), press, ears: rims }, o, low), { name: 'headphones', roughness: .52 })
+    yield* put('Headphones', yield* headphones({ skin, hair: locks && surface(locks, mm), press, ears: rims }, o, low, spent), { name: 'headphones', roughness: .52 })
   }
 }

@@ -2,6 +2,7 @@ import { AnimationClip, MathUtils, QuaternionKeyframeTrack, Skeleton, Vector3, V
 import { figurePart } from './merged-figure.js'
 import { placeFoot } from './skeleton.js'
 import { skirtHanger } from './skirt.js'
+import { drain, never } from './steps.js'
 
 const { smoothstep } = MathUtils
 const samples = 60
@@ -42,14 +43,16 @@ function step(q, stride, size, foot, run) {
 }
 
 /** Bake a forward walk on the existing skeleton, leaving its initial pose intact. */
-export function walk(root, p, size, held) {
-  const { clip, stride } = gait(root, p, size, held, walking)
+export function* walk(root, p, size, held, spent) {
+  const { clip, stride } = yield* gaitSteps(root, p, size, held, walking, spent)
   root.userData.stride = stride
   root.animations.push(clip)
 }
 
 /** Bake on a neutral rig. The caller decides which clips to embed. */
-export function gait(root, p, size, held, pattern) {
+export function gait(root, p, size, held, pattern) { return drain(gaitSteps(root, p, size, held, pattern)) }
+
+function* gaitSteps(root, p, size, held, pattern, spent = never) {
   const run = pattern === running, stride = pattern.stride*size, { duration } = pattern
   const hips = p.bones.get('hips'), start = hips.position.clone()
   const sole = (figurePart(root, 'Soles') ?? figurePart(root, 'Feet')).geometry.attributes.position
@@ -72,6 +75,7 @@ export function gait(root, p, size, held, pattern) {
     hips.updateMatrixWorld(true)
   }
   for (let i = 0; i <= samples; i++) {
+    if (spent()) yield
     restore()
     const phase = i%samples/samples, a = 2*Math.PI*phase, spread = Math.cos(a - .25)
     const feet = legs.map(({ foot }, k) => step((phase + .5*k)%1, stride, size, foot, run))

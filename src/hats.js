@@ -671,7 +671,7 @@ export function* hatSteps(head, options = {}, spent = never) {
 }
 
 /** Fit directly against the shared scalp and hair cards before the head takes its pose. */
-export function dressHead(root, mesh, o, colour, eyeY, eyeZ, scale) {
+export function* dressHead(root, mesh, o, colour, eyeY, eyeZ, scale, spent) {
   const origin = new Vector3(0, eyeY, eyeZ - .09)
   const geometry = name => root.getObjectByName(name)?.geometry
   const landmarks = (skin, mm) => {
@@ -694,6 +694,7 @@ export function dressHead(root, mesh, o, colour, eyeY, eyeZ, scale) {
     return { chin }
   }
   const head = { skin: geometry('Skin'), hair: geometry('Hair') }
-  const { form } = drain(fit(head, { ...o, colour }, origin, scale, landmarks, never))
-  mesh('Hat', form, finishOf({ ...o, colour }), undefined, scale)
+  const { form } = yield* fit(head, { ...o, colour }, origin, scale, landmarks, spent)
+  if (spent()) yield
+  yield* mesh('Hat', form, finishOf({ ...o, colour }), undefined, scale)
 }

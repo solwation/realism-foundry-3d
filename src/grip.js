@@ -1,5 +1,6 @@
 import { CatmullRomCurve3, Matrix4, Object3D, Quaternion, Vector3 } from 'three'
 import { handFrame, liftHand } from './skeleton.js'
+import { drain, never } from './steps.js'
 
 // Closes a hand round the real outline of a glass. Every joint of every finger turns until the
 // skin beyond it meets the wall, the foot or the handle, the knuckle first, as a hand closes.
@@ -79,7 +80,10 @@ export function vessel({ radius, from = 0, to, at, handle }) {
  * Lifts a hand and closes it round what is held. Returns an empty object on the axis of the glass, at the height where
  * it is held, with +Y up and +X toward its handle.
  */
-export function holdVessel(p, side, held, size, skin, separation = 0) {
+export function holdVessel(p, side, held, size, skin, separation = 0) { return drain(holdVesselSteps(p, side, held, size, skin, separation)) }
+
+/** The same in steps. It yields wherever `spent()` is true. */
+export function* holdVesselSteps(p, side, held, size, skin, separation = 0, spent = never) {
   liftHand(p, side, size, separation)
   const { bar, at, from, to } = held, way = WAYS[bar ? 'handle' : held.radius(at) < THIN ? 'stem' : at - from < LOW*size ? 'low' : 'wall']
   const name = (digit, joint) => side + digit + joint, chains = fingers.map(f => joints.map(j => name(f, j))), thumbs = thumb.map(j => name('Thumb', j))
@@ -122,7 +126,7 @@ export function holdVessel(p, side, held, size, skin, separation = 0) {
   }
   const tip = (chain, i) => i < chain.length - 1 ? p.place(chain[i+1]) : p.place(chain[i]).add(p.rest.get(chain[i]).clone().sub(p.rest.get(chain[i-1])).multiplyScalar(.9).applyQuaternion(p.facing(chain[i])))
   // Turns one joint as far as it may, or until the skin past its crease meets something.
-  function close(chain, i, about, limit) {
+  function* close(chain, i, about, limit) {
     const bone = p.bones.get(chain[i]), before = bone.quaternion.clone(), beyond = chain.slice(i + 1), folds = chain.slice(Math.max(0, i - 1), i + 1), turn = new Quaternion()
     const blocked = angle => {
       bone.quaternion.copy(before); bone.updateMatrixWorld(true)
@@ -133,9 +137,9 @@ export function holdVessel(p, side, held, size, skin, separation = 0) {
     }
     let free = 0, stop = null
     // Already inside: open the joint first.
-    while (blocked(free) && free > -.7) { stop = free; free -= STEP }
-    if (stop === null) for (let angle = STEP; angle <= limit; angle += STEP) { if (blocked(angle)) { stop = angle; break } free = angle }
-    if (stop !== null) for (let n = 0; n < 9; n++) { const half = (free + stop)/2; if (blocked(half)) stop = half; else free = half }
+    while (blocked(free) && free > -.7) { stop = free; free -= STEP; if (spent()) yield }
+    if (stop === null) for (let angle = STEP; angle <= limit; angle += STEP) { if (spent()) yield; if (blocked(angle)) { stop = angle; break } free = angle }
+    if (stop !== null) for (let n = 0; n < 9; n++) { if (spent()) yield; const half = (free + stop)/2; if (blocked(half)) stop = half; else free = half }
     blocked(free)
   }
   // The fingers side by side, then the glass as near the palm as the palm's skin lets it.
@@ -150,16 +154,16 @@ export function holdVessel(p, side, held, size, skin, separation = 0) {
   }
   const heel = [wrist], hinge = along.clone().cross(palm).normalize()
   let depth = Math.max(thick, way.off*size)
-  for (const most = depth + .06; depth < most; depth += .0005) { place(depth); if (deepest(heel) < -AIR) break }
+  for (const most = depth + .06; depth < most; depth += .0005) { if (spent()) yield; place(depth); if (deepest(heel) < -AIR) break }
   const rested = new Map([...chains.flat(), ...thumbs].map(n => [n, p.bones.get(n).quaternion.clone()]))
   // Closes a finger, beside the arm of a handle when it is in the way.
-  const finger = chain => {
+  const finger = function* (chain) {
     let best = null
     for (const aside of bar ? [0, -.1, .1, -.2, .2, -.3, .3] : [0]) {
       for (const n of chain) p.bones.get(n).quaternion.copy(rested.get(n))
       p.bones.get(chain[0]).updateMatrixWorld(true)
       if (aside) p.turn(chain[0], new Quaternion().setFromAxisAngle(palm, aside))
-      chain.forEach((_, i) => close(chain, i, hinge, FINGER[i]))
+      for (const i of chain.keys()) yield* close(chain, i, hinge, FINGER[i])
       const deep = deepest(chain, null, held.depth), closed = chain.map(n => p.bones.get(n).quaternion.clone())
       if (!best || deep < best.deep - .0003) best = { deep, closed }
       if (deep < 2*GIVE) break
@@ -168,16 +172,17 @@ export function holdVessel(p, side, held, size, skin, separation = 0) {
     p.bones.get(chain[0]).updateMatrixWorld(true)
     return best.deep
   }
-  const fold = () => {
+  const fold = function* () {
     for (const [n, q] of rested) p.bones.get(n).quaternion.copy(q)
     p.bones.get(wrist).updateMatrixWorld(true)
     bones.length = 0
-    for (const chain of chains) finger(chain)
+    for (const chain of chains) yield* finger(chain)
   }
   // Round a handle the cup stands ahead of the fingers, turned until their backs clear it.
   if (bar) {
     let best = null
     for (const turn of [.8, .65, .95, .5, 1.1]) {
+      if (spent()) yield
       out.copy(palm).multiplyScalar(Math.cos(turn)).addScaledVector(forward, Math.sin(turn)).normalize()
       side3.copy(axis).cross(out)
       place(depth)
@@ -191,19 +196,19 @@ export function holdVessel(p, side, held, size, skin, separation = 0) {
     let low = null
     for (lower = 0; lower < .03; lower += .003) {
       place(depth)
-      const deep = finger(chains[0])
+      const deep = yield* finger(chains[0])
       if (!low || deep < low.deep - .0003) low = { deep, lower }
       if (deep < 2*GIVE) break
     }
     lower = low.lower
     place(depth)
   }
-  fold()
+  yield* fold()
   // Higher on a low glass until the little finger clears what it stands on, as long as the index finger still finds the wall.
   if (way === WAYS.low) {
     const lowest = Math.min(...skin().flatMap(([, points]) => points.map(q => local(new Vector3(...q))[1])))
     lower = -Math.max(0, Math.min(from + CLEAR - lowest, to - at - INDEX*size))
-    if (lower) { place(depth); fold() }
+    if (lower) { place(depth); yield* fold() }
   }
   // The thumb comes round the near side, or lies over the index finger.
   const rest = new Vector3(), end = () => tip(thumbs, 2), knuckle = p.place(chains[0][0])
@@ -217,11 +222,11 @@ export function holdVessel(p, side, held, size, skin, separation = 0) {
     const height = knuckle.clone().sub(base).dot(axis) - way.low*size, r = held.radius(Math.max(0, at + height)) + (way.off ? .012 : .034)*size
     p.aim(thumbs[0], end(), base.clone().addScaledVector(axis, height).addScaledVector(palm, -r*Math.cos(way.thumb)).addScaledVector(forward, -r*Math.sin(way.thumb)))
   }
-  thumbs.forEach((n, i) => {
+  for (const [i, n] of thumbs.entries()) {
     const last = end(), centre = bar ? rest : base.clone().addScaledVector(axis, last.clone().sub(base).dot(axis))
     const about = last.clone().sub(p.place(n)).cross(centre.sub(last))
-    if (about.lengthSq() > 1e-12) close(thumbs, i, about.normalize(), THUMB[i])
-  })
+    if (about.lengthSq() > 1e-12) yield* close(thumbs, i, about.normalize(), THUMB[i])
+  }
   const grip = new Object3D()
   grip.name = side + 'Grip'
   grip.position.copy(base)

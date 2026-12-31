@@ -444,14 +444,16 @@ const finishes = {
 export const shoeStyles = ['classic', ...Object.keys(finishes)]
 
 /** Fit the uppers and soles to the bare foot. All joints are in metres, points in body space. */
-export function fitShoes(o, upper, points, parts, scale, joints, number) {
+export function* fitShoes(o, upper, points, parts, scale, joints, number, spent) {
   const { first, count, index } = parts.find(p => p.name === 'feet')
   const s = { count, position: Float32Array.from(points.subarray(3*first, 3*(first + count)), v => v*scale) }
   const shapes = readFeet(s)
   const sides = ['left', 'right'], ankles = sides.map(side => joints[number(side + 'Foot')].map(v => v*1000))
   const wear = { kind: o.shoeStyle, upper, ...finishes[o.shoeStyle] }, simple = o.shoeDetail === 'low'
   const rise = wear.kind === 'heels' ? o.heelRise : 0
+  if (spent()) yield
   fitFeet(s, shapes, ankles, o)
+  if (spent()) yield
   if (rise) raiseFeet(s, shapes, ankles, rise * 1000)
   const shoes = new Form(), soles = new Form(), hidden = new Set()
   const lift = y => y + rise * (1 - smoothstep(y, .15*scale, .42*scale))
@@ -461,9 +463,13 @@ export function fitShoes(o, upper, points, parts, scale, joints, number) {
   }
   for (const [f, shape] of shapes.entries()) {
     const shoe = shoeOn(shape, wear, simple)
+    if (spent()) yield
     shoe.layUpper(shoes, wear.gloss)
+    if (spent()) yield
     shoe.layDetails(shoes)
+    if (spent()) yield
     shoe.laySole(soles)
+    if (spent()) yield
     if (rise) shoe.layHeel(soles)
     shoe.tuckFoot(s.position)
     // Keep the shared edge with the shin exact. Only the foot turns about its ball.
@@ -489,9 +495,9 @@ export function fitShoes(o, upper, points, parts, scale, joints, number) {
     const tri = [index[i], index[i+1], index[i+2]]
     if (!tri.every(v => hidden.has(v))) visible.push(...tri)
   }
-  function draw(mesh) {
+  function* draw(mesh) {
     for (const [name, form, material, roughness] of [['Shoes', shoes, wear.kind, wear.roughness], ['Soles', soles, 'rubber', .8]]) {
-      mesh(name, form, { name: material, roughness, side: DoubleSide }, i => {
+      yield* mesh(name, form, { name: material, roughness, side: DoubleSide }, i => {
         const x = form.position[3*i]*1000, z = form.position[3*i+2]*1000, f = Number(x < 0), shape = shapes[f]
         const d = (x-shape.middle[0])*shape.along[0] + (z-shape.middle[1])*shape.along[1]
         const toe = Math.round(255*smoothstep((d-shape.heel)/(shape.toe-shape.heel), .62, .82))

@@ -23,10 +23,11 @@ let irisMap
  * The iris as it multiplies the eye's colour: fibres, the ruff round the pupil, the darker
  * rim and the pupil itself. White outside it, so the rest of the eye keeps its own colour.
  */
-export function irisTexture() {
+export function* irisTexture(spent) {
   if (irisMap) return irisMap
   const size = 128, data = new Uint8Array(size*size*4), span = 6.4, srgb = v => Math.round(255*clamp(v)**(1/2.2))
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    if (!(i & 31) && spent()) yield
     const x = ((i + .5)/size - .5)*2*span, y = ((j + .5)/size - .5)*2*span, r = hypot(x, y), a = Math.atan2(y, x), k = 4*(j*size + i)
     let tone = [1, 1, 1]
     if (r < IRIS + .35) {
@@ -45,7 +46,7 @@ export function irisTexture() {
     }
     data[k] = srgb(tone[0]); data[k + 1] = srgb(tone[1]); data[k + 2] = srgb(tone[2]); data[k + 3] = 255
   }
-  irisMap = Object.assign(new DataTexture(data, size, size), { name: 'iris', colorSpace: SRGBColorSpace, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping,
+  irisMap ??= Object.assign(new DataTexture(data, size, size), { name: 'iris', colorSpace: SRGBColorSpace, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping,
     magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true })
   return irisMap
 }
@@ -257,7 +258,7 @@ export const lipMarks = { upper: [513, 521], lower: [684, 689], upperEdge: 521, 
  * the middle of each lip: 0 the upper, 1 the lower, -1 too far away to say. The lips only join
  * at the corners, so no height or depth decides it. at: the base shape in millimetres.
  */
-export function lipSides(at, index) {
+export function* lipSides(at, index, spent) {
   const near = at.map(p => abs(p[0]) < 46 && p[1] < -44 && p[1] > -112 && p[2] > -22), next = at.map(() => [])
   for (let t = 0; t < index.length; t += 3) for (let k = 0; k < 3; k++) {
     const a = index[t + k], b = index[t + (k + 1) % 3]
@@ -274,7 +275,10 @@ export function lipSides(at, index) {
     }
     return far
   }
-  const up = reach(lipMarks.upper), low = reach(lipMarks.lower)
+  if (spent()) yield
+  const up = reach(lipMarks.upper)
+  if (spent()) yield
+  const low = reach(lipMarks.lower)
   return Float32Array.from(at, (_, i) => up[i] < Infinity || low[i] < Infinity ? ease(up[i] - low[i], -4, 4) : -1)
 }
 

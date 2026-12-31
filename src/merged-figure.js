@@ -1,4 +1,5 @@
 import { Box3, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, RepeatWrapping, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
+import { drain, mapped, never } from './steps.js'
 
 // One mesh for a low-detail person from people.js, so that a room full of them costs a draw call
 // each. Colours move to the vertices, and every map that can be seen at room distance shares one
@@ -89,9 +90,11 @@ const picture = (name, data, width, height, extra) => Object.assign(new DataText
  * called Figure. Each part keeps its own run of vertices, listed in userData.parts for figurePart. Transparent
  * pieces stay as they are, since they are drawn after the rest.
  */
-export function mergeFigure(root, pieces) {
+export function mergeFigure(root, pieces) { return drain(mergeSteps(root, pieces)) }
+
+export function* mergeSteps(root, pieces, spent = never) {
   const solid = pieces.filter(({ material }) => !material.transparent), cells = [], plain = new Map(), cutout = max(...solid.map(p => p.material.alphaTest))
-  const parts = solid.map(mesh => {
+  const parts = yield* mapped(solid, mesh => {
     const { geometry, material } = mesh, { map, roughnessMap, metalnessMap } = material, tint = material.color.clone()
     const uv = map && uvOf(geometry, map), seen = map && repeatOf(geometry, uv) > grain
     if (map && !seen) [tint.r, tint.g, tint.b] = [tint.r*mean(map, 0), tint.g*mean(map, 1), tint.b*mean(map, 2)]
@@ -116,7 +119,7 @@ export function mergeFigure(root, pieces) {
       cell = plain.get(key)
     }
     return { mesh, tint, cell, ...spread ?? { from: Array.from({ length: geometry.attributes.position.count }, (_, i) => i), drawn: geometry.index.array } }
-  })
+  }, spent)
 
   const { width, height } = pack(cells), total = new Float32Array(4*width*height).fill(255), wide = width/block, tall = height/block, finish = new Uint8Array(4*wide*tall).fill(255)
   for (const { map, tones, own, alpha, finish: [rough, metal], size, start, x, y, width: w, height: h } of cells) {
@@ -125,6 +128,7 @@ export function mergeFigure(root, pieces) {
       const columns = Int32Array.from({ length: w*sx }, (_, i) => 4*inside(i + (start[0] - gutter)*sx, across, map.wrapS))
       for (let j = 0; j < h; j++) total.fill(0, 4*((y + j)*width + x), 4*((y + j)*width + x + w))
       for (let j = 0; j < h; j++) for (let b = 0; b < sy; b++) {
+        if (spent()) yield
         const line = 4*across*inside((j - gutter + start[1])*sy + b, rows, map.wrapT)
         let at = 4*((y + j)*width + x)
         for (let i = 0; i < w; i++, at += 4) for (let a = 0; a < sx; a++) {
@@ -135,6 +139,7 @@ export function mergeFigure(root, pieces) {
       }
     }
     for (let j = 0; j < h/block; j++) for (let i = 0; i < w/block; i++) {
+      if (!(i & 15) && spent()) yield
       const at = 4*((y/block + j)*wide + x/block + i), painted = (m, k) => {
         const { data, width, height } = m.image
         let sum = 0
@@ -149,7 +154,9 @@ export function mergeFigure(root, pieces) {
     }
   }
 
+  if (spent()) yield
   const colour = Uint8ClampedArray.from(total)
+  if (spent()) yield
   const count = parts.reduce((sum, p) => sum + p.from.length, 0), geometry = new BufferGeometry(), spans = {}, index = []
   // Every attribute that some part has, and 0 where the others lack it.
   const gather = (find, itemSize, Type = Float32Array, normalized = false) => {
@@ -164,11 +171,13 @@ export function mergeFigure(root, pieces) {
   }
   for (const name of ['position', 'normal', 'skinIndex', 'skinWeight', '_cloth']) {
     const like = parts.map(p => p.mesh.geometry.attributes[name]).find(Boolean)
+    if (spent()) yield
     if (like) geometry.setAttribute(name, gather(g => g.attributes[name], like.itemSize, like.array.constructor, like.normalized))
   }
   const colours = new Float32Array(3*count), uvs = new Float32Array(2*count)
   let first = 0
   for (const { mesh, tint, cell, from, at, drawn } of parts) {
+    if (spent()) yield
     const shade = mesh.material.vertexColors && mesh.geometry.attributes.color
     from.forEach((i, n) => {
       ['r', 'g', 'b'].forEach((k, c) => { colours[3*(first + n) + c] = min(1, tint[k]*(shade ? shade.getComponent(i, c) : 1)) })
@@ -186,7 +195,7 @@ export function mergeFigure(root, pieces) {
   const names = new Set(parts.flatMap(({ mesh }) => (mesh.geometry.morphAttributes.position ?? []).map(target => target.name)))
   for (const key of ['position', 'normal']) if (parts.some(({ mesh }) => mesh.geometry.morphAttributes[key])) {
     geometry.morphTargetsRelative = true
-    geometry.morphAttributes[key] = [...names].map(name => Object.assign(gather(g => g.morphAttributes[key]?.find(target => target.name === name), 3), { name }))
+    geometry.morphAttributes[key] = yield* mapped([...names], name => Object.assign(gather(g => g.morphAttributes[key]?.find(target => target.name === name), 3), { name }), spent)
   }
 
   const [{ mesh: skin }] = parts, sheet = picture('figure finish', finish, wide, tall)
