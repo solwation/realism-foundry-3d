@@ -335,10 +335,31 @@ export function skirtHanger(root, skeleton) {
     })
     return clamp((long - top - .012*size)/(hem*long), .45, 1)
   }
+  // How far one thigh lies over the other, from 0 to 1. Both are bent then.
+  function over() {
+    const lean = legs.map(({ thigh }) => -moves[thigh].elements[5])
+    return ease(Math.abs(lean[0] - lean[1]), .1, .25)*Math.min(...lean.map(y => ease(1 + y, .08, .5)))
+  }
+  // Legs that do not mirror each other turn the creases at the hips unevenly, and linear skinning would tear the cloth
+  // open there. So the turns even out between neighbours.
+  function turned(now) {
+    const [a, b] = legs.map(({ thigh }) => v(0, -1, 0).transformDirection(moves[thigh]))
+    const by = ease(Math.hypot(a.x + b.x, a.y - b.y, a.z - b.z), .05, .2)*Math.min(...[a, b].map(d => ease(1 + d.y, .08, .5)))
+    if (!by) return
+    const turns = now.map((row, r) => row.map((m, c) => new Quaternion().setFromRotationMatrix(turn.multiplyMatrices(m, own[r][c]))))
+    const sum = new Quaternion(), above = new Quaternion().setFromRotationMatrix(moves[bones.indexOf(hips)])
+    for (let pass = 0; pass < 4; pass++) for (const r of [0, 1, 2, 3]) for (let c = 0; c < columns; c++) {
+      const mine = turns[r][c], around = [r ? turns[r-1][c] : above, turns[r+1][c], turns[r][(c+1)%columns], turns[r][(c+columns-1)%columns]]
+      sum.set(0, 0, 0, 0)
+      for (const q of around) { const s = Math.sign(q.dot(mine)) || 1; sum.set(sum.x + s*q.x, sum.y + s*q.y, sum.z + s*q.z, sum.w + s*q.w) }
+      mine.slerp(sum.normalize(), .5*by)
+    }
+    return turns
+  }
   /** Rings in the figure's frame: per row the points of the joints. */
   function lay(first) {
     update()
-    const raised = legs.map((_, i) => 1 - lifted(i)), out = []
+    const raised = legs.map((_, i) => 1 - lifted(i)), out = [], crossed = over()
     const downs = legs.map(({ thigh }) => v(0, -1, 0).transformDirection(moves[thigh])), fronts = legs.map(({ thigh }) => v(0, 0, 1).transformDirection(moves[thigh])), bent = downs.map(d => ease(1 + d.y, .08, .5))
     for (let r = 0; r < rows; r++) {
       const fit = c => carry(kept.carry[r*columns + c], rest[joints[r][c]], v())
@@ -366,7 +387,7 @@ export function skirtHanger(root, skeleton) {
       }
       const { free, girth, seen } = first ? first[r] : rested[r]
       // On a lap the cloth lies on the thighs and under them. Elsewhere it keeps its girth.
-      const lap = ease(1 - Math.abs(up.y), .25, .8), upright = [left.y, front.y], long = Math.hypot(...upright) || 1
+      const lap = ease(1 - Math.abs(up.y)*(up.y < 0 ? 1 - crossed : 1), .25, .8), upright = [left.y, front.y], long = Math.hypot(...upright) || 1
       const least = free.map(f => Math.min(clear, f)), extra = free.map((f, w) => { const rise = (across[w]*upright[0] + ahead[w]*upright[1])/long; return (f - least[w])*(1 - lap*(rise < 0 ? 1 - .1*(1 + rise) : .9*rise)) })
       const slack = extra.reduce((sum, e) => sum + e, 0)*tau/ways, taut = body.reduce((sum, b, w) => sum + b + least[w], 0)*tau/ways
       const loose = first ? 1 : slack > 1e-6 ? clamp((girth - taut)/slack, .1, 1) : 0
@@ -430,6 +451,9 @@ export function skirtHanger(root, skeleton) {
         if (on.dot(out) > 0) p.addScaledVector(on, .65*front)
       }
     }
+    // With one thigh over the other the hip turns further than the crease can follow, so the cloth evens out there.
+    const apart = over()
+    if (apart) for (let pass = 0; pass < 3; pass++) for (const r of [2, 1, 3]) for (let c = 0; c < columns; c++) grid[r][c].lerp(on.addVectors(grid[r-1][c], grid[r+1][c]).multiplyScalar(.5), .5*apart)
     for (let pass = 0; pass < 9; pass++) {
       // Between two joints that turn differently the cloth does not follow the straight line.
       if (!(pass%3)) {
@@ -462,9 +486,11 @@ export function skirtHanger(root, skeleton) {
       const grid = push(lay()), now = frames(grid)
       inverse.copy(hips.matrixWorld).invert()
       if (hips.parent) inverse.multiply(hips.parent.matrixWorld)
+      const uneven = turned(now)
       grid.forEach((row, r) => row.forEach((p, c) => {
         const bone = bones[joints[r][c]]
         turn.multiplyMatrices(now[r][c], own[r][c])
+        if (uneven) turn.makeRotationFromQuaternion(uneven[r][c])
         // The rounding of the rest ring stays with the cloth.
         p.add(one.copy(rest[joints[r][c]]).sub(still[r][c]).applyMatrix4(turn))
         local.multiplyMatrices(inverse, turn.setPosition(p))
