@@ -282,7 +282,14 @@ function follow(p,value){
 }
 // Options that need another choice first, such as the height of a seat, rest until it is made.
 function enable(){
-  if(kind==='human')for(const key of ['shirt','trousers'])$(key+'-help').hidden=params[key]!=='none'
+  if(kind==='human'){
+    const dress=params.bottom==='dress', skirted=dress || params.bottom==='skirt'
+    $('shirt-help').hidden=params.shirt!=='none'
+    $('trousers-help').hidden=params.trousers!=='none' || skirted
+    $('bottom-help').hidden=!dress
+    // A dress is one garment with its bodice, so it needs a colour there.
+    $('option-shirt').querySelector('option[value="none"]').disabled=dress
+  }
   const defs=catalog.recipes[kind].parameters
   for(const [key,{when={}}] of Object.entries(defs)){
     const input=$('option-'+key)
@@ -348,6 +355,7 @@ function fields(){
     const input=document.createElement(p.type==='text'?'textarea':choices?'select':'input')
     input.id='option-'+key
     if(kind==='human' && key==='detail')label.textContent='Whole figure detail'
+    if(kind==='human' && key==='bottom')label.textContent='Lower garment'
     if(kind==='human' && key==='shoeEU')label.textContent='Shoe size (EU)'
     if(kind==='human' && key==='shoeSize')label.textContent='Relative shoe size'
     if(p.type==='text'){
@@ -374,10 +382,12 @@ function fields(){
       input.value=value
       label.append(input)
       container.append(label)
-      if(kind==='human' && (key==='shirt'||key==='trousers')){
+      if(kind==='human' && ['shirt','trousers','bottom'].includes(key)){
         const help=document.createElement('div')
         help.id=key+'-help'
-        help.textContent=key==='trousers'
+        help.textContent=key==='bottom'
+          ? 'Shirt, Top and Pattern choose the colour and cut of the whole dress.'
+          : key==='trousers'
           ? 'Fitted briefs stay on. Muscle shapes the exposed thighs and calves.'
           : `With no shirt, Figure shows a sports bra below ${bareChestFrom*100}% and a bare chest from ${bareChestFrom*100}%.`
         input.setAttribute('aria-describedby',help.id)
@@ -388,6 +398,10 @@ function fields(){
         if(kind==='human' && (key==='shoes'||key==='shoeStyle') && (params.shoes==='none'||params.shoeStyle==='classic')){
           params.shoeEU=0
           $('option-shoeEU').value='0'
+        }
+        if(kind==='human' && key==='bottom' && params.bottom==='dress' && params.shirt==='none'){
+          params.shirt=defs.shirt.default
+          $('option-shirt').value=params.shirt
         }
         if(bench && key==='bays'){
           delete params.length

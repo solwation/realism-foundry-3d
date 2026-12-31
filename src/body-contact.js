@@ -1,7 +1,8 @@
-import { CylinderGeometry, Matrix4, Mesh, MeshStandardMaterial } from 'three'
+import { CylinderGeometry, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { figurePart } from './merged-figure.js'
-import { unit } from './patches.js'
+import { cross, unit } from './patches.js'
 import { sit } from './skeleton.js'
+import { skirtHanger } from './skirt.js'
 
 /** One round support for both a seated recipe and a standing figure sitting down. */
 export function seatProp(height) {
@@ -53,6 +54,30 @@ export function contacts(root, skeleton) {
       return [...own.values()].filter(([, points]) => points.length)
     }
   }
+  const each = position => Array.from({ length: position.length/3 }, (_, i) => [...position.subarray(3*i, 3*i + 3)])
+  // Points all over a coarse cloth, so a finger can rest between its corners.
+  const spread = mesh => {
+    const { position, normal } = posed(mesh), index = mesh.geometry.index.array, at = [...position], up = [...normal]
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => position.subarray(3*index[i+k], 3*index[i+k] + 3)), side = [0, 1, 2].map(k => b[k] - a[k]), down = [0, 1, 2].map(k => c[k] - a[k])
+      const steps = Math.min(5, Math.floor(Math.max(Math.hypot(...side), Math.hypot(...down))/.016))
+      if (steps < 2) continue
+      const face = unit(cross(side, down))
+      for (let u = 0; u <= steps; u++) for (let w = 0; w <= steps - u; w++) { at.push(...a.map((v, k) => v + (side[k]*u + down[k]*w)/steps)); up.push(...face) }
+    }
+    return { position: Float32Array.from(at), normal: Float32Array.from(up) }
+  }
+  // How near the middle the knees come when the thighs meet, from the bare legs at rest.
+  function together() {
+    const { position } = figurePart(root, 'Legs').geometry.attributes, place = name => new Vector3().setFromMatrixPosition(skeleton.boneInverses[skeleton.bones.findIndex(b => b.name === name)].clone().invert())
+    const hip = place('leftUpperLeg'), knee = place('leftLowerLeg')
+    let room = Infinity
+    for (let i = 0; i < position.count; i++) {
+      const share = (hip.y - position.getY(i))/(hip.y - knee.y)
+      if (position.getX(i) > 0 && share > .3 && share < 1.2) room = Math.min(room, position.getX(i)/Math.min(1, share))
+    }
+    return knee.x - room
+  }
   function settle(p, seat, size, held) {
     // Either trousers or the briefs and exposed thighs support the hands.
     const surfaces = (!figurePart(root, 'Trousers') ? ['Briefs', 'Legs'] : ['Trousers']).map(name => figurePart(root, name))
@@ -65,9 +90,12 @@ export function contacts(root, skeleton) {
       const { position } = posed(mesh)
       return lap[n].map(i => [...position.subarray(3*i, 3*i + 3)])
     })
+    // A skirt lies on the lap and under the hands, once the legs have found the seat.
+    const skirt = figurePart(root, 'Skirt'), drape = () => { if (skirt && !top && !cloth) skirtHanger(root, skeleton).hang() }
     let top, cloth
     const gaps = side => {
-      cloth ??= surfaces.map(posed)
+      drape()
+      cloth ??= skirt ? [spread(skirt), posed(figurePart(root, 'Legs'))] : surfaces.map(posed)
       feel[side] ??= hand(side)
       return new Map(feel[side]().map(([name, points]) => [name, Math.min(...points.map(p => {
         let best = Infinity, at = 0, nearest
@@ -78,8 +106,9 @@ export function contacts(root, skeleton) {
         return [0, 1, 2].reduce((sum, k) => sum + (p[k] - nearest.position[at + k])*nearest.normal[at + k], 0)
       }))]))
     }
-    sit(p, seat, size, { hands: ['left', 'right'].filter(side => !held.includes(side)), under: () => Math.min(...points().map(q => q[1])),
-      gaps, over: (x, z) => { top ??= points(); return Math.max(...top.filter(q => Math.hypot(q[0] - x, q[2] - z) < .035*size).map(q => q[1])) } })
+    sit(p, seat, size, { knees: skirt ? together() : undefined, hands: ['left', 'right'].filter(side => !held.includes(side)), under: () => Math.min(...points().map(q => q[1])),
+      gaps, over: (x, z) => { drape(); top ??= [...points(), ...skirt ? each(spread(skirt).position) : []]; return Math.max(...top.filter(q => Math.hypot(q[0] - x, q[2] - z) < .035*size).map(q => q[1])) } })
+    drape()
   }
   return { posed, hand, settle }
 }

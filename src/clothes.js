@@ -1,5 +1,6 @@
 import { BufferAttribute, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
 import { clothPanel } from './cloth.js'
+import { closeSeam, skirtSurface } from './skirt.js'
 
 // All cuts use the existing dressed surface, in metres before posing.
 const turn = Math.PI*2
@@ -12,10 +13,11 @@ const vertices = mesh => {
 
 // Lunden's second yarn, bands and flecks, baked so the GLB needs no shader hook.
 // A tile repeats in metres. Mipmaps average the fibres at a distance.
-function fabric(mesh, sleeves, pattern) {
+const repeat = pattern => pattern === 'marl' ? .08 : pattern === 'stripes' ? .038 : .06
+function fabric(mesh, sleeves, pattern, laid) {
   const base = mesh.material.color, light = .3*base.r + .55*base.g + .15*base.b
   const alt = light > .2 ? base.clone().multiplyScalar(.42) : base.clone().lerp(new Color(.8, .78, .7), .7)
-  const marl = pattern === 'marl', size = marl ? 128 : 64, period = marl ? .08 : pattern === 'stripes' ? .038 : .06
+  const marl = pattern === 'marl', size = marl ? 128 : 64, period = repeat(pattern)
   const data = new Uint8Array(4*size*size), colour = new Color(), grey = new Color(light, light, light)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = (x + .5)/size, v = (y + .5)/size
@@ -32,7 +34,7 @@ function fabric(mesh, sleeves, pattern) {
     data.set([byte(colour.r), byte(colour.g), byte(colour.b), 255], 4*(y*size+x))
   }
   for (const piece of sleeves ? [mesh, sleeves] : [mesh]) {
-    const uv = vertices(piece).flatMap(p => [p.x/period, p.y/period])
+    const uv = laid ?? vertices(piece).flatMap(p => [p.x/period, p.y/period])
     piece.geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2))
   }
   mesh.material.color.set(0xffffff)
@@ -63,7 +65,7 @@ function panel(part, rows, closed = true) {
 
 // Copy a seam vertex exactly. Between seams blend the six nearest points
 // like the fitted clothes in tools/human-data.js, keeping four weights per vertex.
-function bindTo(mesh, points) {
+export function bindTo(mesh, points) {
   const { skinIndex, skinWeight } = mesh.geometry.attributes
   const tied = (a, i) => a.array.subarray(i*4, i*4+4)
   return p => {
@@ -593,7 +595,7 @@ function sewTrousers(part, piece, cast, size, jeans, hem) {
 // Fold back each raw opening onto the garment along its local tangent plane.
 // Use a single draw for all turned edges. The duplicated last column closes
 // the stitch repeat without changing the source cut or splitting its weights.
-export function bindEdges(root, mesh, { top, height, trousers, trouserDetail, detail }, stored) {
+export function bindEdges(root, mesh, { top, height, trousers, trouserDetail, detail }, stored, tucked) {
   const size = height/1.75, thread = [], cuffs = [], swing = []
   const legs = root.getObjectByName('Trousers'), shirt = root.getObjectByName('Shirt')
   const cover = shirt ? Math.min(...vertices(shirt).map(p => p.y)) : Infinity
@@ -611,6 +613,8 @@ export function bindEdges(root, mesh, { top, height, trousers, trouserDetail, de
     const bottom = rings.slice().sort((a, b) => mean(a.map(i => points[i])).y - mean(b.map(i => points[i])).y)[0]
     const highest = Math.max(...rings.map(r => mean(r.map(i => points[i])).y))
     for (const ring of rings) {
+      // Tucked into a skirt, or the bodice of a dress, it has no hem.
+      if (tucked && name === 'Shirt' && ring === bottom) continue
       const centre = mean(ring.map(i => points[i]))
       let paint
       if (name === 'Shirt' && ring === bottom) {
@@ -694,7 +698,30 @@ export function lineHems(mesh) {
   g.setIndex(index)
 }
 
-export function dressHuman(root, { top, pattern, height, detail }, mesh, rest, follow) {
+/** Hangs the cut skirt on the figure, in one piece with its hem. Returns what skirtHanger needs to know of the cut. */
+export function sewSkirt(mesh, skirt, { name, dye, pattern, low, follow, seat }) {
+  const part = skirtSurface(skirt, { low, follow, seat, period: repeat(pattern) })
+  const piece = mesh('Skirt', { position: part.position, index: part.index, colours: part.tones.flatMap(t => [t, t, t]) },
+    { name, color: dye, roughness: .84, side: DoubleSide }, part.tie, 1)
+  closeSeam(piece.geometry.attributes.normal.array, part.sides)
+  if (pattern !== 'plain') fabric(piece, null, pattern, part.uv)
+  return part.keep
+}
+
+// Leave out the cloth of the shirt inside a skirt.
+export function tuckShirt({ geometry }, { waist, size, inside }, pattern) {
+  const { position, uv } = geometry.attributes, index = geometry.index.array, keep = [], edge = waist - .008*size
+  for (let i = 0; i < index.length; i += 3) if ([0, 1, 2].some(k => position.getY(index[i+k]) > edge)) keep.push(...index.subarray(i, i+3))
+  geometry.setIndex(keep)
+  // Tuck the last row in behind the band of the skirt. The pattern is that of the new place, so stripes stay level.
+  for (const i of new Set(keep)) if (position.getY(i) < edge) {
+    const [x, z] = inside(position.getX(i), position.getZ(i))
+    if (pattern !== 'plain') uv.setXY(i, uv.getX(i) + (x - position.getX(i))/repeat(pattern), uv.getY(i) + (edge - position.getY(i))/repeat(pattern))
+    position.setXYZ(i, x, edge, z)
+  }
+}
+
+export function dressHuman(root, { top, pattern, height, detail }, mesh, rest, follow, waist) {
   if (top === 't-shirt' && pattern === 'plain') return
   const shirt = root.getObjectByName('Shirt'), dye = shirt.material.color.clone(), mm = height/1750
   let sleeves
@@ -702,7 +729,7 @@ export function dressHuman(root, { top, pattern, height, detail }, mesh, rest, f
     const points = vertices(shirt), index = shirt.geometry.index.array, cut = openings(index, points)
     const buttoned = top === 'button-up'
     const shirtTies = bindTo(shirt, points)
-    trim(mesh, 'Tailoring', buttoned ? 'poplin' : 'rib knit', shirtTies, part => tailoring(part, index, points, cut, dye, mm, buttoned, detail === 'low'), follow)
+    trim(mesh, 'Tailoring', buttoned ? 'poplin' : 'rib knit', shirtTies, part => tailoring(part, index, points, waist ? { ...cut, hem: [new Vector3(0, waist - 24*mm, 1)] } : cut, dye, mm, buttoned, detail === 'low'), follow)
     if (buttoned) {
       const body = root.getObjectByName('Skin'), skin = vertices(body)
       // A sharp bend compresses skin and cloth differently. Omit only the

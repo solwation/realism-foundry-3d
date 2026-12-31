@@ -2204,6 +2204,8 @@ npm run make -- human party.glb '{"hat":"foil","hatColour":"red","partyPattern":
 npm run make -- human checked-shirt.glb '{"height":1.75,"age":34,"figure":0,"hair":"chignon","skin":"tan","shirt":"navy","trousers":"charcoal","top":"button-up","pattern":"checks"}'
 npm run make -- human sportswear.glb '{"figure":0,"shirt":"none","trousers":"none","shoes":"none","skeleton":"humanoid"}'
 npm run make -- human jeans.glb '{"figure":1,"shirt":"none","trousers":"denim"}'
+npm run make -- human skirt.glb '{"figure":0,"height":1.68,"shirt":"white","bottom":"skirt","skirt":"red","skirtPattern":"checks","skeleton":"humanoid","animation":"walk"}'
+npm run make -- human dress.glb '{"figure":0,"shirt":"blue","top":"polo","bottom":"dress","stand":"seat"}'
 npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","eyebrowColour":"black","beardColour":"grey","moustacheColour":"white","grey":0.2}'
 ```
 
@@ -2244,6 +2246,12 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   back pockets. Without a shirt the waistband, button and belt loops show.
   **trouserDetail** defaults to `high`. Choose `low` at a distance or on a phone
   to keep the cut and leave out the `Seams` mesh.
+- **bottom** defaults to `trousers`. Choose `skirt` for a skirt to just above the knee or
+  `dress` for a dress of the same length. **skirt** gives the skirt its colour and
+  **skirtPattern** its pattern. A dress is one garment, so it takes its colour, cut and
+  pattern from **shirt**, **top** and **pattern**, and `"shirt":"none"` is refused with it.
+  A shirt is tucked into a skirt. Both work with every figure, age, weight and muscle. See
+  [Skirts and dresses](#skirts-and-dresses).
 - **top** defaults to `t-shirt`. Choose `polo` for short sleeves with ribbed bands and
   three buttons, or `button-up` for rolled sleeves and seven buttons to the hem.
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on any top.
@@ -2430,6 +2438,7 @@ The other choices swap `Trousers` for `Briefs` and `Legs`, or `Shoes` and `Soles
 bare legs and classic shoes also has `Ankles`. The bra and briefs have a closed
 lining. The waist and leg openings share positions and bone weights with the
 midriff and thighs. The data contains no pelvic skin under the briefs.
+`bottom: "skirt"` or `"dress"` swaps `Trousers` and `Seams` for `Briefs`, `Legs` and `Skirt`.
 With trousers and no shirt, `Tuck` extends the midriff inside the waistband.
 Additional skin surfaces use the selected skin tone. The face map stays on `Skin`.
 The exposed toes move together on each foot's existing toe bone.
@@ -2449,7 +2458,7 @@ npm run make -- human walker.glb '{"height":1.72,"skin":"tan","shirt":"teal","tr
 ```
 
 Whatever the pose, a figure without a skeleton is a statue of plain meshes. With
-`humanoid` the body and clothes share the same 52 bones. A [live face](#live-face) has four more for the eyes. Props stay rigid.
+`humanoid` the body and clothes share the same 52 bones. A skirt or a dress adds 72 of its own, and a [live face](#live-face) four for the eyes. Props stay rigid.
 
 - The bones have the names of [VRM's humanoid](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md):
   `hips`, `spine`, `chest`, `upperChest`, `neck`, `head`, and for `left` and `right`
@@ -2766,11 +2775,52 @@ is round. The stature still includes the sole. On `ramp` and `step` the classic
 sole still sinks into the ground prop by its thickness, as before. Choose a
 fitted style there.
 
+### Skirts and dresses
+
+[skirt.js](src/skirt.js) cuts one closed tube in place of the trousers. At rest each
+ring is the outline of hips, belly and legs at that height, pulled taut round both and
+hanging from what stands out above. A skirt gets 42 mm of extra room at the hem and a
+dress 62 mm, with eight soft folds. The hem ends at 86% of the way from the hip joint to
+the knee joint and is turned up inside. The waistband is 32 mm high. A dress has a 24 mm
+waist seam instead. These are design estimates for 1.75 m and a camera 1–5 m away.
+The arms hang a little wider than with trousers, so that the hands go clear of the cloth.
+
+The cloth has 72 joints of its own under `hips`, named `Skirt0_0`–`Skirt5_11` from the
+waist down and from the back round the figure's left. In a pose the rings are laid round the legs again
+with the same girth, and the joints follow. `Walk` and `Run` carry them in the clip,
+so a loaded GLB plays without code. The hem rises where a bent knee
+lifts the calf. In **Sit** and `"stand":"seat"` the knees come together, the cloth lies
+on the lap and the hands rest on it. A host that poses the legs itself lays the skirt afterwards:
+
+```js
+import { figurePart } from './merged-figure.js'
+import { skirtHanger } from './skirt.js'
+const skirt = skirtHanger(root, figurePart(root, 'Skin').skeleton) // null without a skirt
+root.getObjectByName('leftUpperLeg').rotation.x = -1
+root.updateMatrixWorld(true)
+skirt.hang()
+```
+
+Keep the hanger. Making it takes about 9 ms and each `hang` about 3 ms in Node on the test machine, so use a clip
+for a crowd. `skirt.reset()` returns to the cut. It also works on a loaded GLB, since the
+file keeps the measurements in the extras of `Human`. The skirt does not swing after a
+stop, and it does not react to a chair's arms or a table.
+
+A skirt has 7,680 triangles at high detail and 624 at low. With `figure` 0 and short hair the
+figure goes from 43,115 to 51,255 triangles, as the legs under the cloth are kept. The
+file grows from 1,724,216 to 1,996,460 bytes, with a skeleton from 2,005,612 to
+2,398,904 and with the walk from 2,031,980 to 2,581,440. At `detail: "low"` with the walk
+it goes from 592,444 to 889,540 bytes and from 6,715 to 8,035 triangles.
+
+The tests draw the bare legs and briefs against the cloth at the limits of **figure**,
+**weight** and **muscle**. At low detail a few square centimetres can show in a fold at
+the groin while running.
+
 | Surface | Treatment |
 | --- | --- |
 | T-shirt, polo, sports bra and briefs | Knit loops, opaque even in Plain |
 | Button-up, sleeves and trainer uppers | Crossed yarns |
-| Trousers | Diagonal twill |
+| Trousers and skirt | Diagonal twill. A dress takes the weave of its top |
 | Felt hat, tree skirt, ribbons, wine and green upholstery | Short pile over the existing shaping and welts |
 | Pleated table lamp | Silk with a separate emission map |
 | Leather (including oxblood and dog collars), shoe soles, party paper and foil, metal, glass, timber, skin, hair and fur | Retain their own finishes |

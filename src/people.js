@@ -1,7 +1,8 @@
 import { textile, textileTangents } from './finishes.ts'
 import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
 import { gunzipSync } from 'three/addons/libs/fflate.module.js'
-import { bindEdges, dressHuman, lineHems } from './clothes.js'
+import { bindEdges, bindTo, dressHuman, lineHems, sewSkirt, tuckShirt } from './clothes.js'
+import { clearArms, cutSkirt, skirtBones, skirtCuts, skirtHanger } from './skirt.js'
 import { poseCloth } from './cloth.js'
 import { fitShoes, lastClassic, shoeStyles } from './footwear.js'
 import { contacts, seatProp } from './body-contact.js'
@@ -434,6 +435,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   const o = { detail: 'high', skin: 'light', complexion: 'random', hair: 'short', hairDetail: 'high', beard: 'none', hairColour: 'brown',
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
+    bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
     glasses: 'none', glassesColour: 'black', lenses: 'clear', headphones: 'none', headphonesColour: 'black',
     stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none', expressions: 'none', meshes: 'parts',
@@ -450,11 +452,12 @@ export function human({ skinMap: photo, held, ...options } = {}) {
       throw RangeError('shoeEU requires shoes in leather, plain, trainers or heels')
   }
   const garment = { ...clothColours, none: null }
-  for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
+  for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, skirt: clothColours, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
-    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'] })) {
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'],
+    bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'], headphones: headphoneShapes, headphonesColour: Object.keys(headphoneColours) })) {
@@ -480,7 +483,9 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   if (held && !['left', 'right', 'both'].includes(o.hold)) throw RangeError('Choose the hand that holds it: left, right or both')
   const glass = held && vessel(held)
 
-  const shirt = o.shirt !== 'none', trousers = o.trousers !== 'none', shoes = o.shoes !== 'none'
+  const dress = o.bottom === 'dress', skirted = o.bottom !== 'trousers'
+  if (dress && o.shirt === 'none') throw RangeError('A dress takes its colour from the shirt. Choose a shirt colour')
+  const shirt = o.shirt !== 'none', trousers = !skirted && o.trousers !== 'none', shoes = o.shoes !== 'none'
   const classic = shoes && o.shoeStyle === 'classic'
   const chest = !shirt && o.figure >= bareChestFrom
   const worn = { skin: true, shirt, trousers, shoes: classic, soles: classic, chest,
@@ -510,6 +515,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
       for (let k = 0; k < 3; k++) look.colours[3*i+k] *= gain
     }
   }
+  const skirt = skirted && fitSkirt(body, cuts, { list, carried, scale, height: o.height, dress, shirt })
   const joints = body.joints.map(([x, y, z]) => [x*scale, y*scale, z*scale])
   const footwear = shoes && !classic && fitShoes(o, clothColours[o.shoes], points, parts, scale, joints, number)
   if (classic) lastClassic(points, parts)
@@ -550,6 +556,7 @@ export function human({ skinMap: photo, held, ...options } = {}) {
     bones.get(side + 'EyeSocket').scale.set(look.eye.across, look.eye.up, 1)
     bones.get(side + 'EyeSocket').updateMatrixWorld(true)
   }
+  if (skirt && bones) skirtBones(bones, skirt)
   const ties = i => [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
 
   const root = new Group()
@@ -590,8 +597,18 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   // Where each trouser vertex lies on the stored shape, in millimetres, so every build ties its hems to the bones alike.
   const legs = parts.find(p => p.name === 'trousers'), { shapes: [stored], marks } = load()
   const hang = legs && Float32Array.from({ length: legs.count }, (_, i) => stored[3*(marks + legs.first + i) + 1]*1000)
-  const follow = bindEdges(root, mesh, o, hang)
-  if (shirt) dressHuman(root, o, mesh, faceSurface().at, follow)
+  const follow = bindEdges(root, mesh, o, hang, skirted)
+  if (shirt) dressHuman(root, o, mesh, faceSurface().at, follow, skirt && skirt.waist)
+  if (skirt) {
+    // Above its own joints the cloth goes with the bodice or as fitted trousers would.
+    const { first, count } = cuts.find(p => p.name === 'trousers'), tied = Array.from({ length: count }, (_, i) => ties(first + i))
+    const seat = bones && bindTo({ geometry: { attributes: Object.fromEntries(['skinIndex', 'skinWeight'].map((key, k) => [key, { array: Uint8Array.from(tied.flatMap(t => t[k])) }])) } },
+      Array.from({ length: count }, (_, i) => new Vector3().fromArray(points, 3*(first + i)).multiplyScalar(scale)))
+    const bodice = bones && root.getObjectByName('Shirt'), at = bodice && bodice.geometry.attributes.position
+    const kept = sewSkirt(mesh, skirt, { ...dress ? { name: cloth.shirt.name, dye: outer, pattern: o.pattern } : { name: 'twill', dye: clothColours[o.skirt], pattern: o.skirtPattern },
+      low: lowDetail, seat, follow: bodice ? bindTo(bodice, Array.from({ length: at.count }, (_, i) => new Vector3().fromBufferAttribute(at, i))) : seat })
+    if (kept) root.userData.skirt = kept
+  }
   // The eyes look a little toward each other, as at somebody a pace away. The lids shade them.
   const fine = o.eyeDetail === 'high', iris = new Color(eyeColours[o.eyes]).multiplyScalar(1.5), white = new Color(0xd9d2c8), turn = [Math.cos(eyeShape.turn), Math.sin(eyeShape.turn)]
   const eyes = { position: [], normal: [], colours: [], uv: [], index: [] }, fringe = { position: [], normal: [], colours: [], index: [] }
@@ -676,11 +693,12 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   if (o.glasses !== 'none' || o.headphones !== 'none') dressEars(root, mesh, o, { ...look, eyeY, eyeZ, scale: headScale, ears: earRims(),
     index: lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count) : undefined })
   if (lowDetail) for (const piece of root.children) if (piece.name !== 'Skin') reduceDetail(piece)
+  if (skirt && shirt) tuckShirt(root.getObjectByName('Shirt'), skirt, o.pattern)
   if (!trousers) lineHems(root.getObjectByName('Briefs'))
   if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
   const fabrics = {
     Shirt: o.top === 'button-up' ? 'plain' : 'knit', Trousers: 'twill', Briefs: 'knit', SportsTop: 'knit',
-    Sleeves: 'plain', Tailoring: o.top === 'polo' ? 'knit' : 'plain',
+    Sleeves: 'plain', Tailoring: o.top === 'polo' ? 'knit' : 'plain', Skirt: !dress ? 'twill' : o.top === 'button-up' ? 'plain' : 'knit',
   }
   if (o.hatDetail === 'high' && ['felt', 'tuft'].includes(o.hat)) fabrics.Hat = 'pile'
   if (o.shoeDetail === 'high' && o.shoeStyle === 'trainers') fabrics.Shoes = 'plain'
@@ -691,6 +709,23 @@ export function human({ skinMap: photo, held, ...options } = {}) {
   return { root }
 }
 
+// The skirt takes the place of the fitted trousers, and the hands make room for it.
+function fitSkirt({ points, joints }, cuts, { list, carried, scale, height, dress, shirt }) {
+  const pick = name => {
+    const { first, count, index } = cuts.find(p => p.name === name)
+    return { points: points.subarray(3*first, 3*(first + count)).map(v => v*scale), index: index.map(i => i - first) }
+  }
+  const places = Object.fromEntries(['leftUpperLeg', 'leftLowerLeg'].map(name => [name, joints[list.findIndex(b => b[0] === name)].map(v => v*scale)]))
+  const skirt = cutSkirt({ cloth: pick('trousers'), body: ['briefs', 'legs'].map(pick), shirt: shirt && pick('shirt'), joints: places, size: height/1.75, dress })
+  // Turn the arms in the units of the skirt, then back.
+  for (let i = 0; i < points.length; i++) points[i] *= scale
+  for (const joint of joints) joint.forEach((v, k) => { joint[k] = v*scale })
+  clearArms(skirt, points, joints, { list, carried, count: points.length/3, gap: .03*height/1.75 })
+  for (let i = 0; i < points.length; i++) points[i] /= scale
+  for (const joint of joints) joint.forEach((v, k) => { joint[k] = v/scale })
+  return skirt
+}
+
 /** Poses the bones, and keeps them in the figure or leaves it a statue. */
 function takePose(root, bones, o, scale, glass) {
   const p = poser(bones), all = [...bones.values()], size = o.height/1.75, meshes = root.children.filter(m => m.isSkinnedMesh)
@@ -699,7 +734,10 @@ function takePose(root, bones, o, scale, glass) {
   for (const mesh of meshes) mesh.bind(skeleton, new Matrix4())
   const { posed, hand, settle } = contacts(root, skeleton)
   if (o.stand === 'seat') settle(p, o.seat, size, holds[o.hold])
-  else if (o.stand !== 'flat') standOn(p, o.stand, scale, o.shoes !== 'none' && o.shoeStyle !== 'classic')
+  else if (o.stand !== 'flat') {
+    standOn(p, o.stand, scale, o.shoes !== 'none' && o.shoeStyle !== 'classic')
+    skirtHanger(root, skeleton)?.hang()
+  }
   for (const side of holds[o.hold]) {
     const grip = o.hold.endsWith('-mug') ? holdMug(p, side, size, hand(side)) : glass ? holdVessel(p, side, glass, size, hand(side), o.hold === 'both' ? glass.reach : 0) : holdUp(p, side, o.grip, size, hand(side), o.hold === 'both')
     root.add(grip)
@@ -719,6 +757,7 @@ function takePose(root, bones, o, scale, glass) {
     }
     poseCloth(root, p)
     root.remove(all[0])
+    delete root.userData.skirt
   }
   if (o.stand === 'flat') return
   if (o.stand === 'seat') root.add(seatProp(o.seat))

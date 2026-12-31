@@ -1,6 +1,7 @@
-import { AnimationClip, MathUtils, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three'
+import { AnimationClip, MathUtils, QuaternionKeyframeTrack, Skeleton, Vector3, VectorKeyframeTrack } from 'three'
 import { figurePart } from './merged-figure.js'
 import { placeFoot } from './skeleton.js'
+import { skirtHanger } from './skirt.js'
 
 const { smoothstep } = MathUtils
 const samples = 60
@@ -62,6 +63,9 @@ export function gait(root, p, size, held, pattern) {
     if (!held.includes(side)) turns.push(side + 'UpperArm', side + 'LowerArm')
   }
   const tracks = turns.map(name => ({ bone: p.bones.get(name), values: [] }))
+  // A skirt swings on joints of its own. Every other sample is enough for cloth.
+  const skirt = skirtHanger(root, new Skeleton([...p.bones.values()]))
+  const folds = skirt?.bones.map(bone => ({ bone, places: [], turns: [] })) ?? [], beats = []
   const positions = [], times = [], restore = () => {
     hips.position.copy(start)
     for (const { bone } of tracks) bone.quaternion.identity()
@@ -107,11 +111,18 @@ export function gait(root, p, size, held, pattern) {
     times.push(i*duration/samples)
     positions.push(...hips.position)
     for (const { bone, values } of tracks) values.push(...bone.quaternion)
+    if (skirt && !(i%2)) {
+      skirt.hang()
+      beats.push(times.at(-1))
+      for (const { bone, places, turns } of folds) { places.push(...bone.position); turns.push(...bone.quaternion) }
+    }
   }
   restore()
+  skirt?.reset()
   const clip = new AnimationClip(pattern.name, duration, [
     new VectorKeyframeTrack('hips.position', times, positions),
-    ...tracks.map(({ bone, values }) => new QuaternionKeyframeTrack(bone.name + '.quaternion', times, values))
+    ...tracks.map(({ bone, values }) => new QuaternionKeyframeTrack(bone.name + '.quaternion', times, values)),
+    ...folds.flatMap(({ bone, places, turns }) => [new VectorKeyframeTrack(bone.name + '.position', beats, places), new QuaternionKeyframeTrack(bone.name + '.quaternion', beats, turns)])
   ])
   return { clip, stride }
 }

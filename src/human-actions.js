@@ -1,7 +1,8 @@
-import { AnimationMixer, Box3, MathUtils, Skeleton, Vector3 } from 'three'
+import { AnimationMixer, Box3, MathUtils, Quaternion, Skeleton, Vector3 } from 'three'
 import { contacts, seatProp } from './body-contact.js'
 import { figurePart } from './merged-figure.js'
 import { placeFoot, poser, seatRange } from './skeleton.js'
+import { skirtHanger } from './skirt.js'
 import { gait, running, walking } from './walk.js'
 
 const sides = ['left', 'right']
@@ -47,17 +48,20 @@ function sitting(root, bones, size, held, seat) {
   const back = p.place('leftFoot').z - p.rest.get('leftFoot').z
   const end = hips.position.clone()
   end.z -= back
-  const feet = sides.map(side => {
-    const ankle = p.place(side + 'Foot')
-    ankle.z -= back
-    return ankle
-  })
+  const [feet, knees] = ['Foot', 'LowerLeg'].map(name => sides.map(side => {
+    const at = p.place(side + name)
+    at.z -= back
+    return at
+  }))
+  // Its own joints hang from the legs in each frame instead of turning towards the seat.
+  const skirt = skirtHanger(root, figurePart(root, 'Skin').skeleton), folds = new Set(skirt?.bones)
   const turns = bones.flatMap(bone => {
     // The gaze of a live face stays with the host.
-    if (bone.name.endsWith('Eye') || held.some(side => bone.name.startsWith(side) && !/Leg|Foot|Shoulder/.test(bone.name))) return []
+    if (folds.has(bone) || bone.name.endsWith('Eye') || held.some(side => bone.name.startsWith(side) && !/Leg|Foot|Shoulder/.test(bone.name))) return []
     const joint = p.bones.get(bone.name)
     return [{ bone, joint, rest: bone.quaternion.clone(), target: joint.quaternion.clone() }]
   })
+  const above = new Quaternion(), across = new Vector3(1, 0, 0)
   const pelvis = bones[0], perch = end.y > start.y - .14*size
   let prop
   return {
@@ -88,13 +92,18 @@ function sitting(root, bones, size, held, seat) {
       p.bones.get('spine').rotateX(lean)
       p.bones.get('neck').rotateX(-lean)
       for (const side of held) p.bones.get(side + 'Shoulder').rotateX(-lean)
+      // Cloth between the knees lies higher than bare thighs, so the hands come down on it from above.
+      if (skirt) for (const side of sides) if (!held.includes(side)) p.bones.get(side + 'UpperArm').quaternion.premultiply(above.setFromAxisAngle(across, -.12*smoothstep(t, .5, .85)*(1 - smoothstep(t, .88, 1))))
       if (t > 0 && t < 1) sides.forEach((side, i) => {
         const sign = i ? -1 : 1, step = smoothstep(t, .16*i, .16*(i+1))
         const foot = p.rest.get(side + 'Foot'), ankle = foot.clone().lerp(feet[i], step)
         // Unweight one foot at a time to widen the stance.
         const hang = perch ? smoothstep(t, .50, .71) : smoothstep(t, .72, .9)
         ankle.y = foot.y + .018*size*Math.sin(Math.PI*step) + (feet[i].y - foot.y)*hang
-        placeFoot(p, side, ankle, { heading: sign*.12*step, knee: new Vector3(sign*.10, lower, 1) })
+        const knee = new Vector3(sign*.10, lower, 1)
+        // In a skirt the knees come together on the way down.
+        if (skirt) knee.normalize().lerp(knees[i].clone().sub(p.place(side + 'UpperLeg')).normalize(), lower)
+        placeFoot(p, side, ankle, { heading: sign*(skirt ? .05 : .12)*step, knee })
         if (!held.includes(side)) {
           const arm = p.bones.get(side + 'UpperArm')
           arm.rotateZ(sign*.27*lean)
@@ -103,10 +112,15 @@ function sitting(root, bones, size, held, seat) {
       })
       pelvis.position.copy(hips.position)
       for (const { bone, joint } of turns) bone.quaternion.copy(joint.quaternion)
+      if (skirt) {
+        pelvis.updateWorldMatrix(true, true)
+        skirt.hang()
+      }
     },
     reset() {
       pelvis.position.copy(start)
       for (const { bone, rest } of turns) bone.quaternion.copy(rest)
+      skirt?.reset()
       prop.removeFromParent()
       prop.geometry.dispose()
       prop.material.dispose()

@@ -162,8 +162,9 @@ export function holdUp(p, side, radius, size, skin, both = false) {
  * Sits down with the soles on the floor, or hanging when the seat is too high for them.
  * under() gives the lowest point of the lap as posed, over(x, z) its height at a place, and
  * gaps(side) how far each part of the hand is from the cloth, as a map from bone to metres.
+ * In a skirt knees is how far from the middle they go when the legs meet. Its cloth spans the thighs and carries the thumbs too.
  */
-export function sit(p, seat, size, { under, over, gaps, hands }) {
+export function sit(p, seat, size, { under, over, gaps, hands, knees }) {
   const sides = ['left', 'right'], ankle = p.rest.get('leftFoot').y, start = p.place('hips')
   p.bend('hips', [1, 0, 0], -.16)
   for (const [name, by] of [['spine', .05], ['chest', .06], ['upperChest', .05], ['neck', .02]]) p.bend(name, [1, 0, 0], by)
@@ -172,8 +173,9 @@ export function sit(p, seat, size, { under, over, gaps, hands }) {
       const s = side === 'left' ? 1 : -1, hip = p.place(side + 'UpperLeg'), at = name => p.rest.get(side + name)
       const thigh = at('UpperLeg').distanceTo(at('LowerLeg')), shin = at('LowerLeg').distanceTo(at('Foot'))
       const rise = clamp(ankle + shin*.995 - hip.y, -.12*thigh, .6*thigh), out = Math.sqrt(thigh*thigh - rise*rise), x = hip.x + s*.03*size
-      const foot = v(x + s*.01*size, Math.max(ankle, hip.y + rise - shin*.999), hip.z + out + .015*size)
-      placeFoot(p, side, foot, { heading: s*.12, knee: v(s*.10, 1, 1) })
+      const skirted = knees !== undefined, stance = skirted ? s*Math.max(knees, .055*size) : x + s*.01*size
+      const foot = v(stance, Math.max(ankle, hip.y + rise - shin*.999), hip.z + out + .015*size)
+      placeFoot(p, side, foot, { heading: s*(skirted ? .05 : .12), knee: skirted ? v(s*knees - hip.x, rise, out) : v(s*.10, 1, 1) })
     }
   }
   legs()
@@ -182,14 +184,17 @@ export function sit(p, seat, size, { under, over, gaps, hands }) {
   p.move(start.x - p.place('hips').x, 0, 0)
   for (const side of hands) {
     const s = side === 'left' ? 1 : -1, hip = p.place(side + 'UpperLeg'), knee = p.place(side + 'LowerLeg'), on = hip.clone().lerp(knee, .52)
-    const way = knee.clone().sub(hip).normalize(), along = v(way.x - s*.22, 0, way.z).normalize(), wrist = on.clone()
+    const way = knee.clone().sub(hip).normalize(), along = v(way.x - s*(knees === undefined ? .22 : .1), 0, way.z).normalize(), wrist = on.clone()
     const top = t => { const q = on.clone().addScaledVector(along, t); return over(q.x, q.z) }
+    // With the knees together the hands lie further out, clear of each other.
+    if (knees !== undefined) { on.x += s*.018*size; wrist.copy(on) }
     const near = top(.03*size), far = top(.13*size), slope = clamp((far - near)/(.1*size), -.5, .5)
     along.y = slope; along.normalize()
     let height = near - .03*size*slope + .026*size
     // The palm lies down first, then each finger until its skin meets the cloth.
     const bends = new Map(digits.flatMap(digit => limb.map((part, i) => [side + digit + part, [.12, .30, .16][i]])))
     // Cut cloth stands further off the thigh than a fitted one, so the fingers need more passes to settle.
+    let lift = 0
     for (let pass = 0; pass < 22; pass++) {
       for (const name of bends.keys()) p.bones.get(name).quaternion.identity()
       p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist.setY(height), v(s*.7, -.6, -1))
@@ -197,9 +202,11 @@ export function sit(p, seat, size, { under, over, gaps, hands }) {
       layHand(p, side, along, v(-s, 0, 0))
       const across = handFrame(p, side).across.applyQuaternion(p.facing(side + 'Hand')).toArray()
       for (const [name, by] of bends) p.bend(name, across, s*by)
+      if (knees !== undefined) p.bend(side + 'ThumbProximal', along.toArray(), -s*lift)
       if (pass === 21) break
       const gap = gaps(side), palm = Math.min(gap.get(side + 'Hand'), gap.get(side + 'ThumbMetacarpal'))
       height -= .7*palm
+      if (knees !== undefined) lift = clamp(lift - .5*(gap.get(side + 'ThumbDistal') - .001)/(.05*size), 0, .9)
       // A joint lifts all that lies too deep beyond it.
       for (const digit of digits) limb.forEach((part, i) => {
         const name = side + digit + part, ahead = Math.min(...limb.slice(i).map(part => gap.get(side + digit + part)))

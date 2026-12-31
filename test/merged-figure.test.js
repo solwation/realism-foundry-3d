@@ -16,7 +16,9 @@ const guests = [
   { skeleton: 'humanoid', figure: 0, hair: 'waves', top: 'button-up', pattern: 'checks', shirt: 'red', glasses: 'round', glassesColour: 'gold', shoeStyle: 'trainers' },
   { skeleton: 'humanoid', beard: 'full', hat: 'foil', pattern: 'stripes', weight: 1, muscle: 1 },
   { skeleton: 'humanoid', shirt: 'none', trousers: 'none', shoes: 'none', hair: 'none', headphones: 'over-ear' },
-  { stand: 'seat', hold: 'left-mug', figure: 0, shirt: 'none', top: 'polo', pattern: 'marl', hair: 'bob' }
+  { stand: 'seat', hold: 'left-mug', figure: 0, shirt: 'none', top: 'polo', pattern: 'marl', hair: 'bob' },
+  { skeleton: 'humanoid', figure: 0, bottom: 'skirt', skirt: 'red', skirtPattern: 'checks' },
+  { skeleton: 'humanoid', figure: 0, weight: 1, bottom: 'dress', shirt: 'blue', top: 'polo', pattern: 'stripes' }
 ]
 const props = ['Seat', 'Ground']
 const both = options => ['parts', 'merged'].map(meshes => human({ detail: 'low', ...options, meshes }).root)
