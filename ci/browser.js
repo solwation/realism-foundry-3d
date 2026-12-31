@@ -393,7 +393,7 @@ async function check(browser, base, view) {
       }
       for (const [i, [other]] of needs.entries()) await set(other, idle[i])
     }
-    if (kind === 'human') {
+    if (kind === 'human' || kind === 'child') {
       for (const meshes of ['parts', 'merged']) {
         step = 'face view of ' + meshes
         const merged = meshes === 'merged'
@@ -402,16 +402,18 @@ async function check(browser, base, view) {
         await page.click('#face')
         const near = await look()
         if (!(near.share > whole.share * 1.5)) note(`the face does not fill the view (${near.share.toFixed(3)} against ${whole.share.toFixed(3)})`)
-        await shoot(merged ? 'face-merged' : 'face')
+        await shoot(kind === 'human' ? (merged ? 'face-merged' : 'face') : (merged ? 'child-face-merged' : 'child-face'))
         await page.click('#reset')
         if (merged) { await set('meshes', 'parts'); await set('detail', 'high') }
       }
-      step = 'random skin'
-      const seed = () => page.locator('#recipe').textContent().then(text => JSON.parse(text).options.seed), first = await seed()
-      await page.click('#random-skin')
-      if (await seed() === first) note('the seed did not change')
-      await visible()
-      await photoSkin()
+      if (kind === 'human') {
+        step = 'random skin'
+        const seed = () => page.locator('#recipe').textContent().then(text => JSON.parse(text).options.seed), first = await seed()
+        await page.click('#random-skin')
+        if (await seed() === first) note('the seed did not change')
+        await visible()
+        await photoSkin()
+      }
     } else if (await page.locator('#face').isVisible()) note('a face button without a face')
     step = kind + ' after all controls'
     await download()
