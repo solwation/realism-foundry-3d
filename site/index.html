@@ -39,10 +39,12 @@
 <aside>
 <div id="scroll-panel">
 <section id="collection">
+<input id="search" type="search" aria-label="Search models" placeholder="Search models" autocomplete="off" spellcheck="false">
 <div class="filters">
 <select id="category" aria-label="Category"></select>
 <select id="subcategory" aria-label="Subcategory"></select>
 </div>
+<div class="found"><span id="matches" role="status"></span><button id="clear" hidden>Clear filters</button></div>
 <p id="location" role="status"></p>
 <div id="saved"></div>
 

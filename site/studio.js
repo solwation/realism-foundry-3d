@@ -39,10 +39,12 @@ import { playback } from './site/playback.js'
 import { photoDialog } from './photo-skin.js'
 import { studioLight } from './studio-light.js'
 import { segmentPanel } from './segments.js'
+import { placeOf, searcher } from './search.js'
 
 const $ = id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),status=$('status')
 const factories={clock,board,glass,human,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const buttons=new Map() // The library's button for each saved entry.
 let catalog,kind,params,root,active,renderer,close=false,photoSkin=null
 const camera=new T.PerspectiveCamera(36,1,.001,80)
 const scene=new T.Scene(), controls=new OrbitControls(camera,canvas)
@@ -236,7 +238,7 @@ function describe(update=true){
   $('source').textContent=active?'SAVED GLB':'GENERATED'
   $('recipe').textContent=JSON.stringify({kind,options:params},null,2)
   $('copy').textContent='Copy JSON'
-  for(const [i,b] of [...$('saved').children].entries())b.setAttribute('aria-pressed',String(catalog.saved[i]===active))
+  for(const [entry,b] of buttons)b.setAttribute('aria-pressed',String(entry===active))
 }
 const hint='Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -564,36 +566,31 @@ async function start(){
     copy.traverse(m=>{if(m.isMesh){m.geometry=m.geometry.clone();m.material=m.material.clone()}})
     mount({root:copy,clips:glb.animations})
   }
-  // Keep the catalog order and entry identity intact, even when filtered.
-  const groups=[
-    ['Kitchen','Coffee equipment','espresso grinder jug bean'],
-    ['Kitchen','Tableware','mug saucer spoon'],
-    ['Bar','Drinks & glasses','glass drink bottle'],
-    ['Bar','Snacks','snacks'],
-    ['Bar','Bar tools','shaker jigger strainer scoop corkscrew coaster toolMat'],
-    ['Bar','Equipment','fridge glassShelf taps bell chalkboard'],
-    ['Exterior','Waterfront','waterfront'],
-    ['Interior','Furniture','sofa stool banquette loungeTable loftBed belongings'],
-    ['Interior','Plants','palm'],
-    ['Interior','Decor & lighting','clock lamp winter summer oktoberfest newYear gramophone'],
-    ['Interior','Materials','board slab'],
-    ['Interior','Panelling & ceilings','counterFront cofferedCeiling'],
-    ['Characters','People','human'],
-    ['Characters','Animals','dog']
-  ]
-  const paths=new Map(catalog.saved.map(entry=>[entry,
-    groups.find(([, ,kinds])=>kinds.split(' ').includes(entry.kind))??['Other','Unclassified']
-  ]))
+  const paths=new Map(catalog.saved.map(entry=>[entry,placeOf(entry.kind)]))
+  const find=searcher(catalog), search=$('search')
   const category=$('category'), sub=$('subcategory')
   function choices(select,label,values){
     select.replaceChildren(new Option(label,''),...[...new Set(values)].map(v=>new Option(v,v)))
   }
   choices(category,'All models',[...paths.values()].map(path=>path[0]))
   function filter(){
-    for(const [i,button] of [...$('saved').children].entries()){
-      const [group,section]=paths.get(catalog.saved[i])
-      button.hidden=!!category.value && (category.value!==group || !!sub.value && sub.value!==section)
+    const found=find(search.value).filter(entry=>{
+      const [group,section]=paths.get(entry)
+      return !category.value || category.value===group && (!sub.value || sub.value===section)
+    })
+    // Best match first, also for the keyboard. Without a search this is the catalog order.
+    for(const button of buttons.values())button.hidden=true
+    for(const entry of found){
+      const button=buttons.get(entry)
+      if(!button)continue
+      button.hidden=false
+      $('saved').append(button)
     }
+    const narrowed=!!(search.value.trim() || category.value)
+    $('clear').hidden=!narrowed
+    $('matches').textContent=!narrowed?''
+      :found.length?found.length+' of '+catalog.saved.length+' models'
+      :'No models match. Try another word or category.'
     $('scroll-panel').scrollTop=0
   }
   category.onchange=()=>{
@@ -602,12 +599,18 @@ async function start(){
     filter()
   }
   category.onchange()
-  sub.onchange=filter
+  sub.onchange=search.oninput=filter
+  $('clear').onclick=()=>{
+    search.value=category.value=''
+    category.onchange()
+    search.focus()
+  }
   function locate(entry){
     const [group,section]=paths.get(entry)
     $('location').textContent=group+' › '+section+' › '+entry.name
-    const button=$('saved').children[catalog.saved.indexOf(entry)]
+    const button=buttons.get(entry)
     if(button.hidden){
+      search.value=''
       category.value=group
       category.onchange()
       sub.value=section
@@ -633,8 +636,10 @@ async function start(){
         describe()
         locate(entry)
       }
+      buttons.set(entry,button)
       $('saved').append(button)
     }
+    filter()
   }
   function layout(next){
     page=next
@@ -667,7 +672,7 @@ async function start(){
       const tools=hash==='#tools' || (direct && mode==='tools')
       const gallery=!tools && (!direct || mode==='library')
       layout(tools?'tools':gallery?'library':'viewer')
-      if(gallery && !$('saved').childElementCount){
+      if(gallery && !buttons.size){
         const files=await Promise.all(catalog.saved.map(saved))
         if(current!==visit)return
         library(files)
