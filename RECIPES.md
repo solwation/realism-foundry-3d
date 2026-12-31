@@ -285,7 +285,9 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
   `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, with `jacketColour` and
   `jacketPattern`), `bottom` (`trousers`, `skirt`, `dress`), trainers (`shoes`,
   `shoeSize`, `shoeDetail`), hair, skin tones, glasses, and hats use the same option
-  names as `human`.
+  names as `human`, including all 18 named cloth colours and custom `#rrggbb` hex
+  colours on cloth options (`shirt`, `trousers`, `skirt`, `shoes`, `jacketColour`,
+  `hatColour`).
 - **Poses, actions & live face:** `stand` (`flat`, `ramp`, `step`, `seat` with `seat`
   in `0.26–0.60` m, default `0.36` m), `hold` (`none`, `left`, `right`, `both`,
   `left-mug`, `right-mug` — no alcohol), `skeleton: 'humanoid'`, `animation: 'walk'`,
@@ -2325,6 +2327,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   mouth together and the lips forward, as in “oo”.
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
+  All cloth colour options (**shirt**, **trousers**, **skirt**, **shoes**, **jacketColour**,
+  **pocketSquareColour**, **hatColour**, **tieColour** and **scarfColour**) accept the 18 named cloth colours
+  (`white`, `charcoal`, `navy`, `blue`, `teal`, `green`, `sand`, `ochre`, `red`, `purple`,
+  `denim`, `black`, `dark-green`, `wine`, `plum`, `orange`, `brown`, `grey`) or any custom
+  `#rrggbb` hex colour in both the recipe and the studio colour picker.
 - Choose **None** (`"none"`) for **shirt**, **trousers** or **shoes** independently.
   With **shirt** set to `none`, **figure** below 0.9 (90% in the studio) wears an
   opaque navy sports bra. From 0.9 through 1, including the default male figure,

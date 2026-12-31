@@ -904,13 +904,32 @@ aside {
 }
 .kind-label select { width: 64%; text-transform: none; }
 
-label {
+label, .colour-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin: 10px 0 6px;
   font-size: 13.5px;
+}
+.colour-row label {
+  margin: 0;
+}
+.colour-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 56%;
+  min-width: 0;
+}
+.colour-field select {
+  flex: 1 1 auto;
+  width: auto;
+}
+.colour-field input[type=color] {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 30px;
 }
 label output {
   font-variant-numeric: tabular-nums;

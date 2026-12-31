@@ -347,9 +347,10 @@ async function check(browser, base, view) {
   const offered = await page.locator('#kind option').evaluateAll(all => all.map(o => o.value))
   assert.deepEqual([...offered].sort(), Object.keys(catalog.recipes).sort(), 'studio and catalog list the same recipes')
   const set = (name, value) => page.locator('#option-' + name).evaluate((e, value) => {
-    e.value = value
-    e.dispatchEvent(new Event('input', { bubbles: true }))
-    e.dispatchEvent(new Event('change', { bubbles: true }))
+    const target = e.tagName === 'SELECT' && /^#[0-9a-f]{6}$/i.test(value) ? document.getElementById(e.id + '-picker') : e
+    target.value = value
+    target.dispatchEvent(new Event('input', { bubbles: true }))
+    target.dispatchEvent(new Event('change', { bubbles: true }))
   }, String(value))
   // What an option depends on is a size, shown in millimetres, or a choice.
   const metres = text => text === '' || isNaN(text) ? text : text / 1000, shown = value => typeof value === 'number' ? value * 1000 : value

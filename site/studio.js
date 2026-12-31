@@ -29,7 +29,7 @@ import { drink } from './src/drink.js'
 import { board } from './src/timber.js'
 import { slab } from './src/slab.js'
 import { counterFront, cofferedCeiling } from './src/joinery.js'
-import { bareChestFrom, child, childHeight, human } from './src/people.js'
+import { bareChestFrom, child, childHeight, clothColours, human } from './src/people.js'
 import { partBox } from './src/merged-figure.js'
 import { dog } from './src/dog.js'
 import { modelHash, readModel, settings } from './tools/share.js'
@@ -383,6 +383,10 @@ function enable() {
     $('option-shirt').querySelector('option[value="none"]').disabled = dress
   }
   const defs = catalog.recipes[kind].parameters
+  const matches = (other, choices) => {
+    const v = params[other] ?? defs[other].default
+    return choices.includes(v) || (defs[other]?.type === 'colour' && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) && !choices.includes('none'))
+  }
   for (const [key, { when = {} }] of Object.entries(defs)) {
     const input = $('option-' + key)
     if ((kind === 'human' || kind === 'child') && key === 'seat' && params.skeleton === 'humanoid' && (params.stand ?? 'flat') === 'flat') {
@@ -397,7 +401,9 @@ function enable() {
       const over = input.querySelector('option[value="over-ear"]')
       if (over) over.disabled = (params.hat ?? 'none') !== 'none'
     }
-    if (input) input.disabled = Object.entries(when).some(([other, choices]) => !choices.includes(params[other] ?? defs[other].default))
+    if (input) input.disabled = Object.entries(when).some(([other, choices]) => !matches(other, choices))
+    const picker = $('option-' + key + '-picker')
+    if (picker && input) picker.disabled = input.disabled
   }
 }
 
@@ -474,7 +480,7 @@ function fields() {
     }
     const choices = p.type === 'finish' ? catalog.finishes : kind === 'bottle' && key === 'closure' ? bottleClosures(params.shape) : p.enum
     const label = document.createElement('label')
-    if (p.type === 'colour') {
+    if (p.type === 'colour' && !choices) {
       const input = document.createElement('input')
       input.type = 'color'
       input.id = 'option-' + key
@@ -510,9 +516,42 @@ function fields() {
       if (kind === 'human' && key === 'shoeEU') {
         for (const option of input.options) option.text = option.value === '0' ? 'Relative' : `EU ${option.value}`
       }
-      input.value = value
-      label.append(input)
-      host.append(label)
+      const hexOf = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : Object.hasOwn(clothColours, v) ? '#' + clothColours[v].toString(16).padStart(6, '0') : '#808080'
+      const setCustom = hex => {
+        let opt = input.querySelector('option[data-custom]')
+        if (!opt) { opt = new Option('', ''); opt.dataset.custom = 'true'; input.add(opt) }
+        opt.value = hex
+        opt.text = 'Custom (' + hex + ')'
+        input.value = hex
+      }
+      let picker = null
+      if (p.type === 'colour') {
+        if (!choices.includes(value)) setCustom(value)
+        else input.value = value
+        picker = document.createElement('input')
+        picker.type = 'color'
+        picker.id = 'option-' + key + '-picker'
+        picker.value = hexOf(value)
+        picker.setAttribute('aria-label', 'Custom ' + label.textContent.toLowerCase() + ' colour')
+        const row = document.createElement('div')
+        row.className = 'colour-row'
+        label.htmlFor = input.id
+        const wrap = document.createElement('span')
+        wrap.className = 'colour-field'
+        wrap.append(input, picker)
+        row.append(label, wrap)
+        host.append(row)
+        picker.oninput = () => {
+          params[key] = picker.value
+          setCustom(picker.value)
+          enable()
+          generate(false)
+        }
+      } else {
+        input.value = value
+        label.append(input)
+        host.append(label)
+      }
       if (kind === 'human' && ['shirt', 'trousers', 'bottom'].includes(key)) {
         const help = document.createElement('div')
         help.id = key + '-help'
@@ -526,7 +565,11 @@ function fields() {
         host.append(help)
       }
       input.onchange = () => {
-        params[key] = choices.find(choice => String(choice) === input.value)
+        params[key] = choices.find(choice => String(choice) === input.value) ?? input.value
+        if (picker) {
+          if (choices.includes(params[key])) input.querySelector('option[data-custom]')?.remove()
+          picker.value = hexOf(params[key])
+        }
         if (kind === 'human' && (key === 'shoes' || key === 'shoeStyle') && (params.shoes === 'none' || params.shoeStyle === 'classic')) {
           params.shoeEU = 0
           $('option-shoeEU').value = '0'
@@ -534,6 +577,8 @@ function fields() {
         if (kind === 'human' && key === 'bottom' && params.bottom === 'dress' && params.shirt === 'none') {
           params.shirt = defs.shirt.default
           $('option-shirt').value = params.shirt
+          const shirtPicker = $('option-shirt-picker')
+          if (shirtPicker) shirtPicker.value = hexOf(params.shirt)
         }
         if (bench && key === 'bays') {
           delete params.length

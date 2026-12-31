@@ -10,7 +10,7 @@ export function validate(catalog, kind, options) {
       continue
     }
     if (p.type === 'colour') {
-      if (typeof x !== 'string' || !/^#[0-9a-f]{6}$/i.test(x)) throw RangeError('Check '+key+'. Expected "#rrggbb"')
+      if (typeof x !== 'string' || (!/^#[0-9a-f]{6}$/i.test(x) && !p.enum?.includes(x))) throw RangeError('Check '+key+'. Expected "#rrggbb"' + (p.enum ? ' or named colour' : ''))
       continue
     }
     const choices = p.type === 'finish' ? catalog.finishes : p.enum

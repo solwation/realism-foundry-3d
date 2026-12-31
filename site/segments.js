@@ -27,7 +27,11 @@ export function suggest(view, { min, max }, share = 1) {
 // What the recipe lets a reviewer change. An option that rests until another choice is made does not count.
 export function controlsOf({ parameters }, params = {}) {
   const value = key => params[key] ?? parameters[key].default ?? parameters[key].naturalDefault
-  const active = Object.entries(parameters).filter(([, { when = {} }]) => Object.entries(when).every(([other, choices]) => choices.includes(value(other))))
+  const matches = (other, choices) => {
+    const v = value(other)
+    return choices.includes(v) || (parameters[other]?.type === 'colour' && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) && !choices.includes('none'))
+  }
+  const active = Object.entries(parameters).filter(([, { when = {} }]) => Object.entries(when).every(([other, choices]) => matches(other, choices)))
   const segments = active.find(([key]) => key === 'segments')?.[1]
   return {
     segments: segments ? { min: segments.min, max: segments.max, value: value('segments') } : null,
