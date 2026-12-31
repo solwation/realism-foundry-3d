@@ -54,9 +54,13 @@ function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star
   const n = Math.ceil(2 * (radius + .05) / step), middle = n / 2, ground = new Float32Array(n * n)
   // The bowl's inside and rim, seen from above.
   const inside = line.slice(line.reduce((best, p, i) => p[1] > line[best][1] ? i : best, 0)).reverse()
+  const widest = Math.max(radius, ...inside.map(p => p[0]))
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const r = Math.hypot(i + .5 - middle, j + .5 - middle) * step, k = inside.findIndex(p => p[0] >= r)
-    if (k > 0) { const [a, b] = [inside[k - 1], inside[k]]; ground[j * n + i] = a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0]) }
+    const r = Math.hypot(i + .5 - middle, j + .5 - middle) * step
+    if (r > widest) continue
+    let k = 0
+    while (k < inside.length && inside[k][0] < r) k++
+    if (k && k < inside.length) { const [a, b] = [inside[k - 1], inside[k]]; ground[j * n + i] = a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0]) }
     else if (r <= radius) ground[j * n + i] = inside.at(-1)[1]
   }
   const centre = Math.floor(middle)
@@ -100,13 +104,18 @@ function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star
 }
 // The cells under a turned piece, each with its lowest and highest point there: `size` of them in flat arrays, as a pile tries thousands.
 function columns(g, pose, count, step) {
-  const { position } = g.attributes, m = position.count, index = g.index.array, X = new Float64Array(m), Y = new Float64Array(m), Z = new Float64Array(m), point = new Vector3()
+  const { position } = g.attributes, m = position.count, index = g.index.array, X = new Float64Array(m), Y = new Float64Array(m), Z = new Float64Array(m), from = position.array
+  // A turn alone, so three products and two sums for each.
+  const [ax, ay, az, , bx, by, bz, , cx, cy, cz] = pose.elements
   let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity
   for (let k = 0; k < m; k++) {
-    point.fromBufferAttribute(position, k).applyMatrix4(pose)
-    X[k] = point.x; Y[k] = point.y; Z[k] = point.z
-    const i = Math.floor(point.x / step), j = Math.floor(point.z / step)
-    i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j)
+    const x = from[3 * k], y = from[3 * k + 1], z = from[3 * k + 2]
+    X[k] = ax * x + bx * y + cx * z; Y[k] = ay * x + by * y + cy * z; Z[k] = az * x + bz * y + cz * z
+    const i = Math.floor(X[k] / step), j = Math.floor(Z[k] / step)
+    if (i < i0) i0 = i
+    if (i > i1) i1 = i
+    if (j < j0) j0 = j
+    if (j > j1) j1 = j
   }
   // Which cell a square of the grid is, from 1; 0 has nothing in it yet.
   const wide = j1 - j0 + 1, most = (i1 - i0 + 1) * wide, cell = new Int32Array(most), I = new Int16Array(most), J = new Int16Array(most), low = new Float64Array(most), high = new Float64Array(most)

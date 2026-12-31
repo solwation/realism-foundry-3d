@@ -11,14 +11,14 @@ const LACQUER = 1.1, METAL = 3
 function lacquered(name, low, gloss, options) {
   const base = name === 'walnut' ? .38 : .29, m = material(name, { resolution: low ? 128 : 256, color: 0xffffff, vertexColors: true, ...options })
   m.name = name === 'walnut' ? 'lacquer' : options.name
+  if (low) {
+    m.roughnessMap.dispose()
+    return Object.assign(m, { roughnessMap: null, metalnessMap: null, roughness: Math.min(1, shine(base, gloss)) })
+  }
   const { data } = m.roughnessMap.image, k = shine(base, gloss) / base
   // Full blue lets one map carry both roughness and metalness in a GLB.
   for (let i = 0; i < data.length; i += 4) data.set([0, Math.min(255, Math.round(data[i + 1] * k)), 255], i)
   m.metalnessMap = m.roughnessMap
-  if (low) {
-    m.roughnessMap.dispose()
-    Object.assign(m, { roughnessMap: null, metalnessMap: null, roughness: Math.min(1, shine(base, gloss)) })
-  }
   return m
 }
 
@@ -27,21 +27,22 @@ function lacquered(name, low, gloss, options) {
 export function worldUv(geometry, scale) {
   const { position, normal } = geometry.attributes, uv = new Float32Array(position.count * 2)
   for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i), y = position.getY(i), z = position.getZ(i), [nx, ny, nz] = [normal.getX(i), normal.getY(i), normal.getZ(i)].map(Math.abs)
-    const [a, b] = ny >= nx && ny >= nz ? [x, z] : nx >= nz ? [z, y] : [x, y]
-    uv.set([a * scale, b * scale], 2 * i)
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i), nx = Math.abs(normal.getX(i)), ny = Math.abs(normal.getY(i)), nz = Math.abs(normal.getZ(i))
+    const up = ny >= nx && ny >= nz, side = !up && nx >= nz
+    uv[2 * i] = (side ? z : x) * scale
+    uv[2 * i + 1] = (up ? z : y) * scale
   }
   return geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
 }
 
 // Paint a part. share(i) is how much light vertex i catches and light(x, y, z) the room's own, as [r, g, b].
-function lit(g, hex, share = () => 1, light = () => [1, 1, 1]) {
-  const { position } = g.attributes, tint = new Color(hex).toArray(), rgb = []
+function lit(g, hex, share = () => 1, light) {
+  const { position } = g.attributes, tint = new Color(hex).toArray(), rgb = new Float32Array(position.count * 3)
   for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i), y = position.getY(i), z = position.getZ(i), room = light(x, y, z)
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i), room = light?.(x, y, z)
     // Wood and metal are never one even tone.
     const k = share(i) * (.92 + .16 * sheet(x / .3 + 50, (y + z) / .3 + 50, 43))
-    rgb.push(...tint.map((c, j) => Math.min(1, c * room[j] * k)))
+    for (let j = 0; j < 3; j++) rgb[3 * i + j] = Math.min(1, tint[j] * (room ? room[j] : 1) * k)
   }
   return g.setAttribute('color', new Float32BufferAttribute(rgb, 3))
 }

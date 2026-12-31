@@ -1,65 +1,14 @@
 import { Box3, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Ray, SkinnedMesh, Sphere, Uint16BufferAttribute, Uint8BufferAttribute, Vector3 } from 'three'
-import { bodySteps, breeds } from './dog-body.js'
+import { breeds, partsOf } from './dog-body.js'
+import { coarse, details, dogSkinSteps, edgesOf, spread } from './dog-skin.js'
 import { coats, hairMaps, noise, painter, random } from './dog-coat.js'
 import { solid } from './implicit.js'
-import { jointNames, resting, rigOf } from './dog-rig.js'
+import { resting, rigOf } from './dog-rig.js'
 import { material } from './materials.js'
 import { drain, never } from './steps.js'
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = (x, a, b) => { const t = clamp((x - a)/(b - a)); return t*t*(3 - 2*t) }
 const bump = (x, r) => Math.exp(-x*x/(r*r)), mix = (a, b, t) => a + (b - a)*t
-const centre = /^(Hips|Loin|Chest|Neck|Nape|Head|Jaw|Tail\d)$/
-
-/** From and to of every side of the triangles: each vertex and the next one round. */
-function edgesOf(index) {
-  const edges = new Uint32Array(2*index.length)
-  for (let i = 0, e = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { edges[e++] = index[i + k]; edges[e++] = index[i + (k + 1) % 3] }
-  return edges
-}
-/** Adds to every vertex the `wide` numbers of its neighbours. Apart, because it runs for millions of them. */
-function spread(next, now, edges, wide) {
-  for (let e = 0; e < edges.length; e += 2) {
-    const a = edges[e]*wide, b = edges[e + 1]*wide
-    for (let j = 0; j < wide; j++) next[a + j] += now[b + j]
-  }
-}
-
-/** Four joints and weights for each vertex, from the parts it lies on, evened out along the skin. */
-function* weigh({ position, index, lists, parts }, order, spent) {
-  const count = lists.length, id = Object.fromEntries(order.map((name, i) => [name, i]))
-  const wide = order.length, edges = edgesOf(index)
-  let now = new Float32Array(count*wide), next = new Float32Array(count*wide)
-  const even = data => { for (let i = 0; i < data.length; i += wide) { let t = 0; for (let j = i; j < i + wide; j++) t += data[j]; for (let j = i; j < i + wide; j++) data[j] /= t } }
-  for (let i = 0; i < count; i++) {
-    if (spent()) yield
-    const x = position[3*i], y = position[3*i + 1], z = position[3*i + 2], ax = Math.abs(x), side = x < 0 ? 'Right' : 'Left'
-    const near = lists[i].filter(p => !parts[p].cut).map(p => [parts[p], parts[p].d(ax, y, z)]), least = Math.min(...near.map(p => p[1]))
-    for (const [part, d] of near) {
-      const c = Math.exp((least - d)/.55), bone = typeof part.bone === 'function' ? part.bone(ax, y, z) : typeof part.bone === 'string' ? [[part.bone, 1]] : part.bone
-      if (c > .01) for (const [name, w] of bone) if (w > .001) now[i*wide + id[centre.test(name) ? name : name + side]] += c*w
-    }
-  }
-  even(now)
-  for (let pass = 0; pass < 6; pass++) {
-    if (spent()) yield
-    for (let i = 0; i < next.length; i++) next[i] = 3*now[i]
-    spread(next, now, edges, wide)
-    even(next);
-    [now, next] = [next, now]
-  }
-  // The four strongest joints, as bytes that add up to 255.
-  const joints = new Uint16Array(count*4), weights = new Uint8Array(count*4)
-  for (let i = 0; i < count; i++) {
-    if (spent()) yield
-    const row = now.subarray(i*wide, (i + 1)*wide), best = []
-    for (let k = 0; k < 4; k++) { let j = 0; for (let n = 1; n < wide; n++) if (row[n] > row[j]) j = n; best.push([j, row[j]]); row[j] = 0 }
-    const total = best.reduce((sum, w) => sum + w[1], 0)
-    let left = 255
-    best.forEach(([j, w], k) => { weights[4*i + k] = Math.round(w/total*255); left -= weights[4*i + k]; joints[4*i + k] = weights[4*i + k] ? j : 0 })
-    weights[4*i] += left
-  }
-  return { joints, weights }
-}
 
 /** Where a point lies in the dog's own proportions, for the pattern and the hair. */
 function surveyor(b, frame) {
@@ -95,6 +44,27 @@ function surveyor(b, frame) {
   }
 }
 
+/** The height of a mesh's lowest vertex in the world, as its bones hold it now. */
+function lowestOf(mesh) {
+  const { position, skinIndex, skinWeight } = mesh.geometry.attributes, p = position.array, whole = mesh.matrixWorld.clone(), rows = []
+  if (mesh.isSkinnedMesh) for (const [i, bone] of mesh.skeleton.bones.entries()) {
+    const e = whole.copy(mesh.matrixWorld).multiply(mesh.bindMatrixInverse).multiply(bone.matrixWorld).multiply(mesh.skeleton.boneInverses[i]).multiply(mesh.bindMatrix).elements
+    rows.push([e[1], e[5], e[9], e[13]])
+  }
+  let low = Infinity
+  const [a, b, c, d] = [1, 5, 9, 13].map(k => whole.elements[k])
+  for (let i = 0; i < position.count; i++) {
+    const x = p[3*i], y = p[3*i + 1], z = p[3*i + 2]
+    let h = mesh.isSkinnedMesh ? 0 : a*x + b*y + c*z + d
+    if (mesh.isSkinnedMesh) for (let k = 0; k < 4; k++) {
+      const w = skinWeight.array[4*i + k]/255
+      if (w) { const r = rows[skinIndex.array[4*i + k]]; h += w*(r[0]*x + r[1]*y + r[2]*z + r[3]) }
+    }
+    if (h < low) low = h
+  }
+  return low
+}
+
 const bare = { nose: 1, pad: 1, gum: 1 }
 export const poses = {
   standing: {}, sitting: { hips: 0 }, lying: { hips: 0, chest: 0 }, sleeping: { hips: 0, chest: 0, look: 0, eyes: 0 }
@@ -103,22 +73,20 @@ export const collarColours = { none: null, leather: 0x4a2d1c, black: 0x1d1c1e, r
 
 const known = (name, value, table) => { if (typeof value !== 'string' || !Object.hasOwn(table, value)) throw RangeError(`Unknown ${name}: ${value}`) }
 const within = (name, value, low, high) => { if (!Number.isFinite(value) || value < low || value > high) throw RangeError(`Expected ${name} from ${low} to ${high}`) }
-const details = { full: 1.6, light: 2.8 }
-
 // The skin of the last dog, since most changes leave it as it is.
 let last
 function* skinFor(breed, detail, spent) {
-  if (last?.breed === breed && last.detail === detail) return last
-  const body = yield* bodySteps(breed, details[detail], spent)
-  return last = { breed, detail, body, ...yield* weigh(body, jointNames(breed, body.frame), spent) }
+  if (last?.breed !== breed || last.detail !== detail) last = yield* dogSkinSteps({ breed, detail }, spent)
+  return last
 }
 
 /** One dog, facing +Z with the paws on Y=0. Returns { root, joints, setPose, withers }.
  * joints holds the named bones. setPose moves the whole dog and keeps its feet on the ground. */
 export function dog(options) { return drain(dogSteps(options)) }
 
-/** The same dog for a host that spreads the work over several frames. It yields wherever `spent()` is true. */
-export function* dogSteps(options = {}, spent = never) {
+/** The same dog for a host that spreads the work over several frames. It yields wherever `spent()` is true.
+ * `made` is what `dogSkinSteps` in dog-skin.js made of the same breed and detail, a good half of the work, perhaps in a worker. */
+export function* dogSteps(options = {}, spent = never, made) {
   const o = { breed: 'beagle', coat: 'usual', size: 1, pose: 'standing', collar: 'leather', mouth: 0, detail: 'full' }
   for (const [key, value] of Object.entries(options)) {
     if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
@@ -129,7 +97,8 @@ export function* dogSteps(options = {}, spent = never) {
   within('size', size, .7, 1.3); within('mouth', mouth, 0, 1)
 
   const b = breeds[breed], look = coat === 'usual' ? b.coat : coat, colours = coats[look], light = detail === 'light'
-  const { body, joints, weights } = yield* skinFor(breed, detail, spent), { position, normal, index, parts, lists, frame } = body, scale = .01*size, count = lists.length
+  if (made && (made.breed !== breed || made.detail !== detail)) throw RangeError(`Expected the skin of a ${breed} in ${detail} detail`)
+  const { position, normal, index, lists, from: starts, joints, weights } = made ?? (yield* skinFor(breed, detail, spent)), { parts, frame } = partsOf(breed, coarse(detail)), scale = .01*size, count = starts.length - 1
   const rig = rigOf(breed, frame, scale), T = b.build
   const survey = surveyor(b, frame), paint = painter(look), rgb = new Float32Array(count*3), owner = new Array(count), places = new Array(count)
   const rim = new Color(colours.rim).toArray(), leather = new Color(colours.nose).toArray(), gum = new Color(0x7d4341).toArray(), pinna = new Color(0xb98472).toArray()
@@ -138,7 +107,7 @@ export function* dogSteps(options = {}, spent = never) {
     if (spent()) yield
     const x = position[3*i], y = position[3*i + 1], z = position[3*i + 2], ax = Math.abs(x)
     let best = Infinity, part
-    for (const p of lists[i]) { const d = Math.abs(parts[p].d(ax, y, z)); if (d < best) { best = d; part = parts[p] } }
+    for (let q = starts[i]; q < starts[i + 1]; q++) { const d = Math.abs(parts[lists[q]].d(ax, y, z)); if (d < best) { best = d; part = parts[lists[q]] } }
     const region = owner[i] = part.region, p = places[i] = survey(x, y, z, region)
     let c = paint(p)
     const over = (to, k) => { if (k > 0) c = c.map((v, n) => mix(v, to[n], clamp(k))) }
@@ -272,7 +241,7 @@ export function* dogSteps(options = {}, spent = never) {
     for (let pass = 0; pass < 24; pass++) {
       if (spent()) yield
       const next = now.slice()
-      spread(next, now, edges, 3)
+      spread(next, now, edges)
       for (let i = 0; i < count; i++) { way.fromArray(next, 3*i); lay(next, i) }
       now = next
     }
@@ -665,9 +634,9 @@ export function* dogSteps(options = {}, spent = never) {
   root.updateMatrixWorld(true)
   const touching = []
   root.traverse(m => { if (m.isMesh && /Skin|Coat|Fur|Claws/.test(m.name)) touching.push(m) })
-  for (const m of touching) for (let i = 0; i < m.geometry.attributes.position.count; i++) {
+  for (const m of touching) {
     if (spent()) yield
-    floor = Math.min(floor, m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).y)
+    floor = Math.min(floor, lowestOf(m))
   }
   low.floor = floor/scale
   rig.pose(chosen)

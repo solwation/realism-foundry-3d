@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Box3, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
+import { material } from '../src/materials.js'
 import { blockAt, floors, parquet } from '../src/parquet.js'
 import { slab, surfaceFinishes, wornPolish } from '../src/slab.js'
 import { cofferedCeiling, counterFront } from '../src/joinery.js'
@@ -231,4 +232,13 @@ test('rubber marks stay on the lower lacquer near the given stool', () => {
       assert.ok(color.getX(i) < .069) // linear red of the natural plinth
     }
   }
+})
+
+test('a finish is drawn once, and no model gets the pixels of another', () => {
+  const first = material('walnut', { resolution: 128 }), kept = first.map.image.data.slice()
+  first.map.image.data.fill(0)
+  first.roughnessMap.image.data.fill(0)
+  const next = material('walnut', { resolution: 128 })
+  assert.deepEqual(next.map.image.data, kept)
+  assert.ok(next.roughnessMap.image.data.some(v => v > 0 && v < 255))
 })

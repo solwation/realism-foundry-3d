@@ -7,7 +7,10 @@ import { installCanvas } from '../tools/node-canvas.js'
 import { animations } from '../site/playback.js'
 import { inspect } from '../ci/glb.js'
 import { dog, dogSteps, poses } from '../src/dog.js'
-import { bodyOf, breeds } from '../src/dog-body.js'
+import { bodyOf, breeds, partsOf } from '../src/dog-body.js'
+import { dogSkinSteps, jointNames } from '../src/dog-skin.js'
+import { rigOf } from '../src/dog-rig.js'
+import { drain } from '../src/steps.js'
 import { coats } from '../src/dog-coat.js'
 import { solid } from '../src/implicit.js'
 
@@ -271,6 +274,21 @@ test('a dog made in steps is the same dog, and no step is long', () => {
     assert.equal(dogSteps({ breed, ...light }).next().done, true)
   }
   assert.throws(() => dogSteps({ breed: 'cat' }).next(), /Unknown breed/)
+})
+
+test('a dog can wear a skin that a worker made', () => {
+  const partsIn = root => { const out = []; root.traverse(m => m.geometry && out.push([m.name, Object.entries(m.geometry.attributes).map(([name, a]) => [name, a.array]), m.geometry.index?.array])); return out }
+  for (const [breed, detail] of [['beagle', 'light'], ['spitz', 'light'], ['whippet', 'full']]) {
+    const skin = structuredClone(drain(dogSkinSteps({ breed, detail })))
+    for (const [name, value] of Object.entries(skin)) assert.ok(/breed|detail/.test(name) || ArrayBuffer.isView(value), name + ' can be handed over')
+    assert.deepEqual(partsIn(drain(dogSteps({ breed, detail }, undefined, skin)).root), partsIn(dog({ breed, detail }).root))
+    assert.throws(() => dogSteps({ breed: 'labrador', detail }, undefined, skin).next(), /Expected the skin of a labrador/)
+  }
+  assert.throws(() => dogSkinSteps({ breed: 'cat' }).next(), /Unknown breed/)
+  assert.throws(() => dogSkinSteps({ breed: 'beagle', detail: 'low' }).next(), /Unknown detail/)
+  // The skin names its joints without the rig, so the two must agree.
+  for (const breed of kinds) assert.deepEqual(rigOf(breed, partsOf(breed).frame, 1).order, jointNames)
+  for (const file of ['dog-skin.js', 'dog-body.js', 'implicit.js', 'steps.js']) assert.doesNotMatch(readFileSync(new URL('../src/' + file, import.meta.url), 'utf8'), /from 'three/, file + ' works without Three.js')
 })
 
 test('a dark short coat has a sheen across smooth hair, and it stays in the file', async () => {

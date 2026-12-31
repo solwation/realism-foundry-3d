@@ -33,18 +33,20 @@ export function ball([cx, cy, cz], [rx, ry, rz]) {
  * egg moves the widest place up, soft rounds the two ends. */
 export function loft(rows, { power = 2, egg = 0, soft = 1 } = {}) {
   const z0 = rows[0][0], z1 = rows.at(-1)[0], count = rows.length
-  // Smooth through the rows, without overshoot at the ends.
-  const at = (z, k) => {
-    let i = 0
-    while (i < count - 2 && z > rows[i + 1][0]) i++
-    const a = rows[i], b = rows[i + 1], w = b[0] - a[0], t = clamp((z - a[0])/w)
-    const before = rows[i - 1] ?? a, after = rows[i + 2] ?? b
-    const m0 = i ? (b[k] - before[k])/(b[0] - before[0])*w : b[k] - a[k], m1 = i < count - 2 ? (after[k] - a[k])/(after[0] - a[0])*w : b[k] - a[k]
-    const t2 = t*t, t3 = t2*t
-    return (2*t3 - 3*t2 + 1)*a[k] + (t3 - 2*t2 + t)*m0 + (3*t2 - 2*t3)*b[k] + (t3 - t2)*m1
-  }
+  // Smooth through the rows, without overshoot at the ends. What only the rows decide is worked out once.
+  const spans = rows.slice(1).map((b, i) => {
+    const a = rows[i], w = b[0] - a[0], before = rows[i - 1] ?? a, after = rows[i + 2] ?? b
+    const span = { from: a[0], to: b[0], w }
+    for (const [name, k] of [['top', 1], ['bottom', 2], ['wide', 3]]) span[name] = [a[k], i ? (b[k] - before[k])/(b[0] - before[0])*w : b[k] - a[k], b[k], i < count - 2 ? (after[k] - a[k])/(after[0] - a[0])*w : b[k] - a[k]]
+    return span
+  })
   return (x, y, z) => {
-    const top = at(z, 1), bottom = at(z, 2), h = (top - bottom)/2, ny = (y - (top + bottom)/2)/h, w = at(z, 3)*(1 + egg*clamp(ny, -1.2, 1.2))
+    let i = 0
+    while (i < count - 2 && z > spans[i].to) i++
+    const span = spans[i], t = clamp((z - span.from)/span.w), t2 = t*t, t3 = t2*t
+    const p0 = 2*t3 - 3*t2 + 1, p1 = t3 - 2*t2 + t, p2 = 3*t2 - 2*t3, p3 = t3 - t2, T = span.top, B = span.bottom, W = span.wide
+    const top = p0*T[0] + p1*T[1] + p2*T[2] + p3*T[3], bottom = p0*B[0] + p1*B[1] + p2*B[2] + p3*B[3]
+    const h = (top - bottom)/2, ny = (y - (top + bottom)/2)/h, w = (p0*W[0] + p1*W[1] + p2*W[2] + p3*W[3])*(1 + egg*clamp(ny, -1.2, 1.2))
     // Powers are slow, so each is taken once: (a/r)**(power - 1) is a**power/a*r/r**power.
     const a = Math.abs(x)/w, b = Math.abs(ny), pa = power === 2 ? a*a : a**power, pb = power === 2 ? b*b : b**power, sum = pa + pb, r = power === 2 ? Math.sqrt(sum) : sum**(1/power)
     let d
@@ -135,7 +137,7 @@ export function* skinSteps(parts, { centre, size, levels, roughest = Infinity, r
   const f = solid(parts), all = parts.map((_, i) => i), unit = size/2**levels, half = size/2
   const o = centre.map(c => c - half), leaves = Array.from({ length: levels + 1 }, () => new Map()), side = 2**levels + 1
   const key = (i, j, k) => (i*side + j)*side + k, corners = new Map()
-  const middle = 2**(levels - 1), rows = Array.from({ length: levels + 1 }, () => new Float64Array(parts.length))
+  const middle = 2**(levels - 1), ds = new Float64Array(parts.length)
   const corner = (i, j, k, list) => {
     if (i > middle) i = 2*middle - i
     const id = key(i, j, k)
@@ -143,11 +145,12 @@ export function* skinSteps(parts, { centre, size, levels, roughest = Infinity, r
     if (v === undefined) corners.set(id, v = f(o[0] + i*unit, o[1] + j*unit, o[2] + k*unit, list))
     return v
   }
-  function* split(i, j, k, level, list) {
+  // A pile instead of a call for each cube: most cubes are far from the skin and end at once.
+  const pile = [{ i: 0, j: 0, k: 0, level: 0, list: all }]
+  const split = ({ i, j, k, level, list }) => {
     if (i >= middle) return // the other half is a mirror image
     const n = 2**(levels - level), s = n*unit, x = Math.abs(o[0] + (i + n/2)*unit), y = o[1] + (j + n/2)*unit, z = o[2] + (k + n/2)*unit, reach = s*.87
-    // One row of distances for each level, since a cube is done with its own before the next one starts.
-    const ds = rows[level], count = list.length
+    const count = list.length
     let near = Infinity, value = 1e3, cell = Infinity
     for (let q = 0; q < count; q++) {
       const part = parts[list[q]], d = ds[q] = part.d(x, y, z)
@@ -163,15 +166,14 @@ export function* skinSteps(parts, { centre, size, levels, roughest = Infinity, r
     }
     if (s > Math.min(cell, roughest)*1.42 && level < levels || level < 3) {
       const h = n/2
-      for (let c = 0; c < 8; c++) yield* split(i + (c & 1)*h, j + (c >> 1 & 1)*h, k + (c >> 2)*h, level + 1, kept)
+      for (let c = 7; c >= 0; c--) pile.push({ i: i + (c & 1)*h, j: j + (c >> 1 & 1)*h, k: k + (c >> 2)*h, level: level + 1, list: kept })
     } else {
-      if (spent()) yield
-      const one = { i, j, k, n, list: kept, sum: [0, 0, 0], count: 0, id: -1 }, i2 = 2*middle - n - i
+      const one = { i, j, k, n, list: kept, sum: [0, 0, 0], count: 0, id: -1, twin: undefined }, i2 = 2*middle - n - i
       leaves[level].set(key(i, j, k), one)
-      leaves[level].set(key(i2, j, k), { ...one, i: i2, sum: [0, 0, 0], twin: one })
+      leaves[level].set(key(i2, j, k), { i: i2, j, k, n, list: kept, sum: [0, 0, 0], count: 0, id: -1, twin: one })
     }
   }
-  yield* split(0, 0, 0, 0, all)
+  while (pile.length) { if (spent()) yield; split(pile.pop()) }
   // The leaf that holds a point given in half units.
   const find = (x, y, z) => {
     x >>= 1; y >>= 1; z >>= 1

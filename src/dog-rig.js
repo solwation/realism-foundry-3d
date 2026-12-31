@@ -16,7 +16,6 @@ function between(a, n, b, m) {
  * hips and chest: 1 raised, 0 on the ground. look: 0 rests the chin on the ground. turn and tilt: the head, in radians.
  * ears: −1 to 1. wag: the tail to the side, in radians. jaw and eyes: 0 closed, 1 open. breath: how far the ribs lift, travel: how far the dog has walked, both in metres. */
 export const resting = { hips: 1, chest: 1, look: 1, turn: 0, tilt: 0, ears: 0, wag: 0, jaw: 0, eyes: 1, breath: 0, travel: 0 }
-export const jointNames = (breed, frame) => rigOf(breed, frame, 1).order
 
 /** Named joints for one breed, and poses that keep the feet on the ground. Works in
  * centimetres of a dog of ordinary size. `scale` turns them into metres. */

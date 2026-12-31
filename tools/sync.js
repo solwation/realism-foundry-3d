@@ -39,7 +39,7 @@ const catalog = {
   people: ['people.js', 'face-detail.js', 'skeleton.js', 'body-contact.js', 'human-actions.js', 'walk.js', 'mug-grip.js', 'grip.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts', 'hair.js', 'clothes.js', 'cloth.js', 'footwear.js', 'hats.js', 'steps.js', 'patches.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'human-data.js', 'people-detail.js', 'foot-contact.js'],
   // For a host that closes the hands of its own rigged figures.
   grip: ['grip.js', 'skeleton.js'],
-  dog: ['dog.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],
+  dog: ['dog.js', 'dog-skin.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.
   mannequin: ['body-shape.js', 'foot-contact.js'],
   objects: ['objects.js', 'rubber-mat.js', 'bar-tools.js', 'metalwork.js', 'spoon.js', 'bottle.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']

@@ -2870,6 +2870,18 @@ const steps = dogSteps({ breed: 'spitz', detail: 'light' }, () => performance.no
 // Call steps.next() each frame, with a new frameEnd, until done is true.
 ```
 
+Half of the work is the skin. It is made of numbers alone, and `dog-skin.js` does not need
+Three.js, so a worker can make it while the page does something else:
+
+```js
+// In the worker
+import { dogSkinSteps } from './src/realism-foundry-3d/dog-skin.js'
+import { drain } from './src/realism-foundry-3d/steps.js'
+postMessage(drain(dogSkinSteps({ breed: 'spitz', detail: 'light' })))
+// On the page, with the same breed and detail
+const steps = dogSteps({ breed: 'spitz', detail: 'light' }, spent, skin)
+```
+
 ```js
 import { dog } from './src/realism-foundry-3d/dog.js'
 const { root, joints, setPose, withers } = dog({ breed: 'whippet', pose: 'lying', detail: 'light' })

@@ -85,10 +85,12 @@ function paint(pixels, width, height, words, { slate, border, dust, chalk: stick
   function stroke(points, radius, press, colour, dry = 1) {
     for (let k = 1; k < points.length; k++) {
       const [ax, ay] = points[k - 1], [bx, by] = points[k], dx = bx - ax, dy = by - ay, long = dx * dx + dy * dy || 1, r = radius + 1
-      for (let y = Math.max(0, Math.floor(Math.min(ay, by) - r)); y <= Math.min(height - 1, Math.ceil(Math.max(ay, by) + r)); y++) {
-        for (let x = Math.max(0, Math.floor(Math.min(ax, bx) - r)); x <= Math.min(width - 1, Math.ceil(Math.max(ax, bx) + r)); x++) {
-          const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / long)), away = Math.hypot(x - ax - t * dx, y - ay - t * dy)
-          if (away > r) continue
+      const left = Math.max(0, Math.floor(Math.min(ax, bx) - r)), right = Math.min(width - 1, Math.ceil(Math.max(ax, bx) + r)), bottom = Math.min(height - 1, Math.ceil(Math.max(ay, by) + r))
+      for (let y = Math.max(0, Math.floor(Math.min(ay, by) - r)); y <= bottom; y++) {
+        for (let x = left; x <= right; x++) {
+          const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / long)), u = x - ax - t * dx, v = y - ay - t * dy
+          if (u * u + v * v > r * r) continue
+          const away = Math.sqrt(u * u + v * v)
           const i = y * width + x, body = Math.min(1, r - away) * (1 - .4 * dry * (away / r) ** 2)
           const ink = body * (dry ? smooth(-.1, .42, press * body - .8 * grain(x, y) - .22 * small(x * .11, y * .11)) : press)
           if (ink > layer[i]) { layer[i] = ink; tint[i] = colour }
@@ -159,9 +161,9 @@ function paint(pixels, width, height, words, { slate, border, dust, chalk: stick
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const i = y * width + x, g = grain(x, y), chalk = .3 * dust * spread(x, y, 0) * (.55 + .9 * g), shade = .93 + .1 * spread(x, y, 1) + .06 * (g - .5)
     const ink = layer[i], colour = tint[i]
-    for (let c = 0; c < 3; c++) {
-      const under = ground[c] * shade, pale = under + ((WHITE >> 16 - 8 * c & 255) - under) * chalk
-      pixels[4 * i + c] = Math.round(pale + ((colour >> 16 - 8 * c & 255) - pale) * ink)
+    for (let c = 0, at = 4 * i, shift = 16; c < 3; c++, shift -= 8) {
+      const under = ground[c] * shade, pale = under + ((WHITE >> shift & 255) - under) * chalk
+      pixels[at + c] = Math.round(ink ? pale + ((colour >> shift & 255) - pale) * ink : pale)
     }
     pixels[4 * i + 3] = 255
   }

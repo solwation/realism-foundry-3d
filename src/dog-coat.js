@@ -65,27 +65,35 @@ export function painter(name) {
   }
 }
 
+/** One hair over those that already lie there. */
+function lay(s, height, tone, n) {
+  for (let j = 0; j < s.l; j++) {
+    const t = j/s.l, x = s.x + s.lean*j + s.bow*t*t, w = s.w*(1 - .85*t*t)*Math.min(1, 6*t + .3), row = (Math.floor(s.y + j) % n + n) % n*n, least = s.top*(.72 + .28*t)
+    for (let i = Math.floor(x - w - 1); i <= x + w + 1; i++) {
+      const d = Math.abs(i - x)/w
+      if (d >= 1) continue
+      const k = row + (i % n + n) % n, h = least + .16*Math.sqrt(1 - d*d) - .14*t*t
+      if (h > height[k]) { height[k] = h; tone[k] = .56 + .36*(s.t*.5 + .5*t) + .1*(1 - d) }
+    }
+  }
+}
+
 let maps
 /** Lying hairs, as a tile that repeats: a shade map and a relief. Hairs run along V. */
 export function hairMaps() {
   if (maps) return maps
   const n = 256, next = random(2801), height = new Float32Array(n*n), tone = new Float32Array(n*n).fill(.5)
   const strands = Array.from({ length: 2600 }, (_, i) => ({ x: next()*n, y: next()*n, l: 45 + 60*next(), w: 1.2 + 1.5*next(), lean: (next() - .5)*.34, bow: (next() - .5)*9, top: .25 + .75*i/2600, t: next() }))
-  for (const s of strands) for (let j = 0; j < s.l; j++) {
-    const t = j/s.l, x = s.x + s.lean*j + s.bow*t*t, w = s.w*(1 - .85*t*t)*Math.min(1, 6*t + .3)
-    for (let i = Math.floor(x - w - 1); i <= x + w + 1; i++) {
-      const d = Math.abs(i - x)/w
-      if (d >= 1) continue
-      const k = ((Math.floor(s.y + j) % n + n) % n)*n + (i % n + n) % n, h = s.top*(.72 + .28*t) + .16*Math.sqrt(1 - d*d) - .14*t*t
-      if (h > height[k]) { height[k] = h; tone[k] = .56 + .36*(s.t*.5 + .5*t) + .1*(1 - d) }
+  for (const s of strands) lay(s, height, tone, n)
+  const colour = new Uint8Array(n*n*4), relief = new Uint8Array(n*n*4)
+  for (let j = 0; j < n; j++) {
+    const up = (j + n - 1) % n*n, down = (j + 1) % n*n
+    for (let i = 0; i < n; i++) {
+      const k = j*n + i, to = 4*k, dx = (height[j*n + (i + n - 1) % n] - height[j*n + (i + 1) % n])*1.5, dy = (height[up + i] - height[down + i])*.8, l = Math.hypot(dx, dy, 1)
+      colour[to] = colour[to + 1] = colour[to + 2] = Math.round(255*(.62 + .38*clamp(1.15*height[k]*tone[k]*1.5 - .22)))
+      relief[to] = Math.round(127.5 + 127.5*dx/l); relief[to + 1] = Math.round(127.5 + 127.5*dy/l); relief[to + 2] = Math.round(127.5 + 127.5/l)
+      colour[to + 3] = relief[to + 3] = 255
     }
-  }
-  const at = (i, j) => height[(j + n) % n*n + (i + n) % n], colour = new Uint8Array(n*n*4), relief = new Uint8Array(n*n*4)
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const k = j*n + i, dx = (at(i - 1, j) - at(i + 1, j))*1.5, dy = (at(i, j - 1) - at(i, j + 1))*.8, l = Math.hypot(dx, dy, 1)
-    const v = Math.round(255*(.62 + .38*clamp(1.15*height[k]*tone[k]*1.5 - .22)))
-    colour.set([v, v, v, 255], 4*k)
-    relief.set([Math.round(127.5 + 127.5*dx/l), Math.round(127.5 + 127.5*dy/l), Math.round(127.5 + 127.5/l), 255], 4*k)
   }
   const texture = (data, name, srgb) => {
     const t = new DataTexture(data, n, n)
