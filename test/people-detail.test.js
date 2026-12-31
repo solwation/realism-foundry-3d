@@ -53,6 +53,27 @@ test('room vertices keep the same correspondence, stature, eyes and joint weight
   }
 })
 
+// The left and right of a face are mirror images. Cut apart, one side of it drooped (#174).
+test('the room face keeps the same places on both sides, with no gap down the middle', () => {
+  for (const options of [{}, { shirt: 'none', trousers: 'none' }]) {
+    const skin = part(human({ detail: 'low', hair: 'none', ...options }).root, 'Skin'), at = skin.attributes.position
+    const kept = [...new Set(skin.index.array)].map(i => new Vector3().fromBufferAttribute(at, i)), top = Math.max(...kept.map(p => p.y))
+    const face = kept.filter(p => p.y > top - .23 && p.z > .04), other = new Vector3()
+    assert.ok(face.length > 500)
+    for (const p of face) assert.ok(face.some(q => q.distanceTo(other.set(-p.x, p.y, p.z)) < .0005), 'alone at ' + p.toArray())
+    // Every edge has two triangles, but for those round the neck or the wrists.
+    const place = i => [at.getX(i), at.getY(i), at.getZ(i)].map(v => v.toFixed(5)).join(), edges = new Map()
+    for (let i = 0; i < skin.index.count; i += 3) for (let k = 0; k < 3; k++) {
+      const pair = [skin.index.getX(i+k), skin.index.getX(i + (k+1)%3)], key = pair.map(place).sort().join('|')
+      edges.set(key, [...edges.get(key) ?? [], pair])
+    }
+    for (const [[a, b], ...more] of edges.values()) {
+      assert.ok(more.length < 2)
+      if (!more.length) assert.ok(at.getY(a) < top - .23 && at.getY(b) < top - .23, 'open at ' + place(a))
+    }
+  }
+})
+
 // Points of the trousers that lie above the hem of the shirt as the figure is built, as [corners, shares].
 function underHem(root) {
   const shirt = part(root, 'Shirt'), legs = part(root, 'Trousers'), open = new Map(), at = legs.attributes.position, s = shirt.attributes.position

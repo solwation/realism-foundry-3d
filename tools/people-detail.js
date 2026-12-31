@@ -48,7 +48,7 @@ function contactPoints() {
   }
   return keep
 }
-const grip = contactPoints(), { at, seam } = faceSurface()
+const grip = contactPoints(), { at, seam, of, uv } = faceSurface()
 
 // A coarse edge from the waistband to the thigh cuts through the hem of the
 // shirt when the leg moves. Under a shirt, end the trousers a little above the
@@ -76,6 +76,48 @@ function underShirt(trousers, shirt) {
   return { index: Uint32Array.from(index), band: above.map((y, i) => y > -BAND || Math.abs(at.getX(i)) > .1 && at.getY(i) > .7) }
 }
 
+// The skin is a mirror image of itself, but cut whole its two sides lose different vertices and one side
+// of the face droops. So cut the right half alone, along the middle vertices, and mirror what is left.
+const APART = .0005
+function mirror({ position }, whole) {
+  const cells = new Map(), cell = at => at.map(v => Math.round(v/APART)).join(), near = [-1, 0, 1], place = i => [position.getX(i), position.getY(i), position.getZ(i)]
+  // Corners of their own at the edge of the map follow after the skin's vertices.
+  const plain = of.findIndex((v, i) => v !== i), rim = new Map(of.slice(plain).map((v, i) => [v, plain + i]))
+  for (let i = 0; i < plain; i++) cells.set(cell(place(i)), [...cells.get(cell(place(i))) ?? [], i])
+  const other = Array.from({ length: plain }, (_, i) => {
+    const [x, y, z] = place(i), far = j => Math.hypot(position.getX(j) + x, position.getY(j) - y, position.getZ(j) - z)
+    return near.flatMap(a => near.flatMap(b => near.flatMap(c => cells.get(cell([a*APART - x, b*APART + y, c*APART + z])) ?? []))).reduce((a, b) => far(b) < far(a) ? b : a)
+  })
+  if (other.some((j, i) => other[j] !== i)) throw Error('The skin is no longer a mirror image of itself')
+  const side = i => other[of[i]] === of[i] ? 0 : Math.sign(position.getX(i))
+  // Openings keep their edge, and so do the profile of the face and the map where it meets itself in the throat.
+  const profile = i => !side(i) && position.getZ(i) > .09
+  const throat = i => side(i) > 0 && position.getX(i) < .012 && uv[2*i] > .9 && uv[2*i + 1] > .02
+  const edges = new Map()
+  for (let t = 0; t < whole.length; t += 3) for (let k = 0; k < 3; k++) {
+    const edge = [whole[t + k], whole[t + (k+1)%3]].map(i => of[i]).sort((a, b) => a - b), name = edge.join()
+    edges.set(name, edges.has(name) ? null : edge)
+  }
+  const open = new Set([...edges.values()].filter(Boolean).flat())
+  return {
+    keep: (i, held) => open.has(of[i]) || profile(i) || throat(i) || held.has(i) || held.has(other[of[i]]),
+    right: index => index.filter((_, n) => [0, 1, 2].some(k => side(index[n - n%3 + k]) > 0)),
+    whole: index => {
+      const out = []
+      for (let t = 0; t < index.length; t += 3) {
+        // One that lies in the middle itself would meet its own mirror image.
+        if ([0, 1, 2].every(k => !side(index[t + k]))) continue
+        const ids = [index[t], index[t + 2], index[t + 1]].map(i => i < plain ? other[i] : rim.get(other[of[i]]) ?? other[of[i]])
+        // The map meets itself down the back of the head, where its rim is plain. Anything else that crosses it lies on the plain corners.
+        const [across, up] = [0, 1].map(k => ids.map(i => uv[2*i + k])), crosses = Math.max(...across) - Math.min(...across) > .6 && Math.max(...up) > .02
+        if (crosses && ids.some(i => !rim.has(i))) throw Error('A mirrored triangle spans the map')
+        out.push(...index.subarray(t, t + 3), ...crosses ? ids.map(i => rim.get(i)) : ids)
+      }
+      return out
+    }
+  }
+}
+
 const triangles = {}
 const budgets = {
   Skin: 3710, Shirt: 590, Trousers: 620, CoveredTrousers: 820, Shoes: 280, Soles: 160,
@@ -100,16 +142,18 @@ for (const options of [{ top: 'polo' }, { top: 'button-up' },
     const cut = (lap ? 'Covered' : '') + name, key = cut + index.length
     if (lap) index = lap.index
     if (triangles[key]) continue
+    const halves = name === 'Skin' && mirror(geometry.attributes, index)
+    if (halves) index = halves.right(index)
     // Keep seams and openings, plus the landmarks used to measure height.
     const lock = new Uint8Array(position.count), shading = normal.array.slice()
     for (let i = 0; i < position.count; i++) {
       const y = position.getY(i)
       if (name === 'Skin') {
         const [x, h, z] = at[i] // mm relative to the eyes
-        if (grip.has(i) || (Math.abs(x) < 30 && Math.abs(h - seam) < .7 && z > -40)) lock[i] = 1
-        // Give changes in shading around the lids, lips and nose more weight.
-        if (y > 1.53 && y < 1.69 && position.getZ(i) > .04) {
-          for (let k = 0; k < 3; k++) shading[3*i+k] *= 5
+        if (halves.keep(i, grip) || (Math.abs(x) < 30 && Math.abs(h - seam) < .7 && z > -40)) lock[i] = 1
+        // Give changes in shading from the lids to under the chin more weight.
+        if (y > 1.5 && y < 1.69 && position.getZ(i) > .04) {
+          for (let k = 0; k < 3; k++) shading[3*i+k] *= 20
         }
       }
       // Keep support both under the palms and over the seat.
@@ -118,9 +162,9 @@ for (const options of [{ top: 'polo' }, { top: 'button-up' },
       if (lap?.band[i]) lock[i] = 1
     }
     const [out] = MeshoptSimplifier.simplifyWithAttributes(index, position.array, 3,
-      shading, 3, [.006, .006, .006], lock, budgets[cut]*3, 1, ['LockBorder'])
-    console.log(key, index.length/3, '→', out.length/3)
-    triangles[key] = Array.from(out)
+      shading, 3, [.006, .006, .006], lock, budgets[cut]*(halves ? 1.5 : 3), 1, halves ? [] : ['LockBorder'])
+    triangles[key] = halves ? halves.whole(out) : Array.from(out)
+    console.log(key, geometry.index.count/3, '→', triangles[key].length/3)
   }
 }
 const data = gzipSync(JSON.stringify(triangles), { level: 9 }).toString('base64')

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Ray, Vector3 } from 'three'
+import { Box3, Ray, Triangle, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { installCanvas } from '../tools/node-canvas.js'
@@ -78,16 +78,31 @@ test('beard and brows move with the skin under them, and nothing opens at the ne
       for (const name of names) assert.ok(morph(skin, name).subarray(i, i + 3).every(v => v === 0), what + ' neck ' + name)
     }
     assert.ok(still > 100)
+    // How the skin nearest a root moves. Few points are left at low detail, so there it is read inside the triangle.
+    const faces = options.detail && Array.from({ length: skin.geometry.index.count/3 }, (_, t) => {
+      const ids = [0, 1, 2].map(k => skin.geometry.index.getX(3*t + k))
+      return { ids, face: new Triangle(...ids.map(i => new Vector3().fromArray(at, 3*i))) }
+    }).filter(({ face }) => face.getArea() > 0), spot3 = new Vector3()
+    const under = (root, moves) => {
+      let least = Infinity, best
+      if (!faces) {
+        for (let i = 0; i < at.length; i += 3) {
+          const d = (at[i] - root.x)**2 + (at[i + 1] - root.y)**2 + (at[i + 2] - root.z)**2
+          if (d < least) { least = d; best = i }
+        }
+        return new Vector3().fromArray(moves, best)
+      }
+      for (const one of faces) {
+        const d = one.face.closestPointToPoint(root, spot3).distanceToSquared(root)
+        if (d < least) { least = d; best = { ...one, spot: spot3.clone() } }
+      }
+      return best.face.getInterpolation(best.spot, ...best.ids.map(i => new Vector3().fromArray(moves, 3*i)), new Vector3())
+    }
     let moved = 0
     for (const name of names) if (name in hairs.morphTargetDictionary) for (let s = 0; s < hair.length/3; s += 7*strand) {
-      let least = Infinity, best
-      for (let i = 0; i < at.length; i += 3) {
-        const d = (at[i] - hair[3*s])**2 + (at[i + 1] - hair[3*s + 1])**2 + (at[i + 2] - hair[3*s + 2])**2
-        if (d < least) { least = d; best = i }
-      }
-      const by = [0, 1, 2].map(k => morph(hairs, name)[3*s + k])
-      moved = Math.max(moved, Math.hypot(...by))
-      near(Math.hypot(...by.map((v, k) => v - morph(skin, name)[best + k])), 0, options.detail ? .0035 : .002, what + ' ' + name)
+      const by = new Vector3().fromArray(morph(hairs, name), 3*s)
+      moved = Math.max(moved, by.length())
+      near(by.distanceTo(under(new Vector3().fromArray(hair, 3*s), morph(skin, name))), 0, .002, what + ' ' + name)
     }
     if (options.beard) assert.ok(moved > .003, what + ' beard moves ' + moved)
   }
