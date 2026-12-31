@@ -100,6 +100,35 @@ function* readBody(spent) {
   return library ??= { marks, vertices, parts, bones, carried, shapes: list }
 }
 
+// The lower edge of a shirt lies on the trousers, so it goes with the bones that carry them there and rides up on
+// a lifted thigh: all the way up to 6 cm above its lowest point, less and less up to 14 cm. Shared out once on the
+// stored shape, so every body has the same ties.
+let hemmed
+function* hemTies(spent) {
+  if (hemmed) return hemmed
+  const { shapes: [stored], marks, parts, carried } = load(), out = new Map()
+  const [shirt, trousers] = ['shirt', 'trousers'].map(name => parts.find(p => p.name === name))
+  const at = i => new Vector3().fromArray(stored, 3*(marks + i)), own = i => [carried.subarray(8*i, 8*i + 4), carried.subarray(8*i + 4, 8*i + 8)]
+  const legs = Array.from({ length: trousers.count }, (_, i) => trousers.first + i), array = k => ({ array: Uint8Array.from(legs.flatMap(i => [...own(i)[k]])) })
+  const below = bindTo({ geometry: { attributes: { skinIndex: array(0), skinWeight: array(1) } } }, legs.map(at))
+  let low = Infinity
+  for (let i = shirt.first; i < shirt.first + shirt.count; i++) low = Math.min(low, stored[3*(marks + i) + 1])
+  for (let i = shirt.first; i < shirt.first + shirt.count; i++) {
+    // Between the buttocks it spans the hollow, as before.
+    const p = at(i), t = (1 - ease(p.y - low, .06, .14))*(p.z < 0 ? ease(Math.abs(p.x), 0, .06) : 1)
+    if (!t) continue
+    if (spent()) yield
+    const share = new Map()
+    for (const [[bones, weights], part] of [[own(i), 1 - t], [below(p), t]]) bones.forEach((b, k) => { if (weights[k]) share.set(b, (share.get(b) ?? 0) + weights[k]*part) })
+    const most = [...share].sort((a, b) => b[1] - a[1]).slice(0, 4), total = most.reduce((sum, [, w]) => sum + w, 0)
+    while (most.length < 4) most.push([0, 0])
+    const weights = most.map(([, w]) => Math.round(w/total*255))
+    weights[0] += 255 - weights.reduce((sum, w) => sum + w, 0)
+    out.set(i, [most.map(([b], k) => weights[k] ? b : 0), weights])
+  }
+  return hemmed = out
+}
+
 // Two sexes by two ages by three weights, then the muscle of each sex.
 function* mixBody({ figure, age, weight, muscle }, spent) {
   const { shapes, marks } = load(), out = Float32Array.from(shapes[0]), old = (age - 25)/65
@@ -613,7 +642,9 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     bones.get(side + 'EyeSocket').updateMatrixWorld(true)
   }
   if (skirt && bones) skirtBones(bones, skirt)
-  const ties = i => [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
+  if (spent()) yield
+  const hem = shirt && trousers ? yield* hemTies(spent) : undefined
+  const ties = i => hem?.get(i) ?? [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
 
   const root = new Group()
   root.name = 'Human'
@@ -772,7 +803,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (spent()) yield
     const covered = shirt && piece.name === 'Trousers'
     reduceDetail(piece, covered ? 'CoveredTrousers' : piece.name)
-    if (covered) tuckWaist(piece, .01*o.height/1.75)
+    if (covered) tuckWaist(piece, .017*o.height/1.75)
   }
   if (o.headphones === 'neck') yield* dressNeckPhones(root, mesh, o, { joints, number, headScale, skinIndex }, spent)
   yield* dressJewellery(root, mesh, o, { joints, number, headScale, ears: earRims, skinIndex, skinTies: i => ties(skin.first + split.of[i]) }, spent)

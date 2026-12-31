@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Box3, Vector3 } from 'three'
+import { Box3, Ray, Vector3 } from 'three'
 import { human, humanActions } from '../src/people.js'
 
 const part = (root, name) => root.getObjectByName(name).geometry
@@ -163,6 +163,52 @@ test('the hem of the shirt covers the coarse trousers, standing and in every act
   // Without a shirt the waistband stays where high detail has it.
   const [low, high] = ['low', 'high'].map(detail => bounds(human({ detail, shirt: 'none' }).root.getObjectByName('Trousers')).max.y)
   assert.ok(Math.abs(low - high) < 1e-4)
+})
+
+// The share of the lowest 9 cm of the shirt, in per cent, that lies more than 3 mm inside a leg. The hollow between the buttocks is left out, since the shirt spans it.
+function buriedHem(root) {
+  root.updateMatrixWorld(true)
+  const [shirt, legs] = ['Shirt', 'Trousers'].map(name => {
+    const mesh = root.getObjectByName(name), at = Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld))
+    const { array } = mesh.geometry.index
+    return { rest: mesh.geometry.attributes.position, faces: Array.from({ length: array.length/3 }, (_, t) => [...array.subarray(3*t, 3*t + 3)]), at }
+  })
+  let low = Infinity, buried = 0, all = 0
+  for (let i = 0; i < shirt.rest.count; i++) low = Math.min(low, shirt.rest.getY(i))
+  const thighs = legs.faces.map(face => face.map(i => legs.at[i])), ray = new Ray(), at = new Vector3()
+  for (const face of shirt.faces) {
+    if (face.every(i => shirt.rest.getY(i) > low + .09)) continue
+    if (face.every(i => Math.abs(shirt.rest.getX(i)) < .08 && shirt.rest.getZ(i) < 0)) continue
+    const [a, b, c] = face.map(i => shirt.at[i])
+    ray.origin.copy(a).add(b).add(c).divideScalar(3)
+    ray.direction.copy(b).sub(a).cross(at.copy(c).sub(a))
+    const area = ray.direction.length()
+    ray.direction.normalize()
+    all += area
+    // Cloth inside a leg meets the leg's inner side first. In a fold beside the thigh it meets the outer side.
+    let near = .045, inside = false
+    for (const [p, q, r] of thighs) if (ray.intersectTriangle(p, q, r, false, at)) {
+      const far = at.distanceTo(ray.origin)
+      if (far < near) { near = far; inside = p.clone().sub(q).cross(at.copy(r).sub(q)).dot(ray.direction) < 0 }
+    }
+    if (inside && near > .003) buried += area
+  }
+  assert.ok(all > .08, all)
+  return 100*buried/all
+}
+
+test('a lifted thigh stays under the shirt, walking, running and seated, at both levels of detail', () => {
+  const thin = { figure: 1, weight: -1, muscle: -1 }
+  for (const options of [thin, { ...thin, detail: 'low', top: 'polo' }, {}, { figure: 0, weight: 1, muscle: 1, detail: 'low', top: 'button-up' }]) {
+    const { root } = human({ skeleton: 'humanoid', hair: 'none', ...options }), actions = humanActions(root)
+    for (const [name, ...times] of [['Walk', 1/16, 7/16], ['Run', .25, .75], ['Sit', 1]]) for (const t of times) {
+      const action = actions.find(a => a.name === name)
+      action.sample(action.duration*t)
+      const share = buriedHem(root)
+      assert.ok(share < .6, `${JSON.stringify(options)} ${name} ${t}: ${share.toFixed(1)} %`)
+    }
+    assert.ok(buriedHem(human({ skeleton: 'humanoid', hair: 'none', ...options, stand: 'seat' }).root) < .6, JSON.stringify(options) + ' on a seat')
+  }
 })
 
 test('room detail retains the closed opaque undergarments', () => {

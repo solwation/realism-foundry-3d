@@ -2291,6 +2291,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   back pockets. Without a shirt the waistband, button and belt loops show.
   **trouserDetail** defaults to `high`. Choose `low` at a distance or on a phone
   to keep the cut and leave out the `Seams` mesh.
+  Over trousers the shirt's lower edge follows the thighs. It rides up on a lifted leg
+  and lies on the lap of a seated person.
 - **bottom** defaults to `trousers`. Choose `skirt` for a skirt to just above the knee or
   `dress` for a dress of the same length. **skirt** gives the skirt its colour and
   **skirtPattern** its pattern. A dress is one garment, so it takes its colour, cut and
