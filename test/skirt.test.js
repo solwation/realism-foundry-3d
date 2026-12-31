@@ -4,6 +4,7 @@ import { AnimationMixer, Triangle, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { pixelRows } from '../ci/pixels.js'
+import { frontAt, vertices } from '../src/clothes.js'
 import { figurePart } from '../src/merged-figure.js'
 import { human, humanActions, humanFace } from '../src/people.js'
 import { skirtHanger } from '../src/skirt.js'
@@ -266,4 +267,49 @@ test('the pattern of a top stays level where it is tucked in', () => {
     for (let i = 0; i < position.count; i++) for (const k of [0, 1])
       assert.ok(Math.abs(uv.getComponent(i, k) - position.getComponent(i, k)/period) < 1e-3, `${JSON.stringify(options)} ${pattern} ${detail}`)
   }
+})
+
+test('the placket of a tucked button-up ends inside the waistband of a skirt or dress', () => {
+  const cases = [
+    { figure: 0, shirt: 'white', bottom: 'skirt' },
+    { figure: 0, shirt: 'white', bottom: 'dress' },
+    { figure: 0, weight: 1, muscle: 1, height: 1.45, bottom: 'skirt' },
+    { figure: 1, weight: 1, muscle: -1, height: 2.1, bottom: 'skirt' },
+    { figure: 0, weight: -1, muscle: -1, height: 2.1, bottom: 'dress' },
+    { figure: 1, weight: -1, muscle: 1, height: 1.45, bottom: 'dress' }
+  ]
+  const modes = [{ detail: 'high' }, { detail: 'low' }, { detail: 'low', meshes: 'merged' }]
+  const problems = []
+  for (const body of cases) for (const mode of modes) {
+    const options = { top: 'button-up', ...body, ...mode }, root = build(options)
+    const skirt = figurePart(root, 'Skirt'), tailoring = figurePart(root, 'Tailoring')
+    const skirtPoints = vertices(skirt), waist = Math.max(...skirtPoints.map(p => p.y))
+    const skirtFront = frontAt(skirt.geometry.index.array, skirtPoints, .04)
+    const tailPoints = vertices(tailoring), tailIndex = tailoring.geometry.index.array
+    const tailFront = frontAt(tailIndex, tailPoints, .025)
+    const size = (options.height ?? 1.75)/1.75, band = (options.bottom === 'dress' ? .024 : .032)*size
+    const minY = Math.min(...tailPoints.map(p => p.y)), label = JSON.stringify(options)
+    if (minY > waist - .002*size) problems.push(`${label}: placket stops ${((minY - waist)*1000).toFixed(1)} mm above waist`)
+    if (minY < waist - band) problems.push(`${label}: placket extends ${((waist - band - minY)*1000).toFixed(1)} mm below waistband`)
+    for (const p of tailPoints) {
+      if (p.y > waist + 1e-6) continue
+      const sz = skirtFront(p.x, Math.min(p.y, waist - 1e-4))
+      if (Number.isFinite(sz) && p.z >= sz) {
+        problems.push(`${label}: vertex protrudes ${((p.z - sz)*1000).toFixed(2)} mm at y=${((waist - p.y)*1000).toFixed(1)} mm below waist`)
+        break
+      }
+    }
+    // Check the interpolated placket surface across the waistband, including coarse triangles crossing the waist rim.
+    for (const drop of [.0005, .002, .005, .008, .012, .02]) {
+      const y = waist - drop*size
+      for (const x of [-.012*size, 0, .012*size]) {
+        const tz = tailFront(x, y), sz = skirtFront(x, y)
+        if (Number.isFinite(tz) && Number.isFinite(sz) && tz >= sz) {
+          problems.push(`${label}: surface protrudes ${((tz - sz)*1000).toFixed(2)} mm at x=${(x*1000).toFixed(1)}, ${(drop*1000).toFixed(1)} mm below waist`)
+          break
+        }
+      }
+    }
+  }
+  assert.deepEqual(problems, [])
 })

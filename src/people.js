@@ -812,7 +812,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const hang = legs && Float32Array.from({ length: legs.count }, (_, i) => stored[3*(marks + legs.first + i) + 1]*1000)
   const follow = yield* bindEdges(root, mesh, o, hang, skirted, spent)
   if (spent()) yield
-  if (shirt) yield* dressHuman(root, o, mesh, faceSurface().at, follow, skirt && skirt.waist, spent)
+  if (shirt) yield* dressHuman(root, o, mesh, faceSurface().at, follow, skirt, spent)
   if (spent()) yield
   if (skirt) {
     // Above its own joints the cloth goes with the bodice or as fitted trousers would.

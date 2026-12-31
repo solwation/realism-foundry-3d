@@ -155,7 +155,7 @@ export function frontAt(index, points, width) {
 
 // UntappdBolaget's standing collar, turnover and cuff bands, sized on the
 // openings of this particular shirt. Dimensions in mm at 1.75 m.
-function* tailoring(part, index, points, { neck, sleeves, hem }, dye, mm, buttoned, room, spent) {
+function* tailoring(part, index, points, { neck, sleeves, hem }, dye, mm, buttoned, room, spent, tuck) {
   const ink = factor => dye.clone().multiplyScalar(factor)
   if (!buttoned) for (const sleeve of sleeves) {
     const centre = mean(sleeve)
@@ -186,11 +186,21 @@ function* tailoring(part, index, points, { neck, sleeves, hem }, dye, mm, button
     }), spent), false)
 
   const top = Math.min(...neck.map(p => p.y)) - 4*mm
-  const bottom = buttoned ? Math.max(...hem.filter(p => p.z > centre.z && Math.abs(p.x) < 40*mm).map(p => p.y)) + 2*mm : top - 120*mm
+  const bottom = buttoned ? tuck ? tuck.waist - 8*mm : Math.max(...hem.filter(p => p.z > centre.z && Math.abs(p.x) < 40*mm).map(p => p.y)) + 2*mm : top - 120*mm
   const rows = room ? (buttoned ? 20 : 6) : buttoned ? 100 : 24
-  const stitch = (x, y, lift) => new Vector3(x, y, z(x, y) + mm*lift)
-  panel(part, yield* mapped(Array.from({ length: rows+1 }), (_, i) =>
-    (room ? [-12, 0, 12] : [-14, -12, 0, 12, 14]).map(x => [stitch(x*mm, top+(bottom-top)*i/rows, Math.abs(x) === 14 ? 1 : 3), ink(Math.abs(x) === 14 ? .4 : .84)]), spent), false)
+  const ys = tuck && buttoned
+    ? [...Array.from({ length: rows - 1 }, (_, i) => top + (tuck.waist + mm - top)*i/(rows - 2)), tuck.waist, bottom]
+    : Array.from({ length: rows + 1 }, (_, i) => top + (bottom - top)*i/rows)
+  const stitch = (x, y, lift) => {
+    const at = z(x, y) + mm*lift
+    if (tuck && buttoned && y <= tuck.waist) {
+      const [ix, iz] = tuck.inside(x, at)
+      return new Vector3(ix, y, iz)
+    }
+    return new Vector3(x, y, at)
+  }
+  panel(part, yield* mapped(ys, y =>
+    (room ? [-12, 0, 12] : [-14, -12, 0, 12, 14]).map(x => [stitch(x*mm, y, Math.abs(x) === 14 ? 1 : 3), ink(Math.abs(x) === 14 ? .4 : .84)]), spent), false)
   const drops = buttoned ? Array.from({ length: 7 }, (_, i) => 25 + i*((top-bottom)/mm - 85)/6) : [23, 60, 97]
   for (const drop of drops) {
     if (spent()) yield
@@ -749,7 +759,7 @@ export function tuckShirt({ geometry }, { waist, size, inside }, pattern) {
   }
 }
 
-export function* dressHuman(root, { top, pattern, height, detail }, mesh, rest, follow, waist, spent) {
+export function* dressHuman(root, { top, pattern, height, detail }, mesh, rest, follow, tuck, spent) {
   if (top === 't-shirt' && pattern === 'plain') return
   const shirt = root.getObjectByName('Shirt'), dye = shirt.material.color.clone(), mm = height/1750
   let sleeves
@@ -757,7 +767,7 @@ export function* dressHuman(root, { top, pattern, height, detail }, mesh, rest, 
     const points = vertices(shirt), index = shirt.geometry.index.array, cut = openings(index, points)
     const buttoned = top === 'button-up'
     const shirtTies = bindTo(shirt, points)
-    yield* trim(mesh, 'Tailoring', buttoned ? 'poplin' : 'rib knit', shirtTies, part => tailoring(part, index, points, waist ? { ...cut, hem: [new Vector3(0, waist - 24*mm, 1)] } : cut, dye, mm, buttoned, detail === 'low', spent), follow)
+    yield* trim(mesh, 'Tailoring', buttoned ? 'poplin' : 'rib knit', shirtTies, part => tailoring(part, index, points, cut, dye, mm, buttoned, detail === 'low', spent, tuck), follow)
     if (buttoned) {
       const body = root.getObjectByName('Skin'), skin = vertices(body)
       // A sharp bend compresses skin and cloth differently. Omit only the
