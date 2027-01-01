@@ -1296,6 +1296,76 @@ loaded GLB too. Behind closed fronts a host can hide `Station` and `Computer`.
 flap is fully open. `root.userData.footprint` is the closed cabinet. A host with its
 own wood passes `secretary(options, { wood })`.
 
+### Bicycle
+
+A city bicycle with 28-inch wheels. Forward is +X, the chain is on the rider's right at
++Z and the origin lies on the ground halfway between the wheels. Select the `bicycle`
+module.
+
+```sh
+npm run make -- bicycle bicycle.glb '{"colour":"navy","steer":0.3}'
+npm run make -- bicycle basket.glb '{"frame":"step-through","colour":"#7d1f2b","leather":"brown","basket":"basket","stand":"down"}'
+```
+
+| Option | Default | Allowed | |
+| --- | --- | --- | --- |
+| frame | diamond | diamond, step-through, mixte | |
+| size | 0.53 m | 0.46–0.6 | Seat tube. The wheelbase follows |
+| post | 0.13 m | 0.07–0.22 | How far the saddle stands above the frame |
+| bars | swept | swept, flat | |
+| colour | green | a name or `#rrggbb` | Names are in the catalog |
+| fittings | silver | silver, black | |
+| leather | black | black, brown | Saddle and grips |
+| mudguards | painted | painted, black, metal, none | |
+| rack, chainguard | rack, guard | none | |
+| basket | none | none, basket | On the handlebar |
+| lights | off | off, on, none | |
+| stand | folded | folded, down, none, wheel-rack | Down leans the bicycle 8° to the left. Wheel-rack shows the holder for the front wheel |
+| steer | 0 | −1 to 1 | 40° to the right or left |
+| crank | 0 | 0–1 | One turn |
+| detail | high | high, low, far | |
+
+| Detail | Triangles | Seen from |
+| --- | --- | --- |
+| high | about 31,000, wire spokes and every chain link | 0.5 m |
+| low | 2,391 | 3 m |
+| far | 778 | 15 m |
+
+The wheels, crank, pedals and steering are nodes, also in a saved file:
+`RearWheel`, `FrontWheel`, `Crank`, `PedalLeft`, `PedalRight` and `Steering`.
+
+```js
+import { bicycle, poseCycle } from './src/realism-foundry-3d/bicycle.js'
+const { root, places } = bicycle({ colour: 'navy' })
+poseCycle(root, { wheel: -distance/places.wheelRadius, crank: -distance/.78, steer: .2 })
+```
+
+Angles are in radians. Rolling forward is negative, and a positive steer turns left.
+`places`, also in `userData`, holds the saddle, hands, feet, bell, wheels, wheelbase,
+steering axis, footprint and lean, in the bicycle's own space before it leans.
+`places.basket` is the room inside the basket.
+
+A host that draws many uses one draw for each of paint, trim and spokes:
+
+```js
+import { bicycleFleet, cycleTurns, turnCycle } from './src/realism-foundry-3d/bicycle.js'
+const { layers, pivots } = bicycleFleet({ detail: 'low', colour: 'white' })
+const meshes = layers.map(({ geometry, material }) => {
+  turnCycle(material, pivots, { instanced: true })
+  return new InstancedMesh(geometry, material, 20)
+})
+const turns = cycleTurns(meshes) // wheel, crank and steer for each instance
+meshes[0].setColorAt(0, new Color(0x1b2a47)) // tints the paint
+```
+
+Set `turns.needsUpdate` after writing to it. Without `instanced`, `turnCycle` returns
+one uniform for the whole mesh. Give a shadow's depth material the same call. The
+attribute `cyclePart` says what each vertex turns with, and `cyclePoint` does the same
+sum on the CPU. Options that change the shape need a fleet each. Lit lamps add two draws.
+
+`bicycleRack({ detail })` is the wheel holder alone, with its geometry, for a row of them.
+Parking, riding, sound and sharing stay in the host.
+
 ### Loft bed
 
 Select the `loftBed` sync module. The [clear desk](examples/loft-bed.glb)

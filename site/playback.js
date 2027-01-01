@@ -70,6 +70,11 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
   }
   if (kind === 'palm' && sway) demo('Draught · 3×', t => sway(t ?? 0, t === null ? 0 : 3))
   if (kind === 'fridge') demo('Open door', turn('Door', 'rotateY', t => 1.15 * cycle(t)))
+  if (kind === 'bicycle' && options.stand !== 'wheel-rack') {
+    const wheel = t => -tau * t, crank = t => wheel(t) * .448
+    demo('Ride', turn('RearWheel', 'rotateZ', wheel), turn('FrontWheel', 'rotateZ', wheel), turn('Crank', 'rotateZ', crank),
+      ...['PedalLeft', 'PedalRight'].map(name => turn(name, 'rotateZ', t => -crank(t))), turn('Steering', 'rotateY', t => .12 * sin(t)))
+  }
   if (kind === 'secretary') {
     // From the pose it has, so a saved open flap closes and opens again.
     const turned = name => { const r = find(name)?.rotation; return r ? Math.abs(name === 'Flap' ? r.x / (Math.PI / 2) : r.y / (Math.PI / 1.8)) : 0 }

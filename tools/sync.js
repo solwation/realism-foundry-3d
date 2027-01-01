@@ -23,6 +23,7 @@ const catalog = {
   wardrobe: ['wardrobe.js', 'hangers.js', 'outerwear.js', 'patches.js', 'loft-parts.js'],
   chest: ['chest.js', 'loft-parts.js'],
   curtain: ['curtain.js', 'loft-parts.js', 'patches.js'],
+  bicycle: ['bicycle.js', 'cycle-parts.js', 'metalwork.js'],
   secretary: ['secretary.js', 'loft-desk.js', 'loft-parts.js', 'lamp.js', 'metalwork.js', 'materials.js', 'finishes.ts', 'timber.js'],
   sofa: ['sofa.js', 'loft-parts.js', 'finishes.ts'],
   waterfront: ['waterfront.js', 'quay.js', 'steps.js'],

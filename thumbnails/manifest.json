@@ -57,6 +57,14 @@
       "thumbnail": "thumbnails/belongings.webp",
       "hash": "7abcdbb10693523451608a83dad007de"
     },
+    "examples/bicycle-basket.glb": {
+      "thumbnail": "thumbnails/bicycle-basket.webp",
+      "hash": "04070d22d50a74c04a6f56bf1a3b06f6"
+    },
+    "examples/bicycle.glb": {
+      "thumbnail": "thumbnails/bicycle.webp",
+      "hash": "9eda3b236e13c42ca7d7a2eaaf626a11"
+    },
     "examples/blazer.glb": {
       "thumbnail": "thumbnails/blazer.webp",
       "hash": "fba8de4c3b27bbf77c6a17f610d39afe"

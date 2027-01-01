@@ -7,6 +7,7 @@ The original projects retain their own terms.
 
 | Component | Origin and changes |
 | --- | --- |
+| bicycle.js, cycle-parts.js, bicycle.glb and bicycle-basket.glb | Issue 260. Starts from Lunden at 7be0ad387 (bicycle.glb, bikeshader.js and STREET_BIKE in config.js), which supplied the idea of a tinted frame with shared metal, the wheel, crank and steering that turn in the vertex shader, the spokes as a picture far away and the triangle budgets. All geometry is new project-authored work. Wheel, tyre, tube, crank and pedal sizes are the common ones of 28-inch city bicycles and the rest is estimated. No photo, drawing, logo, decal or model from a maker is included. |
 | chest.js and bedside-chest.glb | Issue 256. New project-authored geometry. The preset’s outer and drawer sizes and the heights of its fronts, gaps and plinth are read from a manufacturer’s public product page and its dimension drawing, linked from Lunden issue 3524. Board thicknesses, edges, colours and drawer travel are estimates. No picture, drawing, logo or product name is included. |
 | curtain.js and lace-curtain.glb | Issue 253. New project-authored geometry and pattern. A user of Lunden supplied a photo of a grey lace curtain as a visual reference for the net, scalloped border, rod pocket and the way it hangs. The roses, leaves and sizes are drawn and estimated here. No photo, product data or traced pattern is included. Lunden’s printed panels (src/curtains.js) keep their own fabric and pleats. |
 | wardrobe.js, hangers.js and wardrobe.glb | Issue 220. The selected project-authored parts covered by the MIT authorization above are Lunden's two hinged leaves, case, wire baskets, shelf contents and layout (furniture.js, 1a3fd5594) and seven garment silhouettes on a rail (stuff.js, 846afe281). The coat and jacket use Foundry’s outerwear.js from issue 39. UntappdBolaget abbe48294 uses worn outfits and the shared outerwear rather than a separate cabinet. The folded sections, garment clips, brackets, spacing and palette here are design estimates. No room, personal outfit, branding, reference photo or product data is included. |
@@ -145,6 +146,8 @@ node tools/make.js banquette banquette.glb
 node tools/make.js loungeTable lounge-table.glb
 node tools/make.js sofa sofa.glb
 node tools/make.js sofa armchair.glb '{"width":0.89,"chaise":"none","fabric":"wine","legs":"walnut"}'
+node tools/make.js bicycle bicycle.glb
+node tools/make.js bicycle bicycle-basket.glb '{"frame":"step-through","colour":"wine","leather":"brown","basket":"basket","stand":"down"}'
 node tools/make.js secretary secretary.glb
 node tools/make.js secretary secretary-computer.glb '{"flap":1,"door":0.85,"computer":"desktop"}'
 node tools/make.js waterfront ferry.glb

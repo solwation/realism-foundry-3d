@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm, drink, fine, fireworks, tights, glass }
+const cases = { timber, body, palm, drink, fine, fireworks, tights, glass, cycle }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -391,6 +391,36 @@ async function tights({ T, gpu, against }) {
 
 // A white card behind the glass and black surroundings isolate the dark edge
 // from bright reflections. Compare the same physical material without the return.
+// The parts of a bicycle that turn in the shader, beside the same geometry turned on the CPU.
+async function cycle({ T, gpu, difference, drawn }) {
+  const { bicycleFleet, cyclePoint, cycleTurns, turnCycle } = await import('/src/bicycle.js')
+  const rows = [], { layers, pivots } = bicycleFleet({ basket: 'basket' }), now = { wheel: -1.1, crank: -2.3, steer: .6 }
+  for (const { name, geometry } of layers) {
+    const make = (own, instanced) => {
+      const material = new T.MeshNormalMaterial({ side: T.DoubleSide })
+      if (own) return new T.Mesh(own, material)
+      const mesh = instanced ? new T.InstancedMesh(geometry.clone(), material, 1) : new T.Mesh(geometry, material), uniform = turnCycle(material, pivots, { instanced })
+      if (instanced) { mesh.setMatrixAt(0, new T.Matrix4()); cycleTurns([mesh]).setXYZ(0, now.wheel, now.crank, now.steer) } else uniform.value.set(now.wheel, now.crank, now.steer, 0)
+      return mesh
+    }
+    const turned = geometry.clone(), { position: p, normal: n, cyclePart: c } = turned.attributes, zero = { ...pivots }
+    for (const key of Object.keys(pivots)) zero[key] = key === 'steer' ? { at: [0, 0], axis: pivots.steer.axis } : [0, 0]
+    for (let i = 0; i < p.count; i++) {
+      const part = [c.getX(i), c.getY(i)]
+      p.setXYZ(i, ...cyclePoint([p.getX(i), p.getY(i), p.getZ(i)], part, pivots, now))
+      n.setXYZ(i, ...cyclePoint([n.getX(i), n.getY(i), n.getZ(i)], part, zero, now))
+    }
+    // A little from the side, and low enough to hold both wheels.
+    const draw = mesh => { const g = new T.Group(); g.add(mesh); g.rotation.y = .5; g.position.y = -.5; mesh.frustumCulled = false; return gpu([g], .005) }
+    const expected = draw(make(turned)), still = draw(new T.Mesh(geometry, new T.MeshNormalMaterial({ side: T.DoubleSide })))
+    if (!drawn(expected) || difference(expected, still) < .1) throw Error('The ' + name + ' does not turn')
+    // Rounding can move an edge by a pixel, so count the pixels that differ.
+    const off = data => data.filter((v, i) => Math.abs(v - expected[i]) > .02).length / expected.filter(v => v).length
+    rows.push([name + ' turned by uniform', off(draw(make())), .004], [name + ' turned by instance', off(draw(make(null, true))), .004])
+  }
+  return rows
+}
+
 async function glass({ T, gpu, against }) {
   const { glass } = await import('/src/objects.js')
   const rows = [], pixel = .0005, { root } = glass({ shape: 'beerMug' })
