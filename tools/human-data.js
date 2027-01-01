@@ -10,7 +10,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { deflateRawSync, gzipSync } from 'node:zlib'
+import { earlier, guess, planes } from '../src/body-pack.js'
 import { boneShare, childAgeOf, cross, eyeOf, humanBuilder, idsOf, parseObj, parseSkeleton, parseTarget, parseWeights, Pose, rotation, sub, dot, unit } from '../src/human.ts'
 
 const COMMIT = 'a8bc2d54ff0ac92e78ff71431b1023eda42bf482'
@@ -361,25 +362,42 @@ for (const v of vertices) {
   carried.push(...most.map(([n], k) => parts[k] ? n : 0), ...parts)
 }
 
-// HUM2, little-endian: counts and bones, triangles, four bones and four weights in 1/255
-// for each vertex, then every shape's marks (the last ones are the joints) and vertices in 0.1 mm. Shapes after the first are offsets from it. Each
-// shape is x, y and z in turn, as steps from the vertex before, low bytes first.
+// HUM3: counts and bones, then the triangles' corners, each as the step from that corner of the triangle before. Four bones
+// and four weights in 1/255 for each vertex, a kind at a time. The twins that guess in src/body-pack.js needs. Then every shape's marks (the
+// last ones are the joints) and vertices in 0.1 mm: x, y and z in turn, as what each differs from its guess. Shapes after
+// the first are offsets from it, and may be guessed from one before them, in the header's `like`.
 const STEP = 10000, all = shapes.map(s => [...s.marks, ...s.out].flat().map(v => Math.round(v*STEP)))
-const index = parts.flatMap(p => p.index)
-const header = JSON.stringify({ marks: shapes[0].marks.length, vertices: vertices.length, shapes: shapes.length, bones: humanoid.map(([name, parent]) => [name, parent && humanoid.findIndex(b => b[0] === parent)]),
+const index = parts.flatMap(p => p.index), marks = shapes[0].marks.length, count = marks + vertices.length
+if (all.some(shape => shape.some(v => !Number.isFinite(v) || Math.abs(v) > 32767))) throw Error('Outside the expected range')
+const own = all.map((shape, n) => Int16Array.from(shape, (v, i) => n ? v - all[0][i] : v))
+const near = earlier(count, index.map(i => i + marks))
+
+// Who lies where another lies, or opposite, give or take a step.
+const twins = new Uint16Array(count), placed = new Map(), place = (x, y, z) => x + ' ' + y + ' ' + z, around = [0, -1, 1]
+for (let i = 0; i < count; i++) {
+  const [x, y, z] = all[0].slice(3*i, 3*i + 3), same = placed.get(place(x, y, z))
+  if (same !== undefined) { twins[i] = 2*same + 2; continue }
+  const other = around.flatMap(a => around.flatMap(b => around.map(c => placed.get(place(a - x, y + b, z + c))))).find(j => j !== undefined)
+  if (other !== undefined) twins[i] = 2*other + 3
+  placed.set(place(x, y, z), i)
+}
+const packed = (shape, like) => {
+  const out = new Int32Array(3*count)
+  for (let k = 0; k < 3; k++) for (let i = 0; i < count; i++) out[k*count + i] = shape[3*i + k] - guess(shape, like, i, k, twins, near)
+  return planes(out)
+}
+// Each shape by itself or after the one that leaves the least.
+const chosen = own.map((shape, n) => [-1, ...Array(n).keys()].map(like => {
+  const bytes = packed(shape, own[like])
+  return { like, bytes, size: deflateRawSync(bytes, { level: 9 }).length }
+}).reduce((best, one) => one.size < best.size ? one : best))
+const header = JSON.stringify({ marks, vertices: vertices.length, shapes: shapes.length, like: chosen.map(c => c.like), bones: humanoid.map(([name, parent]) => [name, parent && humanoid.findIndex(b => b[0] === parent)]),
   parts: parts.map(({ name, first, count, index }) => ({ name, first, count, triangles: index.length/3, nipples: name === 'chest' ? nipples : undefined })) })
 const pad = text => text + ' '.repeat((4 - text.length % 4) % 4)
-if (all.some(shape => shape.some(v => !Number.isFinite(v) || Math.abs(v) > 32767))) throw Error('Outside the expected range')
-const bytes = Buffer.concat([Buffer.from('HUM2'), Buffer.from(Uint32Array.of(pad(header).length).buffer), Buffer.from(pad(header)),
-  Buffer.from(Uint16Array.from(index).buffer), Buffer.from(carried),
-  ...all.map((shape, n) => {
-    const count = shape.length/3, own = shape.map((v, i) => n ? v - all[0][i] : v), out = Buffer.alloc(shape.length*2)
-    for (let k = 0, at = 0; k < 3; k++) for (let i = 0; i < count; i++, at++) {
-      const step = own[3*i + k] - (i ? own[3*i + k - 3] : 0) & 0xffff
-      out[at] = step & 255; out[at + shape.length] = step >> 8
-    }
-    return out
-  })])
+const steps = (list, by) => list.map((v, i) => v - (i < by ? 0 : list[i - by]))
+const bytes = Buffer.concat([Buffer.from('HUM3'), Buffer.from(Uint32Array.of(pad(header).length).buffer), Buffer.from(pad(header)),
+  planes(steps(index, 3)), Uint8Array.from(carried, (_, i) => carried[i % vertices.length*8 + Math.floor(i/vertices.length)]),
+  planes(steps([...twins], 1)), ...chosen.map(c => c.bytes)])
 const zipped = gzipSync(bytes, { level: 9 })
 // The byte that names the operating system differs between machines.
 zipped[9] = 255

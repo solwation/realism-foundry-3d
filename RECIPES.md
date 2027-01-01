@@ -2761,7 +2761,8 @@ A low-detail person in one mesh is a parcel of 2.6 to 2.8 MB. Packing took 2 to 
 Node on a four-core machine.
 
 - Unpack each parcel once. Its buffer becomes the person's own vertices and pictures.
-- The page does not need `people.js`, which is most of the code of a person. Import it only in the worker.
+- The page does not need `people.js`, which is most of the code of a person. Import it only in the worker. The named
+  colours are in [human-colours.js](src/human-colours.js) and the live face in [human-face.js](src/human-face.js).
 - Draw the person once before they are seen, to send the vertices and pictures to the graphics card.
 - A parcel carries what the generator makes: groups, bones, meshes, built-in materials and plain pictures.
   Anything else, such as your own shader, a light or a canvas, throws an error. Add it after unpacking.

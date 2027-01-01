@@ -15,11 +15,13 @@ import { dressNeck, scarfPatterns, scarfShapes, tiePatterns, tieShapes } from '.
 import { dressEars, dressNeckPhones, frameColours, glassesShapes, headphoneColours, headphoneShapes } from './headgear.js'
 import { braceletStyles, dressJewellery, nailBeds, paintNails, earringShapes, metalColours, necklaceShapes, ringPlaces, watchStyles } from './jewellery.js'
 import { cross, normalsOf, normalSteps, surfaceSteps, unit } from './patches.js'
+import { clothColours, eyeColours, hairColours, skinTones } from './human-colours.js'
 import { drain, mapped, never } from './steps.js'
 import { shadeTights } from './tights.js'
 import { unpack } from './unpack.js'
 import { roomTriangles } from './people-detail.js'
 import { mergeSteps } from './merged-figure.js'
+import { earlier, guess, planeAt } from './body-pack.js'
 import { humanData } from './human-data.js'
 import { addTargets, expressions, targetNames } from './human-face.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
@@ -31,20 +33,6 @@ import { eyeball, eyeShape, irisTexture, lashes, lidAt, lidLines, lidShade, lift
 // One generator for whole adults. Head, hands, clothes and shoes share a surface
 // built by tools/human-data.js, so a face always fits its body. Invented people only.
 
-export const skinTones = {
-  porcelain: 0xf5d7c5, fair: 0xf1c9a8, light: 0xe0ae8a, olive: 0xd3b393, tan: 0xc68863,
-  golden: 0xad8a68, bronze: 0x9a6643, brown: 0x8c5e4e, umber: 0x6b4430, deep: 0x4c3329
-}
-export const hairColours = {
-  black: 0x15151a, espresso: 0x2b2118, brown: 0x4a3320, chestnut: 0x7a5532, auburn: 0x6b2d1f,
-  honey: 0xb79052, blond: 0xd9c28a, grey: 0x8a8c90, white: 0xd6d4ce
-}
-export const eyeColours = { brown: 0x684d3c, hazel: 0x7d6a3e, green: 0x5f7a55, blue: 0x5b83a6, grey: 0x7c8890 }
-export const clothColours = {
-  white: 0xe8e8e0, charcoal: 0x3a3f4a, navy: 0x2a3650, blue: 0x2f6db5, teal: 0x2e8a90, green: 0x3c7a4e,
-  sand: 0xb7a684, ochre: 0xc9912e, red: 0xa5382f, purple: 0x6a4a90, denim: 0x3f5673, black: 0x1f2125,
-  'dark-green': 0x1f4733, wine: 0x6b2231, plum: 0x592e4e, orange: 0xc85c24, brown: 0x5c3d2b, grey: 0x80848a
-}
 const hexColour = /^#[0-9a-f]{6}$/i
 const clothHex = value => typeof value !== 'string' ? null : Object.hasOwn(clothColours, value) ? clothColours[value] : hexColour.test(value) ? Number.parseInt(value.slice(1), 16) : null
 
@@ -55,6 +43,7 @@ function chosenHex(o, key, off) {
   return hex
 }
 const chosenDye = (o, key, off) => { const hex = chosenHex(o, key, off); return hex === null ? null : new Color(hex) }
+export { clothColours, eyeColours, hairColours, skinTones }
 export { humanActions } from './human-actions.js'
 export { gazeRange, humanFace } from './human-face.js'
 export { shadeTights } from './tights.js'
@@ -121,26 +110,40 @@ const load = () => library ?? drain(readBody(never))
 function* readBody(spent) {
   if (library) return library
   const bytes = yield* unpack(humanData, spent)
-  if (String.fromCharCode(...bytes.subarray(0, 4)) !== 'HUM2') throw Error('Unknown human data')
+  if (String.fromCharCode(...bytes.subarray(0, 4)) !== 'HUM3') throw Error('Unknown human data')
   const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(4, true)
-  const { marks, vertices, shapes, bones, parts } = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + size)))
-  const triangles = parts.reduce((n, p) => n + p.triangles, 0), values = (marks + vertices)*3
+  const { marks, vertices, like, bones, parts } = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + size)))
+  const triangles = parts.reduce((n, p) => n + p.triangles, 0), count = marks + vertices
   let at = 8 + size
-  const index = new Uint16Array(bytes.slice(at, at += triangles*6).buffer), carried = bytes.slice(at, at += vertices*8)
-  if (bytes.length !== at + shapes*values*2) throw Error('Incomplete human data')
-  const list = yield* mapped(Array.from({ length: shapes }), () => {
-    const out = new Float32Array(values), count = values/3
-    for (let k = 0; k < 3; k++) for (let i = 0, sum = 0; i < count; i++, at++) {
-      const step = bytes[at] | bytes[at + values] << 8
-      sum += step << 16 >> 16
-      out[3*i + k] = sum/10000
+  const list = (length, by) => {
+    const out = new Uint16Array(length)
+    for (let i = 0; i < length; i++) out[i] = planeAt(bytes, at, length, i) + (i < by ? 0 : out[i - by])
+    at += 2*length
+    return out
+  }
+  const index = list(3*triangles, 3), carried = new Uint8Array(8*vertices)
+  for (let k = 0; k < 8; k++) for (let i = 0; i < vertices; i++) carried[8*i + k] = bytes[at++]
+  const twins = list(count, 1)
+  if (bytes.length !== at + 6*count*like.length) throw Error('Incomplete human data')
+  if (spent()) yield
+  const near = earlier(count, index.map(i => i + marks)), whole = []
+  for (const from of like) {
+    const shape = new Int16Array(3*count)
+    for (let k = 0; k < 3; k++) for (let i = 0; i < count; i++) {
+      if (!(i % 4096) && spent()) yield
+      shape[3*i + k] = planeAt(bytes, at, 3*count, k*count + i) + guess(shape, whole[from], i, k, twins, near)
     }
-    at += values
+    at += 6*count
+    whole.push(shape)
+  }
+  const shapes = yield* mapped(whole, shape => {
+    const out = new Float32Array(shape.length)
+    for (let i = 0; i < out.length; i++) out[i] = shape[i]/10000
     return out
   }, spent)
   let start = 0
   for (const part of parts) { part.index = index.subarray(start, start += part.triangles*3) }
-  return library ??= { marks, vertices, parts, bones, carried, shapes: list }
+  return library ??= { marks, vertices, parts, bones, carried, shapes }
 }
 
 // The lower edge of a shirt lies on the trousers, so it goes with the bones that carry them there and rides up on
