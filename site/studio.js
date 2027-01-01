@@ -69,6 +69,7 @@ import { segmentPanel } from './segments.js'
 import { computeCameraFrame, disposeObject } from './framing.js'
 import { createLibraryIndex } from './library.js'
 import { library as browser, readView, sorts, writeView } from './search.js'
+import { arrange, choiceName, nameOf, swatchesOf, switchOf } from './site/settings.js'
 import { changelogDialog, historyOf, recentReleases, recentState, states } from './changelog.js'
 
 const $ = id => document.getElementById(id)
@@ -545,6 +546,7 @@ function enable() {
     const picker = $('option-' + key + '-picker')
     if (picker && input) picker.disabled = input.disabled
   }
+  showSettings()
 }
 
 function bottleWidth(input, factor = 1) {
@@ -565,21 +567,7 @@ function fitGroups() {
   }
 }
 
-function groupNameFor(recipeKind, key, p) {
-  if (recipeKind === 'human' || recipeKind === 'child') {
-    if (['headWidth','headLength','jaw','eyeSize','eyeOpening','noseSize','noseWidth','noseBridge','noseTip','ears','brows','browHeight'].includes(key)) return 'Facial proportions'
-    if (['smile','speech','blink','pucker','browLift','expressions'].includes(key)) return 'Expressions'
-    if (['skeleton','animation','stand','seat','legs','feet','ringHeight','ringRadius','rest','surface','surfaceEdge','surfaceTurn','hold','grip','meshes','detail'].includes(key)) return 'Pose & Rig'
-    if (['shirtAccent','jacketAccent','skirtAccent','scarfAccent','trouserPattern','trouserAccent','sockPattern','sockAccent','hatPattern','hatAccent','shoePattern','shoeAccent','waistcoatPattern','waistcoatAccent','apronPattern','apronAccent','tightsPattern','tightsAccent','shirt','top','pattern','sleeves','tucked','braces','bracesColour','apron','apronLength','apronStraps','apronBack','jacket','jacketColour','jacketPattern','lapelColour','waistcoat','waistcoatBack','waistcoatLapels','pocketSquare','pocketSquareColour','lapelFlower','collar','shirtButtons','tie','tieColour','tiePattern','tieAccent','tieKnot','scarf','scarfColour','scarfPattern','bottom','trousers','trouserDetail','skirt','skirtPattern','socks','tights','tightsSheerness','nails','nailLength','lipstick','eyeMakeup','blush','shoes','shoeStyle','shoeEU','shoeSize','heelRise','shoeDetail','hat','hatColour','glasses','headphones','ring','bracelet','watch','watchStrap','watchDial','metal'].includes(key)) return 'Clothing & Accessories'
-    return 'Body & Appearance'
-  }
-  if (p.type === 'finish' || p.type === 'colour' || /colour|finish|glaze|fabric|wood|rim|face|hands|accent|glass|liquid|skin/i.test(key)) return 'Materials & Finish'
-  if (['segments','detail','sides','seed'].includes(key)) return 'Detail & Variation'
-  return 'Dimensions & Structure'
-}
-
 function fields() {
-  $('skin-tools').hidden = kind !== 'human'
   $('plain-skin').hidden = !photoSkin
   params = settings(catalog, kind, params)
   let followWidth = kind === 'bottle' && params.shape === 'square' && params.depth === 2 * params.radius
@@ -587,28 +575,30 @@ function fields() {
   const container = $('fields')
   container.replaceChildren()
   const defs = catalog.recipes[kind].parameters
-  const entries = Object.entries(defs)
-  const useGroups = entries.length >= 8
-  const groupContainers = new Map()
 
-  function targetFor(key, p) {
-    if (!useGroups) return container
-    const name = groupNameFor(kind, key, p)
-    if (!groupContainers.has(name)) {
-      const details = document.createElement('details')
-      details.className = 'param-group'
-      details.open = name !== 'Facial proportions' && name !== 'Detail & Variation'
-      const summary = document.createElement('summary')
-      summary.textContent = name
-      details.append(summary)
-      container.append(details)
-      groupContainers.set(name, details)
+  $('export-fields').replaceChildren()
+  const rows = new Map()
+  for (const [name, keys] of arrange(kind, defs)) {
+    const section = name === 'Export' ? $('export-fields') : document.createElement('section')
+    if (name !== 'Export') {
+      const heading = document.createElement('h3')
+      heading.textContent = name
+      section.className = 'param-group'
+      section.dataset.group = name
+      section.append(heading)
+      container.append(section)
     }
-    return groupContainers.get(name)
+    for (const key of keys) {
+      const row = document.createElement('div')
+      row.className = 'setting'
+      row.dataset.key = key
+      row.dataset.words = (nameOf(kind, key) + ' ' + key + ' ' + name).toLowerCase()
+      section.append(row)
+      rows.set(key, row)
+    }
   }
-
-  for (const [key, p] of entries) {
-    const host = targetFor(key, p)
+  for (const [key, host] of rows) {
+    const p = defs[key]
     const value = params[key], shelfSize = kind === 'glassShelf' && key === 'height'
     if (key === 'second') {
       const toggle = document.createElement('label')
@@ -616,6 +606,7 @@ function fields() {
       const check = document.createElement('input')
       check.type = 'checkbox'
       check.id = 'second-hand'
+      check.role = 'switch'
       check.checked = value !== null
       check.onchange = () => {
         params.second = check.checked ? p.default : null
@@ -635,17 +626,13 @@ function fields() {
       input.id = 'option-' + key
       input.value = value
       adjust(input, () => { params[key] = input.value })
-      label.append(key === 'colour' ? 'Colour' : 'Foam colour', input)
+      label.append(nameOf(kind, key), input)
       host.append(label)
       continue
     }
-    label.textContent = key === 'ticks' ? 'Minute marks' : (key.charAt(0).toUpperCase() + key.slice(1)).replace(/(?<=.)[A-Z]/g, c => ' ' + c.toLowerCase())
+    label.textContent = nameOf(kind, key)
     const input = document.createElement(p.type === 'text' ? 'textarea' : choices ? 'select' : 'input')
     input.id = 'option-' + key
-    if ((kind === 'human' || kind === 'child') && key === 'detail') label.textContent = 'Whole figure detail'
-    if ((kind === 'human' || kind === 'child') && key === 'bottom') label.textContent = 'Lower garment'
-    if (kind === 'human' && key === 'shoeEU') label.textContent = 'Shoe size (EU)'
-    if ((kind === 'human' || kind === 'child') && key === 'shoeSize') label.textContent = 'Relative shoe size'
     if (p.type === 'text') {
       input.value = value
       input.maxLength = p.max
@@ -661,7 +648,7 @@ function fields() {
       input.oninput = () => { clearTimeout(wait); wait = setTimeout(use, 250) }
       input.onchange = use
     } else if (choices) {
-      for (const choice of choices) input.add(new Option(choice === 'none' ? 'None' : key === 'ticks' ? (choice === 60 ? 'On' : 'Off') : String(choice).replace(/[A-Z]/g, c => ' ' + c.toLowerCase()), choice))
+      for (const choice of choices) input.add(new Option(choiceName(choice), choice))
       if (kind === 'human' && key === 'shoeEU') {
         for (const option of input.options) option.text = option.value === '0' ? 'Relative' : `EU ${option.value}`
       }
@@ -681,7 +668,7 @@ function fields() {
         picker.type = 'color'
         picker.id = 'option-' + key + '-picker'
         picker.value = hexOf(value)
-        picker.setAttribute('aria-label', 'Custom ' + label.textContent.toLowerCase() + ' colour')
+        picker.setAttribute('aria-label', 'Custom ' + label.textContent.toLowerCase().replace(/ colour$/, '') + ' colour')
         const row = document.createElement('div')
         row.className = 'colour-row'
         label.htmlFor = input.id
@@ -731,7 +718,7 @@ function fields() {
         if (bench && key === 'bays') {
           delete params.length
           fields()
-          $('option-bays').focus()
+          focusOn('bays')
           generate()
           return
         }
@@ -739,7 +726,7 @@ function fields() {
         if (newStyle) {
           delete params.length
           fields()
-          $('option-style').focus()
+          focusOn('style')
         }
         const natural = (kind === 'bottle' && ['shape', 'closure'].includes(key)) || (kind === 'glassShelf' && key === 'shelves')
         if (natural || (kind === 'glass' && key === 'shape')) {
@@ -750,23 +737,23 @@ function fields() {
           }
           if (kind === 'bottle' && !bottleClosures(params.shape).includes(params.closure)) delete params.closure
           fields()
-          $('option-' + key).focus()
+          focusOn(key)
         }
         if (kind === 'coaster' && key === 'detail') {
           delete params.segments
           fields()
-          $('option-detail').focus()
+          focusOn('detail')
         }
         if (kind === 'drink' && key === 'glass') {
           delete params.height
           fields()
-          $('option-glass').focus()
+          focusOn('glass')
         }
         if (kind === 'drink' && key === 'top') {
           delete params.foam
           delete params.foamColour
           fields()
-          $('option-top').focus()
+          focusOn('top')
         }
         enable()
         generate((kind === 'pony' && ['build', 'size', 'pose'].includes(key)) || (kind === 'mussel' && key === 'pose') || (kind === 'shark' && key === 'form') || (['fish', 'bird'].includes(kind) && ['species', 'pose'].includes(key)) || (kind === 'duck' && ['bird', 'pose'].includes(key)) || natural || newStyle || (['waterfront', 'blasterGear', 'sandToys', 'belongings'].includes(kind) && key === 'item') || (kind === 'blaster' && key === 'style') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass')
@@ -833,9 +820,135 @@ function fields() {
       }, !p.integer || key === 'count' || key === 'scatter')
     }
   }
+  for (const [key, row] of rows) dress(key, defs[key], row)
   if (kind === 'espresso') fitGroups()
+  const names = [...container.children].map(section => section.dataset.group), person = kind === 'human' || kind === 'child'
+  if (!names.includes(tab)) tab = names[0]
+  $('setting-find').hidden = !person
+  $('setting-search').value = ''
+  $('setting-tabs').replaceChildren(...(person ? names : []).map(name => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'chip'
+    button.textContent = name
+    button.onclick = () => { tab = name; $('setting-search').value = ''; showGroups() }
+    return button
+  }))
+  $('segments').hidden = !defs.segments
   enable()
 }
+
+// A person has over a hundred settings, so one group is shown at a time.
+let tab = ''
+function showGroups() {
+  const wanted = $('setting-search').value.trim().toLowerCase(), tabs = !$('setting-find').hidden
+  for (const section of $('fields').children) {
+    const rows = [...section.querySelectorAll('.setting')]
+    for (const row of rows) row.classList.toggle('unfound', !row.dataset.words.includes(wanted))
+    const before = section.hidden
+    section.hidden = !rows.some(row => !row.hidden && !row.classList.contains('unfound')) || tabs && !wanted && section.dataset.group !== tab
+    // A long row of colours starts at the chosen one.
+    if (before && !section.hidden) for (const box of section.querySelectorAll('.many')) { const on = box.querySelector('label:has(:checked)'); if (on) box.scrollLeft = on.offsetLeft - box.clientWidth/2 }
+  }
+  for (const button of $('setting-tabs').children) button.setAttribute('aria-pressed', String(!wanted && button.textContent === tab))
+  $('skin-tools').hidden = kind !== 'human' || !!wanted || tab !== 'Body'
+}
+$('setting-search').oninput = showGroups
+
+const rowOf = key => $('fields').querySelector(`[data-key="${key}"]`) ?? $('export-fields').querySelector(`[data-key="${key}"]`)
+function focusOn(key) { (rowOf(key)?.querySelector('.choice input:checked') ?? $('option-' + key))?.focus() }
+
+/** Gives a list of choices the control that suits it: a switch, colours or a few buttons. The list stays and holds the value. */
+function dress(key, p, row) {
+  const undo = document.createElement('button')
+  undo.type = 'button'
+  undo.className = 'undo'
+  undo.textContent = '↺'
+  undo.title = undo.ariaLabel = 'Undo ' + nameOf(kind, key).toLowerCase()
+  undo.onclick = () => {
+    delete params[key]
+    fields()
+    generate(false)
+    focusOn(key)
+  }
+  row.append(undo)
+  const list = row.querySelector('select')
+  if (!list) return
+  const choices = [...list.options].filter(option => !option.dataset.custom).map(option => p.integer || typeof (p.enum ?? [])[0] === 'number' ? Number(option.value) : option.value)
+  const pair = switchOf(key, choices), colours = pair ? null : swatchesOf(key, choices), label = row.querySelector('label')
+  if (!pair && !colours && (choices.length > 4 || choices.map(choiceName).join('').length > 30)) return
+  const box = document.createElement('div'), value = document.createElement('output')
+  box.className = 'choice ' + (pair ? 'switch' : colours ? 'swatches' + (choices.length > 14 ? ' many' : '') : 'buttons')
+  label.removeAttribute('for')
+  // The list tells of the change. Before that the panel would put the old choice back.
+  box.oninput = event => event.stopPropagation()
+  const choose = choice => {
+    list.value = choice
+    list.dispatchEvent(new Event('input', { bubbles: true }))
+    list.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  if (pair) {
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.role = 'switch'
+    input.ariaLabel = nameOf(kind, key)
+    input.onchange = event => { event.stopPropagation(); choose(pair[+input.checked]) }
+    box.append(input)
+  } else {
+    box.role = 'radiogroup'
+    box.ariaLabel = nameOf(kind, key)
+    for (const [i, choice] of choices.entries()) {
+      const item = document.createElement('label'), input = document.createElement('input')
+      input.type = 'radio'
+      input.name = 'choice-' + key
+      input.value = choice
+      input.onchange = event => { event.stopPropagation(); choose(choice) }
+      item.append(input)
+      if (colours && colours[i] !== null) {
+        item.style.setProperty('--colour', '#' + colours[i].toString(16).padStart(6, '0'))
+        item.title = input.ariaLabel = choiceName(choice)
+      } else item.append(choiceName(choice))
+      box.append(item)
+    }
+    const picker = $('option-' + key + '-picker')
+    if (picker) box.append(picker)
+  }
+  if (colours) label.append(value)
+  list.hidden = true
+  label.after(list)
+  undo.before(box)
+}
+
+/** Shows the settings that do something, what they are set to and which of them are changed. */
+function showSettings() {
+  const plain = settings(catalog, kind, {})
+  let changed = !!photoSkin
+  for (const row of document.querySelectorAll('#fields .setting, #export-fields .setting')) {
+    const { key } = row.dataset, control = $('option-' + key), box = row.querySelector('.choice')
+    row.hidden = !!control?.disabled
+    if (box) {
+      for (const input of box.querySelectorAll('input[type=radio]')) {
+        input.checked = input.value === control.value
+        input.disabled = [...control.options].find(option => option.value === input.value).disabled
+      }
+      const toggle = box.querySelector('[role=switch]')
+      if (toggle) toggle.checked = control.value === String(switchOf(key, [...control.options].map(option => /^\d+$/.test(option.value) ? Number(option.value) : option.value))[1])
+      const value = row.querySelector('label output')
+      if (value) value.textContent = control.selectedOptions[0]?.dataset.custom ? control.value : choiceName(control.value)
+      box.classList.toggle('custom', !!control.selectedOptions[0]?.dataset.custom)
+    }
+    let other = JSON.stringify(params[key]) !== JSON.stringify(plain[key])
+    if (other) {
+      const { [key]: _, ...rest } = params
+      try { other = JSON.stringify(settings(catalog, kind, rest)[key]) !== JSON.stringify(params[key]) } catch {}
+    }
+    row.querySelector('.undo').hidden = !other
+    changed ||= other
+  }
+  $('reset-params').hidden = !changed
+  showGroups()
+}
+for (const id of ['fields', 'export-fields']) for (const type of ['input', 'change']) $(id).addEventListener(type, showSettings)
 
 $('random-skin').onclick = () => {
   photoSkin = null

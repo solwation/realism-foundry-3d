@@ -206,14 +206,6 @@
       </section>
 
       <section id="generator" hidden aria-label="Model customizer">
-        <div class="gen-header">
-          <div>
-            <small>MODEL GENERATOR</small>
-            <p class="gen-sub">Procedural parameters · deterministic GLB</p>
-          </div>
-          <button id="reset-params" type="button" class="subtle-btn" title="Restore recipe defaults">Reset defaults</button>
-        </div>
-
         <div class="kind-picker">
           <div class="search-box compact">
             <svg class="search-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -310,6 +302,13 @@
           </label>
         </div>
 
+        <h2 class="sr-only">Settings</h2>
+        <button id="reset-params" type="button" class="subtle-btn" hidden>Undo all changes</button>
+        <div id="setting-find" hidden>
+          <input id="setting-search" type="search" placeholder="Find a setting…" aria-label="Find a setting" autocomplete="off">
+          <div id="setting-tabs" class="chip-row" role="group" aria-label="Groups of settings"></div>
+        </div>
+
         <div id="skin-tools" hidden>
           <button id="random-skin" type="button">New random skin</button>
           <button id="photo-skin" type="button">Skin from photos…</button>
@@ -319,22 +318,26 @@
 
         <div id="fields"></div>
 
-        <details id="segments" class="panel-details">
-          <summary>Segments by distance</summary>
-          <p id="segment-intro"></p>
-          <table id="segment-table" hidden>
-            <thead><tr><th scope="col">Distance</th><th scope="col">Suggested</th><th scope="col" id="segment-now"></th><td></td></tr></thead>
-            <tbody id="segment-rows"></tbody>
-          </table>
-          <p id="segment-why"></p>
+        <details id="export" class="panel-details">
+          <summary>Export</summary>
+          <div id="export-fields"></div>
+          <details id="segments" class="panel-details">
+            <summary>Segments by distance</summary>
+            <p id="segment-intro"></p>
+            <table id="segment-table" hidden>
+              <thead><tr><th scope="col">Distance</th><th scope="col">Suggested</th><th scope="col" id="segment-now"></th><td></td></tr></thead>
+              <tbody id="segment-rows"></tbody>
+            </table>
+            <p id="segment-why"></p>
+          </details>
+          <details id="recipe-panel" class="panel-details">
+            <summary>Recipe for agents</summary>
+            <pre id="recipe"></pre>
+            <button id="copy" type="button">Copy JSON</button>
+          </details>
         </details>
       </section>
 
-      <details id="recipe-panel" class="panel-details">
-        <summary>Recipe for agents</summary>
-        <pre id="recipe"></pre>
-        <button id="copy" type="button">Copy JSON</button>
-      </details>
     </div>
 
     <div class="commands">

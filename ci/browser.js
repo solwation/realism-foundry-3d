@@ -105,25 +105,30 @@ async function check(browser, base, view) {
   async function segmentAdvice(kind, { bytes }) {
     step = kind + ' segment advice'
     const { segments } = catalog.recipes[kind].parameters, recipe = await page.locator('#recipe').textContent()
+    await page.click('#export > summary')
+    if (!segments) {
+      if (await page.locator('#segments').isVisible()) note('advice on segments without segments')
+      await page.click('#export > summary')
+      return
+    }
     await page.click('#segments summary')
-    await page.locator('#segment-intro', { hasText: segments ? `Now ${segments.default} segments` : 'no adjustable segments' }).waitFor()
-    if (await page.locator('#segment-table').isVisible() !== !!segments) note('the table does not match the recipe')
+    await page.locator('#segment-intro', { hasText: `Now ${segments.default} segments` }).waitFor()
+    if (!await page.locator('#segment-table').isVisible()) note('no table')
     await page.locator('#segments').scrollIntoViewIfNeeded()
     await shoot('segments-' + kind)
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) note('the panel is too wide')
     if (await page.locator('#recipe').textContent() !== recipe) note('the advice changed the recipe')
     if (!(await download()).bytes.equals(bytes)) note('the advice changed the export')
-    if (segments) {
-      const counts = await page.locator('#segment-rows button').evaluateAll(all => all.map(b => Number(b.value)))
-      assert.equal(counts.length, 5)
-      if (counts.some(n => n < segments.min || n > segments.max)) note('advice outside the limits: ' + counts)
-      const last = page.locator('#segment-rows tr').nth(3).getByRole('button')
-      await last.click()
-      await page.locator('#segment-intro', { hasText: `Now ${counts[3]} segments` }).waitFor()
-      if (JSON.parse(await page.locator('#recipe').textContent()).options.segments !== counts[3]) note('Use did not set the segments')
-      assert.equal(await last.textContent(), 'In use')
-    }
+    const counts = await page.locator('#segment-rows button').evaluateAll(all => all.map(b => Number(b.value)))
+    assert.equal(counts.length, 5)
+    if (counts.some(n => n < segments.min || n > segments.max)) note('advice outside the limits: ' + counts)
+    const last = page.locator('#segment-rows tr').nth(3).getByRole('button')
+    await last.click()
+    await page.locator('#segment-intro', { hasText: `Now ${counts[3]} segments` }).waitFor()
+    if (JSON.parse(await page.locator('#recipe').textContent()).options.segments !== counts[3]) note('Use did not set the segments')
+    assert.equal(await last.textContent(), 'In use')
     await page.click('#segments summary')
+    await page.click('#export > summary')
     await page.selectOption('#kind', kind === 'clock' ? 'board' : 'clock')
     await page.selectOption('#kind', kind)
   }
@@ -624,6 +629,45 @@ async function check(browser, base, view) {
     await page.evaluate(() => { window.built = [] })
   }
   await slide()
+  // The controls that a person uses: colours, buttons, switches, one group at a time, a search and a way back.
+  async function controls() {
+    step = 'settings'
+    const options = () => page.locator('#recipe').textContent().then(text => JSON.parse(text).options)
+    const row = key => page.locator(`.setting[data-key="${key}"]`), tab = name => page.locator('#setting-tabs').getByRole('button', { name, exact: true }).click()
+    const shown = () => page.evaluate(() => [...document.querySelectorAll('.setting')].filter(e => e.checkVisibility()).map(e => e.dataset.key))
+    for (const kind of ['clock', 'human']) {
+      await page.selectOption('#kind', kind)
+      await visible()
+      const grey = await page.evaluate(() => [...document.querySelectorAll('.setting :is(input, select, textarea)')].filter(e => e.checkVisibility() && e.disabled).map(e => e.id || e.value))
+      assert.deepEqual(grey, [], 'no setting is shown that does nothing')
+      assert(await page.isHidden('#reset-params'), 'nothing to undo in a new model')
+      const fits = await page.evaluate(() => [...document.querySelectorAll('.setting')].filter(e => e.checkVisibility() && e.scrollWidth > e.clientWidth + 1).map(e => e.dataset.key))
+      assert.deepEqual(fits, [], 'the settings fit in width')
+    }
+    assert((await shown()).length <= 60)
+    const first = await options()
+    await tab('Clothes')
+    assert(!(await shown()).includes('skin'), 'one group at a time')
+    await row('shirt').getByRole('radio', { name: 'Navy', exact: true }).check({ force: true })
+    assert.equal((await options()).shirt, 'navy')
+    await row('jacket').getByRole('radio', { name: 'Blazer' }).check({ force: true })
+    assert.equal((await options()).jacket, 'blazer')
+    assert((await shown()).includes('jacketColour'), 'a jacket has a colour')
+    await shoot('settings-clothes')
+    await row('shirt').getByRole('button', { name: 'Undo shirt colour' }).click()
+    assert.equal((await options()).shirt, first.shirt)
+    await page.fill('#setting-search', 'glasses')
+    assert((await shown()).includes('glasses'), 'a search looks in every group')
+    assert(!(await shown()).includes('jacket'))
+    await shoot('settings-search')
+    await page.fill('#setting-search', '')
+    await page.click('#reset-params')
+    assert.deepEqual(await options(), first, 'undo all')
+    await page.selectOption('#kind', 'clock')
+    await row('ticks').getByRole('switch').uncheck()
+    assert.equal((await options()).ticks, 12)
+  }
+  await controls()
   // What an option depends on is a size, shown in millimetres, or a choice.
   // Sliders for sizes are in millimetres. Counts are shown as they are.
   const count = (kind, key) => catalog.recipes[kind].parameters[key].integer
@@ -643,15 +687,16 @@ async function check(browser, base, view) {
       step = `${kind} ${key}`
       if (!await control.count()) { note('no control'); continue }
       const start = await control.inputValue(), before = {}
-      // An option without anything to do is shown but cannot be moved.
+      // An option without anything to do is not shown.
       const needs = Object.entries(p.when ?? {}), idle = await Promise.all(needs.map(([other]) => page.locator('#option-' + other).inputValue()))
       for (const [other, choices] of needs) {
         const off = catalog.recipes[kind].parameters[other].enum.find(value => !choices.includes(value))
         await set(other, off)
       }
-      if (needs.length && !await control.isDisabled()) note('can be moved without effect')
+      const row = page.locator(`.setting[data-key="${key}"]`), hidden = () => row.evaluate(e => e.hidden)
+      if (needs.length && !(await control.isDisabled() && await hidden())) note('can be moved without effect')
       for (const [other, choices] of needs) await set(other, choices[0])
-      if (await control.isDisabled()) note('cannot be moved')
+      if (await control.isDisabled() || await hidden()) note('cannot be moved')
       for (const other of Object.keys({ ...p.minWith, ...p.maxWith })) before[other] = metres(kind, other, await page.locator('#option-' + other).inputValue())
       const values = p.type === 'colour' ? choicesOf(p).map(colour => [colour]) : p.samples?.map(text => [text]) ?? await control.evaluate(e => e.tagName === 'SELECT' ? [...e.options].map(o => [o.value]) : [[e.min, 'minWith'], [e.max, 'maxWith']])
       for (const [value, extra] of [...values, [start, 'start']]) {
