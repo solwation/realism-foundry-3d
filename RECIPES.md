@@ -4159,6 +4159,26 @@ to a cache outside the repository. Improve the shared surface there, the face in
 `people.js`, bones and poses in [skeleton.js](src/skeleton.js), hairstyles and beards in [hair.js](src/hair.js) and random skins in
 `skin-map.js`. A new cut is one row in `hairStyles`. Never add a second figure beside this one.
 
+## Shark
+
+```sh
+npm run make -- shark shark.glb '{"jaw":"open","detail":"light"}'
+```
+
+The straight shark is about 3.2 m long. Its nose points along +X and its
+lowest point starts at Y = 0. Choose closed (default) or open for jaw and
+full (default) or light for detail. Use full near the camera and light for
+distant swimmers. Both use two opaque draws and zero texture bytes.
+Full has 9,010 triangles and light has 1,518. The open full example is 480 kB.
+
+Import shark from the shark sync module. Add the returned root to the scene.
+Call bend(phase, amount) with radians and a strength from 0 to 1 (default 1).
+The two relative Shark morph weights are cosine and sine of the phase,
+each multiplied by strength. Call setJaw(amount) from 0 closed to 1 open.
+LowerJaw rotates around local X from −0.105 to 0.72 radians. The GLB includes
+independent Swim and Bite clips, vertex colours and a glossy dielectric
+finish. The host supplies water, lighting, motion through the scene and sound.
+
 ## River fish
 
 The [river perch](examples/perch.glb) swims and the [trout](examples/trout.glb)

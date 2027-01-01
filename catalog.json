@@ -711,6 +711,14 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "shark": {
+      "origin":"lowest point at Y=0, nose toward +X",
+      "example":{"jaw":"open"},
+      "parameters":{
+        "jaw":{"enum":["closed","open"],"default":"closed"},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "bird": {
       "origin":"lowest point at Y=0, bill toward +Z, X across the wings",
       "example":{"species":"magpie","pose":"perch"},
@@ -1017,6 +1025,7 @@
     {"name":"Child","path":"examples/child.glb","kind":"child","aliases":["kid","person"],"options":{"age":8,"skin":"light","seed":7,"freckles":0.3,"hair":"tousled","hairColour":"auburn","shirt":"red","pattern":"stripes","trousers":"denim","shoes":"navy","smile":0.4}},
     {"name":"Blazer","path":"examples/blazer.glb","kind":"human","aliases":["man","person","suit jacket","sport coat"],"options":{"height":1.8,"age":45,"weight":0.2,"skin":"olive","hair":"side-parting","hairColour":"espresso","beard":"short","grey":0.25,"top":"roll-neck","shirt":"charcoal","jacket":"blazer","jacketColour":"navy","trousers":"charcoal","shoes":"black","shoeStyle":"leather"}},
     {"name":"Waistcoat","path":"examples/waistcoat.glb","kind":"human","aliases":["man","person","vest","waiter","shirtsleeves"],"options":{"height":1.8,"age":38,"skin":"light","hair":"side-parting","hairColour":"chestnut","top":"button-up","shirt":"white","sleeves":"long","tucked":"yes","tie":"bow","tieColour":"wine","waistcoat":"navy","waistcoatBack":"charcoal","waistcoatLapels":"yes","trousers":"black","shoes":"black","shoeStyle":"leather"}},
+    {"name":"Grey shark","path":"examples/shark.glb","kind":"shark","options":{"jaw":"open"}},
     {"name":"River perch","path":"examples/perch.glb","kind":"fish","options":{}},
     {"name":"Hanging trout","path":"examples/trout.glb","kind":"fish","options":{"species":"trout","pose":"hang"}},
     {"name":"Gliding gull","path":"examples/gull.glb","kind":"bird","options":{}},

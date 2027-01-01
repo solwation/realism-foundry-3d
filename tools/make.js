@@ -43,13 +43,14 @@ import { counterFront, cofferedCeiling } from '../src/joinery.js'
 import { child, human } from '../src/people.js'
 import { installCanvas } from './node-canvas.js'
 import { fish } from '../src/fish.js'
+import { shark } from '../src/shark.js'
 import { bird } from '../src/bird.js'
 import { squirrel } from '../src/squirrel.js'
 import { dog } from '../src/dog.js'
 
 installCanvas()
 const [kind, path, json = '{}'] = process.argv.slice(2)
-const factory = {clock, bookcase, desk, deskChair, board, glass, human, child, shaker, jigger, bottle, mug, saucer, fridge, glassShelf, lamp, lampshade, spotlights, taps, espresso, grinder, jug, bean, spoon, strainer, scoop, corkscrew, coaster, toolMat, stool, banquette, loungeTable, sofa, secretary, wardrobe, bicycle, escooter, chest, curtain, loftBed, belongings, winter, summer, gramophone, bell, chalkboard, snacks, palm, fish, bird, squirrel, dog, drink, oktoberfest, waterfront, newYear, slab, counterFront, cofferedCeiling }
+const factory = {clock, bookcase, desk, deskChair, board, glass, human, child, shaker, jigger, bottle, mug, saucer, fridge, glassShelf, lamp, lampshade, spotlights, taps, espresso, grinder, jug, bean, spoon, strainer, scoop, corkscrew, coaster, toolMat, stool, banquette, loungeTable, sofa, secretary, wardrobe, bicycle, escooter, chest, curtain, loftBed, belongings, winter, summer, gramophone, bell, chalkboard, snacks, palm, fish, shark, bird, squirrel, dog, drink, oktoberfest, waterfront, newYear, slab, counterFront, cofferedCeiling }
 if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
   throw Error('Usage: npm run make -- ' + Object.keys(factory).join('|') + ' output.glb [JSON options]')
 }

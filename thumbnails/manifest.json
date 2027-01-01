@@ -301,6 +301,10 @@
       "thumbnail": "thumbnails/shaker.webp",
       "hash": "0026ba27c9332e0f4d31cc7f885cf9ad"
     },
+    "examples/shark.glb": {
+      "thumbnail": "thumbnails/shark.webp",
+      "hash": "d9503d5c1dd8a8a6cc6564ec3d5b78e7"
+    },
     "examples/shelf-bottle.glb": {
       "thumbnail": "thumbnails/shelf-bottle.webp",
       "hash": "fabf7d07cff22bfdf2533ee216ae1a38"

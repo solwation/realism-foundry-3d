@@ -1,3 +1,4 @@
+import { bends } from './swim.js'
 import * as THREE from 'three'
 // Species profiles and fin attachments from Lunden, in fractions of total length.
 const F = {
@@ -489,28 +490,6 @@ const speciesData = {
   eel: ['ål', 0.65],
 }
 
-// Store a travelling wave as two quadrature morphs. The same weights drive
-// the skin and its normals, including the eyes, fin roots and scale edges.
-function bends(g, length, amplitude) {
-  const { position, normal } = g.attributes
-  g.morphTargetsRelative = true
-  g.morphAttributes.position = []
-  g.morphAttributes.normal = []
-  for (const phase of [0, Math.PI / 2]) {
-    const offsets = [],
-      normals = []
-    for (let i = 0; i < position.count; i++) {
-      const tail = THREE.MathUtils.clamp(0.5 - position.getZ(i) / length, 0, 1)
-      const angle = phase - tail * F.flex.waves
-      const slope = amplitude * tail * (-2 * Math.sin(angle) + tail * F.flex.waves * Math.cos(angle))
-      offsets.push(length * amplitude * tail * tail * Math.sin(angle), 0, 0)
-      normals.push(0, 0, -slope * normal.getX(i))
-    }
-    g.morphAttributes.position.push(new THREE.Float32BufferAttribute(offsets, 3))
-    g.morphAttributes.normal.push(new THREE.Float32BufferAttribute(normals, 3))
-  }
-}
-
 export function fish({ species = 'perch', pose = 'swim', detail = 'full' } = {}) {
   if (
     !Object.hasOwn(speciesData, species) ||
@@ -522,7 +501,7 @@ export function fish({ species = 'perch', pose = 'swim', detail = 'full' } = {})
     g = buildFishSurface(name, detail === 'light')
   g.scale(length, length, length)
   const held = pose !== 'swim'
-  bends(g, length, species === 'eel' ? 0.23 : F.flex.amplitude)
+  bends(g, length, species === 'eel' ? 0.23 : F.flex.amplitude, F.flex.waves)
   const root = new THREE.Group()
   const mesh = new THREE.Mesh(
     g,
