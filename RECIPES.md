@@ -2938,6 +2938,31 @@ It is a mesh of its own, `Skin picture`, on copies of the skin's triangles with 
 both levels of detail, merged or not, and is kept in a GLB. It costs one draw call and about 30 triangles at low detail.
 A sleeve hides what it covers, and where no skin is left the answer is null. Only the host has the picture.
 
+### A head of your own
+
+`wearHead` puts a head that your project already has on a figure with a skeleton, in place of Foundry's:
+
+```js
+import { human, wearHead } from './realism-foundry-3d/people.js'
+
+const { root } = human({ skeleton: 'humanoid', hair: 'none', detail: 'low', meshes: 'merged' })
+const { mesh, frame, place, remove } = wearHead(root, head, { surface: [0, skinVertices], scale: [1, 1.05, 1] })
+```
+
+`head` is an indexed mesh with normals, in metres: +Y up, +Z ahead and the eyes at `y = 0`, with a neck that reaches
+at least 0.12 below them. **surface** is the run of its vertices that are skin (all by default), so that hair and beard
+keep their place. **scale** stretches it, and a first number below 0 mirrors it. **tint** multiplies the colour of the
+body's skin, to match the head: a colour, or a Three.js `Color` with values over 1 to lighten. **fit** changes single values of `headFit`,
+which says where the head sits and how the necks join. Set `hangs` further ahead for a head without chin or beard over its neck.
+
+Everything that hung on the figure's own head goes: face, hair, glasses, hat and earrings, so build it without them. The
+head's neck comes down onto the body's and follows its bones there, and the body's goes on up inside, so no gap shows as it
+turns. The geometry is not changed. Its material, morph targets and influences are shared, so what your project animates goes on working. Hang
+lids, a mouth or a hat on `frame`. `place` takes a point of the head to the figure as built. Call `remove` before you
+free the figure. `wearHeadSteps` does the same in short steps.
+
+It fits adults. `humanFace` and the gaze no longer show, and a mirrored head has not been tried in a GLB.
+
 ### Live face
 
 ```sh
