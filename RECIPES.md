@@ -1173,14 +1173,14 @@ generator for changes over time.
 
 ### Sofa and armchair
 
-An upholstered sofa on turned legs, with loose crowned cushions, a cord along
-their edges and a chaise on either side or none. One seat without a chaise is the
+An upholstered sofa on turned legs, with loose cushions, sewn edges and a chaise
+on either side or none. One seat without a chaise is the
 armchair. Select the `sofa` module.
 
 ```sh
 npm run make -- sofa corner.glb '{"chaise":"left","fabric":"blueGrey"}'
 npm run make -- sofa two-seater.glb '{"width":1.9,"chaise":"none","legs":"walnut"}'
-npm run make -- sofa chair.glb '{"width":0.89,"chaise":"none"}'
+npm run make -- sofa chair.glb '{"width":0.89,"chaise":"none","seam":"stitched"}'
 ```
 
 | Option | Default | Allowed | |
@@ -1192,9 +1192,12 @@ npm run make -- sofa chair.glb '{"width":0.89,"chaise":"none"}'
 | chaiseWidth, chaiseDepth | 0.9, 1.58 m | 0.7–1.1, 1.2–1.9 | |
 | fabric | sage | 13 plain colours | |
 | legs | oak | oak, walnut, black | |
-| detail | high | high, low | Low has no weave and coarser cushions |
+| seam | piped | piped, stitched | Raised cord or a fine seam along the cushions and arms |
+| detail | high | high, low | Low keeps the upper seam and omits the weave and individual stitches |
 
-The default is 12,360 triangles in two meshes, `Upholstery` and `Legs`. Low has 4,360.
+The default is 12,360 triangles in two meshes, `Upholstery` and `Legs`. Low has 3,784.
+The soft dip, pressed sides and corner creases are part of the shape. They stay
+in place when someone sits down.
 
 ```js
 import { sofa } from './src/realism-foundry-3d/sofa.js'
@@ -1205,8 +1208,8 @@ Everything a host needs follows the options, in metres in the sofa's own space.
 `seats` has a `seat` point for everyone, with `feet` on the floor or `legsUp` on
 the chaise. `root.userData.surfaces` is where things can lie. `root.userData.footprint`
 is what people walk into: `solid` backs and arms, and seats that can be stood on.
-A host with its own cloth passes `sofa(options, { cloth, wood })`. Then the weave is
-left out and the host's materials are used as they are.
+A host with its own cloth passes `sofa(options, { cloth, wood })`. The host supplies
+the fabric pattern and thread finish. The seam shape remains.
 
 ### Writing cabinet
 

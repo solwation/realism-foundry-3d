@@ -325,6 +325,7 @@
         "chaiseDepth":{"min":1.2,"max":1.9,"default":1.58,"when":{"chaise":["left","right"]}},
         "fabric":{"enum":["sage","sand","white","cream","greige","taupe","lightGrey","grey","blueGrey","olive","wine","charcoal","black"],"default":"sage"},
         "legs":{"enum":["oak","walnut","black"],"default":"oak"},
+        "seam":{"enum":["piped","stitched"],"default":"piped"},
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },

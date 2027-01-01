@@ -15,7 +15,7 @@
     },
     "examples/armchair.glb": {
       "thumbnail": "thumbnails/armchair.webp",
-      "hash": "bb123bb76143ffcc380bb3914af73743"
+      "hash": "958dba0a230a0105e40e7b0e03644823"
     },
     "examples/balloons.glb": {
       "thumbnail": "thumbnails/balloons.webp",
@@ -259,7 +259,7 @@
     },
     "examples/sofa.glb": {
       "thumbnail": "thumbnails/sofa.webp",
-      "hash": "064fd60b41287e2495bcd402bb7fa307"
+      "hash": "7b9b776e6d82be65fbe5c84e70e9e8e4"
     },
     "examples/spoon.glb": {
       "thumbnail": "thumbnails/spoon.webp",

@@ -91,3 +91,31 @@ test('the saved sofa and armchair reload with their parts and places', async () 
     assert.equal(scene.getObjectByName('Sofa').userData.seats.length, seats)
   }
 })
+
+test('the cushion rolls into the frame without shading the front like the underside', () => {
+  for (const detail of ['high', 'low']) {
+    const { root } = sofa({ chaise: 'none', width: .89, detail })
+    const front = new Vector3(0, 0, -1)
+    for (const x of [-.18, 0, .18]) for (const y of [.304, .313, .327]) {
+      const hit = new Raycaster(new Vector3(x, y, 1), front).intersectObject(root)[0]
+      assert.ok(hit.point.z > .44 && hit.normal.z > .82, JSON.stringify({ detail, x, y, hit: hit.normal }))
+    }
+  }
+})
+
+test('stitched and piped edges share the cut, seat positions and low detail budget', () => {
+  assert.deepEqual(catalog.recipes.sofa.parameters.seam.enum, ['piped', 'stitched'])
+  assert.throws(() => sofa({ seam: 'flat' }), RangeError)
+  const piped = sofa().root
+  for (const seam of ['stitched', 'piped']) {
+    const high = sofa({ seam }).root, low = sofa({ seam, detail: 'low' }).root
+    assert.deepEqual(high.userData, piped.userData)
+    assert.deepEqual(low.userData, piped.userData)
+    const cloth = high.getObjectByName('Upholstery')
+    assert.ok(cloth.material.map && cloth.material.normalMap && cloth.material.normalMap.channel === 1)
+    assert.ok(cloth.geometry.attributes.uv.array.some(u => u > 100))
+    assert.equal(low.getObjectByName('Upholstery').material.map, null)
+    assert.ok(triangles(low) <= 4360)
+    if (seam === 'stitched') assert.notDeepEqual(cloth.geometry.attributes.position.array, piped.children[0].geometry.attributes.position.array)
+  }
+})
