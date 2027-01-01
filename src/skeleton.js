@@ -272,7 +272,7 @@ function* layPalm(p, side, size, { height, gap: measure, place, thumb, flat, fre
 const short = (ring, seat) => `The feet do not reach a ring at ${ring.y} m from a seat at ${seat} m. Raise the ring or lower the seat`
 
 /** Lays a hand flat on a level surface, with the elbow as low as the surface's edge lets the arm hang. */
-function* restHand(p, side, size, { top, edge, arm }, gap, spent) {
+function* restHand(p, side, size, { top, edge, arm }, gap, body, spent) {
   const s = side === 'left' ? 1 : -1, shoulder = p.place(side + 'UpperArm'), length = (a, b) => p.rest.get(side + a).distanceTo(p.rest.get(side + b))
   const reach = .94*(length('UpperArm', 'LowerArm') + length('LowerArm', 'Hand')), near = edge + .035*size, x = s*.165*size
   // Near the trunk, with the elbow bent beside it, but the whole hand past the edge and no further than the arm goes.
@@ -287,9 +287,11 @@ function* restHand(p, side, size, { top, edge, arm }, gap, spent) {
     return way.lerp(v(-s*.12, 0, 1), .45).normalize().setY(-.06).normalize()
   }
   const height = yield* layPalm(p, side, size, { height: top + .03*size, gap, place, thumb: true, flat: true }, spent)
-  const free = () => arm(side) > .001
-  if (free()) return
-  if ((yield* least(.25, 1.75, function* (by) { if (spent()) yield; swing = by; layHand(p, side, place(height), v(-s, 0, 0)); return free() })) === null)
+  // The elbow goes out from the edge, and from a jacket as far as that lets it.
+  const free = () => arm(side) > .001, clear = function* () { return free() && (yield* body(side)) > .001 }
+  if (yield* clear()) return
+  const out = check => least(.25, 1.75, function* (by) { if (spent()) yield; swing = by; layHand(p, side, place(height), v(-s, 0, 0)); return yield* check() })
+  if ((yield* out(clear)) === null && (yield* out(function* () { return free() })) === null)
     throw RangeError(`The ${side} arm does not clear the edge of a surface at ${top} m. Lower it, raise the seat or move the edge`)
   swing += .02
   yield* layPalm(p, side, size, { height, gap, place, thumb: true, flat: true }, spent)
@@ -395,7 +397,7 @@ export function* sitSteps(p, seat, size, { under, over, gaps, hands, knees, rest
     if (plan.press) yield* plan.press()
   }
   if (rested) yield* rested()
-  for (const side of rest) yield* restHand(p, side, size, board, () => gaps(side, board.top), spent)
+  for (const side of rest) yield* restHand(p, side, size, board, () => gaps(side, board.top), between.arm, spent)
   // Over crossed knees the hand on its own thigh finds its place first.
   for (const side of crossing?.[1] === 'knee' ? [...hands].sort((a, b) => (b === crossing[0]) - (a === crossing[0])) : hands) {
     if (rest.includes(side)) continue

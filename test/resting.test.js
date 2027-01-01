@@ -4,6 +4,7 @@ import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { human } from '../src/people.js'
+import { crossings } from '../ci/crossings.js'
 import { pixelRows } from '../ci/pixels.js'
 import { installCanvas } from '../tools/node-canvas.js'
 
@@ -149,6 +150,39 @@ test('the hands and arms keep out of the body and of each other over crossed kne
       assert.ok(depth(own, torso).most < .002, `${JSON.stringify(options)}: ${side} hand in the shirt`)
       const lap = parts.Trousers ?? parts.Legs, near = Math.min(...own.map(p => Math.min(...[lap, parts.Skirt].filter(Boolean).flatMap(({ at }) => at.map(q => q.distanceTo(p))))))
       assert.ok(near < .04, `${JSON.stringify(options)}: ${side} hand is ${near} from the lap`)
+    }
+  }
+})
+
+test('the lower edge of a shirt or a jacket hangs level beside a crossed thigh', () => {
+  for (const [n, options] of [
+    {}, { detail: 'high' }, { height: 2.1, weight: 1, top: 'button-up', detail: 'high' }, { figure: 0, weight: -1, top: 'button-up' }, { top: 'roll-neck', weight: 1 },
+    { jacket: 'blazer', top: 'button-up', detail: 'high' }, { jacket: 'zip', top: 'roll-neck' }, { jacket: 'zip', figure: 0, weight: 1, detail: 'high' }, { jacket: 'blazer', figure: 0, bottom: 'skirt' }].entries()) {
+    const side = n%2 ? 'right' : 'left', name = side + JSON.stringify(options), { root } = human({ ...quick, ...options, legs: side + '-knee' }), parts = seen(root), size = (options.height ?? 1.75)/1.75, s = side === 'left' ? 1 : -1
+    const cloth = options.jacket ? 'Jacket' : 'Shirt', { array: rest } = root.getObjectByName(cloth).geometry.attributes.position, { at, bone, faces } = parts[cloth]
+    const low = faces.flat().reduce((least, i) => Math.min(least, rest[3*i+1]), Infinity), edge = [...new Set(faces.flat())].filter(i => rest[3*i+1] < low + .05*size && s*rest[3*i] > .08*size && !/Arm|Hand/.test(bone[i]))
+    // Cloth that follows the thigh rides up with it at the front. Then it ends inside the thigh and shows a torn edge.
+    const rise = edge.map(i => at[i].y - rest[3*i+1]), most = Math.max(...rise) - Math.min(...rise)
+    assert.ok(edge.length > 5 && most < .075*size, `${name}: ${most} of ${edge.length}`)
+  }
+})
+
+test('a jacket or a long sleeve keeps out of the surface, the trunk and the hands in every resting pose', () => {
+  const sleeve = /^(left|right)(LowerArm|Hand)$/, trunk = /^(hips|spine|chest|upperChest)$/
+  const through = (parts, some, others) => { const [a, b] = [some, others].map(([names, on]) => names.flatMap(name => parts[name]?.faces.filter(f => f.every(i => on.test(parts[name].bone[i]))).map(f => { const t = f.map(i => parts[name].at[i]); return [t, new T.Box3().setFromPoints(t)] }) ?? [])); return crossings(a, b) }
+  const worn = ['Jacket', 'Shirt', 'Sleeves', 'Tailoring']
+  for (const clothes of [{ jacket: 'blazer', top: 'button-up' }, { jacket: 'zip', top: 'roll-neck' }, { top: 'roll-neck' }]) for (const pose of [
+    { rest: 'both' }, { rest: 'right', feet: 'ring', ringHeight: .3, ...bar }, { rest: 'right', feet: 'ring', ringHeight: .3, ...bar, height: 1.9, weight: 1 }, { legs: 'right-ankle', rest: 'left' }, { legs: 'left-knee' }]) {
+    const name = JSON.stringify({ ...clothes, ...pose }), { root } = human({ ...quick, ...clothes, ...pose }), parts = seen(root)
+    for (const side of ['left', 'right']) if (pose.rest === side || pose.rest === 'both') rests(parts, side, pose, name)
+    if (pose.rest) assert.equal(through(parts, [worn, /./], [['Surface'], /./]), 0, name + ' surface')
+    assert.ok(through(parts, [[...worn, 'Skin'], sleeve], [['Jacket', 'Shirt'], trunk]) < 4, `${name} trunk ${through(parts, [[...worn, 'Skin'], sleeve], [['Jacket', 'Shirt'], trunk])}`)
+    assert.ok(through(parts, [['Skin'], /Hand$/], [worn, sleeve]) < 4, `${name} cuff ${through(parts, [['Skin'], /Hand$/], [worn, sleeve])}`)
+    // The hand goes on from the forearm.
+    const place = bone => root.getObjectByName(bone).getWorldPosition(v())
+    if (pose.legs !== 'left-knee') for (const side of ['left', 'right']) {
+      const bend = place(side + 'Hand').sub(place(side + 'LowerArm')).angleTo(place(side + 'MiddleProximal').sub(place(side + 'Hand')))
+      assert.ok(bend < .7, `${name} ${side} wrist ${bend}`)
     }
   }
 })

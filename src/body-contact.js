@@ -276,6 +276,8 @@ export function contacts(root, skeleton) {
     // Full thighs flatten more: by what they are thicker than most just above the knee.
     const size = p.rest.get(top + 'UpperLeg').distanceTo(p.rest.get(top + 'LowerLeg'))/.415, round = legs[0]().at(-1), across = round.ids.filter((_, i) => Math.abs(shares.at(-1)[i] - .75) < .05).map(i => round.mesh.geometry.attributes.position.getX(i)*(top === 'left' ? 1 : -1))
     const soft = Math.min(.03, Math.max(0, 1.5*(Math.max(...across) - Math.min(...across))/size - .27))
+    // Between the edges of an open jacket the shirt is outermost.
+    const body = ['Jacket', 'Shirt'].flatMap(name => figurePart(root, name) ?? [])
     let torso, other = {}
     const forearms = {}, seen = new Map()
     const between = {
@@ -305,7 +307,7 @@ export function contacts(root, skeleton) {
       // How far a forearm and its hand keep from the body.
       * arm(side) {
         if (spent()) yield
-        torso ??= yield* solid(limb([figurePart(root, 'Shirt') ?? figurePart(root, 'Skin')], /^(hips|spine|chest|upperChest)$/i)())
+        torso ??= yield* solid(limb(body.length ? body : [figurePart(root, 'Skin')], /^(hips|spine|chest|upperChest)$/i)())
         if (spent()) yield
         const points = (forearms[side] ??= limb(worn(), RegExp('^' + side + '(LowerArm|Hand|Thumb|Index|Middle|Ring|Little)')))().flatMap(({ position }) => each(position))
         return yield* leastFrom(points, [torso], seen, side, spent)
@@ -342,7 +344,7 @@ export function contacts(root, skeleton) {
     const size = p.rest.get('leftUpperLeg').distanceTo(p.rest.get('leftLowerLeg'))/.415, room = .0006*size, now = moves(), blend = new Matrix4(), q = new Vector3()
     const own = sides.map(side => new Set(all.flatMap(({ name }, i) => RegExp('^' + side + '(Upper|Lower)Leg').test(name) ? [i] : []))), legs = [[], []], faces = [[], []]
     const cloths = yield* mapped(surfaces, mesh => {
-      const { position, normal } = posed(mesh), { skinIndex, skinWeight } = mesh.geometry.attributes, index = mesh.geometry.index.array, points = []
+      const { position, normal } = posed(mesh), { skinIndex, skinWeight } = mesh.geometry.attributes, index = mesh.geometry.index.array, points = [], drawn = new Set(index)
       for (let i = 0; i < position.length/3; i++) {
         const share = own.map(bones => [0, 1, 2, 3].reduce((sum, k) => sum + (bones.has(skinIndex.array[4*i+k]) ? skinWeight.array[4*i+k]/255 : 0), 0)), n = share[0] >= share[1] ? 0 : 1
         points.push({ i, n, share: share[n], at: [...position.subarray(3*i, 3*i+3)] })
@@ -352,8 +354,9 @@ export function contacts(root, skeleton) {
         const face = [0, 1, 2].map(k => points[index[i+k]]), n = face[0].n
         if (face.every(point => point.n === n && point.share > .5)) faces[n].push(face)
       }
-      const cloth = { mesh, before: position, at: position.slice(), normal, moved: new Set() }
-      for (const point of points) if (point.share) { legs[point.n].push(point); point.cloth = cloth }
+      const cloth = { mesh, before: position, at: position.slice(), normal, drawn, moved: new Set() }
+      // What a jacket hides is not drawn and has no faces round it.
+      for (const point of points) if (point.share && drawn.has(point.i)) { legs[point.n].push(point); point.cloth = cloth }
       return cloth
     }, spent)
     // The flesh by the hip moves with the body, and behind the hip there is no leg to meet.
@@ -391,9 +394,10 @@ export function contacts(root, skeleton) {
       }
     }
     // Round the raised hip the seat of the trousers stays inside the shirt.
-    if (figurePart(root, 'Trousers') && figurePart(root, 'Shirt')) {
+    const over = figurePart(root, 'Jacket') ?? figurePart(root, 'Shirt')
+    if (figurePart(root, 'Trousers') && over) {
       if (spent()) yield
-      const mesh = figurePart(root, 'Shirt'), shirt = yield* signedDistance(corners({ ...posed(mesh), index: mesh.geometry.index.array }), spent)
+      const shirt = yield* signedDistance(corners({ ...posed(over), index: over.geometry.index.array }), spent)
       for (const [i, point] of legs[0].entries()) {
         if (!(i & 15) && spent()) yield
         if (q.fromArray(point.at).z > hips[0].z + .06*size) continue
@@ -404,7 +408,7 @@ export function contacts(root, skeleton) {
       }
     }
     for (const { cloth, at, i } of legs.flat()) if (cloth.moved.has(i)) cloth.at.set(at, 3*i)
-    for (const { mesh, before, at, normal: turn, moved } of cloths) {
+    for (const { mesh, before, at, normal: turn, drawn, moved } of cloths) {
       if (spent()) yield
       const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes, index = mesh.geometry.index.array, key = i => [0, 1, 2].map(k => Math.round(before[3*i+k]*1e5)).join()
       // The normals turn as far as the faces round each point do.
@@ -418,6 +422,7 @@ export function contacts(root, skeleton) {
       })
       for (let i = 0; i < position.count; i++) {
         if (!(i & 63) && spent()) yield
+        if (!drawn.has(i)) continue
         const a = flat(i), b = bent(i)
         if (!moved.has(i) && a.every((v, k) => Math.abs(v - b[k]) < 1e-4)) continue
         // Back to rest through the same weighted bones.

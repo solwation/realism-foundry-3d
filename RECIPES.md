@@ -2481,7 +2481,8 @@ clamped, and no hand is left in the air. A hand that holds something cannot rest
 The poses are found by measuring the finished skin and cloth against each other, so they take longer
 than a plain seat. The [table of times](#a-person-over-several-frames) has them. Where one thigh lies on
 the other both flatten, and that shape belongs to this pose: turn the legs with other bones only on a figure with
-`legs` set to `apart`. A long tie hangs straight down between the thighs and goes into a crossed one.
+`legs` set to `apart`. A shirt or a jacket hangs straight down beside a thigh that crosses the other, and follows the
+other thigh as usual. With a jacket the arms go outside its body and its sleeves clear of the surface. A long tie hangs straight down between the thighs and goes into a crossed one.
 
 ##### One mesh for a room full of people
 

@@ -184,9 +184,10 @@ const triangles = ({ geometry: { index } }, keep) => { const out = [], all = ind
 /**
  * Sews the jacket over the shirt of a figure at rest and leaves out what it hides.
  * `arm(i)` is how much of vertex i of the shirt goes with an arm, `ties(i)` its bones, and `shoulder`
- * and `lowerArm` places of joints on the left.
+ * and `lowerArm` places of joints on the left. `straight(p)` is how much of the cloth at a point hangs from the bone
+ * `hips` instead of lying on a thigh.
  */
-export function* sewJacket(root, mesh, { jacket: kind, jacketPattern: pattern, top, tie: knotted, height, detail }, { dye, arm, ties, shoulder, lowerArm, bones }, spent) {
+export function* sewJacket(root, mesh, { jacket: kind, jacketPattern: pattern, top, tie: knotted, height, detail }, { dye, arm, ties, shoulder, lowerArm, straight, hips, bones }, spent) {
   const size = height/1.75, mm = size/1000, room = detail === 'low', cut = cuts[kind], open = kind === 'blazer'
   const shirt = root.getObjectByName('Shirt'), body = vertices(shirt), normal = vertices({ geometry: { attributes: { position: shirt.geometry.attributes.normal } } })
   const arms = body.map((_, i) => arm(i)), rings = rims(shirt.geometry.index.array).sort((a, b) => b.reduce((s, i) => s + body[i].y, 0)/b.length - a.reduce((s, i) => s + body[i].y, 0)/a.length)
@@ -228,7 +229,8 @@ export function* sewJacket(root, mesh, { jacket: kind, jacketPattern: pattern, t
   if (spent()) yield
   // The jacket goes over to the bones of what is worn below. A shirt ends inside a skirt, so there it does at the
   // waistband. Over trousers it begins above the shirt's hem, and a raised thigh bends more cloth than one row.
-  const seat = bones && underneath(below ?? shirt), skirted = below?.name === 'Skirt'
+  const lying = bones && underneath(below ?? shirt), hanging = [[hips, 0, 0, 0], [255, 0, 0, 0]]
+  const seat = straight ? p => blend([[lying(p), 1 - straight(p)], [hanging, straight(p)]]) : lying, skirted = below?.name === 'Skirt'
   if (bones && below) {
     const [from, to, most] = skirted ? [-55, -15, 1].map((d, k) => k < 2 ? max(...vertices(below).map(p => p.y)) + d*mm : d) : [0, 80, .6].map((d, k) => k < 2 ? min(...hemRing.map(i => body[i].y)) + d*mm : d)
     if (spent()) yield
