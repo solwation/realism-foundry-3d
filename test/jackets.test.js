@@ -164,8 +164,8 @@ test('a raised arm lifts no skin through the cloth round the neck, and every bod
 })
 
 test('a rolled sleeve stays whole at any bend', () => {
-  for (const body of bodies) for (const detail of ['high', 'low']) {
-    const { root } = human({ ...base, ...body, detail }), what = JSON.stringify({ ...body, detail }), roll = part(root, 'Sleeves'), sides = faces(roll)
+  for (const sleeves of ['rolled', 'elbow']) for (const body of bodies) for (const detail of ['high', 'low']) {
+    const { root } = human({ ...base, ...body, detail, sleeves }), what = JSON.stringify({ ...body, detail, sleeves }), roll = part(root, 'Sleeves'), sides = faces(roll)
     const bend = (elbow, arm) => { part(root, 'leftLowerArm').rotation.x = -elbow*Math.PI/180; part(root, 'leftUpperArm').rotation.x = -arm*Math.PI/180; root.updateMatrixWorld(true) }
     const rest = placed(roll), { skinIndex, skinWeight } = roll.geometry.attributes, before = roll.skeleton.bones.map(bone => bone.matrixWorld.clone().invert())
     const normal = (at, [a, b, c]) => at[b].clone().sub(at[a]).cross(at[c].clone().sub(at[a]))
@@ -184,6 +184,21 @@ test('a rolled sleeve stays whole at any bend', () => {
       }
       assert.ok(turned < .055*all, `${(100*turned/all).toFixed(1)} % of the roll inside out at ${elbow} ${what}`)
     }
+  }
+})
+
+test('a sleeve rolled to the elbow ends just under it, with the arm whole from there', () => {
+  for (const body of bodies) for (const detail of ['high', 'low']) {
+    const { root } = human({ ...base, ...body, detail, sleeves: 'elbow', watch: 'left-classic' }), what = JSON.stringify({ ...body, detail })
+    const [elbow, wrist] = ['leftLowerArm', 'leftHand'].map(name => part(root, name).getWorldPosition(new Vector3()).y), left = name => { const mesh = part(root, name), at = placed(mesh); return { at, faces: faces(mesh).filter(face => face.every(i => at[i].x > .1)) } }
+    const lowest = mesh => Math.min(...placed(mesh).filter(p => p.x > 0).map(p => p.y)), end = lowest(part(root, 'Sleeves'))
+    const higher = end - lowest(part(human({ ...base, ...body, detail }).root, 'Sleeves'))
+    assert.ok(end < elbow - .03 && higher > .035*(body.height ?? 1.75)/1.75, `it ends ${((elbow - end)*1000).toFixed()} mm under the elbow, ${(higher*1000).toFixed()} higher than rolled ${what}`)
+    const skin = left('Skin'), middle = .5*(elbow + wrist), edges = new Map(), place = i => skin.at[i].toArray().map(v => Math.round(1e5*v)).join()
+    for (const face of skin.faces) for (let k = 0; k < 3; k++) { const [p, q] = [place(face[k]), place(face[(k + 1)%3])]; if (edges.has(q + ' ' + p)) edges.delete(q + ' ' + p); else edges.set(p + ' ' + q, skin.at[face[k]].y) }
+    // The skin is open only where the sleeve hides it.
+    for (const y of edges.values()) assert.ok(y > end || y < wrist, `the skin is open ${((end - y)*1000).toFixed()} mm under the sleeve ${what}`)
+    assert.ok(skin.faces.some(face => skin.at[face[0]].y < middle) && part(root, 'Watch'), what)
   }
 })
 

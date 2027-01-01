@@ -291,7 +291,7 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
   `'none'`. Skirts and dresses include opaque knit leggings underneath — no underwear
   and no bare body surface under clothes.
 - **Clothes & accessories:** `top` (`t-shirt`, `button-up`), `sleeves` (`rolled`,
-  `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, with `jacketColour` and
+  `elbow`, `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, with `jacketColour` and
   `jacketPattern`), `bottom` (`trousers`, `skirt`, `dress`), trainers (`shoes`,
   `shoeSize`, `shoeDetail`), hair, skin tones, glasses, and hats use the same option
   names as `human`, including all 18 named cloth colours and custom `#rrggbb` hex
@@ -2419,7 +2419,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   three buttons, `button-up` for rolled sleeves and seven buttons to the hem, `roll-neck` for a
   knitted jumper with long sleeves and a turned-down collar, or `christmas-jumper` for a Fair Isle
   knitted jumper with reindeer, pine trees, snowflakes, a ribbed crew-neck collar, cuffs and hem.
-- **sleeves** defaults to `rolled`. Choose `long` for a button-up with cuffs (works with or without a jacket).
+- **sleeves** defaults to `rolled`, a good way down the forearm. Choose `elbow` to roll them up to just below the elbow, or `long` for a button-up with cuffs (works with or without a jacket).
 - **tucked** defaults to `no`. Choose `yes` to tuck the shirt cleanly into the trouser waistband,
   showing the waistband, belt loops and button. Automatically enabled when wearing `braces`.
 - **braces** defaults to `none`. Choose `leather` for Bavarian-style leather suspenders with a

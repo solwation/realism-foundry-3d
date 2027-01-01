@@ -219,7 +219,9 @@ function* tailoring(part, index, points, { neck, sleeves, hem }, dye, mm, button
 // upper row is the shirt's actual cut, including its slope. The last rows
 // turn back over the cloth in the bar's double roll (8 mm over 29 mm).
 // At room distance it has fewer rows but keeps those round the elbow, where a sharp bend tore a coarser cut open.
-function* roll(part, sleeve, skin, dye, mm, low, spent) {
+// `up` rolls it so many mm higher: the cloth above the roll is shorter, the roll itself the same.
+const toElbow = 45
+function* roll(part, sleeve, skin, dye, mm, low, spent, up) {
   const centre = mean(sleeve), side = Math.sign(centre.x)
   const arm = skin.filter(p => Math.sign(p.x) === side && Math.abs(p.y-centre.y) < 230*mm)
   const angles = sleeve.map(p => Math.atan2(p.x-centre.x, p.z-centre.z))
@@ -227,7 +229,7 @@ function* roll(part, sleeve, skin, dye, mm, low, spent) {
   for (const [drop, extra, tone] of [[35, 10, .94], [66, 12, 1], [92, 9, .92], [118, 11, 1], [140, 10, .8],
     [140, 18, .72], [145, 19, .98], [154, 19, .92], [155, 17, .7], [157, 19, 1], [169, 19, .9], [171, 10, .52]].filter(([drop], i) => !low || [35, 66, 92, 118, 171].includes(drop) || i === 5)) {
     if (spent()) yield
-    const y = centre.y-drop*mm, slab = arm.filter(p => Math.abs(p.y-y) < 28*mm)
+    const y = centre.y-(drop > 118 ? drop-up : drop*(118-up)/118)*mm, slab = arm.filter(p => Math.abs(p.y-y) < 28*mm)
     const range = key => {
       const values = slab.map(p => p[key]), low = Math.min(...values), high = Math.max(...values)
       return [(low+high)/2, (high-low)/2 + extra*mm]
@@ -926,24 +928,25 @@ export function* dressHuman(root, { top, sleeves: length, jacket, pattern, ...o 
       // covered elbow faces, keeping all vertex numbers. Cut on the shared
       // rest surface in mm below the eyes, so all shapes have the same cut.
       const indices = body.geometry.index.array, covered = rest.map(([x, y]) => Math.abs(x) > 140 && y < -365 && y > -580)
-      const visible = []
+      const up = length === 'elbow' && !long && !jacketed ? toElbow : 0, visible = []
       for (let i = 0; i < indices.length; i += 3) {
         const a = indices[i], b = indices[i+1], c = indices[i+2]
-        if (!covered[a] || !covered[b] || !covered[c]) visible.push(a, b, c)
+        if (up || !covered[a] || !covered[b] || !covered[c]) visible.push(a, b, c)
       }
       body.geometry.setIndex(visible)
       if (!long && !jacketed) {
       // At room distance a little more of the arm goes, for the rows round the elbow.
-      if (detail === 'low') mark(body, rest.map(([x, y]) => Math.abs(x) > 140 && y < -300 && y > -580 && 3))
+      // A higher roll leaves skin in view that the cut above takes, so all of it is marked instead.
+      if (up || detail === 'low') mark(body, rest.map(([x, y]) => Math.abs(x) > 140 && y < (detail === 'low' ? -300 : -365) && y > up-580 && 3))
       const seam = new Set(cut.sleeves.flat()), armTies = bindTo(body, skin)
       const bind = p => seam.has(p) ? shirtTies(p) : armTies(p)
       const thread = pattern === 'plain' ? dye : new Color(0xffffff)
-      sleeves = yield* trim(mesh, 'Sleeves', 'poplin', bind, function* (part) { for (const edge of cut.sleeves) yield* roll(part, edge, skin, thread, mm, detail === 'low', spent) })
+      sleeves = yield* trim(mesh, 'Sleeves', 'poplin', bind, function* (part) { for (const edge of cut.sleeves) yield* roll(part, edge, skin, thread, mm, detail === 'low', spent, up) })
       const points = vertices(sleeves)
       for (const edge of rims(sleeves.geometry.index.array)) {
         const centre = mean(edge.map(i => points[i]))
         if (centre.y < mean(cut.sleeves[Number(centre.x > 0)]).y - 100*mm) {
-          yield* hang(root, sleeves, points, edge, 'sleeve', 'LowerArm', 95*mm, spent, 31*mm)
+          yield* hang(root, sleeves, points, edge, 'sleeve', 'LowerArm', (95-up)*mm, spent, 31*mm)
         }
       }
       }
