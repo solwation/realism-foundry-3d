@@ -3502,6 +3502,30 @@ npm run make -- dog visitor.glb '{"breed":"dachshund","pose":"sitting","collar":
 - **detail** is `full`, about 50,000 triangles, or `light`, about 15,000, for a phone or a
   dog across the room.
 
+### Proportions
+
+The shapes use the Fédération Cynologique Internationale breed standards as guides.
+At size 1 the beagle's elbow is 19.2 cm up, about half its height. The Labrador
+has a level back and a broad chest. The dachshund's 40.4 cm trunk is 1.76 times
+its height, with clearance close to a third of that height. The whippet arches over
+the loin and has the deepest tuck. The spitz uses the German Miniature Spitz as its
+reference, with a near-square frame (27.6 cm trunk). Trunk lengths here are the
+spans of the body profiles before adding muscles and coat. The ruff and haunches
+extend beyond that frame.
+
+These are measurements in centimetres on the standing, full-detail coat mesh.
+Width spans the shoulders near the elbow plane. For clearance, measure up the
+centre line at that plane and again 13% of the withers height behind the origin.
+Loose hairs are excluded. The standards do not prescribe all these dimensions.
+
+| Standard | Width from the front | Chest clearance | Belly clearance |
+| --- | ---: | ---: | ---: |
+| [Beagle](https://www.fci.be/Nomenclature/Standards/161g06-en.pdf) | 16.5 | 17.2 | 21.9 |
+| [Labrador](https://www.fci.be/Nomenclature/Standards/122g08-en.pdf) | 26.3 | 25.6 | 31.0 |
+| [Dachshund](https://www.fci.be/Nomenclature/Standards/148g04-en.pdf) | 14.6 | 7.4 | 10.7 |
+| [Whippet](https://www.fci.be/Nomenclature/Standards/162g10-en.pdf) | 17.0 | 22.2 | 32.7 |
+| [Spitz](https://www.fci.be/Nomenclature/Standards/097g05-en.pdf) | 17.0 | 11.4 | 13.6 |
+
 ### Move a dog
 
 The sync module is `dog`. The factory takes one to three seconds at full detail, so make the
@@ -3557,14 +3581,14 @@ except for the jaw and the tail.
 
 Loose hairs, one triangle each, stand on the coat. On a long coat, as on the spitz, a dense
 undercoat stands up and longer hairs lie over it, with a ruff, feathering on the legs and a
-brush on the tail. A collar presses the long coat, and the hair in front of it falls over its
-edge in uneven tufts. A black short coat has a sheen across the hairs, so the shoulder, ribs
+brush on the tail. The collar and tag follow the joints of the skin directly below them.
+The hair in front of the band falls over its edge in uneven tufts. A black short coat has a sheen across the hairs, so the shoulder, ribs
 and thigh can be seen. The sheen is `KHR_materials_anisotropy` with tangents, so keep
 `TANGENT` when you optimize a file. A viewer without that extension shows a plainer, rounder
 highlight. Nothing in the coat needs a shader of its own.
 
-The GLB keeps the skeleton, the pose and the two small hair textures, 2.6–3.1 MB at full
-detail and 0.9–1.0 MB light. It has no animation clips. To copy a loaded dog, use `clone`
+The GLB keeps the skeleton, the pose and the two small hair textures, about 2.35–3.1 MB at full
+detail and 0.85–1.0 MB light. It has no animation clips. To copy a loaded dog, use `clone`
 from Three.js SkeletonUtils. The studio lowers its exposure to 0.75 for dogs.
 
 Add a breed as one more entry in [dog-body.js](src/dog-body.js), and a coat in

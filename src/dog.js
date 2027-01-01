@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Ray, SkinnedMesh, Sphere, Uint16BufferAttribute, Uint8BufferAttribute, Vector3 } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Ray, SkinnedMesh, Sphere, Triangle, Uint16BufferAttribute, Uint8BufferAttribute, Vector3 } from 'three'
 import { breeds, partsOf } from './dog-body.js'
 import { coarse, details, dogSkinSteps, edgesOf, spread } from './dog-skin.js'
 import { coats, hairMaps, noise, painter, random } from './dog-coat.js'
@@ -133,7 +133,7 @@ export function* dogSteps(options = {}, spent = never, made) {
 
   const long = b.hair ?? 1, nk = frame.neck, nc = Math.cos(nk.up), ns = Math.sin(nk.up)
   // How far a point lies in front of the middle of the collar, along the neck. Only the neck and the chest around it count.
-  const strap = { wide: 1.05*Math.sqrt(T), thick: .32, puff: long > 1 ? .35 : .12 }, worn = collarColours[collar] !== null
+  const strap = { wide: 1.05*Math.sqrt(T), thick: .32, puff: long > 1 ? .06 : .12 }, worn = collarColours[collar] !== null
   const ahead = (x, y, z) => ns*(y - nk.o[1]) + nc*(z - nk.o[2]) - nk.length*.5
   // Long hair carries its colour over its neighbours, so no edge follows a part of the body.
   if (long > 1) {
@@ -225,7 +225,7 @@ export function* dogSteps(options = {}, spent = never, made) {
   if (spent()) yield
   addClaws()
   if (spent()) yield
-  if (collarColours[collar] !== null) root.add(...collarOf())
+  if (collarColours[collar] !== null) root.add(...yield* collarOf())
   root.updateMatrixWorld(true)
   root.traverse(m => { if (m.isSkinnedMesh) m.bind(rig.skeleton) })
 
@@ -305,10 +305,8 @@ export function* dogSteps(options = {}, spent = never, made) {
       // The end of a long hair follows the skin below it as much as its root.
       const sum = {}
       for (const w of [v, u]) for (let j = 0; j < 4; j++) if (weights[4*w + j]) sum[joints[4*w + j]] = (sum[joints[4*w + j]] ?? 0) + weights[4*w + j]
-      const most = Object.entries(sum).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4), all = most.reduce((t, [, w]) => t + w, 0)
-      const bytes = most.map(([, w]) => Math.round(w/all*255))
-      bytes[0] += 255 - bytes.reduce((t, w) => t + w, 0)
-      for (let j = 0; j < 4; j++) { J.push(most[j] ? +most[j][0] : 0); W.push(bytes[j] ?? 0) }
+      const { ids, bytes } = influences(sum)
+      J.push(...ids); W.push(...bytes)
     }
     // The next vertices along the skin, to find what lies under the end of a long hair.
     const beside = long > 1 && Array.from({ length: count }, () => [])
@@ -326,7 +324,7 @@ export function* dogSteps(options = {}, spent = never, made) {
       at.set(0, 0, 0); n.set(0, 0, 0)
       tri.forEach((u, k) => { at.x += position[3*u]*w[k]; at.y += position[3*u + 1]*w[k]; at.z += position[3*u + 2]*w[k]; n.x += normal[3*u]*w[k]; n.y += normal[3*u + 1]*w[k]; n.z += normal[3*u + 2]*w[k] })
       n.normalize()
-      if (region === 'jaw' && n.y > 0) continue
+      if (region === 'jaw' && n.y > 0 || p.socket > .46) continue
       // Where the hair points straight out, as at the end of the tail, it stands instead of lying over the skin.
       const outward = long > 1 ? Math.max(0, flow.fromArray(flows[which](at.x, at.y, at.z, p)).normalize().dot(n)) : 0
       if (long > 1) flow.fromArray(combed, 3*v)
@@ -345,6 +343,9 @@ export function* dogSteps(options = {}, spent = never, made) {
       wide.crossVectors(n, flow).multiplyScalar(mix(.065, .04, gloss)*Math.sqrt(T)*(light ? 1.5 : 1)*(.7 + .6*next()))
       flow.addScaledVector(wide, (next() - .5)*3)
       const tone = .82 + .36*next(), root = at.clone().addScaledVector(n, -.05)
+      // A coarse triangle can bridge a hollow at a joint or cut through a corner.
+      // Skip strands whose roots would miss the smooth skin there.
+      if (Math.abs(whole(root.x, root.y, root.z, lists.subarray(starts[v], starts[v + 1]))) > (light ? .5 : .2)) continue
       const tip = root.clone().addScaledVector(flow, l).addScaledVector(n, l*lift)
       for (const [e, k] of [[root.clone().add(wide), .86], [root.clone().sub(wide), .86], [tip, 1.12]]) put(e, n, own.map(q => q*tone*k), v)
     }
@@ -362,15 +363,15 @@ export function* dogSteps(options = {}, spent = never, made) {
       const way = flow.clone().multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn))
       if (worn && !free && !p.tail && at.y > b.trunk.at(-1)[2]) {
         const on = ahead(at.x, at.y, at.z)
-        if (on > .35 - strap.wide && on < strap.wide) return
+        if (on > .55 - strap.wide && on < strap.wide + .12) return
         if (on > 0 && at.z > nk.o[2]) l *= 1 - .4*bump(at.x, 3*S)
         if (on > 0 && on - l < strap.wide*1.3) {
           // The collar presses the coat. Hair in front of it falls over its edge in uneven tufts that leave the tag free.
           const y = nc*(at.y - nk.o[1]) - ns*(at.z - nk.o[2]), r = Math.hypot(at.x, y), around = Math.atan2(at.x, y)*r/1.5 + .3*clump, tuft = Math.floor(around), chance = noise(tuft*.77 + 3, 1.5, .5)
-          const reach = strap.wide*(.55 + .75*chance + .35*next())*(1 - .6*(y < 0 ? bump(at.x, 2.2*S) : 0))
+          const reach = strap.wide*(1 + .95*chance + .55*next())*(1 - .6*(y < 0 ? bump(at.x, 2.2*S) : 0))
           way.copy(flow)
           pull.copy(side).multiplyScalar((around - tuft - .5)*1.5*.7)
-          l = Math.min(l, on - strap.wide + reach); up = .3; broad = 1.25; pressed = true
+          l = Math.min(l, on - strap.wide + reach); up = .58; broad = 1.7; pressed = true
         } else if (on < 0 && at.z > nk.o[2]) { const tag = bump(at.x, 1.8)*bump(Math.max(0, -on - 3*S), 2*S); up *= 1 - .9*tag; l *= 1 - .55*tag }
         if (l < .4) return
       }
@@ -404,20 +405,22 @@ export function* dogSteps(options = {}, spent = never, made) {
     return m
   }
   function addFace() {
-    const { eye, R, yaw, on } = frame, { N, D } = frame.size, zz = frame.zz, seg = light ? 14 : 28
-    const iris = new Color(colours.eye), white = new Color(0x6d5a48), black = new Color(0x050404), brown = new Color(0x1d100a)
-    const wet = new MeshStandardMaterial({ name: 'Eye', vertexColors: true, roughness: .1 }), lidMaterial = new MeshPhysicalMaterial({ name: 'Eyelid', vertexColors: true, roughness: .55, specularIntensity: .5 })
+    const { eye, R, yaw, on } = frame, { N, D } = frame.size, zz = frame.zz, seg = light ? 11 : 28
+    const iris = new Color(colours.eye), sclera = new Color(0x311e16), black = new Color(0x050404), brown = new Color(0x1d100a)
+    const wet = new MeshStandardMaterial({ name: 'Eye', vertexColors: true, roughness: .13 }), lidMaterial = new MeshPhysicalMaterial({ name: 'Eyelid', vertexColors: true, roughness: .55, specularIntensity: .5 })
     for (const s of [1, -1]) {
       const side = s > 0 ? 'Left' : 'Right', c = Math.cos(yaw), n = Math.sin(yaw)
       // Eye space: x outward along the lids, y up, z out of the eye.
       const place = ([x, y, z]) => on([s*(eye[0] + c*x + n*z), eye[1] + y, eye[2] - n*x + c*z]), turn = v => { const a = place(v), o = place([0, 0, 0]); return a.map((q, i) => q - o[i]) }
-      const P = [], C = [], Nn = [], I = [], rings = [0, 5, 12, 16, 17.5, 21, 27, 33, 39, 44, 46, 49, 54, 64, 80, 105]
+      const P = [], C = [], Nn = [], I = [], rings = [0, 10, 17, 20, 22, 30, 38, 47, 51, 56, 61, 70, 85, 105]
       rings.forEach((deg, r) => { for (let k = 0; k < seg; k++) {
-        const a = deg*Math.PI/180, f = k/seg*2*Math.PI, q = R*(1 + .055*ease(-deg, -44, -14)), gx = -.06
+        const a = deg*Math.PI/180, f = k/seg*2*Math.PI, q = R*(1 + .055*ease(-deg, -44, -14)), gx = -.14
         const v = [Math.sin(a)*Math.cos(f) + gx*Math.cos(a), Math.sin(a)*Math.sin(f), Math.cos(a)], l = Math.hypot(...v), d = v.map(x => x/l)
         P.push(place(d.map(x => x*q))); Nn.push(turn(d))
-        const spoke = 1 + .22*Math.sin(k*2.4 + 3*Math.sin(k*1.7))*(deg > 17 && deg < 44)
-        const col = deg <= 16 ? black : deg < 46 ? iris.clone().multiplyScalar((.55 + .75*bump(deg - 30, 11))*spoke) : deg < 50 ? brown : white.clone().lerp(brown, ease(deg, 58, 80)*.8 + .1)
+        const spoke = 1 + .22*Math.sin(k*2.4 + 3*Math.sin(k*1.7))*(deg > 20 && deg < 51)
+        // A broad iris turns towards the muzzle. Shade it beneath the upper lid.
+        const shade = 1 - .6*ease(d[1], -.05, .38)
+        const col = deg <= 20 ? black : deg < 51 ? iris.clone().multiplyScalar((.53 + .77*bump(deg - 33, 11))*spoke*shade) : deg < 60 ? brown : sclera
         C.push(col.toArray().map(x => clamp(x)))
         if (r) { const a0 = (r - 1)*seg + k, a1 = (r - 1)*seg + (k + 1) % seg, b0 = a0 + seg, b1 = a1 + seg; I.push(...(s > 0 ? [a0, b0, b1, a0, b1, a1] : [a0, b1, b0, a0, a1, b1])) }
       } })
@@ -427,9 +430,9 @@ export function* dogSteps(options = {}, spent = never, made) {
         const near = survey(s*eye[0], ...place([0, up*R*1.3, R*.5]).slice(1), 'head'), fur = paint({ ...near, socket: 1 })
         const deep = [[-.02, 1.0], [-.02, 1.045], [.03, 1.1], [.12, 1.115], [.3, 1.115], [.7, 1.11], [1.3, 1.1]]
         deep.forEach(([back, r], j) => { for (let i = 0; i <= across; i++) {
-          const a = (i/across*2 - 1)*reach, e = (i/across*2 - 1), rimAt = (up > 0 ? .52*Math.sqrt(1 - e*e)*(1 - .12*e) + .03 : .36*Math.sqrt(1 - e*e)) + .02*e*up, t = up*(rimAt + back), q = R*(r + (up > 0 ? .012 : 0))
+          const a = (i/across*2 - 1)*reach, e = (i/across*2 - 1), rimAt = (up > 0 ? .4*Math.sqrt(1 - e*e)*(1 - .18*e) + .02 : .26*Math.sqrt(1 - e*e)) + .02*e*up, t = up*(rimAt + back), q = R*(r + (up > 0 ? .012 : 0))
           P.push(place([Math.sin(a)*q, Math.cos(a)*Math.sin(t)*q + .07*Math.sin(a)*q, Math.cos(a)*Math.cos(t)*q]))
-          const k = [1, 1, 1, .75, .4, .22, .18][j]
+          const k = [1, 1, 1, .96, .72, .35, .18][j]
           C.push(fur.map((v, m) => clamp(mix(v, rim[m], k))))
           if (j && i) { const m = across + 1, b1 = j*m + i, a1 = b1 - m; I.push(...((s > 0) === (up > 0) ? [a1 - 1, a1, b1, a1 - 1, b1, b1 - 1] : [a1 - 1, b1, a1, a1 - 1, b1 - 1, b1])) }
         } })
@@ -481,24 +484,61 @@ export function* dogSteps(options = {}, spent = never, made) {
       ride('Claws' + bone + side, bone + side, horn, P, null, I)
     }
   }
-  function collarOf() {
-    const id = Object.fromEntries(rig.order.map((n, i) => [n, i])), t = .5, at = nk.length*t, P = [], I = [], J = [], W = [], round = light ? 24 : 48
-    const near = parts.map((_, i) => i).filter(i => /neck|trunk|fore|head/.test(parts[i].region)), solid = (x, y, z) => { let f = 1e3; for (const i of near) { const { d, k, cut } = parts[i]; if (cut) continue; const e = d(Math.abs(x), y, z), h = Math.max(k - Math.abs(f - e), 0)/k; f = Math.min(f, e) - h*h*k/4 } return f }
+  // Hair tips and the collar share the strongest four influences from the skin.
+  // glTF requires a zero joint index for every weight that rounds down to zero.
+  function influences(sum) {
+    const best = Object.entries(sum).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4)
+    const total = best.reduce((t, [, w]) => t + w, 0), bytes = best.map(([, w]) => Math.round(w*255/total))
+    bytes[0] += 255 - bytes.reduce((t, w) => t + w, 0)
+    return { ids: Array.from({ length: 4 }, (_, j) => bytes[j] ? +best[j][0] : 0), bytes: Array.from({ length: 4 }, (_, j) => bytes[j] ?? 0) }
+  }
+  function* collarOf() {
+    const at = nk.length*.5, P = [], I = [], J = [], W = [], round = light ? 24 : 48
     const { wide, thick, puff } = strap
-    const world = (x, y, z) => [x, nk.o[1] + nc*y + ns*z, nk.o[2] - ns*y + nc*z], section = [[-1, 0], [-.94, .8], [-.8, 1], [.8, 1], [.94, .8], [1, 0]]
-    const reach = []
-    for (let i = 0; i < round; i++) {
-      const a = i/round*2*Math.PI, dx = Math.sin(a), dy = Math.cos(a)
-      const far = [-1, 0, 1].map(e => { let lo = 1, hi = 12*T; for (let n = 0; n < 22; n++) { const m = (lo + hi)/2; if (solid(...world(dx*m, dy*m, at + e*wide)) < 0) lo = m; else hi = m } return lo })
-      const rise = Math.max(0, far[1] - (far[0] + far[2])/2)
-      reach.push([far[0] + rise, far[2] + rise])
+    const section = light && long > 1
+      ? [[-1, -.15], [-.91, .94], [-.27, 1.22], [.27, 1.22], [.91, .94], [1, -.15]]
+      : [[-1, -.15], [-.94, .8], [-.8, 1], [.8, 1], [.94, .8], [1, -.15]]
+    // Cast out from the neck through the actual triangulated skin. Each edge of
+    // the band must bend with the coat below it when the head drops or turns.
+    const faces = [], ray = new Ray(), tri = new Triangle(), hit = new Vector3(), bary = new Vector3()
+    const offset = i => ahead(position[3*i], position[3*i + 1], position[3*i + 2])
+    for (let i = 0; i < index.length; i += 3) {
+      const a = offset(index[i]), b = offset(index[i + 1]), c = offset(index[i + 2])
+      if (Math.min(a, b, c) <= wide && Math.max(a, b, c) >= -wide) faces.push(i)
     }
-    for (let i = 0; i < round; i++) section.forEach(([e, o], j) => {
-      const a = i/round*2*Math.PI, r = mix(reach[i][0], reach[i][1], (e + 1)/2) + puff*.6 + o*thick, m = section.length
-      P.push(...world(Math.sin(a)*r, Math.cos(a)*r, at + e*wide).map(v => v*scale))
-      J.push(id.Neck, id.Nape, 0, 0); W.push(128, 127, 0, 0)
-      if (j) { const n = (i + 1) % round; I.push(i*m + j - 1, i*m + j, n*m + j, i*m + j - 1, n*m + j, n*m + j - 1) }
-    })
+    function fit(angle, e) {
+      const z = at + e*wide, y = Math.cos(angle)
+      ray.origin.set(0, nk.o[1] + ns*z, nk.o[2] + nc*z)
+      ray.direction.set(Math.sin(angle), nc*y, -ns*y)
+      let radius = Infinity, face
+      for (const i of faces) {
+        tri.a.fromArray(position, 3*index[i])
+        tri.b.fromArray(position, 3*index[i + 1])
+        tri.c.fromArray(position, 3*index[i + 2])
+        if (!ray.intersectTriangle(tri.a, tri.b, tri.c, false, hit)) continue
+        const r = hit.distanceTo(ray.origin)
+        if (r >= radius) continue
+        radius = r
+        face = i
+        tri.getBarycoord(hit, bary)
+      }
+      if (face === undefined) throw Error('Collar misses the neck of ' + breed)
+      const sum = {}
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) {
+        const v = 4*index[face + k] + j
+        if (weights[v]) sum[joints[v]] = (sum[joints[v]] ?? 0) + bary.getComponent(k)*weights[v]
+      }
+      return { radius, ...influences(sum) }
+    }
+    for (let i = 0; i < round; i++) {
+      if (spent()) yield
+      section.forEach(([e, o], j) => {
+        const { radius, ids, bytes } = fit(i/round*2*Math.PI, e), m = section.length
+        P.push(...ray.at(radius + puff*.6 + o*thick, hit).multiplyScalar(scale).toArray())
+        J.push(...ids); W.push(...bytes)
+        if (j) { const n = (i + 1) % round; I.push(i*m + j - 1, i*m + j, n*m + j, i*m + j - 1, n*m + j, n*m + j - 1) }
+      })
+    }
     const g = new BufferGeometry()
     g.setAttribute('position', new Float32BufferAttribute(P, 3))
     g.setAttribute('skinIndex', new Uint16BufferAttribute(J, 4))
@@ -508,7 +548,7 @@ export function* dogSteps(options = {}, spent = never, made) {
     const band = new SkinnedMesh(g, new MeshStandardMaterial({ name: 'Collar ' + collar, color: collarColours[collar], roughness: .5 }))
     band.name = 'Collar'
     // A ring and a round tag below the throat.
-    const brass = material('brass'), bottom = (reach[round/2][0] + reach[round/2][1])/2 + puff + thick, RP = [], RI = [], hang = (x, down, out) => [x, nk.o[1] - nc*bottom + ns*at - down, nk.o[2] + ns*bottom + nc*at + out], ring = (down, R, r) => {
+    const brass = material('brass'), anchor = fit(Math.PI, 0), bottom = anchor.radius + puff*.6 + thick, RP = [], RI = [], hang = (x, down, out) => [x, nk.o[1] - nc*bottom + ns*at - down, nk.o[2] + ns*bottom + nc*at + out], ring = (down, R, r) => {
       const m = light ? 14 : 28, n = light ? 5 : 8, start = RP.length/3
       for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
         const a = i/m*2*Math.PI, c = j/n*2*Math.PI, q = R + r*Math.cos(c)
@@ -523,8 +563,8 @@ export function* dogSteps(options = {}, spent = never, made) {
     for (let i = 0; i < m; i++) face.forEach(([r, h], j) => { const a = i/m*2*Math.PI; RP.push(...hang(r*Math.sin(a), 1.75 - r*Math.cos(a), .1 + h).map(v => v*scale)); if (j) { const n = (i + 1) % m, k = face.length; RI.push(start + i*k + j - 1, start + i*k + j, start + n*k + j, start + i*k + j - 1, start + n*k + j, start + n*k + j - 1) } })
     const rg = new BufferGeometry(), total = RP.length/3
     rg.setAttribute('position', new Float32BufferAttribute(RP, 3))
-    rg.setAttribute('skinIndex', new Uint16BufferAttribute(Array.from({ length: total }, () => [id.Neck, id.Nape, 0, 0]).flat(), 4))
-    rg.setAttribute('skinWeight', new Uint8BufferAttribute(Array.from({ length: total }, () => [128, 127, 0, 0]).flat(), 4, true))
+    rg.setAttribute('skinIndex', new Uint16BufferAttribute(Array.from({ length: total }, () => anchor.ids).flat(), 4))
+    rg.setAttribute('skinWeight', new Uint8BufferAttribute(Array.from({ length: total }, () => anchor.bytes).flat(), 4, true))
     rg.setIndex(RI)
     rg.computeVertexNormals()
     const tag = new SkinnedMesh(rg, brass)
@@ -538,7 +578,7 @@ export function* dogSteps(options = {}, spent = never, made) {
   const lowest = group => { let least = Infinity; for (const i of members[group]) least = Math.min(least, coatMesh.getVertexPosition(i, v).y); return least/scale }
   Object.assign(low, { chest: S0.y - Math.min(...b.trunk.map(r => r[2])) + .5, hips: H0.y - b.trunk[1][2] + .5, sit: H0.y*.3, neck: 1.2 })
   const rests = long > 1 ? .45 : .05*T // the hair lies between the skin and the ground
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     rig.pose({ hips: 0, chest: 0 })
     low.chest += rests - lowest('trunk')
     if (spent()) yield

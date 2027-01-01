@@ -3,11 +3,11 @@ import { drain, never } from './steps.js'
 
 // The anatomy of a dog, in centimetres, standing, front along +Z and ground at y = 0.
 // Trunk rows are [z, top, bottom, half width]. Joints are [x, y, z] of the left side.
-// Sizes are typical adults of each breed, estimated from general knowledge.
+// Sizes are typical adults of each breed, with proportions described in RECIPES.md.
 export const breeds = {
   beagle: {
     withers: 37, coat: 'tricolour', build: 1, bone: 1.14, muscle: 1, foot: 1.12,
-    trunk: [[-18.6, 33, 24.5, 4.2], [-15, 35, 21.6, 5.8], [-9, 36.2, 21, 6.1], [-3, 35.9, 20.4, 6], [3, 35.7, 18.9, 6.9], [9, 36.3, 17.6, 7.4], [14, 36.6, 17.8, 7.2], [18.2, 34, 19.8, 6.2]],
+    trunk: [[-18.6, 32, 24.5, 4], [-15, 35, 22.4, 5.3], [-9, 36, 22.6, 5.4], [-3, 36.1, 21.3, 5.7], [3, 36.2, 18.4, 6.8], [9, 36.7, 17.8, 6.9], [14, 36.8, 18, 5.9], [18.2, 34, 20.8, 4.5]],
     neck: { base: [29.5, 12.5], joint: [45.6, 20.8], from: [6.4, 7.6], to: [4.4, 4.7] },
     fore: { scapula: [3, 34.5, 10], shoulder: [4.7, 25, 16.2], elbow: [6, 19.2, 10.3], wrist: [5.5, 6.8, 11.4], paw: [5.6, 2.3, 13] },
     hind: { hip: [4.6, 30, -12.5], stifle: [6.4, 20.4, -7.9], hock: [5.7, 10.4, -17], paw: [5.6, 2.3, -15.9] },
@@ -17,27 +17,27 @@ export const breeds = {
   },
   labrador: {
     withers: 57, coat: 'chocolate', build: 1.5, bone: 1.8, muscle: 1.6, foot: 1.74,
-    trunk: [[-28, 51, 36, 7], [-22, 54.8, 31, 10], [-13, 56, 29.4, 10.6], [-4, 55.8, 28.2, 10.8], [5, 55.6, 26.8, 12], [14, 56.4, 25.6, 12.6], [22, 56.6, 26.2, 12], [28, 52, 30, 9.8]],
+    trunk: [[-28, 52, 37, 6.5], [-22, 54.8, 32, 8.6], [-13, 55.8, 32.2, 9.2], [-4, 56, 30, 10.1], [5, 56.3, 27.1, 11.8], [14, 56.6, 26.5, 11.6], [22, 56.6, 27, 9.4], [28, 52, 31, 7.3]],
     neck: { base: [46.5, 19.5], joint: [66.6, 29], from: [10.8, 12.4], to: [8.8, 9] },
     fore: { scapula: [4.6, 53.5, 15], shoulder: [6.9, 38.5, 24], elbow: [9.4, 29.6, 16], wrist: [8.6, 10.2, 17.6], paw: [8.8, 3.4, 20] },
     hind: { hip: [7.2, 46.5, -19], stifle: [9.8, 31.6, -11.8], hock: [8.8, 15.8, -25.6], paw: [8.7, 3.4, -24] },
     head: { pitch: -.12, skull: 1.3, width: 1.1, muzzle: 1.08, snout: 1.46, depth: 1.36, eye: 1.12 },
     ear: { kind: 'hanging', length: .66, width: .86, root: .5, out: .17 },
-    tail: { base: [52, -27], length: 33, r: [4.1, 1.3], up: [-.3, -.2, -.05, .08, .18, .22] }
+    tail: { base: [49.3, -27], length: 33, r: [3.7, 1.3], up: [-.36, -.27, -.12, .02, .12, .18] }
   },
   dachshund: {
     withers: 23, coat: 'black-and-tan', build: .88, bone: 1.05, muscle: .8, foot: 1,
-    trunk: [[-20, 20, 12, 3.8], [-16, 22, 10.2, 5.3], [-9, 22.8, 9.8, 5.6], [-2, 22.5, 9.2, 5.8], [5, 22.3, 8, 6.4], [12, 22.9, 7.2, 6.8], [17, 22.7, 7.8, 6.5], [21, 20.8, 10, 5.2]],
+    trunk: [[-19.8, 19, 12, 3.8], [-16, 21.5, 11.1, 4.6], [-9, 22.1, 11.6, 4.8], [-2, 22.3, 10.4, 5.3], [5, 22.5, 8.1, 6.1], [12, 22.9, 8, 6.2], [17, 22.7, 8.2, 5.2], [20.6, 20.8, 10, 4]],
     neck: { base: [17, 15.5], joint: [31.6, 23], from: [5.4, 6.4], to: [3.8, 4] },
     fore: { scapula: [2.8, 21.5, 11], shoulder: [4.4, 14, 18], elbow: [6.2, 9.8, 11.4], wrist: [5.2, 4.6, 12.2], paw: [5.6, 2.05, 13.6] },
     hind: { hip: [4, 18.4, -13.8], stifle: [5.9, 12, -9.4], hock: [5.3, 6.6, -17.4], paw: [5.3, 2.05, -16] },
     head: { pitch: -.14, skull: .93, width: .88, muzzle: .98, snout: .84, depth: .8, eye: .95 },
     ear: { kind: 'hanging', length: .98, width: .98, root: .2 },
-    tail: { base: [20, -19], length: 21, r: [1.4, .45], up: [-.1, 0, .12, .25, .35, .42] }
+    tail: { base: [19, -19], length: 21, r: [1.4, .45], up: [-.1, 0, .12, .25, .35, .42] }
   },
   whippet: {
     withers: 48, coat: 'blue', build: 1.12, bone: 1.02, muscle: 1.25, foot: 1.14,
-    trunk: [[-22, 41, 32, 3.8], [-17.5, 44.6, 30.5, 5.4], [-10, 47.4, 32, 5.3], [-3, 47.9, 31, 5.2], [4, 47.2, 26.6, 6.2], [11, 47.2, 23, 6.7], [17, 47.4, 23.6, 6.2], [21.5, 43, 27.5, 4.9]],
+    trunk: [[-22, 40, 32, 3.8], [-17.5, 44.6, 31, 5], [-10, 47.8, 32.6, 4.8], [-5, 48.6, 32.3, 4.9], [1, 47.7, 29, 5.5], [7, 47, 24, 6.2], [12, 47.2, 23, 6], [17, 47.4, 24.3, 5.1], [21.5, 43, 28.5, 3.9]],
     neck: { base: [40, 15], joint: [61.6, 24.6], from: [5.4, 6.8], to: [3.5, 3.9] },
     fore: { scapula: [2.6, 45.5, 12.5], shoulder: [4.2, 33.4, 19], elbow: [5.4, 26, 12.2], wrist: [4.8, 8.8, 13.4], paw: [5, 2.6, 15.2] },
     hind: { hip: [4, 39, -14.5], stifle: [5.8, 27.4, -8.2], hock: [5.1, 13.4, -21.4], paw: [5, 2.6, -19.9] },
@@ -47,7 +47,7 @@ export const breeds = {
   },
   spitz: {
     withers: 28, coat: 'cream', build: .85, bone: .92, muscle: .98, foot: .86, hair: 2.5,
-    trunk: [[-13.6, 26, 16, 5.4], [-11, 28, 13.6, 7], [-6, 28.8, 12.6, 7.4], [-1, 28.4, 12.2, 7.5], [4, 28.8, 11.4, 8], [8, 30, 11.2, 8.4], [11, 30.4, 12.4, 8.2], [14, 29, 16, 7]],
+    trunk: [[-13.6, 26, 16, 5.1], [-11, 28, 14.6, 6.2], [-6, 28.4, 14, 6.4], [-1, 28.2, 13, 6.8], [4, 28.8, 12, 7.4], [8, 29, 11.9, 7.1], [11, 29.5, 13, 6.3], [14, 28, 16, 5.2]],
     neck: { base: [23, 8.5], joint: [34.4, 13.5], from: [8, 9.4], to: [7, 7.2] },
     fore: { scapula: [2.6, 26, 7], shoulder: [4, 19, 12], elbow: [5, 14.4, 7], wrist: [4.6, 5.4, 7.8], paw: [4.7, 1.8, 9] },
     hind: { hip: [4, 22, -8.4], stifle: [5.4, 15, -4.8], hock: [4.8, 7.8, -12], paw: [4.7, 1.8, -11] },
@@ -82,8 +82,10 @@ export function partsOf(breed, thicker = 1) {
   const mix = (p, q, t) => p.map((v, i) => v + (q[i] - v)*t), off = (p, x, y, z) => [p[0] + x, p[1] + y, p[2] + z]
   const claws = [], side = [1, 0, 0], { loin: [, loinZ], chest: [, chestZ] } = spineOf(b)
 
-  add(loft(b.trunk, { power: 2.15, egg: .1, soft: 4 }), 2, .9, { region: 'trunk', bone: (x, y, z) => { const l = ease(z, loinZ - 5*T, loinZ + 5*T), c = ease(z, chestZ - 5*T, chestZ + 5*T); return [['Hips', 1 - l], ['Loin', l*(1 - c)], ['Chest', c]] } })
-  add(ball([0, b.trunk.at(-1)[2] + 5.2*T, b.trunk.at(-1)[0] - 1.6*T], [5*T, 6*T, 3.6*T]), 3, .8, { region: 'trunk', bone: 'Chest' })
+  add(loft(b.trunk, { power: 2, egg: .12, soft: 4 }), 2, .9, { region: 'trunk', bone: (x, y, z) => { const l = ease(z, loinZ - 5*T, loinZ + 5*T), c = ease(z, chestZ - 5*T, chestZ + 5*T); return [['Hips', 1 - l], ['Loin', l*(1 - c)], ['Chest', c]] } })
+  // The breastbone curves up from the keel between the shoulders.
+  const keel = b.trunk.at(-3), chest = b.trunk.at(-1)
+  add(cone([0, keel[2] + 3*T, keel[0]], [0, chest[2] + 4.7*T, chest[0] - .4*T], 3*T, 2.7*T, { mid: .55*T }), 2.9, .85, { region: 'trunk', bone: 'Chest' })
   // Neck, from between the shoulders to the skull.
   const [by, bz] = neck.base, [jy, jz] = neck.joint
   const lean = Math.atan2(jz - bz, jy - by), length = Math.hypot(jz - bz, jy - by), up = Math.PI/2 - lean
@@ -92,26 +94,30 @@ export function partsOf(breed, thicker = 1) {
   // The nape runs from the back of the skull into the neck.
   add(cone(placed([0, jy, jz], head.pitch, [0, 1.3*head.skull, .6*head.skull]), placed([0, by, bz], up, [0, neck.from[1]*.42, length*.35]), 3*head.skull, neck.from[1]*.5), 3, .7, { region: 'neck', bone: parts.at(-1).bone })
 
-  // Forelimb.
-  add(cone(fore.scapula, fore.shoulder, 2.6*m, 2.5*m, { flat: [side, .7] }), 3.5, .8, { region: 'fore', bone: [['Chest', .45], ['Shoulder', .55]] })
-  add(cone(fore.shoulder, fore.elbow, 2.3*m, 2*m, { flat: [side, .85] }), 3, .7, { region: 'fore', bone: 'UpperArm' })
-  add(cone(mix(fore.scapula, fore.elbow, .45), off(fore.elbow, 0, .6, -.8), 2.9*m, 1.2*m, { flat: [side, .6] }), 2, .7, { region: 'fore', bone: run(mix(fore.scapula, fore.elbow, .45), fore.elbow, 'Shoulder', 'UpperArm') })
-  add(cone(fore.elbow, fore.wrist, 1.75*g, 1.12*g, { mid: .12*g }), 1.1, .5, { region: 'fore', bone: 'Forearm' })
-  add(ball(off(fore.elbow, 0, .5, -1.5*g), [.8*g, 1.2*g, .8*g]), 1, .5, { region: 'fore', bone: [['UpperArm', .4], ['Forearm', .6]] })
+  // The blade lies against the ribs. The triceps tapers to the point of the elbow
+  // behind the upper arm, with a much narrower forearm below the joint.
+  const blade = off(fore.scapula, 1.95*T, -1.5*T, -.6*T), point = off(fore.shoulder, 1.1*T, 0, 0)
+  const triceps = mix(blade, fore.elbow, .48)
+  add(cone(blade, point, 2.3*m, 2.1*m, { flat: [side, .74], mid: .85*m }), 1.8, .85, { region: 'fore', bone: [['Chest', .45], ['Shoulder', .55]] })
+  add(cone(point, fore.elbow, 2.3*m, 1.75*g, { flat: [side, .86], mid: .4*m }), breed === 'labrador' ? 3.4 : 2.25, .75, { region: 'fore', bone: 'UpperArm' })
+  add(cone(off(triceps, .55*T, 0, -.8*T), off(fore.elbow, 0, .45*g, -1.2*g), 3.5*m, 1.32*g, { flat: [side, .65], mid: .35*m }), 1.9, .75, { region: 'fore', bone: run(triceps, fore.elbow, 'Shoulder', 'UpperArm') })
+  add(cone(fore.elbow, fore.wrist, 2.05*g, 1.13*g, { flat: [side, .94], mid: .06*g }), 1, .53, { region: 'fore', bone: 'Forearm' })
+  add(ball(off(fore.elbow, 0, .4*g, -1.65*g), [.87*g, 1.3*g, .95*g]), .8, .55, { region: 'fore', bone: [['UpperArm', .4], ['Forearm', .6]] })
   add(ball(off(fore.wrist, 0, 0, .1), [1.15*g, 1.4*g, 1.15*g]), 1, .4, { region: 'fore', bone: [['Forearm', .5], ['Wrist', .5]] })
   add(ball(off(fore.wrist, .2, -.8*g, -.86*g), [.36*g, .42*g, .36*g]), .4, .3, { region: 'pad', bone: 'Wrist' })
   add(cone(fore.wrist, off(fore.paw, 0, .5, -.4), 1.05*g, 1.3*foot), .6, .4, { region: 'fore', bone: 'Wrist' })
   paw(fore.paw, 1, 'FrontPaw', 'Wrist')
 
-  // Hind limb.
-  const ischium = [hind.hip[0]*.72, hind.hip[1] - 1.2, hind.hip[2] - 6*m]
-  add(ball(off(hind.hip, -.6, .8, .6), [3*m, 5*m, 5.6*m]), 3, .8, { region: 'hind', bone: [['Hips', .6], ['Thigh', .4]] })
-  add(cone(hind.hip, hind.stifle, 5.2*m, 2.9*m, { flat: [side, .58], mid: .5 }), 2.2, .7, { region: 'hind', bone: 'Thigh' })
-  add(cone(ischium, mix(hind.stifle, hind.hock, .3), 3*m, 1.5*m, { flat: [side, .75], mid: .5 }), 2.2, .7, { region: 'hind', bone: (x, y, z) => { const t = along(ischium, mix(hind.stifle, hind.hock, .3), x, y, z), e = ease(t, .55, 1); return [['Hips', .55*(1 - t)], ['Shin', e], ['Thigh', 1 - .55*(1 - t) - e]] } })
-  add(ball(off(hind.stifle, 0, -.4, .5), [1.7*g, 2.1*g, 1.6*g]), 1.6, .6, { region: 'hind', bone: [['Thigh', .5], ['Shin', .5]] })
-  add(cone(hind.stifle, hind.hock, 2.1*g, 1*g, { mid: .1 }), 1.2, .5, { region: 'hind', bone: 'Shin' })
-  add(cone(off(mix(hind.stifle, hind.hock, .12), 0, -.2, -1.2), off(mix(hind.stifle, hind.hock, .6), 0, .4, -1), 1.7*m, .7*g), 1.2, .5, { region: 'hind', bone: 'Shin' })
-  const heel = off(hind.hock, 0, 1*g, -1.35*g)
+  // Keep the gluteal mass below the spine. The quadriceps projects forward
+  // above the kneecap and the hamstrings sweep back towards the pelvis.
+  const ischium = [hind.hip[0]*.72, hind.hip[1] - 1.8*m, hind.hip[2] - 4.9*m]
+  add(ball(off(hind.hip, -.55*m, -.6*m, .6*m), [3*m, 4.2*m, 5.5*m]), 2.4, .9, { region: 'hind', bone: [['Hips', .6], ['Thigh', .4]] })
+  add(cone(mix(hind.hip, hind.stifle, .16), hind.stifle, 4.85*m, 2.45*m, { flat: [side, .59], mid: 1.2*m }), 2.4, .78, { region: 'hind', bone: 'Thigh' })
+  add(cone(ischium, mix(hind.stifle, hind.hock, .3), 3.65*m, 1.6*m, { flat: [side, .76], mid: .85*m }), 2.7, .8, { region: 'hind', bone: (x, y, z) => { const t = along(ischium, mix(hind.stifle, hind.hock, .3), x, y, z), e = ease(t, .55, 1); return [['Hips', .55*(1 - t)], ['Shin', e], ['Thigh', 1 - .55*(1 - t) - e]] } })
+  add(ball(off(hind.stifle, 0, -.2*g, .8*g), [1.45*g, 1.75*g, 1.45*g]), 1, .65, { region: 'hind', bone: [['Thigh', .5], ['Shin', .5]] })
+  add(cone(hind.stifle, hind.hock, 1.9*g, .85*g, { mid: -.08*g }), 1.1, .56, { region: 'hind', bone: 'Shin' })
+  add(cone(off(mix(hind.stifle, hind.hock, .12), 0, -.2, -1.2), off(mix(hind.stifle, hind.hock, .6), 0, .4, -1), 2.15*m, .78*g, { mid: .4*m }), 1, .55, { region: 'hind', bone: 'Shin' })
+  const heel = off(hind.hock, 0, 1.15*g, -1.55*g)
   add(cone(off(mix(hind.stifle, hind.hock, .55), 0, .3, -1), heel, .7*g, .55*g), .5, .4, { region: 'hind', bone: run(mix(hind.stifle, hind.hock, .8), heel, 'Shin', 'Hock') })
   add(ball(off(hind.hock, 0, 0, 0), [1.12*g, 1.3*g, 1.25*g]), .6, .4, { region: 'hind', bone: [['Shin', .5], ['Hock', .5]] })
   add(cone(heel, off(hind.hock, 0, -1.6*g, -.1), .62*g, .8*g), .6, .4, { region: 'hind', bone: 'Hock' })
@@ -183,7 +189,7 @@ export function partsOf(breed, thicker = 1) {
     on(leaf([row(2.7, 3.7*S, 3.4, u, 1.8, 1.9, .6), row(3, 5.2*S, 3.3, u, 1.75, 1.1, 1), row(3.25, 6.9*S, 3.3, u, 1.35, 1, 1), row(3.4, 8.4*S, 3.4, u, .8, .95, .8), row(3.45, 9.5*S, 3.5, u, .22, .9, .4)], .24*thicker, .42), .6, .2, { region: 'ear', bone: (x, y, z) => { const [, h] = local(x, y, z); return split(ease(h, 3.6, 5), ease(h, 5.6, 7.6)) } })
     root = [2.7*W, 4*S, zz(3.4)]; tipAt = [3.2*W, 6.6*S, zz(3.3)]
   }
-  return { parts, frame: { o, pitch, eye, R, yaw, jaw: jawAt, open, eyeAt: placed(o, pitch, eye), ear: placed(o, pitch, root), earTip: placed(o, pitch, tipAt), lids: [.66, .22], claws, zz, jawLocal: hinge, mouth: { N, D, zz }, on: p => placed(o, pitch, p), size: { S, W, N, D, E }, neck: { o: [0, by, bz], up, length, from: neck.from, to: neck.to } } }
+  return { parts, frame: { o, pitch, eye, R, yaw, jaw: jawAt, open, eyeAt: placed(o, pitch, eye), ear: placed(o, pitch, root), earTip: placed(o, pitch, tipAt), lids: [.5, .18], claws, zz, jawLocal: hinge, mouth: { N, D, zz }, on: p => placed(o, pitch, p), size: { S, W, N, D, E }, neck: { o: [0, by, bz], up, length, from: neck.from, to: neck.to } } }
 }
 
 export function bodyOf(breed, coarse) { return drain(bodySteps(breed, coarse)) }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Ray, Vector3 } from 'three'
+import { Box3, Ray, Triangle, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import { animations } from '../site/playback.js'
@@ -69,6 +69,72 @@ test('the breeds differ in size, build, ears and tail', () => {
   assert.ok(at('spitz').Tail6.z > at('spitz').Tail3.z && at('whippet').Tail6.y < at('whippet').Tail1.y)
 })
 
+test('the coat narrows behind the ribs and the belly rises by breed', () => {
+  for (const breed of kinds) for (const detail of ['full', 'light']) {
+    const made = dog({ breed, detail }), coat = skinOf(made, 'Coat'), faces = made.root.getObjectByName('Coat').geometry.index.array
+    const h = made.withers, elbow = placesOf(made).ForearmLeft
+    // Cast up the centre line from the floor, avoiding the legs on either side.
+    function underside(z) {
+      const ray = new Ray(new Vector3(0, 0, z), new Vector3(0, 1, 0)), hit = new Vector3()
+      let y = Infinity
+      for (let i = 0; i < faces.length; i += 3) {
+        if (ray.intersectTriangle(coat[faces[i]], coat[faces[i + 1]], coat[faces[i + 2]], false, hit)) y = Math.min(y, hit.y)
+      }
+      return y
+    }
+    const width = z => 2*Math.max(...coat.filter(p => Math.abs(p.z - z) < .035*h && p.y > .45*h && p.y < .93*h).map(p => p.x))
+    const chest = underside(elbow.z), waist = underside(-.13*h), label = breed + ' ' + detail
+    assert.ok(chest < elbow.y && waist < h && waist - chest > (breed === 'whippet' ? .19 : .06)*h, label)
+    assert.ok(width(elbow.z) > width(-.12*h), label)
+    if (breed === 'beagle') near(elbow.y/h, .5, .03)
+    if (breed === 'dachshund') near(chest/h, 1/3, .025)
+    if (breed === 'whippet') assert.ok(width(elbow.z) < .39*h, label)
+    // The exposed slit between the lids stays narrower than the iris.
+    const edge = lid => {
+      const mesh = made.joints[lid + 'LidLeft'].children.find(m => m.isMesh), point = new Vector3()
+      mesh.getVertexPosition(detail === 'full' ? 8 : 4, point)
+      return point.applyMatrix4(mesh.matrixWorld)
+    }
+    assert.ok(edge('Upper').distanceTo(edge('Lower')) < .008*breeds[breed].head.eye, label)
+  }
+})
+
+test('the edges of the collar follow the skin when the neck bends', () => {
+  const triangle = new Triangle(), hit = new Vector3()
+  for (const detail of ['full', 'light']) {
+    const made = dog({ breed: 'spitz', detail }), faces = made.root.getObjectByName('Coat').geometry.index.array
+    for (const state of [poses.sleeping, { hips: 0, chest: .4, look: .5 }, { turn: .75, tilt: .6 }, { travel: .13, turn: -.5 }]) {
+      made.setPose(state)
+      const coat = skinOf(made, 'Coat'), ring = skinOf(made, 'Collar')
+      const bounds = new Box3().setFromPoints(ring).expandByScalar(.04), near = []
+      for (let i = 0; i < faces.length; i += 3) if (bounds.containsPoint(coat[faces[i]])) near.push(i)
+      // Across the nape the coat must stay below the middle of the strap.
+      // Test both diagonals of each panel, away from ears and folded jowls.
+      if (state === poses.sleeping) {
+        const ray = new Ray()
+        for (let k = 0; k < ring.length; k += 6) {
+          if (Math.min(k, ring.length - k) > ring.length/6) continue
+          const next = (k + 6) % ring.length
+          for (const j of [2, 3]) {
+            const a = ring[k + j], b = ring[next + 5 - j]
+            ray.set(a, new Vector3().subVectors(b, a).normalize())
+            const pierced = near.some(i => ray.intersectTriangle(coat[faces[i]], coat[faces[i + 1]], coat[faces[i + 2]], false, hit) && hit.distanceTo(a) < a.distanceTo(b))
+            assert.ok(!pierced, detail + ' collar panel ' + k)
+          }
+        }
+      }
+      // Each cross section runs through six samples from edge to edge.
+      for (const [k, p] of ring.entries()) if (k % 6 === 0 || k % 6 === 5) {
+        const touches = near.some(i => {
+          triangle.set(coat[faces[i]], coat[faces[i + 1]], coat[faces[i + 2]])
+          return triangle.closestPointToPoint(p, hit).distanceTo(p) < .0015
+        })
+        assert.ok(touches, detail + ' edge ' + k + ' ' + JSON.stringify(state))
+      }
+    }
+  }
+})
+
 test('a walking dog keeps two feet still while the other two step', () => {
   for (const breed of kinds) {
     const made = dog({ breed, ...light }), h = made.withers, feet = ['FrontPawLeft', 'FrontPawRight', 'HindPawLeft', 'HindPawRight']
@@ -127,11 +193,20 @@ test('the jaw, lids, ears and tail move alone', () => {
   assert.notDeepEqual(open.joints.Jaw.quaternion.toArray(), closed)
 })
 
-test('the light version is much lighter and keeps the named parts', () => {
+test('the light version is much lighter and keeps the named parts', async () => {
+  installCanvas()
   const count = ({ root }) => { let sum = 0; root.traverse(m => { if (m.isMesh) sum += (m.geometry.index ?? m.geometry.attributes.position).count/3 }); return sum }
   const names = ({ root }) => { const list = []; root.traverse(m => { if (m.isMesh) list.push(m.name) }); return list.sort() }
   const full = dog(), small = dog(light)
   assert.ok(count(full) < 60000 && count(small) < 16000, count(full) + ' and ' + count(small))
+  // Standing dogs before the anatomy changes in #202, including the collar and tag.
+  const costs = { beagle: [15149, 933536], labrador: [15256, 941896], dachshund: [14887, 928020], whippet: [13081, 854440], spitz: [13878, 991272] }
+  for (const [breed, [triangles, bytes]] of Object.entries(costs)) {
+    const made = dog({ breed, ...light })
+    assert.ok(count(made) <= triangles, breed + ' ' + count(made))
+    const file = await new GLTFExporter().parseAsync(made.root, { binary: true })
+    assert.ok(file.byteLength <= bytes, breed + ' ' + file.byteLength)
+  }
   assert.deepEqual(names(small), names(full))
   assert.ok(!names(dog({ collar: 'none', ...light })).some(name => /Collar|Tag/.test(name)))
 })
@@ -205,7 +280,7 @@ function hairsOf({ root }) {
 }
 
 test('hair grows from the skin and stays outside the body', () => {
-  for (const breed of ['spitz', 'dachshund', 'beagle']) for (const detail of ['full', 'light']) {
+  for (const breed of kinds) for (const detail of ['full', 'light']) {
     const { parts } = bodyOf(breed, detail === 'full' ? 1.6 : 2.8), whole = solid(parts), list = parts.map((_, i) => i)
     const depth = p => whole(p.x, p.y, p.z, list), hairs = hairsOf(dog({ breed, detail }))
     assert.ok(hairs.length > (detail === 'full' ? 3500 : 700), breed + ' has ' + hairs.length)

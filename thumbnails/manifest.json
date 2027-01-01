@@ -31,7 +31,7 @@
     },
     "examples/beagle.glb": {
       "thumbnail": "thumbnails/beagle.webp",
-      "hash": "3d2c56fd5c16c2b6b6632c00eb0d0bab"
+      "hash": "1b874f34028dffb6819f8603385a5284"
     },
     "examples/bean.glb": {
       "thumbnail": "thumbnails/bean.webp",
@@ -255,7 +255,7 @@
     },
     "examples/sleeping-spitz.glb": {
       "thumbnail": "thumbnails/sleeping-spitz.webp",
-      "hash": "e3e209ce5d5dcfc2fbeb06243958756e"
+      "hash": "bacaea5399e07f17f16de7a210183687"
     },
     "examples/sofa.glb": {
       "thumbnail": "thumbnails/sofa.webp",
