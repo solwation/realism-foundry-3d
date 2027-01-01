@@ -7,6 +7,20 @@ import { HALF, TAU, clamp, domed, ends, even, lerp, mix, mottle, path, poly, sha
 // and its middle near the origin. Colours are in the vertices, so a bowlful can be one draw call.
 const { abs, cos, exp, hypot, max, min, sin, sqrt } = Math
 
+/** Notes where each vertex of a body is on its skin while it is painted: along it, and around it from underneath, the same up
+ * both sides, so that a tiled map has no seam. `tile` in metres. Full detail alone has it. */
+function mapped({ line, size, paint, ...rest }, tile, start = 0) {
+  const uv = [], a = v(), b = v(), girth = size(.5, 0)[0]
+  let long = 0
+  for (let k = 0; k < 16; k++) long += line(a, k / 16).distanceTo(line(b, (k + 1) / 16))
+  const g = sweep({ line, size, ...rest, paint: (t, a, p, n) => {
+    const from = abs(((a + HALF) % TAU + TAU + Math.PI) % TAU - Math.PI)
+    uv.push(start + t * long / tile, from * girth / tile)
+    return paint(t, a, p, n)
+  } })
+  return g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+}
+
 // ---- Crisps ----
 
 const CRISP = { middle: tone(0xd58a1f), pale: tone(0xf6c953), edge: tone(0x994814), burnt: tone(0x7d3609) }
@@ -95,7 +109,7 @@ function nut(random, light, i) {
 
 // ---- Bread ----
 
-const CRUST = { top: tone(0x8a3d10), side: tone(0xb8621f), under: tone(0xc98a42), split: tone(0xe8c48c), salt: tone(0xfbf8f0) }
+const CRUST = { top: tone(0x74300d), dark: tone(0x431806), side: tone(0xa8541a), under: tone(0xc08140), split: tone(0xe4c083), torn: tone(0xbd8142), salt: tone(0xf6f2e8) }
 const ARM = .037, BELLY = .098
 // Half a pretzel one unit wide, x to its side, y up in the picture and z out of it.
 const half = [[0, -.33, 0], [.2, -.31, 0], [.4, -.18, 0], [.475, .02, 0], [.42, .22, 0], [.27, .315, 0], [.13, .26, .015]]
@@ -113,26 +127,36 @@ function pretzel(random, light) {
   const line = path([...left.toReversed(), ...right.slice(1)].map(([x, y, z]) => [x * wide, y * wide, z * wide])), turn = TAU * random()
   const thick = t => { const s = abs(2 * t - 1); return lerp(ARM, BELLY, smooth(.62, 0, s) ** 1.25) }
   // Out from the picture is 1 at the front. The cut runs along the belly, below its middle.
-  const cut = (t, a) => smooth(light ? .14 : .125, .06, abs(t - .5)) * smooth(light ? 1.1 : .44, light ? .3 : .27, 2 * abs(sin((a - 1.02) / 2)))
-  const g = sweep({
+  const torn = (t, a) => light ? 0 : mottle(t * .3 + turn + 5, a * .006 + 5, .0035) - .5
+  const cut = (t, a) => smooth(light ? .14 : .135 + .03 * torn(t, a), .06, abs(t - .5)) * smooth(light ? 1.1 : .5 + .3 * torn(t, a), light ? .3 : .34 + .25 * torn(t, a), 2 * abs(sin((a - 1.02) / 2)))
+  // The crumb that came out of the cut is rough and stands above the crust, which curls up at its edge.
+  const crumb = (t, a) => mottle(t * .34 + turn + 9, a * .008 + 9, .0019), lip = k => 4 * k * (1 - k)
+  const matt = [], body = {
     line, up: v(0, 0, 1),
     size: (t, a) => {
-      const r = thick(t) * wide * ends(t, .022) * (light ? 1 : 1 + .03 * (mottle(t * .3 + turn, a * .004, .008) - .5) + .035 * cut(t, a)), flat = lerp(1, .86, smooth(.6, .2, abs(2 * t - 1)))
+      const k = cut(t, a), r = thick(t) * wide * ends(t, .022) * (light ? 1 + .035 * k : 1 + .035 * (mottle(t * .3 + turn, a * .004, .008) - .5) + k * (.02 + .07 * (crumb(t, a) - .35)) + .022 * lip(k)), flat = lerp(1, .86, smooth(.6, .2, abs(2 * t - 1)))
       return [r, r * flat]
     },
-    rows: light ? even(44) : even(150), sides: light ? 6 : 18,
+    rows: light ? even(44) : even(170), sides: light ? 6 : 24,
     paint: (t, a, p, n) => {
-      const c = mix(mix(CRUST.under, CRUST.side, smooth(-.8, -.1, n.z)), CRUST.top, smooth(-.1, .7, n.z + .5 * (mottle(p.x + 1, p.y + 1, .009) - .5)))
-      return mix(c, CRUST.split, cut(t, a) * lerp(.75, 1, mottle(p.x + 3, p.y + 3, .002)))
+      const spot = mottle(p.x + 1, p.y + 1, .009), fine = light ? .5 : mottle(p.x + 4, p.y + 4 + turn, .0024), k = cut(t, a)
+      // The thin arms brown first.
+      const baked = smooth(-.15, .75, n.z + .6 * (spot - .5) + .25 * (fine - .5)), c = mix(mix(CRUST.under, CRUST.side, smooth(-.8, -.1, n.z)), mix(CRUST.top, CRUST.dark, light ? .2 : .75 * smooth(.45, .85, .6 * spot + .4 * fine) * smooth(.25, .7, abs(2 * t - 1))), baked)
+      if (!light) matt.push(clamp(.1 + .3 * smooth(.35, .8, fine) + .35 * smooth(.2, -.5, n.z) + k, .04, .96), .5)
+      return light ? mix(c, CRUST.split, k * .88) : mix(mix(c, CRUST.torn, smooth(0, .45, k)), CRUST.split, smooth(.4, .85, k) * smooth(.1, .62, crumb(t, a)))
     }
-  })
+  }
+  const g = light ? sweep(body) : mapped(body, .03, turn).setAttribute('uv1', new Float32BufferAttribute(matt, 2))
   // Coarse salt, held by the crust on the front and thickest on the arms.
-  const parts = [g], { position, normal } = g.attributes, grains = light ? 20 : 46
+  const parts = [g], { position, normal } = g.attributes, grains = light ? 20 : 58
   for (let k = 0, tries = 0; k < grains && tries < 2000; tries++) {
     const j = Math.floor(position.count * random())
     if (normal.getZ(j) < .45 || g.attributes.color.getZ(j) > .1) continue
-    const r = wide * lerp(.009, .017, random())
-    parts.push(crystal(r, random, light).translate(position.getX(j) + normal.getX(j) * r * .45, position.getY(j) + normal.getY(j) * r * .45, position.getZ(j) + normal.getZ(j) * r * .45))
+    // None where it hangs on its peg.
+    if (!light && hypot(position.getX(j), position.getY(j) - pegOf * wide) < .006) continue
+    // Mostly small ones, a few coarse, pressed into the crust.
+    const r = wide * (light ? lerp(.009, .017, random()) : lerp(.0045, .0185, random() ** 1.9)), out = r * (light ? .45 : .3)
+    parts.push(crystal(r, random, light).translate(position.getX(j) + normal.getX(j) * out, position.getY(j) + normal.getY(j) * out, position.getZ(j) + normal.getZ(j) * out))
     k++
   }
   const all = mergeGeometries(parts)
@@ -140,13 +164,17 @@ function pretzel(random, light) {
   return all.translate(0, 0, -all.boundingBox.min.z).rotateX(-HALF)
 }
 
-// A grain of salt, a cube with its corners knocked off. The light one has three sides.
+// A grain of salt, broken off uneven. The light one has three sides.
 function crystal(r, random, light) {
   const spin = TAU * random(), lean = random()
-  return skin((p, t, a) => {
-    const w = light ? r * (1 - t) : t === 0 || t === 1 ? 0 : r
-    return p.set(w * cos(spin - a), w * sin(spin - a), r * (light ? 1.5 * t - .5 : 1.8 * clamp(t, .12, .88) - .9)).applyAxisAngle(v(1, 0, 0), light ? 0 : lean)
-  }, light ? [0, 1] : [0, .15, .85, 1], light ? 3 : 4, () => CRUST.salt)
+  if (light) return skin((p, t, a) => p.set(r * (1 - t) * cos(spin - a), r * (1 - t) * sin(spin - a), r * (1.5 * t - .5)), [0, 1], 3, () => CRUST.salt)
+  const wide = lerp(.65, 1.25, random()), high = lerp(.5, 1, random()), skew = lerp(-.5, .5, random()), corners = Array.from({ length: 10 }, () => lerp(.6, 1.15, random())), axis = v(random() - .5, random() - .5, random() - .5).normalize(), clear = lerp(.82, 1, random())
+  const g = skin((p, t, a) => {
+    const end = t === 0 || t === 1, k = end ? 0 : r * corners[(t < .5 ? 0 : 5) + Math.round(a / TAU * 5 + 5) % 5]
+    return p.set(wide * k * cos(spin - a) + skew * r * (t - .5), k * sin(spin - a), high * r * (1.7 * clamp(t, .12, .88) - .85)).applyAxisAngle(axis, 3 * lean)
+  }, [0, .15, .85, 1], 5, () => shade(CRUST.salt, clear))
+  const { count } = g.attributes.position
+  return g.setAttribute('uv', new Float32BufferAttribute(new Float32Array(2 * count), 2)).setAttribute('uv1', new Float32BufferAttribute(Array(count).fill([.5, .5]).flat(), 2))
 }
 
 const BUN = { crown: tone(0xc26d14), side: tone(0xe6a01f), fold: tone(0xf2c04a), raisin: tone(0x24120e) }
@@ -303,15 +331,25 @@ export function ribbon(wide, light, colour) {
 
 // ---- Crayfish ----
 
-const SHELL = { red: tone(0xae2a0e), dark: tone(0x6e1307), pale: tone(0xd9662c), tip: tone(0x5a1008), eye: tone(0x0c0806) }
-/** A boiled crayfish: carapace with its groove and beak, a tail curled under with its fan, two claws, eight legs and feelers. */
+const SHELL = { red: tone(0x9c1c0a), orange: tone(0xd04a14), dark: tone(0x4f0c07), maroon: tone(0x7a160a), pale: tone(0xe0813f), cream: tone(0xf0c48c), tip: tone(0x4a0e08), eye: tone(0x0c0806) }
+/** A boiled crayfish: carapace with its groove and beak, a tail curled under with its fan, two claws, eight legs and feelers. No two have the same colour, size or bend. */
 function crayfish(random, light) {
-  const parts = [], thin = [], turn = 40 * random(), open = lerp(.16, .34, random())
+  const parts = [], thin = [], turn = 40 * random(), open = lerp(.12, .4, random())
+  const ripe = random() ** 1.3, grown = lerp(.88, 1.08, random()), curled = lerp(1.55, 2.5, random()), strong = random() < .5 ? -1 : 1
+  const top = mix(SHELL.red, SHELL.orange, ripe), deep = mix(SHELL.dark, SHELL.maroon, ripe)
+  // Dark and blotched on the back, lighter down the sides and cream underneath, with pale specks.
   const paint = (t, a, p, n) => {
-    const spot = mottle(p.x + 1 + turn, p.z + p.y + 1, .0035)
-    return mix(mix(SHELL.pale, SHELL.red, smooth(-.75, .1, n.y + .3 * (spot - .5))), SHELL.dark, .6 * smooth(.35, .95, n.y) * smooth(.3, .75, spot))
+    const spot = mottle(p.x + 1 + turn, p.z + p.y + 1, .0035), speck = light ? 0 : mottle(p.x + 2, p.z - p.y + 2 + turn, .0011)
+    const back = mix(top, deep, lerp(1, .45, ripe) * smooth(0, .8, n.y + .5 * (spot - .5)) * smooth(.1, .62, spot))
+    const side = mix(SHELL.cream, mix(SHELL.pale, back, smooth(-.65, 0, n.y + .4 * (spot - .5))), smooth(-1, -.5, n.y))
+    return mix(side, SHELL.pale, .5 * smooth(.74, .95, speck))
   }
-  const body = (line, size, rows, sides, colour = paint, list = parts, up) => list.push(sweep({ line, size, rows, sides, paint: colour, up }))
+  // Skin shows between the parts of a limb.
+  const jointed = (t, a, p, n) => mix(paint(t, a, p, n), SHELL.cream, .8 * smooth(.3, .04, abs(cos(3 * Math.PI * t))))
+  const body = (line, size, rows, sides, colour = paint, list = parts, up) => {
+    const made = { line, size, rows, sides, paint: colour, up }
+    list.push(light ? sweep(made) : mapped(made, .012, turn + list.length * .37))
+  }
   // The head is at +X. A groove crosses the shell and a fine seam runs back from it.
   const groove = (t, a) => light ? 0 : .07 * exp(-(((t - .5 - .07 * abs(cos(a))) / .022) ** 2)) + .04 * exp(-((cos(a) / .07) ** 2)) * smooth(.5, .4, t) * (sin(a) > 0)
   body((p, t) => p.set(lerp(-.019, .029, t), .0005 + .001 * t, 0), (t, a) => {
@@ -323,48 +361,57 @@ function crayfish(random, light) {
   body((p, t) => p.set(lerp(.022, .0385, t), lerp(.0068, .0078, t), 0), t => [.0036 * (1 - t) ** .8, .0017 * (1 - t) ** .7], light ? [0, 1] : [0, .3, .6, .85, 1], light ? 3 : 8)
 
   // The tail: six overlapping plates on a line that curls down and under.
-  const bend = 2, R = .024, tail = (p, t) => { const a = bend * t ** 1.15; return p.set(-.0115 - R * sin(a), -.0005 - R * .42 * (1 - cos(a)), 0) }
+  const bend = curled, R = .048 / curled, tail = (p, t) => { const a = bend * t ** 1.15; return p.set(-.0115 - R * sin(a), -.0005 - R * .42 * (1 - cos(a)), 0) }
   const PLATES = 6, plate = t => (t * PLATES) % 1
   // Its back is where cos a is 1.
   body(tail, (t, a) => {
     const r = lerp(.0101, .0062, t) * (t > .985 ? .6 : 1), lip = light ? 0 : .13 * (plate(min(t, .9999)) - .5) * smooth(-.6, -.2, cos(a))
     return [r * (1 + lip) * (cos(a) < 0 ? .62 : .92), r * 1.04 * (1 + lip)]
   }, light ? [0, .16, .34, .52, .76, 1] : Array.from({ length: PLATES * 5 + 1 }, (_, k) => { const f = [0, .08, .4, .75, .97][k % 5]; return min(1, (Math.floor(k / 5) + f) / PLATES) }), light ? 8 : 16,
-  (t, a, p, n) => { const c = mix(SHELL.pale, SHELL.red, smooth(-.6, .3, cos(a))); return mix(c, plate(min(t, .9999)) > .85 ? SHELL.pale : SHELL.dark, light ? .15 : plate(min(t, .9999)) > .85 ? .45 : .5 * smooth(.5, 0, plate(min(t, .9999))) * smooth(0, .9, cos(a))) }, parts, v(0, 0, 1))
+  (t, a, p, n) => {
+    const at = plate(min(t, .9999)), spot = mottle(p.x + 1 + turn, p.z + p.y + 1, .0035), back = smooth(-.35, .35, cos(a) + .3 * (spot - .5))
+    const c = mix(SHELL.cream, mix(SHELL.pale, mix(top, deep, light ? .25 : .8 * smooth(.75, .05, at) * smooth(.1, .9, cos(a)) * smooth(.2, .7, spot)), back), smooth(-.9, -.3, cos(a)))
+    // The skin under the next plate, and each plate's thin edge.
+    return light ? c : mix(c, SHELL.cream, .7 * max(smooth(.82, .96, at), smooth(.07, .0, at)))
+  }, parts, v(0, 0, 1))
   const end = tail(v(), 1), before = tail(v(), .985), way = end.clone().sub(before).normalize(), lie = v(0, 0, 1).cross(way).normalize()
   for (const [k, fan] of [0, -.5, .5, -1, 1].entries()) {
     const to = way.clone().applyAxisAngle(lie, .85 * fan), long = lerp(.0135, .0118, abs(fan))
     body((p, t) => p.copy(end).addScaledVector(way, -.002).addScaledVector(lie, -.0004 * k).addScaledVector(to, long * t), t => [.0046 * min(1, .35 + 1.3 * t) * ends(t, .04, .35), .00065 * ends(t, .1)],
-      light ? [0, .62, 1] : domed(6), light ? 4 : 10, (t, a, p, n) => mix(SHELL.red, SHELL.pale, smooth(.55, 1, t)), parts, lie)
+      light ? [0, .62, 1] : domed(6), light ? 4 : 10, (t, a, p, n) => mix(mix(top, deep, light ? .2 : .5 * smooth(.3, .8, mottle(p.x + 3, p.z + 3 + turn, .002))), SHELL.pale, smooth(.5, 1, t)), parts, lie)
   }
 
   for (const s of [-1, 1]) {
     // A claw: a jointed arm, a swollen palm and two hooked fingers.
     const z = lerp(.0195, .0235, random()), x = lerp(.041, .046, random()), aim = -s * lerp(.05, .3, random())
+    // One claw is a little larger than the other.
+    const big = s === strong ? 1.1 : .96
     const arm = path([[.017, -.003, s * .0075], [.0255, -.0015, s * .0165], [.034, .0005, s * z], [x, .0005, s * z]])
-    body(arm, t => { const r = lerp(.002, .0034, t) * (light ? 1 : 1 + .16 * abs(cos(3 * Math.PI * t))) * ends(t, .06); return [r, r] }, light ? [0, .35, .7, 1] : even(15), light ? 4 : 8)
+    body(arm, t => { const r = lerp(.002, .0034, t) * (light ? 1 : 1 + .16 * abs(cos(3 * Math.PI * t))) * ends(t, .06); return [r, r] }, light ? [0, .35, .7, 1] : even(15), light ? 4 : 8, light ? paint : jointed)
     const to = v(cos(aim), .02, sin(aim)).normalize(), side = v(-to.z, 0, to.x), foot = v(x - .001, .0005, s * z)
     const along = (d, w, h = 0) => foot.clone().addScaledVector(to, d).addScaledVector(side, w).add(v(0, h, 0)).toArray()
-    body(path([along(0, 0), along(.01, 0), along(.0205, 0)]), t => { const r = sin(Math.PI * clamp(.1 + .8 * t ** .85)) ** .8 * ends(t, .12); return [.0068 * r, .0043 * r] }, light ? [0, .2, .65, 1] : domed(9), light ? 5 : 12)
+    body(path([along(0, 0), along(.01, 0), along(.0205, 0)]), t => { const r = sin(Math.PI * clamp(.1 + .8 * t ** .85)) ** .8 * ends(t, .12); return [.0068 * big * r, .0043 * big * r] }, light ? [0, .2, .65, 1] : domed(9), light ? 5 : 12,
+      (t, a, p, n) => mix(paint(t, a, p, n), SHELL.cream, light ? 0 : .8 * smooth(.14, .02, t)))
     for (const f of [-1, 1]) {
       const wide = f * s < 0 ? open : .1
       const finger = path([along(.016, f * .0031), along(.024, f * (.0042 + .011 * wide)), along(.031, f * (.0034 + .02 * wide)), along(.0365, f * (.0008 + .024 * wide))])
-      body(finger, (t, a) => { const r = .0029 * (1 - t) ** .55 * ends(t, .12, .001) * (light ? 1 : 1 + .1 * cos(26 * t) * (cos(a) * f > .3)); return [r, r * .9] }, light ? [0, .4, 1] : even(10), light ? 4 : 8,
-        (t, a, p, n) => mix(paint(t, a, p, n), SHELL.tip, .8 * smooth(.72, 1, t)))
+      body(finger, (t, a) => { const r = .0029 * big * (1 - t) ** .55 * ends(t, .12, .001) * (light ? 1 : 1 + .1 * cos(26 * t) * (cos(a) * f > .3)); return [r, r * .9] }, light ? [0, .4, 1] : even(10), light ? 4 : 8,
+        (t, a, p, n) => mix(mix(paint(t, a, p, n), SHELL.cream, light ? 0 : .3 * smooth(.3, .9, cos(a) * f)), SHELL.tip, .85 * smooth(.7, .96, t)))
     }
     // Walking legs, folded close.
     for (let k = 0; k < 4; k++) {
       const at = .0125 - .0072 * k, reach = lerp(.0168, .0185, random())
       const leg = path([[at, -.0045, s * .007], [at + .002, .0008, s * (reach - .004)], [at + .0005, -.0045, s * reach], [at - .006 - .002 * random(), -.0082, s * (reach + .0015)]])
-      body(leg, t => { const r = lerp(.0014, .0004, t) * (light ? 1 : 1 + .2 * abs(cos(3 * Math.PI * t))) * ends(t, .05); return [r, r] }, light ? [0, .5, 1] : even(9), light ? 3 : 5)
+      body(leg, t => { const r = lerp(.0014, .0004, t) * (light ? 1 : 1 + .2 * abs(cos(3 * Math.PI * t))) * ends(t, .05); return [r, r] }, light ? [0, .5, 1] : even(9), light ? 3 : 5, light ? paint : jointed)
     }
-    body(path([[.0245, .0045, s * .004], [.0285, .0062, s * .0072]]), t => { const r = .0019 * ends(t, .3, .45) * lerp(.7, 1.1, t); return [r, r] }, light ? [0, .6, 1] : domed(7), light ? 4 : 10, t => t > .4 ? SHELL.eye : SHELL.red)
+    body(path([[.0245, .0045, s * .004], [.0285, .0062, s * .0072]]), t => { const r = .0019 * ends(t, .3, .45) * lerp(.7, 1.1, t); return [r, r] }, light ? [0, .6, 1] : domed(7), light ? 4 : 10, t => t > .4 ? SHELL.eye : top)
     // Feelers, long and thin.
     const sway = random()
     body(path([[.0285, .003, s * .0035], [.041, .0125, s * .012], [.05, .0165, s * lerp(.024, .032, sway)], [.047, .0145, s * lerp(.042, .055, sway)]]), t => { const r = lerp(.0009, .00025, t ** .5); return [r, r] }, light ? [0, .3, .65, 1] : even(12), light ? 3 : 4, () => SHELL.dark, thin)
   }
   // What a heap rests on is the body. The feelers bend out of the way.
   const solid = parts.reduce((n, g) => n + g.index.count, 0), all = mergeGeometries([...parts, ...thin])
+  all.scale(grown, grown, grown)
   all.userData.solid = solid
   return all
 }

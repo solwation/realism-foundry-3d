@@ -1,6 +1,6 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { crispDetail, noise, textileTangents } from './finishes.ts'
+import { bakedSheen, beechDetail, crispDetail, crustDetail, noise, shellDetail, textileTangents } from './finishes.ts'
 import { material } from './materials.js'
 import { arc, turn } from './mug.js'
 import { HEART, dillCrown, icingText, pegOf, ribbon, shapes } from './snack-shapes.js'
@@ -143,19 +143,22 @@ function columns(g, pose, count, step) {
   return { size, i: I, j: J, low, high }
 }
 
-const WOOD = [.4, .185, .07]
+const WOOD = [.43, .2, .078]
 /** A turned post with a crossbar and two pegs. Everything on it is one mesh. */
 function stand(light) {
   const sides = light ? 10 : 40, parts = []
-  const wood = (g, x, y, z) => {
+  // The grain runs along a post from its lathe, and straight across the foot, which is a board.
+  const wood = (g, lay, { board, start = 0 } = {}) => {
+    const round = g.attributes.uv
     g = g.deleteAttribute('uv')
-    const p = g.attributes.position, n = g.attributes.normal, color = []
+    const p = g.attributes.position, n = g.attributes.normal, color = [], uv = []
     for (let i = 0; i < p.count; i++) {
-      // Rings along the grain, darker underneath.
-      const s = (light ? 1 : 1 + .13 * Math.sin(900 * p.getX(i) + 2 * Math.sin(70 * p.getY(i))) * Math.sin(310 * p.getZ(i) + 1)) * (.86 + .14 * n.getY(i))
+      const s = (light ? 1 : .97 + .06 * Math.sin(41 * p.getY(i) + 9 * start)) * (.86 + .14 * n.getY(i))
       color.push(...WOOD.map(c => c * s))
+      uv.push(...board ? [p.getX(i) / .11, (p.getZ(i) + .25 * p.getY(i)) / .055] : [start + p.getY(i) / .11, start + round.getX(i)])
     }
-    parts.push(g.setAttribute('color', new Float32BufferAttribute(color, 3)).translate(x, y, z))
+    if (!light) g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+    parts.push(lay(g.setAttribute('color', new Float32BufferAttribute(color, 3))))
   }
   const profile = (points, round) => points.flatMap(([r, y], i) => {
     const slope = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / l, (a[0] - b[0]) / l] }
@@ -164,16 +167,20 @@ function stand(light) {
     return [[r, y, ...a], [r, y, ...b]]
   })
   const lathe = (points, n = sides) => {
-    const line = profile(points, true), g = turn(line, n, (r, y, u) => [u, y])
+    const line = profile(points, true), g = turn(line, n, (r, y, u) => [u, y]).rotateY(HALF)
     return g
   }
-  wood(lathe(light ? [[0, 0], [.06, 0], [.064, .008], [.05, .014], [.0095, .024], [.0075, .19], [.0125, .206], [0, .216]] :
-    [[0, 0], [.059, 0], [.0605, .0008], [.0615, .0025], [.0645, .0045], [.066, .0075], [.0645, .0105], [.061, .012], [.058, .0125], [.05, .0135], [.03, .0155], [.0185, .0185], [.013, .0235], [.0105, .029], [.0118, .0315], [.0118, .0335], [.0098, .036], [.0085, .06], [.0078, .1], [.0078, .16], [.0086, .176], [.0105, .183], [.0112, .187], [.0112, .196], [.0095, .199], [.0085, .2005], [.0105, .204], [.0118, .2085], [.0108, .213], [.007, .2162], [0, .2175]]), 0, 0, 0)
+  if (light) wood(lathe([[0, 0], [.06, 0], [.064, .008], [.05, .014], [.0095, .024], [.0075, .19], [.0125, .206], [0, .216]]), g => g)
+  else {
+    // The post is set into its foot.
+    wood(lathe([[0, 0], [.059, 0], [.0605, .0008], [.0615, .0025], [.0645, .0045], [.066, .0075], [.0645, .0105], [.061, .012], [.058, .0125], [.05, .0135], [.03, .0155], [.0185, .0185], [.012, .0205], [0, .0205]]), g => g, { board: true })
+    wood(lathe([[.0135, .0195], [.013, .0235], [.0105, .029], [.0118, .0315], [.0118, .0335], [.0098, .036], [.0085, .06], [.0078, .1], [.0078, .16], [.0086, .176], [.0105, .183], [.0112, .187], [.0112, .196], [.0095, .199], [.0085, .2005], [.0105, .204], [.0118, .2085], [.0108, .213], [.007, .2162], [0, .2175]]), g => g, { start: .31 })
+  }
   const bar = light ? [[0, -.112], [.0055, -.108], [.0055, .108], [0, .112]] : [[0, -.113], [.004, -.1122], [.0072, -.1095], [.0082, -.106], [.0072, -.1025], [.0052, -.1], [.0058, -.09], [.0062, 0], [.0058, .09], [.0052, .1], [.0072, .1025], [.0082, .106], [.0072, .1095], [.004, .1122], [0, .113]]
-  wood(lathe(bar, light ? 6 : 24).rotateZ(-HALF), 0, PEG.y, 0)
+  wood(lathe(bar, light ? 6 : 24), g => g.rotateZ(-HALF).translate(0, PEG.y, 0), { start: .6 })
   // The pegs lean up a little, so nothing slides off.
   const peg = light ? [[0, 0], [PEG.r, .001], [PEG.r, .029], [0, .031]] : [[0, 0], [PEG.r, .001], [PEG.r, .0255], [.0036, .0262], [.0046, .028], [.0044, .0302], [.003, .0318], [0, .0323]]
-  for (const s of [-1, 1]) wood(lathe(peg, light ? 5 : 18).rotateX(HALF - PEG.lean), s * PEG.x, PEG.y, 0)
+  for (const s of [-1, 1]) wood(lathe(peg, light ? 5 : 18), g => g.rotateX(HALF - PEG.lean).translate(s * PEG.x, PEG.y, 0), { start: .2 + .3 * s })
   return mergeGeometries(parts)
 }
 const PEG = { x: .0555, y: .19, r: .0028, lean: .12, z: .0125 }
@@ -197,14 +204,20 @@ export function snacks(options = {}) {
   const { food, dish, size, served, seed, finish, word, colour, light } = checked(options)
   const { name, count, bowl } = SERVED[food], shape = shapes[food], root = new Group()
   root.name = 'Snacks'
-  const coat = new MeshStandardMaterial({ name: food, vertexColors: true, roughness: COAT[food], metalness: 0 })
+  const bare = light || dish && !Math.round(served * count), surface = { name: food, vertexColors: true, roughness: COAT[food], metalness: 0 }
+  // Boiled crayfish come out of their brine wet. A lye crust shines and the crumb in its cut is matt.
+  const coat = food === 'crayfish' && !bare ? new MeshPhysicalMaterial({ ...surface, roughness: .5, clearcoat: .85, ...shellDetail() }) : new MeshStandardMaterial(surface)
+  if (food === 'pretzels' && !bare) {
+    Object.assign(coat, crustDetail(), bakedSheen())
+    coat.roughnessMap.channel = 1
+  }
   // The light crisp is one sheet.
   if (food === 'crisps') {
     if (light) coat.side = DoubleSide
-    else if (!dish || Math.round(served * count)) Object.assign(coat, crispDetail())
+    else if (!bare) Object.assign(coat, crispDetail())
   }
-  function add(part, geometry, surface) {
-    const mesh = new Mesh(geometry.scale(size, size, size), surface)
+  function add(part, geometry, material) {
+    const mesh = new Mesh(geometry.scale(size, size, size), material)
     mesh.name = part
     root.add(mesh)
     return mesh
@@ -212,7 +225,7 @@ export function snacks(options = {}) {
   // Each piece has its own shape, the same one in the bowl, in the hand and for either detail.
   const piece = (i, small = light, packing = false) => {
     const geometry = shape(noise((seed + 1) * 7919 + i * 104729), small, i, { word, packing })
-    if (food === 'crisps' && !small) textileTangents(geometry, 0)
+    if (['crisps', 'crayfish', 'pretzels'].includes(food) && !small) textileTangents(geometry, 0)
     return geometry
   }
   const boxed = g => { g.computeBoundingBox(); return g.boundingBox }
@@ -246,8 +259,8 @@ export function snacks(options = {}) {
     places = heap(bowlLine(bowl, false), bowl, rough, SERVED[food], random, sprigs.map(f => f(true)))
     if (sprigs.length) add('Dill', mergeGeometries(sprigs.map(f => f(light))), new MeshStandardMaterial({ name: 'dill', vertexColors: true, roughness: .75 }))
   } else if (food === 'pretzels') {
-    add('Stand', stand(light), new MeshStandardMaterial({ name: 'beech', vertexColors: true, roughness: .5 }))
-    places = [-1, 1].map((s, i) => new Matrix4().compose(new Vector3(s * PEG.x, PEG.y + (PEG.z + .0215) * Math.tan(PEG.lean) - pegOf * .1, PEG.z), new Quaternion().setFromEuler(new Euler(HALF, 0, s * .02 * (1 + i))), new Vector3(1, 1, 1)))
+    add('Stand', stand(light), new MeshStandardMaterial({ name: 'beech', vertexColors: true, roughness: light ? .5 : 1, ...!light && beechDetail() }))
+    places = [-1, 1].map((s, i) => new Matrix4().compose(new Vector3(s * PEG.x, PEG.y + (PEG.z + .0215) * Math.tan(PEG.lean) - pegOf * .1 + .0007, PEG.z), new Quaternion().setFromEuler(new Euler(HALF, 0, s * .02 * (1 + i))), new Vector3(1, 1, 1)))
   } else {
     places = [new Matrix4().makeRotationX(HALF).setPosition(0, HEART.foot * .2, 0)]
     add('Ribbon', ribbon(.2, light, RIBBONS[colour]), new MeshStandardMaterial({ name: 'ribbon', vertexColors: true, roughness: .55 }))

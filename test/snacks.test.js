@@ -74,6 +74,44 @@ test('a seeded crisp pile curls in both directions and keeps its seasoning when 
   assert.deepEqual(bends, new Set([1, -1]))
 })
 
+test('crayfish differ in colour, size and bend, and only full detail is wet and bumpy', () => {
+  const dish = snacks({ food: 'crayfish' }), light = snacks({ food: 'crayfish', detail: 'light' }), { material } = dish.food, hues = [], longs = []
+  assert.ok(material.isMeshPhysicalMaterial && material.clearcoat > .5 && material.normalMap && material.clearcoatRoughnessMap)
+  assert.ok(!light.food.material.normalMap && !light.food.material.clearcoat)
+  while (dish.left) {
+    const { geometry } = dish.take(), { color, position, uv } = geometry.attributes
+    assert.ok(uv.array.every(Number.isFinite))
+    let red = 0, green = 0, pale = 0
+    for (let i = 0; i < color.count; i++) { red += color.getX(i); green += color.getY(i); pale += color.getZ(i) > .15 }
+    assert.ok(pale > .03 * color.count && pale < .5 * color.count, 'pale joints and undersides')
+    hues.push((red + green) / color.count)
+    // The carapace is the first body: as long as the crayfish is large.
+    const ends = [0, 1 + 16 * 18].map(i => new Vector3().fromBufferAttribute(position, i))
+    longs.push(ends[0].distanceTo(ends[1]))
+  }
+  assert.ok(Math.max(...hues) > 1.2 * Math.min(...hues), 'dark red to orange')
+  assert.ok(Math.max(...longs) > 1.1 * Math.min(...longs), 'large and small')
+})
+
+test('a pretzel shines on its crust and is matt in its cut, with salt of every size', () => {
+  const { food, root } = snacks({ food: 'pretzels' }), { material, geometry: { attributes: { color, uv1 } } } = food
+  assert.equal(material.roughnessMap.channel, 1)
+  const rough = i => material.roughnessMap.image.data[4 * Math.round(uv1.getX(i) * 15) + 1]
+  let crust = [], crumb = []
+  for (let i = 0; i < color.count; i++) {
+    const [r, g, b] = [color.getX(i), color.getY(i), color.getZ(i)]
+    if (b > .7) continue
+    if (b > .18 && g > .45) crumb.push(rough(i))
+    else if (r < .25) crust.push(rough(i))
+  }
+  const mean = list => list.reduce((a, b) => a + b) / list.length
+  assert.ok(crumb.length > 100 && crust.length > 100 && mean(crumb) > mean(crust) + 60, mean(crumb) + ' ' + mean(crust))
+  const { map, roughnessMap } = root.getObjectByName('Stand').material
+  assert.ok(map && roughnessMap)
+  const light = snacks({ food: 'pretzels', detail: 'light' }).root
+  for (const { material } of light.children) assert.ok(!material.map && !material.normalMap && !material.roughnessMap)
+})
+
 test('surfaces hold their normals, face outward and repeat exactly', () => {
   for (const food of FOODS) for (const detail of ['full', 'light']) {
     const { root } = snacks({ food, detail }), again = snacks({ food, detail }).root
