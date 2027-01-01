@@ -148,6 +148,11 @@ link keeps the recipe or saved file and always opens at rest.
   gramophone. In Tools, a dog has extra controls such as breathing and,
   when standing, walking in place. A human with a humanoid skeleton can
   turn or nod its head, and with live expressions show them and move its eyes. Demos never add animation tracks to a GLB.
+- Click or tap a door, flap or hatch on the model to open it, and again to close
+  it. Drag it to move it as far as you want, also a lever, a lid or a handlebar. It follows the pointer, stops at its
+  ends and stays where you let go. A click then takes it to the nearer end, and
+  **Escape** puts it back. Drag beside the model, or along either side of the
+  view, to orbit.
 - Pan to see loose fabric move. Try [Walker](examples/walker.glb), the
   [Fir wreath](examples/wreath.glb) or a bow in Tools. Hold **Space** and
   drag, slide two fingers or focus the preview and hold **Space** while

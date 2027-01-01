@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Group, Vector3 } from 'three'
+import { Box3, Group, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
 import { installCanvas } from '../tools/node-canvas.js'
-import { demonstration, movingParts } from '../site/parts.js'
+import { demonstration, movingParts, nearest, pathOf, pullPath, settle } from '../site/parts.js'
 import { animations } from '../site/playback.js'
 import { bell } from '../src/bell.js'
 import { belongings } from '../src/belongings.js'
@@ -129,6 +129,78 @@ test('whatever can be used from outside on a saved model can be clicked', async 
     }
   }
   assert.ok(clicked > 20)
+})
+
+// Takes hold of a part where it is seen from a side, and pulls it all the way with a pointer on a canvas.
+function* holds(root, part, views, size) {
+  const camera = new PerspectiveCamera(35, size.width / size.height, .05, 50), ray = new Raycaster()
+  root.updateMatrixWorld(true)
+  const box = new Box3().setFromObject(root, true), middle = box.getCenter(new Vector3()), far = 1.3 * box.getSize(new Vector3()).length() / .6
+  for (const [turn, rise] of views) {
+    camera.position.setFromSphericalCoords(far, Math.PI / 2 - rise, turn).add(middle)
+    camera.lookAt(middle)
+    camera.updateMatrixWorld()
+    const own = new Box3(), seen = []
+    for (const node of part.nodes) own.expandByObject(node, true)
+    for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) {
+      const p = new Vector3(own.min.x + (own.max.x - own.min.x) * i / 8, own.min.y + (own.max.y - own.min.y) * j / 8, own.max.z).project(camera)
+      ray.setFromCamera(new Vector2(p.x, p.y), camera)
+      const [hit] = ray.intersectObject(root, true)
+      let node = hit?.object
+      while (node && !part.nodes.includes(node)) node = node.parent
+      if (node) seen.push(hit)
+    }
+    if (seen.length) yield { camera, hit: seen[seen.length >> 1], view: [turn, rise] }
+  }
+}
+
+test('a part follows a pointer along its own path from every view, and stops at its ends', () => {
+  const size = { width: 800, height: 600 }, views = [0, .5, -.5, 1.2, -1.2].flatMap(turn => [0, .25, .7].map(rise => [turn, rise]))
+  for (const [kind, make, options] of models) {
+    const { root } = make(options)
+    for (const part of movingParts(kind, options, root)) {
+      if (part.once || part.run || part.pull === false) continue
+      let tried = 0
+      for (const from of [0, 1]) {
+        part.set(from)
+        for (const { camera, hit, view } of holds(root, part, views, size)) {
+          const what = [kind, part.name, from, view].join(' '), before = pose(root), path = pathOf(part, hit, from)
+          tried++
+          assert.ok(off(pose(root), before) < 1e-6, what + ' stays when it is measured')
+          assert.ok(path[from * 40].distanceTo(hit.point) < 1e-3, what + ' is held where it was met')
+          const points = pullPath(path, camera, size, from)
+          assert.ok(points[from * 40].distanceTo(new Vector2((1 + hit.point.clone().project(camera).x) * 400, (1 - hit.point.clone().project(camera).y) * 300)) < 1, what + ' is under the pointer')
+          // There is enough way to pull, also when the part comes straight at the camera.
+          const way = points.reduce((sum, p, i) => sum + (i && p.distanceTo(points[i - 1])), 0)
+          assert.ok(way > 139, `${what} has a way to go: ${way}`)
+          let now = from
+          for (let i = 0; i <= 40; i++) {
+            const to = points[from ? 40 - i : i], next = nearest(points, to, now)
+            // The part is under the pointer, whichever of two passes it takes.
+            const k = next * 40, j = Math.min(39, Math.floor(k)), place = points[j].clone().lerp(points[j + 1], k - j)
+            assert.ok(place.distanceTo(to) < 5, `${what} follows at ${i}: ${place.distanceTo(to)}`)
+            now = next
+          }
+          assert.ok(Math.abs(settle(points, now) - (1 - from)) < .12, what + ' reaches its end: ' + now)
+        }
+      }
+      assert.ok(tried >= 4, kind + ' ' + part.name + ' ' + tried)
+      part.set(part.rest)
+    }
+  }
+  // Beyond its end it stops, and a pull straight at the camera goes by down.
+  const camera = new PerspectiveCamera(35, 4 / 3, .05, 50), drawer = Array.from({ length: 41 }, (_, i) => new Vector3(0, 0, .01 * i))
+  camera.position.z = 3
+  camera.updateMatrixWorld()
+  const points = pullPath(drawer, camera, size)
+  assert.ok(points[40].y - points[0].y > 60)
+  assert.equal(nearest(points, { x: 400, y: 5000 }, .4), 1)
+  assert.equal(nearest(points, { x: 400, y: -5000 }, .4), 0)
+  // Seen from the side it follows the pointer itself.
+  camera.position.set(2, 0, .2)
+  camera.lookAt(0, 0, .2)
+  const side = pullPath(drawer, camera, size), seen = drawer[40].clone().project(camera)
+  assert.ok(Math.abs(side[40].x - (1 + seen.x) * 400) < .01 && Math.abs(side[40].y - 300) < .01)
 })
 
 test('only visible cycle stands get a click target and a matching action', () => {

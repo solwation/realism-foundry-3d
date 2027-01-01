@@ -574,6 +574,7 @@ kbd {
   #animations #part-buttons button { min-height: 44px; }
 }
 #stage canvas.on-part, #stage canvas.on-part:active { cursor: pointer; }
+#stage canvas.pulling, #stage canvas.pulling:active { cursor: grabbing; }
 
 /* Aside / Inspector Panel */
 aside {
