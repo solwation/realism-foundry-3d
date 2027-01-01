@@ -99,7 +99,7 @@ function depth(points, { at, faces }) {
 const leg = (part, side) => { const own = RegExp(`^${side}(Upper|Lower)Leg`); return { at: part.at, faces: part.faces.filter(f => f.every(i => own.test(part.bone[i]))) } }
 
 test('crossed legs rest on each other and do not go through', () => {
-  for (const [options, most] of [[{ detail: 'high' }, .006], [{ detail: 'high', figure: 0, bottom: 'skirt' }, .006], [{ height: 2.1, weight: 1, muscle: 1 }, .018], [{ height: 1.45, figure: 0, weight: 1, muscle: -1 }, .018], [{ height: 1.45, figure: 0, weight: -1, bottom: 'dress' }, .018], [{ ...bar, feet: 'ring', ringHeight: .3 }, .018]]) for (const side of options.detail ? ['left'] : ['left', 'right']) {
+  for (const [options, most] of [[{ detail: 'high' }, .006], [{ detail: 'high', figure: 0, bottom: 'skirt' }, .006], [{ detail: 'high', bottom: 'wide' }, .012], [{ figure: 0, weight: 1, bottom: 'wide' }, .018], [{ height: 2.1, weight: 1, muscle: 1 }, .018], [{ height: 1.45, figure: 0, weight: 1, muscle: -1 }, .018], [{ height: 1.45, figure: 0, weight: -1, bottom: 'dress' }, .018], [{ ...bar, feet: 'ring', ringHeight: .3 }, .018]]) for (const side of options.detail ? ['left'] : ['left', 'right']) {
     const name = side + ' ' + JSON.stringify(options), { root } = human({ ...quick, ...options, legs: side + '-knee' }), parts = seen(root), part = parts.Trousers ?? parts.Legs, other = side === 'left' ? 'right' : 'left', s = side === 'left' ? 1 : -1
     const place = bone => root.getObjectByName(bone).getWorldPosition(v()), knee = place(side + 'LowerLeg'), under = place(other + 'LowerLeg'), hip = place(side + 'UpperLeg')
     assert.ok(knee.y > under.y + .04, name + ': the thigh lies on the other')
@@ -114,7 +114,7 @@ test('crossed legs rest on each other and do not go through', () => {
 })
 
 test('crossed ankles keep both feet by the floor and apart', () => {
-  for (const options of [{}, { figure: 0, bottom: 'skirt' }, { height: 2.1, weight: 1, muscle: -1, figure: 0 }, { height: 1.45, weight: -1, muscle: 1, bottom: 'dress' }]) for (const side of ['left', 'right']) {
+  for (const options of [{}, { figure: 0, bottom: 'skirt' }, { bottom: 'wide' }, { height: 2.1, weight: 1, figure: 0, bottom: 'wide' }, { height: 2.1, weight: 1, muscle: -1, figure: 0 }, { height: 1.45, weight: -1, muscle: 1, bottom: 'dress' }]) for (const side of ['left', 'right']) {
     const name = side + ' ' + JSON.stringify(options), { root } = human({ ...quick, ...options, legs: side + '-ankle' }), parts = seen(root), s = side === 'left' ? 1 : -1, other = side === 'left' ? 'right' : 'left'
     const place = bone => root.getObjectByName(bone).getWorldPosition(v())
     assert.ok(s*(place(side + 'Foot').x - place(other + 'Foot').x) < -.05, name + ': the ankles cross')
@@ -143,7 +143,7 @@ test('the cloth lies over crossed thighs and leaves none of them bare', () => {
 })
 
 test('both feet stand on the ring of a stool', () => {
-  for (const options of [{ ...bar, ringHeight: .3 }, { ...bar, ringHeight: .3, figure: 0, bottom: 'skirt' }, { seat: .8, ringHeight: .35, height: 2.1, weight: 1 }, {}, { ringHeight: .15, ringRadius: .25, height: 1.45, figure: 0, weight: 1 }]) {
+  for (const options of [{ ...bar, ringHeight: .3 }, { ...bar, ringHeight: .3, figure: 0, bottom: 'skirt' }, { ...bar, ringHeight: .3, bottom: 'wide' }, { seat: .8, ringHeight: .35, height: 2.1, weight: 1 }, {}, { ringHeight: .15, ringRadius: .25, height: 1.45, figure: 0, weight: 1 }]) {
     const name = JSON.stringify(options), { root } = human({ ...quick, ...options, feet: 'ring' }), parts = seen(root), { seat = .45, ringHeight: ring = .05, ringRadius = .145 } = options
     for (const side of ['left', 'right']) {
       const sole = ['Shoes', 'Soles'].flatMap(mesh => spread(parts[mesh], bone => /Foot|Toes/.test(bone) && bone.startsWith(side), .003))

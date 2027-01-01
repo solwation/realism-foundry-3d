@@ -292,7 +292,7 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
   and no bare body surface under clothes.
 - **Clothes & accessories:** `top` (`t-shirt`, `tank-top`, `long-sleeve`, `button-up`, `hoodie`), `sleeves` (`rolled`,
   `elbow`, `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, `coat`, with `jacketColour` and
-  `jacketPattern`), `bottom` (`trousers`, `shorts`, `skirt`, `dress`), hair, skin tones, glasses,
+  `jacketPattern`), `bottom` (`trousers`, `wide`, `shorts`, `skirt`, `dress`), hair, skin tones, glasses,
   and hats use the same option
   names as `human`, including all 18 named cloth colours and custom `#rrggbb` hex
   colours on cloth options (`shirt`, `trousers`, `skirt`, `shoes`, `jacketColour`,
@@ -2492,8 +2492,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   to keep the cut and leave out the `Seams` mesh.
   Over trousers the shirt's lower edge follows the thighs. It rides up on a lifted leg
   and lies on the lap of a seated person.
-- **bottom** defaults to `trousers`. Choose `shorts` for the same cut ending above the knee, in the colour
-  of **trousers**, `skirt` for a skirt to just above the knee or
+- **bottom** defaults to `trousers`. Choose `wide` for wide legs that fall straight over the shoe, or `shorts` for
+  the usual cut ending above the knee, both in the colour of **trousers**, `skirt` for a skirt to just above the knee or
   `dress` for a dress of the same length. **skirt** gives the skirt its colour and
   **skirtPattern** its pattern. A dress is one garment, so it takes its colour, cut and
   pattern from **shirt**, **top** and **pattern**, and `"shirt":"none"` is refused with it.

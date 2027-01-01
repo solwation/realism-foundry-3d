@@ -231,3 +231,23 @@ test('the same fitted cap and blazer details reach the child recipe', () => {
     for (const name of ['Hat', 'Lapels', 'Waistcoat']) assert.ok(part(root, name).geometry.attributes.position.array.every(Number.isFinite))
   }
 })
+
+test('wide trousers hang clear of the shin, off the floor and on their own side, over every shoe', () => {
+  const shapes = [[human, {}], [human, { figure: 0, weight: 1, height: 1.45, shoeStyle: 'heels' }], [human, { weight: -1, height: 2.1, shoeStyle: 'leather', tucked: 'yes' }], [human, { weight: 1, shoes: 'none', detail: 'low' }],
+    [child, { age: 4 }], [child, { age: 13, weight: 1, detail: 'low' }]]
+  for (const [make, body] of shapes) {
+    const what = JSON.stringify(body), [wide, usual] = ['wide', 'trousers'].map(bottom => make({ ...base, ...body, bottom }).root)
+    for (const root of [wide, usual]) root.updateMatrixWorld(true)
+    const size = (body.height ?? (make === child ? part(wide, 'head').getWorldPosition(new Vector3()).y/.9 : 1.75))/1.75
+    const cloth = placed(wide, 'Trousers'), knee = part(wide, 'leftLowerLeg').getWorldPosition(new Vector3()).y, sole = part(wide, 'leftFoot').getWorldPosition(new Vector3()).y
+    const shin = root => { const x = placed(root, 'Trousers').filter(p => p.x > 0 && p.y < knee - .25*(knee - sole)).map(p => p.x); return (Math.max(...x) - Math.min(...x))/size }
+    assert.ok(shin(wide) > shin(usual) + .045, `${shin(wide)} ${shin(usual)} ${what}`)
+    assert.ok(cloth.every(p => p.y > .002), 'the floor ' + what)
+    // Both legs are the same but for their folds, and the weight of each lies on its own side.
+    const { skinIndex } = part(wide, 'Trousers').geometry.attributes, { bones } = part(wide, 'Trousers').skeleton
+    for (const [i, p] of cloth.entries()) { const on = bones[skinIndex.getX(i)].name; if (/LowerLeg/.test(on)) assert.ok(p.x*(on.startsWith('left') ? 1 : -1) > 0, `${p.x} ${on} ${what}`) }
+    // No skin shows through, and the shirt and the waist stay as they were.
+    for (const name of ['Skin', 'Shirt']) assert.deepEqual(part(wide, name).geometry.attributes.position.array, part(usual, name).geometry.attributes.position.array, name + what)
+    assert.equal(!!part(wide, 'Seams'), body.detail !== 'low')
+  }
+})
