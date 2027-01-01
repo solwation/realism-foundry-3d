@@ -6,6 +6,7 @@ import { reach } from '../src/jackets.js'
 import { livePose, newPose } from '../src/live-pose.js'
 import { figurePart, partBox } from '../src/merged-figure.js'
 import { human, humanActions } from '../src/people.js'
+import { skirtHanger } from '../src/skirt.js'
 
 const uniform = { skeleton: 'humanoid', shirt: 'white', top: 'button-up', tucked: 'yes', apron: '#223338' }
 const points = (root, name) => {
@@ -85,7 +86,7 @@ test('hands and a held tumbler clear the bib while reaching and leaning', () => 
 })
 
 test('the open panel follows a step and covers the moving thighs', () => {
-  for (const options of [{}, { detail: 'low', meshes: 'merged' }]) {
+  for (const options of [{}, { detail: 'low', meshes: 'merged' }, { bottom: 'shorts', socks: 'white' }, { bottom: 'shorts', socks: 'white', detail: 'low', meshes: 'merged' }]) {
     const { root } = human({ ...uniform, ...options })
     const walk = humanActions(root).find(a => a.name === 'Walk')
     const rest = points(root,'ApronSkirt')
@@ -98,6 +99,22 @@ test('the open panel follows a step and covers the moving thighs', () => {
       assert.ok(gaps.length && least > 0, String(least))
       assert.ok(points(root,'ApronSkirt').some((p,i) => p.distanceTo(rest[i]) > .04))
     }
+  }
+})
+
+test('an apron hangs over every top and bottom, with bent legs, in every detail', () => {
+  const tops = ['t-shirt', 'tank-top', 'long-sleeve', 'polo', 'button-up', 'roll-neck', 'hoodie', 'christmas-jumper'], bottoms = ['trousers', 'wide', 'shorts', 'skirt', 'dress']
+  for (const [d, detail] of ['high', 'medium', 'low'].entries()) for (const [i, top] of tops.entries()) {
+    const bottom = bottoms[(i + d) % 5], what = [detail, top, bottom].join(' ')
+    const { root } = human({ skeleton: 'humanoid', apron: 'purple', socks: 'white', detail, top, bottom, meshes: i % 2 ? 'merged' : 'parts' })
+    const hanger = skirtHanger(root, figurePart(root, 'Skin').skeleton), before = points(root, 'ApronSkirt')
+    for (const side of ['left', 'right']) root.getObjectByName(side + 'UpperLeg').rotateX(-1.4)
+    root.updateMatrixWorld(true)
+    hanger.hang()
+    root.updateMatrixWorld(true)
+    const after = points(root, 'ApronSkirt')
+    assert.ok(after.every(p => Number.isFinite(p.x + p.y + p.z)), what)
+    assert.ok(Math.max(...after.map(p => p.z)) > Math.max(...before.map(p => p.z)) + .15, what + ' follows the thighs')
   }
 })
 
