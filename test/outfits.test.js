@@ -218,11 +218,9 @@ test('contrast lapels and the waistcoat follow the blazer, including on a merged
   const { root } = human({ ...outfit, waistcoat: '#60432f', detail: 'low', meshes: 'merged' })
   assert.equal(root.children.filter(p => p.isMesh).length, 1)
   for (const name of ['Hat', 'Lapels', 'Waistcoat']) assert.ok(part(root, 'Figure').userData.parts[name])
-  for (const jacket of ['zip', 'none']) {
-    const { root } = human({ ...outfit, jacket, hat: 'none', detail: 'low' })
-    assert.ok(!part(root, 'Lapels') && !part(root, 'Waistcoat'))
-  }
-  for (const key of ['lapelColour', 'waistcoat']) assert.throws(() => human({ [key]: '#abc' }), RangeError)
+  const { root: zipped } = human({ ...outfit, jacket: 'zip', hat: 'none', detail: 'low' })
+  assert.ok(!part(zipped, 'Lapels') && !part(zipped, 'Waistcoat'))
+  for (const key of ['lapelColour', 'waistcoat', 'waistcoatBack']) assert.throws(() => human({ [key]: '#abc' }), RangeError)
 })
 
 test('the same fitted cap and blazer details reach the child recipe', () => {
@@ -249,5 +247,51 @@ test('wide trousers hang clear of the shin, off the floor and on their own side,
     // No skin shows through, and the shirt and the waist stay as they were.
     for (const name of ['Skin', 'Shirt']) assert.deepEqual(part(wide, name).geometry.attributes.position.array, part(usual, name).geometry.attributes.position.array, name + what)
     assert.equal(!!part(wide, 'Seams'), body.detail !== 'low')
+  }
+})
+
+test('a waistcoat on its own is a whole garment over shirtsleeves, cut clean on every body', () => {
+  const outfit = { ...base, top: 'button-up', shirt: 'white', sleeves: 'long', tucked: 'yes', tie: 'bow', waistcoat: 'navy', waistcoatBack: 'wine', waistcoatLapels: 'yes', lapelColour: 'black', pocketSquare: 'folded', lapelFlower: 'red' }
+  const bodies = [...limits, { figure: 0, weight: 1, height: 1.5 }, { figure: 0, bottom: 'skirt' }]
+  for (const body of bodies) for (const detail of ['high', 'low']) {
+    const { root } = human({ ...outfit, ...body, detail }), what = JSON.stringify({ body, detail })
+    root.updateMatrixWorld(true)
+    assert.equal(part(root, 'WaistcoatBack').material.color.getHex(), part(human({ ...base, shirt: 'wine', detail: 'low' }).root, 'Shirt').material.color.getHex())
+    for (const name of ['Waistcoat', 'WaistcoatBack', 'WaistcoatButtons', 'Lapels', 'PocketSquare', 'LapelFlower']) {
+      assert.ok(part(root, name), name + ' ' + what)
+      assert.ok(placed(root, name).every(p => Number.isFinite(p.lengthSq())), name + ' ' + what)
+    }
+    // The fronts and the back meet at the sides, and both end level within 4 cm of each other.
+    const [front, back] = ['Waistcoat', 'WaistcoatBack'].map(name => placed(root, name)), low = list => Math.min(...list.map(p => p.y))
+    assert.ok(Math.abs(low(front) - low(back)) < .04, what)
+    assert.ok(Math.max(...back.map(p => p.z)) <= Math.max(...front.map(p => p.z)), what)
+    // It leaves the arms free: narrower than the shirt across the shoulders.
+    const high = Math.max(...back.map(p => p.y)) - .08, across = list => Math.max(...list.filter(p => p.y > high).map(p => Math.abs(p.x)))
+    assert.ok(across(back) < across(placed(root, 'Shirt')) - .01, what)
+  }
+  // Without the choices there is one cloth, and no lapels.
+  const { root } = human({ ...outfit, waistcoatBack: 'waistcoat', waistcoatLapels: 'no', detail: 'low', meshes: 'merged' }), parts = part(root, 'Figure').userData.parts
+  assert.ok(parts.Waistcoat && !parts.WaistcoatBack && !parts.Lapels)
+  // Braces go under it, so they are left out.
+  assert.ok(!part(human({ ...outfit, braces: 'leather', detail: 'low' }).root, 'Braces'))
+  assert.ok(part(child({ age: 9, top: 'button-up', waistcoat: 'wine', detail: 'low' }).root, 'Waistcoat'))
+})
+
+test('a waistcoat keeps to the trunk when an arm is raised, and no edge of it tears', () => {
+  const at = new Vector3()
+  for (const figure of [0, 1]) for (const detail of ['high', 'low']) {
+    const { root } = human({ ...base, figure, weight: 1, detail, top: 'button-up', shirt: 'white', sleeves: 'long', waistcoat: 'navy' })
+    const edges = name => {
+      const piece = part(root, name), { index } = piece.geometry, points = Array.from({ length: piece.geometry.attributes.position.count }, (_, i) => piece.getVertexPosition(i, at).clone())
+      return Array.from({ length: index.count }, (_, k) => points[index.getX(k)].distanceTo(points[index.getX(k - k%3 + (k + 1)%3)]))
+    }
+    const names = ['Waistcoat', 'Shirt'], rest = names.map(edges)
+    for (const [x, z, angle] of [[-1, 0, 1.6], [-1, 0, 2.4], [0, 1, 1.3]]) {
+      part(root, 'leftUpperArm').quaternion.setFromAxisAngle(new Vector3(x, 0, z), angle)
+      root.updateMatrixWorld(true)
+      // It gives under the arm about as the shirt does. Places that went with the sleeve would be pulled out two to seven times as far.
+      const [own, shirt] = names.map((name, n) => 1000*Math.max(...edges(name).map((length, i) => length - rest[n][i])))
+      assert.ok(own < 1.6*shirt + 5, `stretched ${own.toFixed()} mm, the shirt ${shirt.toFixed()}, at ${angle} ${JSON.stringify({ figure, detail })}`)
+    }
   }
 })

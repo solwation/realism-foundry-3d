@@ -2698,8 +2698,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   On a blazer or coat, **lapelColour** defaults to `jacket` to match its cloth. Choose a colour for
   satin facings. **waistcoat** defaults to `none`. Choose a colour to add two buttoned
   fronts between the shirt and jacket. Both take named cloth colours or `#rrggbb`.
+  With **jacket** `none` the waistcoat is a whole garment over the shirt and its sleeves. **waistcoatBack** then gives
+  the back a colour of its own in satin (default `waistcoat`, the same cloth) and **waistcoatLapels** `yes` adds
+  lapels, in the cloth or the satin of **lapelColour**. It looks best with **tucked** `yes`. Braces are left out under it.
   **pocketSquare** (`none`, `folded`, `peaked`, with **pocketSquareColour** from the clothing palette,
-  default `white`) adds a breast welt pocket and silk pocket square on a `blazer` or `coat`, and **lapelFlower**
+  default `white`) adds a breast welt pocket and silk pocket square on a `blazer`, `coat` or waistcoat of its own, and **lapelFlower**
   (`none`, `red`, `white`, `ochre`, `purple`) adds a boutonniere in the left lapel.
   Without a shirt it is left out. See [Jackets, roll-neck and long sleeves](#jackets-roll-neck-and-long-sleeves).
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on `t-shirt`, `tank-top`, `long-sleeve`, `polo`,
@@ -3669,6 +3672,7 @@ npm run make -- human festive.glb '{"hat":"santa","shirt":"white","top":"button-
 npm run make -- human blazer.glb '{"top":"button-up","shirt":"white","jacket":"blazer","tie":"long","pocketSquare":"peaked","lapelFlower":"red"}'
 npm run make -- human coat.glb '{"hair":"side-parting","top":"roll-neck","shirt":"charcoal","trousers":"navy","jacketColour":"#986044","shoeStyle":"leather","shoes":"black","jacket":"coat"}'
 npm run make -- human zip.glb '{"jacket":"zip","jacketColour":"sand","detail":"low","meshes":"merged","skeleton":"humanoid"}'
+npm run make -- human waistcoat.glb '{"top":"button-up","shirt":"white","sleeves":"long","tucked":"yes","tie":"bow","tieColour":"wine","waistcoat":"navy","waistcoatBack":"charcoal","waistcoatLapels":"yes","trousers":"black"}'
 npm run make -- human jumper.glb '{"top":"christmas-jumper","shirt":"red"}'
 npm run make -- human braces.glb '{"top":"button-up","shirt":"white","sleeves":"long","braces":"leather","trousers":"charcoal"}'
 ```
@@ -3706,9 +3710,15 @@ The meshes are `Jacket`, `Fastenings`, `PocketSquare`, `LapelFlower`, `Braces`, 
 sleeves are `Sleeves`. In high / low detail a blazer has 5,319 / 1,971 triangles and a zip jacket
 5,823 / 1,773, less what they cover. A low merged guest goes from 6,855 triangles in a t-shirt to 8,739 in a
 button-up and blazer. The optional `Lapels` and `Waistcoat` meshes join the same draw call
-in low merged detail. The waistcoat models only the visible fronts, including the pointed hem
+in low merged detail. Under a jacket the waistcoat models only the visible fronts, including the pointed hem
 and four 12 mm buttons at 1.75 m. The Santa hat has a roughly 43 mm fur roll and 54 mm pompom.
 These are design estimates for viewing at 1–5 m. Both recipes support these options.
+
+A [waistcoat on its own](src/waistcoat.js) is cut from the shirt's surface too, 6 mm outside it, with armholes, a V to the
+height where a long tie ends, two points in front and a level back. It keeps the shirt's own bone weights, so an arm can be raised,
+reached forward or lowered without tearing the cloth under it. The meshes are `Waistcoat`, `WaistcoatBack` when the back has its own colour, and
+`WaistcoatButtons`, with `Lapels` in satin when **lapelColour** is set. It has about 7,000 triangles at high detail and 2,200 at low, less what
+it covers, and works over every top, with trousers, skirt or dress, on `human` and `child`.
 
 #### Fit a hat to a host's animated head
 

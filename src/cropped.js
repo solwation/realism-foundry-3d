@@ -18,13 +18,13 @@ function corners() {
   return { of, corner }
 }
 
-/** Keeps the part of a mesh where `field` is positive. A cut edge gets a new vertex between its ends. */
-function cut({ geometry }, field) {
+/** Keeps the part of a mesh where `field` is positive, or only cuts it along the line with `both`. A cut edge gets a new vertex between its ends. */
+export function cut({ geometry }, field, both = false) {
   const old = geometry.index.array, index = [], { of, corner } = corners()
-  for (let i = 0; i < old.length; i += 3) {
+  for (const way of both ? [1, -1] : [1]) for (let i = 0; i < old.length; i += 3) {
     const out = []
     for (let k = 0; k < 3; k++) {
-      const a = old[i + k], b = old[i + (k + 1)%3], u = field[a], v = field[b]
+      const a = old[i + k], b = old[i + (k + 1)%3], u = way*field[a], v = way*field[b]
       if (u >= 0) out.push(corner(a))
       if (u >= 0 !== v >= 0) out.push(corner(a, b, u/(u - v)))
     }
@@ -34,7 +34,7 @@ function cut({ geometry }, field) {
 }
 
 /** Halves the longer edges near the line of a cut, so that the line can curve. The cloth keeps its shape. */
-function refine(piece, field, long) {
+export function refine(piece, field, long) {
   const old = piece.geometry.index.array, points = vertices(piece), index = [], { of, corner } = corners()
   for (let i = 0; i < old.length; i += 3) {
     const v = [old[i], old[i + 1], old[i + 2]], half = v.map((a, k) => {
@@ -93,7 +93,7 @@ function rebuild(geometry, of, index) {
 }
 
 /** Leaves out loose snippets. */
-function largest(geometry) {
+export function largest(geometry) {
   const index = geometry.index.array, of = Array.from({ length: geometry.attributes.position.count }, (_, i) => i), size = new Map()
   const root = i => { while (of[i] !== i) i = of[i] = of[of[i]]; return i }
   for (let i = 0; i < index.length; i += 3) for (let k = 1; k < 3; k++) of[root(index[i + k])] = root(index[i])
@@ -135,30 +135,33 @@ function* edge(root, mesh, piece, chosen, { dye, detail, follow, step = .004 }, 
 
 const mean = (ring, key) => ring.reduce((sum, p) => sum + p[key], 0)/ring.length
 
+/** How far in from the armholes of a shirt each of its vertices lies, outside them below 0. `strap` is the cloth left on a shoulder beside the neck. */
+export function armholes(index, points, mm, strap) {
+  const { neck, sleeves } = openings(index, points), half = max(...neck.map(p => abs(p.x))), high = max(...points.map(p => p.y)) - 30*mm, round = 34*mm, field = points.map(() => 1)
+  for (const ring of sleeves) {
+    const side = sign(mean(ring, 'x')), { level, seen } = upSleeve(index, points, ring, mm)
+    const body = max(...points.filter((p, i) => !seen.has(i) && p.y < level && p.y > level - 30*mm).map(p => p.x*side))
+    // The fold of the armpit may lie further in than the chest beside it.
+    let fold
+    for (let i = 0; i < index.length; i += 3) {
+      const tri = [index[i], index[i + 1], index[i + 2]], out = tri.filter(i => !seen.has(i))
+      if (out.length && out.length < 3) for (const i of out) if (!fold || points[i].x*side < fold.x*side) fold = points[i]
+    }
+    const chest = body - 12*mm, inner = max(0, chest - fold.x*side + 8*mm)
+    for (const [i, p] of points.entries()) if (p.x*side > 0) {
+      // Down from the shoulder, in a little over the chest, and round under the arm.
+      const s = ease(p.y, level, high), a = p.x*side - (chest - inner*exp(-(((p.z - fold.z)/(36*mm))**2)))*(1 - s) - (half + strap)*s, b = p.y - level + 16*mm
+      field[i] = min(seen.has(i) ? -12*mm : 1, hypot(max(0, round - a), max(0, round - b)) - round)
+    }
+  }
+  return field
+}
+
 /** Cuts the sleeves and a scoop neck out of a T-shirt. */
 export function* cropTop(root, mesh, { height, detail, pattern, dye }, spent) {
   const shirt = root.getObjectByName('Shirt'), mm = height/1750, { neck } = openings(shirt.geometry.index.array, vertices(shirt))
   const z = mean(neck, 'z'), half = max(...neck.map(p => abs(p.x))), back = mean(neck.filter(p => p.z < z), 'y'), front = mean(neck.filter(p => p.z > z), 'y'), low = min(...vertices(shirt).map(p => p.y)) + 60*mm
-  const armhole = () => {
-    const index = shirt.geometry.index.array, points = vertices(shirt), high = max(...points.map(p => p.y)) - 30*mm, round = 34*mm, field = points.map(() => 1)
-    for (const ring of openings(index, points).sleeves) {
-      const side = sign(mean(ring, 'x')), { level, seen } = upSleeve(index, points, ring, mm)
-      const body = max(...points.filter((p, i) => !seen.has(i) && p.y < level && p.y > level - 30*mm).map(p => p.x*side))
-      // The fold of the armpit may lie further in than the chest beside it.
-      let fold
-      for (let i = 0; i < index.length; i += 3) {
-        const tri = [index[i], index[i + 1], index[i + 2]], out = tri.filter(i => !seen.has(i))
-        if (out.length && out.length < 3) for (const i of out) if (!fold || points[i].x*side < fold.x*side) fold = points[i]
-      }
-      const chest = body - 12*mm, inner = max(0, chest - fold.x*side + 8*mm)
-      for (const [i, p] of points.entries()) if (p.x*side > 0) {
-        // Down from the shoulder, in a little over the chest, and round under the arm.
-        const s = ease(p.y, level, high), a = p.x*side - (chest - inner*exp(-(((p.z - fold.z)/(36*mm))**2)))*(1 - s) - (half + 54*mm)*s, b = p.y - level + 16*mm
-        field[i] = min(seen.has(i) ? -12*mm : 1, hypot(max(0, round - a), max(0, round - b)) - round)
-      }
-    }
-    return field
-  }
+  const armhole = () => armholes(shirt.geometry.index.array, vertices(shirt), mm, 54*mm)
   const scoop = () => vertices(shirt).map(p => {
     const f = ease(p.z - z, -25*mm, 45*mm), deep = (14 + 36*f)*mm
     return p.y < low ? 1 : (hypot(p.x/(half + 5*mm), min(0, p.y - back - (front - back)*f)/deep) - 1)*deep

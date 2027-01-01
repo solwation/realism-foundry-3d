@@ -309,6 +309,10 @@
       "thumbnail": "thumbnails/triangular-bottle.webp",
       "hash": "5c4ab2028d1eb91fb7c34c0afa5a595b"
     },
+    "examples/waistcoat.glb": {
+      "thumbnail": "thumbnails/waistcoat.webp",
+      "hash": "aeee610843f994e994015e1de23d20c3"
+    },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
       "hash": "75bcbf5584a9427bc99180e61c7d4cef"
