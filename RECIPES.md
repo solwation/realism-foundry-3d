@@ -1890,6 +1890,9 @@ the sprays, ornament mix and light phases. Pick red, gold or green for
 environment for metal reflections. Use `detail: "low"` on a phone to reduce
 sprays and facets and skip tinsel and cloth sheen. Tree, wreath and garland GLBs use
 `EXT_mesh_gpu_instancing` for the individually tinted sprays.
+Keep alpha testing enabled for the needle rows and punched paper. The back
+of each row is lighter green. The points of the paper star have a warm
+diffuser under the folds. No room light or shadow is baked into the model.
 High detail adds rounded ribbon edges and a recessed wax rim. Wax uses
 `KHR_materials_transmission` and `KHR_materials_volume` for translucency.
 
@@ -1981,7 +1984,7 @@ The host must dim or hide those instances for reduced motion. Call `twinkle`
 as above to control the remaining star emissions. Without this option,
 the builder supplies and controls the bulbs and flames.
 
-For room views, `lightTrees: true` uses five triangles per shoot and
+For room views, `lightTrees: true` uses four triangles per shoot and
 keeps the same branch tips. `garlandSprigs: false` omits extra sprays on
 garlands and wreaths. Both changes are opt-in. The [room check](ci/winter-room.js)
 includes two trees, five bays, one arch, four wreaths, six paper stars, four
@@ -1990,8 +1993,8 @@ the host's bulbs and flames, and excludes the room itself.
 
 | Detail | Default foliage | Both options | Bulbs | Flames |
 | --- | ---: | ---: | ---: | ---: |
-| Low | 96,070 triangles | 66,077 triangles | 304 | 32 |
-| High | 408,041 triangles | 373,453 triangles | 465 | 32 |
+| Low | 76,650 triangles | 58,130 triangles | 304 | 32 |
+| High | 464,930 triangles | 364,598 triangles | 465 | 32 |
 
 Run `node --test test/winter-parts.test.js` to check the 72,000-triangle
 phone allowance, placement and GLB round trip. Different layouts, seeds
