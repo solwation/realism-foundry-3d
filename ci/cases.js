@@ -15,6 +15,17 @@ export function dealer(part = '1/1') {
   return items => items.filter(() => dealt++ % of === mine - 1)
 }
 
+// The people have more controls than everything else together, so each has a machine of its own.
+const alone = ['human', 'child']
+/** What one machine tries in the studio: whether it goes through the library, and which recipes it `takes`. Without a name that is everything. */
+export function studioPart(name) {
+  if (!name) return { library: true, takes: () => true }
+  if (name === 'library') return { library: true, takes: () => false }
+  if (name === 'recipes') return { library: false, takes: kind => !alone.includes(kind) }
+  if (alone.includes(name)) return { library: false, takes: kind => kind === name }
+  throw Error('Expected library, recipes or one of ' + alone.join(', '))
+}
+
 export function casesFor(kind) {
   const { parameters, example } = catalog.recipes[kind]
   const cases = [{ name: 'default', options: {} }, { name: 'example', options: example }]

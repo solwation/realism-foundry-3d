@@ -1,9 +1,10 @@
 // node ci/browser.js [desktop|phone|both] [screenshot folder]
 // Opens the built studio, tries every saved model, control and export, and looks at the pixels.
+// PART=library, recipes, human or child runs only that share of it, so that CI can spread the work.
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { catalog, choicesOf } from './cases.js'
+import { catalog, choicesOf, studioPart } from './cases.js'
 import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
 import { checkChanges } from './changes.js'
@@ -17,6 +18,7 @@ const views = {
 }
 const names = wanted === 'both' ? Object.keys(views) : [wanted]
 if (!names.every(name => Object.hasOwn(views, name))) throw Error('Choose desktop, phone or both')
+const part = studioPart(process.env.PART)
 const folder = join(root, shots)
 mkdirSync(folder, { recursive: true })
 
@@ -24,7 +26,8 @@ async function check(browser, base, view) {
   const page = await (await browser.newContext({ ...views[view], acceptDownloads: true })).newPage()
   page.setDefaultTimeout(30000)
   const problems = []
-  let step = 'start'
+  let step = 'start', timed = performance.now()
+  const lap = name => { const now = performance.now(); console.log(`${view} ${name}: ${((now - timed)/60000).toFixed(1)} min`); timed = now }
   const note = text => problems.push(step + ': ' + text)
   listen(page, note)
 
@@ -120,229 +123,248 @@ async function check(browser, base, view) {
     await page.selectOption('#kind', kind)
   }
   const shoot = (name, where = page) => where.screenshot({ path: join(folder, view + '-' + name + '.png') })
+  const finish = async what => {
+    step = 'layout'
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    if (overflow > 0) note('page is ' + overflow + ' px too wide')
+    assert.deepEqual(problems, [])
+    console.log(view, 'studio passed:', what)
+  }
+
+  // Everything except the recipes. False when only sharing was asked for.
+  async function library() {
+    const initialGlbs = []
+    const trackGlb = req => { if (new URL(req.url()).pathname.endsWith('.glb')) initialGlbs.push(req.url()) }
+    page.on('request', trackGlb)
+    await page.goto(base)
+    await page.locator('#saved button').first().waitFor()
+    await page.waitForFunction(() => document.getElementById('stage').getAttribute('aria-busy') === 'false')
+    assert.equal(initialGlbs.length, 0, 'library browse must make zero .glb requests before selection')
+    assert.equal(await page.locator('#saved button').count(), catalog.saved.length)
+    const showBrowse = async () => {
+      if (await page.locator('#back-to-library').isVisible()) await page.click('#back-to-library')
+    }
+    const pick = async name => {
+      await showBrowse()
+      await page.getByRole('button', { name, exact: true }).click()
+      await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
+    }
+    await pick('Brass clock')
+    assert.equal(initialGlbs.length, 1, 'selecting one model must fetch only that .glb')
+    page.off('request', trackGlb)
+    step = 'camera pan'
+    await checkPan(page, view === 'phone')
+    step = 'animation review'
+    const player = page.locator('#animations')
+    const action = player.getByRole('combobox', { name: 'Animation' })
+    const active = async expected => assert.equal(await page.getAttribute('#stage', 'data-playing'), String(expected))
+    const pixels = () => page.evaluate(() => document.querySelector('canvas').toDataURL())
+    async function checkActions() {
+      await active(false)
+      assert.equal(await action.inputValue(), '')
+      const names = await action.locator('option').allTextContents()
+      assert.equal(names[0], 'None')
+      assert.equal(names.length, new Set(names).size)
+      assert(await player.evaluate(el => ['#stage canvas', '.viewer-actions'].every(selector =>
+        document.querySelector(selector).getBoundingClientRect().bottom <= el.getBoundingClientRect().top)))
+      const controls = await player.locator('select,button').evaluateAll(nodes => nodes.map(node => {
+        const { y, height } = node.getBoundingClientRect()
+        return { y, height }
+      }))
+      assert(controls.every(c => c.y === controls[0].y && c.height === controls[0].height && c.height >= 44))
+    }
+    await pick('Drinks fridge')
+    await checkActions()
+    assert.match(await page.textContent('#animation-source'), /Studio demo/)
+    const initial = await pixels()
+    await action.selectOption({ label:'Open door' })
+    await active(true)
+    await page.waitForFunction(start => document.querySelector('canvas').toDataURL() !== start, initial)
+    await shoot('playback')
+    await page.click('#play') // Replay
+    await page.click('#stop')
+    await checkActions()
+    assert.ok(await pixels() === initial, 'the door must return to the initial pose')
+    await pick('Espresso machine')
+    await checkActions()
+    const machine = await pixels()
+    await action.selectOption({ label:'Steam wands' })
+    await page.waitForFunction(start => document.querySelector('canvas').toDataURL() !== start, machine)
+    await action.selectOption({ label:'Portafilters' })
+    await active(true)
+    await action.press('Home')
+    await checkActions()
+    assert.ok(await pixels() === machine, 'None restores both actions')
+    await page.click('#play')
+    await active(true)
+    await pick('Stemmed goblet')
+    assert(await player.isHidden())
+    step = 'cloth follows pan'
+    await active(false)
+    assert.equal(await page.locator('#drag').count(), 0)
+    await pick('Walker')
+    await checkActions()
+    const rest = await pixels()
+    // Catch even one moving frame on a slow software renderer.
+    const wakes = act => Promise.all([page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'true'), act()])
+    await wakes(() => pan(page, view === 'phone'))
+    assert.ok(await page.isVisible('#play'))
+    await page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'false')
+    assert.ok(await pixels() !== rest, 'pan persists after settling')
+    await page.click('#reset')
+    assert.ok(await pixels() === rest, 'reset restores the pose and camera')
+    await action.selectOption({ label:'Walk' })
+    assert.match(await page.textContent('#animation-source'), /GLB clip/)
+    await pan(page, view === 'phone')
+    await active(true)
+    await page.click('#stop')
+    await active(false)
+    step = 'rest after an action that plays once'
+    const upright = await pixels()
+    // Count what WebGL draws, not what the player says.
+    await page.evaluate(() => {
+      const gl = document.querySelector('#stage canvas').getContext('webgl2')
+      window.draws = 0
+      for (const name of ['drawElements', 'drawArrays']) {
+        const draw = gl[name]
+        gl[name] = function (...args) { window.draws++; return draw.apply(this, args) }
+      }
+    })
+    const drawn = () => page.evaluate(async () => {
+      const before = window.draws
+      await new Promise(done => setTimeout(done, 400))
+      return window.draws - before
+    })
+    const rested = () => page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'false')
+    await action.selectOption({ label:'Sit' })
+    await active(true)
+    await rested()
+    const seated = await pixels()
+    assert.ok(seated !== upright, 'the last pose stays')
+    assert.equal(await drawn(), 0, 'nothing is drawn at rest')
+    assert.ok(await page.isEnabled('#stop'))
+    await wakes(() => pan(page, view === 'phone'))
+    await rested()
+    assert.equal(await drawn(), 0, 'clothes rest again after a pan')
+    await page.locator('#stage canvas').press('ArrowLeft')
+    assert.ok(await page.evaluate(() => window.draws) > 0)
+    assert.ok(await pixels() !== seated, 'the camera still turns')
+    await page.click('#play') // Replay
+    await active(true)
+    await page.click('#stop')
+    await active(false)
+    await page.click('#reset')
+    assert.ok(await pixels() === rest, 'Stop and reset return the first pose and camera')
+    await action.selectOption({ label:'Idle' })
+    assert.ok(await drawn() > 0, 'a loop plays on')
+    await page.click('#stop')
+    const canvas = page.locator('#stage canvas')
+    await canvas.press('ArrowLeft')
+    await active(false)
+    await wakes(() => canvas.press('Space+ArrowRight'))
+    await pick('Stemmed goblet')
+    await active(false)
+    await canvas.press('Space+ArrowRight')
+    await active(false)
+    step = 'share a model'
+    await showBrowse()
+    await checkSharing(browser, page, views[view], shoot, note)
+    await checkChanges(browser, base, views[view], (at, name) => at.screenshot({ path: join(folder, view + '-' + name + '.png') }))
+    if (process.argv[4] === '--sharing') {
+      await photoSkin()
+      assert.deepEqual(problems, [])
+      console.log(view, 'sharing passed')
+      return false
+    }
+    await page.click('.sections a[href="#library"]')
+    step = 'filtered library'
+    // On a phone this has to show the list by itself, although a model was open before.
+    await page.locator('#search').waitFor()
+    const listed = () => page.locator('#saved button:visible').allTextContents()
+    const everything = catalog.saved.map(entry => entry.name)
+    await page.fill('#search', 'WALNUT')
+    assert.equal((await listed())[0], 'Walnut clock')
+    assert(await page.isVisible('#clear'))
+    await shoot('search')
+    await page.selectOption('#category', 'Characters')
+    assert.deepEqual(await listed(), [])
+    assert.match(await page.textContent('#matches'), /No models match/)
+    await page.click('#clear')
+    assert.deepEqual(await listed(), everything, 'clearing restores the catalog order')
+    assert(await page.isHidden('#clear'))
+    await page.fill('#search', 'beagle')
+    await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'category')
+    await pick('Beagle')
+    await showBrowse()
+    assert.deepEqual(await listed(), ['Beagle'])
+    assert.equal(await page.textContent('#title'), 'Beagle')
+    await page.fill('#search', '')
+    await page.click('#tag-filter summary')
+    await page.locator('#tags').getByRole('button', { name: /^Walnut/ }).click()
+    await page.locator('#tags').getByRole('button', { name: /^Seating/ }).click()
+    assert.deepEqual(await listed(), ['Bar stool'])
+    await shoot('tags')
+    assert.equal(new URL(page.url()).searchParams.get('tags'), 'walnut,seating')
+    await page.getByRole('button', { name: 'Remove Walnut' }).click()
+    await page.selectOption('#sort', 'name')
+    const seats = ['Armchair', 'Bar stool', 'Sofa with a chaise', 'Tufted banquette']
+    assert.deepEqual(await listed(), seats)
+    const sorted = value => page.waitForFunction(value => document.getElementById('sort').value === value && document.getElementById('stage').ariaBusy === 'false', value)
+    await page.goBack()
+    await sorted('best')
+    await showBrowse()
+    await page.goForward()
+    await sorted('name')
+    await showBrowse()
+    assert.deepEqual(await listed(), seats, 'forward restores the view')
+    await page.click('#clear')
+    await page.selectOption('#sort', 'best')
+    assert.equal(new URL(page.url()).search, '')
+    assert.deepEqual(await listed(), everything)
+    await page.click('#tag-filter summary')
+    await page.selectOption('#category', 'Kitchen')
+    await page.selectOption('#subcategory', 'Coffee equipment')
+    const grinder = catalog.saved.find(entry => entry.kind === 'grinder')
+    const item = page.getByRole('button', { name: grinder.name, exact: true })
+    await item.focus()
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, grinder.name)
+    assert.equal(await page.locator('#title').textContent(), grinder.name)
+    for (const selector of ['footer', '#customize', '#download']) {
+      assert(await page.locator(selector).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1))
+    }
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')])
+    assert.deepEqual(readFileSync(await file.path()), readFileSync(join(root, grinder.path)))
+    await page.click('#customize')
+    assert.equal(await page.inputValue('#kind'), grinder.kind)
+    await page.click('.sections a[href="#library"]')
+    await page.waitForSelector('#customize:enabled', { state: 'attached' })
+    await showBrowse()
+    assert.equal(await item.getAttribute('aria-pressed'), 'true')
+    await page.selectOption('#category', '')
+    lap('library')
+    for (const [i, { name }] of catalog.saved.entries()) {
+      step = 'saved ' + name
+      await showBrowse()
+      await page.locator('#saved button').nth(i).click()
+      await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
+      assert.equal(await page.locator('#title').textContent(), name)
+      await visible(catalog.saved[i].kind === 'bell')
+      await download()
+    }
+    await shoot('library')
+    lap('saved models')
+    return true
+  }
 
   step = 'library'
   for (const path of ['studio.js', 'studio-light.js', 'framing.js', 'library.js', 'search.js', 'site/playback.js', 'src/cloth.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
-  const initialGlbs = []
-  const trackGlb = req => { if (new URL(req.url()).pathname.endsWith('.glb')) initialGlbs.push(req.url()) }
-  page.on('request', trackGlb)
-  await page.goto(base)
-  await page.locator('#saved button').first().waitFor()
-  await page.waitForFunction(() => document.getElementById('stage').getAttribute('aria-busy') === 'false')
-  assert.equal(initialGlbs.length, 0, 'library browse must make zero .glb requests before selection')
-  assert.equal(await page.locator('#saved button').count(), catalog.saved.length)
-  const showBrowse = async () => {
-    if (await page.locator('#back-to-library').isVisible()) await page.click('#back-to-library')
+  if (part.library && !await library()) return
+  if (!part.library) {
+    await page.goto(base)
+    await page.locator('#saved button').first().waitFor()
   }
-  const pick = async name => {
-    await showBrowse()
-    await page.getByRole('button', { name, exact: true }).click()
-    await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
-  }
-  await pick('Brass clock')
-  assert.equal(initialGlbs.length, 1, 'selecting one model must fetch only that .glb')
-  page.off('request', trackGlb)
-  step = 'camera pan'
-  await checkPan(page, view === 'phone')
-  step = 'animation review'
-  const player = page.locator('#animations')
-  const action = player.getByRole('combobox', { name: 'Animation' })
-  const active = async expected => assert.equal(await page.getAttribute('#stage', 'data-playing'), String(expected))
-  const pixels = () => page.evaluate(() => document.querySelector('canvas').toDataURL())
-  async function checkActions() {
-    await active(false)
-    assert.equal(await action.inputValue(), '')
-    const names = await action.locator('option').allTextContents()
-    assert.equal(names[0], 'None')
-    assert.equal(names.length, new Set(names).size)
-    assert(await player.evaluate(el => ['#stage canvas', '.viewer-actions'].every(selector =>
-      document.querySelector(selector).getBoundingClientRect().bottom <= el.getBoundingClientRect().top)))
-    const controls = await player.locator('select,button').evaluateAll(nodes => nodes.map(node => {
-      const { y, height } = node.getBoundingClientRect()
-      return { y, height }
-    }))
-    assert(controls.every(c => c.y === controls[0].y && c.height === controls[0].height && c.height >= 44))
-  }
-  await pick('Drinks fridge')
-  await checkActions()
-  assert.match(await page.textContent('#animation-source'), /Studio demo/)
-  const initial = await pixels()
-  await action.selectOption({ label:'Open door' })
-  await active(true)
-  await page.waitForFunction(start => document.querySelector('canvas').toDataURL() !== start, initial)
-  await shoot('playback')
-  await page.click('#play') // Replay
-  await page.click('#stop')
-  await checkActions()
-  assert.ok(await pixels() === initial, 'the door must return to the initial pose')
-  await pick('Espresso machine')
-  await checkActions()
-  const machine = await pixels()
-  await action.selectOption({ label:'Steam wands' })
-  await page.waitForFunction(start => document.querySelector('canvas').toDataURL() !== start, machine)
-  await action.selectOption({ label:'Portafilters' })
-  await active(true)
-  await action.press('Home')
-  await checkActions()
-  assert.ok(await pixels() === machine, 'None restores both actions')
-  await page.click('#play')
-  await active(true)
-  await pick('Stemmed goblet')
-  assert(await player.isHidden())
-  step = 'cloth follows pan'
-  await active(false)
-  assert.equal(await page.locator('#drag').count(), 0)
-  await pick('Walker')
-  await checkActions()
-  const rest = await pixels()
-  // Catch even one moving frame on a slow software renderer.
-  const wakes = act => Promise.all([page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'true'), act()])
-  await wakes(() => pan(page, view === 'phone'))
-  assert.ok(await page.isVisible('#play'))
-  await page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'false')
-  assert.ok(await pixels() !== rest, 'pan persists after settling')
-  await page.click('#reset')
-  assert.ok(await pixels() === rest, 'reset restores the pose and camera')
-  await action.selectOption({ label:'Walk' })
-  assert.match(await page.textContent('#animation-source'), /GLB clip/)
-  await pan(page, view === 'phone')
-  await active(true)
-  await page.click('#stop')
-  await active(false)
-  step = 'rest after an action that plays once'
-  const upright = await pixels()
-  // Count what WebGL draws, not what the player says.
-  await page.evaluate(() => {
-    const gl = document.querySelector('#stage canvas').getContext('webgl2')
-    window.draws = 0
-    for (const name of ['drawElements', 'drawArrays']) {
-      const draw = gl[name]
-      gl[name] = function (...args) { window.draws++; return draw.apply(this, args) }
-    }
-  })
-  const drawn = () => page.evaluate(async () => {
-    const before = window.draws
-    await new Promise(done => setTimeout(done, 400))
-    return window.draws - before
-  })
-  const rested = () => page.waitForFunction(() => document.getElementById('stage').dataset.playing === 'false')
-  await action.selectOption({ label:'Sit' })
-  await active(true)
-  await rested()
-  const seated = await pixels()
-  assert.ok(seated !== upright, 'the last pose stays')
-  assert.equal(await drawn(), 0, 'nothing is drawn at rest')
-  assert.ok(await page.isEnabled('#stop'))
-  await wakes(() => pan(page, view === 'phone'))
-  await rested()
-  assert.equal(await drawn(), 0, 'clothes rest again after a pan')
-  await page.locator('#stage canvas').press('ArrowLeft')
-  assert.ok(await page.evaluate(() => window.draws) > 0)
-  assert.ok(await pixels() !== seated, 'the camera still turns')
-  await page.click('#play') // Replay
-  await active(true)
-  await page.click('#stop')
-  await active(false)
-  await page.click('#reset')
-  assert.ok(await pixels() === rest, 'Stop and reset return the first pose and camera')
-  await action.selectOption({ label:'Idle' })
-  assert.ok(await drawn() > 0, 'a loop plays on')
-  await page.click('#stop')
-  const canvas = page.locator('#stage canvas')
-  await canvas.press('ArrowLeft')
-  await active(false)
-  await wakes(() => canvas.press('Space+ArrowRight'))
-  await pick('Stemmed goblet')
-  await active(false)
-  await canvas.press('Space+ArrowRight')
-  await active(false)
-  step = 'share a model'
-  await showBrowse()
-  await checkSharing(browser, page, views[view], shoot, note)
-  await checkChanges(browser, base, views[view], (at, name) => at.screenshot({ path: join(folder, view + '-' + name + '.png') }))
-  if (process.argv[4] === '--sharing') {
-    await photoSkin()
-    assert.deepEqual(problems, [])
-    console.log(view, 'sharing passed')
-    return
-  }
-  await page.click('.sections a[href="#library"]')
-  step = 'filtered library'
-  // On a phone this has to show the list by itself, although a model was open before.
-  await page.locator('#search').waitFor()
-  const listed = () => page.locator('#saved button:visible').allTextContents()
-  const everything = catalog.saved.map(entry => entry.name)
-  await page.fill('#search', 'WALNUT')
-  assert.equal((await listed())[0], 'Walnut clock')
-  assert(await page.isVisible('#clear'))
-  await shoot('search')
-  await page.selectOption('#category', 'Characters')
-  assert.deepEqual(await listed(), [])
-  assert.match(await page.textContent('#matches'), /No models match/)
-  await page.click('#clear')
-  assert.deepEqual(await listed(), everything, 'clearing restores the catalog order')
-  assert(await page.isHidden('#clear'))
-  await page.fill('#search', 'beagle')
-  await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'category')
-  await pick('Beagle')
-  await showBrowse()
-  assert.deepEqual(await listed(), ['Beagle'])
-  assert.equal(await page.textContent('#title'), 'Beagle')
-  await page.fill('#search', '')
-  await page.click('#tag-filter summary')
-  await page.locator('#tags').getByRole('button', { name: /^Walnut/ }).click()
-  await page.locator('#tags').getByRole('button', { name: /^Seating/ }).click()
-  assert.deepEqual(await listed(), ['Bar stool'])
-  await shoot('tags')
-  assert.equal(new URL(page.url()).searchParams.get('tags'), 'walnut,seating')
-  await page.getByRole('button', { name: 'Remove Walnut' }).click()
-  await page.selectOption('#sort', 'name')
-  const seats = ['Armchair', 'Bar stool', 'Sofa with a chaise', 'Tufted banquette']
-  assert.deepEqual(await listed(), seats)
-  const sorted = value => page.waitForFunction(value => document.getElementById('sort').value === value && document.getElementById('stage').ariaBusy === 'false', value)
-  await page.goBack()
-  await sorted('best')
-  await showBrowse()
-  await page.goForward()
-  await sorted('name')
-  await showBrowse()
-  assert.deepEqual(await listed(), seats, 'forward restores the view')
-  await page.click('#clear')
-  await page.selectOption('#sort', 'best')
-  assert.equal(new URL(page.url()).search, '')
-  assert.deepEqual(await listed(), everything)
-  await page.click('#tag-filter summary')
-  await page.selectOption('#category', 'Kitchen')
-  await page.selectOption('#subcategory', 'Coffee equipment')
-  const grinder = catalog.saved.find(entry => entry.kind === 'grinder')
-  const item = page.getByRole('button', { name: grinder.name, exact: true })
-  await item.focus()
-  await page.keyboard.press('Enter')
-  await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, grinder.name)
-  assert.equal(await page.locator('#title').textContent(), grinder.name)
-  for (const selector of ['footer', '#customize', '#download']) {
-    assert(await page.locator(selector).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1))
-  }
-  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')])
-  assert.deepEqual(readFileSync(await file.path()), readFileSync(join(root, grinder.path)))
-  await page.click('#customize')
-  assert.equal(await page.inputValue('#kind'), grinder.kind)
-  await page.click('.sections a[href="#library"]')
-  await page.waitForSelector('#customize:enabled', { state: 'attached' })
-  await showBrowse()
-  assert.equal(await item.getAttribute('aria-pressed'), 'true')
-  await page.selectOption('#category', '')
-  for (const [i, { name }] of catalog.saved.entries()) {
-    step = 'saved ' + name
-    await showBrowse()
-    await page.locator('#saved button').nth(i).click()
-    await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
-    assert.equal(await page.locator('#title').textContent(), name)
-    await visible(catalog.saved[i].kind === 'bell')
-    await download()
-  }
-  await shoot('library')
 
   step = 'tools'
   await page.click('.sections a[href="#tools"]')
@@ -356,7 +378,8 @@ async function check(browser, base, view) {
   }, String(value))
   // What an option depends on is a size, shown in millimetres, or a choice.
   const metres = text => text === '' || isNaN(text) ? text : text / 1000, shown = value => typeof value === 'number' ? value * 1000 : value
-  for (const kind of offered) {
+  const tried = offered.filter(part.takes)
+  for (const kind of tried) {
     step = kind
     await page.selectOption('#kind', kind === offered[0] ? offered[1] : offered[0])
     await page.selectOption('#kind', kind)
@@ -420,12 +443,9 @@ async function check(browser, base, view) {
     } else if (await page.locator('#face').isVisible()) note('a face button without a face')
     step = kind + ' after all controls'
     await download()
+    lap(kind)
   }
-  step = 'layout'
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-  if (overflow > 0) note('page is ' + overflow + ' px too wide')
-  assert.deepEqual(problems, [])
-  console.log(view, 'studio passed:', catalog.saved.length, 'saved models and', offered.length, 'recipes')
+  await finish((part.library ? catalog.saved.length + ' saved models and ' : '') + tried.length + ' recipes')
 }
 
 await preview(names, check)

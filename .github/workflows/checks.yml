@@ -27,8 +27,14 @@ jobs:
           - { kind: recipes, three: locked, part: '2/3', minutes: 15, name: 'Recipes 2/3, Three.js locked' }
           - { kind: recipes, three: locked, part: '3/3', minutes: 15, name: 'Recipes 3/3, Three.js locked' }
           - { kind: consumer, minutes: 15, name: Install in a consumer project }
-          - { kind: browser, view: desktop, minutes: 25, name: Studio on desktop }
-          - { kind: browser, view: phone, minutes: 25, name: Studio on phone }
+          - { kind: browser, view: desktop, part: library, minutes: 25, name: 'Studio on desktop, library' }
+          - { kind: browser, view: desktop, part: recipes, minutes: 25, name: 'Studio on desktop, recipes' }
+          - { kind: browser, view: desktop, part: human, minutes: 25, name: 'Studio on desktop, human' }
+          - { kind: browser, view: desktop, part: child, minutes: 25, name: 'Studio on desktop, child' }
+          - { kind: browser, view: phone, part: library, minutes: 25, name: 'Studio on phone, library' }
+          - { kind: browser, view: phone, part: recipes, minutes: 25, name: 'Studio on phone, recipes' }
+          - { kind: browser, view: phone, part: human, minutes: 25, name: 'Studio on phone, human' }
+          - { kind: browser, view: phone, part: child, minutes: 25, name: 'Studio on phone, child' }
           - { kind: shaders, minutes: 10, name: Shaders match the CPU }
           - { kind: docs, minutes: 5, name: Documentation links }
     steps:
@@ -66,10 +72,11 @@ jobs:
         run: node ci/browser.js "$VIEW"
         env:
           VIEW: ${{ matrix.view }}
+          PART: ${{ matrix.part }}
       - if: ${{ !cancelled() && matrix.kind == 'browser' }}
         uses: actions/upload-artifact@v4
         with:
-          name: studio-screenshots-${{ matrix.view }}
+          name: studio-screenshots-${{ matrix.view }}-${{ matrix.part }}
           path: out/browser
           retention-days: 14
   failed:

@@ -75,7 +75,7 @@ its own case in ci/shaders.js.
 | --- | --- |
 | [ci/recipes.js](ci/recipes.js) | Each recipe is generated at every limit, choice and finish with the oldest and newest supported Three.js. The files reload, pass the Khronos glTF validator, sit on their base, have the requested size and react to each option. Invalid options write nothing. Saved models equal a fresh build. In CI three machines share the cases. |
 | [ci/consumer.js](ci/consumer.js) | Each sync module installs in an empty project, type-checks, runs in Node and bundles for a browser. A project on the latest release can update. |
-| [ci/browser.js](ci/browser.js) | Every saved model, control and export works in the built studio on desktop and phone, without console errors and with something to see. Pass `desktop` or `phone` to run one of them. |
+| [ci/browser.js](ci/browser.js) | Every saved model, control and export works in the built studio on desktop and phone, without console errors and with something to see. Pass `desktop` or `phone` to run one of them. In CI each view is spread over four machines: the library with the saved models, the human, the child and the other recipes. `PART=library` and so on runs one share. |
 | [ci/shaders.js](ci/shaders.js) | A module that has the same math on the CPU and in a shader gives the same result in both. Merged parts equal separate ones, unmarked materials stay as they were and an existing shader hook still runs. |
 
 Run them locally after `npm ci`. The tools have their own folder, so generating
