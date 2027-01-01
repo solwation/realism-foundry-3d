@@ -3169,6 +3169,8 @@ Whatever the pose, a figure without a skeleton is a statue of plain meshes. With
   three bones for each finger, such as `leftIndexProximal`.
 - At rest every bone has the figure's own axes: +X to its left, +Y up, +Z forward. The arms
   hang at rest, so an animation made from a T-pose has to be retargeted.
+- At rest the knees of both adults and children bend about 5° forward. For a custom walk,
+  read the hip, knee and ankle positions from the new figure when you replace an older one.
 - Lift the `Shoulder` a little when an arm goes above the shoulder, as people do.
 - A hand closed round an upright object has an empty node, `leftGrip` or `rightGrip`, at the middle of
   the grip with +Y up along it. Put a glass there, lowered so that the grip meets its side:

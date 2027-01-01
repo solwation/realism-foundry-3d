@@ -86,6 +86,9 @@ export function ownBody(p, mesh, size, hands) {
         const bone = skinIndex.getX(body[n])
         if (!takes[bone][made[3*n] > 0 ? 1 : 0] || now && isSoft[bone]) continue
         place.fromArray(from, 3*n)
+        // Once seated, a shoe or the chest can be directly below or above a thigh.
+        // Measure only what bends with that thigh. Skirts use the allowance below.
+        if (now && leg.test(shape.name) && names[bone] !== shape.name) continue
         if (now) place.sub(shape.place).applyQuaternion(back).add(rest)
         const t = (shape.top - place.y)/shape.long
         if (t < 0 || t > 1) continue
@@ -96,7 +99,9 @@ export function ownBody(p, mesh, size, hands) {
       for (let band = 0; band < bands; band++) for (let k = 0; k < sectors; k++) {
         let most = 0
         for (let b = Math.max(0, band - 1); b <= Math.min(bands - 1, band + 1); b++) for (const by of [sectors - 1, 0, 1]) most = Math.max(most, far[b*sectors + (k + by)%sectors])
-        wide[band*sectors + k] = Math.sqrt(most) + (wears && now && leg.test(shape.name) ? lies : 0)
+        // A skirt bridges both thighs. Keep at least the room its cut took before it folded.
+        const i = band*sectors + k
+        wide[i] = wears && now && leg.test(shape.name) ? Math.max(Math.sqrt(most), shape.far[i]) + lies : Math.sqrt(most)
       }
     }
   }

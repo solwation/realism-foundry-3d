@@ -11,7 +11,7 @@
   "entries": {
     "examples/alpine.glb": {
       "thumbnail": "thumbnails/alpine.webp",
-      "hash": "dcc92fbef96237d36a7f73ae4c03417a"
+      "hash": "679ce13e8cd489af1a80645c1fadd6ac"
     },
     "examples/armchair.glb": {
       "thumbnail": "thumbnails/armchair.webp",
@@ -67,7 +67,7 @@
     },
     "examples/blazer.glb": {
       "thumbnail": "thumbnails/blazer.webp",
-      "hash": "e5310b927e31c7065ab7ad2ac9ac5fae"
+      "hash": "db3556540e7b108278d73be3720751c3"
     },
     "examples/board.glb": {
       "thumbnail": "thumbnails/board.webp",
@@ -95,11 +95,11 @@
     },
     "examples/checked-shirt.glb": {
       "thumbnail": "thumbnails/checked-shirt.webp",
-      "hash": "3b6bf76f6a4d6e284374cd436323b516"
+      "hash": "524d9c5bc8d4c552b251d2c75bdb3812"
     },
     "examples/child.glb": {
       "thumbnail": "thumbnails/child.webp",
-      "hash": "c1f6abd7dff73ceb80d4e24e5600fc99"
+      "hash": "6491b5fc148acf7ba1b7956ff327c31b"
     },
     "examples/clock.glb": {
       "thumbnail": "thumbnails/clock.webp",
@@ -243,7 +243,7 @@
     },
     "examples/older-man.glb": {
       "thumbnail": "thumbnails/older-man.webp",
-      "hash": "790f70040dd6baee74d57208cfaf63c7"
+      "hash": "6b14ab28fb18fb33b251dc3ccb47d77f"
     },
     "examples/palm.glb": {
       "thumbnail": "thumbnails/palm.webp",
@@ -327,11 +327,11 @@
     },
     "examples/waistcoat.glb": {
       "thumbnail": "thumbnails/waistcoat.webp",
-      "hash": "0a1055232eb4366f9c2bfc55752a2f8b"
+      "hash": "74bd26d974af5ddfb16d6cf89d9a0b94"
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
-      "hash": "75bcbf5584a9427bc99180e61c7d4cef"
+      "hash": "a0b3d626980b74e6a30b58c32f904047"
     },
     "examples/walnut.glb": {
       "thumbnail": "thumbnails/walnut.webp",
@@ -347,7 +347,7 @@
     },
     "examples/woman.glb": {
       "thumbnail": "thumbnails/woman.webp",
-      "hash": "3ac0769bad085e0c5ea3a273efcbea98"
+      "hash": "43b7336a96f3fe62aaa6bc8f99f511f9"
     },
     "examples/wreath.glb": {
       "thumbnail": "thumbnails/wreath.webp",

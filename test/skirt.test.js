@@ -74,14 +74,19 @@ function clearance(root) {
   let least = Infinity
   placesOf(skin).forEach((p, i) => {
     if (!/Hand|Thumb|Index|Middle|Ring|Little/.test(skin.skeleton.bones[skinIndex.getX(i)].name)) return
-    let near, best = .05
+    let near = [], best = .05
     for (const f of faces) {
       if (f.middle.distanceTo(p) > .11) continue
       const far = f.face.closestPointToPoint(p, at).distanceTo(p)
-      if (far < best) { best = far; near = f }
+      if (far < best - 1e-7) { best = far; near = [f] }
+      else if (near.length && far < best + 1e-7) near.push(f)
     }
-    // Past the hem a finger may lie on the bare thigh.
-    if (near && !near.hem) least = Math.min(least, near.face.closestPointToPoint(p, at).sub(p).negate().dot(near.face.getNormal(out)))
+    // Past the hem a finger may lie on the bare thigh. At an edge of a fold both its faces say which side is out.
+    if (near.length && !near.every(f => f.hem)) {
+      near[0].face.closestPointToPoint(p, at).sub(p).negate()
+      const facing = near.reduce((sum, f) => sum.add(f.face.getNormal(out)), new Vector3()).normalize()
+      least = Math.min(least, at.dot(facing))
+    }
   })
   return least
 }

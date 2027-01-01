@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, Raycaster, Vector3 } from 'three'
+import { rims } from '../src/clothes.js'
 import { child, human } from '../src/people.js'
 
 const part = (root, name) => root.getObjectByName(name)
@@ -390,7 +391,7 @@ test('trousers are cut with ease on the fitted mesh and sewn at high detail', ()
     assert.equal(legs.geometry.attributes.position.count, 1084)
     assert.equal(legs.geometry.index.count, 2082*3)
     assert.ok(legs.geometry.attributes.position.array.every(Number.isFinite))
-    const left = spots(legs).filter(p => p.x > .002), hem = Math.min(...left.map(p => p.y))
+    const points = spots(legs), left = points.filter(p => p.x > .002), hem = Math.min(...left.map(p => p.y))
     const crotch = Math.min(...spots(legs).filter(p => Math.abs(p.x) < .012*size).map(p => p.y)), at = t => hem + t*(crotch - hem)
     // A straight leg: neither drawn in at the knee nor to the ankle.
     const calf = wide(left, at(.42), at(.58)), knee = wide(left, at(.66), at(.8)), ankle = wide(left, at(.06), at(.18))
@@ -399,7 +400,10 @@ test('trousers are cut with ease on the fitted mesh and sewn at high detail', ()
     // The hem comes down over the heel and rests higher on the instep.
     const floor = Math.min(...['Soles', 'Feet'].flatMap(n => part(root, n) ? [bounds(part(root, n)).min.y] : []))
     assert.ok(hem - floor > .02*size && hem - floor < .05*size, `${name} hem ${hem - floor}`)
-    const rim = left.filter(p => p.y < hem + .09*size), back = rim.reduce((a, b) => b.z < a.z ? b : a), front = rim.reduce((a, b) => b.z > a.z ? b : a)
+    // The calf can extend farther back than the cuff. Compare the edges of the same opening.
+    const low = points.findIndex(p => p.x > .002 && p.y === hem)
+    const rim = rims(legs.geometry.index.array).find(indices => indices.includes(low)).map(i => points[i])
+    const back = rim.reduce((a, b) => b.z < a.z ? b : a), front = rim.reduce((a, b) => b.z > a.z ? b : a)
     assert.ok(front.y > back.y - .005, name)
     const heel = Math.min(...['Shoes', 'Feet'].flatMap(n => part(root, n) ? spots(part(root, n)).filter(p => p.x > 0).map(p => p.z) : []))
     assert.ok(back.z < heel, `${name} heel ${heel} behind the hem ${back.z}`)

@@ -258,6 +258,8 @@ for (const [side, options, make] of [['left', { figure: 1, jacket: 'blazer', top
         show(live, pose)
         assert.ok(deepest(live, free) < .006, `${risen} ${to.toArray()} ${k}: ${deepest(live, free)}`)
         const now = at(live, free + 'Hand')
+        // A shoe beneath a seated thigh must not lift a hand above the chest.
+        if (!risen && k === 0 && from.z === .2) assert.ok(now.y < from.y + .1, `hand lifted ${now.y - from.y} m`)
         if (before) assert.ok(now.distanceTo(before) < .08, `it jumps ${now.distanceTo(before)} m`)
         before = now
       }
