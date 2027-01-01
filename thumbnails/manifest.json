@@ -269,6 +269,10 @@
       "thumbnail": "thumbnails/palm.webp",
       "hash": "792199bd33e28b500631491b6531651e"
     },
+    "examples/perch.glb": {
+      "thumbnail": "thumbnails/perch.webp",
+      "hash": "dca9dfe23eeaac9c08f8dfcbf39d8f81"
+    },
     "examples/pretzels.glb": {
       "thumbnail": "thumbnails/pretzels.webp",
       "hash": "d1674d297e573c72a291dafa5ee8a663"
@@ -344,6 +348,10 @@
     "examples/triangular-bottle.glb": {
       "thumbnail": "thumbnails/triangular-bottle.webp",
       "hash": "5c4ab2028d1eb91fb7c34c0afa5a595b"
+    },
+    "examples/trout.glb": {
+      "thumbnail": "thumbnails/trout.webp",
+      "hash": "da3074328ccc98d5cde377dca0eeeac7"
     },
     "examples/tv-bench.glb": {
       "thumbnail": "thumbnails/tv-bench.webp",

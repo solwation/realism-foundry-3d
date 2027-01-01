@@ -4157,6 +4157,41 @@ to a cache outside the repository. Improve the shared surface there, the face in
 `people.js`, bones and poses in [skeleton.js](src/skeleton.js), hairstyles and beards in [hair.js](src/hair.js) and random skins in
 `skin-map.js`. A new cut is one row in `hairStyles`. Never add a second figure beside this one.
 
+## River fish
+
+The [river perch](examples/perch.glb) swims and the [trout](examples/trout.glb)
+hangs still by the mouth. Choose the `fish` sync module. For a held fish that moves, use
+
+```sh
+node tools/make.js fish held-pike.glb '{"species":"pike","pose":"flap"}'
+```
+
+`fish({ species, pose, detail })` from `src/fish.js` defaults to `perch`,
+`swim` and `full`. The lowest point starts at Y=0. The mouth faces +X when
+swimming and +Y for `hang` and `flap`. Put `root` under the hand and subtract
+`grip` from its initial position to place the mouth at the hand origin.
+The export records this point in the parent frame as `extras.mouth`.
+
+For live motion call `bend(phase, amount)` with phase in radians and
+strength from 0 to 1. Zero strength straightens the fish. In another
+engine use the two relative position and normal targets of RiverFish.
+Their weights are cosine and sine of the phase times strength, multiplied
+by 1.35 for flapping. Use signed weights. The swim and flap GLBs also
+include a looping clip. Play the clip or supply the weights yourself.
+
+Each fish takes one opaque draw, with vertex colours and no textures.
+Use light for schools. Full detail adds scale relief except on the eel.
+The saved perch is 527,024 bytes and the trout is 552,700 bytes.
+
+| Species | Straight length (m) | Light triangles | Full triangles |
+| --- | ---: | ---: | ---: |
+| perch | 0.25 | 375 | 5,383 |
+| roach | 0.20 | 363 | 5,399 |
+| bream | 0.42 | 363 | 5,527 |
+| trout | 0.45 | 511 | 5,583 |
+| pike | 0.75 | 467 | 5,311 |
+| eel | 0.65 | 355 | 3,279 |
+
 ## Birds
 
 The [gliding gull](examples/gull.glb) and [perched magpie](examples/magpie.glb)

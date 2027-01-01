@@ -139,7 +139,7 @@ test('the list of animations moves the same parts as a click, from where they st
 
 // What goes by itself, or cannot be reached from outside. People and dogs only move by themselves.
 const ofItself = {
-  clock: [/^Hands/], bicycle: [/^Ride$/], escooter: [/^Ride$/], espresso: [/^Pressure gauge$/], lamp: [/^Candle flicker$/],
+  fish: [/^Swim$/, /^Flap$/], clock: [/^Hands/], bicycle: [/^Ride$/], escooter: [/^Ride$/], espresso: [/^Pressure gauge$/], lamp: [/^Candle flicker$/],
   waterfront: [/./], palm: [/./], newYear: [/./], winter: [/./]
 }
 test('whatever can be used from outside on a saved model can be clicked', async () => {
