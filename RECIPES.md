@@ -3225,6 +3225,66 @@ in vertex colours made from `tones`. Skin shows through by `scalp`, `band` is th
 `light()` tells how much the hair darkens a point of the skin. `length` from .5 to 1.3 cuts or
 lets out any style. Detail `low` has 1,600–5,700 triangles and `room` 550–1,450.
 
+For a host's own oval hat, pass an extra `hat` to `growHair`. For example,
+`{ width: 162, depth: 210, z: -77, rim: 28, top: 115 }` gives the full inside
+width and depth, the centre along Z, and rim and ceiling heights in mm.
+The locks lie close to the measured skull, fit inside that oval above the
+rim and come free below it. Fit the opening around the bare head first.
+For a shaped Foundry hat use [fitHeadHat](src/hats.js) instead.
+
+`hairDye(hair, { colour, skin, grey, band })` gives a flat array of linear RGB
+values for the vertex colours. It handles the grey mix, lift for the strand
+texture, skin showing through and a tie in the optional band colour. Clamp
+values to 1 for glTF. For two bones, `hairHold(y)` gives the head's weight
+for a strand vertex at y mm. Put the remaining weight on the shoulders.
+The transition defaults to −190 through −70 mm and the second and third
+arguments change those heights.
+
+##### Beard and eyebrows on a host head
+
+Use `growBristles` from the same `hair` module. Supply Three.js BufferGeometry
+in **metres**, +Y up, +Z forward and centred between the eyes. Use a bare skin
+surface with outward winding. Both indexed and plain triangles work.
+`rest` is the template for the growth pattern, with the same vertex order
+and triangles as `skin`. Give the horizontal distance to one eye and the
+height of the closed mouth seam on the template in **millimetres**.
+
+```js
+import { growBristles, hairColours } from './src/realism-foundry-3d/hair.js'
+
+const { geometry, shade } = growBristles('full', {
+  rest, skin: face.geometry, grid: true, eyeX: 32, seam: -64,
+  colour: hairColours.brown, skinColour: 0xe2a684, grey: .3, detail: 'low'
+})
+const bristles = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+  vertexColors: true, side: THREE.DoubleSide, roughness: .56
+}))
+bristles.morphTargetInfluences = face.morphTargetInfluences
+face.add(bristles)
+```
+
+The position targets keep the skin's order, names and absolute or relative
+convention. The base normals shade the strands throughout each expression.
+`grid: true` takes sampling areas and initial tangents from the template.
+Keep that same rest geometry, landmarks, detail, cut and brow settings
+when blending head shapes. Without a grid, a larger cheek can grow more hairs.
+The result also gives `regions` and `roots`, the region name and first skin
+triangle vertex for each strand in order. Inputs stay untouched.
+
+Multiply the skin's original linear RGB by the flat per-vertex `shade`
+multipliers once. Use a fresh copy for each look. This is where stubble
+appears. Choose any key of `beardStyles`, including `none` for brows alone.
+`eyebrowColour`, `beardColour` and `moustacheColour` default to `colour`.
+Supply Three.js colours or hex values. `grey` and `figure` range from 0 to 1,
+defaulting to 0 and 1. `brows` and `browHeight` range from −1 to 1 around 0.
+
+On a 64 × 48 ellipsoid with a full beard and both brows, high detail
+made 11,589 triangles versus 4,266 with Lunden's three-hair bundles.
+At phone detail (`low`) both group eight beard hairs into one triangle.
+This filled the patchy cheeks left by groups of sixteen on vertex-shaded
+skin. Foundry kept 102 triangles across the brows to follow the skin,
+giving 550 total versus Lunden's 528. Counts vary with the surface.
+
 [skeleton.js](src/skeleton.js) holds the bones and poses. With a mug, the grip
 node sits on the centreline at the outermost bend of the handle and already
 carries the cup. The index passes through the opening, the thumb presses down
