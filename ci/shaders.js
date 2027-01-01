@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm, drink, fine, fireworks, tights }
+const cases = { timber, body, palm, drink, fine, fireworks, tights, glass }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -370,6 +370,36 @@ async function tights({ T, gpu, against }) {
     const expected = new T.Color(facing).lerp(new T.Color(dye), marked*(1-z)**1.5).toArray()
     rows.push([marked ? attribute + ' facing ' + z : 'unmarked', against(gpu([panel], pixel), pixel,
       (x, y) => Math.abs(x) < .069 && Math.abs(y) < .039 ? expected : null), 1e-5])
+  }
+  return rows
+}
+
+// A white card behind the glass and black surroundings isolate the dark edge
+// from bright reflections. Compare the same physical material without the return.
+async function glass({ T, gpu, against }) {
+  const { glass } = await import('/src/objects.js')
+  const rows = [], pixel = .0005, { root } = glass({ shape: 'beerMug' })
+  const dark = new T.DataTexture(new Uint8Array(64 * 32 * 4), 64, 32)
+  dark.mapping = T.EquirectangularReflectionMapping
+  dark.needsUpdate = true
+  const card = new T.Mesh(new T.PlaneGeometry(.2, .12), new T.MeshBasicMaterial())
+  card.position.z = -.02
+  for (const [part, z] of [['Handle', 1], ['Handle', .55], ['Vessel', .55]]) {
+    const { material } = root.getObjectByName(part), pane = new T.PlaneGeometry(.14, .08)
+    material.envMap = dark
+    material.vertexColors = false
+    for (let i = 0; i < 4; i++) {
+      pane.attributes.normal.setXYZ(i, Math.sqrt(1-z*z), 0, z)
+      pane.attributes.uv.setY(i, .45)
+    }
+    const draw = m => gpu([card, new T.Mesh(pane, m)], pixel)
+    const raw = draw(material.clone()), reflected = draw(material)
+    const t = T.MathUtils.smoothstep(z, .18, part === 'Handle' ? .88 : .46)
+    const expected = 1 - .96 * (1 - t)
+    if (raw[4 * 40200] < .1) throw Error('Card not visible')
+    const ratio = reflected.map((c, i) => c / Math.max(raw[i], .001))
+    rows.push([part + ' facing ' + z, against(ratio, pixel,
+      (x, y) => Math.abs(x) < .05 && Math.abs(y) < .03 ? [expected] : null), .002])
   }
   return rows
 }

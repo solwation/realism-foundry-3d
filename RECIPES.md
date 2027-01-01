@@ -78,12 +78,21 @@ hand takes (`wall`, `bowl`, `stem` or `handle`), the height `at` the middle of t
 the stretch `from`–`to` that is free for them. `outerRadius(shape, y)` gives the radius to close
 the fingers round, and `shape.handle` the middle line and thickness of a handle, which points toward +X.
 
-Empty glasses use one effective transmission depth scaled with the profile,
-plus vertex colours to tint the thick foot, stem and rolled edge. Give the
-scene an environment for reflections and opaque scenery to refract. The
-approximation does not trace a ray through both walls.
+For close views, `glass({ shape: 'beerMug' })` keeps the ten flat sides
+and their rounded joins. With more than 32 `segments` and the glass finish,
+a one-pixel-wide glTF volume map varies the refraction from the two walls
+to the rolled rim, solid base and stem. The handle uses its tube diameter.
+Give the scene an environment for reflections and opaque scenery to refract.
+The WebGL material adds a second reflection from the environment, with a
+wider dark edge on solid glass. The studio restores it when loading the saved
+GLB. After GLTFLoader in an app, call `shadeGlass(gltf.scene)` from
+`src/objects.js` to do the same. Other viewers with volume support still use
+the depth map. These are estimated light paths, without tracing multiple
+bounces through both walls.
 
-For a phone, use 24 to 32 `segments`. The beer mug always gets enough columns for its flat
+For a phone or a distant glass, use 24 to 32 `segments`. Up to 32 inclusive,
+the material keeps the original fixed depth and skips the map and extra
+reflection. The beer mug always gets enough columns for its flat
 sides. Turn its drink with `vesselSegments(shape, segments)`.
 With `vessel: 'hidden'`, `drink` has as many sides as a light mug (`vesselSegments(shape, segments, true)`), so that it lies
 against one that you draw with 20 segments.
@@ -96,7 +105,7 @@ to leave the inside of the wall out when the material shades both sides of one s
 
 The [drinks](#drinks) below fill this and every other glass. Use these measures to pour your own.
 
-The `irish` shape has two parts, `Vessel` and `Handle`, which share one material.
+The `irish` shape has two parts, `Vessel` and `Handle`, with separate glass materials for the wall and the solid tube.
 The handle points toward +X. The glass is 143 mm high and 70 mm wide without the handle,
 and holds 240 ml to 9 mm below the rim. `innerRadius(shape, y)` gives the inside
 radius at a height and `fillHeight(shape, ml)` the height that a volume reaches, in

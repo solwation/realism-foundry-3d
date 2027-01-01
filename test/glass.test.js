@@ -7,7 +7,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLASS_SHAPES, fillHeight, glassHandle, glassProfile, innerRadius, outerRadius, pourGlassFor, pourProfiles, rimOf, smoothOutline, vesselGeometry, vesselSegments } from '../src/glass.ts'
 import { handleGeometry } from '../src/handle.ts'
 import { mug } from '../src/mug.js'
-import { glass } from '../src/objects.js'
+import { glass, shadeGlass } from '../src/objects.js'
+import { pixelRows } from '../ci/pixels.js'
 
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b)
 const { irish, beerMug } = GLASS_SHAPES
@@ -107,7 +108,7 @@ test('coffee and cream meet the wall without passing it', () => {
 
 test('the saved glass reloads with both parts', async () => {
   const bytes = readFileSync(new URL('../examples/irish.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   for (const root of [scene, glass({ shape: 'irish' }).root]) {
     const { min, max } = new Box3().setFromObject(root, true)
     near(min.y, 0)
@@ -264,10 +265,55 @@ test('a light vessel keeps its shape on a fraction of the triangles', () => {
 
 test('the saved beer mug and coupe reload', async () => {
   for (const [file, shape, parts] of [['beer-mug', 'beerMug', ['Vessel', 'Handle']], ['coupe', 'coupe', ['Vessel']]]) {
-    const bytes = readFileSync(new URL(`../examples/${file}.glb`, import.meta.url)), { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+    const bytes = readFileSync(new URL(`../examples/${file}.glb`, import.meta.url)), { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
     const made = new Box3().setFromObject(glass({ shape }).root, true), saved = new Box3().setFromObject(scene, true)
     near(made.min.distanceTo(saved.min) + made.max.distanceTo(saved.max), 0, 1e-6)
     near(saved.max.y, (rimOf(GLASS_SHAPES[shape]) + 1) / 1000)
     for (const name of parts) assert.equal(scene.getObjectByName(name).material.name, 'glass')
   }
+})
+
+test('thickness follows the rolled lip, two walls, foot and solid handle without changing the mesh', () => {
+  for (const [shape, profile] of Object.entries(GLASS_SHAPES)) {
+    const { root } = glass({ shape }), { material, geometry } = root.getObjectByName('Vessel')
+    const plain = vesselGeometry(profile, 64, .001)
+    for (const key of ['position', 'normal']) assert.deepEqual(plain.attributes[key].array, geometry.attributes[key].array)
+    assert.deepEqual(plain.index.array, geometry.index.array)
+    const { width, height, data } = material.thicknessMap.image
+    const { points } = geometry.parameters
+    assert.deepEqual([width, height], [1, points.length])
+    const path = i => data[4*i + 1] / 255 * material.thickness
+    const lip = points.findIndex(p => p.y > rimOf(profile) / 1000 + .0009)
+    const wall = (profile.wall ?? 2) / 1000
+    near(path(lip - 2), 2 * wall, material.thickness / 510 + 1e-7)
+    assert.ok(path(lip) > 2 * wall && material.thickness > 4 * wall, shape)
+    for (let i = 0; i < height; i++) near(geometry.attributes.uv.getY(i), (i + .5) / height)
+    if (profile.handle) {
+      const handle = root.getObjectByName('Handle').material
+      near(handle.thickness, 2 * profile.handle.tube / 1000)
+      assert.equal(handle.thicknessMap, null)
+    }
+    const light = glass({ shape, segments: 32 }).root
+    for (const { material } of light.children) {
+      assert.equal(material.thicknessMap, null)
+      assert.equal(material.userData.glassWall, undefined)
+    }
+  }
+})
+
+test('the beer mug carries its depth in glTF and restores the inside reflection once', async () => {
+  const bytes = readFileSync(new URL('../examples/beer-mug.glb', import.meta.url))
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { material } = scene.getObjectByName('Vessel')
+  const { data, height } = glass({ shape: 'beerMug' }).root.getObjectByName('Vessel').material.thicknessMap.image
+  const { rows } = material.thicknessMap.userData
+  // One RGB pixel and its PNG filter byte per row.
+  for (let i = 0; i < height; i++) assert.equal(rows[4*i + 2], data[4*i + 1])
+  near(scene.getObjectByName('Handle').material.thickness, .014)
+  const first = material.onBeforeCompile
+  shadeGlass(scene)
+  assert.notEqual(material.onBeforeCompile, first)
+  const version = material.version
+  shadeGlass(scene)
+  assert.equal(material.version, version)
 })

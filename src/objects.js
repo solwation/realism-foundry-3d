@@ -1,5 +1,5 @@
 import { numerals, walnutFrame, turned, dial, crystal, hand } from './clock-detail.js'
-import { Uint8BufferAttribute, Box3, DoubleSide, Group, Mesh, CylinderGeometry, MeshStandardMaterial, BoxGeometry } from 'three'
+import { DataTexture, LinearFilter, MathUtils, Uint8BufferAttribute, Box3, DoubleSide, Group, Mesh, CylinderGeometry, MeshStandardMaterial, BoxGeometry } from 'three'
 import { GLASS_SHAPES, glassHandle, rimOf, vesselGeometry } from './glass.ts'
 import { handleGeometry } from './handle.ts'
 import { handAngles } from './dial.ts'
@@ -92,6 +92,63 @@ export function clock({ diameter = .32, depth = .04, rim = 'brass', face = 'porc
   return { root, setTime }
 }
 
+// One texel per lathe row. At the side of a thick base a ray crosses a chord,
+// at the underside it crosses the floor. Above the floor it crosses two walls.
+// Heights in a stemmed shape include the whole stem, so cap by local diameter.
+function glassDepth(geometry, profile, scale) {
+  const { points } = geometry.parameters, rows = points.length
+  const { normal, uv } = geometry.attributes, rim = rimOf(profile), wall = profile.wall ?? 2
+  const paths = points.map(({ x, y }, i) => {
+    const radius = x / scale, height = y / scale, upright = Math.abs(normal.getY(i))
+    const across = Math.max(2 * radius, wall)
+    const solid = across + (Math.min(profile.floor, 12) - across) * upright
+    const base = 1 - MathUtils.smoothstep(height, profile.floor - .5, profile.floor + wall)
+    const roll = MathUtils.smoothstep(height, rim, rim + .8)
+    return MathUtils.lerp(2 * wall + .4 * radius * roll, solid, base)
+  })
+  const depth = Math.max(...paths)
+  const data = new Uint8Array(4 * rows).fill(255)
+  for (let i = 0; i < rows; i++) data[4*i + 1] = Math.round(255 * paths[i] / depth)
+  // Sample the centre of each texel, including both ends of the profile.
+  for (let i = 0; i < uv.count; i++) uv.setY(i, (i % rows + .5) / rows)
+  const map = new DataTexture(data, 1, rows)
+  map.minFilter = map.magFilter = LinearFilter
+  map.needsUpdate = true
+  return { thicknessMap: map, thickness: depth * scale }
+}
+
+// A second interface returns the surroundings through the first surface.
+// A hollow bowl has a narrower band of internal reflection than a solid rod.
+// Use the environment that lit the front, so the second reflection follows an orbit.
+function insideReflection(shader) {
+  shader.uniforms.glassWall = { value: this.userData.glassWall }
+  shader.fragmentShader = 'uniform float glassWall;\n' + shader.fragmentShader.replace('#include <transmission_fragment>', `#include <transmission_fragment>
+    #if defined(USE_TRANSMISSION) && defined(USE_ENVMAP)
+      vec3 eye = isOrthographic ? vec3(0., 0., 1.) : normalize(vViewPosition);
+      float incidence = abs(dot(eye, normal));
+      float solid = 1.;
+      #ifdef USE_THICKNESSMAP
+        solid = smoothstep(2.2 * glassWall, 3.6 * glassWall, material.thickness);
+      #endif
+      vec3 back = normalize((2. * incidence + .16) * eye - normal);
+      vec3 returned = getIBLRadiance(eye, back, .06);
+      float edge = 1. - smoothstep(.18, mix(.46, .88, solid), incidence);
+      float band = 1. - smoothstep(.015, .07, abs(incidence - mix(.43, .76, solid)));
+      totalDiffuse *= (1. - .96 * edge) * (1. - .72 * band);
+      totalDiffuse += returned * (.012 + .06 * edge + .016 * solid);
+    #endif`)
+}
+
+/** Restore the second reflection on a GLTFLoader scene. The depth map is standard glTF. */
+export function shadeGlass(root) {
+  root.traverse(({ material }) => {
+    if (material?.userData?.glassWall && material.onBeforeCompile !== insideReflection) {
+      material.onBeforeCompile = insideReflection
+      material.needsUpdate = true
+    }
+  })
+}
+
 export function glass({ shape = 'ipa', height, finish = 'glass', segments = 64 } = {}) {
   if (!Object.hasOwn(GLASS_SHAPES, shape)) throw RangeError('Unknown glass shape')
   if (!Number.isInteger(segments)) throw RangeError('Integer segments required')
@@ -103,22 +160,34 @@ export function glass({ shape = 'ipa', height, finish = 'glass', segments = 64 }
   const surface = material(finish)
   const geometry = vesselGeometry(profile, range(segments, 12, 256), k)
   if (finish === 'glass') {
-    // One effective optical path for the closed vessel. Curved normals at
-    // the foot and rolled edge bend the background more than the flat wall.
     surface.transmission = 1
     surface.roughness = .025
     surface.thickness = Math.min(profile.floor, 12) * k
     surface.clearcoat = .55
     surface.clearcoatRoughness = .04
-    // Approximate the longer path through solid glass with a slight
-    // iron tint. Keep it in portable, normalized vertex colours.
-    const { position } = geometry.attributes
+    const close = segments > 32
+    if (close) {
+      Object.assign(surface, glassDepth(geometry, profile, k))
+      surface.color.set(0xffffff)
+      surface.clearcoat = 0
+      surface.userData.glassWall = (profile.wall ?? 2) * k
+    }
+    const { position } = geometry.attributes, { points } = geometry.parameters
+    const outerRows = close && profile.panels ? points.findIndex(p => p.y > (mm - 1) * k) : 0
     const tint = new Uint8Array(3 * position.count)
     for (let i = 0; i < position.count; i++) {
       const y = position.getY(i) / k
       const solid = Math.min(1, (profile.floor + 3 - y) / 5)
       const rim = 1 - Math.abs(y - mm + 1)
-      const depth = Math.max(0, solid, rim)
+      let depth = Math.max(0, solid, rim) * (close ? .34 : 1)
+      // A pane is thinner midway across than at the joins of two cuts.
+      if (outerRows && i % points.length < outerRows) {
+        const { from, to, fade } = profile.panels
+        const reach = MathUtils.smoothstep(Math.min(y - from, to - y), 0, fade)
+        const radius = Math.hypot(position.getX(i), position.getZ(i)) / k
+        const cut = points[i % points.length].x / k - radius
+        depth += 1.1 * reach * (1 - MathUtils.smoothstep(cut, .1, .7))
+      }
       tint.set([255 - 96 * depth, 255 - 48 * depth, 255 - 58 * depth], i * 3)
     }
     geometry.setAttribute('color', new Uint8BufferAttribute(tint, 3, true))
@@ -128,8 +197,13 @@ export function glass({ shape = 'ipa', height, finish = 'glass', segments = 64 }
   if (profile.handle) {
     const handle = surface.vertexColors ? surface.clone() : surface
     handle.vertexColors = false
+    if (handle.thicknessMap) {
+      handle.thicknessMap = null
+      handle.thickness = 2 * profile.handle.tube * k
+    }
     part(root, 'Handle', handleGeometry(glassHandle(profile, segments)).scale(k, k, k), handle)
   }
+  if (surface.userData.glassWall) shadeGlass(root)
   return { root }
 }
 

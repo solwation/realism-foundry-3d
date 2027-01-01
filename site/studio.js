@@ -2,7 +2,7 @@ import * as T from 'three'
 import { OrbitControls } from './addons/controls/OrbitControls.js'
 import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
-import { clock, glass, shaker, jigger, strainer, scoop, corkscrew, coaster, toolMat } from './src/objects.js'
+import { clock, glass, shadeGlass, shaker, jigger, strainer, scoop, corkscrew, coaster, toolMat } from './src/objects.js'
 import { bottle, bottleClosures } from './src/bottle.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
@@ -788,6 +788,7 @@ async function start() {
     active = entry
     kind = entry.kind
     params = settings(catalog, kind, entry.options)
+    if (kind === 'glass') shadeGlass(glb.scene)
     mount({ root: glb.scene, clips: glb.animations })
   }
 

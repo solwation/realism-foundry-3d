@@ -39,7 +39,7 @@
     },
     "examples/beer-mug.glb": {
       "thumbnail": "thumbnails/beer-mug.webp",
-      "hash": "83d36771933165857c0761dd96b14cbf"
+      "hash": "e85853a5a9b183ca8d0c9b5af4be5339"
     },
     "examples/beer.glb": {
       "thumbnail": "thumbnails/beer.webp",
@@ -115,7 +115,7 @@
     },
     "examples/coupe.glb": {
       "thumbnail": "thumbnails/coupe.webp",
-      "hash": "e5ab5d33422126054588afd847272218"
+      "hash": "0ced370e0dd648a7067a69d232207342"
     },
     "examples/crayfish.glb": {
       "thumbnail": "thumbnails/crayfish.webp",
@@ -147,7 +147,7 @@
     },
     "examples/goblet.glb": {
       "thumbnail": "thumbnails/goblet.webp",
-      "hash": "fc7bfadc7305a326adc270361569469c"
+      "hash": "33bb0c62773589b33c95a916ba63d8b3"
     },
     "examples/gramophone.glb": {
       "thumbnail": "thumbnails/gramophone.webp",
@@ -171,7 +171,7 @@
     },
     "examples/irish.glb": {
       "thumbnail": "thumbnails/irish.webp",
-      "hash": "c1e2abc0f244e24d75ce2622fe5cb2e9"
+      "hash": "d3af0aef17783d18d27901855ba7a230"
     },
     "examples/jigger.glb": {
       "thumbnail": "thumbnails/jigger.webp",
@@ -211,7 +211,7 @@
     },
     "examples/mixing.glb": {
       "thumbnail": "thumbnails/mixing.webp",
-      "hash": "252cf711b635533adb32ad9e4575ba9a"
+      "hash": "2244ac6bf48caad0bfd4d3a1dc64741f"
     },
     "examples/mug.glb": {
       "thumbnail": "thumbnails/mug.webp",
