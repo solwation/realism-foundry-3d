@@ -189,7 +189,9 @@ function blendTies(from, to, t) {
 }
 
 // The skin at the rim of the neck of a shirt moves with the cloth, so that a raised shoulder does not lift it out
-// over the rim. 32 mm away it has its own ties. Measured once, on the stored shape.
+// over the rim, nor an arm that also turns about itself out through the shoulder. Measured once, on the stored shape.
+// How far from the rim the skin goes wholly with the cloth, and from where it has its own ties, in millimetres: bare, and under the cloth of the shoulder.
+const collar = { bare: [12, 32], covered: [90, 130] }
 let collared
 function* neckTies(spent) {
   if (collared) return collared
@@ -197,10 +199,12 @@ function* neckTies(spent) {
   const own = i => [carried.subarray(8*i, 8*i + 4), carried.subarray(8*i + 4, 8*i + 8)], array = k => ({ array: Uint8Array.from(at.flatMap((_, i) => [...own(first + i)[k]])) })
   const cloth = bindTo({ geometry: { attributes: { skinIndex: array(0), skinWeight: array(1) } } }, at)
   for (let i = 0; i < skin.count; i++) {
-    if (!(i % 64) && spent()) yield
+    if (!(i % 16) && spent()) yield
     const p = new Vector3(...rest[i])
     if (Math.abs(p.y - ring[0].y) > 150) continue
-    const t = 1 - ease(Math.sqrt(Math.min(...ring.map(q => q.distanceToSquared(p)))), 12, 32)
+    const rim = ring.reduce((a, b) => a.distanceToSquared(p) <= b.distanceToSquared(p) ? a : b), far = rim.distanceTo(p)
+    const under = ease((rim.y - p.y)/(far || 1), 0, .6), [full, none] = collar.bare.map((d, i) => d + (collar.covered[i] - d)*under)
+    const t = 1 - ease(far, full, none)
     if (t) out.set(skin.first + i, blendTies(own(skin.first + i), cloth(p), t))
   }
   return collared = out
