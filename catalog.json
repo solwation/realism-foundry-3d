@@ -751,6 +751,16 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "duck": {
+      "origin":"ground between the feet, or the surface of the water when afloat, on Y=0, bill toward +Z",
+      "example":{"bird":"hen","pose":"swimming"},
+      "parameters":{
+        "bird":{"enum":["drake","hen","duckling"],"default":"drake"},
+        "pose":{"enum":["standing","walking","swimming","dabbling","upended","preening","roosting","taking off","flying","landing"],"default":"standing"},
+        "size":{"min":0.7,"max":1.3,"default":1,"unit":"ratio"},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "drink": {
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"glass":"tumbler","colour":"#a8500a","top":"none","fizz":0,"ice":3},
@@ -1033,6 +1043,10 @@
     {"name":"Red squirrel","path":"examples/squirrel.glb","kind":"squirrel","options":{"pose":"holding"}},
     {"name":"Beagle","path":"examples/beagle.glb","kind":"dog","aliases":["dog","puppy"],"options":{}},
     {"name":"Sleeping spitz","path":"examples/sleeping-spitz.glb","kind":"dog","aliases":["dog"],"options":{"breed":"spitz","pose":"sleeping","collar":"teal"}},
+    {"name":"Mallard drake","path":"examples/mallard-drake.glb","kind":"duck","aliases":["duck","bird"],"options":{}},
+    {"name":"Mallard hen","path":"examples/mallard-hen.glb","kind":"duck","aliases":["duck","bird"],"options":{"bird":"hen","pose":"swimming"}},
+    {"name":"Duckling","path":"examples/duckling.glb","kind":"duck","aliases":["duck","chick","bird"],"options":{"bird":"duckling"}},
+    {"name":"Mallard in flight","path":"examples/mallard-flying.glb","kind":"duck","aliases":["duck","bird","wings"],"options":{"pose":"flying"}},
     {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","tags":["glass","beer"],"options":{"shape":"belgian","height":0.153}},
     {"name":"Irish coffee glass","path":"examples/irish.glb","kind":"glass","tags":["glass","coffee"],"options":{"shape":"irish"}},
     {"name":"Beer mug","path":"examples/beer-mug.glb","kind":"glass","tags":["glass","beer"],"options":{"shape":"beerMug"}},

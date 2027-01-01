@@ -145,6 +145,7 @@ The original projects retain their own terms.
 | skin-map.js and skin-photo.js | Issues 20 and 21. New Foundry work. The idea of a map with local contrast only comes from UntappdBolaget face-photo-map.ts at 973e9925a. No photographs. The tests draw their own. |
 | skin-library.js | Issue 20. Nine MakeHuman community skins, CC0, through UntappdBolaget's bar-faces.desktop.webp at 973e9925a (SHA-256 750e343480c4190da653f00e6b6aa7f9e0e70f6303b1c71251fc2b26ecc6f80e). Fitted to the base head as 512-pixel contrast without skin tone, eyes, hair or scalp. The sources are listed below. |
 | dog.js, dog-skin.js, dog-body.js, dog-rig.js, dog-coat.js, implicit.js and the saved dogs | Issue 28. The five breeds, their markings and the way they rise, wag, bark and walk come from UntappdBolaget's companion-dog.ts, dog-breeds.ts and dog-coat.ts at f6b3e832. The body, head, skeleton, hair and mesh code are original, including the layered long coat and dark coat sheen in issue 120. Issue 233 follows the two draws and raised tail in UntappdBolaget’s foundry-dog.ts at 7be1730b8. The material lookup texture and joint bounds were written here. For issue 202 we compared the anatomy with the [breed standards](RECIPES.md#proportions) and the American Kennel Club galleries for [beagle](https://www.akc.org/dog-breeds/beagle/), [Labrador](https://www.akc.org/dog-breeds/labrador-retriever/), [dachshund](https://www.akc.org/dog-breeds/dachshund/), [whippet](https://www.akc.org/dog-breeds/whippet/) and [German spitz](https://www.akc.org/dog-breeds/german-spitz/). No scans, photographs, imported models or likenesses of individual dogs are included. |
+| duck.js, duck-body.js, duck-plumage.js, duck-rig.js, noise.js and the saved ducks | Issue 323. Foundry geometry, skeleton, moves and plumage painted by code. The set of moves, the folded wing with its mirror, the collar and the hen’s eye stripe follow Lunden’s duckmodel.js, ducks.js and duckmotion.js at 147d263b6. noise.js was part of dog-coat.js. No scans, photographs or imported models. |
 | voice.sh | New implementation of the project's documented offline speech processing recipe. No voices or binaries. |
 | icon.png, icons/ and .github/social-preview.png | Rendered by [ci/icon.js](ci/icon.js) from the human above, so nobody real is shown. |
 | Studio, registry, tools, 3D clock and examples | New Foundry work. GLBs generated from the recipes below. Studio image captured locally with procedural lighting. The Pages build serves selected Three.js modules with their MIT license (three-LICENSE.txt). |
@@ -226,6 +227,10 @@ node tools/make.js human older-man.glb '{"height":1.8,"age":70,"weight":0.4,"ski
 node tools/make.js child child.glb '{"age":8,"skin":"light","seed":7,"freckles":0.3,"hair":"tousled","hairColour":"auburn","shirt":"red","pattern":"stripes","trousers":"denim","shoes":"navy","smile":0.4}'
 node tools/make.js dog beagle.glb
 node tools/make.js dog sleeping-spitz.glb '{"breed":"spitz","pose":"sleeping","collar":"teal"}'
+node tools/make.js duck mallard-drake.glb
+node tools/make.js duck mallard-hen.glb '{"bird":"hen","pose":"swimming"}'
+node tools/make.js duck duckling.glb '{"bird":"duckling"}'
+node tools/make.js duck mallard-flying.glb '{"pose":"flying"}'
 ```
 
 The close-up skin finish, lip creases and lid shading are procedural. The normal

@@ -166,7 +166,7 @@ export function studioLight(renderer, scene) {
     root.traverse(m => {
       if (m.material?.transmission || ['Shelf glass','Thin glass'].includes(m.material?.name)) clear = true
     })
-    renderer.toneMappingExposure = { human: .62, child: .62, dog: .75 }[kind] ?? 1
+    renderer.toneMappingExposure = { human: .62, child: .62, dog: .75, duck: .75 }[kind] ?? 1
     scene.background = night ? new T.Color(0x0c1020) : clear ? backdrop : null
     shadow.place(bounds, hanging, night || kind === 'cofferedCeiling')
     return clear

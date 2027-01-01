@@ -4,6 +4,7 @@ import { clothMotion } from '../src/cloth.js'
 import { humanActions } from '../src/human-actions.js'
 import { expressions, gazeRange, humanFace } from '../src/human-face.js'
 import { espressoActions } from '../src/espresso-actions.js'
+import { duckMoves, resting } from '../src/duck.js'
 import { demonstration, movingParts } from './parts.js'
 import { AnimationMixer, Vector3 } from 'three'
 
@@ -142,6 +143,22 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
         face.set(t === null ? start : { ...start, blink: Math.max(start.blink, 1 - 6 * Math.abs(t % 3 - 1.5)) })
       })
     }
+  }
+  if (kind === 'duck') {
+    if (setPose) {
+      // Each move as a host would play it. The short ones start again after a pause.
+      const { upend, dabble, swim, walk, preen, roost, quack, eat, flapWings, takeOff, fly, glide, land, stand } = duckMoves, { pose = 'standing' } = options
+      const afloat = ['swimming', 'dabbling'].includes(pose) ? 1 : 0, high = .4
+      const play = (name, { at, long }, more) => demo(name, t => setPose(t === null ? {} : { ...resting, ...at(long ? t % (long + .6) : t, more) }))
+      if (pose === 'upended') play('Upend', upend)
+      else if (['taking off', 'flying', 'landing'].includes(pose)) { play('Take off', takeOff, { high }); play('Fly', fly); play('Glide', glide); play('Land', land, { high }) }
+      else {
+        if (afloat) { play('Swim', swim); play('Dabble', dabble) }
+        else { play('Look around', stand); play('Walk in place', walk); play('Eat', eat) }
+        play('Preen', preen, { afloat }); play('Roost', roost, { afloat }); play('Quack', quack, { afloat })
+        if (options.bird !== 'duckling') { play('Flap the wings', flapWings, { afloat }); play('Take off', takeOff, { afloat, high }); play('Land', land, { afloat, high }) }
+      }
+    } else if (options.pose !== 'roosting' && options.pose !== 'preening') demo('Look around', turn('Neck2', 'rotateY', t => .3 * sin(t)), turn('Head', 'rotateY', t => .4 * sin(t)))
   }
   if (kind === 'dog') {
     if (setPose) {

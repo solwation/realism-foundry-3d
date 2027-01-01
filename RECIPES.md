@@ -4397,6 +4397,79 @@ from Three.js SkeletonUtils. The studio lowers its exposure to 0.75 for dogs.
 Add a breed as one more entry in [dog-body.js](src/dog-body.js), and a coat in
 [dog-coat.js](src/dog-coat.js). Never add a second dog beside this one.
 
+## Duck
+
+One generator for mallards: a drake, a hen and a duckling on one skeleton. Each is one mesh with one material, so a duck
+is one draw. It faces +Z. A saved pose has its lowest point on Y=0, with the origin under the body.
+
+```sh
+npm run make -- duck mallard-drake.glb
+npm run make -- duck hen.glb '{"bird":"hen","pose":"swimming"}'
+```
+
+- **bird** is `drake`, `hen` or `duckling`. The drake is in breeding plumage with a curled tail. The grown birds are
+  about 60 cm from bill to tail and the duckling 17 cm.
+- **pose** is `standing`, `walking`, `swimming`, `dabbling`, `upended`, `preening`, `roosting`, `taking off`, `flying`
+  or `landing`. A duckling cannot fly.
+- **size** scales the whole bird from 0.7 to 1.3.
+- **detail** is `full` or `light`. Ducks of one kind and detail share their shape and plumage, so a flock costs one of each.
+
+| Detail | Triangles, grown bird and duckling | Draws | Pictures | File |
+| --- | --- | ---: | --- | --- |
+| `full` | 12,000 and 9,500 | 1 | 3 of 1024 pixels | 1.4–2.2 MB |
+| `light` | 2,400 and 1,600 | 1 | 3 of 512 pixels | 0.45–0.6 MB |
+
+### Move a duck
+
+The sync module is `duck`. The factory takes about a second at full detail and a quarter of that at light. `duckSteps(options, spent)` makes the same
+duck over several frames, as `dogSteps` does for a dog.
+
+```js
+import { duck, duckMoves } from './src/realism-foundry-3d/duck.js'
+const { root, joints, setPose } = duck({ bird: 'hen', detail: 'light' })
+setPose(duckMoves.swim.at(seconds, { speed: .5 }))
+```
+
+For a moving duck, make the `standing` one. Its root belongs on the ground, and on the surface of the water when `afloat` is 1.
+The other saved poses lift the bird to the ground and give the height of the water above it as `water`.
+`setPose` places the whole duck from the numbers you give. The same numbers always give the same duck. You decide where it goes,
+what it does and what it sounds like.
+
+`duckMoves` holds poses over time: `stand`, `walk`, `swim`, `dabble`, `upend`, `preen`, `roost`, `takeOff`, `fly`, `glide`,
+`land`, `flapWings`, `quack` and `eat`. `at(seconds, options)` gives the pose. `long` is how long a move takes, and a move without it goes on for ever.
+`walk` and `swim` take `speed` in metres per second. `takeOff` and `land` take `high`, the metres they rise or fall. Most take `afloat`.
+
+| Pose | Meaning |
+| --- | --- |
+| `afloat` | 0 on land, 1 in the water with the feet hanging |
+| `paddle`, `kick` | Where the feet are in their stroke, in radians, and how wide they push |
+| `travel` | How far the duck has walked, in metres. Move `root` forward by the same distance and the feet stay where they stand. |
+| `sit` | 1 rests the belly on the ground |
+| `lift`, `pitch`, `roll` | The whole body, in metres and radians. Positive pitch lowers the bill. |
+| `upend` | 1 stands on its head in the water |
+| `forward`, `reach`, `dip` | The neck stretched ahead as in flight, held high, or down in the water |
+| `tuck`, `preen`, `side` | The head back among the feathers to sleep, or at the wing. `side` is 1 for left and −1 for right. |
+| `look`, `nod`, `tilt` | The head to the left, down and to the side, in radians. Stay within 1.2, 0.5 and 0.5. |
+| `wings` | 0 folded, 1 open |
+| `flap`, `tip`, `sweep` | The open wing up, its tip up in radians, and drawn back from 0 to 1 |
+| `legs` | 1 trails the feet under the tail |
+| `fan`, `wag` | The tail spread from 0 to 1, and to the side in radians |
+| `eyes`, `bill` | 0 closed, 1 open |
+| `breath` | −1 to 1 |
+
+`joints` holds every bone by name: Hips, Tail, Neck1–Neck3, Head and Jaw, and with Left (+X) or Right at the end Lid, Wing (the folded one),
+Arm, Forearm, Hand, Thigh, Shin and Foot.
+
+### Use the numbers without Three.js
+
+[duck-body.js](src/duck-body.js), [duck-plumage.js](src/duck-plumage.js) and [duck-rig.js](src/duck-rig.js) hold only numbers, for a worker or another engine.
+`duckShapeSteps` gives the vertices, triangles, texture places, bones and weights in centimetres. `duckPaintSteps` gives the three pictures as RGBA bytes:
+colour, relief and shine, with roughness in green and metalness in blue. `duckBones(bird, pose)` gives each bone its turn as a quaternion, its place under its parent and its size.
+Run a generator to its end with `drain` from [steps.js](src/steps.js). The GLB keeps the skeleton and the pose, without clips.
+The studio lowers its exposure to 0.75 for ducks.
+
+Add a bird of the same build as one more entry in `birds` and `plumages`. Never add a second duck beside this one.
+
 ## Body width and grounded feet
 
 The two modules below have no dependencies and run unbuilt in a browser or in Node.

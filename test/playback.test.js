@@ -4,6 +4,7 @@ import { AnimationClip, Group, VectorKeyframeTrack } from 'three'
 import { animations } from '../site/playback.js'
 import { human } from '../src/people.js'
 import { dog } from '../src/dog.js'
+import { duck } from '../src/duck.js'
 import { gramophone } from '../src/gramophone.js'
 import { bell } from '../src/bell.js'
 import { chalkboard } from '../src/chalkboard.js'
@@ -82,6 +83,8 @@ test('rigged people and dogs can return to their starting pose', () => {
   review('human', human, { skeleton: 'humanoid', stand: 'seat' })
   review('dog', dog, { pose: 'standing', detail: 'light' })
   review('dog', dog, { pose: 'sleeping', detail: 'light' })
+  for (const pose of ['standing', 'swimming', 'flying']) review('duck', duck, { pose, detail: 'light' })
+  review('duck', duck, { bird: 'duckling', detail: 'light' })
   assert.deepEqual(animations('human', {}, human()), [])
 })
 

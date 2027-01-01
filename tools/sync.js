@@ -56,8 +56,9 @@ const catalog = {
   fish: ['fish.js', 'swim.js'],
   shark: ['shark.js', 'swim.js'],
   bird: ['bird.js'],
+  duck: ['duck.js', 'duck-body.js', 'duck-plumage.js', 'duck-rig.js', 'noise.js', 'steps.js'],
   squirrel: ['squirrel.js', 'squirrel-coat.js'],
-  dog: ['dog.js', 'dog-skin.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],
+  dog: ['dog.js', 'dog-skin.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'noise.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.
   mannequin: ['body-shape.js', 'foot-contact.js'],
   objects: ['objects.js', 'rubber-mat.js', 'bar-tools.js', 'metalwork.js', 'spoon.js', 'bottle.js', 'clock-detail.js', 'numerals.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']
