@@ -35,7 +35,8 @@ writeFileSync('dist/tools/share.js', readFileSync('tools/share.js','utf8').repla
 copy('site/photo-skin.js','photo-skin.js')
 copy('site/segments.js','segments.js')
 mkdirSync('dist/src',{recursive:true})
-for (const file of ['clock-detail.js','bookcase.js','cabinet.js','desk.js','desk-chair.js','objects.js','timber.js','slab.js','veneer.js','parquet.js','joinery.js','fine-detail.js','body-shape.js','foot-contact.js','skeleton.js','body-contact.js','human-actions.js','human-face.js','human-arms.js','walk.js','mug-grip.js','grip.js','hair.js','clothes.js', 'cropped.js','skirt.js', 'apron.js','cloth.js','footwear.js','hats.js','headgear.js','jewellery.js','jackets.js','waistcoat.js','outfits.js','neckwear.js','steps.js','unpack.js','patches.js','human-data.js','people-detail.js','merged-figure.js','tights.js','figure-parcel.js','live-pose.js', 'live-grip.js','own-body.js','arm.js','follow-pose.js','pinch.js','people.js','body-pack.js','human-colours.js','face-detail.js','make-up.js','skin-library.js','skin-map.js','skin-photo.js','skin-picture.js','rain.js','host-head.js','bottle.js','fish.js','swim.js','shark.js','pony.js','mussel.js','butterfly.js','bird.js','squirrel.js','squirrel-coat.js','dog.js','duck.js','duck-body.js','duck-plumage.js','duck-rig.js','noise.js','dog-skin.js','dog-body.js','four-legs.js','four-legs-body.js','four-legs-skin.js','four-legs-rig.js','fur.js','cat.js','cat-skin.js','cat-body.js','cat-coat.js','dog-coat.js','implicit.js','mug.js','glaze.js','saucer.js','lamp.js','spotlights.js','lampshade.js','taps.js','tap-signs.js', 'numerals.js','espresso.js','espresso-actions.js','spoon.js','rubber-mat.js','storage.js','bar-tools.js','metalwork.js','furniture.js','cushions.js','wear.js','belongings.js','outerwear.js','loft-bed.js','sofa.js','secretary.js','wardrobe.js','bicycle.js','escooter.js','cycle-parts.js','chest.js', 'curtain.js','hangers.js','loft-parts.js','bedding.js','bedding-leaves.js','loft-desk.js','winter.js','decor.js','summer.js','winter-tree.js','gramophone.js','toys.js','moulded.js','bell.js','chalkboard.js','chalk-hand.js','snacks.js','snack-shapes.js','dill.js','surface.js','palm.js','materials.js','dial.ts','glass.ts','handle.ts','finishes.ts','drink.js','drink-look.js','drink-motion.js','oktoberfest.js','waterfront.js','quay.js','new-year.js','neon.js','fireworks.js','firework-sky.js']) {
+// All of it, so a new module is never left out.
+for (const file of readdirSync('src').filter(file => /\.[jt]s$/.test(file))) {
   let text=readFileSync('src/'+file,'utf8')
   if(file.endsWith('.ts'))text=stripTypeScriptTypes(text)
   writeFileSync('dist/src/'+file.replace('.ts','.js'),text.replaceAll(".ts'",".js'"))
@@ -51,10 +52,10 @@ const files = readdirSync('dist', { recursive:true, withFileTypes:true })
   .filter(entry=>entry.isFile())
   .map(entry=>'/' + relative('dist', entry.parentPath + '/' + entry.name).replaceAll('\\','/'))
   .sort()
-// A module left out above would only be missed in the browser.
+// A module missing here would only be missed in the browser.
 for (const file of files.filter(path => path.endsWith('.js'))) for (const [, to] of readFileSync('dist' + file, 'utf8').matchAll(/^(?:import|export)\b[^'"]*['"](\.{1,2}\/[^'"]+)['"]/gm)) {
   const path = new URL(to, 'file://' + file).pathname
-  if (!files.includes(path)) throw Error(`${file} needs ${path}. Add it to the lists in tools/build.js`)
+  if (!files.includes(path)) throw Error(`${file} needs ${path}. Copy it in tools/build.js`)
 }
 // A query on the entry module alone would leave relative imports cached.
 // Use the same URLs for bare and relative imports of Three and its addons.
