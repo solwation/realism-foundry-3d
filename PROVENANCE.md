@@ -90,6 +90,7 @@ The original projects retain their own terms.
 | live-grip.js and changing hand targets | Issue 275. Original Foundry work for the bartender in solwation/untappdbolaget#5245. Measurements come from the generated hand, tested against synthetic cylinders and cones. No host model or external asset. |
 | live-pose.js | Issue 232. New Foundry work, moved from the bar in solwation/untappdbolaget by the same owner, where it was written for these people. No external source material. |
 | rain.js | Issue 269. New Foundry work. No external source material. |
+| pinch.js | Issue 287. New Foundry work. No external source material. |
 | own-body.js | Issue 247. New Foundry work. No external source material. |
 | Closed shirt collar in clothes.js and neckwear.js | Issue 273. Compared the stand, folded points, placket and studs of UntappdBolaget’s bartender-uniform.ts at 8d7f999ae. New cut measured on the shared shirt and neck, with dimensions estimated for a 1.75 m adult. |
 | neckwear.js | Issue 176. The long tie, bow tie and scarf of the guests in UntappdBolaget’s bar were the starting point (guest-model.ts at 189572d6: a striped blade with a knot, two wings round a knot, and a loop with a hanging end). The knot in the gap of the collar, the cloth that falls taut over the chest and plumb below it, the pleats, folds and fringe, the woven tiles and the hair over the scarf are new here. No photographs or purchased assets |

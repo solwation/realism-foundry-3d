@@ -3181,7 +3181,7 @@ Everything is in the person's own frame: metres and radians, +Z ahead, +X to the
 | `trunk`, `head` | Which way each faces, as quaternions. Neck, head and eyes share the difference |
 | `feet.left`, `feet.right` | `x`, `z` of the ankle; `yaw`; `pitch` with the toes down; `flex` 0–1, how far the toes bend back; `lift` |
 | `hands.*` around something | `at` and `turn` of the grip, +Y up along what is held; `open` 0–1; `elbow`, which way it points |
-| `hands.*` free | `rests` 0 beside them to 1 where it is asked to be; then `lap` 1 on its own thigh, or `at`, `along` and `facing`: the middle of the palm, where the fingers point and where the palm faces. `swing` of a hanging arm |
+| `hands.*` free | `rests` 0 beside them to 1 where it is asked to be; then `lap` 1 on its own thigh, or `at`, `along` and `facing`: the middle of the palm, where the fingers point and where the palm faces. `swing` of a hanging arm. `pinch` takes something small between thumb and index finger: null for a flat hand, or 0 open to 1 closed on what is `thickness` (2–12 mm) thick. `at` is then where the fingertips meet, so bring that to a bowl and to `mouthAt`. Change between null and a number while `rests` is 0 |
 | `smile`, `speech`, `blink`, `browLift` | 0–1, and `browLift` from −0.4, with a [live face](#live-face) |
 
 - `seatedPose` takes about as long as the person does to make. It returns plain data, so call it in the

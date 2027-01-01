@@ -4,6 +4,7 @@ import { expressionRanges, gazeRange, humanFace } from './human-face.js'
 import { figurePart } from './merged-figure.js'
 import { liveGrip } from './live-grip.js'
 import { ownBody } from './own-body.js'
+import { pinchOf } from './pinch.js'
 import { handFrame, neutral, seatRange } from './skeleton.js'
 import { skirtHanger } from './skirt.js'
 import { drain, never } from './steps.js'
@@ -61,7 +62,7 @@ export function ankleHeight({ sole, heel, ball, toe }, pitch, flex) {
 }
 
 const foot = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, flex: 0, lift: 0 })
-const hand = () => ({ at: v(), turn: q(), open: 0, grasp: null, radius: .035, taper: 0, gesture: null, round: null, elbow: v(0, -1, 0), rests: 0, lap: 0, along: v(0, -1, 0), facing: v(0, 0, -1), swing: 0 })
+const hand = () => ({ at: v(), turn: q(), open: 0, grasp: null, radius: .035, taper: 0, gesture: null, round: null, elbow: v(0, -1, 0), rests: 0, lap: 0, along: v(0, -1, 0), facing: v(0, 0, -1), swing: 0, pinch: null, thickness: .006 })
 /** What livePose takes. Keep one for each person and change it every frame. RECIPES.md says what each number does. */
 export const newPose = () => ({
   risen: 0, bob: 0, eased: 0, afoot: 0, trunk: q(), head: q(), feet: { left: foot(), right: foot() }, hands: { left: hand(), right: hand() },
@@ -349,8 +350,9 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     else for (const [name, turn] of grip.closed) joints.get(name).quaternion.copy(turn).slerp(grip.opened.get(name), open)
   }
 
-  /** A free hand: beside them, or flat on or reaching for something, or on their own thigh. */
-  function poseFree({ side, names, out, hangs, flat, face, turned: toHand, hung, gestures }, { rests: amount, lap, at, along, facing, swing, gesture }) {
+  const pinches = {}, meet = v()
+  /** A free hand: beside them, or flat on or reaching for something, or on their own thigh, or with something small between its fingertips. */
+  function poseFree({ side, names, out, hangs, flat, face, turned: toHand, hung, gestures }, { rests: amount, lap, at, along, facing, swing, gesture, pinch, thickness }) {
     if (gesture != null) {
       if (!Object.hasOwn(gestures, gesture)) throw RangeError('Expected gesture open, point or relaxed')
       hangs = flat = gestures[gesture]
@@ -362,7 +364,8 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     if (!amount) return keepOut(side, names, 1)
     for (let i = 0; i < names.length; i++) hung[i].copy(joints.get(names[i]).quaternion)
     facingOf(along, facing, palm).multiply(toHand)
-    wrist.copy(face).applyQuaternion(palm).negate().add(at)
+    const small = pinch !== null && (pinches[side] ??= pinchOf(p, side, mesh, size))
+    wrist.copy(small ? small.pose(joints, clamp(pinch, 0, 1), thickness, meet) : face).applyQuaternion(palm).negate().add(at)
     const on = sat ? lap : 0
     if (on) {
       place.copy(sat.wrists[side]).applyMatrix4(joints.get(side + 'UpperLeg').matrixWorld)
@@ -381,7 +384,8 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     layArm(arms[side], wrist, palm, pole)
     if (beside) names.forEach((name, i) => joints.get(name).quaternion.slerp(hung[i], beside))
     for (const [name, turn] of hangs) {
-      const bone = joints.get(name).quaternion.copy(flat.get(name) ?? none)
+      const bone = joints.get(name).quaternion
+      if (!small) bone.copy(flat.get(name) ?? none)
       if (on) bone.slerp(sat.turns.get(name), on)
       bone.slerp(turn, smooth((away - clear.turns)/(1 - clear.turns)))
     }
