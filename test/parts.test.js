@@ -27,6 +27,7 @@ import { corkscrew, shaker } from '../src/objects.js'
 import { spotlights } from '../src/spotlights.js'
 import { fridge } from '../src/storage.js'
 import { taps } from '../src/taps.js'
+import { sandToys } from '../src/sand-toys.js'
 import { wardrobe } from '../src/wardrobe.js'
 
 const models = [
@@ -43,6 +44,7 @@ const models = [
   ['espresso', espresso, {}, ['Paddle-1', 'Paddle-2', 'Wand-1', 'Wand-2', 'Portafilter-1', 'Portafilter-2']],
   ['blaster', blaster, {}, ['Slide', 'Trigger']], ['blaster', blaster, { style: 'drum', slide: 1, trigger: 1, detail: 'light' }, ['Slide', 'Trigger', 'Drum']], ['blaster', blaster, { style: 'long', detail: 'light' }, ['Slide', 'Trigger', 'Clip']],
   ['blaster', blaster, { meshes: 'merged', detail: 'light' }, []], ['lightSabre', lightSabre, { blade: 1, detail: 'light' }, ['Button']],
+  ['sandToys', sandToys, { item: 'bucket', lift: .3, detail: 'light' }, ['Handle']], ['sandToys', sandToys, { detail: 'light' }, []],
   ['gramophone', gramophone, { track: .8, lift: .5 }, ['Platter', 'Crank', 'Horn']], ['bell', bell, { press: .4 }, ['Button']],
   ['chalkboard', chalkboard, { stand: 'easel' }, ['Strut']], ['chalkboard', chalkboard, { stand: 'hook' }, ['Board']],
   ['belongings', belongings, { item: 'umbrella' }, ['umbrella']], ['belongings', belongings, {}, []],
@@ -146,6 +148,7 @@ test('the list of animations moves the same parts as a click, from where they st
 
 // What goes by itself, or cannot be reached from outside. People, dogs, cats and ducks only move by themselves.
 const ofItself = {
+  earthworm: [/^(Wriggle|Crawl|Burrow)$/],
   hedgehog: [/^(walk|run|sniff|listen|eat|freeze|curl|ball|uncurl)$/],
   pony: [/^walk$/],
   butterfly: [/^Flap$/],

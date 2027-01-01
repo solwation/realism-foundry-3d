@@ -170,6 +170,10 @@ export function movingParts(kind, options, root) {
     const blade = find('Blade'), from = blade?.scale.y ?? 0
     if (blade) part(['Button', 'Blade'], 'Blade', from > .001 ? from : 0, v => { blade.scale.y = Math.max(1e-4, v); blade.visible = v > 0 }, { states: ['off', 'on'], pull: false })
   }
+  if (kind === 'sandToys') {
+    const handle = find('Handle'), low = handle?.userData.down
+    if (handle) part('Handle', 'Handle', 1 - handle.rotation.x / low, v => { handle.rotation.x = (1 - v) * low }, { states: ['down', 'up'] })
+  }
   if (kind === 'chalkboard') {
     const strut = find('Strut')
     if (strut) hinged('Strut', 'Strut', 'rotateX', strut.userData.folded - strut.userData.open, ['out', 'folded'])

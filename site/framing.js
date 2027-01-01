@@ -7,7 +7,7 @@ import * as T from 'three'
 export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
   const size = bounds.getSize(new T.Vector3())
   const target = bounds.getCenter(new T.Vector3())
-  const sideView = ['dog', 'cat', 'duck', 'pony', 'blaster'].includes(kind) || (kind === 'blasterGear' && (params.item ?? 'dart') === 'dart')
+  const sideView = ['dog', 'cat', 'duck', 'pony', 'blaster', 'earthworm'].includes(kind) || (kind === 'blasterGear' && (params.item ?? 'dart') === 'dart')
   const slim = kind === 'lightSabre' || (kind === 'blasterGear' && params.item === 'bandolier')
   // A long suspension leaves little of the shade visible at the usual distance.
   const tallPendant = kind === 'lamp' && (params.style ?? 'pendant') === 'pendant' && size.y > 4 * size.x
@@ -21,6 +21,8 @@ export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
     : Math.max(size.y, size.x / aspect, size.z) * distance
   const lying = kind === 'spoon' || kind === 'scoop'
   const flat =
+    kind === 'dugTurf' ||
+    (kind === 'sandToys' && !['bucket', 'sieve'].includes(params.item)) ||
     (kind === 'newYear' && params.piece === 'confetti') ||
     (kind === 'belongings' && (['napkin', 'phone', 'bowl'].includes(params.item) || params.hanging === 'no')) ||
     kind === 'coaster' ||

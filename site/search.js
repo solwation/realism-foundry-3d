@@ -8,15 +8,16 @@ const groups = [
   ['Bar', 'Bar tools', 'shaker jigger strainer scoop corkscrew coaster toolMat'],
   ['Bar', 'Equipment', 'fridge glassShelf taps bell chalkboard'],
   ['Exterior', 'Waterfront', 'waterfront'],
+  ['Exterior', 'Garden', 'dugTurf'],
   ['Exterior', 'Vehicles', 'bicycle escooter'],
   ['Interior', 'Furniture', 'sofa stool banquette loungeTable desk deskChair secretary bookcase cabinet wardrobe chest loftBed belongings'],
   ['Interior', 'Plants', 'palm'],
   ['Interior', 'Decor & lighting', 'clock lamp lampshade spotlights winter summer oktoberfest newYear gramophone curtain'],
-  ['Interior', 'Toys', 'blaster blasterGear lightSabre'],
+  ['Interior', 'Toys', 'blaster blasterGear lightSabre sandToys'],
   ['Interior', 'Materials', 'board slab'],
   ['Interior', 'Panelling & ceilings', 'counterFront cofferedCeiling'],
   ['Characters', 'People', 'human child'],
-  ['Characters', 'Animals', 'dog cat squirrel fish shark pony mussel butterfly hedgehog bird duck']
+  ['Characters', 'Animals', 'dog cat squirrel fish shark pony mussel butterfly hedgehog earthworm bird duck']
 ]
 /** [category, subcategory] of a kind. */
 export function placeOf(kind) {

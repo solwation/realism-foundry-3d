@@ -815,6 +815,42 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "sandToys": {
+      "origin":"lowest point on Y=0. A spade or rake lies along Z with its working end toward +Z, its shaft ending at Z=0. Grip is an empty node",
+      "example":{"item":"bucket","colour":"blue"},
+      "parameters":{
+        "item":{"enum":["spade","bucket","sieve","rake","mould"],"default":"spade"},
+        "colour":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"red"},
+        "handle":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"yellow","when":{"item":["bucket"]}},
+        "shape":{"enum":["star","fish","heart"],"default":"star","when":{"item":["mould"]}},
+        "length":{"min":0.28,"max":0.7,"default":0.34,"when":{"item":["spade","rake"]}},
+        "lift":{"min":0,"max":1,"default":0,"unit":"ratio","when":{"item":["bucket"]}},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
+    "earthworm": {
+      "origin":"lying on Y=0 with its middle near the origin and its head toward +Z. A hanging one has its lowest end on Y=0, and the finger it hangs over is in its extras",
+      "example":{"pose":"lying","length":0.11},
+      "parameters":{
+        "length":{"min":0.08,"max":0.12,"default":0.1},
+        "pose":{"enum":["lying","straight","hanging"],"default":"lying"},
+        "colour":{"type":"colour","default":"#a5624f"},
+        "seed":{"integer":true,"min":0,"max":65535,"default":1},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
+    "dugTurf": {
+      "origin":"the middle of the hole at X=0 and Z=0, its edge on Y=0",
+      "example":{"grass":"dry","soil":"sandy"},
+      "parameters":{
+        "size":{"min":0.15,"max":0.4,"default":0.24},
+        "soil":{"enum":["loam","dark","sandy"],"default":"loam"},
+        "grass":{"enum":["lush","summer","dry"],"default":"lush"},
+        "beside":{"enum":["sod","none"],"default":"sod"},
+        "seed":{"integer":true,"min":0,"max":65535,"default":1},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "hedgehog": {
       "origin":"Feet on Y=0, nose toward +Z. About 22 cm long.",
       "example":{"pose":"sniff"},
@@ -1162,6 +1198,15 @@
     {"name":"River mussel","path":"examples/mussel.glb","kind":"mussel","options":{"pose":"ajar"}},
     {"name":"Peacock butterfly","path":"examples/butterfly.glb","kind":"butterfly","options":{"pose":"flap"}},
     {"name":"European hedgehog","path":"examples/hedgehog.glb","kind":"hedgehog","options":{"pose":"walk"}},
+    {"name":"Earthworm","path":"examples/earthworm.glb","kind":"earthworm","aliases":["worm"],"options":{}},
+    {"name":"Sandpit spade","path":"examples/sand-spade.glb","kind":"sandToys","aliases":["shovel","trowel","toy"],"options":{}},
+    {"name":"Sandpit rake","path":"examples/sand-rake.glb","kind":"sandToys","aliases":["toy"],"options":{"item":"rake","colour":"blue"}},
+    {"name":"Sand bucket","path":"examples/sand-bucket.glb","kind":"sandToys","aliases":["pail","toy"],"options":{"item":"bucket","colour":"yellow","handle":"red"}},
+    {"name":"Sand sieve","path":"examples/sand-sieve.glb","kind":"sandToys","aliases":["sifter","toy"],"options":{"item":"sieve","colour":"green"}},
+    {"name":"Star sand mould","path":"examples/sand-star.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould"}},
+    {"name":"Fish sand mould","path":"examples/sand-fish.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould","shape":"fish","colour":"teal"}},
+    {"name":"Heart sand mould","path":"examples/sand-heart.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould","shape":"heart","colour":"pink"}},
+    {"name":"Dug-up turf","path":"examples/dug-turf.glb","kind":"dugTurf","aliases":["hole","soil","grass","lawn"],"options":{}},
     {"name":"River perch","path":"examples/perch.glb","kind":"fish","options":{}},
     {"name":"Hanging trout","path":"examples/trout.glb","kind":"fish","options":{"species":"trout","pose":"hang"}},
     {"name":"Gliding gull","path":"examples/gull.glb","kind":"bird","options":{}},

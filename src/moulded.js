@@ -45,6 +45,20 @@ function grainMap() {
 /** The one material of a moulded model. */
 export const mouldedMaterial = full => new MeshStandardMaterial({ name: 'Plastic', vertexColors: true, roughness: 1, metalness: 1, roughnessMap: finishMap(full), metalnessMap: finishMap(full), ...(full ? { normalMap: grainMap() } : {}) })
 
+export const toyColours = { orange: 0xf26a12, blue: 0x1672d8, yellow: 0xf7c212, red: 0xc8201c, green: 0x3aa635, teal: 0x0f9a96, purple: 0x6a3fb0, pink: 0xe8609a, white: 0xeceae4, grey: 0x8d9296, black: 0x24272b }
+/** Options by a spec of [default, rule]. Unknown names and values are refused. */
+export const choose = (spec, o) => {
+  const unknown = Object.keys(o).find(k => !Object.hasOwn(spec, k))
+  if (unknown) throw RangeError('Unknown option: ' + unknown)
+  return Object.fromEntries(Object.entries(spec).map(([k, [fallback, rule]]) => {
+    const v = o[k] ?? fallback
+    const good = rule === 'colour' ? Object.hasOwn(toyColours, v) || /^#[\da-f]{6}$/i.test(v) : rule.min === undefined ? rule.includes(v) : Number.isFinite(v) && v >= rule.min && v <= rule.max && (!rule.whole || Number.isInteger(v))
+    if (!good) throw RangeError(`Invalid ${k}: ${v}`)
+    return [k, v]
+  }))
+}
+export const tint = v => toyColours[v] ?? v
+
 const basis = (a, b, c) => new Matrix4().makeBasis(new Vector3(...a), new Vector3(...b), new Vector3(...c))
 /** Frames for an outline of [across, up]: seen from the side with +Z across, from the front, and from above with +Z up. */
 export const frames = { side: basis([0, 0, 1], [0, 1, 0], [-1, 0, 0]), front: basis([1, 0, 0], [0, 1, 0], [0, 0, 1]), top: basis([1, 0, 0], [0, 0, 1], [0, -1, 0]) }

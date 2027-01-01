@@ -1,22 +1,11 @@
 import { BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three'
-import { MM, frames, mouldKit } from './moulded.js'
+import { MM, choose, frames, mouldKit, tint, toyColours } from './moulded.js'
 
 // Toys to take down and play with: foam-dart blasters, their gear and the hilt of a light sabre.
 // The fox is an invented maker's mark. Millimetres in here, metres out. Muzzles point toward +Z and up is +Y.
 
 const { PI, abs, cos, hypot, max, min, sin } = Math
-export const toyColours = { orange: 0xf26a12, blue: 0x1672d8, yellow: 0xf7c212, red: 0xc8201c, green: 0x3aa635, teal: 0x0f9a96, purple: 0x6a3fb0, pink: 0xe8609a, white: 0xeceae4, grey: 0x8d9296, black: 0x24272b }
-const choose = (spec, o) => {
-  const unknown = Object.keys(o).find(k => !Object.hasOwn(spec, k))
-  if (unknown) throw RangeError('Unknown option: ' + unknown)
-  return Object.fromEntries(Object.entries(spec).map(([k, [fallback, rule]]) => {
-    const v = o[k] ?? fallback
-    const good = rule === 'colour' ? Object.hasOwn(toyColours, v) || /^#[\da-f]{6}$/i.test(v) : rule.min === undefined ? rule.includes(v) : Number.isFinite(v) && v >= rule.min && v <= rule.max && (!rule.whole || Number.isInteger(v))
-    if (!good) throw RangeError(`Invalid ${k}: ${v}`)
-    return [k, v]
-  }))
-}
-const tint = v => toyColours[v] ?? v
+export { toyColours }
 const part = { min: 0, max: 1 }, detail = ['full', ['full', 'light']], meshes = ['parts', ['parts', 'merged']]
 
 const DARK = 0x2b2e32, FOAM = { full: 72, r: 6.35 }, both = f => { f(1); f(-1) }

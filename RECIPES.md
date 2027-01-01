@@ -4601,6 +4601,62 @@ the grip at X=0, Z=0.
 
 Behaviour, sounds and the wall they hang on belong to the host. Select the `toys` sync module.
 
+## Sandpit
+
+Toys for a sandpit, an earthworm and the hole that a small spade leaves in a lawn. They
+are three sync modules: `sandToys`, `earthworm` and `dugTurf`.
+
+```bash
+node tools/make.js sandToys out/spade.glb
+node tools/make.js sandToys out/bucket.glb '{"item":"bucket","colour":"blue","handle":"yellow","detail":"light"}'
+node tools/make.js sandToys out/fish.glb '{"item":"mould","shape":"fish","colour":"teal"}'
+node tools/make.js earthworm out/worm.glb '{"length":0.11}'
+node tools/make.js dugTurf out/hole.glb '{"grass":"dry","soil":"sandy"}'
+```
+
+| Model | Choices | Size |
+| --- | --- | --- |
+| `sandToys` | `item` is `spade`, `rake`, `bucket`, `sieve` or `mould`, and a mould's `shape` is `star`, `fish` or `heart`. `colour` for all, `handle` for a bucket. Names as for [toys](#toys) or `#rrggbb` | `length` 0.28–0.7 m for the spade and the rake. Bucket 15 cm wide and 14 cm high |
+| `earthworm` | `pose` is `lying`, `straight` or `hanging`. `colour` is `#rrggbb` | `length` 0.08–0.12 m |
+| `dugTurf` | `soil` is `loam`, `dark` or `sandy`. `grass` is `lush`, `summer` or `dry`. `beside` is `sod` or `none`. `seed` gives another hole | `size` 0.15–0.4 m |
+
+**Toys.** The lowest point is on Y=0. The spade and the rake lie along Z with the working end
+toward +Z. `places.grip`, and the empty node `Grip`, is where a hand holds each toy. The shaft
+runs through it along Z. `set({ lift })` raises the handle of a bucket from 0 on the rim to 1
+upright, and the grip follows.
+
+**Worm.** It lies on Y=0 with its head toward +Z. `Wriggle` and `Crawl` loop on the spot, so the
+host moves it forward. `Burrow` takes 6 seconds and is played once: the worm goes down head first
+just ahead of it and is wholly under Y=0 at the end, so the ground has to hide it. A `hanging`
+worm has `Wriggle` only. `places.finger` is the top of the finger that it lies over.
+
+```js
+import { earthworm } from './src/realism-foundry-3d/earthworm.js'
+const { root, clips } = earthworm({ detail: 'light' }), mixer = new AnimationMixer(root)
+const burrow = mixer.clipAction(clips.find(c => c.name === 'Burrow'))
+burrow.setLoop(LoopOnce).clampWhenFinished = true
+burrow.play()
+```
+
+**Turf.** Lay it on a lawn at Y=0, which needs no hole of its own. The rim of soil hides the grass
+and ends at Y=0. Sink it a few millimetres where the lawn is uneven. `places.hole` is the middle of the hole, for a worm to come up.
+Taking it away as the grass grows back belongs to the host.
+
+| Triangles / draws | `full` | `light` |
+| --- | ---: | ---: |
+| Spade | 2,956 / 2 | 292 / 1 |
+| Rake | 2,160 / 2 | 294 / 1 |
+| Bucket | 6,892 / 2 | 488 / 2 |
+| Sieve | 4,752 / 1 | 580 / 1 |
+| Mould | 2,824–3,804 / 1 | 536–592 / 1 |
+| Earthworm | 4,200 / 1 | 240 / 1 |
+| Turf with its sod | 18,232 / 1 | 812 / 1 |
+| Turf alone | 12,412 / 1 | 576 / 1 |
+
+The full spade and rake have a beech shaft with colour and roughness maps of 256 × 256 pixels.
+The other parts of the toys use the small maps described under [toys](#toys). The worm and the
+turf have colours on the vertices and no maps. Sizes are estimates of ordinary toys.
+
 ## Cat
 
 One generator for all cats, on the same skeleton and skin code as the [dog](#dog). A cat stands on Y=0 and

@@ -128,6 +128,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     demo('Drop the clip', ...swing(/^Clip$/))
   }
   if (kind === 'lightSabre') demo('Blade on and off', ...swing())
+  if (kind === 'sandToys') demo('Raise the handle', ...swing())
   if (kind === 'chalkboard') {
     demo('Fold strut', ...swing(/^Strut$/))
     demo('Swing on hook', ...swing(/^Board$/))
