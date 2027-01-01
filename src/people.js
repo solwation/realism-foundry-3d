@@ -46,6 +46,7 @@ const chosenDye = (o, key, off) => { const hex = chosenHex(o, key, off); return 
 export { clothColours, eyeColours, hairColours, skinTones }
 export { humanActions } from './human-actions.js'
 export { gazeRange, humanFace } from './human-face.js'
+export { skinPicture, skinPictureRanges } from './skin-picture.js'
 export { shadeTights } from './tights.js'
 export { beardStyles, hairStyles, savedSkin, skinLayout, skinMap, skinNames }
 

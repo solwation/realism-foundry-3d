@@ -2914,6 +2914,26 @@ Pass `animations: root.animations` to Three.js's GLTFExporter. With GLTFLoader,
 take the clip from `gltf.animations` and use `gltf.scene.getObjectByName('Human')`
 for the root. Use `SkeletonUtils.clone` for independent copies.
 
+### A picture on the skin
+
+`skinPicture` lays a picture of yours, such as a tattoo, on a forearm of a figure with a skeleton:
+
+```js
+import { human, skinPicture } from './realism-foundry-3d/people.js'
+
+const { root } = human({ skeleton: 'humanoid' })
+skinPicture(root, { picture: { data, width, height }, side: 'left', colour: '#252b33' })
+```
+
+`data` is RGBA, with the rows from elbow to wrist and the columns toward the thumb. Alpha says how much covers the
+skin, and `colour` tints the rest, so give a drawing in one ink as white. **from** and **to** place it between elbow (0)
+and wrist (1), 0.22–0.64 by default. **width** is how far it goes round the arm (1.6 rad) and **turn** how far its middle
+is turned from the back of the arm toward the thumb (0.5 rad). The edge texels are made clear.
+
+It is a mesh of its own, `Skin picture`, on copies of the skin's triangles with their bones, so it follows every pose at
+both levels of detail, merged or not, and is kept in a GLB. It costs one draw call and about 30 triangles at low detail.
+A sleeve hides what it covers, and where no skin is left the answer is null. Only the host has the picture.
+
 ### Live face
 
 ```sh
