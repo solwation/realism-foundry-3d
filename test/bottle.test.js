@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Box3, Mesh, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { pixelRows } from '../ci/pixels.js'
 import { bottle, bottleClosures, bottleHeight } from '../src/bottle.js'
 import catalog from '../catalog.json' with { type: 'json' }
 
@@ -106,11 +107,81 @@ test('the tab lifts around its rivet as the score swings down', () => {
 
 test('GLB preserves the crown, liquid and label UVs', async () => {
   const bytes = readFileSync(new URL('../examples/bottle.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   near(bounds(scene).max.y, options.height.naturalDefault)
   near(bounds(scene.getObjectByName('Liquid')).max.y, .18)
   near(place(scene.getObjectByName('Cap')).y, .232)
   blankLabel(scene)
+})
+
+test('a blank label carries paper relief and a cut edge without occupying the print map', async () => {
+  const bytes = readFileSync(new URL('../examples/bottle.glb', import.meta.url))
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
+  for (const root of [scene, bottle().root]) {
+    const { material, geometry } = root.getObjectByName('Label')
+    assert.ok(material.normalMap && !material.map)
+    const { position, tangent, uv } = geometry.attributes
+    assert.ok(tangent.array.every(Number.isFinite))
+    const rows = new Map()
+    for (let i = 0; i < uv.count; i++) if (uv.getX(i) === .5) rows.set(uv.getY(i), position.getZ(i))
+    const radii = [...rows.values()]
+    assert.ok(radii[1] > radii[0] && radii.at(-2) > radii.at(-1))
+  }
+})
+
+test('no wall or drink triangles cross the middle of an opaque full wrap', () => {
+  for (const shape of ['beer', 'dash', 'can']) for (const detail of ['low', 'high']) {
+    const { root, points } = bottle({ shape, detail })
+    const { low, high } = points.label, middle = (low + high) / 2
+    for (const name of shape === 'can' ? ['Can', 'Liquid'] : ['Glass', 'Liquid']) {
+      const { index, attributes: { position } } = root.getObjectByName(name).geometry
+      for (let i = 0; i < index.count; i += 3) {
+        const y = [0, 1, 2].map(k => position.getY(index.getX(i + k)))
+        assert.ok(Math.max(...y) < middle || Math.min(...y) > middle, [name, shape, detail].join(' '))
+      }
+    }
+  }
+})
+
+test('a meniscus behind a label has depth clearance at grazing angles', () => {
+  for (const shape of ['beer', 'malt']) for (const detail of ['low', 'high']) {
+    const { root, points } = bottle({ shape, detail, level: .48 })
+    assert.ok(points.label.low < points.fill && points.fill < points.label.high)
+    const { material } = root.getObjectByName('Liquid')
+    assert.ok(material.polygonOffset && material.polygonOffsetFactor > 0 && material.polygonOffsetUnits > 0)
+  }
+})
+
+test('the clear shelf wall passes the background and tinted walls keep their colour', () => {
+  for (const glass of ['amber', 'green', 'clear']) {
+    const wall = bottle({ detail: 'shelf', glass, level: 0 }).root.getObjectByName('Glass')
+    const { color } = wall.geometry.attributes
+    if (glass === 'clear') assert.ok(color.getW(0) < .15)
+    else {
+      const bound = glass === 'amber' ? color.getX(0) : color.getY(0)
+      assert.ok(bound > .1 && bound > 3 * color.getZ(0) && color.getW(0) < .9)
+    }
+  }
+})
+
+test('the rolled rim sits above a recessed deck and the sleeve meets both ends', () => {
+  for (const detail of ['high', 'low', 'shelf']) {
+    const { root, points } = bottle({ shape: 'can', detail })
+    const { position } = root.getObjectByName('Can').geometry.attributes
+    const radius = y => {
+      const radii = []
+      for (let i = 0; i < position.count; i++) if (Math.abs(position.getY(i) - y) < 1e-6) radii.push(Math.hypot(position.getX(i), position.getZ(i)))
+      return Math.max(...radii)
+    }
+    const label = root.getObjectByName('Label')
+    assert.equal(label.material.name, 'Blank paper')
+    for (const y of [points.label.low, points.label.high]) near(radius(y), bounds(label).max.x)
+    assert.ok(radius(0) > .023 && radius(0) < .027)
+    if (detail !== 'shelf') {
+      assert.ok(radius(points.top - .0045) < radius(points.top))
+      near(place(root.getObjectByName('Lid')).y, points.top - .003)
+    }
+  }
 })
 
 test('invalid sizes, options and colours are refused', () => {
@@ -125,6 +196,13 @@ const meshes = root => {
   return all
 }
 const triangles = part => (part.geometry.index?.count ?? part.geometry.attributes.position.count) / 3
+
+test('the 24-side bottles and can stay within their old triangle counts', () => {
+  for (const [shape, budget] of [['beer', 2232], ['malt', 1916], ['can', 1762]]) {
+    const { root } = bottle({ shape, detail: 'low', ...shape === 'malt' && { level: .6, closure: 'screw' } })
+    assert.ok(meshes(root).reduce((n, m) => n + triangles(m), 0) <= budget)
+  }
+})
 const close3 = (a, b, off = .001) => assert.ok(Math.abs(a - b) < off, a + ' vs ' + b)
 // The first part seen from outside, straight at the axis.
 function seen(root, height, angle) {
@@ -274,7 +352,7 @@ test('the shelf can keeps its ends and tab at any height', () => {
 test('clear shelf glass retains a far wall and two translucent regions in glTF', async () => {
   const saved = catalog.saved.find(e => e.kind === 'bottle' && e.options.detail === 'shelf')
   const bytes = readFileSync(new URL('../' + saved.path, import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   for (const root of [scene, bottle(saved.options).root]) {
     const { geometry, material } = root.getObjectByName('Glass')
     assert.ok(material.transparent)

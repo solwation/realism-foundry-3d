@@ -63,7 +63,7 @@
     },
     "examples/bottle.glb": {
       "thumbnail": "thumbnails/bottle.webp",
-      "hash": "a1c1533f125d097d087ef95405043e61"
+      "hash": "2bddb35ed0a093236fe599f6bb356149"
     },
     "examples/cappuccino-rosetta.glb": {
       "thumbnail": "thumbnails/cappuccino-rosetta.webp",
@@ -127,7 +127,7 @@
     },
     "examples/dash.glb": {
       "thumbnail": "thumbnails/dash.webp",
-      "hash": "a5bbe325b16ae817b9cf8c3ddbdac36f"
+      "hash": "20323c3f8e3c41a0d7ce187de8617aec"
     },
     "examples/espresso.glb": {
       "thumbnail": "thumbnails/espresso.webp",
@@ -251,7 +251,7 @@
     },
     "examples/shelf-bottle.glb": {
       "thumbnail": "thumbnails/shelf-bottle.webp",
-      "hash": "69dfd5b729f1e14bb2df94233fbc6692"
+      "hash": "fabf7d07cff22bfdf2533ee216ae1a38"
     },
     "examples/sleeping-spitz.glb": {
       "thumbnail": "thumbnails/sleeping-spitz.webp",

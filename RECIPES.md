@@ -499,10 +499,22 @@ nominal height. The glass stays the same whatever closes it. Leave `height` out 
 
 Select the `bottle` sync module to supply your own artwork in Three.js.
 `Label` has UVs from 0 to 1. U runs left to right with 0.5 at the front
-and V runs from the bottom to the top. On beer bottles and cans the
-paper wraps all the way to a seam at the back. Keep the main design
+and V runs from the bottom to the top. On beer bottles, dash bottles
+and cans the print wraps all the way to a seam at the back. Keep the main design
 in the middle third. Other labels cover a front panel. These UVs are
 the same in the saved GLB and the live model.
+
+Keep full wraps visible and opaque. The model omits hidden portions of the
+wall and drink behind them. Composite transparent ink over an opaque stock
+colour before assigning the texture. High detail gives bottle labels a thin
+cut edge and a paper grain normal map. Low detail skips the map. A can uses
+an aluminium finish on the print area. Reduce its material's `metalness`
+for opaque paint.
+
+The live model biases the liquid away from the paper at grazing angles.
+glTF does not store this depth setting. In Three.js after loading a GLB,
+set `polygonOffset` to true and `polygonOffsetFactor` and `polygonOffsetUnits`
+to 1 on the `Liquid` material if present.
 
 ```js
 import { SRGBColorSpace } from 'three'
@@ -535,9 +547,9 @@ without the transmission pass of the close-up model.
 
 | 100 mixed packages | Triangles | Draws |
 | --- | --- | --- |
-| `low` | 213,120 | 525, and most again for transmission |
-| `shelf`, 12 sides | 36,675 | 4 |
-| `shelf`, 8 sides | 24,555 | 4 |
+| `low` | 209,948 | 495, and most again for transmission |
+| `shelf`, 12 sides | 39,106 | 4 |
+| `shelf`, 8 sides | 26,214 | 4 |
 
 ```js
 import { Mesh } from 'three'
