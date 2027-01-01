@@ -1370,7 +1370,7 @@ npm run make -- bicycle basket.glb '{"frame":"step-through","colour":"#7d1f2b","
 | rack, chainguard | rack, guard | none | |
 | basket | none | none, basket | On the handlebar |
 | lights | off | off, on, none | |
-| stand | folded | folded, down, none, wheel-rack | Down leans the bicycle 8° to the left. Wheel-rack shows the holder for the front wheel |
+| stand | folded | folded, down, none, wheel-rack | Down leans the bicycle about 8° to the left. Wheel-rack shows the holder for the front wheel |
 | steer | 0 | −1 to 1 | 40° to the right or left |
 | crank | 0 | 0–1 | One turn |
 | detail | high | high, low, far | |
@@ -1410,11 +1410,16 @@ if (leg) {
 }
 ```
 
-The vehicle leans during the last quarter of the swing. The motion sets
-the vehicle's X rotation and Y position to keep it on the ground. Apply
-host placement, rotation and scale to a parent group. `places.lean`
-describes the starting pose. Straight wheels give three-point support.
-A wheel holder keeps the bicycle upright and the foot clear of the ground.
+The vehicle leans during the last quarter of the swing. Use
+`poseCycle(root, { steer: angle })` to turn a parked vehicle's handlebar.
+Steering and moving the stand adjust the frame's pitch, lean and height so
+both tyres and the lowered foot meet the ground even at full lock. Put host
+placement, rotation and scale on a parent group. `places.lean` describes
+the nominal lean with straight wheels. A wheel holder stays flat and keeps
+the bicycle upright with its foot off the ground.
+
+When riding upright, supply `wheel` with `steer` as above. The host sets
+the road angle and height then, as for fleet instances.
 As before, `none` omits the stand and `far` includes only a stand initially
 down. Fleets bake the selected pose into the frame draw. Use a single
 model for a vehicle whose stand needs to move.

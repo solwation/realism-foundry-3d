@@ -128,11 +128,11 @@ test('saved bicycles reload with their parts and pose', async () => {
 
 test('it stands on the ground at every detail, on its stand and at full lock', () => {
   const low = mesh => { const { position } = mesh.geometry.attributes, v = new Vector3(); let y = Infinity; for (let i = 0; i < position.count; i++) y = Math.min(y, v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).y); return y }
-  for (const detail of ['high', 'low', 'far']) for (const o of [{}, { stand: 'down' }, { steer: 1 }, { steer: -1, stand: 'down' }]) {
-    const { root } = bicycle({ detail, ...o }), lows = {}
+  for (const detail of ['high', 'low', 'far']) for (const stand of parameters.stand.enum) for (const steer of [-1, 0, 1]) {
+    const { root } = bicycle({ detail, stand, steer }), lows = {}
     root.updateMatrixWorld(true)
     root.traverse(mesh => { if (mesh.isMesh && !/Spokes$/.test(mesh.name)) lows[mesh.parent.name] = Math.min(lows[mesh.parent.name] ?? Infinity, low(mesh)) })
     near(Math.min(...Object.values(lows)), 0, 1e-6)
-    if (!o.steer) for (const name of ['RearWheel', 'FrontWheel', ...o.stand ? ['Stand'] : []]) near(lows[name], 0, .0005)
+    for (const name of ['RearWheel', 'FrontWheel', ...stand === 'down' ? ['Stand'] : []]) near(lows[name], 0, .0005)
   }
 })

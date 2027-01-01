@@ -6,8 +6,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { pixelRows } from '../ci/pixels.js'
 import { installCanvas } from '../tools/node-canvas.js'
-import { bicycle, bicycleFleet, poseCycle } from '../src/bicycle.js'
-import { escooter, escooterFleet } from '../src/escooter.js'
+import { bicycle, bicycleFleet, fullLock, poseCycle } from '../src/bicycle.js'
+import { escooter, escooterFleet, scooterLock } from '../src/escooter.js'
 import catalog from '../catalog.json' with { type: 'json' }
 
 installCanvas()
@@ -77,12 +77,13 @@ for (const [factory, fleet] of [[bicycle, bicycleFleet], [escooter, escooterFlee
 test('the wheel holder supports the upright bicycle independently of its stand', () => {
   const { root, turn } = bicycle({ detail: 'low', stand: 'wheel-rack' })
   root.updateMatrixWorld(true)
-  const rail = height(root, 'Frame')
-  turn({ stand: 1 })
+  const rail = height(root, 'WheelRack')
+  turn({ stand: 1, steer: fullLock })
   root.updateMatrixWorld(true)
   near(root.rotation.x, 0)
-  near(height(root, 'Frame'), rail)
-  near(height(root, 'FrontWheel'), 0)
+  near(height(root, 'WheelRack'), rail)
+  near(rail, 0, .0005)
+  near(height(root, 'FrontWheel'), 0, .0005)
   assert.ok(height(root, 'Stand') > .02)
 })
 
@@ -119,5 +120,37 @@ test('stand reset preserves the placement of a loaded vehicle under a host trans
     }
     scene.updateMatrixWorld(true)
     leg.matrixWorld.elements.forEach((v, i) => near(v, original.elements[i]))
+  }
+})
+
+test('both tyres and the lowered stand touch at either lock, also after loading and posing', async () => {
+  for (const [factory, lock] of [[bicycle, fullLock], [escooter, scooterLock]]) {
+    for (const detail of ['high', 'low', 'far']) {
+      const model = factory({ detail, stand: 'down', steer: 1 })
+      const scene = await load(await new GLTFExporter().parseAsync(model.root, { binary: true }))
+      for (const root of [model.root, scene]) {
+        const parked = down => {
+          root.updateMatrixWorld(true)
+          const feet = ['RearWheel', 'FrontWheel', ...down ? ['Stand'] : []].map(name => height(root, name))
+          near(Math.min(...feet), 0, 1e-5)
+          for (const h of feet) near(h, 0, .0005)
+        }
+        parked(true)
+        const leg = root.getObjectByName('Stand'), original = leg.matrixWorld.clone()
+        for (const steer of [-lock, 0, lock/2, lock]) {
+          poseCycle(root, { steer })
+          parked(true)
+          poseCycle(root, { stand: 0 })
+          parked(false)
+          poseCycle(root, { stand: .999 })
+          parked(false)
+          const lean = leg.parent.rotation.x
+          poseCycle(root, { stand: 1 })
+          parked(true)
+          near(leg.parent.rotation.x, lean, .001)
+        }
+        leg.matrixWorld.elements.forEach((v, i) => near(v, original.elements[i]))
+      }
+    }
   }
 })
