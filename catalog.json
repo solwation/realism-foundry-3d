@@ -195,6 +195,20 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "lampshade": {
+      "origin":"centre of the ceiling cup on Y=0, hangs down",
+      "example":{"diameter":0.6,"height":0.36,"drop":0.3,"colour":"black","lining":"brass","cord":"black","glow":0.5,"detail":"low"},
+      "parameters":{
+        "diameter":{"min":0.25,"max":0.8,"default":0.44},
+        "height":{"min":0.2,"max":0.6,"default":0.33},
+        "drop":{"min":0.1,"max":2,"default":0.5},
+        "colour":{"enum":["teal","black","white"],"default":"teal"},
+        "lining":{"enum":["copper","brass","white"],"default":"copper"},
+        "cord":{"enum":["white","black"],"default":"white"},
+        "glow":{"unit":"ratio","min":0,"max":1,"default":1},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "spotlights": {
       "origin":"centre of the ceiling plate on Y=0, hangs down, bar along X",
       "example":{"length":0.6,"spots":3,"metal":"nickel","pose":"walls","colour":"ivory","glow":0.5,"detail":"low"},
@@ -958,6 +972,7 @@
     {"name":"Drinks fridge","path":"examples/fridge.glb","kind":"fridge","tags":["glass"],"aliases":["refrigerator","cooler"],"options":{}},
     {"name":"Glass shelf","path":"examples/glass-shelf.glb","kind":"glassShelf","tags":["brass","glass"],"options":{}},
     {"name":"Opal pendant","path":"examples/lamp.glb","kind":"lamp","tags":["brass","lighting"],"aliases":["light","ceiling lamp"],"options":{}},
+    {"name":"Copper-lined lampshade","path":"examples/lampshade.glb","kind":"lampshade","tags":["lighting"],"aliases":["ceiling lamp","pendant","drum shade","perforated"],"options":{"drop":0.25}},
     {"name":"Spotlight bar","path":"examples/spotlights.glb","kind":"spotlights","tags":["lighting"],"aliases":["ceiling lamp","spots","track light"],"options":{}},
     {"name":"Tap tower","path":"examples/taps.glb","kind":"taps","tags":["brass","steel","beer"],"aliases":["beer tap","draught"],"options":{}},
     {"name":"Espresso machine","path":"examples/espresso.glb","kind":"espresso","tags":["steel","coffee"],"options":{}},

@@ -205,6 +205,10 @@
       "thumbnail": "thumbnails/lamp.webp",
       "hash": "658db51c89a4317d1c37fdf929a3cc50"
     },
+    "examples/lampshade.glb": {
+      "thumbnail": "thumbnails/lampshade.webp",
+      "hash": "1b0487fc66759e784cdc0f9c7d85dea1"
+    },
     "examples/loft-bed-furnished.glb": {
       "thumbnail": "thumbnails/loft-bed-furnished.webp",
       "hash": "1232720f1f49051b6ff196467178a522"

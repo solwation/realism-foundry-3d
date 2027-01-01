@@ -11,7 +11,7 @@ const groups = [
   ['Exterior', 'Vehicles', 'bicycle escooter'],
   ['Interior', 'Furniture', 'sofa stool banquette loungeTable secretary wardrobe chest loftBed belongings'],
   ['Interior', 'Plants', 'palm'],
-  ['Interior', 'Decor & lighting', 'clock lamp spotlights winter summer oktoberfest newYear gramophone curtain'],
+  ['Interior', 'Decor & lighting', 'clock lamp lampshade spotlights winter summer oktoberfest newYear gramophone curtain'],
   ['Interior', 'Materials', 'board slab'],
   ['Interior', 'Panelling & ceilings', 'counterFront cofferedCeiling'],
   ['Characters', 'People', 'human child'],

@@ -4276,6 +4276,21 @@ Read the painting bottom row first. The lamp heights are measured above
 with the alpha ranks in `CODE`. For a moving promenade use a prefix of
 `STROLLERS` up to `PROMENADE_LIMIT[detail]` on the paving at `QUAY`.
 
+## Lampshade
+
+A hanging drum shade with a pattern cut right through it and a metal foil inside. Light
+from the bulb shows in the cuts and the lining glows. The origin is the middle of the
+ceiling cup and the lamp hangs below Y=0. Drop is from the ceiling to the top of the
+shade. The defaults are teal with copper inside, 44 cm wide and 33 cm high.
+
+```sh
+node tools/make.js lampshade out/shade.glb '{"diameter":0.6,"height":0.36,"colour":"black","lining":"brass"}'
+```
+
+Select the lampshade sync module. `lampshade(options)` returns `root`, `shade` and `light`
+with the position of the bulb and the colour the lining throws back. Turn the lamp off with
+glow 0, or change `emissiveIntensity` on the Lining and Bulb materials.
+
 ## Spotlights
 
 A bar of spots for the ceiling. The origin is the middle of the ceiling plate, the lamp
