@@ -59,7 +59,7 @@ async function check(browser, base, mode) {
     await page.locator('html[data-build="' + after.id + '"][data-materials="new"]').waitFor()
     if (model) await ready()
     await toast.waitFor()
-    assert.equal(await toast.textContent(), 'Studion är uppdaterad')
+    assert.equal(await toast.textContent(), 'The studio is updated')
     assert(!page.url().includes('studioBuild'))
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   }

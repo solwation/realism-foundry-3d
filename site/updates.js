@@ -1,4 +1,5 @@
 import { readModel } from './tools/share.js'
+import { t } from './site/words.js'
 
 const { build, built } = document.documentElement.dataset
 const $ = id => document.getElementById(id)
@@ -31,7 +32,7 @@ function confirmUpdate() {
     document.addEventListener('visibilitychange', confirmUpdate, { once: true })
     return
   }
-  $('updated').textContent = 'Studion är uppdaterad'
+  $('updated').textContent = t('The studio is updated')
   setTimeout(() => { $('updated').textContent = '' }, 6000)
 }
 
@@ -99,7 +100,7 @@ export function watchUpdates(state, blocked, snapshot) {
   async function refresh(explicit) {
     if (explicit && pending) {
       asked = true
-      message.textContent = 'Uppdaterar studion…'
+      message.textContent = t('Updating the studio…')
     }
     if (!pending || loading || (!asked && busy())) return
     loading = true
@@ -123,7 +124,7 @@ export function watchUpdates(state, blocked, snapshot) {
       pending = null
       prompt.hidden = true
       if (asked) {
-        $('updated').textContent = 'Kunde inte uppdatera. Försök igen senare.'
+        $('updated').textContent = t('Could not update. Try again later.')
         setTimeout(() => { $('updated').textContent = '' }, 6000)
       }
     } finally { loading = asked = false }
@@ -139,8 +140,8 @@ export function watchUpdates(state, blocked, snapshot) {
     else warning ??= Date.now() + 15000
     if (pointers.size) return
     prompt.hidden = document.hidden || (later === pending && !warning)
-    const text = warning ? 'Uppdaterar snart. Rör musen eller tryck för att vänta.' :
-      typeof wait === 'string' ? 'Ny version. ' + wait : 'Ny version av studion'
+    const text = warning ? t('Updating soon. Move the mouse or press a key to wait.') :
+      typeof wait === 'string' ? t('New version. {0}', wait) : t('A new version of the studio')
     if (message.textContent !== text) message.textContent = text
   }
 

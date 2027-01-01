@@ -9,6 +9,7 @@ import { openSecretary } from '../src/secretary.js'
 import { openWardrobe } from '../src/wardrobe.js'
 import { humanFace } from '../src/human-face.js'
 import { faceParts } from './face-parts.js'
+import { numbered as counted, t } from './words.js'
 
 const states = ['closed', 'open'], clamp = v => Math.min(1, Math.max(0, v)), TAU = 2 * Math.PI
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0)
@@ -405,7 +406,8 @@ export function partControls({ canvas, camera, panel, draw, before, awaken, bloc
 
   function tell(part) {
     const { label, states, goal, between, rest } = part
-    part.button.textContent = part.once ? label : `${label}: ${between && goal === rest ? between : goal > 0 && goal < 1 ? Math.round(100 * goal) + '% ' + states[1] : states[+(goal > .5)]}`
+    const now = () => between && goal === rest ? t(between) : goal > 0 && goal < 1 ? t('{0}% {1}', Math.round(100 * goal), t(states[1])) : t(states[+(goal > .5)])
+    part.button.textContent = part.once ? counted(label) : `${counted(label)}: ${now()}`
   }
   function place(part, share) { part.share = share; part.set(share) }
   function step(now) {

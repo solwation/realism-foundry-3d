@@ -65,15 +65,18 @@ import { previewOptions, standing } from './site/body-drag.js'
 import { partControls } from './site/parts.js'
 import { photoDialog } from './photo-skin.js'
 import { studioLight } from './studio-light.js'
-import { segmentPanel } from './segments.js'
+import { segmentPanel } from './site/segments.js'
 import { computeCameraFrame, disposeObject } from './framing.js'
 import { createLibraryIndex } from './library.js'
 import { library as browser, readView, sorts, writeView } from './search.js'
-import { arrange, choiceName, nameOf, swatchesOf, switchOf } from './site/settings.js'
-import { kindNames } from './site/kinds.js'
-import { changelogDialog, historyOf, recentReleases, recentState, states } from './changelog.js'
+import { arrange, swatchesOf, switchOf } from './site/settings.js'
+import { swedish } from './swedish.js'
+import { choiceName, kindName, language, nameOf, t } from './site/words.js'
+import { changelogDialog, historyOf, recentReleases, recentState, states } from './site/changelog.js'
 
 const $ = id => document.getElementById(id)
+/** What a saved model is called. */
+const modelName = entry => language === 'sv' && swedish[entry.path?.match(/([^/]+)\.glb$/i)?.[1]]?.name || entry.name
 const canvas = document.querySelector('#stage canvas'), status = $('status')
 const factories = {clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null
@@ -324,6 +327,11 @@ compactHeader.addEventListener('change', arrangeHeader)
 navigation.addEventListener('click', event => {
   if (event.target.closest('a') && navigation.matches(':popover-open')) navigation.hidePopover()
 })
+$('language').value = language
+$('language').onchange = () => {
+  try { localStorage.setItem('language', $('language').value) } catch { /* Without storage the browser chooses. */ }
+  location.reload()
+}
 let previousScroll = 0
 $('scroll-panel').addEventListener('scroll', event => {
   const top = event.target.scrollTop
@@ -338,7 +346,7 @@ document.querySelector('.topbar').addEventListener('focusin', () => document.bod
 // On a phone the settings lie in a sheet below the model. Done folds it away.
 function setSheet(open) {
   document.body.classList.toggle('sheet-closed', !open)
-  $('customize').textContent = open ? 'Done' : 'Customize'
+  $('customize').textContent = t(open ? 'Done' : 'Customize')
   $('customize').ariaExpanded = String(open)
   resize()
 }
@@ -362,9 +370,9 @@ $('share').onclick = async () => {
   try {
     await navigator.clipboard.writeText(url)
     if (url !== link) return
-    $('share').querySelector('span').textContent = 'Link copied'
+    $('share').querySelector('span').textContent = t('Link copied')
     clearTimeout(copied)
-    copied = setTimeout(() => $('share').querySelector('span').textContent = 'Copy link', 2200)
+    copied = setTimeout(() => $('share').querySelector('span').textContent = t('Copy link'), 2200)
   } catch {
     if (url !== link) return
     const dialog = $('manual-link'), input = dialog.querySelector('input')
@@ -388,16 +396,16 @@ function describe(update = true) {
   const hash = local ? '#tools' : modelHash(catalog, kind, params, active)
   link = local ? null : location.origin + location.pathname + hash
   $('share').disabled = !!local
-  $('share').querySelector('span').textContent = 'Copy link'
+  $('share').querySelector('span').textContent = t('Copy link')
   $('private').hidden = !local
   if (page === 'tools') draft = { kind, options: { ...params }, photo: photoSkin, origin }
   if (update && page !== 'viewer' && location.hash !== hash) history.replaceState({ ...history.state, page }, '', hash)
-  $('title').textContent = (active ?? origin)?.name ?? kindNames[kind]
+  $('title').textContent = active ?? origin ? modelName(active ?? origin) : kindName(kind)
   const own = page === 'tools' && changed()
   $('source').hidden = !own
   showVersion()
   $('recipe').textContent = JSON.stringify({ kind, options: params }, null, 2)
-  $('copy').textContent = 'Copy JSON'
+  $('copy').textContent = t('Copy JSON')
   for (const b of $('saved').querySelectorAll('button')) {
     b.setAttribute('aria-pressed', String(b._entry === origin))
   }
@@ -410,16 +418,16 @@ function showVersion() {
   button.hidden = !history.length || !$('source').hidden
   if (!history.length) return
   button.textContent = 'v' + history[0].version
-  button.ariaLabel = `Version ${history[0].version}. Show what changed in ${$('title').textContent}`
+  button.ariaLabel = t('v{0}. Show what changed in {1}', history[0].version, $('title').textContent)
   button.onclick = () => changes.model($('title').textContent, entry)
 }
 
 function controlsHint() {
-  if (standing(kind, params) && root.getObjectByName('hips')?.isBone) return 'Drag to turn · Drag hands, feet or head'
-  return $('part-buttons').childElementCount && !$('parts').hidden ? `Drag to turn · ${finger ? 'Tap' : 'Click'} or drag what opens or moves` : hint
+  if (standing(kind, params) && root.getObjectByName('hips')?.isBone) return t('Drag to turn · Drag hands, feet or head')
+  return $('part-buttons').childElementCount && !$('parts').hidden ? t(finger ? 'Drag to turn · Tap or drag what opens or moves' : 'Drag to turn · Click or drag what opens or moves') : hint
 }
 const finger = matchMedia('(pointer: coarse)').matches
-const hint = finger ? 'Drag to turn · Two fingers to move · Pinch to zoom' : 'Drag to turn · Space + drag to move · Scroll to zoom'
+const hint = t(finger ? 'Drag to turn · Two fingers to move · Pinch to zoom' : 'Drag to turn · Space + drag to move · Scroll to zoom')
 // Each hint is shown for a few seconds, until the model is moved for the first time.
 let hintShown
 const hintsSeen = new Set()
@@ -497,12 +505,12 @@ function generate(reset = true, update = true) {
   } catch (e) {
     if (!(e instanceof RangeError)) throw e
     invalid = true
-    setStatus(e.message, true)
+    setStatus(t('{0}|does not fit', e.message), true)
     return
   }
   active = origin && !photoSkin && !changed() ? origin : null
   mount(made, reset)
-  setStatus(kind === 'winter' && motion.matches ? hint + ' · Reduced motion turns lights off' : controlsHint(), false)
+  setStatus(kind === 'winter' && motion.matches ? hint + ' · ' + t('Reduced motion turns lights off') : controlsHint(), false)
   describe(update)
   return true
 }
@@ -591,7 +599,7 @@ function fields() {
     const section = name === 'Export' ? $('export-fields') : document.createElement('section')
     if (name !== 'Export') {
       const heading = document.createElement('h3')
-      heading.textContent = name
+      heading.textContent = t(name + '|group')
       section.className = 'param-group'
       section.dataset.group = name
       section.append(heading)
@@ -601,7 +609,7 @@ function fields() {
       const row = document.createElement('div')
       row.className = 'setting'
       row.dataset.key = key
-      row.dataset.words = (nameOf(kind, key) + ' ' + key + ' ' + name).toLowerCase()
+      row.dataset.words = (nameOf(kind, key) + ' ' + key + ' ' + t(name + '|group') + ' ' + name).toLowerCase()
       section.append(row)
       rows.set(key, row)
     }
@@ -611,7 +619,7 @@ function fields() {
     const value = params[key], shelfSize = kind === 'glassShelf' && key === 'height'
     if (key === 'second') {
       const toggle = document.createElement('label')
-      toggle.textContent = 'Second hand'
+      toggle.textContent = t('Second hand')
       const check = document.createElement('input')
       check.type = 'checkbox'
       check.id = 'second-hand'
@@ -657,16 +665,16 @@ function fields() {
       input.oninput = () => { clearTimeout(wait); wait = setTimeout(use, 250) }
       input.onchange = use
     } else if (choices) {
-      for (const choice of choices) input.add(new Option(choiceName(choice), choice))
+      for (const choice of choices) input.add(new Option(choiceName(choice, key), choice))
       if (kind === 'human' && key === 'shoeEU') {
-        for (const option of input.options) option.text = option.value === '0' ? 'Relative' : `EU ${option.value}`
+        for (const option of input.options) option.text = option.value === '0' ? t('Relative') : `EU ${option.value}`
       }
       const hexOf = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : Object.hasOwn(clothColours, v) ? '#' + clothColours[v].toString(16).padStart(6, '0') : '#808080'
       const setCustom = hex => {
         let opt = input.querySelector('option[data-custom]')
         if (!opt) { opt = new Option('', ''); opt.dataset.custom = 'true'; input.add(opt) }
         opt.value = hex
-        opt.text = 'Custom (' + hex + ')'
+        opt.text = t('Custom') + ' (' + hex + ')'
         input.value = hex
       }
       let picker = null
@@ -677,7 +685,7 @@ function fields() {
         picker.type = 'color'
         picker.id = 'option-' + key + '-picker'
         picker.value = hexOf(value)
-        picker.setAttribute('aria-label', 'Custom ' + label.textContent.toLowerCase().replace(/ colour$/, '') + ' colour')
+        picker.setAttribute('aria-label', t('Custom colour for {0}', label.textContent.toLowerCase()))
         const row = document.createElement('div')
         row.className = 'colour-row'
         label.htmlFor = input.id
@@ -701,10 +709,10 @@ function fields() {
         help.id = key + '-help'
         help.className = 'param-help'
         help.textContent = key === 'bottom'
-          ? 'Shirt, Top and Pattern choose the colour and cut of the whole dress.'
+          ? t('Shirt, Top and Pattern choose the colour and cut of the whole dress.')
           : key === 'trousers'
-          ? 'Fitted briefs stay on. Muscle shapes the exposed thighs and calves.'
-          : `With no shirt, Figure shows a sports bra below ${bareChestFrom * 100}% and a bare chest from ${bareChestFrom * 100}%.`
+          ? t('Fitted briefs stay on. Muscle shapes the exposed thighs and calves.')
+          : t('With no shirt, Figure shows a sports bra below {0}% and a bare chest from {0}%.', bareChestFrom * 100)
         input.setAttribute('aria-describedby', help.id)
         host.append(help)
       }
@@ -792,7 +800,7 @@ function fields() {
       label.htmlFor = input.id
       label.append(output)
       host.append(label, input)
-      const show = () => { output.textContent = inactiveDepth ? '—' : input.value === '-1' ? 'Off' : p.unit === 'ratio' ? input.value / 10 + ' %' : input.value + (p.integer ? '' : ' mm') }
+      const show = () => { output.textContent = inactiveDepth ? '—' : input.value === '-1' ? t('Off') : p.unit === 'ratio' ? input.value / 10 + ' %' : input.value + (p.integer ? '' : ' mm') }
       show()
       adjust(input, () => {
         if (kind === 'bottle' && key === 'depth') followWidth = false
@@ -839,7 +847,8 @@ function fields() {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'chip'
-    button.textContent = name
+    button.textContent = t(name + '|group')
+    button.dataset.group = name
     button.onclick = () => { tab = name; $('setting-search').value = ''; showGroups() }
     return button
   }))
@@ -859,7 +868,7 @@ function showGroups() {
     // A long row of colours starts at the chosen one.
     if (before && !section.hidden) for (const box of section.querySelectorAll('.many')) { const on = box.querySelector('label:has(:checked)'); if (on) box.scrollLeft = on.offsetLeft - box.clientWidth/2 }
   }
-  for (const button of $('setting-tabs').children) button.setAttribute('aria-pressed', String(!wanted && button.textContent === tab))
+  for (const button of $('setting-tabs').children) button.setAttribute('aria-pressed', String(!wanted && button.dataset.group === tab))
   $('skin-tools').hidden = kind !== 'human' || !!wanted || tab !== 'Body'
 }
 $('setting-search').oninput = showGroups
@@ -873,7 +882,7 @@ function dress(key, p, row) {
   undo.type = 'button'
   undo.className = 'undo'
   undo.textContent = '↺'
-  undo.title = undo.ariaLabel = 'Undo ' + nameOf(kind, key).toLowerCase()
+  undo.title = undo.ariaLabel = t('Undo {0}', nameOf(kind, key).toLowerCase())
   undo.onclick = () => {
     if (Object.hasOwn(origin?.options ?? {}, key)) params[key] = origin.options[key]
     else delete params[key]
@@ -886,7 +895,7 @@ function dress(key, p, row) {
   if (!list) return
   const choices = [...list.options].filter(option => !option.dataset.custom).map(option => p.integer || typeof (p.enum ?? [])[0] === 'number' ? Number(option.value) : option.value)
   const pair = switchOf(key, choices), colours = pair ? null : swatchesOf(key, choices), label = row.querySelector('label')
-  if (!pair && !colours && (choices.length > 4 || choices.map(choiceName).join('').length > 30)) return
+  if (!pair && !colours && (choices.length > 4 || choices.map(choice => choiceName(choice, key)).join('').length > 30)) return
   const box = document.createElement('div'), value = document.createElement('output')
   box.className = 'choice ' + (pair ? 'switch' : colours ? 'swatches' + (choices.length > 14 ? ' many' : '') : 'buttons')
   label.removeAttribute('for')
@@ -916,8 +925,8 @@ function dress(key, p, row) {
       item.append(input)
       if (colours && colours[i] !== null) {
         item.style.setProperty('--colour', '#' + colours[i].toString(16).padStart(6, '0'))
-        item.title = input.ariaLabel = choiceName(choice)
-      } else item.append(choiceName(choice))
+        item.title = input.ariaLabel = choiceName(choice, key)
+      } else item.append(choiceName(choice, key))
       box.append(item)
     }
     const picker = $('option-' + key + '-picker')
@@ -943,7 +952,7 @@ function showSettings() {
       const toggle = box.querySelector('[role=switch]')
       if (toggle) toggle.checked = control.value === String(switchOf(key, [...control.options].map(option => /^\d+$/.test(option.value) ? Number(option.value) : option.value))[1])
       const value = row.querySelector('label output')
-      if (value) value.textContent = control.selectedOptions[0]?.dataset.custom ? control.value : choiceName(control.value)
+      if (value) value.textContent = control.selectedOptions[0]?.dataset.custom ? control.value : choiceName(control.value, key)
       box.classList.toggle('custom', !!control.selectedOptions[0]?.dataset.custom)
     }
     let other = JSON.stringify(params[key]) !== JSON.stringify(plain[key])
@@ -965,7 +974,7 @@ $('random-skin').onclick = () => {
   fields()
   generate()
 }
-$('photo-skin').onclick = () => photoDialog(map => { photoSkin = map; close = true; fields(); generate(); setStatus('Skin made from photos. It is in the GLB you download, not in the recipe.', true) })
+$('photo-skin').onclick = () => photoDialog(map => { photoSkin = map; close = true; fields(); generate(); setStatus(t('Skin made from photos. It is in the GLB you download, not in the recipe.'), true) })
 $('plain-skin').onclick = () => { photoSkin = null; fields(); generate(false) }
 
 $('reset-params').onclick = () => {
@@ -1005,14 +1014,14 @@ $('download').onclick = async () => {
     link.href = URL.createObjectURL(blob)
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
     link.click()
-  } catch { setStatus('Export failed. Try another recipe.', true) }
+  } catch { setStatus(t('Export failed. Try another recipe.'), true) }
   finally { $('play').disabled = $('animation').disabled = --exportsPending > 0; open() }
 }
 
 $('copy').onclick = async () => {
   buildNow()
-  try { await navigator.clipboard.writeText($('recipe').textContent); $('copy').textContent = 'Copied' }
-  catch { $('copy').textContent = 'Select the JSON above to copy' }
+  try { await navigator.clipboard.writeText($('recipe').textContent); $('copy').textContent = t('Copied') }
+  catch { $('copy').textContent = t('Select the JSON above to copy') }
 }
 
 async function start() {
@@ -1094,14 +1103,14 @@ async function start() {
 
   function renderChips() {
     categoryChips.replaceChildren()
-    categoryChips.ariaLabel = category ? category + ' sections' : 'Categories'
+    categoryChips.ariaLabel = category ? t(category) : t('Categories')
     const labels = category ? ['← ' + category, ...lib.sectionsFor(category)] : ['All', ...lib.categories]
     for (const [index, label] of labels.entries()) {
       const chip = document.createElement('button')
       chip.type = 'button'
       chip.className = 'chip'
-      chip.textContent = label
-      if (category && !index) chip.ariaLabel = 'All categories, leave ' + category
+      chip.textContent = category && !index ? '← ' + t(category) : t(label)
+      if (category && !index) chip.ariaLabel = t('All categories, leave {0}', t(category))
       else chip.setAttribute('aria-pressed', String(category ? section === label : !index))
       chip.onclick = () => {
         const choosingSection = category && index
@@ -1128,18 +1137,17 @@ async function start() {
       tags = tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag]
       filter(true)
     }
-    return [tag, { chip, label }]
+    return [tag, { chip, label: t(label) }]
   }))
   for (const [name, group] of Map.groupBy(tagChips, ([tag]) => catalog.tags[tag].group)) {
     const box = document.createElement('div'), title = document.createElement('small')
-    title.textContent = name
+    box.ariaLabel = title.textContent = t(name + '|tags')
     box.className = 'chip-row'
     box.role = 'group'
-    box.ariaLabel = name
     box.append(title, ...group.map(([, { chip }]) => chip))
     $('tags').append(box)
   }
-  sort.append(...Object.entries(sorts).map(([value, label]) => new Option(label, value)))
+  sort.append(...Object.entries(sorts).map(([value, label]) => new Option(t(label), value)))
 
   function makeFallbackSvg() {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -1175,18 +1183,18 @@ async function start() {
   function updateMatchStatus() {
     const count = tags.length + Number(animatedOnly) + Number(!!recent.value)
     const narrowed = search.value.trim() || category || count
-    $('filters-open').ariaLabel = count ? 'Filter, ' + count + ' active' : 'Filter'
+    $('filters-open').ariaLabel = count ? t('Filter, {0} active', count) : t('Filter')
     $('filter-count').hidden = !count
     $('filter-count').textContent = String(count)
     $('search-clear').hidden = !search.value
-    const quoted = missing.map(word => `“${word}”`).join(' or ')
+    const quoted = missing.length ? missing.map(word => `“${word}”`).reduce((some, word) => t('{0} or {1}', some, word)) : ''
     $('matches').textContent = !narrowed
-      ? `${catalog.saved.length} models`
+      ? t('{0} models', catalog.saved.length)
       : filtered.length
-        ? missing.length ? `Nothing has ${quoted}. Showing ${filtered.length} without.` : `${filtered.length} of ${catalog.saved.length} models`
-        : wide ? 'No models match here.' : `No models match${missing.length ? ' ' + quoted : ''}. Try another word.`
+        ? missing.length ? t('Nothing has {0}. Showing {1} without.', quoted, filtered.length) : t('{0} of {1} models', filtered.length, catalog.saved.length)
+        : wide ? t('No models match here.') : missing.length ? t('No models match {0}. Try another word.', quoted) : t('No models match. Try another word.')
     $('widen').hidden = !!filtered.length || !wide
-    $('widen').textContent = `Show ${wide} ` + (category && !animatedOnly && !recent.value && !tags.length ? 'in all categories' : 'without filters')
+    $('widen').textContent = t(category && !animatedOnly && !recent.value && !tags.length ? 'Show {0} in all categories' : 'Show {0} without filters', wide)
     animFilter.setAttribute('aria-pressed', String(animatedOnly))
   }
 
@@ -1194,8 +1202,8 @@ async function start() {
   function badge(button) {
     const state = recently.get(button._entry)
     if (!state) return
-    button.querySelector('.card-thumb').dataset.change = states[state]
-    button.setAttribute('aria-description', states[state])
+    button.querySelector('.card-thumb').dataset.change = t(states[state])
+    button.setAttribute('aria-description', t(states[state]))
   }
 
   function renderPage() {
@@ -1207,7 +1215,7 @@ async function start() {
       const button = document.createElement('button')
       button.type = 'button'
       button._entry = item.entry
-      button.setAttribute('aria-label', item.entry.name)
+      button.setAttribute('aria-label', modelName(item.entry))
       button.setAttribute('aria-pressed', String(item.entry === selected))
 
       const wrap = document.createElement('span')
@@ -1235,7 +1243,7 @@ async function start() {
       body.className = 'card-body'
       const titleEl = document.createElement('span')
       titleEl.className = 'card-title'
-      titleEl.textContent = item.entry.name
+      titleEl.textContent = modelName(item.entry)
       body.append(titleEl)
 
       button.append(wrap, body)
@@ -1251,7 +1259,7 @@ async function start() {
     if (!nav.hidden) {
       $('page-prev').disabled = slice.page <= 1
       $('page-next').disabled = slice.page >= slice.pages
-      $('page-info').textContent = `${slice.start + 1}–${slice.end} of ${slice.total}`
+      $('page-info').textContent = t('{0} of {1}', `${slice.start + 1}–${slice.end}`, slice.total)
     }
     updateMatchStatus()
   }
@@ -1280,14 +1288,14 @@ async function start() {
       remove.type = 'button'
       remove.className = 'chip'
       remove.textContent = label + ' ×'
-      remove.ariaLabel = 'Remove ' + label
+      remove.ariaLabel = t('Remove {0}', label)
       remove.onclick = () => { undo(); filter(true); search.focus() }
       activeFilters.append(remove)
     }
     for (const tag of tags) removable(tagChips.get(tag).label, () => { tags = tags.filter(t => t !== tag) })
-    if (animatedOnly) removable('Animated', () => { animatedOnly = false })
+    if (animatedOnly) removable(t('Animated'), () => { animatedOnly = false })
     if (recent.value) removable(recent.selectedOptions[0].textContent, () => { recent.value = '' })
-    if (sort.value !== 'best') removable('Sort by ' + sorts[sort.value], () => { sort.value = 'best' })
+    if (sort.value !== 'best') removable(t('Sort by') + ' ' + t(sorts[sort.value]).toLowerCase(), () => { sort.value = 'best' })
     clear.remove()
     if (activeFilters.childElementCount) activeFilters.append(clear)
     else if (search.value.trim() || category) $('result-count').append(clear)
@@ -1316,7 +1324,7 @@ async function start() {
   clear.type = 'button'
   clear.id = 'clear'
   clear.className = 'link-btn'
-  clear.textContent = 'Clear'
+  clear.textContent = t('Clear')
   clear.onclick = () => {
     search.value = category = section = recent.value = ''
     sort.value = 'best'
@@ -1388,7 +1396,7 @@ async function start() {
       const button = document.createElement('button'), picture = lib.get(entry)?.thumbnail
       button.type = 'button'
       button._entry = entry
-      button.title = button.ariaLabel = entry.name
+      button.title = button.ariaLabel = modelName(entry)
       const img = new Image()
       img.alt = ''
       img.loading = 'lazy'
@@ -1435,7 +1443,7 @@ async function start() {
       unmount()
       $('stage').ariaBusy = 'false'
       const alert = $('load-error')
-      alert.querySelector('p').textContent = `Could not load ${entry.name}. Check your connection and try again.`
+      alert.querySelector('p').textContent = t('Could not load {0}. Check your connection and try again.', modelName(entry))
       alert.hidden = false
       $('retry-load').onclick = () => selectEntry(entry, updateHash)
       $('retry-load').focus()
@@ -1527,8 +1535,8 @@ async function start() {
       layout('viewer')
       const alert = $('link-error')
       alert.querySelector('p').textContent = direct && !model?.entry
-        ? 'The link is incomplete, invalid or from an unsupported version.'
-        : 'The model could not be loaded. Check your connection and try again.'
+        ? t('The link is incomplete, invalid or from an unsupported version.')
+        : t('The model could not be loaded. Check your connection and try again.')
       $('stage').ariaBusy = 'false'
       alert.hidden = false
       alert.querySelector('a').focus()
@@ -1561,14 +1569,14 @@ async function start() {
   // The history waits until the first model is up. The studio works without it.
   const loaded = fetch(asset('./changelog.json'), { priority: 'low' }).then(reply => reply.ok ? reply.json() : []).catch(() => []).then(list => {
     releases = list
-    changes = changelogDialog($('changelog'), releases, kind => kindNames[kind] ?? kind)
+    changes = changelogDialog($('changelog'), releases, kindName)
     if (!releases.length) return
     for (const entry of catalog.saved) {
       const state = recentState(releases, entry)
       if (state) recently.set(entry, state)
     }
     $('version').textContent = 'v' + releases[0].version
-    recent.title = `What happened in the last ${recentReleases} releases`
+    recent.title = t('What happened in the last {0} releases', recentReleases)
     recent.hidden = false
     if (recent.value) filter()
     else for (const button of $('saved').children) badge(button)
@@ -1583,15 +1591,15 @@ async function start() {
       }
       changes.foundry()
     } else {
-      const note = 'This is a local build without release history.'
+      const note = t('This is a local build without release history.')
       $('build-note').textContent = note
       $('build-note').hidden = false
       setStatus(note, true)
     }
   }
   watchUpdates(previous, () => {
-    if (photoSkin || draft.photo || $('photos').open) return 'Huden från dina foton följer inte med.'
-    if (exportsPending) return 'Nedladdningen avbryts om du uppdaterar nu.'
+    if (photoSkin || draft.photo || $('photos').open) return t('The skin from your photos does not come along.')
+    if (exportsPending) return t('The download stops if you update now.')
     return invalid || $('stage').ariaBusy === 'true'
   }, () => {
     buildNow()

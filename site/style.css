@@ -756,7 +756,7 @@ aside {
 
 /* Rendered via CSS pseudo-element so button.textContent stays strictly entry.name */
 .card-thumb[data-animated="true"]::after {
-  content: "▶ Anim";
+  content: "▶";
   position: absolute;
   top: 6px;
   right: 6px;
@@ -766,7 +766,6 @@ aside {
   color: var(--on-accent);
   font-size: var(--small);
   font-weight: 700;
-  letter-spacing: 0.03em;
 }
 
 .card-thumb[data-change]::before {
@@ -820,7 +819,6 @@ aside {
 #saved.list-view .card-thumb[data-animated="true"]::after {
   display: none;
 }
-#saved.list-view .card-thumb[data-change]::before { top: 1px; left: 1px; padding: 0 var(--space-4); font-size: var(--small); }
 #saved.list-view .card-body {
   padding: 0;
   flex: 1;
@@ -932,7 +930,7 @@ textarea {
 }
 
 /* The other saved models of the same kind */
-#variants:not([hidden]) { display: flex; flex-wrap: nowrap; gap: var(--space-8); overflow-x: auto; margin: 0 0 var(--space-8); margin-block: -3px; padding: var(--space-3); scrollbar-width: none; }
+#variants:not([hidden]) { display: flex; flex-wrap: nowrap; gap: var(--space-8); overflow-x: auto; margin: -3px -3px var(--space-8); padding: var(--space-3); scrollbar-width: none; }
 #variants button { flex: none; width: 62px; height: 48px; padding: var(--space-2); background: var(--thumb); border-color: var(--border); overflow: hidden; }
 #variants button[aria-pressed=true] { background: var(--thumb-selected); border-color: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
 #variants img { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -1408,6 +1406,7 @@ dialog p { margin: var(--space-10) 0; }
   padding: var(--space-2) 0;
 }
 #category-chips { flex: 1; }
+:is(#category-chips, #active) > .chip { flex: none; }
 .filters .chip:focus-visible, #active button:focus-visible { outline-offset: -3px; }
 #filters-open, #filters-done {
   flex: none;
@@ -1537,7 +1536,40 @@ body.library-home aside { border: 0; grid-template-rows: minmax(0, 1fr); }
     border-radius: var(--radius-sm);
     width: 100%;
   }
-  #navigation #version::before { content: "What’s new · "; white-space: pre; }
+  #navigation #version::before { content: attr(data-label) " · "; white-space: pre; }
   #navigation #menu-links { border-top: 1px solid var(--border); }
   .library-home #scroll-panel { padding: var(--gap); }
 }
+
+/* In a list the badge stands beside the name instead of on a small picture. */
+#saved.list-view button { position: relative; }
+#saved.list-view .card-thumb[data-change] { position: static; }
+#saved.list-view .card-thumb[data-change]::before { inset: 50% var(--space-10) auto auto; transform: translateY(-50%); }
+#saved.list-view .card-thumb[data-change] + .card-body { padding-right: 84px; }
+
+/* A finger needs 44 px. What is drawn smaller than that can be hit outside its edge as well. */
+@media (pointer: coarse) {
+  #search, #language, #setting-find input, #pagination button, #filters-open, .panel-details button, aside select, aside .choice label, #random-skin, #photo-skin, dialog .views button, .swatches > *,
+  input:is([type=color], [type=time]), .panel-details summary, #segment-table button, .view-switch button, dialog button { min-height: var(--tap); }
+  input[type=range] { width: calc(100% - 10px); height: var(--tap); margin: 0 5px; }
+  input[type=range]::-webkit-slider-thumb { transform: scale(1.5); }
+  .swatches > label, .setting input[type=color] { min-width: var(--tap); }
+  .panel-details summary { padding-block: var(--space-12); }
+  .panel-details { margin-block: 0; }
+  .chip, .filter-chip { min-height: 36px; min-width: var(--tap); justify-content: center; }
+  .chip, .filter-chip, #model-version, .undo, #clear, #reset-params { position: relative; }
+  :is(.chip, .filter-chip, #model-version, .undo, #clear, #reset-params)::after, .setting input[type=checkbox]::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, var(--tap));
+    height: max(100%, var(--tap));
+    transform: translate(-50%, -50%);
+  }
+  .setting input[type=checkbox] { position: relative; }
+  #category-chips, #active { padding-block: var(--space-4); }
+  #changelog a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); margin-block: calc(-1 * var(--space-8)); }
+  #changelog li { padding-block: var(--space-8); }
+}
+
+#language { width: auto; text-transform: none; }

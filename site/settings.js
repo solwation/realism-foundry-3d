@@ -62,24 +62,6 @@ export function unplaced(kind, parameters) {
   return Object.keys(parameters).filter(key => !known.has(key))
 }
 
-const names = {
-  seed: 'Variation', ticks: 'Minute marks', detail: 'Level of detail', meshes: 'Separate parts', motions: 'All movements in the file', shaft: 'In its rack',
-  sides: 'Sides around', eyes: 'Eye colour', lit: 'Lit', glow: 'Glow', bare: 'Open bays'
-}
-const personal = {
-  detail: 'Whole figure detail', bottom: 'Lower garment', shoeEU: 'Shoe size (EU)', shoeSize: 'Relative shoe size', shirt: 'Shirt colour', trousers: 'Trouser colour',
-  skirt: 'Skirt colour', shoes: 'Shoe colour', pattern: 'Shirt pattern', legs: 'Legs when seated', rest: 'Arm on a surface', grip: 'Width of the grip',
-  top: 'Shirt', browLift: 'Raised brows', expressions: 'Live face', skeleton: 'Skeleton for movement', hold: 'Holds', metal: 'Metal of the jewellery', grey: 'Grey hair', neck: 'Neck width'
-}
-/** What a setting is called. */
-export function nameOf(kind, key) {
-  const person = kind === 'human' || kind === 'child'
-  return (person ? personal[key] : null) ?? names[key] ?? spaced(key)
-}
-const spaced = text => { const plain = String(text).replace(/(?<=.)[A-Z]/g, c => ' ' + c.toLowerCase()).replaceAll('-', ' '); return plain.charAt(0).toUpperCase() + plain.slice(1) }
-const called = { 't-shirt': 'T-shirt', followHair: 'As the hair', auto: 'Automatic', style: 'As the style', jacket: 'As the jacket', waistcoat: 'As the waistcoat', tie: 'As the tie', match: 'The same' }
-export const choiceName = value => called[value] ?? spaced(value)
-
 const off = ['none', 'off', 'no']
 /** [value when off, value when on] of a choice that is only on or off, or null. */
 export function switchOf(key, choices) {

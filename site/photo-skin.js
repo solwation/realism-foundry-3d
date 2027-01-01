@@ -1,4 +1,5 @@
 import { facePoints, photoViews, skinFromPhotos } from './src/skin-photo.js'
+import { t } from './site/words.js'
 
 // The photo dialog. Photos are read into memory in this page and never sent anywhere.
 const $ = id => document.getElementById(id), dialog = $('photos'), canvas = $('photo-canvas')
@@ -9,7 +10,8 @@ const ready = v => photos[v] && photoViews[v].every(name => photos[v].points[nam
 const move = $('move-point'), fix = $('fix-points')
 function prompt(name) {
   const side = view === 'front' && (name.startsWith('right') ? 'left' : name.startsWith('left') ? 'right' : null)
-  return 'Mark ' + facePoints[name].label + (side ? ' on the ' + side + ' of the photo.' : '.')
+  const mark = t(facePoints[name].label)
+  return side ? t(side === 'left' ? 'Mark {0} on the left of the photo.' : 'Mark {0} on the right of the photo.', mark) : t('Mark {0}.', mark)
 }
 function show(message) {
   const photo = photos[view], todo = next(), issue = photo?.issue, undo = photo?.undo
@@ -26,16 +28,16 @@ function show(message) {
   hint.classList.toggle('problem', Boolean(issue))
   if (!photo) {
     canvas.width = canvas.height = 0
-    hint.textContent = message ?? (view === 'front' ? 'Start with their right eye, on the left of the photo. Use an unmirrored photo.' : 'Use a photo with the nose facing ' + view + '.')
+    hint.textContent = message ?? (view === 'front' ? t('Start with their right eye, on the left of the photo. Use an unmirrored photo.') : t(view === 'left' ? 'Use a photo with the nose facing left.' : 'Use a photo with the nose facing right.'))
     return
   }
   const action = (issue ?? undo)?.correction
-  if (action) fix.textContent = undo ? 'Undo correction' : action.flip ? 'Flip photo' : action.swap.length === 2 ? 'Swap both pairs' : action.swap[0][0] === 'rightEye' ? 'Swap pupils' : 'Swap mouth corners'
-  move.replaceChildren(new Option('Move a point…', ''))
-  for (const name of Object.keys(photo.points)) move.add(new Option(facePoints[name].label, name))
+  if (action) fix.textContent = t(undo ? 'Undo correction' : action.flip ? 'Flip photo' : action.swap.length === 2 ? 'Swap both pairs' : action.swap[0][0] === 'rightEye' ? 'Swap pupils' : 'Swap mouth corners')
+  move.replaceChildren(new Option(t('Move a point…'), ''))
+  for (const name of Object.keys(photo.points)) move.add(new Option(t(facePoints[name].label), name))
   move.disabled = move.options.length === 1
-  hint.textContent = message ?? (issue ? issue.message + ' Drag a highlighted mark or choose a point below.'
-    : todo ? prompt(todo) : undo ? 'Check the correction, then choose Make skin.' : 'Drag a point to adjust it. Add a side or make the skin.')
+  hint.textContent = message ?? (issue ? issue.message + ' ' + t('Drag a highlighted mark or choose a point below.')
+    : todo ? prompt(todo) : undo ? t('Check the correction, then choose Make skin.') : t('Drag a point to adjust it. Add a side or make the skin.'))
   canvas.width = photo.width; canvas.height = photo.height
   draw()
 }
@@ -58,7 +60,7 @@ function changed() {
 }
 move.onchange = () => {
   if (!move.value) return show()
-  $('photo-hint').textContent = 'Move ' + facePoints[move.value].label + '. Tap its new position or use the arrow keys.'
+  $('photo-hint').textContent = t('Move {0}. Tap its new position or use the arrow keys.', t(facePoints[move.value].label))
   canvas.focus()
   draw()
 }
@@ -102,7 +104,7 @@ async function open(file) {
     photos[view] = { image, width: image.width, height: image.height, points: {} }
     show()
   } catch {
-    if (dialog.open && ticket === revision) show('This file cannot be read as a photo.')
+    if (dialog.open && ticket === revision) show(t('This file cannot be read as a photo.'))
   } finally { bitmap?.close() }
 }
 const bounded = ([x, y]) => [Math.max(0, Math.min(canvas.width, x)), Math.max(0, Math.min(canvas.height, y))]
@@ -153,7 +155,7 @@ dialog.onclose = () => {
 }
 $('make-skin').onclick = async () => {
   const ticket = ++revision
-  show('Making the skin…')
+  show(t('Making the skin…'))
   await new Promise(resolve => setTimeout(resolve, 30))
   if (!dialog.open || ticket !== revision) return
   try {

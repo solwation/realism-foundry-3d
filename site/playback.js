@@ -8,6 +8,7 @@ import { duckMoves, resting } from '../src/duck.js'
 import { motions, standing } from '../src/cat.js'
 import { demonstration, movingParts } from './parts.js'
 import { AnimationMixer, Vector3 } from 'three'
+import { numbered, t } from './words.js'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
 // Studio demonstrations live only here and never enter either animation list.
@@ -249,9 +250,9 @@ export function playback(stage, draw, controls, before = () => {}, awaken = () =
     if (!playing && document.activeElement === stopButton) play.focus({ preventScroll: true })
     stopButton.disabled = !playing
     panel.hidden = !list.length && !asleep
-    play.lastElementChild.textContent = playing ? 'Play again' : 'Play'
-    play.title = play.lastElementChild.textContent + (list.length ? ' · ' + select.value : '')
-    description.textContent = playing ? playing.source + ' · ' + (select.selectedIndex + 1) + ' of ' + list.length : ''
+    play.lastElementChild.textContent = t(playing ? 'Play again' : 'Play')
+    play.title = play.lastElementChild.textContent + (list.length ? ' · ' + select.selectedOptions[0]?.text : '')
+    description.textContent = playing ? t(playing.source) + ' · ' + t('{0} of {1}', select.selectedIndex + 1, list.length) : ''
   }
   // Pause animation frames while the tab is hidden to avoid background CPU/GPU work.
   if (typeof document !== 'undefined') {
@@ -376,19 +377,19 @@ export function playback(stage, draw, controls, before = () => {}, awaken = () =
     if (!list.length) return
     for (const { name, source } of list) {
       let group = select.lastElementChild
-      if (group?.label !== source) {
+      if (group?.label !== t(source)) {
         group = document.createElement('optgroup')
-        group.label = source
+        group.label = t(source)
         select.append(group)
       }
-      group.append(new Option(name))
+      group.append(new Option(numbered(name), name))
     }
     state()
   }
   /** `first` names the movement that it will play once it can. */
   function sleep(first) {
     asleep = !list.length
-    if (asleep) select.append(new Option(first))
+    if (asleep) select.append(new Option(t(first), first))
     state()
   }
   return { sleep, load, clear, stop, pan, resetPan }

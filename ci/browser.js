@@ -10,6 +10,7 @@ import { DEFAULT_PAGE_SIZE } from '../site/library.js'
 import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
 import { checkChanges } from './changes.js'
+import { checkAccessible } from './accessible.js'
 import { inspect } from './glb.js'
 import { listen, openKind, preview, revealNavigation, root, covered, tool } from './preview.js'
 
@@ -471,6 +472,7 @@ async function check(browser, base, view) {
     await showBrowse()
     await checkSharing(browser, page, views[view], shoot, note)
     await checkChanges(browser, base, views[view], (at, name) => at.screenshot({ path: join(folder, view + '-' + name + '.png') }))
+    await checkAccessible(browser, base, views[view], (at, name) => at.screenshot({ path: join(folder, view + '-' + name + '.png') }))
     if (process.argv[4] === '--sharing') {
       await photoSkin()
       assert.deepEqual(problems, [])

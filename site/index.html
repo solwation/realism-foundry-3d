@@ -18,12 +18,13 @@
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
   <div id="navigation">
-    <button id="version" type="button" class="version" aria-haspopup="dialog" title="What is new">{{release}}</button>
+    <button id="version" type="button" class="version" aria-haspopup="dialog" title="What is new" data-label="What’s new">{{release}}</button>
     <nav class="resources" aria-label="Resources">
       <a href="https://github.com/solwation/realism-foundry-3d/blob/main/AGENTS.md">Agent guide ↗</a>
       <a href="https://github.com/solwation/realism-foundry-3d">GitHub ↗</a>
     </nav>
     <nav id="menu-links" aria-label="Catalog and licenses"></nav>
+    <select id="language" aria-label="Language"><option value="en" lang="en">English</option><option value="sv" lang="sv">Svenska</option></select>
     <p id="build-note" role="status" hidden></p>
   </div>
 </header>
@@ -130,12 +131,12 @@
     </div>
   </section>
 
-  <div id="update" lang="sv" hidden>
+  <div id="update" hidden>
     <span role="status" id="update-message"></span>
-    <button id="update-now" type="button">Nu</button>
-    <button id="update-later" type="button">Senare</button>
+    <button id="update-now" type="button">Now</button>
+    <button id="update-later" type="button">Later</button>
   </div>
-  <div id="updated" lang="sv" role="status"></div>
+  <div id="updated" role="status"></div>
 
   <aside id="inspector-panel" aria-label="Models and settings">
     <div id="scroll-panel">
@@ -237,7 +238,7 @@
           </details>
           <details id="recipe-panel" class="panel-details">
             <summary>Recipe for agents</summary>
-            <pre id="recipe"></pre>
+            <pre id="recipe" tabindex="0" aria-label="Recipe for agents"></pre>
             <button id="copy" type="button">Copy JSON</button>
           </details>
         </details>
@@ -302,6 +303,8 @@
 </footer>
 
 <script type="module">
+import { translatePage } from './site/words.js'
+translatePage()
 // Keep recovery available even if the viewer module itself cannot load.
 import('./studio.js').catch(error=>{
   console.error(error)

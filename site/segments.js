@@ -1,5 +1,6 @@
 // Suggests how many segments a round model needs at a viewing distance. It only reads the model.
 import { Box3, Vector3 } from 'three'
+import { decimal, nameOf, choiceName, t } from './words.js'
 
 // How far, in rendered pixels, a flat side may fall inside the true circle.
 export const TOLERANCE = .25
@@ -102,28 +103,29 @@ export function roundSize(root, segments, remake) {
   return { ring, share, across, along, centre: box.getCenter(new Vector3()) }
 }
 
-const metres = d => d < .1 ? 'less than 0.1\u00a0m' : (d < 1 ? d.toFixed(2).replace(/0$/, '') : d < 10 ? d.toFixed(1).replace('.0', '') : Math.round(d)) + '\u00a0m'
-const wide = radius => (radius < .05 ? (radius * 2000).toFixed(1).replace('.0', '') : Math.round(radius * 2000)) + '\u00a0mm'
-const words = key => key.replace(/[A-Z]/g, c => ' ' + c.toLowerCase())
+const metres = d => d < .1 ? t('less than 0.1 m').replaceAll(' ', '\u00a0') : decimal(d < 1 ? d.toFixed(2).replace(/0$/, '') : d < 10 ? d.toFixed(1).replace('.0', '') : Math.round(d)) + '\u00a0m'
+const wide = radius => decimal(radius < .05 ? (radius * 2000).toFixed(1).replace('.0', '') : Math.round(radius * 2000)) + '\u00a0mm'
 
 /** Everything the panel says, as plain data. */
-export function adviceFor({ recipe, params, size, view, fov, height }) {
+export function adviceFor({ kind, recipe, params, size, view, fov, height }) {
   const { segments, details } = controlsOf(recipe, params), { ring, share, across, along } = size
   if (!segments) {
     const setting = details.map(({ key, choices, value }) =>
-      `Its ${words(key)} choice sets the smoothness instead. It is now ${value} (${choices.join(', ')}).`)
+      t('{0} sets the smoothness instead. It is now {1} ({2}).', nameOf(kind, key), choiceName(value, key), choices.map(choice => choiceName(choice, key)).join(', ')))
     // A small round part, such as an eye, says nothing about the whole model.
     const main = ring && ring.radius * 2 > along / 5
     return {
-      intro: ['This model has no adjustable segments.', ...(setting.length ? setting : ['Its recipe sets the detail itself.']),
-        ...(main ? [`Its widest round part is ${wide(ring.radius)} across with ${ring.sides} sides, which looks round from ${metres(smoothFrom({ ...ring, fov, height }))} away.`] : [])].join(' '),
+      intro: [t('This model has no adjustable segments.'), ...(setting.length ? setting : [t('Its recipe sets the detail itself.')]),
+        ...(main ? [t('Its widest round part is {0} across with {1} sides, which looks round from {2} away.', wide(ring.radius), ring.sides, metres(smoothFrom({ ...ring, fov, height })))] : [])].join(' '),
       rows: []
     }
   }
   const radius = ring?.radius ?? across / 2, sides = ring?.sides ?? segments.value
   return {
-    intro: `Now ${segments.value} segments. ${ring ? `The widest round part is ${wide(radius)} across with ${sides} sides` : `It has no full circle, so its width of ${wide(radius)} is used`}, which looks round from ${metres(smoothFrom({ radius, sides, fov, height }))} away.${details.map(d => ` Its ${words(d.key)} choice, now ${d.value}, also changes the shape.`).join('')}`,
-    why: `This is an estimate for a smooth outline only. The flat sides may miss the true curve by ${TOLERANCE} of a pixel. A larger model or a nearer camera needs more. So does a narrower field of view (${fov}° here) or a taller viewport (${height} pixels here). This recipe takes ${segments.min} to ${segments.max}. Nothing changes until you choose Use.`,
+    intro: [t('Now {0} segments.', segments.value), ring ? t('The widest round part is {0} across with {1} sides, which looks round from {2} away.', wide(radius), sides, metres(smoothFrom({ radius, sides, fov, height })))
+      : t('It has no full circle, so its width of {0} is used, which looks round from {1} away.', wide(radius), metres(smoothFrom({ radius, sides, fov, height }))),
+      ...details.map(d => t('{0}, now {1}, also changes the shape.', nameOf(kind, d.key), choiceName(d.value, d.key)))].join(' '),
+    why: t('This is an estimate for a smooth outline only. The flat sides may miss the true curve by {0} of a pixel. A larger model or a nearer camera needs more. So does a narrower field of view ({1}° here) or a taller viewport ({2} pixels here). This recipe takes {3} to {4}. Nothing changes until you choose Use.', decimal(TOLERANCE), decimal(fov), height, segments.min, segments.max),
     now: segments.value,
     rows: [...DISTANCES, view].map(distance => {
       const { needed, count, limit } = suggest({ radius, distance, fov, height }, segments, share)
@@ -157,19 +159,19 @@ export function segmentPanel(read) {
       size = roundSize(root, controlsOf(catalog.recipes[kind], params).segments, segments => make({ ...params, segments }).root)
       measured = root
     }
-    const advice = adviceFor({ recipe: catalog.recipes[kind], params, size, view: camera.position.distanceTo(size.centre), fov: camera.fov, height })
+    const advice = adviceFor({ kind, recipe: catalog.recipes[kind], params, size, view: camera.position.distanceTo(size.centre), fov: camera.fov, height })
     $('segment-intro').textContent = advice.intro
     $('segment-why').textContent = advice.why ?? ''
     $('segment-table').hidden = !advice.rows.length
-    $('segment-now').textContent = advice.now ? 'Now ' + advice.now : ''
+    $('segment-now').textContent = advice.now ? t('Now {0}', advice.now) : ''
     for (const [i, { distance, count, limit, enough, current }] of advice.rows.entries()) {
       const { name, cells, use } = rows[i]
-      name.textContent = rows[i].distance ? distance + ' m' : `This view, ${metres(distance)}`
-      cells[0].textContent = count + (limit ? ` (${limit})` : '')
-      cells[1].textContent = enough ? 'Enough' : 'Too few'
+      name.textContent = rows[i].distance ? decimal(distance) + ' m' : t('This view, {0}', metres(distance))
+      cells[0].textContent = count + (limit ? ` (${t(limit)})` : '')
+      cells[1].textContent = t(enough ? 'Enough' : 'Too few')
       use.value = count
-      use.textContent = current ? 'In use' : 'Use'
-      use.setAttribute('aria-label', `${use.textContent}: ${count} segments`)
+      use.textContent = t(current ? 'In use' : 'Use|button')
+      use.setAttribute('aria-label', t('{0}: {1} segments', use.textContent, count))
     }
   }
   const update = () => {

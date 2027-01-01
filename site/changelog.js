@@ -1,4 +1,6 @@
 // The history of each model and of all of Foundry, from changelog.json. ci/changelog.js writes it, newest release first.
+import { language, t } from './words.js'
+
 const repository = 'https://github.com/solwation/realism-foundry-3d'
 export const recentReleases = 10
 export const states = { new: 'New', added: 'Additions', changed: 'Changed' }
@@ -39,17 +41,18 @@ export function optionLines(options) {
   const names = options.filter(text => !text.includes(': ')), choices = Map.groupBy(options.filter(text => text.includes(': ')), text => text.split(': ')[0])
   // The same new colours for every garment are one line.
   const together = Map.groupBy([...choices].map(([name, list]) => [name, list.map(text => text.slice(name.length + 2)).join(', ')]), ([, list]) => list)
-  return [...names.length ? ['New options: ' + names.join(', ')] : [],
-    ...[...together].map(([list, same]) => `New choices for ${same.map(([name]) => name).join(', ')}: ${list}`)]
+  return [...names.length ? [t('New options: {0}', names.join(', '))] : [],
+    ...[...together].map(([list, same]) => t('New choices for {0}: {1}', same.map(([name]) => name).join(', '), list))]
 }
 
 /** Fills and opens the dialog. nameOf(kind) is what the studio calls a recipe. */
 export function changelogDialog(dialog, releases, nameOf) {
-  const list = dialog.querySelector('ol'), older = dialog.querySelector('.older'), day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
+  const list = dialog.querySelector('ol'), older = dialog.querySelector('.older'), day = new Intl.DateTimeFormat(language === 'sv' ? 'sv-SE' : 'en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
   const make = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text, className: className ?? '' })
   const link = (text, path) => Object.assign(make('a', text), { href: repository + path, target: '_blank', rel: 'noopener' })
   function commit(text) {
     const { title, issue } = titleOf(text), item = make('li', title)
+    item.lang = 'en'
     if (issue) item.append(' ', link('#' + issue, '/issues/' + issue))
     return item
   }
@@ -89,24 +92,24 @@ export function changelogDialog(dialog, releases, nameOf) {
   return {
     model(name, entry) {
       const history = historyOf(releases, entry)
-      open(name, `Version ${history[0].version}. The version is the release that last changed the model.`, history.map(release => () => {
+      open(name, t('Version {0}. The version is the release that last changed the model.', history[0].version), history.map(release => () => {
         const { state, options, changes, shared } = release
-        return section(release, states[state] ?? 'Shared code', [
+        return section(release, t(states[state] ?? 'Shared code'), [
           bullets([...optionLines(options).map(text => make('li', text)), ...changes.map(commit)]),
-          shared.length ? make('p', 'Only in code shared with other models:', 'shared-note') : null, bullets(shared.map(commit))
+          shared.length ? make('p', t('Only in code shared with other models:'), 'shared-note') : null, bullets(shared.map(commit))
         ])
       }))
     },
     foundry() {
-      open('Realism Foundry 3D', `Version ${releases[0].version}. Each release, newest first.`, releases.map(release => () => {
+      open('Realism Foundry 3D', t('Version {0}. Each release, newest first.', releases[0].version), releases.map(release => () => {
         const { version, kinds, added, changes } = release, names = list => [...new Set(list)].map(nameOf).join(', ')
         const changed = changes.flatMap(change => change.changed).filter(kind => !kinds.includes(kind) && !added[kind])
         const groups = [[states.new, kinds], [states.added, Object.keys(added)], [states.changed, changed]].filter(([, list]) => list.length)
         const models = make('p', '', 'release-models')
-        for (const [label, list] of groups) models.append(make('strong', label), ' ' + names(list), make('br', ''))
+        for (const [label, list] of groups) models.append(make('strong', t(label)), ' ' + names(list), make('br', ''))
         const few = changes.slice(0, 4), notes = make('p', '')
-        if (changes.length > few.length) notes.append(`${changes.length - few.length} more. `)
-        notes.append(link('Release notes ↗', '/releases/tag/v' + version))
+        if (changes.length > few.length) notes.append(t('{0} more.', changes.length - few.length) + ' ')
+        notes.append(link(t('Release notes ↗'), '/releases/tag/v' + version))
         return section(release, '', [groups.length ? models : null, bullets(few.map(({ title }) => commit(title))), notes])
       }))
     }

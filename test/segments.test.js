@@ -129,7 +129,7 @@ test('a model without segments says so and names its own choice', () => {
   const plain = adviceFor({ recipe: recipes.board, params: {}, size: roundSize(board().root), view: 1, ...screen })
   assert.deepEqual(plain, { intro: 'This model has no adjustable segments. Its recipe sets the detail itself.', rows: [] })
   const low = adviceFor({ recipe: recipes.bottle, params: { detail: 'low' }, size: roundSize(bottle({ detail: 'low' }).root), view: 1, ...screen })
-  assert.match(low.intro, /no adjustable segments\. Its detail choice.*now low \(shelf, low, high\)\..*with 24 sides/)
+  assert.match(low.intro, /no adjustable segments\. Level of detail sets.*now Low \(Shelf, Low, High\)\..*with 24 sides/)
   assert.equal(low.rows.length, 0)
   // The whole figure has detail even without hair. Low overrides all local choices.
   const whole = { key: 'detail', choices: ['high', 'medium', 'low'], value: 'high' }, local = key => ({ key, choices: ['high', 'low'], value: 'high' })

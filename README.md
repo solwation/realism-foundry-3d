@@ -11,7 +11,7 @@ a believable place. When someone improves the rim of a glass or the way
 brass reflects light, every project using that recipe should benefit.
 
 Open a model in the library to rotate it, change its settings and download it as GLB. Copy its JSON recipe to give the same task to
-an AI assistant. The studio runs in your browser.
+an AI assistant. The studio runs in your browser, in English or Swedish.
 
 Use the [bar below the model](RECIPES.md#reviewing-motion)
 to play its movements or try its moving parts. **Stop** restores the original pose.
