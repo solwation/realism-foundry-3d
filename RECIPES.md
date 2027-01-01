@@ -2719,6 +2719,41 @@ module is `people`. It includes the shared mug and its TypeScript helpers.
 Its data files total 1.90 MB, so load it when a figure is needed. One
 figure takes up to a second to make. Make it once and keep it.
 
+##### A person from a worker
+
+Each person takes about half a second of work, and several times that on a phone. A worker can do it all
+while the page keeps drawing. Three.js objects cannot be posted, so
+[packFigure and unpackFigure](src/figure-parcel.js) carry the finished person as plain data:
+
+```js
+// guests.worker.js
+import { human } from './src/realism-foundry-3d/people.js'
+import { packFigure } from './src/realism-foundry-3d/figure-parcel.js'
+onmessage = ({ data: { id, options } }) => {
+  const parcel = packFigure(human(options).root)
+  postMessage({ id, parcel }, [parcel.buffer])
+}
+```
+
+```js
+// On the page
+import { unpackFigure } from './src/realism-foundry-3d/figure-parcel.js'
+const worker = new Worker(new URL('./guests.worker.js', import.meta.url), { type: 'module' })
+worker.onmessage = ({ data: { parcel } }) => scene.add(unpackFigure(parcel))
+worker.postMessage({ id: 1, options: { seed: 7, detail: 'low', meshes: 'merged', skeleton: 'humanoid', expressions: 'live' } })
+```
+
+The person is the same as the one `human` returns: bones, parts, pictures, live face, grips, skirt
+and tights. `humanFace`, `figurePart`, `contacts`, `skirtHanger` and `humanActions` work on them.
+A low-detail person in one mesh is a parcel of 2.6 to 2.8 MB. Packing took 2 to 3 ms and unpacking 1 to 3 ms in
+Node on a four-core machine.
+
+- Unpack each parcel once. Its buffer becomes the person's own vertices and pictures.
+- The page does not need `people.js`, which is most of the code of a person. Import it only in the worker.
+- Draw the person once before they are seen, to send the vertices and pictures to the graphics card.
+- A parcel carries what the generator makes: groups, bones, meshes, built-in materials and plain pictures.
+  Anything else, such as your own shader, a light or a canvas, throws an error. Add it after unpacking.
+
 ### Bones and poses
 
 ![Two people sit and two stand, with glasses from this repository in their hands](examples/poses.jpg)
