@@ -143,7 +143,7 @@ test('the cloth lies over crossed thighs and leaves none of them bare', () => {
 })
 
 test('both feet stand on the ring of a stool', () => {
-  for (const options of [{ ...bar, ringHeight: .3 }, { ...bar, ringHeight: .3, figure: 0, bottom: 'skirt' }, { ...bar, ringHeight: .3, bottom: 'wide' }, { seat: .8, ringHeight: .35, height: 2.1, weight: 1 }, {}, { ringHeight: .15, ringRadius: .25, height: 1.45, figure: 0, weight: 1 }]) {
+  for (const options of [{ ...bar, ringHeight: .3 }, { ...bar, ringHeight: .3, figure: 0, bottom: 'skirt' }, { ...bar, ringHeight: .3, bottom: 'wide' }, { seat: .8, ringHeight: .35, height: 2.1, weight: 1 }, { seat: .8, ringHeight: .45, height: 1.65, figure: 0, detail: 'high' }, {}, { ringHeight: .15, ringRadius: .25, height: 1.45, figure: 0, weight: 1 }]) {
     const name = JSON.stringify(options), { root } = human({ ...quick, ...options, feet: 'ring' }), parts = seen(root), { seat = .45, ringHeight: ring = .05, ringRadius = .145 } = options
     for (const side of ['left', 'right']) {
       const sole = ['Shoes', 'Soles'].flatMap(mesh => spread(parts[mesh], bone => /Foot|Toes/.test(bone) && bone.startsWith(side), .003))
