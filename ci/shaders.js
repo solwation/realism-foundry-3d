@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm, drink, fine, fireworks, tights, glass, cycle }
+const cases = { timber, body, palm, drink, fine, fireworks, tights, rain, glass, cycle }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -387,6 +387,29 @@ async function tights({ T, gpu, against }) {
       (x, y) => Math.abs(x) < .069 && Math.abs(y) < .039 ? expected : null), 1e-5])
   }
   return rows
+}
+
+// Rain on a shirt: nothing while dry, and then as dark as the height says. Flakes are white and lie on the shoulders alone.
+async function rain({ T, gpu, difference, drawn }) {
+  const { human, rainOn } = await import('/src/people.js'), colour = material => {
+    const { onBeforeCompile: compile } = material
+    material.onBeforeCompile = function (shader, renderer) { compile.call(this, shader, renderer); shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = vec4(diffuseColor.rgb, 1.);') }
+  }
+  const person = () => { const { root } = human({ detail: 'low', meshes: 'merged', hair: 'bob', shirt: '#808080' }); root.position.y = -1.45; root.updateMatrixWorld(true); return root }
+  const plain = person(), wet = person(), weather = rainOn(wet), pixel = .003
+  for (const root of [plain, wet]) root.traverse(mesh => { if (mesh.isMesh) colour(mesh.material) })
+  const before = gpu([plain], pixel), dry = gpu([wet], pixel)
+  weather.set(1, 0)
+  const soaked = gpu([wet], pixel)
+  weather.set(0, 1)
+  const snowed = gpu([wet], pixel), rows = [['dry is as before', difference(before, dry), 1e-6], ['something is drawn', Number(!drawn(before)), 0]]
+  let brighter = 0, darkest = 1, flakes = 0, low = 0
+  for (let i = 0; i < before.length; i += 4) if (before[i + 3] && before[i] > .01) {
+    brighter = Math.max(brighter, soaked[i] - before[i])
+    darkest = Math.min(darkest, soaked[i]/before[i])
+    if (snowed[i] > before[i] + .2) { flakes++; if (Math.floor(i/4/400) < 120 - .3/pixel) low++ }
+  }
+  return [...rows, ['nothing gets lighter in rain', brighter, 1e-6], ['the wettest is .45 as bright', Math.abs(darkest - .45), .03], ['flakes', Number(flakes < 50), 0], ['flakes below the shoulders', low, 0]]
 }
 
 // A white card behind the glass and black surroundings isolate the dark edge

@@ -3200,6 +3200,22 @@ It is a mesh of its own, `Skin picture`, on copies of the skin's triangles with 
 both levels of detail, merged or not, and is kept in a GLB. It costs one draw call and about 30 triangles at low detail.
 A sleeve hides what it covers, and where no skin is left the answer is null. Only the host has the picture.
 
+### Rain and snow
+
+`rainOn` lets rain and snow lie on a person who has come in from it, adult or child, at either detail, merged or not:
+
+```js
+import { human, rainOn } from './realism-foundry-3d/people.js'
+
+const { root } = human({ jacket: 'blazer' }), weather = rainOn(root)
+weather.set(1, 0) // wet, snow: 0 to 1
+```
+
+The hair, a hat and what faces up of the clothes over the shoulders get darker and smoother, and flakes lie there in
+snow. Skin, glasses and what hangs lower stay dry. Where it falls is worked out once, in 1–10 ms at low detail. After that `set`
+only changes two numbers, so call it each frame while they dry: the wet over some minutes, the flakes within one. When
+it rains is the host's. Unpack a figure parcel first, as it carries no shader.
+
 ### A head of your own
 
 `wearHead` puts a head that your project already has on a figure with a skeleton, in place of Foundry's:

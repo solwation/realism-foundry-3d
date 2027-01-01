@@ -48,6 +48,7 @@ export { clothColours, eyeColours, hairColours, skinTones }
 export { humanActions } from './human-actions.js'
 export { gazeRange, humanFace } from './human-face.js'
 export { skinPicture, skinPictureRanges } from './skin-picture.js'
+export { rainOn } from './rain.js'
 export { headFit, headShare, wearHead, wearHeadSteps } from './host-head.js'
 export { shadeTights } from './tights.js'
 export { beardStyles, hairStyles, savedSkin, skinLayout, skinMap, skinNames }
