@@ -8,118 +8,77 @@ on:
 permissions:
   contents: read
 jobs:
-  units:
-    name: Unit tests, Three.js ${{ matrix.three }}
+  check:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.minutes }}
     strategy:
-      fail-fast: false
+      # Fail-fast only reaches siblings in the same matrix. Keep all diagnostics on PRs and tags.
+      fail-fast: ${{ github.ref == 'refs/heads/main' }}
       matrix:
-        # The oldest version in peerDependencies, and the locked newest one.
-        three: ['0.170.0', locked]
+        include:
+          # The oldest version in peerDependencies and the locked newest one.
+          - { kind: units, three: '0.170.0', minutes: 15, name: 'Unit tests, Three.js 0.170.0' }
+          - { kind: units, three: locked, minutes: 15, name: 'Unit tests, Three.js locked' }
+          - { kind: recipes, three: '0.170.0', part: '1/3', minutes: 15, name: 'Recipes 1/3, Three.js 0.170.0' }
+          - { kind: recipes, three: '0.170.0', part: '2/3', minutes: 15, name: 'Recipes 2/3, Three.js 0.170.0' }
+          - { kind: recipes, three: '0.170.0', part: '3/3', minutes: 15, name: 'Recipes 3/3, Three.js 0.170.0' }
+          - { kind: recipes, three: locked, part: '1/3', minutes: 15, name: 'Recipes 1/3, Three.js locked' }
+          - { kind: recipes, three: locked, part: '2/3', minutes: 15, name: 'Recipes 2/3, Three.js locked' }
+          - { kind: recipes, three: locked, part: '3/3', minutes: 15, name: 'Recipes 3/3, Three.js locked' }
+          - { kind: consumer, minutes: 15, name: Install in a consumer project }
+          - { kind: browser, view: desktop, minutes: 25, name: Studio on desktop }
+          - { kind: browser, view: phone, minutes: 25, name: Studio on phone }
+          - { kind: shaders, minutes: 10, name: Shaders match the CPU }
+          - { kind: docs, minutes: 5, name: Documentation links }
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+          fetch-depth: ${{ matrix.kind == 'consumer' && '0' || '1' }}
+      - if: matrix.kind == 'docs'
+        run: python3 .orchestra/shared/scripts/check-links.py
+      - if: matrix.kind != 'docs'
+        uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
-      - if: matrix.three != 'locked'
+      - if: matrix.kind != 'docs'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix ci --ignore-scripts --no-audit --no-fund
+      - if: matrix.three && matrix.three != 'locked'
         run: npm install --no-save --ignore-scripts --no-audit --no-fund "three@$THREE"
         env:
           THREE: ${{ matrix.three }}
-      - run: npm test
-  recipes:
-    # The slowest check, so three machines share it. See dealer in ci/cases.js.
-    name: Recipes ${{ matrix.part }}, Three.js ${{ matrix.three }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        three: ['0.170.0', locked]
-        part: ['1/3', '2/3', '3/3']
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
-      - if: matrix.three != 'locked'
-        run: npm install --no-save --ignore-scripts --no-audit --no-fund "three@$THREE"
-        env:
-          THREE: ${{ matrix.three }}
-      - run: node --test ci/recipes.js
+      - if: matrix.kind == 'units'
+        run: npm test
+      - if: matrix.kind == 'recipes'
+        run: node --test ci/recipes.js
         env:
           PART: ${{ matrix.part }}
-  consumer:
-    name: Install in a consumer project
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
-      - run: node --test ci/consumer.js
-  browser:
-    name: Studio on ${{ matrix.view }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        view: [desktop, phone]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
-      - run: npx --prefix ci playwright install --with-deps --only-shell chromium
-      - run: node ci/browser.js "$VIEW"
+      - if: matrix.kind == 'consumer'
+        run: node --test ci/consumer.js
+      - if: matrix.kind == 'browser' || matrix.kind == 'shaders'
+        run: npx --prefix ci playwright install --with-deps --only-shell chromium
+      - if: matrix.kind == 'shaders'
+        run: node ci/shaders.js
+      - if: matrix.kind == 'browser'
+        run: node ci/browser.js "$VIEW"
         env:
           VIEW: ${{ matrix.view }}
-      - if: always()
+      - if: ${{ !cancelled() && matrix.kind == 'browser' }}
         uses: actions/upload-artifact@v4
         with:
           name: studio-screenshots-${{ matrix.view }}
           path: out/browser
           retention-days: 14
-  shaders:
-    name: Shaders match the CPU
+  failed:
+    # A matrix failure can also leave cancelled siblings. Keep the failed gate visible.
+    needs: check
+    if: always() && needs.check.result != 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm ci --prefix ci --ignore-scripts --no-audit --no-fund
-      - run: npx --prefix ci playwright install --with-deps --only-shell chromium
-      - run: node ci/shaders.js
-  docs:
-    name: Documentation links
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: python3 .orchestra/shared/scripts/check-links.py
+      - run: |
+          echo "::error::Checks did not all pass. Inspect the failed job and re-run all checks before delivery."
+          exit 1

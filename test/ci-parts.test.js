@@ -5,7 +5,10 @@ import { casesFor, catalog, dealer, rejectedFor } from '../ci/cases.js'
 
 test('the machines in CI run every recipe check exactly once between them', () => {
   const workflow = readFileSync(new URL('../.github/workflows/checks.yml', import.meta.url), 'utf8')
-  const parts = workflow.match(/part: \[(.+)\]/)[1].match(/\d+\/\d+/g)
+  const rows = [...workflow.matchAll(/kind: recipes, three: (\S+), part: '(\d+\/\d+)'/g)]
+  const parts = rows.filter(([, version]) => version === 'locked').map(([, , part]) => part)
+  assert.deepEqual(rows.filter(([, version]) => version === "'0.170.0'").map(([, , part]) => part), parts)
+  assert.equal(rows.length, 2*parts.length)
   assert.ok(parts.length > 1)
   const everything = [...Object.keys(catalog.recipes).flatMap(kind => [casesFor(kind), rejectedFor(kind)]), catalog.saved]
   const hands = parts.map(part => { const deal = dealer(part); return everything.map(deal) })

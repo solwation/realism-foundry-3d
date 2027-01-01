@@ -9,11 +9,11 @@ permissions:
   id-token: write
 jobs:
   checks:
-    # Each main push includes the previous changes. Manual reruns must
-    # never displace checks for a newer push.
+    # Keep one running push and the newest pending push. Reruns and manual checks
+    # have a separate key so they cannot replace a waiting main push.
     concurrency:
       group: studio-checks-${{ github.event_name == 'push' && github.run_attempt == 1 && github.ref || github.run_id }}
-      cancel-in-progress: true
+      cancel-in-progress: false
     permissions:
       contents: read
     uses: ./.github/workflows/checks.yml
@@ -22,10 +22,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     concurrency:
       group: pages
+      queue: max
       cancel-in-progress: false
     permissions:
       actions: read
       contents: write
+      deployments: read
       pages: write
       id-token: write
     uses: ./.github/workflows/deliver.yml

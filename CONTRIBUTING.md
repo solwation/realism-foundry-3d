@@ -45,13 +45,24 @@
 
 ## Automatic checks
 
-On main, a new push cancels earlier checks and tests the combined changes.
-Frequent pushes can delay publication until one run has time to finish.
-After all checks pass, [the delivery workflow](.github/workflows/deliver.yml)
-checks that the tested commit still heads main. Once publication starts,
-the release and Pages deployment finish together while newer checks can run.
-Pages follows the release, since the studio shows each model's version and what
-changed. [tools/changelog.js](tools/changelog.js) reads that from the tags, the catalog
+On main, [the workflow](.github/workflows/pages.yml) keeps a running check
+suite and only the newest waiting push. Intermediate pushes are covered by
+that next suite. Manual runs and retries have separate queues. The first
+failure on main cancels the other checks for that revision, leaves a visible
+failure and frees the queue. Re-run all checks after a transient failure.
+Pull requests and tags keep running all checks for diagnostics.
+
+[Delivery](.github/workflows/deliver.yml) runs one revision at a time while
+the next checks can start. A passing revision can ship even after main moves
+ahead. [The order check](ci/delivery.js) requires the tested commit to be on
+main and to include both the highest release tag and the last successful
+Pages deployment, if present. Older runs skip delivery. Divergent history or
+a failed history lookup stops delivery. Pages follows a successful release
+job, including when no installed file changed. A retry of just Pages checks
+the order again and fails if a newer revision has shipped.
+
+The studio shows each model's version and what changed.
+[tools/changelog.js](tools/changelog.js) reads that from the tags, the catalog
 at each tag and the commit titles, so there is no list to keep. Write titles that
 a reader of the studio understands.
 
