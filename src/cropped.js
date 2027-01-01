@@ -77,7 +77,13 @@ function rebuild(geometry, of, index) {
       }
       const most = [...sum].sort((p, q) => q[1] - p[1]).slice(0, 4), all = most.reduce((s, [, w]) => s + w, 0)
       let left = 255
-      for (const [k, [bone, w]] of most.entries()) { bones[4*n + k] = bone; left -= weights[4*n + k] = Math.round(255*w/all) }
+      for (const [k, [bone, w]] of most.entries()) {
+        const weight = Math.round(255*w/all)
+        // A tiny share at a cut can round away. glTF expects joint zero in an unused slot.
+        bones[4*n + k] = weight ? bone : 0
+        weights[4*n + k] = weight
+        left -= weight
+      }
       weights[4*n] += left
     }
     geometry.setAttribute('skinIndex', new BufferAttribute(bones, 4))

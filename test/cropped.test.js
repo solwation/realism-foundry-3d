@@ -67,3 +67,19 @@ test('a tank top and shorts combine with patterns, jackets and other garments', 
     for (const detail of ['high', 'low']) human({ ...options, detail }).root.traverse(mesh => mesh.geometry && assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite), JSON.stringify(options) + mesh.name))
   assert.ok(names(human, { bottom: 'shorts', trousers: 'none' }).includes('Briefs'))
 })
+
+test('cut hems and their bindings leave no joint in a slot that rounds to zero weight', () => {
+  const { root } = child({ age: 9, bottom: 'shorts', stand: 'seat', detail: 'low', skeleton: 'humanoid', shoeStyle: 'trainers' })
+  for (const name of ['Trousers', 'Bindings']) {
+    const { skinIndex, skinWeight } = part(root, name).geometry.attributes
+    for (let i = 0; i < skinIndex.count; i++) {
+      let total = 0
+      for (let k = 4*i; k < 4*i + 4; k++) {
+        const weight = skinWeight.array[k]
+        if (!weight) assert.equal(skinIndex.array[k], 0, name + ' component ' + k)
+        total += weight
+      }
+      assert.equal(total, 255)
+    }
+  }
+})
