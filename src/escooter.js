@@ -74,7 +74,9 @@ function pieces(o, l) {
     if (!high) {
       const wide = half*.96
       kit.add('rubber', lathe(low ? [[seat, -wide*.8], [R - .008, -wide*.8], [R, 0], [R - .008, wide*.8], [seat, wide*.8]] : [[seat, -wide*.8], [R, 0], [seat, wide*.8]], segs).rotateZ(-PI/2).translate(...at))
-      both(s => { const g = lathe([[seat + .002, s*wide*.55], [0, s*.03]].slice(0, 2)[s > 0 ? 'slice' : 'toReversed'](), low ? 8 : 6); kit.add('dark', half2(g).translate(...at)) })
+      // The covers have fewer sides than the tyre, so they reach into it: their flat sides would leave slits.
+      const sides = low ? 8 : 6, into = (seat + .002)/cos(PI/sides)
+      both(s => { const g = lathe([[into, s*wide*.55], [0, s*.03]].slice(0, 2)[s > 0 ? 'slice' : 'toReversed'](), sides); kit.add('dark', half2(g).translate(...at)) })
       return
     }
     rubber(kit, at, { radius: R, tyre: TYRE, segs, stripe: false })
