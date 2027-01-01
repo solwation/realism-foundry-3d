@@ -2243,6 +2243,10 @@ npm run make -- human sportswear.glb '{"figure":0,"shirt":"none","trousers":"non
 npm run make -- human jeans.glb '{"figure":1,"shirt":"none","trousers":"denim"}'
 npm run make -- human skirt.glb '{"figure":0,"height":1.68,"shirt":"white","bottom":"skirt","skirt":"red","skirtPattern":"checks","skeleton":"humanoid","animation":"walk"}'
 npm run make -- human dress.glb '{"figure":0,"shirt":"blue","top":"polo","bottom":"dress","stand":"seat"}'
+npm run make -- human blazer.glb '{"top":"roll-neck","shirt":"white","jacket":"blazer","jacketColour":"navy","skeleton":"humanoid","animation":"walk"}'
+npm run make -- human at-table.glb '{"stand":"seat","rest":"left","surface":0.76,"legs":"right-ankle","hold":"right"}'
+npm run make -- human bar-stool.glb '{"stand":"seat","seat":0.76,"feet":"ring","ringHeight":0.3,"rest":"left","surface":1.04,"figure":0}'
+npm run make -- human crossed-knees.glb '{"stand":"seat","legs":"left-knee","figure":0,"bottom":"skirt"}'
 npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","eyebrowColour":"black","beardColour":"grey","moustacheColour":"white","grey":0.2}'
 ```
 
@@ -2291,6 +2295,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   back pockets. Without a shirt the waistband, button and belt loops show.
   **trouserDetail** defaults to `high`. Choose `low` at a distance or on a phone
   to keep the cut and leave out the `Seams` mesh.
+  Over trousers the shirt's lower edge follows the thighs. It rides up on a lifted leg
+  and lies on the lap of a seated person.
 - **bottom** defaults to `trousers`. Choose `skirt` for a skirt to just above the knee or
   `dress` for a dress of the same length. **skirt** gives the skirt its colour and
   **skirtPattern** its pattern. A dress is one garment, so it takes its colour, cut and
@@ -2298,9 +2304,15 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   A shirt is tucked into a skirt. Both work with every figure, age, weight and muscle. See
   [Skirts and dresses](#skirts-and-dresses).
 - **top** defaults to `t-shirt`. Choose `polo` for short sleeves with ribbed bands and
-  three buttons, or `button-up` for rolled sleeves and seven buttons to the hem.
+  three buttons, `button-up` for rolled sleeves and seven buttons to the hem, or
+  `roll-neck` for long sleeves with ribbed cuffs and a collar folded over once.
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on any top.
   The second yarn comes from **shirt**. The folded collar and placket stay solid.
+- **jacket** defaults to `none`. Choose `blazer` for an open jacket with lapels, or `zip` for a
+  closed one with a standing collar and gathered cuffs. **jacketColour** defaults to
+  `charcoal` and **jacketPattern** to `plain`, with the colours and patterns of the other
+  clothes. A jacket goes over any **top** and with trousers, a skirt or a dress.
+  `"shirt":"none"` is refused with it. See [Jackets and roll-necks](#jackets-and-roll-necks).
 - **hat** defaults to `none`. For felt, choose `felt` with a feather or `tuft` with a brush.
   The paper cone comes with a pompom (`party`) or streamers (`foil`). **hatColour** uses
   the clothing palette. **hatSize** scales the brim width or cone height from 0.85 to
@@ -2309,13 +2321,31 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **glasses** defaults to `none`. Choose `round`, `square` or `aviator`. **glassesColour** is
   `black` by default, or `tortoise`, `navy`, `burgundy`, `crystal`, `gold` or `silver`, the last two
   as bare metal. **lenses** is `clear` or `dark`. Every hat fits with glasses.
-- **headphones** defaults to `none`. `over-ear` sits round both ears with a band over the hair.
-  **headphonesColour** is `black`, `white`, `silver`, `navy` or `red`. The band needs the crown of
-  the head, so headphones together with a hat give a RangeError.
+- **headphones** defaults to `none`. `over-ear` sits round both ears with a band over the hair;
+  `neck` hangs round the back of the neck with both cups resting on the upper chest, clear of the
+  collar, chin and hair. **headphonesColour** is `black`, `white`, `silver`, `navy` or `red`.
+  `over-ear` needs the crown of the head and gives a RangeError together with a hat; `neck` fits
+  with every hat.
+- **earrings** defaults to `none`. Choose `studs`, `hoops`, `drops` (gold stud, short wire and
+  teardrop pearl) or `pearl-studs`. Fitted to both ear lobes and bound to the head bone.
+- **necklace** defaults to `none`. Choose `chain` (thin silver chain), `pearls`, `pendant`
+  (thin chain with a small gold disc and eyelet) or `gold-chain` (shorter thick gold chain).
+  Draped on the skin or cloth, including folded collars, and bound to `upperChest`.
+- **ring** defaults to `none`, or `left-thumb`, `left-index`, `left-middle`, `left-ring`,
+  `left-little` and the same five on `right`. Fitted round the proximal phalanx of the chosen
+  finger and bound to its proximal finger bone.
+- **bracelet** defaults to `none`, or `left-band`, `left-braided`, `left-cuff` and the same
+  three on `right`. Fitted round the wrist and bound to the lower arm bone.
+- **watch** defaults to `none`, or `left-classic` (brown leather strap, light dial), `left-square`
+  (black rubber strap, dark dial), `left-sport` (wide green strap, large case, dark dial) and the
+  same three on `right`. Fitted proximal of any bracelet on the same wrist, bound to the lower arm bone.
+- **metal** defaults to `gold`, or `silver`, `copper` or `titanium`. Tints `ring`, `bracelet`
+  and the metal case of `watch`. Choosing a metal without wearing jewellery leaves the figure
+  unchanged.
 - **tie** defaults to `none`. Choose `long` or `bow` with the top `polo` or `button-up`, since a tie
-  needs a collar. With a t-shirt it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
+  needs a collar. With a t-shirt or a roll-neck it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
 - **scarf** defaults to `none`. `loop` goes once round the neck with both ends down the front, over
-  any top. **scarfColour** uses the clothing palette and **scarfPattern** is `plain`, `stripes` or `checks`.
+  any top. With a **jacket** it is left out. **scarfColour** uses the clothing palette and **scarfPattern** is `plain`, `stripes` or `checks`.
 - **shoeStyle** defaults to `classic`, a plain slip-on with a round toe, a welted
   sole and a heel. Choose `leather` for laced cap toes, `plain`
   for strap loafers, `trainers` for crossed laces and rubber soles, or `heels` for
@@ -2351,6 +2381,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   ramp lifts the whole figure about 9 cm.
 - **seat** is the height of the sitting surface, 0.38–0.8 m, default 0.45. Feet that do not
   reach the floor hang. The hips stay over the origin. A free hand lies on the thigh.
+- **legs**, **feet** and **rest** change how a seated figure sits: crossed legs, feet on the ring
+  of a stool and a hand flat on a table. See [Resting poses](#resting-poses).
 - **hold** defaults to `none`. Use `left`, `right` or `both` to lift one or both hands
   and close them round an upright object. The palms face inward and the thumbs point up. With both
   hands raised the wrists spread to leave space for two objects. Attach props to
@@ -2409,6 +2441,49 @@ table of triangle indices decoded on first low use. After changing the base
 surface, cuts or contact landmarks, regenerate with the locked Three version
 using `node tools/people-detail.js`. It cuts one half of the skin and mirrors it, so both sides of a face stay alike. Add `--check` to verify the committed table.
 
+##### Resting poses
+
+These apply with **stand** set to `seat`. They go together with a held object in the other hand,
+every garment, both levels of detail, **meshes** and **skeleton**. Lengths are in metres.
+
+| Option | Choices | Default | What it does |
+| --- | --- | --- | --- |
+| legs | `apart`, `left-knee`, `right-knee`, `left-ankle`, `right-ankle` | `apart` | The named leg lies over the other, at the knee or at the ankle |
+| feet | `floor`, `ring` | `floor` | Both soles stand on the ring of a stool |
+| ringHeight | 0.05–0.45 | 0.05 | Height of the middle of the ring's tube, which is 18 mm thick |
+| ringRadius | 0.1–0.25 | 0.145 | From the middle of the stool to the middle of the tube |
+| rest | `none`, `left`, `right`, `both` | `none` | The hand that lies flat on a surface in front |
+| surface | 0.65–1.2 | 0.75 | Height of the top of that surface, which is 40 mm thick |
+| surfaceEdge | 0.15–0.5 | 0.26 | How far ahead of the origin its near edge runs, straight across |
+
+`Surface` is a plain table to see the hand against, and with `feet` set to `ring` the `Seat` is an open
+stool. Hide both and put your own furniture there. The numbers for this library's
+[stool and lounge table](#bar-stool-tufted-banquette-and-lounge-table) are seat 0.76 with ringHeight 0.3, and
+surface 0.764. The stool stands with its axis 20 mm ahead of the origin. Turn it 45° so that a leg
+stands between the feet and not under one.
+
+The hand lies about 0.2–0.37 m ahead of the shoulder with the elbow bent, or as near as the edge lets the
+whole hand onto the surface. A hand without room between the thigh and a low table draws back towards
+the hip, and where there is no room at all that arm hangs beside the seat. To reach a ring the hips may
+move up to 0.12 m further ahead on the seat than otherwise.
+
+- **Crossed knees need free space above the knee.** The upper knee stands about 0.3 m above the
+  seat, so it does not go under a table. **Crossed ankles do**, and leave the thighs where they are.
+- A ring needs 0.35–0.4 m below the seat for a figure of 1.45–1.75 m, and 0.45 m for a heavy one
+  of 2.1 m. Closer to the seat the calves would meet its front. With `ringRadius` 0.25 less will do.
+- Shorter figures reach less far down: at 1.45 m a ring 0.4 m below the seat, at 1.65 m 0.5 m.
+- Crossed ankles need the floor, so they do not go with a ring. Crossed knees do.
+
+What does not fit is a `RangeError` that names the measure and what to change, for example `The feet
+do not reach a ring at 0.3 m from a seat at 0.76 m. Raise the ring or lower the seat`. Nothing is
+clamped, and no hand is left in the air. A hand that holds something cannot rest at the same time.
+
+The poses are found by measuring the finished skin and cloth against each other, so they take longer
+than a plain seat. The [table of times](#a-person-over-several-frames) has them. Where one thigh lies on
+the other both flatten, and that shape belongs to this pose: turn the legs with other bones only on a figure with
+`legs` set to `apart`. A shirt or a jacket hangs straight down beside a thigh that crosses the other, and follows the
+other thigh as usual. With a jacket the arms go outside its body and its sleeves clear of the surface. A long tie hangs straight down between the thighs and goes into a crossed one.
+
 ##### One mesh for a room full of people
 
 ```sh
@@ -2417,7 +2492,7 @@ npm run make -- human guest.glb '{"detail":"low","meshes":"merged","skeleton":"h
 
 With `meshes: "merged"` a low-detail person is one mesh, `Figure`, with one material. Skin, eyes, hair and
 clothes share one picture, and a smaller one holds the roughness and metal of each part. Only what is
-transparent stays a mesh of its own, such as `Lenses`. The seat, the ground and anything in a hand are separate as before.
+transparent stays a mesh of its own, such as `Lenses`. The seat, the surface, the ground and anything in a hand are separate as before.
 
 | | Parts | Merged |
 | --- | ---: | ---: |
@@ -2472,6 +2547,18 @@ Best of five runs in Node on a four-core machine:
 | Low detail with a mug | 440 ms | 8 ms |
 | High detail | 610 ms | 8 ms |
 | High detail with live expressions, a skirt and a seat | 780 ms | 10 ms |
+
+The [resting poses](#resting-poses), without hair and at high and low detail. The machine had other
+work at the time, so read them against the plain seat in the first row:
+
+| Seated | Trousers | Skirt | Longest step |
+| --- | ---: | ---: | ---: |
+| Legs apart, hands in the lap | 390 / 240 ms | 1,320 / 1,350 ms | 8 ms |
+| One hand on a surface | 470 / 450 ms | 810 / 630 ms | 16 ms |
+| Feet on a ring | 1,010 / 870 ms | 1,620 / 1,350 ms | 18 ms |
+| Crossed ankles | 1,260 / 1,070 ms | 2,190 / 1,770 ms | 18 ms |
+| Crossed knees | 1,630 / 1,320 ms | 2,020 / 1,520 ms | 12 ms |
+| Crossed knees, one foot on a ring | 2,530 / 1,350 ms | 2,450 / 1,770 ms | 19 ms |
 
 The first person of a visit also unpacks the body, and the browser has not compiled the code yet.
 In Chromium on the same machine its longest step was 15 to 18 ms, and the first mug took 14 to 24 ms.
@@ -2903,9 +2990,9 @@ skirt.hang()
 ```
 
 Keep the hanger. Making it takes about 9 ms and each `hang` about 3 ms in Node on the test machine, so use a clip
-for a crowd. `skirt.reset()` returns to the cut. It also works on a loaded GLB, since the
+for a crowd. For crossed legs call `skirt.hang({ crossed: true })`. `skirt.reset()` returns to the cut. It also works on a loaded GLB, since the
 file keeps the measurements in the extras of `Human`. The skirt does not swing after a
-stop, and it does not react to a chair's arms or a table.
+stop, and it does not react to a chair's arms. A **surface** that would cut it is refused.
 
 A skirt has 7,680 triangles at high detail and 624 at low. With `figure` 0 and short hair the
 figure goes from 43,115 to 51,255 triangles, as the legs under the cloth are kept. The
@@ -2919,9 +3006,9 @@ the groin while running.
 
 | Surface | Treatment |
 | --- | --- |
-| T-shirt, polo, sports bra and briefs | Knit loops, opaque even in Plain |
-| Button-up, sleeves and trainer uppers | Crossed yarns |
-| Trousers and skirt | Diagonal twill. A dress takes the weave of its top |
+| T-shirt, polo, roll-neck, sports bra and briefs | Knit loops, opaque even in Plain |
+| Button-up, its sleeves, zipped jacket and trainer uppers | Crossed yarns |
+| Trousers, skirt and blazer | Diagonal twill. A dress takes the weave of its top |
 | Felt hat, tree skirt, ribbons, wine and green upholstery | Short pile over the existing shaping and welts |
 | Pleated table lamp | Silk with a separate emission map |
 | Leather (including oxblood and dog collars), shoe soles, party paper and foil, metal, glass, timber, skin, hair and fur | Retain their own finishes |
@@ -2938,6 +3025,46 @@ Choose low detail for furniture, winter, lamps, hats or shoes
 to skip the fibre layer on those parts. GLB carries tangents, surface maps and
 `KHR_materials_sheen`. Viewers without sheen retain relief and roughness.
 No studio shader is required.
+
+### Jackets and roll-necks
+
+[jacket.js](src/jacket.js) cuts the jacket from the wearer's own shirt. The cloth lies 7–9 mm
+outside it, more under a collar, and has the same bones, so both bend as one. From the armpit
+down it hangs from what stands out. It ends about 62 mm below the shirt and covers the
+waistband. There it takes the bones of the trousers or the skirt, so a raised thigh lifts it.
+The sleeves reach the wrists. The arms hang a little wider, so that the sleeves go clear of the hem.
+All lengths are design estimates for 1.75 m and a camera 1–5 m away.
+
+`blazer` stands open over the shirt. It has notched lapels, rounded front corners,
+two buttons on the wearer's right, three on each cuff, hip flaps, a breast welt and pressed seams. The cloth and
+its lining are 2.6 mm thick at every edge. The collar folds 3–12 mm from the neck, or close against
+a shirt's collar or a roll-neck, and falls about 46 mm. In front it is sewn to the lapel for half
+of the lapel's width and then leaves an open notch of about 30 mm. `zip` closes to the upper chest and has a standing collar, a
+44 mm band round the hem and gathered cuffs. Under either a `button-up` gets long sleeves and shows
+5 mm at the wrists. A tie is worn under either: `zip` goes over the blade and opens wider and
+38 mm further down round a bow tie. The roll of a `roll-neck` ends below the jaw of that very head.
+
+A jacket adds `Jacket` and `Fastenings`. A roll-neck adds `Tailoring` and `Sleeves`. What they
+hide of the shirt, the arms and the lower garment is left out of the triangles, so take a jacket
+off by making the figure again. Hair that hangs rests on the collar and the shoulders. The jacket
+follows the body but does not swing after it, and [cloth motion](#cloth-motion) leaves it still.
+Coats, waistcoats and hoods are not included.
+
+With short hair and the skeleton:
+
+| Clothes | Triangles, high | Bytes, high | Triangles, low | Bytes, low |
+| --- | --- | --- | --- | --- |
+| T-shirt | 43,522 | 2,034,764 | 6,855 | 570,088 |
+| Roll-neck | 45,072 | 2,177,976 | 6,903 | 617,712 |
+| Blazer over a T-shirt | 49,686 | 2,509,292 | 8,481 | 730,088 |
+| Zipped jacket over a T-shirt | 47,111 | 2,406,152 | 7,794 | 690,736 |
+| Checked blazer over a button-up | 51,772 | 2,681,176 | 9,180 | 806,484 |
+
+On the test machine a jacket adds 0.3–0.6 s to the making of a figure at high detail and about 0.1 s at low.
+Made [over several frames](#a-person-over-several-frames), its longest step is no longer than without a jacket.
+The tests draw what is worn below against the jacket at the limits of **height**, **figure**, **weight** and **muscle**.
+A few square centimetres can show in the fold at the front of the hem on the way down to a seat, and at
+low detail at the hip while running.
 
 ### Hats and fitted shoes
 
@@ -2957,24 +3084,38 @@ The shoe bends between the existing foot and toe bones. These are fitted
 surfaces without cloth, hair or strap simulation. Extreme poses can let
 strands or the trouser hem cross an edge.
 
-#### Glasses and headphones
+#### Glasses, headphones and jewellery
 
 ```sh
 npm run make -- human reader.glb '{"glasses":"round","glassesColour":"tortoise","hair":"bob"}'
 npm run make -- human listener.glb '{"headphones":"over-ear","headphonesColour":"red","glasses":"aviator","lenses":"dark"}'
+npm run make -- human styled.glb '{"headphones":"neck","hat":"felt","earrings":"hoops","necklace":"pendant","ring":"left-ring","bracelet":"left-braided","watch":"left-classic","metal":"gold"}'
 ```
 
-[Both are fitted](src/headgear.js) to the drawn head, so they follow every face slider and age. The pads of
-the glasses rest on the sides of the nose and the arms on the tops of the ears. The front stands
-clear of the brows, cheeks and lashes with the lids open or shut. A blink that a host adds later
-therefore stays behind the lenses, and so does every expression and gaze of a [live face](#live-face). The foam of the headphones follows the head round each ear, and
-the hair under the cups and the band is pressed flat. The band tilts forward of a bun or a high tail.
+[Glasses and headphones](src/headgear.js) are fitted to the drawn head and torso, so they follow
+every body and face slider, shirt collar and age. The pads of the glasses rest on the sides of
+the nose and the arms on the tops of the ears. The front stands clear of the brows, cheeks and
+lashes with the lids open or shut, so a blink that a host adds later stays behind the lenses,
+and so does every expression and gaze of a [live face](#live-face).
+Over-ear headphones follow the head round each ear, press the hair under the cups and band flat
+and tilt forward of a bun or high tail. `headphones: "neck"` loops behind the neck and rests
+both cups on the upper chest, clear of collars, ties, scarves, the chin and hanging hair,
+and works together with every hat.
 
-The meshes are `Glasses`, `Lenses` and `Headphones`. They follow the head bone in every pose and action.
-`Lenses` is transparent and has a material of its own. Glasses add 3,472 to 3,856 triangles
-with their lenses, and headphones 5,056. At `detail: "low"` that is 744 to 792 and 1,280. The arms pass
-under the foam when both are worn. Long hair can cover an arm, as it does on people. Set these
-options at generation time. A host that reshapes the face afterwards has to generate them again.
+[Jewellery](src/jewellery.js) fits directly to the drawn skin and clothing before posing:
+earrings on both ear lobes (`head`), necklaces draped over bare skin, t-shirts or folded collars
+(`upperChest`) and over a tie but under a scarf, rings round the proximal phalanx of the chosen finger (`leftRingProximal`, etc.),
+and bracelets and wristwatches round the wrist (`leftLowerArm` / `rightLowerArm`, with the watch
+proximal of any bracelet so both can be worn on the same wrist without colliding).
+
+The meshes are `Glasses`, `Lenses` and `Headphones` (following `head`, or `upperChest` for
+`headphones: "neck"`), plus `Jewellery` (bare metal), `Pearls` and `Watch` (strap and dial) only
+when worn. Figures without them are unchanged. `Lenses` is transparent and has a material of its
+own. Triangle counts in high / low detail: glasses with lenses 3,472–3,856 / 744–792;
+headphones 5,056 / 1,280 (`over-ear`) and 5,056 / 1,352 (`neck`); earrings 384–1,232 / 96–360;
+necklaces 832–1,328 / 192–376 (pearls 6,120 / 1,530); rings 384 / 96; bracelets 448–1,344 /
+96–384; watches 980–1,148 / 338–418. Set these options at generation time. A host that reshapes
+the body or face afterwards has to generate them again.
 
 #### Ties and scarves
 

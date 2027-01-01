@@ -1,7 +1,8 @@
 import { textile, textileTangents } from './finishes.ts'
 import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
-import { bindEdges, bindTo, dressHuman, lineHems, sewSkirt, tuckShirt, tuckWaist } from './clothes.js'
+import { bindEdges, bindTo, dressHuman, forearm, lineHems, sewSkirt, leaveOut, tuckShirt, tuckWaist, vertices } from './clothes.js'
 import { clearArms, cutSkirt, skirtBones, skirtCuts, skirtHanger } from './skirt.js'
+import { jacketCuts, jacketOutline, jacketSpan, sewJacket, underHair } from './jacket.js'
 import { poseCloth } from './cloth.js'
 import { fitShoes, lastClassic, shoeStyles } from './footwear.js'
 import { contacts, restPlan, seatProp, surfaceProp } from './body-contact.js'
@@ -10,7 +11,8 @@ import { holdMug } from './mug-grip.js'
 import { holdVesselSteps, vessel } from './grip.js'
 import { dressHead } from './hats.js'
 import { dressNeck, scarfPatterns, scarfShapes, tiePatterns, tieShapes } from './neckwear.js'
-import { dressEars, frameColours, glassesShapes, headphoneColours, headphoneShapes } from './headgear.js'
+import { dressEars, dressNeckPhones, frameColours, glassesShapes, headphoneColours, headphoneShapes } from './headgear.js'
+import { braceletStyles, dressJewellery, earringShapes, metalColours, necklaceShapes, ringPlaces, watchStyles } from './jewellery.js'
 import { cross, normalsOf, normalSteps, surfaceSteps, unit } from './patches.js'
 import { drain, mapped, never } from './steps.js'
 import { unpack } from './unpack.js'
@@ -97,6 +99,39 @@ function* readBody(spent) {
   let start = 0
   for (const part of parts) { part.index = index.subarray(start, start += part.triangles*3) }
   return library ??= { marks, vertices, parts, bones, carried, shapes: list }
+}
+
+// The lower edge of a shirt lies on the trousers, so it goes with the bones that carry them there and rides up on
+// a lifted thigh: all the way up to 6 cm above its lowest point, less and less up to 14 cm. Shared out once on the
+// stored shape, so every body has the same ties.
+// A thigh that crosses the other turns in over the lap. On that side a shirt or a jacket hangs straight down beside
+// it instead, as cloth that followed it would end inside it.
+const straight = (crossed, x) => crossed ? 1 - ease(crossed === 'left' ? -x : x, 0, .06) : 0
+const hemmed = new Map()
+function* hemTies(crossed, spent) {
+  if (hemmed.has(crossed)) return hemmed.get(crossed)
+  const { shapes: [stored], marks, parts, carried } = load(), out = new Map()
+  const [shirt, trousers] = ['shirt', 'trousers'].map(name => parts.find(p => p.name === name))
+  const at = i => new Vector3().fromArray(stored, 3*(marks + i)), own = i => [carried.subarray(8*i, 8*i + 4), carried.subarray(8*i + 4, 8*i + 8)]
+  const legs = Array.from({ length: trousers.count }, (_, i) => trousers.first + i), array = k => ({ array: Uint8Array.from(legs.flatMap(i => [...own(i)[k]])) })
+  const below = bindTo({ geometry: { attributes: { skinIndex: array(0), skinWeight: array(1) } } }, legs.map(at))
+  let low = Infinity
+  for (let i = shirt.first; i < shirt.first + shirt.count; i++) low = Math.min(low, stored[3*(marks + i) + 1])
+  for (let i = shirt.first; i < shirt.first + shirt.count; i++) {
+    // Between the buttocks it spans the hollow, as before.
+    const p = at(i), t = (1 - ease(p.y - low, .06, .14))*(p.z < 0 ? ease(Math.abs(p.x), 0, .06) : 1)*(1 - straight(crossed, p.x))
+    if (!t) continue
+    if (spent()) yield
+    const share = new Map()
+    for (const [[bones, weights], part] of [[own(i), 1 - t], [below(p), t]]) bones.forEach((b, k) => { if (weights[k]) share.set(b, (share.get(b) ?? 0) + weights[k]*part) })
+    const most = [...share].sort((a, b) => b[1] - a[1]).slice(0, 4), total = most.reduce((sum, [, w]) => sum + w, 0)
+    while (most.length < 4) most.push([0, 0])
+    const weights = most.map(([, w]) => Math.round(w/total*255))
+    weights[0] += 255 - weights.reduce((sum, w) => sum + w, 0)
+    out.set(i, [most.map(([b], k) => weights[k] ? b : 0), weights])
+  }
+  hemmed.set(crossed, out)
+  return out
 }
 
 // Two sexes by two ages by three weights, then the muscle of each sex.
@@ -364,6 +399,7 @@ function reduceDetail({ name, geometry }, cut = name) {
   for (const list of Object.values(geometry.morphAttributes)) for (const [n, { name, array }] of list.entries())
     list[n] = Object.assign(new BufferAttribute(Float32Array.from(keep.flatMap(i => [...array.subarray(3*i, 3*i+3)])), 3), { name })
   geometry.setIndex(index.map(i => remap[i]))
+  return keep
 }
 
 let parted
@@ -464,10 +500,11 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   const o = { detail: 'high', skin: 'light', complexion: 'random', hair: 'short', hairDetail: 'high', beard: 'none', hairColour: 'brown',
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
-    bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain',
+    bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain', jacket: 'none', jacketColour: 'charcoal', jacketPattern: 'plain',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
     glasses: 'none', glassesColour: 'black', lenses: 'clear', headphones: 'none', headphonesColour: 'black',
     tie: 'none', tieColour: 'navy', tiePattern: 'plain', scarf: 'none', scarfColour: 'red', scarfPattern: 'plain',
+    earrings: 'none', necklace: 'none', ring: 'none', bracelet: 'none', watch: 'none', metal: 'gold',
     stand: 'flat', hold: 'none', rest: 'none', legs: 'apart', feet: 'floor', skeleton: 'none', animation: 'none', expressions: 'none', meshes: 'parts',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
@@ -482,22 +519,26 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
       throw RangeError('shoeEU requires shoes in leather, plain, trainers or heels')
   }
   const garment = { ...clothColours, none: null }
-  for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, skirt: clothColours, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
+  for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, shirt: garment, trousers: garment, shoes: garment, skirt: clothColours, jacketColour: clothColours, hatColour: clothColours, stand: stands, hold: holds, skeleton: rigs })) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], rest: ['none', 'left', 'right', 'both'], legs: Object.keys(crossings), feet: ['floor', 'ring'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
-    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up'], pattern: ['plain', 'stripes', 'checks', 'marl'],
-    bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'] })) {
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up', 'roll-neck'], pattern: ['plain', 'stripes', 'checks', 'marl'],
+    bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'],
+    jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'], headphones: headphoneShapes, headphonesColour: Object.keys(headphoneColours),
-    tie: tieShapes, tieColour: Object.keys(clothColours), tiePattern: tiePatterns, scarf: scarfShapes, scarfColour: Object.keys(clothColours), scarfPattern: scarfPatterns })) {
+    tie: tieShapes, tieColour: Object.keys(clothColours), tiePattern: tiePatterns, scarf: scarfShapes, scarfColour: Object.keys(clothColours), scarfPattern: scarfPatterns,
+    earrings: earringShapes, necklace: necklaceShapes, ring: ringPlaces, bracelet: braceletStyles, watch: watchStyles, metal: Object.keys(metalColours) })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  // A tie needs a collar and a scarf a shirt under it. Without them they are left out, as the studio shows.
-  if (o.shirt === 'none' || o.top === 't-shirt') o.tie = 'none'
-  if (o.shirt === 'none') o.scarf = 'none'
-  if (o.headphones !== 'none' && o.hat !== 'none') throw RangeError('The band of the headphones needs the crown of the head. Choose headphones or a hat')
+  // A tie needs a collar and a scarf a shirt under it. No scarf goes with a jacket yet. Otherwise they are left out, as the studio shows.
+  if (o.shirt === 'none' || !['polo', 'button-up'].includes(o.top)) o.tie = 'none'
+  if (o.shirt === 'none' || o.jacket !== 'none') o.scarf = 'none'
+  // A jacket lies too close to what is under it to leave room for these.
+  if (o.jacket !== 'none') o.necklace = o.bracelet = o.watch = 'none'
+  if (o.headphones === 'over-ear' && o.hat !== 'none') throw RangeError('The band of the headphones needs the crown of the head. Choose headphones or a hat')
   // A live face is built at rest. The chosen expressions are where its targets start.
   const live = o.expressions === 'live' && rigs[o.skeleton], start = expressions.map(name => o[name])
   if (live) for (const name of expressions) o[name] = 0
@@ -520,6 +561,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
 
   const dress = o.bottom === 'dress', skirted = o.bottom !== 'trousers'
   if (dress && o.shirt === 'none') throw RangeError('A dress takes its colour from the shirt. Choose a shirt colour')
+  if (o.jacket !== 'none' && o.shirt === 'none') throw RangeError('A jacket is worn over a top. Choose a shirt colour')
   const shirt = o.shirt !== 'none', trousers = !skirted && o.trousers !== 'none', shoes = o.shoes !== 'none'
   const classic = shoes && o.shoeStyle === 'classic'
   const chest = !shirt && o.figure >= bareChestFrom
@@ -548,7 +590,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   const torso = parts.find(p => p.name === (shirt ? 'shirt' : chest ? 'chest' : 'sportsTop'))
   const tint = chest && chestDetail(points, torso)
   if (spent()) yield
-  const hair = yield* growHairSteps(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), age: o.age, figure: o.figure, detail: lowDetail ? 'room' : o.hairDetail }, spent)
+  const hair = yield* growHairSteps(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: shirt && (o.jacket !== 'none' || o.top === 'roll-neck') ? yield* underHair(near(torso), torso.index, o, spent) : near(torso), age: o.age, figure: o.figure, detail: lowDetail ? 'room' : o.hairDetail }, spent)
   if (spent()) yield
   if (hair) {
     // Bake before splitting the UV seam. The same soft contact survives a GLB round trip.
@@ -561,6 +603,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   }
   if (spent()) yield
   const skirt = skirted && (yield* fitSkirt(body, cuts, { list, carried, scale, height: o.height, dress, shirt }, spent))
+  if (o.jacket !== 'none') yield* fitJacket(o.jacket, body, cuts, { list, carried, scale, height: o.height, skirt }, spent)
   const joints = body.joints.map(([x, y, z]) => [x*scale, y*scale, z*scale])
   if (spent()) yield
   const footwear = shoes && !classic && (yield* fitShoes(o, clothColours[o.shoes], points, parts, scale, joints, number, spent))
@@ -611,7 +654,10 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     bones.get(side + 'EyeSocket').updateMatrixWorld(true)
   }
   if (skirt && bones) skirtBones(bones, skirt)
-  const ties = i => [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
+  if (spent()) yield
+  const over = o.legs.endsWith('knee') ? o.legs.split('-')[0] : undefined
+  const hem = shirt && trousers ? yield* hemTies(over, spent) : undefined
+  const ties = i => hem?.get(i) ?? [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
 
   const root = new Group()
   root.name = 'Human'
@@ -658,7 +704,8 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   const hang = legs && Float32Array.from({ length: legs.count }, (_, i) => stored[3*(marks + legs.first + i) + 1]*1000)
   const follow = yield* bindEdges(root, mesh, o, hang, skirted, spent)
   if (spent()) yield
-  if (shirt) yield* dressHuman(root, o, mesh, faceSurface().at, follow, skirt && skirt.waist, spent)
+  const lowerArm = ['leftLowerArm', 'leftHand'].map(name => joints[number(name)])
+  if (shirt) yield* dressHuman(root, o, mesh, faceSurface().at, follow, skirt && skirt.waist, lowerArm, spent)
   if (spent()) yield
   if (skirt) {
     // Above its own joints the cloth goes with the bodice or as fitted trousers would.
@@ -693,14 +740,15 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
       }
       for (let i = 0; i < from.index.length; i += 3) to.index.push(start + from.index[i], start + from.index[i + (side > 0 ? 1 : 2)], start + from.index[i + (side > 0 ? 2 : 1)])
     }
+    // Coarse lids close a few millimetres in front of the eye and leave a slit. It sinks back and rolls up a little, or it would show.
+    const sunk = (eye, blink) => fine || !blink ? eye : { ...eye, position: eye.position.map((v, i) => v + [0, 2, -5][i%3]*blink) }
     const ball = eyeball(lowDetail ? 'room' : o.eyeDetail, live && !fine), shaded = (tone, x, y, red = 0) => {
       // Behind closed lids the eye is in the dark, so no light corner shows where they meet.
       const [open, pink] = lidShade(lines, x, y), light = open*(1 - .8*ease(o.blink, .6, 1))
       eyes.colours.push(tone.r*light, tone.g*light*(1 - .3*pink*(1 - red)), tone.b*light*(1 - .27*pink*(1 - red)))
     }
-    put(eyes, ball, true, (i, x, y) => { shaded(tones[ball.part[i]], x, y); eyes.uv.push(ball.uv[2*i], ball.uv[2*i + 1]); carriers.push(n + (side > 0 ? 1 : 3)) })
-    // Coarse lids close a few millimetres in front of the eye and leave a slit. It sinks back and rolls up a little, or it would show.
-    if (live) put(shutEyes, fine ? ball : { ...ball, position: ball.position.map((v, i) => v + [0, 2, -5][i%3]) }, true, () => {})
+    put(eyes, sunk(ball, o.blink), true, (i, x, y) => { shaded(tones[ball.part[i]], x, y); eyes.uv.push(ball.uv[2*i], ball.uv[2*i + 1]); carriers.push(n + (side > 0 ? 1 : 3)) })
+    if (live) put(shutEyes, sunk(ball, 1), true, () => {})
     if (!fine) continue
     const moist = tears(lines), hairs = lashes(lines, o.blink, side > 0 ? 40 : 60)
     put(eyes, moist, false, (i, x, y) => { shaded(wet, x, y, 1); eyes.uv.push(.02, .02); carriers.push(number('head')) })
@@ -762,23 +810,34 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   if (spent()) yield
   if (o.hat !== 'none') yield* dressHead(root, mesh, o, clothColours[o.hatColour], eyeY, eyeZ, headScale, spent)
   if (spent()) yield
-  if (o.glasses !== 'none' || o.headphones !== 'none') yield* dressEars(root, mesh, o, { ...look, eyeY, eyeZ, scale: headScale, ears: earRims(),
-    index: lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count) : undefined }, spent)
+  const skinIndex = lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count) : undefined
+  if (o.glasses !== 'none' || o.headphones === 'over-ear') yield* dressEars(root, mesh, o, { ...look, eyeY, eyeZ, scale: headScale, ears: earRims(), index: skinIndex }, spent)
   if (shirt && (o.tie !== 'none' || o.scarf !== 'none')) yield* dressNeck(root, mesh, o, { tie: new Color(clothColours[o.tieColour]), scarf: new Color(clothColours[o.scarfColour]) }, follow, spent)
+  let sewn
   if (lowDetail) for (const piece of root.children) if (piece.name !== 'Skin') {
     if (spent()) yield
     const covered = shirt && piece.name === 'Trousers'
-    reduceDetail(piece, covered ? 'CoveredTrousers' : piece.name)
-    if (covered) tuckWaist(piece, .01*o.height/1.75)
+    const keep = reduceDetail(piece, covered ? 'CoveredTrousers' : piece.name)
+    if (piece.name === 'Shirt') sewn = keep
+    if (covered) tuckWaist(piece, .017*o.height/1.75)
   }
   if (spent()) yield
+  if (o.jacket !== 'none') {
+    const { first } = parts.find(p => p.name === 'shirt'), at = i => first + (sewn ? sewn[i] : i), arm = armShare(list, carried)
+    yield* sewJacket(root, mesh, o, { dye: new Color(clothColours[o.jacketColour]), arm: i => arm(at(i)), ties: i => ties(at(i)), shoulder: joints[number('leftUpperArm')], lowerArm, straight: over && (p => straight(over, p.x*1.75/o.height)), hips: number('hips'), bones: Boolean(bones) }, spent)
+  }
+  // They rest on what is outermost.
+  if (o.headphones === 'neck') yield* dressNeckPhones(root, mesh, o, { joints, number, headScale, skinIndex }, spent)
+  yield* dressJewellery(root, mesh, o, { joints, number, headScale, ears: earRims, skinIndex, skinTies: i => ties(skin.first + split.of[i]) }, spent)
+  // Long sleeves hide the arms. A bend would press the skin through them.
+  const sleeved = shirt && (o.jacket !== 'none' || o.top === 'roll-neck') && (yield* armsInside(root.getObjectByName('Skin'), lowerArm, o.height/1.75, spent))
   if (skirt && shirt) tuckShirt(root.getObjectByName('Shirt'), skirt, o.pattern)
   if (!trousers) lineHems(root.getObjectByName('Briefs'))
   if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
   if (spent()) yield
   const fabrics = {
-    Shirt: o.top === 'button-up' ? 'plain' : 'knit', Trousers: 'twill', Briefs: 'knit', SportsTop: 'knit',
-    Sleeves: 'plain', Tailoring: o.top === 'polo' ? 'knit' : 'plain', Skirt: !dress ? 'twill' : o.top === 'button-up' ? 'plain' : 'knit',
+    Shirt: o.top === 'button-up' ? 'plain' : 'knit', Jacket: o.jacket === 'blazer' ? 'twill' : 'plain', Trousers: 'twill', Briefs: 'knit', SportsTop: 'knit',
+    Sleeves: o.top === 'roll-neck' ? 'knit' : 'plain', Tailoring: ['polo', 'roll-neck'].includes(o.top) ? 'knit' : 'plain', Skirt: !dress ? 'twill' : o.top === 'button-up' ? 'plain' : 'knit',
   }
   if (o.hatDetail === 'high' && ['felt', 'tuft'].includes(o.hat)) fabrics.Hat = 'pile'
   if (o.shoeDetail === 'high' && o.shoeStyle === 'trainers') fabrics.Shoes = 'plain'
@@ -789,7 +848,8 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   if (spent()) yield
   if (bones) yield* takePose(root, bones, o, scale, glass, plan, spent)
   if (spent()) yield
-  if (lowDetail) reduceDetail(root.getObjectByName('Skin'))
+  const kept = lowDetail && reduceDetail(root.getObjectByName('Skin'))
+  if (sleeved) leaveOut(root.getObjectByName('Skin').geometry, i => sleeved[kept ? kept[i] : i])
   if (spent()) yield
   if (lowDetail && o.meshes === 'merged') yield* mergeSteps(root, root.children.filter(({ isMesh, name }) => isMesh && !['Seat', 'Ground', 'Surface'].includes(name)), spent)
   return { root }
@@ -803,13 +863,47 @@ function* fitSkirt({ points, joints }, cuts, { list, carried, scale, height, dre
   }
   const places = Object.fromEntries(['leftUpperLeg', 'leftLowerLeg'].map(name => [name, joints[list.findIndex(b => b[0] === name)].map(v => v*scale)]))
   const skirt = yield* cutSkirt({ cloth: pick('trousers'), body: ['briefs', 'legs'].map(pick), shirt: shirt && pick('shirt'), joints: places, size: height/1.75, dress }, spent)
-  // Turn the arms in the units of the skirt, then back.
+  yield* turnArms(skirt, points, joints, { list, carried, scale, gap: .03*height/1.75 }, spent)
+  return skirt
+}
+
+// Turn the arms in the units of the skirt or the jacket, then back.
+function* turnArms(outline, points, joints, { list, carried, scale, gap }, spent) {
   for (let i = 0; i < points.length; i++) points[i] *= scale
   for (const joint of joints) joint.forEach((v, k) => { joint[k] = v*scale })
-  yield* clearArms(skirt, points, joints, { list, carried, count: points.length/3, gap: .03*height/1.75 }, spent)
+  yield* clearArms(outline, points, joints, { list, carried, count: points.length/3, gap }, spent)
   for (let i = 0; i < points.length; i++) points[i] /= scale
   for (const joint of joints) joint.forEach((v, k) => { joint[k] = v/scale })
-  return skirt
+}
+
+// Which vertices of the skin at rest lie well inside a long sleeve.
+function* armsInside(skin, joints, size, spent) {
+  const sides = [-1, 1].map(side => forearm(joints, side))
+  return yield* mapped(vertices(skin), p => {
+    const { end, side, above } = sides[Number(p.x > 0)], up = above(p)
+    return up > .032*size && up < .5*size && p.x*side > .45*end.x*side
+  }, spent)
+}
+
+// How much of a vertex goes with an arm.
+function armShare(list, carried) {
+  const own = new Set(list.flatMap(([name], i) => /UpperArm|LowerArm|Hand|Thumb|Index|Middle|Ring|Little/.test(name) ? [i] : []))
+  return i => [0, 1, 2, 3].reduce((sum, k) => sum + (own.has(carried[8*i+k]) ? carried[8*i+4+k]/255 : 0), 0)
+}
+
+// The arms make room for the trunk of a jacket and for its sleeves.
+function* fitJacket(kind, { points, joints }, cuts, { list, carried, scale, height, skirt }, spent) {
+  const share = armShare(list, carried), size = height/1.75
+  const pick = (name, keep = () => true) => {
+    const { first, count, index } = cuts.find(p => p.name === name), own = []
+    for (let i = 0; i < index.length; i += 3) if ([0, 1, 2].every(k => keep(index[i+k]))) own.push(index[i] - first, index[i+1] - first, index[i+2] - first)
+    return { first, points: points.subarray(3*first, 3*(first + count)).map(v => v*scale), index: own }
+  }
+  const bodice = pick('shirt', i => share(i) < .5), at = Array.from({ length: bodice.points.length/3 }, (_, i) => new Vector3().fromArray(bodice.points, 3*i))
+  const span = jacketSpan(kind, at, i => share(bodice.first + i), size), outline = yield* jacketOutline(kind, { ...span, size, bodice: [bodice], hips: [pick('trousers')] }, spent)
+  const { at: cut } = outline, over = skirt && (y => skirt.at(y).map(r => r + .009*size))
+  // Above the elbows the sleeves may lie against the sides.
+  yield* turnArms({ ...outline, waist: joints[list.findIndex(b => b[0] === 'leftLowerArm')][1]*scale, at: y => over ? cut(y).map((r, w) => Math.max(r, over(y)[w])) : cut(y) }, points, joints, { list, carried, scale, gap: .016*size }, spent)
 }
 
 /** Poses the bones, and keeps them in the figure or leaves it a statue. */

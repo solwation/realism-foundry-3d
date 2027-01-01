@@ -13,7 +13,7 @@ export const gripRange = [.015, .05, .035]
 /** The height of a seat, floor to sitting surface, in metres. */
 export const seatRange = [.38, .8, .45]
 /** What a seated figure can rest on besides the seat, in metres: a surface and its near edge, and a round ring for the feet. */
-export const restRanges = { surface: [.65, 1.2, .75], surfaceEdge: [.15, .5, .26], ring: [.05, .45, .05], ringRadius: [.1, .25, .145] }
+export const restRanges = { surface: [.65, 1.2, .75], surfaceEdge: [.15, .5, .26], ringHeight: [.05, .45, .05], ringRadius: [.1, .25, .145] }
 /** Which leg lies over the other, and where they cross. */
 export const crossings = { apart: null, 'left-knee': ['left', 'knee'], 'right-knee': ['right', 'knee'], 'left-ankle': ['left', 'ankle'], 'right-ankle': ['right', 'ankle'] }
 
@@ -207,7 +207,7 @@ function* crossLeg(p, size, side, where, between, spread) {
     const step = yield* least(.05*size, .4*size, function* (ahead) {
       const at = v(foot.x - s*.12*size, foot.y, foot.z + ahead)
       placeFoot(p, side, at, { heading: -s*.1, knee: v(s*(spread + (between.skirted ? .05 : .25)), 1, 1) })
-      return p.place(side + 'Foot').distanceTo(at) < .002 && (yield* between.gap(1.1)) > .0015 && (yield* between.gap(.35)) > -.012 && between.feet() > .001
+      return p.place(side + 'Foot').distanceTo(at) < .002 && between.feet() > .001 && (yield* between.gap(1.1, .0015)) > .0015 && (yield* between.gap(.35, -.012)) > -.012
     }, 2, 7)
     return step === null ? 'The ankles do not clear each other here. Choose another height for the seat' : ''
   }
@@ -221,13 +221,13 @@ function* crossLeg(p, size, side, where, between, spread) {
   }
   // What the flesh gives where the knees meet.
   for (let i = 0; i < 4; i++) { lay(); lift = clamp(lift + (yield* between.stack()) - (.03 + between.soft)*size, .06*size, .28*size) }
-  for (tilt of [.4, .5, .6, .7, .8, .9, 1]) if ((yield* least(.05, .11, function* (by) { over = by; lay(); return (yield* between.gap(1.35)) > -between.give*size && between.floor() > .01 })) !== null) return ''
+  for (tilt of [.4, .5, .6, .7, .8, .9, 1]) if ((yield* least(.05, .11, function* (by) { over = by; lay(); return between.floor() > .01 && (yield* between.gap(1.35, -between.give*size)) > -between.give*size })) !== null) return ''
   return 'The upper leg does not hang clear of the other here. Raise the seat'
 }
 
 /**
  * Lowers a hand until the palm lies on what gap() measures, as a map from bone to metres, then each finger until its
- * skin meets it. gap() is made in steps. place(height) puts the wrist there and returns the way the hand points.
+ * skin meets it. gap(rough) is made in steps, and a rough answer does for the first passes. place(height) puts the wrist there and returns the way the hand points.
  */
 function* layPalm(p, side, size, { height, gap: measure, place, thumb, flat, fresh = flat, roll = 0 }, spent) {
   const s = side === 'left' ? 1 : -1
@@ -244,11 +244,11 @@ function* layPalm(p, side, size, { height, gap: measure, place, thumb, flat, fre
     if (fresh) p.bend(side + 'ThumbMetacarpal', along.toArray(), -s*ball)
     if (thumb) p.bend(side + 'ThumbProximal', along.toArray(), -s*lift)
   }
-  for (let pass = 0; pass < 22; pass++) {
+  for (let pass = 0, still = false; pass < 22; pass++) {
     if (spent()) yield
     lay()
-    if (pass === 21) break
-    const gap = yield* measure(), palm = Math.min(gap.get(side + 'Hand'), fresh ? Infinity : gap.get(side + 'ThumbMetacarpal'))
+    if (pass === 21 || still) break
+    const was = [height, ball, lift, ...bends.values()], gap = yield* measure(pass < 13), palm = Math.min(gap.get(side + 'Hand'), fresh ? Infinity : gap.get(side + 'ThumbMetacarpal'))
     height -= .7*palm
     if (fresh) ball = clamp(ball - .25*(Math.min(gap.get(side + 'ThumbMetacarpal'), flat ? Infinity : gap.get(side + 'ThumbProximal')) - .001)/(.05*size), 0, .8)
     if (thumb) lift = clamp(lift - (fresh ? .2 : .5)*(gap.get(side + 'ThumbDistal') - .001)/(.05*size), fresh ? -.6 : 0, .9)
@@ -257,6 +257,8 @@ function* layPalm(p, side, size, { height, gap: measure, place, thumb, flat, fre
       const name = side + digit + part, ahead = Math.min(...limb.slice(i).map(part => gap.get(side + digit + part)))
       bends.set(name, clamp(bends.get(name) - .5*clamp((ahead < 0 || flat ? ahead : gap.get(name) - .001)/(.045*size), -.5, .4), fresh && !flat ? -.3 : -.15, flat ? 1.1 : .8))
     })
+    // Below a fifth of a millimetre and of a degree nobody sees that it goes on.
+    still = fresh && [height, ball, lift, ...bends.values()].every((now, i) => Math.abs(now - was[i]) < (i ? .004 : .0002))
   }
   // A hard surface carries the hand by what lies lowest. Cloth and skin give a little.
   if (fresh) for (let i = 0; i < 2; i++) {
@@ -270,11 +272,11 @@ function* layPalm(p, side, size, { height, gap: measure, place, thumb, flat, fre
 const short = (ring, seat) => `The feet do not reach a ring at ${ring.y} m from a seat at ${seat} m. Raise the ring or lower the seat`
 
 /** Lays a hand flat on a level surface, with the elbow as low as the surface's edge lets the arm hang. */
-function* restHand(p, side, size, { top, edge, arm }, gap, spent) {
+function* restHand(p, side, size, { top, edge, arm }, gap, body, spent) {
   const s = side === 'left' ? 1 : -1, shoulder = p.place(side + 'UpperArm'), length = (a, b) => p.rest.get(side + a).distanceTo(p.rest.get(side + b))
   const reach = .94*(length('UpperArm', 'LowerArm') + length('LowerArm', 'Hand')), near = edge + .035*size, x = s*.165*size
-  // As far ahead as is easy, and no further than the arm goes.
-  const far = shoulder.z + Math.sqrt(Math.max(0, reach*reach - (x - shoulder.x)**2 - (top + .03*size - shoulder.y)**2)), wrist = v(x, 0, Math.max(near, Math.min(far, shoulder.z + .3*size)))
+  // Near the trunk, with the elbow bent beside it, but the whole hand past the edge and no further than the arm goes.
+  const far = shoulder.z + Math.sqrt(Math.max(0, reach*reach - (x - shoulder.x)**2 - (top + .03*size - shoulder.y)**2)), wrist = v(x, 0, Math.max(near, Math.min(far, shoulder.z + .2*size)))
   if (top > shoulder.y - .06*size) throw RangeError(`A surface at ${top} m is too high to rest a hand on from this seat. The shoulder is at ${shoulder.y.toFixed(2)} m`)
   if (far < near) throw RangeError(`The ${side} hand does not reach a surface at ${top} m with its edge ${edge} m ahead. Bring it nearer`)
   let swing = .25
@@ -285,9 +287,11 @@ function* restHand(p, side, size, { top, edge, arm }, gap, spent) {
     return way.lerp(v(-s*.12, 0, 1), .45).normalize().setY(-.06).normalize()
   }
   const height = yield* layPalm(p, side, size, { height: top + .03*size, gap, place, thumb: true, flat: true }, spent)
-  const free = () => arm(side) > .001
-  if (free()) return
-  if ((yield* least(.25, 1.75, function* (by) { if (spent()) yield; swing = by; layHand(p, side, place(height), v(-s, 0, 0)); return free() })) === null)
+  // The elbow goes out from the edge, and from a jacket as far as that lets it.
+  const free = () => arm(side) > .001, clear = function* () { return free() && (yield* body(side)) > .001 }
+  if (yield* clear()) return
+  const out = check => least(.25, 1.75, function* (by) { if (spent()) yield; swing = by; layHand(p, side, place(height), v(-s, 0, 0)); return yield* check() })
+  if ((yield* out(clear)) === null && (yield* out(function* () { return free() })) === null)
     throw RangeError(`The ${side} arm does not clear the edge of a surface at ${top} m. Lower it, raise the seat or move the edge`)
   swing += .02
   yield* layPalm(p, side, size, { height, gap, place, thumb: true, flat: true }, spent)
@@ -348,7 +352,7 @@ export function* sitSteps(p, seat, size, { under, over, gaps, hands, knees, rest
       for (const spread of spreads) {
         if (spent()) yield
         const wrong = [...planted.map(side => ring ? hook(side, spread) : plant(side, crossing[1], spread)), crossing && (yield* crossLeg(p, size, ...crossing, between, spread))].find(Boolean)
-        if (!wrong && !crossing && spread !== last && (yield* between.gap(.35)) < .001) continue
+        if (!wrong && !crossing && spread !== last && (yield* between.gap(.35, .0009)) < .001) continue
         if (!wrong || spread === last) return wrong
       }
     }
@@ -376,7 +380,13 @@ export function* sitSteps(p, seat, size, { under, over, gaps, hands, knees, rest
       p.move(0, at.y - p.place('hips').y, at.z + ahead - p.place('hips').z)
       raise.left = raise.right = 0
       wrong = yield* legs(true)
-      for (let i = 0; i < 3; i++) { p.move(0, seat - .012 - under(true), 0); if (spent()) yield; wrong = yield* legs(true) }
+      for (let i = 0; i < 3; i++) {
+        const down = seat - .012 - under(true)
+        if (Math.abs(down) < .0003) break
+        p.move(0, down, 0)
+        if (spent()) yield
+        wrong = yield* legs(true)
+      }
       if (spent()) yield
       // Thighs that slope down over the edge would lift the body off the seat.
       if (!wrong && p.place('hips').y - at.y > (ring ? .06 : .05)*size) wrong = ring ? short(ring, seat) : `The ankles do not cross under a seat at ${seat} m without lifting the body. Choose another height`
@@ -387,7 +397,7 @@ export function* sitSteps(p, seat, size, { under, over, gaps, hands, knees, rest
     if (plan.press) yield* plan.press()
   }
   if (rested) yield* rested()
-  for (const side of rest) yield* restHand(p, side, size, board, () => gaps(side, board.top), spent)
+  for (const side of rest) yield* restHand(p, side, size, board, () => gaps(side, board.top), between.arm, spent)
   // Over crossed knees the hand on its own thigh finds its place first.
   for (const side of crossing?.[1] === 'knee' ? [...hands].sort((a, b) => (b === crossing[0]) - (a === crossing[0])) : hands) {
     if (rest.includes(side)) continue
@@ -439,7 +449,7 @@ export function* sitSteps(p, seat, size, { under, over, gaps, hands, knees, rest
       const roll = between ? clamp((beside(-.035*size) - beside(.035*size))/(.07*size), -.7, .7) : 0
       let height = near - .03*size*slope + .026*size
       // Cut cloth stands further off the thigh than a fitted one, so the fingers need more passes to settle.
-      yield* layPalm(p, side, size, { height, gap: () => gaps(side), thumb: knees !== undefined || !!between, fresh: !!between, roll, place: height => {
+      yield* layPalm(p, side, size, { height, gap: rough => gaps(side, undefined, rough), thumb: knees !== undefined || !!between, fresh: !!between, roll, place: height => {
         p.reach(side + 'UpperArm', side + 'LowerArm', side + 'Hand', wrist.setY(height), elbow)
         return along
       } }, spent)

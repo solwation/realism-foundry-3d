@@ -34,7 +34,7 @@ export function surfaceProp({ top, edge }) {
  * What a seated figure rests on besides the seat, from the recipe's own options, or undefined for none.
  * held names the hands that are taken and below how far what they hold reaches under the grip.
  */
-export function restPlan({ seat, rest, surface, surfaceEdge, legs, feet, ring, ringRadius }, held, below = .06) {
+export function restPlan({ seat, rest, surface, surfaceEdge, legs, feet, ringHeight: ring, ringRadius }, held, below = .06) {
   const hands = { none: [], left: ['left'], right: ['right'], both: ['left', 'right'] }[rest], taken = hands.find(side => held.includes(side))
   if (taken) throw RangeError(`The ${taken} hand holds something and cannot rest on the surface. Choose the other hand`)
   const crossing = crossings[legs]
@@ -103,8 +103,8 @@ function fine(faces, long = .03) {
 // Each corner is { at }. Where they leave a hole, as a leg does at the hip, inside is where most of the
 // surroundings are covered.
 function* signedDistance(coarse, spent) {
-  const faces = fine(coarse)
-  if (spent()) yield
+  const faces = []
+  for (let i = 0; i < coarse.length; i += 128) { faces.push(...fine(coarse.slice(i, i + 128))); if (spent()) yield }
   const points = new Map(), sides = new Map(), face = new Triangle(), c = new Vector3(), share = new Vector3(), key = at => at.map(x => Math.round(x*1e5)).join(), [u, v] = [0, 1].map(() => new Vector3())
   for (const [n, f] of faces.entries()) {
     if (!(n & 63) && spent()) yield
@@ -165,6 +165,26 @@ function* signedDistance(coarse, spent) {
     const to = q.clone().sub(on), far = Math.sqrt(best), beyond = to.dot(out) >= 0, sign = (far > .002 && (open || far > .004 && !beyond) ? !covered(q) : beyond) ? 1 : -1
     return { far: sign*far, way: far > .002 ? to.multiplyScalar(sign/far) : out, open }
   }
+}
+
+/**
+ * The least distance from some points to some surfaces, up to 5 cm. Only what is nearer than the least so far is
+ * looked for, and first where it was last time (kept in seen under name), as a pose changes little between two tries.
+ */
+function* leastFrom(points, solids, seen, name, spent, enough = -Infinity) {
+  let least = .05
+  const first = Math.min(seen.get(name) ?? 0, points.length - 1), q = new Vector3()
+  for (let n = -1; n < points.length; n++) {
+    if (!(n & 7) && spent()) yield
+    if (n === first || !points.length) continue
+    const i = n < 0 ? first : n
+    for (const far of solids) {
+      const d = far(q.fromArray(points[i]), least > 0 ? least : .05).far
+      if (d < least) { least = d; seen.set(name, i) }
+    }
+    if (least <= enough) break
+  }
+  return least
 }
 
 function* distances(solids, spent) {
@@ -256,42 +276,41 @@ export function contacts(root, skeleton) {
     // Full thighs flatten more: by what they are thicker than most just above the knee.
     const size = p.rest.get(top + 'UpperLeg').distanceTo(p.rest.get(top + 'LowerLeg'))/.415, round = legs[0]().at(-1), across = round.ids.filter((_, i) => Math.abs(shares.at(-1)[i] - .75) < .05).map(i => round.mesh.geometry.attributes.position.getX(i)*(top === 'left' ? 1 : -1))
     const soft = Math.min(.03, Math.max(0, 1.5*(Math.max(...across) - Math.min(...across))/size - .27))
+    // Between the edges of an open jacket the shirt is outermost.
+    const body = ['Jacket', 'Shirt'].flatMap(name => figurePart(root, name) ?? [])
     let torso, other = {}
-    const forearms = {}
+    const forearms = {}, seen = new Map()
     const between = {
       // How much of the calves may lie into each other before they flatten: cloth gives more than skin.
       give: (figurePart(root, 'Trousers') ? .035 : .02) + soft,
       soft,
       skirted: !!figurePart(root, 'Skirt'),
-      * gap(from) {
+      * gap(from, enough) {
         // The other leg stands still while this one looks for its place.
         const yours = legs[1](), now = [yours[0].position[0], yours[0].position.at(-1), yours[0].position.at(-2)].join()
         if (now !== other.now) other = { now, far: yield* solid(yours.slice(-1)) }
-        let least = Infinity
-        for (const [n, { position }] of legs[0]().entries()) for (const [i, share] of shares[n].entries()) {
-          if (share < from) continue
-          if (!(i & 15) && spent()) yield
-          least = Math.min(least, other.far(new Vector3(...position.subarray(3*i, 3*i + 3)), .05).far)
-        }
-        return least
+        return yield* leastFrom(legs[0]().flatMap(({ position }, n) => each(position).filter((_, i) => shares[n][i] >= from)), [other.far], seen, from, spent, enough)
       },
       // Seen from above, the widest gap that a straight line between the feet can have.
       feet() {
-        const [mine, yours] = [shoes, others].map(foot => foot().flatMap(({ position }) => each(position)))
-        return Math.max(...Array.from({ length: 36 }, (_, i) => {
-          const along = q => q[0]*Math.cos(i*Math.PI/18) + q[2]*Math.sin(i*Math.PI/18)
-          return Math.min(...mine.map(along)) - Math.max(...yours.map(along))
-        }))
+        const [mine, yours] = [shoes, others].map(foot => foot().map(({ position }) => position))
+        let most = -Infinity
+        for (let i = 0; i < 36; i++) {
+          const x = Math.cos(i*Math.PI/18), z = Math.sin(i*Math.PI/18)
+          let near = Infinity, far = -Infinity
+          for (const at of mine) for (let k = 0; k < at.length; k += 3) near = Math.min(near, at[k]*x + at[k+2]*z)
+          for (const at of yours) for (let k = 0; k < at.length; k += 3) far = Math.max(far, at[k]*x + at[k+2]*z)
+          most = Math.max(most, near - far)
+        }
+        return most
       },
       // How far a forearm and its hand keep from the body.
       * arm(side) {
         if (spent()) yield
-        torso ??= yield* solid(limb([figurePart(root, 'Shirt') ?? figurePart(root, 'Skin')], /^(hips|spine|chest|upperChest)$/i)())
+        torso ??= yield* solid(limb(body.length ? body : [figurePart(root, 'Skin')], /^(hips|spine|chest|upperChest)$/i)())
         if (spent()) yield
-        const points = (forearms[side] ??= limb(worn(), RegExp('^' + side + '(LowerArm|Hand|Thumb|Index|Middle|Ring|Little)')))().flatMap(({ position }) => each(position)).map(q => new Vector3(...q))
-        let least = Infinity
-        for (const [i, q] of points.entries()) { if (!(i & 15) && spent()) yield; least = Math.min(least, torso(q, .05).far) }
-        return least
+        const points = (forearms[side] ??= limb(worn(), RegExp('^' + side + '(LowerArm|Hand|Thumb|Index|Middle|Ring|Little)')))().flatMap(({ position }) => each(position))
+        return yield* leastFrom(points, [torso], seen, side, spent)
       },
       * stack() {
         // The skin of a coarse leg may meet between its corners too.
@@ -325,7 +344,7 @@ export function contacts(root, skeleton) {
     const size = p.rest.get('leftUpperLeg').distanceTo(p.rest.get('leftLowerLeg'))/.415, room = .0006*size, now = moves(), blend = new Matrix4(), q = new Vector3()
     const own = sides.map(side => new Set(all.flatMap(({ name }, i) => RegExp('^' + side + '(Upper|Lower)Leg').test(name) ? [i] : []))), legs = [[], []], faces = [[], []]
     const cloths = yield* mapped(surfaces, mesh => {
-      const { position, normal } = posed(mesh), { skinIndex, skinWeight } = mesh.geometry.attributes, index = mesh.geometry.index.array, points = []
+      const { position, normal } = posed(mesh), { skinIndex, skinWeight } = mesh.geometry.attributes, index = mesh.geometry.index.array, points = [], drawn = new Set(index)
       for (let i = 0; i < position.length/3; i++) {
         const share = own.map(bones => [0, 1, 2, 3].reduce((sum, k) => sum + (bones.has(skinIndex.array[4*i+k]) ? skinWeight.array[4*i+k]/255 : 0), 0)), n = share[0] >= share[1] ? 0 : 1
         points.push({ i, n, share: share[n], at: [...position.subarray(3*i, 3*i+3)] })
@@ -335,8 +354,9 @@ export function contacts(root, skeleton) {
         const face = [0, 1, 2].map(k => points[index[i+k]]), n = face[0].n
         if (face.every(point => point.n === n && point.share > .5)) faces[n].push(face)
       }
-      const cloth = { mesh, before: position, at: position.slice(), normal, moved: new Set() }
-      for (const point of points) if (point.share) { legs[point.n].push(point); point.cloth = cloth }
+      const cloth = { mesh, before: position, at: position.slice(), normal, drawn, moved: new Set() }
+      // What a jacket hides is not drawn and has no faces round it.
+      for (const point of points) if (point.share && drawn.has(point.i)) { legs[point.n].push(point); point.cloth = cloth }
       return cloth
     }, spent)
     // The flesh by the hip moves with the body, and behind the hip there is no leg to meet.
@@ -349,8 +369,7 @@ export function contacts(root, skeleton) {
     let near = yield* distances(faces, spent)
     for (const n of [0, 1]) for (const [i, point] of legs[n].entries()) {
       if (!(i & 7) && spent()) yield
-      q.fromArray(point.at)
-      if (near[1-n](q).far >= room) continue
+      if (near[1-n](q.fromArray(point.at), .08).far >= room) continue
       for (let pass = 0; pass < 24; pass++) {
         const mine = near[n](q), yours = near[1-n](q), miss = yours.far - mine.far - 2*room
         if (Math.abs(miss) < 1e-4) break
@@ -360,19 +379,25 @@ export function contacts(root, skeleton) {
       point.to = q.clone().sub(new Vector3(...point.at)).multiplyScalar(point.give).add(new Vector3(...point.at))
     }
     // What still lies in the other then goes out the nearest way.
-    for (let round = 0; round < (5); round++) {
+    let deep = true
+    for (let round = 0; round < 5; round++) {
       for (const point of legs.flat()) if (point.to) { point.to.toArray(point.at); point.cloth.moved.add(point.i); point.to = null }
+      if (!deep) break
       near = yield* distances(faces, spent)
+      deep = false
       for (const n of [0, 1]) for (const [i, point] of legs[n].entries()) {
         if (!(i & 15) && spent()) yield
-        const { far, way } = near[1-n](q.fromArray(point.at))
-        if (far < room) point.to = q.addScaledVector(clear(way, n), Math.min(.02*size, .6*(room - far))*point.give).clone()
+        const { far, way } = near[1-n](q.fromArray(point.at), .08)
+        if (far >= room) continue
+        deep = true
+        point.to = q.addScaledVector(clear(way, n), Math.min(.02*size, .6*(room - far))*point.give).clone()
       }
     }
     // Round the raised hip the seat of the trousers stays inside the shirt.
-    if (figurePart(root, 'Trousers') && figurePart(root, 'Shirt')) {
+    const over = figurePart(root, 'Jacket') ?? figurePart(root, 'Shirt')
+    if (figurePart(root, 'Trousers') && over) {
       if (spent()) yield
-      const mesh = figurePart(root, 'Shirt'), shirt = yield* signedDistance(corners({ ...posed(mesh), index: mesh.geometry.index.array }), spent)
+      const shirt = yield* signedDistance(corners({ ...posed(over), index: over.geometry.index.array }), spent)
       for (const [i, point] of legs[0].entries()) {
         if (!(i & 15) && spent()) yield
         if (q.fromArray(point.at).z > hips[0].z + .06*size) continue
@@ -383,7 +408,7 @@ export function contacts(root, skeleton) {
       }
     }
     for (const { cloth, at, i } of legs.flat()) if (cloth.moved.has(i)) cloth.at.set(at, 3*i)
-    for (const { mesh, before, at, normal: turn, moved } of cloths) {
+    for (const { mesh, before, at, normal: turn, drawn, moved } of cloths) {
       if (spent()) yield
       const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes, index = mesh.geometry.index.array, key = i => [0, 1, 2].map(k => Math.round(before[3*i+k]*1e5)).join()
       // The normals turn as far as the faces round each point do.
@@ -397,6 +422,7 @@ export function contacts(root, skeleton) {
       })
       for (let i = 0; i < position.count; i++) {
         if (!(i & 63) && spent()) yield
+        if (!drawn.has(i)) continue
         const a = flat(i), b = bent(i)
         if (!moved.has(i) && a.every((v, k) => Math.abs(v - b[k]) < 1e-4)) continue
         // Back to rest through the same weighted bones.
@@ -424,7 +450,7 @@ export function contacts(root, skeleton) {
     // Legs that cross or slope down to a ring rest on the front of the seat, not on what hangs beyond it.
     const lowest = over => Math.min(...points().filter(q => !over || Math.hypot(q[0], q[2] - SEAT.z) < SEAT.radius).map(q => q[1]))
     const skirt = figurePart(root, 'Skirt'), hands = ['left', 'right'].filter(side => !held.includes(side)), { crossing, board, ring } = plan ?? {}
-    const arms = {}, shoes = ring && Object.fromEntries(['left', 'right'].map(side => [side, limb(worn(), RegExp('^' + side + '(Foot|Toes)'))]))
+    const arms = {}, seen = new Map(), still = new Map(), shoes = ring && Object.fromEntries(['left', 'right'].map(side => [side, limb(worn(), RegExp('^' + side + '(Foot|Toes)'))]))
     let top, cloth, solids
     function* rested() {
       if (skirt) {
@@ -432,7 +458,7 @@ export function contacts(root, skeleton) {
         if (spent()) yield
         const hanger = skirtHanger(root, skeleton)
         if (spent()) yield
-        hanger.hang()
+        hanger.hang({ crossed: !!crossing })
       }
       if (!hands.length) return
       if (spent()) yield
@@ -444,16 +470,19 @@ export function contacts(root, skeleton) {
       // Between crossed legs the nearest point alone does not tell on which side of the cloth a finger is.
       if (plan) solids = yield* distances((skirt ? [skirt, figurePart(root, 'Legs')] : surfaces).map(mesh => corners({ ...posed(mesh), index: mesh.geometry.index.array })), spent)
     }
-    // From the cloth, or straight down to a level.
-    function* gaps(side, level) {
+    // From the cloth, or straight down to a level. A rough look takes every third point.
+    function* gaps(side, level, rough) {
       feel[side] ??= hand(side)
       const found = new Map()
-      for (const [name, points] of feel[side]()) {
+      for (const [name, all] of feel[side]()) {
+        const points = rough && solids ? all.filter((_, i) => i%3 === 0) : all
         let least = Infinity
         if (level !== undefined) least = Math.min(...points.map(p => p[1])) - level
-        else if (solids) for (const p of points) {
-          if (spent()) yield
-          for (const far of solids) least = Math.min(least, far(new Vector3(...p), .05).far, .05)
+        else if (solids) {
+          // What has not moved since it was measured is as far away as it was.
+          const now = [0, points.length >> 1, points.length - 1].map(i => points[i]), last = still.get(name)
+          if (last?.rough === rough && last.now.every((p, i) => Math.hypot(p[0] - now[i][0], p[1] - now[i][1], p[2] - now[i][2]) < 1e-4)) least = last.least
+          else still.set(name, { rough, now, least: least = yield* leastFrom(points, solids, seen, name, spent) })
         }
         else for (const p of points) {
           if (spent()) yield
@@ -478,6 +507,7 @@ export function contacts(root, skeleton) {
         // The next hand may come to lie on this one.
         * laid(side) {
           for (const part of limb(worn(), RegExp('^' + side + '(Hand|Thumb|Index|Middle|Ring|Little)'))()) if (part.index.length) { top.push(...each(part.position)); solids.push(yield* signedDistance(corners(part), spent)) }
+          still.clear()
         },
         ring: ring && { ...ring, lift: side => onRing(ring, shoes[side]()) },
         board: board && { ...board, arm: side => clearance(board, (arms[side] ??= limb(worn(), RegExp('^' + side + '(Upper|Lower)Arm')))()), free: side => clearance(board, limb(worn(), RegExp('^' + side + '.*(Arm|Hand|Thumb|Index|Middle|Ring|Little)'))()) } } }, spent)

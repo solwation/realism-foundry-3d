@@ -27,18 +27,20 @@ const frames = {
   square: { rx: 24, hy: 17, power: 3.4, out: 5, tube: [1.9, 1.7], arm: [1.25, 2.3], attach: [.5, 2.72], lift: 1 },
   aviator: { rx: 25, hy: 20, power: 2, out: 5.4, tube: [.75, .85], arm: [.7, .8], sleeve: true, attach: [.5, 2.85], lift: 1, drop: .3, tilt: .18, bar: 2.2 }
 }
-export const glassesShapes = ['none', ...Object.keys(frames)], headphoneShapes = ['none', 'over-ear']
+export const glassesShapes = ['none', ...Object.keys(frames)], headphoneShapes = ['none', 'over-ear', 'neck']
 
 /**
  * A rounded bar along `path`. section(t) gives half its size along out and across it. out defaults to
  * the level direction square to the path. A closed path ends where it starts, an open one gets its ends.
  */
-function sweep(form, tint, path, sides, section, { closed, out, power = 2 } = {}) {
+export function sweep(form, tint, path, sides, section, { closed, out, power = 2 } = {}) {
   const n = path.length, rows = closed ? n : n + 1
   const frame = path.map((p, i) => {
     const before = path[closed ? (i + n - 1) % n : max(0, i - 1)], after = path[closed ? (i + 1) % n : min(n - 1, i + 1)]
     const along = after.clone().sub(before).normalize(), a = out ? out(i).clone() : V(-along.z, 0, along.x)
-    a.addScaledVector(along, -a.dot(along)).normalize()
+    a.addScaledVector(along, -a.dot(along))
+    if (a.lengthSq() < 1e-8) a.set(0, 1, 0).addScaledVector(along, -along.y)
+    a.normalize()
     return [a, along.clone().cross(a)]
   })
   const bend = v => sign(v)*abs(v)**(2/power)
@@ -51,19 +53,35 @@ function sweep(form, tint, path, sides, section, { closed, out, power = 2 } = {}
 }
 
 /** The drawn surface under `index` as triangles in the head's millimetres. */
-function surface(geometry, mm, index = geometry.index.array) {
+export function surface(geometry, mm, index = geometry.index.array) {
   const p = geometry.attributes.position, at = new Float32Array(3*p.count), out = new Float32Array(3*index.length), q = V()
   for (let i = 0; i < p.count; i++) mm(p, i, q).toArray(at, 3*i)
   for (let i = 0; i < index.length; i++) for (let k = 0; k < 3; k++) out[3*i + k] = at[3*index[i] + k]
   return out
 }
 /** The triangles that touch a box, for quicker rays. */
-function within(triangles, low, high) {
+export function within(triangles, low, high) {
   const kept = []
   for (let t = 0; t < triangles.length; t += 9) {
     if ([0, 1, 2].every(k => max(triangles[t+k], triangles[t+3+k], triangles[t+6+k]) >= low[k] && min(triangles[t+k], triangles[t+3+k], triangles[t+6+k]) <= high[k])) for (let k = 0; k < 9; k++) kept.push(triangles[t+k])
   }
   return kept
+}
+
+/** The skin and clothes that a necklace or a band can touch. */
+export const torsoParts = ['Skin', 'Shirt', 'Tailoring', 'Chest', 'SportsTop', 'Shoulders', 'Tie', 'Jacket']
+/** The triangles of these parts that touch a box, in the figure's millimetres. */
+export function* partsWithin(root, names, skinIndex, low, high, spent) {
+  const kept = []
+  for (const name of names) {
+    if (spent()) yield
+    const g = root.getObjectByName(name)?.geometry
+    if (!g) continue
+    const all = surface(g, (p, i, q) => q.fromBufferAttribute(p, i).multiplyScalar(1000), name === 'Skin' && skinIndex || undefined)
+    if (spent()) yield
+    for (const v of within(all, low, high)) kept.push(v)
+  }
+  return new Float32Array(kept)
 }
 
 // The outline of a lens at `a` round it, from the temple upward: outward from its middle and up.
@@ -356,7 +374,7 @@ export function* dressEars(root, mesh, o, { eye, lines, eyeY, eyeZ, scale, ears,
     const dark = o.lenses === 'dark'
     yield* put('Lenses', glass, { name: 'lenses', color: dark ? 0x14161a : 0xe4ecec, roughness: .06, transparent: true, opacity: dark ? .9 : .13, depthWrite: false, side: DoubleSide, vertexColors: false })
   }
-  if (o.headphones !== 'none') {
+  if (o.headphones === 'over-ear') {
     const locks = geometry('Hair'), p = V()
     const press = function* (move) {
       if (!locks) return
@@ -370,4 +388,240 @@ export function* dressEars(root, mesh, o, { eye, lines, eyeY, eyeZ, scale, ears,
     }
     yield* put('Headphones', yield* headphones({ skin, hair: locks && surface(locks, mm), press, ears: rims }, o, low, spent), { name: 'headphones', roughness: .52 })
   }
+}
+
+/**
+ * Headphones round the neck: a padded band behind the neck and over the collarbones,
+ * with both cups resting flat on the upper chest, clear of collar, chin and hair.
+ * Follows the upperChest bone.
+ */
+export function* dressNeckPhones(root, mesh, o, { joints, number, headScale, skinIndex }, spent) {
+  if (spent()) yield
+  const low = o.detail === 'low', s = o.height/1.75, hs = headScale, form = new Form()
+  const colour = headphoneColours[o.headphonesColour], soft = o.headphonesColour === 'white' ? 0xb9b6ad : 0x2b2b2d, metal = 0x8d9296
+  // A jacket and a roll-neck have more corners between the places measured below.
+  const spare = o.jacket !== 'none' || o.top === 'roll-neck' ? (low ? 6 : 2)*hs : 0
+  const neck = V(...joints[number('neck')]).multiplyScalar(1000), head = V(...joints[number('head')]).multiplyScalar(1000)
+  const shW = (joints[number('leftUpperArm')][0] - joints[number('rightUpperArm')][0])*500
+  const boxLow = [-260*s, neck.y - 260*s, neck.z - 220*s], boxHigh = [260*s, head.y + 40*s, neck.z + 240*s]
+  const skinTris = yield* partsWithin(root, ['Skin'], skinIndex, boxLow, boxHigh, spent), torso = yield* partsWithin(root, [...torsoParts, 'Scarf'], skinIndex, boxLow, boxHigh, spent)
+
+  // Lowest point of the chin and centre of the neck base.
+  const sp = root.getObjectByName('Skin').geometry.attributes.position
+  let chinY = neck.y + 12*s
+  for (let i = 0; i < sp.count; i++) {
+    if (!(i & 255) && spent()) yield
+    const x = sp.getX(i)*1000, y = sp.getY(i)*1000, z = sp.getZ(i)*1000
+    if (abs(x) < 60*s && y > neck.y - 12*s && y < head.y - 22*s && z > neck.z + 22*s) chinY = min(chinY, y)
+  }
+  const ahead = V(0, 0, -1), back = V(0, 0, 1)
+  const fHit = hit(skinTris, V(0, neck.y - 10*s, neck.z + 220), ahead), bHit = hit(skinTris, V(0, neck.y - 10*s, neck.z - 220), back)
+  const neckZ = Number.isFinite(fHit) && Number.isFinite(bHit) ? (neck.z + 220 - fHit + neck.z - 220 + bHit)/2 : neck.z
+
+  // Both cups rest against the upper chest, well below the chin and clear of the collar.
+  const hole = [17*hs, 22*hs], ring = [hole[0] + 12*hs, hole[1] + 12*hs]
+  const cupX = clamp(.41*shW, 64*hs, 84*hs), cupY = min(neck.y - 90*s, chinY - 100*s)
+  const cups = yield* mapped([-1, 1], side => {
+    const near = within(torso, [side*cupX - ring[0] - 25, cupY - ring[1] - 25, neckZ - 60], [side*cupX + ring[0] + 25, cupY + ring[1] + 25, neckZ + 240])
+    const zAt = (x, y) => neckZ + 240 - min(340, hit(near, V(x, y, neckZ + 240), ahead))
+    let sum = 0, uu = 0, vv = 0, uz = 0, vz = 0, n = 0
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      const u = i*ring[0]*.42, v = j*ring[1]*.42, z = zAt(side*cupX + u, cupY + v)
+      if (z < neckZ - 80) continue
+      sum += z; uu += u*u; vv += v*v; uz += u*z; vz += v*z; n++
+    }
+    const meanZ = n ? sum/n : neckZ + 80*s
+    const gx = uu > 1 ? uz/uu : 0, gy = vv > 1 ? vz/vv : 0
+    // Outward normal follows the chest slope, angled slightly outward so the cups sit naturally.
+    const out = V(side*clamp(-side*gx, .16, .42), clamp(-gy, .04, .34), 1).normalize()
+    const high = V(0, 1, 0).addScaledVector(out, -out.y).normalize()
+    const right = high.clone().cross(out).normalize()
+    const middle = V(side*cupX, cupY, meanZ)
+    const at = (u, v, d) => middle.clone().addScaledVector(right, u).addScaledVector(high, v).addScaledVector(out, d)
+    const into = out.clone().negate()
+    const depth = (u, v) => 120 - min(220, hit(near, at(u, v, 120), into))
+    let face = -Infinity
+    for (let i = 0; i < 24; i++) for (const f of [0, .5, .82, 1]) {
+      face = max(face, depth(f*ring[0]*cos(tau*i/24), f*ring[1]*sin(tau*i/24)) + 11.5*hs)
+    }
+    middle.addScaledVector(out, face + spare)
+    return { side, hole, ring, middle, out, high, right, at, depth }
+  }, spent)
+
+  const round = low ? 14 : 36
+  for (const { hole, ring, at, depth } of cups) {
+    if (spent()) yield
+    // right × high = -out, so a = +tau*u gives outward normals on foam and shell and inward on speaker cloth.
+    const lay = (u, across, d) => { const a = tau*u; return at(across[0]*cos(a), across[1]*sin(a), d).toArray() }
+    const ends = Array.from({ length: round + 1 }, (_, i) => [2*hs, 6.5*hs, 11*hs].map(w => {
+      const a = tau*(i % round)/round
+      return max(-11.5*hs, depth((hole[0] + w)*cos(a), (hole[1] + w)*sin(a)) + .8*hs + spare)
+    }))
+    const rows = [
+      [12*hs, u => mix(ends[u][2], 0, .25)], [12.5*hs, u => mix(ends[u][2], 0, .62)], [11.2*hs, () => -.6*hs],
+      [9.5*hs, () => 0], [2.4*hs, () => 0], [.5*hs, () => -1.2*hs], [0, u => mix(ends[u][0], 0, .5)],
+      [.4*hs, u => mix(ends[u][0], 0, .2)], [2*hs, u => ends[u][0]], [6.5*hs, u => ends[u][1]],
+      [11*hs, u => ends[u][2]], [12*hs, u => mix(ends[u][2], 0, .25)]
+    ]
+    form.patch(soft, round, rows.length - 1, (u, v) => { const [w, d] = rows[Math.round(v*(rows.length - 1))]; return lay(u, hole.map(r => r + w), d(Math.round(u*round))) })
+    const cloth = low ? [0, 1] : [0, .5, 1]
+    form.patch(0x17181a, round, cloth.length - 1, (u, v) => lay(u, hole.map(r => (r + 1.2*hs)*cloth[Math.round(v*(cloth.length - 1))]), -.5*hs))
+    const shell = [[.90, -.2, 1], [.97, 1.1, 1], [.98, 4.0, 1], [.955, 4.4, .45], [.955, 5.0, .45], [.975, 5.5, 1], [.95, 9.2, 1], [.87, 11.8, 1], [.72, 13.2, 1.02], [.66, 13.1, .8], [.4, 13.5, .95], [0, 13.8, .95]].filter((_, i) => !low || [0, 2, 6, 8, 11].includes(i))
+    form.patch(colour, round, shell.length - 1, (u, v) => { const [r, d, shade] = shell[Math.round(v*(shell.length - 1))]; return [...lay(u, ring.map(w => w*r), d*hs), shade] })
+  }
+
+  // Band from right cup (-1) round the back of the neck (phi = 0) to left cup (+1).
+  // Use star-shaped outward rays from `core` inside the upper chest so the band forms one
+  // smooth springy arch around the neck and collar without flaring out onto the shoulders.
+  const feet = cups.map(({ ring, middle, out, high }) => middle.clone().addScaledVector(out, 4.5*hs).addScaledVector(high, ring[1]*.92))
+  const core = V(0, neck.y - 98*s, neckZ - 8*s)
+  const phiOf = p => atan2(p.x, -(p.z - neckZ)), phiMax = max(abs(phiOf(feet[0])), abs(phiOf(feet[1])))
+  const links = low ? 20 : 48, bandHalf = 10*hs, yBack = neck.y - 10*s
+  const neckBand = within(torso, [-200*s, neck.y - 160*s, neckZ - 170*s], [200*s, head.y - 6*s, neckZ + 180*s])
+  const reachHoriz = (phi, y) => {
+    const dir = V(sin(phi), 0, -cos(phi)), o = V(0, y, neckZ).addScaledVector(dir, 220)
+    return 220 - min(220, hit(neckBand, o, dir.clone().negate()))
+  }
+  let rSide = 60*hs, rBack = 54*hs
+  for (const dy of [6*s, 14*s, 22*s]) {
+    if (spent()) yield
+    rSide = max(rSide, reachHoriz(PI/2, neck.y + dy), reachHoriz(-PI/2, neck.y + dy))
+    rBack = max(rBack, reachHoriz(0, neck.y + dy))
+  }
+  rSide = clamp(rSide + 8*hs, 66*hs, 94*hs)
+  rBack = clamp(rBack + 8*hs, 60*hs, 90*hs)
+
+  const coreHit = (dir, span) => {
+    const backDir = dir.clone().negate()
+    const t1 = V(0, 1, 0).addScaledVector(dir, -dir.y)
+    if (t1.lengthSq() < 1e-6) t1.set(1, 0, 0)
+    t1.normalize()
+    const t2 = dir.clone().cross(t1).normalize()
+    let dMax = 0
+    for (const [o1, o2] of [[0, 0], [span, 0], [-span, 0], [0, span*.6], [0, -span*.6], [span*.7, span*.4], [-span*.7, -span*.4]]) {
+      const from = core.clone().addScaledVector(dir, 300).addScaledVector(t1, o1).addScaledVector(t2, o2)
+      const h = hit(neckBand, from, backDir)
+      if (h < 300) dMax = max(dMax, 300 - h)
+    }
+    return dMax
+  }
+
+  const dirs = [], rawD = [], endWeights = []
+  const footD = [feet[0].distanceTo(core), feet[1].distanceTo(core)]
+  for (let i = 0; i <= links; i++) {
+    if (spent()) yield
+    const t = i/links, phi = mix(-phiMax, phiMax, t), endBlend = ease(min(t, 1 - t), 0, .25)
+    endWeights.push(endBlend)
+    let guide
+    if (i === 0) guide = feet[0].clone()
+    else if (i === links) guide = feet[1].clone()
+    else {
+      const cp = cos(phi), sp2 = sin(phi), backW = ease(1 - abs(2*t - 1), 0, .78)
+      const x = mix(feet[1].x*sign(sp2 || 1), sp2*rSide, endBlend)
+      const z = mix(feet[1].z, neckZ - cp*(cp > 0 ? rBack : rSide*.95), endBlend)
+      const y = mix(feet[1].y, yBack, backW)
+      guide = V(x, y, z)
+    }
+    const dir = guide.clone().sub(core), gDist = dir.length()
+    dir.divideScalar(gDist)
+    dirs.push(dir)
+    const surfD = i && i < links ? coreHit(dir, bandHalf*.85) + 4.5*hs + spare : 0
+    rawD.push(i === 0 ? footD[0] : i === links ? footD[1] : mix(footD[t < .5 ? 0 : 1], max(gDist, surfD), endBlend))
+  }
+  // Smooth the radial distances for a clean, springy headband arc while keeping the back snug to the neck/collar.
+  let ds = [...rawD]
+  for (let pass = 0; pass < (low ? 4 : 12); pass++) {
+    ds = ds.map((d, i) => i && i < links ? max(rawD[i], (ds[i - 1] + 2*d + ds[i + 1])/4) : d)
+  }
+  const line = dirs.map((dir, i) => i === 0 ? feet[0].clone() : i === links ? feet[1].clone() : core.clone().addScaledVector(dir, ds[i]))
+
+  const out = i => line[i].clone().sub(core).normalize()
+  const thickPad = 2.8*hs, padded = i => ease(min(i, links - i)/links, .24, .34)
+  const lay = (i, d) => line[i].clone().addScaledVector(out(i), d)
+  const some = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  const sides = low ? 6 : 10
+  const tops = some(Math.round(.24*links), links - Math.round(.24*links))
+  sweep(form, soft, tops.map(i => lay(i, thickPad*.5 + .1)), sides, t => { const k = ease(min(t, 1 - t), 0, .12); return [mix(.6, thickPad*.5 + .1, k), mix(7*hs, 10.5*hs, k)] }, { out: i => out(tops[i]), power: 3 })
+  const covered = some(Math.round(.12*links), links - Math.round(.12*links))
+  sweep(form, colour, covered.map(i => lay(i, mix(1.4*hs, thickPad + 1.3*hs, padded(i)))), sides, t => { const k = ease(min(t, 1 - t), 0, .3); return [1.4*hs, mix(6.5*hs, 11.5*hs, k)] }, { out: i => out(covered[i]), power: 4 })
+  for (const run of [some(0, covered[2]), some(covered.at(-3), links)]) {
+    sweep(form, metal, run.map(i => lay(i, 1.4*hs)), low ? 4 : 8, () => [.8*hs, 4.5*hs], { out: i => out(run[i]), power: 4 })
+  }
+
+  // Drape any hanging hair smoothly behind/outside the neckband and cups so no strand passes through them.
+  const locks = root.getObjectByName('Hair')?.geometry
+  if (locks) {
+    const pos = locks.attributes.position, p = V(), d = V()
+    // Measure the band's actual outermost horizontal radius vs azimuth phi directly from its vertices.
+    const buckets = 36, maxR = new Float32Array(buckets), sumY = new Float32Array(buckets), cntY = new Float32Array(buckets)
+    const binOf = phi => clamp(Math.floor((phi + phiMax)/(2*phiMax)*buckets), 0, buckets - 1)
+    for (let i = 0; i < line.length; i++) {
+      const k = binOf(phiOf(line[i]))
+      sumY[k] += line[i].y; cntY[k]++
+    }
+    const cupCut = cupY + ring[1]*.5
+    for (let i = 0; i < form.position.length; i += 3) {
+      const vx = form.position[i]*1000, vy = form.position[i + 1]*1000, vz = form.position[i + 2]*1000
+      if (vy < cupCut) continue
+      const phi = atan2(vx, -(vz - neckZ))
+      if (abs(phi) > phiMax + .05) continue
+      const k = binOf(phi), r = hypot(vx, vz - neckZ)
+      if (r > maxR[k]) maxR[k] = r
+    }
+    const bandAt = phi => {
+      const k = binOf(phi)
+      const r = max(maxR[k], maxR[max(0, k - 1)], maxR[min(buckets - 1, k + 1)])
+      const y = cntY[k] ? sumY[k]/cntY[k] : yBack
+      return { r: r || rBack + 12*hs, y }
+    }
+    // Check if hair is a compact tail/plait (narrow |x| behind neck) vs wide loose locks so a braid lifts intact.
+    let tailCount = 0, wideCount = 0, tailNeed = 0
+    for (let i = 0; i < pos.count; i++) {
+      if (!(i & 63) && spent()) yield
+      p.fromBufferAttribute(pos, i).multiplyScalar(1000)
+      if (p.y < yBack + 24*hs && p.y > yBack - 40*hs && p.z < neckZ) {
+        if (abs(p.x) < 46*s) {
+          tailCount++
+          const b = bandAt(phiOf(p)), r = hypot(p.x, p.z - neckZ)
+          if (r < b.r + 3*hs) tailNeed = max(tailNeed, b.r + 3*hs - r)
+        } else wideCount++
+      }
+    }
+    const isTail = tailCount > 20 && wideCount < 10
+    for (let i = 0; i < pos.count; i++) {
+      if (!(i & 63) && spent()) yield
+      p.fromBufferAttribute(pos, i).multiplyScalar(1000)
+      if (p.y > neck.y + 105*s) continue
+      const phi = phiOf(p)
+      if (abs(phi) < phiMax + .22 && p.z < neckZ + 25*s) {
+        const b = bandAt(phi), r = hypot(p.x, p.z - neckZ)
+        // Gradual drape from the back of the head over the band and gently down the back (no horizontal ledge).
+        const above = ease(b.y + 98*hs - p.y, 0, 76*hs)
+        const below = 1 - .3*ease(b.y - 26*hs - p.y, 0, 150*hs)
+        const env = above*below*(1 - ease(abs(phi), phiMax - .08, phiMax + .22))
+        const radial = r > 1 ? V(p.x/r, 0, (p.z - neckZ)/r) : V(0, 0, -1)
+        const push = isTail ? tailNeed*env : max(0, b.r + 5.5*hs - r)*env
+        if (push > 0) {
+          p.addScaledVector(radial, push)
+          pos.setXYZ(i, p.x/1000, p.y/1000, p.z/1000)
+        }
+      }
+      // Also keep hair clear of both chest cups.
+      for (const { middle, out: cOut, high: cHigh, right: cRight, ring: cRing } of cups) {
+        d.subVectors(p, middle)
+        const u = d.dot(cRight)/cRing[0], v = d.dot(cHigh)/cRing[1], w = d.dot(cOut), q2 = hypot(u, v)
+        if (q2 < 1.35 && w > -16*hs && w < 22*hs) {
+          const push = (22*hs - w)*(1 - ease(q2, 1.0, 1.35))
+          if (push > 0) {
+            p.addScaledVector(cOut, push)
+            pos.setXYZ(i, p.x/1000, p.y/1000, p.z/1000)
+          }
+        }
+      }
+    }
+    locks.computeVertexNormals()
+  }
+
+  const uc = number('upperChest')
+  yield* mesh('Headphones', form, { name: 'headphones', roughness: .52 }, () => [[uc, 0, 0, 0], [255, 0, 0, 0]], 1)
 }

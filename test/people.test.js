@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { beardStyles, hairStyles, human, humanRanges, skinTones } from '../src/people.js'
+import { hit } from '../src/hats.js'
 import { eyeShape, lipMarks } from '../src/face-detail.js'
 import { exampleBody } from '../ci/example-body.js'
 import { pixelRows } from '../ci/pixels.js'
@@ -572,6 +573,44 @@ test('the eyes keep their place, have depth and lashes, and the lids close over 
   assert.notDeepEqual(low.getObjectByName('Skin').material.map.image.data, high.getObjectByName('Skin').material.map.image.data)
   assert.deepEqual(low.getObjectByName('Skin').geometry.attributes.position.array, high.getObjectByName('Skin').geometry.attributes.position.array)
   assert.throws(() => human({ eyeDetail: 'medium' }), RangeError)
+})
+
+test('closed lids cover the low-detail eye across figure, age and eyeSize without moving open eyes', () => {
+  const into = new T.Vector3(0, 0, -1), from = new T.Vector3()
+  // The triangles over the eyes, for quicker rays.
+  const over = ({ geometry: { index, attributes: { position } } }, box) => {
+    const kept = []
+    for (let i = 0; i < index.count; i += 3) {
+      const t = [0, 1, 2].map(k => new T.Vector3().fromBufferAttribute(position, index.getX(i + k)))
+      if (new T.Box3().setFromPoints(t).intersectsBox(box)) for (const p of t) kept.push(...p.toArray())
+    }
+    return kept
+  }
+  for (const level of [{ detail: 'low' }, { eyeDetail: 'low' }]) {
+    for (const figure of [0, .5, 1]) for (const age of [25, 90]) for (const eyeSize of [-1, 0, 1]) {
+      const { root } = human({ ...level, blink: 1, figure, age, eyeSize, hair: 'none' })
+      const eyes = root.getObjectByName('Eyes'), box = boxOf(eyes), front = box.max.z + .1, wide = box.clone().expandByVector(new T.Vector3(0, 0, .05))
+      const lids = over(root.getObjectByName('Skin'), wide), balls = over(eyes, wide)
+      let shown = 0, slit = 0, met = 0
+      for (let x = box.min.x; x <= box.max.x + 1e-9; x += .0015) for (let y = box.min.y; y <= box.max.y + 1e-9; y += .0015) {
+        const eye = hit(balls, from.set(x, y, front), into)
+        if (eye === Infinity) continue
+        const lid = hit(lids, from, into)
+        met++
+        // An eye through the lid has it close behind. Between the coarse lids a line under half a millimetre may stay open.
+        if (eye < lid) lid - eye < .01 ? shown++ : slit++
+      }
+      assert.ok(met > 400, 'the rays miss the eyes')
+      assert.equal(shown, 0, JSON.stringify({ ...level, figure, age, eyeSize }) + ' shows ' + shown + ' of ' + met)
+      assert.ok(slit < .02*met, JSON.stringify({ ...level, figure, age, eyeSize }) + ' leaves a slit of ' + slit + ' of ' + met)
+    }
+  }
+  const open = human({ detail: 'low', blink: 0, hair: 'none' }).root, shut = human({ detail: 'low', blink: 1, hair: 'none' }).root
+  const high = human({ detail: 'high', blink: 0, hair: 'none' }).root
+  const [right, left] = pupils(open.getObjectByName('Eyes')), [shutRight] = pupils(shut.getObjectByName('Eyes')), [highRight] = pupils(high.getObjectByName('Eyes'))
+  assert.ok(skinOver(open.getObjectByName('Skin'), right[0], right[1]) < right[2] && skinOver(open.getObjectByName('Skin'), left[0], left[1]) < left[2])
+  assert.ok(right[2] > highRight[2] + .003)
+  near(right[2] - shutRight[2], .005, .0003)
 })
 
 test('the lips meet at rest, part for speech and lift for a smile', () => {

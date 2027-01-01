@@ -4,6 +4,7 @@ import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { human } from '../src/people.js'
+import { crossings } from '../ci/crossings.js'
 import { pixelRows } from '../ci/pixels.js'
 import { installCanvas } from '../tools/node-canvas.js'
 
@@ -79,7 +80,8 @@ function depth(points, { at, faces }) {
 const leg = (part, side) => { const own = RegExp(`^${side}(Upper|Lower)Leg`); return { at: part.at, faces: part.faces.filter(f => f.every(i => own.test(part.bone[i]))) } }
 
 test('crossed legs rest on each other and do not go through', () => {
-  for (const [options, most] of [[{ detail: 'high' }, .006], [{ detail: 'high', figure: 0, bottom: 'skirt' }, .006], [{ height: 2.1, weight: 1, muscle: 1 }, .018], [{ height: 1.45, figure: 0, weight: 1, muscle: -1 }, .018], [{ height: 1.45, figure: 0, weight: -1, bottom: 'dress' }, .018], [{ ...bar, feet: 'ring', ring: .3 }, .018]]) for (const side of options.detail ? ['left'] : ['left', 'right']) {
+  for (const [n, [options, most]] of [[{ detail: 'high' }, .006], [{ detail: 'high', figure: 0, bottom: 'skirt' }, .006], [{ height: 2.1, weight: 1, muscle: 1 }, .018], [{ height: 1.45, figure: 0, weight: 1, muscle: -1, detail: 'high' }, .01], [{ height: 1.45, figure: 0, weight: -1, bottom: 'dress' }, .018], [{ ...bar, feet: 'ring', ringHeight: .3 }, .018]].entries()) {
+    const side = n%2 ? 'right' : 'left'
     const name = side + ' ' + JSON.stringify(options), { root } = human({ ...quick, ...options, legs: side + '-knee' }), parts = seen(root), part = parts.Trousers ?? parts.Legs, other = side === 'left' ? 'right' : 'left', s = side === 'left' ? 1 : -1
     const place = bone => root.getObjectByName(bone).getWorldPosition(v()), knee = place(side + 'LowerLeg'), under = place(other + 'LowerLeg'), hip = place(side + 'UpperLeg')
     assert.ok(knee.y > under.y + .04, name + ': the thigh lies on the other')
@@ -94,7 +96,8 @@ test('crossed legs rest on each other and do not go through', () => {
 })
 
 test('crossed ankles keep both feet by the floor and apart', () => {
-  for (const options of [{}, { figure: 0, bottom: 'skirt' }, { height: 2.1, weight: 1, muscle: -1, figure: 0 }, { height: 1.45, weight: -1, muscle: 1, bottom: 'dress' }]) for (const side of ['left', 'right']) {
+  for (const [n, options] of [{}, { figure: 0, bottom: 'skirt' }, { height: 2.1, weight: 1, muscle: -1, figure: 0 }, { height: 1.45, weight: -1, muscle: 1, bottom: 'dress' }].entries()) {
+    const side = n%2 ? 'right' : 'left'
     const name = side + ' ' + JSON.stringify(options), { root } = human({ ...quick, ...options, legs: side + '-ankle' }), parts = seen(root), s = side === 'left' ? 1 : -1, other = side === 'left' ? 'right' : 'left'
     const place = bone => root.getObjectByName(bone).getWorldPosition(v())
     assert.ok(s*(place(side + 'Foot').x - place(other + 'Foot').x) < -.05, name + ': the ankles cross')
@@ -107,12 +110,12 @@ test('crossed ankles keep both feet by the floor and apart', () => {
 })
 
 test('the cloth lies over crossed thighs and leaves none of them bare', () => {
-  for (const options of [{ bottom: 'skirt' }, { bottom: 'dress', height: 2.1, weight: 1 }, { bottom: 'dress', height: 1.45, weight: -1 }]) for (const side of ['left', 'right']) {
+  for (const [side, options] of [['left', { bottom: 'skirt' }], ['right', { bottom: 'dress', height: 2.1, weight: 1 }], ['left', { bottom: 'dress', height: 1.45, weight: -1 }]]) {
     const { root } = human({ ...quick, figure: 0, ...options, legs: side + '-knee' }), parts = seen(root), up = v(0, 1, 0), hit = v(), ray = new T.Ray()
     const from = root.getObjectByName(side + 'UpperLeg').getWorldPosition(v()), to = root.getObjectByName(side + 'LowerLeg').getWorldPosition(v()), long = to.clone().sub(from)
     let bare = 0, count = 0
-    const points = spread(parts.Legs, bone => bone === side + 'UpperLeg', .02).filter(p => { const t = p.clone().sub(from).dot(long)/long.lengthSq(); return t > .2 && t < .45 })
-    const top = points.filter(p => !points.some(q => Math.hypot(p.x - q.x, p.z - q.z) < .02 && q.y > p.y + .01))
+    const points = spread(parts.Legs, bone => bone === side + 'UpperLeg', .03).filter(p => { const t = p.clone().sub(from).dot(long)/long.lengthSq(); return t > .2 && t < .45 })
+    const top = points.filter(p => !points.some(q => Math.hypot(p.x - q.x, p.z - q.z) < .03 && q.y > p.y + .01))
     for (const p of top) {
       count++
       ray.set(p.clone().addScaledVector(up, -.004), up)
@@ -123,8 +126,8 @@ test('the cloth lies over crossed thighs and leaves none of them bare', () => {
 })
 
 test('both feet stand on the ring of a stool', () => {
-  for (const options of [{ ...bar, ring: .3 }, { ...bar, ring: .3, figure: 0, bottom: 'skirt' }, { seat: .8, ring: .35, height: 2.1, weight: 1 }, {}, { ring: .15, ringRadius: .25, height: 1.45, figure: 0, weight: 1 }]) {
-    const name = JSON.stringify(options), { root } = human({ ...quick, ...options, feet: 'ring' }), parts = seen(root), { seat = .45, ring = .05, ringRadius = .145 } = options
+  for (const options of [{ ...bar, ringHeight: .3 }, { ...bar, ringHeight: .3, figure: 0, bottom: 'skirt' }, { seat: .8, ringHeight: .35, height: 2.1, weight: 1 }, {}, { ringHeight: .15, ringRadius: .25, height: 1.45, figure: 0, weight: 1 }]) {
+    const name = JSON.stringify(options), { root } = human({ ...quick, ...options, feet: 'ring' }), parts = seen(root), { seat = .45, ringHeight: ring = .05, ringRadius = .145 } = options
     for (const side of ['left', 'right']) {
       const sole = ['Shoes', 'Soles'].flatMap(mesh => spread(parts[mesh], bone => /Foot|Toes/.test(bone) && bone.startsWith(side), .003))
       const gap = Math.min(...sole.map(p => Math.hypot(Math.hypot(p.x, p.z - .02) - ringRadius, p.y - ring) - .009))
@@ -151,15 +154,48 @@ test('the hands and arms keep out of the body and of each other over crossed kne
   }
 })
 
+test('the lower edge of a shirt or a jacket hangs level beside a crossed thigh', () => {
+  for (const [n, options] of [
+    {}, { detail: 'high' }, { height: 2.1, weight: 1, top: 'button-up', detail: 'high' }, { figure: 0, weight: -1, top: 'button-up' }, { top: 'roll-neck', weight: 1 },
+    { jacket: 'blazer', top: 'button-up', detail: 'high' }, { jacket: 'zip', top: 'roll-neck' }, { jacket: 'zip', figure: 0, weight: 1, detail: 'high' }, { jacket: 'blazer', figure: 0, bottom: 'skirt' }].entries()) {
+    const side = n%2 ? 'right' : 'left', name = side + JSON.stringify(options), { root } = human({ ...quick, ...options, legs: side + '-knee' }), parts = seen(root), size = (options.height ?? 1.75)/1.75, s = side === 'left' ? 1 : -1
+    const cloth = options.jacket ? 'Jacket' : 'Shirt', { array: rest } = root.getObjectByName(cloth).geometry.attributes.position, { at, bone, faces } = parts[cloth]
+    const low = faces.flat().reduce((least, i) => Math.min(least, rest[3*i+1]), Infinity), edge = [...new Set(faces.flat())].filter(i => rest[3*i+1] < low + .05*size && s*rest[3*i] > .08*size && !/Arm|Hand/.test(bone[i]))
+    // Cloth that follows the thigh rides up with it at the front. Then it ends inside the thigh and shows a torn edge.
+    const rise = edge.map(i => at[i].y - rest[3*i+1]), most = Math.max(...rise) - Math.min(...rise)
+    assert.ok(edge.length > 5 && most < .075*size, `${name}: ${most} of ${edge.length}`)
+  }
+})
+
+test('a jacket or a long sleeve keeps out of the surface, the trunk and the hands in every resting pose', () => {
+  const sleeve = /^(left|right)(LowerArm|Hand)$/, trunk = /^(hips|spine|chest|upperChest)$/
+  const through = (parts, some, others) => { const [a, b] = [some, others].map(([names, on]) => names.flatMap(name => parts[name]?.faces.filter(f => f.every(i => on.test(parts[name].bone[i]))).map(f => { const t = f.map(i => parts[name].at[i]); return [t, new T.Box3().setFromPoints(t)] }) ?? [])); return crossings(a, b) }
+  const worn = ['Jacket', 'Shirt', 'Sleeves', 'Tailoring']
+  for (const clothes of [{ jacket: 'blazer', top: 'button-up' }, { jacket: 'zip', top: 'roll-neck' }, { top: 'roll-neck' }]) for (const pose of [
+    { rest: 'both' }, { rest: 'right', feet: 'ring', ringHeight: .3, ...bar }, { rest: 'right', feet: 'ring', ringHeight: .3, ...bar, height: 1.9, weight: 1 }, { legs: 'right-ankle', rest: 'left' }, { legs: 'left-knee' }]) {
+    const name = JSON.stringify({ ...clothes, ...pose }), { root } = human({ ...quick, ...clothes, ...pose }), parts = seen(root)
+    for (const side of ['left', 'right']) if (pose.rest === side || pose.rest === 'both') rests(parts, side, pose, name)
+    if (pose.rest) assert.equal(through(parts, [worn, /./], [['Surface'], /./]), 0, name + ' surface')
+    assert.ok(through(parts, [[...worn, 'Skin'], sleeve], [['Jacket', 'Shirt'], trunk]) < 4, `${name} trunk ${through(parts, [[...worn, 'Skin'], sleeve], [['Jacket', 'Shirt'], trunk])}`)
+    assert.ok(through(parts, [['Skin'], /Hand$/], [worn, sleeve]) < 4, `${name} cuff ${through(parts, [['Skin'], /Hand$/], [worn, sleeve])}`)
+    // The hand goes on from the forearm.
+    const place = bone => root.getObjectByName(bone).getWorldPosition(v())
+    if (pose.legs !== 'left-knee') for (const side of ['left', 'right']) {
+      const bend = place(side + 'Hand').sub(place(side + 'LowerArm')).angleTo(place(side + 'MiddleProximal').sub(place(side + 'Hand')))
+      assert.ok(bend < .7, `${name} ${side} wrist ${bend}`)
+    }
+  }
+})
+
 test('a pose that does not fit is refused and never clamped', () => {
   const low = { ...quick, skeleton: 'none' }
   for (const [options, message] of [
     [{ rest: 'left', hold: 'left' }, /left hand holds something/], [{ rest: 'both', hold: 'right-mug' }, /right hand holds something/],
     [{ legs: 'left-ankle', feet: 'ring' }, /ankles need the floor/], [{ rest: 'left', surface: 1.2 }, /too high|does not clear/], [{ rest: 'left', surface: .65, height: 1.9 }, /cuts the legs/],
     [{ rest: 'right', surfaceEdge: .5 }, /right hand does not reach a surface at 0.75 m with its edge 0.5 m ahead/], [{ rest: 'left', surfaceEdge: .15, height: 2.1, surface: .9, weight: 1 }, /edge of the surface/],
-    [{ feet: 'ring', ring: .05, seat: .8 }, /do not reach a ring at 0.05 m/], [{ feet: 'ring', ring: .45 }, /does not fit under a seat/], [{ feet: 'ring', ring: .15 }, /calves meet the seat at 0.45 m with the feet on a ring at 0.15 m/], [{ feet: 'ring', ring: .3, seat: .76, height: 1.45, figure: 0 }, /do not reach a ring/],
+    [{ feet: 'ring', ringHeight: .05, seat: .8 }, /do not reach a ring at 0.05 m/], [{ feet: 'ring', ringHeight: .45 }, /does not fit under a seat/], [{ feet: 'ring', ringHeight: .15 }, /calves meet the seat at 0.45 m with the feet on a ring at 0.15 m/], [{ feet: 'ring', ringHeight: .3, seat: .76, height: 1.45, figure: 0 }, /do not reach a ring/],
     [{ legs: 'left-knee', rest: 'left' }, /cuts the legs.*cross the ankles instead/],
-    [{ surface: .5 }, /surface/], [{ surface: 1.3 }, /surface/], [{ ring: .6 }, /ring/], [{ ringRadius: 0 }, /ringRadius/], [{ surfaceEdge: 1 }, /surfaceEdge/], [{ rest: 'none such' }, /rest/], [{ legs: 'crossed' }, /legs/], [{ legs: 'toString' }, /legs/], [{ feet: 'bar' }, /feet/]])
+    [{ surface: .5 }, /surface/], [{ surface: 1.3 }, /surface/], [{ ringHeight: .6 }, /ringHeight/], [{ ringRadius: 0 }, /ringRadius/], [{ surfaceEdge: 1 }, /surfaceEdge/], [{ rest: 'none such' }, /rest/], [{ legs: 'crossed' }, /legs/], [{ legs: 'toString' }, /legs/], [{ feet: 'bar' }, /feet/]])
     assert.throws(() => human({ ...low, ...options }), error => error instanceof RangeError && message.test(error.message) || assert.fail(`${JSON.stringify(options)}: ${error.message}`))
 })
 

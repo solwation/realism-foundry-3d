@@ -288,8 +288,9 @@ function enable(){
     $('shirt-help').hidden=params.shirt!=='none'
     $('trousers-help').hidden=params.trousers!=='none' || skirted
     $('bottom-help').hidden=!dress
-    // A dress is one garment with its bodice, so it needs a colour there.
-    $('option-shirt').querySelector('option[value="none"]').disabled=dress
+    $('jacket-help').hidden=(params.jacket??'none')==='none'
+    // A dress is one garment with its bodice, and a jacket is worn over a top. Both need a colour there.
+    $('option-shirt').querySelector('option[value="none"]').disabled=dress || (params.jacket??'none')!=='none'
   }
   const defs=catalog.recipes[kind].parameters
   for(const [key,{when={}}] of Object.entries(defs)){
@@ -298,6 +299,14 @@ function enable(){
     if(kind==='human' && key==='seat' && params.skeleton==='humanoid' && (params.stand??'flat')==='flat'){
       input.disabled=false
       continue
+    }
+    if(kind==='human' && key==='metal'){
+      input.disabled=(params.ring??'none')==='none' && (params.bracelet??'none')==='none' && (params.watch??'none')==='none'
+      continue
+    }
+    if(kind==='human' && key==='headphones' && input){
+      const over=input.querySelector('option[value="over-ear"]')
+      if(over)over.disabled=(params.hat??'none')!=='none'
     }
     if(input)input.disabled=Object.entries(when).some(([other,choices])=>!choices.includes(params[other]??defs[other].default))
   }
@@ -383,10 +392,12 @@ function fields(){
       input.value=value
       label.append(input)
       container.append(label)
-      if(kind==='human' && ['shirt','trousers','bottom'].includes(key)){
+      if(kind==='human' && ['shirt','trousers','bottom','jacket'].includes(key)){
         const help=document.createElement('div')
         help.id=key+'-help'
-        help.textContent=key==='bottom'
+        help.textContent=key==='jacket'
+          ? 'Worn over the shirt. The top shows at the neck and in the opening.'
+          : key==='bottom'
           ? 'Shirt, Top and Pattern choose the colour and cut of the whole dress.'
           : key==='trousers'
           ? 'Fitted briefs stay on. Muscle shapes the exposed thighs and calves.'
@@ -400,7 +411,7 @@ function fields(){
           params.shoeEU=0
           $('option-shoeEU').value='0'
         }
-        if(kind==='human' && key==='bottom' && params.bottom==='dress' && params.shirt==='none'){
+        if(kind==='human' && (key==='bottom' && params.bottom==='dress' || key==='jacket' && params.jacket!=='none') && params.shirt==='none'){
           params.shirt=defs.shirt.default
           $('option-shirt').value=params.shirt
         }
