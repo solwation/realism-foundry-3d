@@ -2953,8 +2953,8 @@ skin and not for metal: the studio lowers its exposure to 0.62 for people.
 
 `Eyes` is opaque and smooth (roughness 0.24), so a lamp or a window shows in it as a
 highlight. Its 128-pixel map holds the iris and the pupil, and the vertex colours the eye
-colour and the shade of the lids. The eyes turn 2° toward each other, as at somebody a
-pace away. The red of the lips, their furrows, the line between them and the roots of the
+colour and the shade of the lids. Both eyes look straight ahead at rest. Use `humanFace(root).look(side, up)`
+for a live gaze. The red of the lips, their furrows, the line between them and the roots of the
 lashes are painted on the skin's map, so they follow every face shape and expression.
 
 **Whole figure detail (#143, #284).** Choose `detail: "medium"` for conversation at about

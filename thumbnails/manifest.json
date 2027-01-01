@@ -11,7 +11,7 @@
   "entries": {
     "examples/alpine.glb": {
       "thumbnail": "thumbnails/alpine.webp",
-      "hash": "62c30a9e6e52125d3fe9665cccc910dd"
+      "hash": "dfcda296b1497207a9f0536d66b71b3d"
     },
     "examples/armchair.glb": {
       "thumbnail": "thumbnails/armchair.webp",
@@ -79,7 +79,7 @@
     },
     "examples/blazer.glb": {
       "thumbnail": "thumbnails/blazer.webp",
-      "hash": "5ea0f3fd2f0799a5b6e58f7e317bf14e"
+      "hash": "88a545bbcede7f8eb55ed2f410a928a4"
     },
     "examples/board.glb": {
       "thumbnail": "thumbnails/board.webp",
@@ -119,11 +119,11 @@
     },
     "examples/checked-shirt.glb": {
       "thumbnail": "thumbnails/checked-shirt.webp",
-      "hash": "ff6043a40c26a0090d60cc365e8e6e6b"
+      "hash": "9a01722598c2f56767b2b501e08673cb"
     },
     "examples/child.glb": {
       "thumbnail": "thumbnails/child.webp",
-      "hash": "3fb4e06dfc5dff47961b49fbbd480f45"
+      "hash": "8e2735eebc2353e3e4a8e039b85ac014"
     },
     "examples/clock.glb": {
       "thumbnail": "thumbnails/clock.webp",
@@ -359,7 +359,7 @@
     },
     "examples/older-man.glb": {
       "thumbnail": "thumbnails/older-man.webp",
-      "hash": "c65dde790a75a36509859be290dc7834"
+      "hash": "ebb7a11c87c2d5cb26d5f8e72e311cd4"
     },
     "examples/open-sideboard.glb": {
       "thumbnail": "thumbnails/open-sideboard.webp",
@@ -515,11 +515,11 @@
     },
     "examples/waistcoat.glb": {
       "thumbnail": "thumbnails/waistcoat.webp",
-      "hash": "5ffde4e2ae0db2d60ca1613efb5f5388"
+      "hash": "f77c5ac04187a5ce1c1f84fb615bea8b"
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
-      "hash": "9e67e5efe2de8cf12fe9f1d1c2feeb8f"
+      "hash": "2c5329ccc1f95326a27b6c9c0868c8fd"
     },
     "examples/walnut.glb": {
       "thumbnail": "thumbnails/walnut.webp",
@@ -535,7 +535,7 @@
     },
     "examples/woman.glb": {
       "thumbnail": "thumbnails/woman.webp",
-      "hash": "8f6db1b22a2ea6386b70fbfa1bca3189"
+      "hash": "b7527b306b1d6133ae749599d2c91552"
     },
     "examples/wreath.glb": {
       "thumbnail": "thumbnails/wreath.webp",

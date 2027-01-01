@@ -190,6 +190,29 @@ test('an old chin that speaks never reaches the shirt or its collar', () => {
   }
 })
 
+test('both pupils face straight ahead at rest and after resetting a sideways gaze', () => {
+  for (const make of [human, child]) for (const detail of ['high', 'low']) {
+    const { root } = make({ ...live, detail }), eyes = root.getObjectByName('Eyes'), face = humanFace(root)
+    const { uv } = eyes.geometry.attributes
+    const check = () => {
+      const points = drawn(eyes), seen = new Set()
+      for (let i = 0; i < uv.count; i++) {
+        if (uv.getX(i) !== .5 || uv.getY(i) !== .5) continue
+        const side = points[i].x > 0 ? 'left' : 'right'
+        const centre = root.getObjectByName(side + 'Eye').getWorldPosition(new Vector3())
+        const axis = points[i].clone().sub(centre).normalize()
+        near(axis.z, 1, 1e-6, make.name + ' ' + detail + ' ' + side)
+        seen.add(side)
+      }
+      assert.equal(seen.size, 2)
+    }
+    check()
+    face.look(.2, 0)
+    face.look(0, 0)
+    check()
+  }
+})
+
 test('the gaze turns both eyes in place, under open and closed lids', () => {
   for (const options of [{}, { eyeSize: 1, headWidth: 1, headLength: -1, figure: 0 }, { detail: 'low' }, { eyeOpening: 1, figure: 0 }, { eyeOpening: -1 }]) {
     const { root } = human({ ...options, ...live }), face = humanFace(root), eyes = root.getObjectByName('Eyes'), what = JSON.stringify(options)

@@ -543,9 +543,9 @@ test('the eyes keep their place, have depth and lashes, and the lids close over 
   for (const options of [{}, { figure: 0, age: 80, eyeSize: 1 }, { headWidth: 1, eyeSize: -1, skeleton: 'humanoid' }]) {
     const { root } = human(options), eyes = root.getObjectByName('Eyes'), lashes = root.getObjectByName('Lashes'), skin = root.getObjectByName('Skin'), name = JSON.stringify(options)
     const [right, left] = pupils(eyes), size = 1 + .1*(options.eyeSize ?? 0), box = boxOf(eyes)
-    // Each eyeball stays where the body has it, 29.3 mm from the middle on the usual one, and looks 2° inward from there.
+    // Each eyeball stays where the body has it, 29.3 mm from the middle on the usual one, and looks straight ahead.
     near(left[0], -right[0], 1e-6); near(left[1], right[1], 1e-6)
-    if (!('figure' in options)) near(left[0]/box.max.x, (29.3 - 13.2*Math.sin(eyeShape.turn)*size)/(29.3 + eyeShape.radius*size), .004)
+    if (!('figure' in options)) near(left[0]/box.max.x, 29.3/(29.3 + eyeShape.radius*size), .004)
     // The iris lies behind the white of the eye, and nothing hides a pupil.
     assert.ok(box.max.z - left[2] > .0006, name + ' iris depth')
     for (const pupil of [left, right]) assert.ok(skinOver(skin, pupil[0], pupil[1]) < pupil[2], name + ' open')
@@ -564,8 +564,8 @@ test('the eyes keep their place, have depth and lashes, and the lids close over 
   }
   // The cheap level: the same eyes in one mesh with fewer triangles, and the lashes painted on the lids.
   const high = human({}).root, low = human({ eyeDetail: 'low' }).root, [right, left] = pupils(high.getObjectByName('Eyes'))
-  // At 1.75 m the pupils are 57.7 mm apart: the eyeballs 58.7 mm as before, less what they turn inward.
-  near(left[0] - right[0], .0577, .0003)
+  // At 1.75 m the pupils are 58.7 mm apart, like the centres of the eyeballs.
+  near(left[0] - right[0], .0587, .0003)
   near((left[0] - right[0])/(pupils(human({ headWidth: 1 }).root.getObjectByName('Eyes'))[1][0]*2), 1/1.07, .002)
   assert.equal(low.getObjectByName('Lashes'), undefined)
   assert.ok(triangles(low.getObjectByName('Eyes')) < 450 && triangles(high.getObjectByName('Eyes')) + triangles(high.getObjectByName('Lashes')) < 2100)
