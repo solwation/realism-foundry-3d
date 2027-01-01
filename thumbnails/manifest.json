@@ -309,6 +309,10 @@
       "thumbnail": "thumbnails/spotlights.webp",
       "hash": "969dd3079467ad7513ee1c4fea2f5d5a"
     },
+    "examples/squirrel.glb": {
+      "thumbnail": "thumbnails/squirrel.webp",
+      "hash": "3ffcde5e876d3794682dbebd2c5f572b"
+    },
     "examples/stein.glb": {
       "thumbnail": "thumbnails/stein.webp",
       "hash": "bd0da059a126bb42f2d46a9fc32b9421"

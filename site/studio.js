@@ -42,6 +42,7 @@ import { slab } from './src/slab.js'
 import { counterFront, cofferedCeiling } from './src/joinery.js'
 import { bareChestFrom, child, childHeight, clothColours, human } from './src/people.js'
 import { partBox } from './src/merged-figure.js'
+import { squirrel } from './src/squirrel.js'
 import { dog } from './src/dog.js'
 import { modelHash, readModel, settings } from './tools/share.js'
 import { asset, resume, watchUpdates } from './updates.js'
@@ -58,7 +59,7 @@ import { changelogDialog, historyOf, recentReleases, recentState, states } from 
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('#stage canvas'), status = $('status')
-const factories = {clock,bookcase,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {clock,bookcase,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,squirrel,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null
 let catalog, kind, params, root, active, renderer, close = false, photoSkin = null, contextLost = false
 const camera = new T.PerspectiveCamera(36, 1, .001, 80)

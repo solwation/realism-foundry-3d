@@ -4157,6 +4157,32 @@ to a cache outside the repository. Improve the shared surface there, the face in
 `people.js`, bones and poses in [skeleton.js](src/skeleton.js), hairstyles and beards in [hair.js](src/hair.js) and random skins in
 `skin-map.js`. A new cut is one row in `hairStyles`. Never add a second figure beside this one.
 
+## Red squirrel
+
+Select the `squirrel` sync module. The saved [red squirrel](examples/squirrel.glb)
+holds a hazelnut. Generate a winter coat at lower cost with
+
+```sh
+node tools/make.js squirrel winter-squirrel.glb '{"coat":"winter","detail":"light","pose":"ascending"}'
+```
+
+`squirrel({ coat, detail, pose })` from `src/squirrel.js` returns the group
+`root`, its skinned `mesh` and 25 `bones` in Lunden order. Defaults are
+`summer`, `full` and `standing`. Use `sitting`, `holding`, `hop`, `ascending`
+or `descending` for a posed model. These are stationary snapshots. The host
+supplies motion, trunk, sounds and behaviour. The nose points along +Z on
+the ground. Y starts at the lowest point in metres. Climbing turns the nose
+along +Y or −Y and places the trunk surface at Z=0, with the animal on
+the negative Z side going up and positive Z side going down.
+
+For another engine, load the GLB with its indexed positions, normals, vertex
+colours, roughness, joint weights, inverse bind matrices and posed node
+transforms. Keep the parent group for placement. Both coats use one draw
+and no textures. Full detail uses 7,262 triangles and light uses 1,604.
+The optional nut adds 168 triangles and one draw. The saved example is
+871,332 bytes. Use light for distant animals. Phone checks use an emulated
+viewport and do not measure throughput on a handset.
+
 ## Dog
 
 One generator for all dogs. A dog has one closed skin over a skeleton, with loose hairs
