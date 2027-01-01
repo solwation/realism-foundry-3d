@@ -120,6 +120,20 @@ function straighten(panel, ring, least, smooth) {
   }
 }
 
+/** Leaves out triangles without area and the points that evening out the edges left over. Neither has a normal. */
+function tidy(cut) {
+  const { points, anchors, colours, index } = cut, clean = new Cut(), at = new Map(), side = new Vector3(), other = new Vector3()
+  for (let i = 0; i < index.length; i += 3) {
+    const t = index.slice(i, i + 3), [a, b, c] = t.map(k => points[k])
+    if (side.subVectors(b, a).cross(other.subVectors(c, a)).length() < 1e-12) continue
+    for (const k of t) {
+      if (!at.has(k)) at.set(k, clean.add(points[k], new Color().fromArray(colours, 3*k), anchors[k]))
+      clean.index.push(at.get(k))
+    }
+  }
+  return Object.assign(cut, clean)
+}
+
 /** The turned cloth in front of the side and shoulder seams, and behind them. Both keep the light of the whole at the seam. */
 function halves(whole, middle) {
   const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(Float32Array.from(whole.position), 3)).setIndex(whole.index)
@@ -204,6 +218,7 @@ export function* wearWaistcoat(root, mesh, { height, detail, bottom, waistcoatLa
   yield* details(panel, buttons, { ...on, hem }, spent)
   const satin = facing ? new Cut() : panel, breadth = 50
   if (lapel) yield* lapels(panel, { ...on, neck: [], facing: satin, breadth, collar: false }, spent)
+  tidy(panel)
   const sew = (name, part, material) => mesh(name, part, { side: jacketMaterial.side, ...material }, i => part.anchors[i].tie ?? ties(part.anchors[i]), 1), cloth = { name: 'suiting', color: dye, ...jacketMaterial }
   if (back) {
     const [ahead, behind] = halves(panel, middle)

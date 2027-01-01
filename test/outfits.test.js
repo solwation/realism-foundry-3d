@@ -269,6 +269,13 @@ test('a waistcoat on its own is a whole garment over shirtsleeves, cut clean on 
     const high = Math.max(...back.map(p => p.y)) - .08, across = list => Math.max(...list.filter(p => p.y > high).map(p => Math.abs(p.x)))
     assert.ok(across(back) < across(placed(root, 'Shirt')) - .01, what)
   }
+  // Every point has a direction, so that the GLB exporter has nothing to put right.
+  for (const choice of [{}, { waistcoatBack: 'waistcoat' }, { waistcoatBack: 'waistcoat', waistcoatLapels: 'no' }, { waistcoatBack: 'waistcoat', figure: 0, bottom: 'skirt' }]) for (const detail of ['high', 'low']) {
+    human({ ...outfit, ...choice, detail }).root.traverse(({ name, geometry }) => {
+      const normal = geometry?.attributes.normal
+      for (let i = 0; i < normal?.count; i++) assert.ok(Math.abs(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1) < 5e-4, name + ' ' + i + JSON.stringify({ ...choice, detail }))
+    })
+  }
   // Without the choices there is one cloth, and no lapels.
   const { root } = human({ ...outfit, waistcoatBack: 'waistcoat', waistcoatLapels: 'no', detail: 'low', meshes: 'merged' }), parts = part(root, 'Figure').userData.parts
   assert.ok(parts.Waistcoat && !parts.WaistcoatBack && !parts.Lapels)
