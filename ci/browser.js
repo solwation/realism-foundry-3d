@@ -11,7 +11,7 @@ import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
 import { checkChanges } from './changes.js'
 import { inspect } from './glb.js'
-import { listen, openKind, preview, revealNavigation, root } from './preview.js'
+import { listen, openKind, preview, revealNavigation, root, covered, tool } from './preview.js'
 
 const [wanted = 'both', shots = 'out/browser'] = process.argv.slice(2)
 const views = {
@@ -281,18 +281,15 @@ async function check(browser, base, view) {
     await checkPan(page, view === 'phone')
     step = 'animation review'
     const player = page.locator('#animations')
-    const action = player.getByRole('combobox', { name: 'Animation' })
+    const action = player.getByRole('combobox', { name: 'Movement' })
     const active = async expected => assert.equal(await page.getAttribute('#stage', 'data-playing'), String(expected))
     const pixels = () => page.evaluate(() => document.querySelector('canvas').toDataURL())
     async function checkActions() {
       await active(false)
-      assert.equal(await action.inputValue(), '')
+      assert(await page.isHidden('#stop'), 'nothing to stop')
       const names = await action.locator('option').allTextContents()
-      assert.equal(names[0], 'None')
-      assert.equal(names.length, new Set(names).size)
-      assert(await player.evaluate(el => ['#stage canvas', '.viewer-actions'].every(selector =>
-        document.querySelector(selector).getBoundingClientRect().bottom <= el.getBoundingClientRect().top)))
-      const controls = await player.locator('#animation,#play,#stop').evaluateAll(nodes => nodes.map(node => {
+      assert.ok(names.length && names.length === new Set(names).size)
+      const controls = await player.locator('#animation,#play').evaluateAll(nodes => nodes.map(node => {
         const { y, height } = node.getBoundingClientRect()
         return { y, height }
       }))
@@ -300,13 +297,14 @@ async function check(browser, base, view) {
     }
     await pick('Drinks fridge')
     await checkActions()
-    assert.match(await page.textContent('#animation-source'), /Studio demo/)
     const initial = await pixels()
-    await action.selectOption({ label:'Open door' })
+    await page.click('#play')
     await active(true)
+    assert.equal(await action.inputValue(), 'Open door')
+    assert.match(await page.textContent('#animation-source'), /Studio demo/)
     await page.waitForFunction(start => document.querySelector('canvas').toDataURL() !== start, initial)
     await shoot('playback')
-    await page.click('#play') // Replay
+    await page.click('#play') // Play again
     await page.click('#stop')
     await checkActions()
     assert.ok(await pixels() === initial, 'the door must return to the initial pose')
@@ -359,9 +357,9 @@ async function check(browser, base, view) {
     await page.click('#reset')
     step = 'pull a face'
     await pick('Woman')
-    assert.equal(await page.textContent('#play'), 'Load')
+    assert.equal(await action.locator('option').count(), 1, 'her movements are not loaded yet')
     assert.ok(await page.isHidden('#parts'), 'a face has its buttons up close')
-    await page.click('#face')
+    await tool(page, '#face')
     await says('Mouth: closed')
     const { x, y, width, height } = await page.locator('#stage canvas').boundingBox(), size = Math.min(width, height)
     spot.splice(0, 2, x + width / 2 + .068 * size, y + height / 2 + .222 * size) // Her chin
@@ -369,12 +367,25 @@ async function check(browser, base, view) {
     for (const far of [20, 40]) await finger('Move', 0, far)
     await page.waitForFunction(() => /^Mouth: \d+% open$/.test(document.querySelector('#part-buttons button').textContent))
     await finger('End')
-    assert.equal(await page.textContent('#play'), 'Play')
-    assert.ok(await action.locator('option').count() > 5, 'her actions are loaded too')
+    assert.ok(await action.locator('option').count() > 5, 'her movements are loaded too')
     await shoot('pulled-face')
     await page.click('#reset')
     await says('Mouth: closed')
     await session.detach()
+    step = 'play with one tap'
+    await pick('Older man')
+    await page.click('#play')
+    await active(true)
+    assert.equal(await action.inputValue(), 'Walk')
+    await page.click('#stop')
+    await active(false)
+    step = 'help'
+    await tool(page, '#help-toggle')
+    const keys = await page.locator('#controls-help kbd:visible').count()
+    assert.ok(view === 'phone' ? !keys : keys, keys + ' keys in the help')
+    assert.match(await page.locator('#controls-help').innerText(), /Pose[^]*Face/)
+    await page.click('#help-close')
+    step = 'animation review'
     await pick('Espresso machine')
     await checkActions()
     const machine = await pixels()
@@ -382,9 +393,9 @@ async function check(browser, base, view) {
     await page.waitForFunction(start => document.querySelector('canvas').toDataURL() !== start, machine)
     await action.selectOption({ label:'Portafilters' })
     await active(true)
-    await action.press('Home')
+    await page.click('#stop')
     await checkActions()
-    assert.ok(await pixels() === machine, 'None restores both actions')
+    assert.ok(await pixels() === machine, 'Stop restores both actions')
     await page.click('#play')
     await active(true)
     await pick('Stemmed goblet')
@@ -432,7 +443,7 @@ async function check(browser, base, view) {
     const seated = await pixels()
     assert.ok(seated !== upright, 'the last pose stays')
     assert.equal(await drawn(), 0, 'nothing is drawn at rest')
-    assert.ok(await page.isEnabled('#stop'))
+    assert.ok(await page.isVisible('#stop'))
     await wakes(() => pan(page, view === 'phone'))
     await rested()
     assert.equal(await drawn(), 0, 'clothes rest again after a pan')
@@ -737,7 +748,7 @@ async function check(browser, base, view) {
         await set(key, value)
         if (extra === 'start') for (const [other, size] of Object.entries(before)) await set(other, shown(kind, other, size))
         const status = await page.locator('#status').textContent()
-        if (!status.startsWith('Drag to orbit')) note('the studio says "' + status + '"')
+        if (!status.startsWith('Drag to turn')) note('the studio says "' + status + '"')
         const used = JSON.parse(await page.locator('#recipe').textContent()).options[key]
         const now = typeof used === 'number' && !p.integer && !p.enum ? used * 1000 : used
         if (typeof used === 'number' ? Math.abs(now - value) > 1e-6 : now !== value) note('the recipe says ' + used)
@@ -746,28 +757,16 @@ async function check(browser, base, view) {
       for (const [i, [other]] of needs.entries()) await set(other, idle[i])
     }
     if (kind === 'human' || kind === 'child') {
-      const previous = page.viewportSize()
-      for (const [width, height] of view === 'phone' ? [[320, 568], [393, 659]] : [[768, 900], [1440, 900]]) {
-        await page.setViewportSize({ width, height })
-        const face = page.locator('#face'), share = page.locator('#share')
-        for (const close of [true, false]) {
-          const a = await face.boundingBox(), b = await share.boundingBox()
-          assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y,
-            kind + ' Face overlaps Copy link at ' + width)
-          const player = await page.locator('#animations').boundingBox()
-          if (player) assert.ok(Math.max(a.y + a.height, b.y + b.height) <= player.y, kind + ' controls covered by player')
-          await share.click({ trial: true })
-          await face.click()
-          assert.equal(await face.getAttribute('aria-pressed'), String(close))
-        }
+      for (const close of [true, false]) {
+        await tool(page, '#face')
+        assert.equal(await page.getAttribute('#face', 'aria-pressed'), String(close))
       }
-      await page.setViewportSize(previous)
       for (const meshes of ['parts', 'merged']) {
         step = 'face view of ' + meshes
         const merged = meshes === 'merged'
         if (merged) { await set('detail', 'low'); await set('meshes', meshes) }
         const whole = await look()
-        await page.click('#face')
+        await tool(page, '#face')
         const near = await look()
         if (!(near.share > whole.share * 1.5)) note(`the face does not fill the view (${near.share.toFixed(3)} against ${whole.share.toFixed(3)})`)
         await shoot(kind === 'human' ? (merged ? 'face-merged' : 'face') : (merged ? 'child-face-merged' : 'child-face'))
@@ -782,7 +781,9 @@ async function check(browser, base, view) {
         await visible()
         await photoSkin()
       }
-    } else if (await page.locator('#face').isVisible()) note('a face button without a face')
+    } else if (await page.locator('#face:not([hidden])').count()) note('a face button without a face')
+    step = kind + ' buttons'
+    for (const problem of await covered(page, view === 'phone' ? [[320, 568], [393, 659]] : [[768, 900], [1440, 900]])) note(problem)
     step = kind + ' after all controls'
     await download()
     lap(kind)

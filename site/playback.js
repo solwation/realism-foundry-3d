@@ -245,22 +245,13 @@ export function playback(stage, draw, controls, before = () => {}, awaken = () =
   let list = [], asleep = false, playing, frame, start, last, held, cloth, pausedHidden = false, hiddenAt = 0
   function state() {
     stage.dataset.playing = String(frame != null)
+    // The one that is pressed goes away, so the other takes the focus.
+    if (!playing && document.activeElement === stopButton) play.focus({ preventScroll: true })
     stopButton.disabled = !playing
     panel.hidden = !list.length && !asleep
-    select.disabled = asleep
-    if (panel.hidden) return
-    if (asleep) {
-      play.textContent = 'Load'
-      play.title = 'Load what this person can do'
-      description.textContent = ''
-      return
-    }
-    select.selectedIndex = playing ? list.indexOf(playing) + 1 : 0
-    play.textContent = playing ? 'Replay' : 'Play'
-    play.title = play.textContent + ' ' + (playing ?? list[0]).name
-    description.textContent = playing
-      ? playing.source + ' · ' + select.selectedIndex + ' of ' + list.length
-      : list.length === 1 ? list[0].source + ' · 1 action' : list.length + ' actions'
+    play.lastElementChild.textContent = playing ? 'Play again' : 'Play'
+    play.title = play.lastElementChild.textContent + (list.length ? ' · ' + select.value : '')
+    description.textContent = playing ? playing.source + ' · ' + (select.selectedIndex + 1) + ' of ' + list.length : ''
   }
   // Pause animation frames while the tab is hidden to avoid background CPU/GPU work.
   if (typeof document !== 'undefined') {
@@ -347,17 +338,28 @@ export function playback(stage, draw, controls, before = () => {}, awaken = () =
     shift.setScalar(0)
     if (!playing) stop()
   }
-  function startAction(index) {
+  // A person without a skeleton gets one first, and the movements with it.
+  function ready() {
+    if (!asleep) return true
+    const first = select.value
+    if (awaken() === false || asleep) return false
+    if (list.some(item => item.name === first)) select.value = first
+    return true
+  }
+  function startAction() {
+    if (!ready() || !list.length) return
     stop()
-    if (!index) return // None
     before()
-    playing = list[index - 1]
+    playing = list[Math.max(0, select.selectedIndex)]
     frame = requestAnimationFrame(step)
     state()
   }
-  play.onclick = () => asleep ? awaken() : startAction(select.selectedIndex || 1)
+  play.onclick = startAction
   stopButton.onclick = stop
-  select.onchange = () => startAction(select.selectedIndex)
+  select.onchange = startAction
+  // The list fills before it opens.
+  select.onpointerdown = ready
+  select.onkeydown = e => { if (e.key !== 'Tab' && e.key !== 'Shift') ready() }
   function clear() {
     stop()
     list = []
@@ -372,7 +374,6 @@ export function playback(stage, draw, controls, before = () => {}, awaken = () =
     cloth = clothMotion(model.root, { reducedMotion: reduced })
     list = animations(kind, options, model, reduced, cloth)
     if (!list.length) return
-    select.append(new Option('None', ''))
     for (const { name, source } of list) {
       let group = select.lastElementChild
       if (group?.label !== source) {
@@ -384,9 +385,10 @@ export function playback(stage, draw, controls, before = () => {}, awaken = () =
     }
     state()
   }
-  function sleep() {
+  /** `first` names the movement that it will play once it can. */
+  function sleep(first) {
     asleep = !list.length
-    if (asleep) select.append(new Option('None', ''))
+    if (asleep) select.append(new Option(first))
     state()
   }
   return { sleep, load, clear, stop, pan, resetPan }

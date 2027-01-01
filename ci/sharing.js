@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { inspect } from './glb.js'
-import { listen, openKind } from './preview.js'
+import { listen, openKind, covered, tool } from './preview.js'
 
 const recipe = page => page.locator('#recipe').textContent().then(JSON.parse)
 async function exported(page) {
@@ -47,7 +47,7 @@ async function drag(page, key, ...values) {
 
 async function copy(page) {
   await page.bringToFront()
-  await page.click('#share')
+  await tool(page, '#share')
   await page.getByText('Link copied', { exact: true }).waitFor()
   const url = await page.evaluate(() => navigator.clipboard.readText())
   assert.equal(url, page.url())
@@ -67,7 +67,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
     await recipient.route(url => /\/(studio\.js|catalog\.json|[^/]+\.glb)$/.test(url.pathname), async route => {
       try {
         await recipient.locator('#stage[aria-busy=true] #loading[role=status]').waitFor({ timeout: 5000 })
-        assert.equal(await recipient.locator('#stage canvas:visible,.caption:visible,#reset:visible,#share:visible,#edit:visible,#animations:visible,aside:visible').count(), 0)
+        assert.equal(await recipient.locator('#stage canvas:visible,.caption:visible,#reset:visible,#more:visible,#share:visible,#edit:visible,#animations:visible,aside:visible').count(), 0)
         checked++
       } catch (error) { note(String(error)) }
       await route.continue()
@@ -145,8 +145,8 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   await page.selectOption('#animation', { label: 'Steam wands' })
   assert.equal(page.url(), link)
   const narrow = await open(await copy(page), 'narrow')
-  assert.equal(await page.inputValue('#animation'), '')
-  assert.equal(await narrow.inputValue('#animation'), '')
+  assert.ok(await page.isHidden('#stop') && await narrow.isHidden('#stop'), 'a link opens at rest')
+  for (const problem of await covered(narrow, [[320, 568], [768, 900], [1440, 900]])) assert.fail(problem)
   // At this width the shared viewer's header wraps to two lines.
   await narrow.setViewportSize({ width: 320, height: 698 })
   assert(await narrow.evaluate(() => {
@@ -157,7 +157,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   await narrow.selectOption('#animation', { label: 'Portafilters' })
   assert.equal(await narrow.getAttribute('#stage', 'data-playing'), 'true')
   await narrow.click('#edit')
-  assert.equal(await narrow.inputValue('#animation'), '')
+  assert.ok(await narrow.isHidden('#stop'))
   assert.equal(await narrow.inputValue('#option-width'), '280')
   assert.equal(await narrow.inputValue('#option-groups'), '1')
   assert(await narrow.locator('#option-groups option[value="2"]').isDisabled())

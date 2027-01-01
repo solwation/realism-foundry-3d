@@ -34,79 +34,84 @@
     <canvas tabindex="0" aria-label="Drag or use arrow keys to rotate. To pan, hold Space while dragging or pressing an arrow key, or slide two fingers. Scroll or pinch to zoom."></canvas>
 
     <div class="stage-top">
-      <div class="stage-title-group">
-        <button id="back-to-library" class="icon-pill" type="button">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-          <span>Library</span>
-        </button>
-        <div class="caption">
-          <div class="caption-meta">
-            <span id="source" hidden><span>Changed by you</span> <button id="reset-params" type="button" class="link-btn">Undo all</button></span>
-            <span id="stage-category" class="stage-badge" hidden></span>
-            <button id="model-version" type="button" class="version" aria-haspopup="dialog" title="What changed in this model" hidden></button>
-          </div>
-          <h1 id="title" tabindex="-1"></h1>
-        </div>
+      <button id="back-to-library" class="stage-btn" type="button">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        <span class="btn-label">Library</span>
+      </button>
+      <div class="caption">
+        <h1 id="title" tabindex="-1"></h1>
+        <button id="model-version" type="button" class="version" aria-haspopup="dialog" title="What changed in this model" hidden></button>
+        <span id="source" hidden><span>Changed by you</span> <button id="reset-params" type="button">Undo all</button></span>
       </div>
-
-      <div class="stage-tools" role="toolbar" aria-label="Viewport controls">
-        <button id="face" class="stage-btn" type="button" aria-pressed="false" hidden>Face</button>
-        <button id="reset" class="stage-btn" type="button" title="Reset camera">
+      <div class="stage-tools" role="toolbar" aria-label="View">
+        <button id="reset" class="stage-btn" type="button" title="Put the model and the view back">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
           <span class="btn-label">Reset view</span>
         </button>
-        <button id="help-toggle" class="stage-btn icon-only" type="button" aria-expanded="false" aria-controls="controls-help" title="Navigation controls">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
-          <span class="sr-only">Controls help</span>
-        </button>
-        <button id="fullscreen" class="stage-btn icon-only" type="button" aria-pressed="false" title="Toggle immersive view">
+        <button id="fullscreen" class="stage-btn" type="button" aria-pressed="false" title="Whole screen">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-          <span class="sr-only">Immersive view</span>
+          <span class="btn-label">Whole screen</span>
         </button>
-        <button id="toggle-panel" class="stage-btn icon-only" type="button" aria-expanded="true" aria-controls="inspector-panel" title="Toggle side panel">
+        <button id="more" class="stage-btn" type="button" popovertarget="tools" title="More">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          <span class="btn-label">More</span>
+        </button>
+        <!-- A row where there is room, and what More opens where there is not. -->
+        <div id="tools" popover>
+          <button id="face" class="stage-btn" type="button" aria-pressed="false" title="See the face up close" hidden>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 0 0 7 0"/></svg>
+            <span>Face</span>
+          </button>
+          <button id="share" class="stage-btn" type="button" disabled>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14 14 10M8 10l-3 3a4.25 4.25 0 0 0 6 6l3-3M16 14l3-3a4.25 4.25 0 0 0-6-6l-3 3"/></svg>
+            <span role="status">Copy link</span>
+          </button>
+          <button id="help-toggle" class="stage-btn" type="button" aria-expanded="false" aria-controls="controls-help">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+            <span>Help</span>
+          </button>
+        </div>
+        <button id="toggle-panel" class="stage-btn icon-only" type="button" aria-expanded="true" aria-controls="inspector-panel" title="Show or hide the settings">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>
-          <span class="sr-only">Toggle panel</span>
+          <span class="sr-only">Settings beside the model</span>
         </button>
       </div>
     </div>
 
-    <div id="controls-help" class="help-popover" role="dialog" aria-label="3D navigation controls" hidden>
+    <div id="controls-help" class="help-popover" role="dialog" aria-label="How to move the model" hidden>
       <div class="help-head">
-        <strong>3D Controls</strong>
+        <strong>How to move the model</strong>
         <button id="help-close" type="button" class="close-btn" aria-label="Close help">×</button>
       </div>
-      <ul>
-        <li><span>Orbit</span><kbd>Drag</kbd> / <kbd>← ↑ ↓ →</kbd></li>
-        <li><span>Pan</span><kbd>Space</kbd> + drag · 2 fingers</li>
-        <li><span>Zoom</span><kbd>Scroll</kbd> / Pinch</li>
-        <li><span>Open</span><kbd>Click</kbd> or drag a door or another part that moves</li>
-        <li><span>Pose</span>Drag hands, feet or head on flat ground. Drag the crown to tilt. Load a statue first.</li>
-        <li><span>Face</span>Up close, drag the chin, brows, eyes or a corner of the mouth</li>
-        <li><span>Reset</span><kbd>Reset view</kbd> button</li>
-      </ul>
+      <dl>
+        <dt>Turn</dt><dd class="with-mouse">Drag, or <kbd>← ↑ ↓ →</kbd></dd><dd class="with-finger">Drag with one finger</dd>
+        <dt>Move</dt><dd class="with-mouse"><kbd>Space</kbd> and drag, or <kbd>Space</kbd> <kbd>← ↑ ↓ →</kbd></dd><dd class="with-finger">Drag with two fingers</dd>
+        <dt>Zoom</dt><dd class="with-mouse">Scroll</dd><dd class="with-finger">Pinch</dd>
+        <dt data-for="parts">Open</dt><dd data-for="parts" class="with-mouse">Click or drag what opens or moves</dd><dd data-for="parts" class="with-finger">Tap or drag what opens or moves</dd>
+        <dt data-for="pose asleep">Pose</dt><dd data-for="pose">Drag hands, feet or head</dd><dd data-for="asleep">Play a movement once, then drag hands, feet or head</dd>
+        <dt data-for="face">Face</dt><dd data-for="face">Choose Face, then drag the chin, the brows, the eyes or a corner of the mouth</dd>
+      </dl>
     </div>
 
-    <div class="viewer-actions">
-      <p id="status" role="status"></p>
-      <div class="viewer-action-btns">
-        <button id="share" type="button" disabled>
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14 14 10M8 10l-3 3a4.25 4.25 0 0 0 6 6l3-3M16 14l3-3a4.25 4.25 0 0 0-6-6l-3 3"/></svg>
-          <span role="status">Copy link</span>
+    <p id="status" role="status"></p>
+
+    <div class="stage-bottom">
+      <section id="animations" aria-label="Movements" hidden>
+        <button id="play" type="button">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>
+          <span>Play</span>
         </button>
-        <button id="edit" type="button" hidden>Customize</button>
-      </div>
+        <label class="sr-only" for="animation">Movement</label>
+        <select id="animation" aria-describedby="animation-source"></select>
+        <button id="stop" type="button" title="Stop and go back to the first pose" disabled>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5"/></svg>
+          <span>Stop</span>
+        </button>
+        <span id="animation-source" class="sr-only" role="status"></span>
+        <div id="parts" role="group" aria-label="Parts that move" hidden><span id="part-buttons"></span></div>
+      </section>
+      <button id="edit" type="button" hidden>Customize</button>
     </div>
-
-    <section id="animations" aria-label="Animations" hidden>
-      <div><label for="animation">Animation</label><span id="animation-source" role="status"></span></div>
-      <select id="animation" aria-describedby="animation-source"></select>
-      <button id="play" type="button">Play</button>
-      <button id="stop" type="button" title="Stop and restore the initial pose">Stop</button>
-      <div id="parts" role="group" aria-label="Parts that move" hidden>
-        <span class="with-mouse">Click or drag a part, or</span><span class="with-finger">Tap or drag a part of the model, or use</span>
-        <span id="part-buttons"></span>
-      </div>
-    </section>
 
     <div id="load-error" role="alert" hidden>
       <h1>Could not load model</h1>

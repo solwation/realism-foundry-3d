@@ -206,6 +206,7 @@ nav a:hover { text-decoration: underline; }
 
 /* Main layout */
 main {
+  grid-row: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(360px, 35vw, 480px);
   min-height: 0;
@@ -234,21 +235,21 @@ body.immersive header.topbar { display: none; }
   position: relative;
   background: var(--stage-bg);
   isolation: isolate;
+  container: stage / inline-size;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
-  overflow: hidden;
+  /* Not hidden: the bar on top has to stay the page's own for iOS. */
+  overflow: clip;
 }
 
 #stage canvas {
-  position: absolute;
-  inset: 0;
+  grid-area: 2 / 1;
   width: 100%;
   height: 100%;
+  min-height: 0;
   cursor: grab;
   touch-action: none;
-  grid-column: 1 / 2;
-  grid-row: 1 / 2;
 }
 #stage canvas:active { cursor: grabbing; }
 
@@ -317,104 +318,101 @@ body.viewer #stage[aria-busy=true] ~ aside,
   border: 1px solid var(--accent);
 }
 
-/* Stage top HUD */
+/* The bar above the model: the way back, the name and the tools */
 .stage-top {
-  grid-column: 1 / 2;
-  grid-row: 1 / 2;
-  align-self: start;
+  position: sticky;
+  top: 0;
   z-index: 2;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--gap);
-  padding: var(--space-18) clamp(var(--space-14), 2.5vw, 28px) 0;
-  pointer-events: none;
+  min-height: calc(var(--tap) + 2 * var(--space-6));
+  padding: var(--space-6) clamp(var(--space-12), 2.5cqi, var(--space-24));
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
-
-.stage-title-group {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-10);
-  min-width: 0;
-}
-
 .caption {
+  flex: 1;
   min-width: 0;
-  pointer-events: none;
-}
-.caption-meta {
   display: flex;
   align-items: center;
-  gap: var(--space-8);
   flex-wrap: wrap;
-}
-small {
-  font-size: var(--small);
-  font-weight: 700;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: var(--copper);
-}
-.stage-badge {
-  font-size: var(--small);
-  font-weight: 600;
-  padding: var(--space-2) var(--space-8);
-  border-radius: var(--radius-pill);
-  background: var(--overlay);
-  color: var(--text);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(6px);
+  gap: var(--space-2) var(--space-10);
 }
 h1 {
-  font: 700 clamp(20px, 2vw, 30px)/1.12 var(--family);
-  letter-spacing: -0.025em;
-  margin: var(--space-3) 0 0;
+  font: 700 var(--heading)/1.2 var(--family);
+  letter-spacing: -0.02em;
+  margin: 0;
   overflow-wrap: anywhere;
 }
-
-.stage-tools {
+.stage-tools, #tools, #tools:not(:popover-open) {
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  flex-shrink: 0;
-  pointer-events: auto;
+  flex: none;
 }
-
-.stage-btn, .icon-pill {
-  pointer-events: auto;
+#tools { position: static; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; }
+.stage-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-6);
-  min-height: 40px;
-  padding: var(--space-8) var(--space-12);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: var(--space-6) var(--space-12);
   font-size: var(--compact);
   font-weight: 600;
-  color: var(--text);
-  background: var(--overlay);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(8px);
+  white-space: nowrap;
+  background: var(--surface);
+  border-color: var(--border);
 }
-.stage-btn.icon-only {
-  width: 40px;
-  padding: 0;
-}
+.stage-btn svg { flex: none; }
 .stage-btn[aria-pressed=true] {
   border-color: var(--copper);
   background: var(--surface-selected);
   color: var(--copper);
 }
+#more { display: none; }
 
-/* Controls help popover */
+@container stage (max-width: 900px) {
+  .stage-btn { padding-inline: var(--space-10); }
+  .stage-btn .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container stage (max-width: 620px) {
+  .stage-top { gap: var(--space-8); }
+  #title { font-size: var(--body); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #source > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #model-version { min-height: 24px; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+  #more { display: inline-flex; }
+  #tools:not(:popover-open) { display: none; }
+  #tools:popover-open {
+    position: fixed;
+    inset: auto;
+    display: grid;
+    gap: var(--space-4);
+    min-width: 190px;
+    padding: var(--space-6);
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+  }
+  #tools .stage-btn { justify-content: flex-start; gap: var(--space-12); border-color: transparent; font-size: var(--label); }
+  #tools .stage-btn:hover:not(:disabled) { background: var(--surface-subtle); }
+}
+
+/* How to move the model */
 .help-popover {
-  position: absolute;
-  top: 66px;
-  right: clamp(14px, 2.5vw, 28px);
+  grid-area: 2 / 1;
+  justify-self: end;
+  align-self: start;
+  margin: var(--space-10);
   z-index: 5;
-  width: min(270px, calc(100% - 28px));
-  padding: var(--space-14) var(--space-16);
+  width: min(330px, calc(100% - 20px));
+  max-height: calc(100% - 20px);
+  overflow: auto;
+  padding: var(--space-10) var(--space-16) var(--space-14);
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border-strong);
@@ -426,23 +424,17 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--space-10);
 }
-.help-popover ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-7);
+.help-popover dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-7) var(--space-14); }
+.help-popover dt { font-weight: 600; color: var(--text-muted); }
+.help-popover dd { margin: 0; }
+.with-finger { display: none; }
+@media (pointer: coarse) {
+  .with-mouse { display: none; }
+  .with-finger { display: block; }
 }
-.help-popover li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-10);
-}
-.help-popover li span { color: var(--text-muted); font-weight: 600; }
 kbd {
+  white-space: nowrap;
   font: 600 var(--small)/1.2 var(--mono);
   padding: var(--space-3) var(--space-6);
   border-radius: var(--radius-sm);
@@ -466,56 +458,37 @@ kbd {
 }
 .close-btn:hover { background: var(--surface-subtle); border-color: var(--border); }
 
-/* Bottom stage actions */
-.viewer-actions {
-  grid-column: 1 / 2;
-  grid-row: 1 / 2;
-  align-self: end;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-10);
-  padding: 0 clamp(var(--space-14), 2.5vw, var(--space-24)) var(--space-14);
-  pointer-events: none;
+.close-btn {
+  width: var(--tap);
+  height: var(--tap);
+  margin-right: calc(-1 * var(--space-12));
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-size: var(--icon);
+  line-height: 1;
 }
+.close-btn:hover { background: var(--surface-subtle); border-color: var(--border); }
 
-.viewer-action-btns {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  flex-shrink: 0;
-  margin-left: auto;
-}
-
-.viewer-actions button {
-  pointer-events: auto;
-  font-weight: 600;
-  min-height: var(--tap);
-  padding: var(--space-8) var(--space-14);
-  font-size: var(--label);
-  color: var(--accent);
-  background: var(--overlay);
-  border-color: var(--border);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(8px);
-}
-
+/* A short hint until the model is moved, and what went wrong */
 #status {
-  margin: 0;
+  grid-area: 2 / 1;
+  align-self: end;
+  justify-self: center;
+  z-index: 2;
+  max-width: calc(100% - 24px);
+  margin: 0 0 var(--space-10);
+  padding: var(--space-5) var(--space-12);
   font-size: var(--compact);
   color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-  max-width: 100%;
+  text-align: center;
   background: var(--overlay);
-  padding: var(--space-5) var(--space-10);
-  border-radius: var(--radius-pill);
-  backdrop-filter: blur(6px);
+  border-radius: var(--radius-lg);
+  pointer-events: none;
 }
 #status:empty { display: none; }
+#status.seen:not(.notice) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
 #status.notice {
   background: var(--copper-soft);
   color: var(--copper);
@@ -523,84 +496,45 @@ kbd {
   font-weight: 600;
 }
 
-#share:not([hidden]) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-7);
-}
-#share svg { color: inherit; width: 16px; height: 16px; flex: none; }
-#edit {
-  color: var(--on-accent);
-  background: var(--accent);
-  padding-inline: 22px;
-  border-color: var(--accent);
-}
-#edit:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-
-/* Animation bar */
-#animations:not([hidden]) {
-  grid-column: 1 / 2;
-  grid-row: 2;
-  justify-self: center;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 82px auto;
-  gap: var(--space-5) var(--space-8);
-  width: min(468px, 100% - 24px);
-  margin: 0 0 var(--space-12);
-  padding: var(--space-9) var(--space-12) 11px;
-  background: var(--surface);
-  color: var(--accent);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  z-index: 2;
-}
-#animations div {
-  grid-column: 1 / -1;
+/* The bar below the model: what it can do */
+.stage-bottom {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+  padding: var(--space-6) clamp(var(--space-12), 2.5cqi, var(--space-24));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.stage-bottom:not(:has(> :not([hidden]))) { display: none; }
+#animations {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
   gap: var(--space-8);
 }
-#animations label { margin: 0; font-weight: 700; font-size: var(--compact); }
-#animation-source {
-  color: var(--copper);
-  font-weight: 600;
-  font-size: var(--compact);
-  text-align: right;
+.stage-bottom button, #animation { flex: none; min-height: var(--tap); font-weight: 600; font-size: var(--label); }
+#animation { flex: 0 1 220px; min-width: 96px; text-transform: none; text-overflow: ellipsis; }
+#play, #stop { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-6); min-width: var(--tap); }
+/* It keeps its place, so that what stands after it does not move under the pointer. */
+#stop:disabled { visibility: hidden; }
+#play, #edit { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#play:hover:not(:disabled), #edit:hover:not(:disabled) { background: var(--accent-hover); }
+#edit { margin-left: auto; padding-inline: var(--space-20); }
+/* What a click on the model opens, also for the keyboard and for a screen reader. The row scrolls sideways. */
+#parts { flex: 1; min-width: 96px; }
+#part-buttons { display: flex; gap: var(--space-6); overflow-x: auto; margin-block: -3px; padding: var(--space-3); scrollbar-width: none; }
+#part-buttons button { font-size: var(--compact); border-radius: var(--radius-pill); white-space: nowrap; }
+@container stage (max-width: 620px) {
+  .stage-bottom { gap: var(--space-8); }
+  #animations { gap: var(--space-6); }
+  #play span, #stop span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #play, #stop { padding: 0; }
+  #animation { padding-inline: var(--space-8); }
 }
-#animation {
-  width: 100%;
-  text-transform: none;
-  text-overflow: ellipsis;
-  border-color: var(--border-strong);
-}
-#animations button, #animation {
-  font-weight: 600;
-  min-height: var(--tap);
-  font-size: var(--label);
-}
-#play {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-#play:hover:not(:disabled) { background: var(--accent-hover); }
-/* What a click on the model opens, also for the keyboard and for a screen reader. */
-#animations #parts { align-items: center; justify-content: flex-start; font-size: var(--compact); color: var(--text-muted); }
-#animations #parts[hidden] { display: none; }
-/* An espresso machine has six. The row scrolls, so that the model keeps its room. */
-#part-buttons { display: flex; gap: var(--space-6); overflow-x: auto; min-width: 0; padding: var(--space-3); margin: -3px; scrollbar-width: thin; }
-#animations #part-buttons button { flex: none; min-height: 32px; padding: var(--space-4) var(--space-12); font-size: var(--compact); border-radius: var(--radius-pill); }
-#parts .with-mouse { flex: none; }
-#parts .with-finger { display: none; }
-@media (pointer: coarse) {
-  #parts .with-mouse { display: none; }
-  #animations #parts { flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
-  #parts .with-finger { display: block; flex: 1 0 100%; }
-  #animations #part-buttons button { min-height: var(--tap); }
-}
+/* Customize gets a row of its own where it does not fit beside them. */
+#animations:has(#parts:not([hidden])) { flex-basis: 260px; }
 #stage canvas.on-part, #stage canvas.on-part:active { cursor: pointer; }
 #stage canvas.pulling, #stage canvas.pulling:active { cursor: grabbing; }
 
@@ -919,7 +853,7 @@ aside {
 
 /* Generator / Customizer */
 #source { font-size: var(--compact); font-weight: 600; color: var(--copper); white-space: nowrap; }
-#reset-params { min-height: 30px; margin-left: var(--space-6); padding: 0 var(--space-10); font: inherit; background: var(--surface); border: 1px solid var(--copper-border); border-radius: var(--radius-pill); pointer-events: auto; }
+#reset-params { min-height: 30px; padding: 0 var(--space-10); font: inherit; border-color: var(--copper-border); border-radius: var(--radius-pill); }
 #title:focus { outline: none; }
 .subtle-btn {
   padding: var(--space-6) var(--space-10);
@@ -998,7 +932,7 @@ textarea {
 }
 
 /* The other saved models of the same kind */
-#variants:not([hidden]) { display: flex; flex-wrap: nowrap; gap: var(--space-8); overflow-x: auto; margin: 0 0 var(--space-8); padding: var(--space-3); scrollbar-width: none; }
+#variants:not([hidden]) { display: flex; flex-wrap: nowrap; gap: var(--space-8); overflow-x: auto; margin: 0 0 var(--space-8); margin-block: -3px; padding: var(--space-3); scrollbar-width: none; }
 #variants button { flex: none; width: 62px; height: 48px; padding: var(--space-2); background: var(--thumb); border-color: var(--border); overflow: hidden; }
 #variants button[aria-pressed=true] { background: var(--thumb-selected); border-color: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
 #variants img { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -1333,8 +1267,6 @@ dialog p { margin: var(--space-10) 0; }
   main {
     grid-template-columns: minmax(0, 1fr) clamp(310px, 40vw, 390px);
   }
-  .stage-btn .btn-label { display: none; }
-  .stage-btn { padding: var(--space-8) var(--space-10); }
   #scroll-panel { padding: var(--space-14); }
   .commands { padding: var(--space-10) var(--space-14); }
 }
@@ -1347,15 +1279,21 @@ dialog p { margin: var(--space-10) 0; }
   }
   #customize { display: block; }
   /* With the settings folded away the model has the screen. */
-  body.page-tools.sheet-closed main, body.page-tools.sheet-closed main:has(#face:not([hidden])) { grid-template-rows: minmax(0, 1fr) auto; }
   body.sheet-closed aside { grid-template-rows: auto; }
   body.sheet-closed #scroll-panel { display: none; }
 
   /* The model above and its settings below */
   body.page-tools main {
     grid-template-columns: 100%;
-    grid-template-rows: 42% minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
+  body.page-tools #stage { grid-template-rows: auto 40dvh auto; }
+  /* With the settings folded away the model has the screen. */
+  body.page-tools.sheet-closed main { grid-template-rows: minmax(0, 1fr) auto; }
+  body.page-tools.sheet-closed #stage { grid-template-rows: auto minmax(0, 1fr) auto; }
+  /* The way back stands beside the name, so the header is not needed here. */
+  body.page-tools header.topbar { display: none; }
+  body.page-tools .stage-top { padding-top: calc(var(--space-6) + var(--clock)); }
   body.page-tools aside {
     border-left: 0;
     border-top: 1px solid var(--border);
@@ -1371,49 +1309,6 @@ dialog p { margin: var(--space-10) 0; }
   .chip-row::-webkit-scrollbar { display: none; }
 
   #toggle-panel { display: none; }
-  #status:not(.notice) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-  }
-  .stage-top { padding: var(--space-12) var(--space-12) 0; flex-wrap: wrap; row-gap: var(--space-8); align-items: center; }
-  .stage-title-group { display: contents; }
-  #back-to-library { order: 1; }
-  .stage-tools { order: 2; margin-left: auto; position: relative; }
-  /* Leave the head clear in the short preview above the editor. */
-  body:not(.viewer) .stage-tools #face { position: absolute; right: 0; top: calc(100% + 6px); }
-  /* The short editor can put Copy link at the height of the second tool row. */
-  body.page-tools main:has(#face:not([hidden])) {
-    grid-template-rows: max(260px, 42%) minmax(0, 1fr);
-  }
-  .page-tools #stage:has(#face:not([hidden])) .viewer-action-btns {
-    order: -1;
-    margin-inline: 0 auto;
-  }
-  .page-tools #stage:has(#face:not([hidden])) #share { padding-inline: var(--space-6); font-size: var(--compact); }
-  body:not(.viewer) #parts .with-finger { display: none; }
-  .caption { order: 3; flex: 1 0 100%; }
-  /* The name stands between the way back and the tools, clear of the model. */
-  #stage .caption { order: 1; flex: 1 1 0; display: flex; flex-direction: column-reverse; }
-  #stage-category { display: none; }
-  #source span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #reset-params { margin-left: 0; }
-  #back-to-library { width: var(--tap); height: var(--tap); padding: 0; justify-content: center; }
-  #back-to-library span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #title { font-size: var(--body); line-height: 1.2; }
-  #model-version { min-height: 24px; padding: 0 var(--space-2); border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
-  h1 { font-size: var(--icon); }
-  .viewer-actions { padding: 0 var(--space-12) var(--space-10); }
-  #animations:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr) 68px auto;
-    width: calc(100% - 16px);
-    padding: var(--space-6) var(--space-8) var(--space-8);
-    margin-bottom: var(--space-8);
-    gap: var(--space-4) var(--space-6);
-  }
-  #animations button, #animation { font-size: var(--label); padding-inline: 8px; }
   footer {
     min-height: 36px;
     padding: var(--space-6) var(--space-14);
@@ -1433,7 +1328,6 @@ dialog p { margin: var(--space-10) 0; }
   #saved:not(.list-view) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
   .card-body { padding: var(--space-6) var(--space-8) var(--space-8); }
   .card-title { font-size: var(--compact); }
-  h1 { font-size: var(--heading); }
   .commands button { font-size: var(--compact); padding: var(--space-8) var(--space-8); }
 }
 
@@ -1463,33 +1357,8 @@ dialog p { margin: var(--space-10) 0; }
   .commands button { min-height: 36px; font-size: var(--small); padding: var(--space-6) var(--space-6); gap: var(--space-4); }
   .commands button svg { width: 14px; height: 14px; }
 
-  .stage-top { padding: var(--space-8) var(--space-12) 0; }
-  .stage-btn .btn-label { display: none; }
-  .stage-btn { min-height: 34px; width: 34px; padding: 0; }
-  .stage-btn#face { width: auto; padding: var(--space-4) var(--space-10); }
-  h1 { font-size: var(--heading); }
-  small { font-size: var(--small); }
-  .stage-badge { display: none; }
-
-  #status:not(.notice) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-  }
-  .viewer-actions { padding: 0 var(--space-12) var(--space-8); }
-  .viewer-actions button { min-height: 36px; font-size: var(--compact); padding: var(--space-6) var(--space-10); }
-
-  #animations:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr) 64px auto;
-    width: min(380px, calc(100% - 16px));
-    padding: var(--space-5) var(--space-8) var(--space-6);
-    margin-bottom: var(--space-6);
-    gap: var(--space-3) var(--space-6);
-  }
-  #animations div { font-size: var(--small); }
-  #animations button, #animation { min-height: 34px; font-size: var(--compact); padding: var(--space-4) var(--space-8); }
+  .stage-top { padding-block: var(--space-3); min-height: 0; }
+  .stage-bottom { padding-block: var(--space-3); }
 
   #saved { grid-template-columns: 1fr; gap: var(--space-6); }
   #saved button:not([hidden]) {

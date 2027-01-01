@@ -13,8 +13,8 @@ brass reflects light, every project using that recipe should benefit.
 Open a model in the library to rotate it, change its settings and download it as GLB. Copy its JSON recipe to give the same task to
 an AI assistant. The studio runs in your browser.
 
-Use the [animation controls](RECIPES.md#reviewing-motion) below the preview
-to play clips or try moving parts. **Stop** restores the original pose.
+Use the [bar below the model](RECIPES.md#reviewing-motion)
+to play its movements or try its moving parts. **Stop** restores the original pose.
 
 Choose **Copy link** beside an open model. The [shared model](RECIPES.md#sharing-a-model)
 opens without the sidebar. Choose **Customize** to adjust it and copy the updated

@@ -192,10 +192,6 @@ function frame(bounds) {
   player.resetPan()
   bounds ??= new T.Box3().setFromObject(root, true)
   const framed = computeCameraFrame(bounds, kind, params, camera.aspect)
-  // Keep the grazing muzzle clear of the link above the player.
-  if (kind === 'pony' && params.pose === 'graze' && matchMedia('(max-width: 700px)').matches) {
-    framed.position.set(1.2, .18, .38).multiplyScalar(framed.distance).add(framed.target)
-  }
   controls.target.copy(framed.target)
   let d = framed.distance
   const eyes = partBox(root, 'Eyes')
@@ -217,15 +213,19 @@ function frame(bounds) {
   draw()
 }
 $('reset').onclick = () => { close = false; player.stop(); parts.reset(); frame() }
-$('face').onclick = () => { close = !close; frame() }
+$('face').onclick = () => { close = !close; $('tools').hidePopover(); frame() }
 
-function resize() {
-  if (!renderer || contextLost || !canvas.clientWidth || !canvas.clientHeight) return
+/** Gives the picture the size of its place on the page. */
+function fit() {
+  if (!renderer || contextLost || !canvas.clientWidth || !canvas.clientHeight) return false
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
   camera.aspect = canvas.clientWidth / canvas.clientHeight
   camera.updateProjectionMatrix()
-  if (root) {
+  return true
+}
+function resize() {
+  if (fit() && root) {
     const offset = camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance)
     frame()
     camera.position.copy(controls.target).addScaledVector(offset, controls.maxDistance)
@@ -257,16 +257,17 @@ function mount(model, reset = true) {
   parts.clear()
   player.load(kind, params, model, motion.matches)
   parts.load(kind, params, model, motion.matches)
-  if (parts.asleep()) player.sleep()
+  if (parts.asleep()) player.sleep(standing(kind, params) ? 'Walk' : 'Look around')
   mounted = model
   const old = root
   if (old) scene.remove(old)
   root = model.root
   scene.add(root)
   const bounds = new T.Box3().setFromObject(root, true)
-  const clear = lightPreview.mount(root, bounds, kind, params)
-  $('stage').style.color = clear ? 'white' : ''
-  $('source').style.color = clear ? '#ffd4ad' : ''
+  lightPreview.mount(root, bounds, kind, params)
+  // The bar below the model may have come or gone.
+  const { clientWidth: wide, clientHeight: high } = canvas, ratio = renderer.getPixelRatio()
+  if (canvas.width !== Math.floor(wide * ratio) || canvas.height !== Math.floor(high * ratio)) { if (reset) fit(); else resize() }
   if (reset) frame(bounds); else draw()
   if (old) {
     disposeObject(old, { keepTextures: new Set([scene.environment]) })
@@ -280,11 +281,18 @@ function closeHelp() {
   $('help-toggle').setAttribute('aria-expanded', 'false')
 }
 $('help-toggle').onclick = () => {
-  const open = $('controls-help').hidden
+  const open = $('controls-help').hidden, can = { face: !$('face').hidden, parts: !$('parts').hidden }
+  if (standing(kind, params)) can[parts.asleep() ? 'asleep' : 'pose'] = true
+  for (const node of $('controls-help').querySelectorAll('[data-for]')) node.hidden = !node.dataset.for.split(' ').some(what => can[what])
+  $('tools').hidePopover()
   $('controls-help').hidden = !open
   $('help-toggle').setAttribute('aria-expanded', String(open))
 }
-$('help-close').onclick = () => { closeHelp(); $('help-toggle').focus() }
+$('help-close').onclick = () => { closeHelp(); ($('help-toggle').checkVisibility() ? $('help-toggle') : $('more')).focus() }
+$('tools').addEventListener('beforetoggle', e => {
+  const { bottom, right } = $('more').getBoundingClientRect()
+  if (e.newState === 'open') Object.assign($('tools').style, { top: bottom + 6 + 'px', right: innerWidth - right + 'px' })
+})
 
 function setImmersive(on) {
   document.body.classList.toggle('immersive', on)
@@ -369,6 +377,9 @@ $('share').onclick = async () => {
 function setStatus(text, isNotice = false) {
   status.textContent = text
   status.classList.toggle('notice', isNotice)
+  status.classList.toggle('seen', hintsSeen.has(text))
+  clearTimeout(hintShown)
+  if (!isNotice) hintShown = setTimeout(() => status.classList.add('seen'), 6000)
 }
 
 function describe(update = true) {
@@ -384,9 +395,6 @@ function describe(update = true) {
   $('title').textContent = (active ?? origin)?.name ?? kindNames[kind]
   const own = page === 'tools' && changed()
   $('source').hidden = !own
-  const meta = active || origin ? lib?.get(active ?? origin) : null
-  $('stage-category').hidden = !meta || own
-  if (meta) $('stage-category').textContent = `${meta.group} · ${meta.section}`
   showVersion()
   $('recipe').textContent = JSON.stringify({ kind, options: params }, null, 2)
   $('copy').textContent = 'Copy JSON'
@@ -407,10 +415,21 @@ function showVersion() {
 }
 
 function controlsHint() {
-  if (!standing(kind, params)) return hint
-  return 'Drag to orbit · ' + (root.getObjectByName('hips')?.isBone ? 'Drag hands, feet or head' : 'Load to drag hands, feet or head')
+  if (standing(kind, params) && root.getObjectByName('hips')?.isBone) return 'Drag to turn · Drag hands, feet or head'
+  return $('part-buttons').childElementCount && !$('parts').hidden ? `Drag to turn · ${finger ? 'Tap' : 'Click'} or drag what opens or moves` : hint
 }
-const hint = 'Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
+const finger = matchMedia('(pointer: coarse)').matches
+const hint = finger ? 'Drag to turn · Two fingers to move · Pinch to zoom' : 'Drag to turn · Space + drag to move · Scroll to zoom'
+// Each hint is shown for a few seconds, until the model is moved for the first time.
+let hintShown
+const hintsSeen = new Set()
+try { for (const text of JSON.parse(localStorage.getItem('hints')) ?? []) hintsSeen.add(text) } catch { /* No storage, so they show once a visit. */ }
+canvas.addEventListener('pointerup', () => {
+  if (status.matches('.notice') || !root) return
+  hintsSeen.add(status.textContent)
+  status.classList.add('seen')
+  try { localStorage.setItem('hints', JSON.stringify([...hintsSeen])) } catch { /* As above. */ }
+})
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 motion.addEventListener('change', () => {
   parts.reset()
@@ -420,7 +439,7 @@ motion.addEventListener('change', () => {
   if (kind === 'winter' && !active) generate(false)
   else if (mounted && (kind === 'lamp' || kind === 'winter' || kind === 'newYear' || kind === 'human' || kind === 'child' || kind === 'espresso')) {
     player.load(kind, params, mounted, motion.matches)
-    if (parts.asleep()) player.sleep()
+    if (parts.asleep()) player.sleep(standing(kind, params) ? 'Walk' : 'Look around')
   }
 })
 
