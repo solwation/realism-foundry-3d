@@ -45,6 +45,16 @@ test('a live face is chosen, needs the rig and refuses what it does not know', (
   assert.deepEqual(face.get(), { smile: 0, speech: 0, blink: 0, pucker: 0 })
 })
 
+test('smiling eyes keep unit normals before export, even during a blink', () => {
+  for (const options of [{ smile: .5 }, { smile: .5, blink: .4 }, { smile: 1, blink: 1 }]) {
+    const { root } = human(options), direction = new Vector3()
+    for (const name of ['Eyes', 'Lashes']) {
+      const normal = root.getObjectByName(name).geometry.attributes.normal, what = name + ' ' + JSON.stringify(options)
+      for (let i = 0; i < normal.count; i++) near(direction.fromBufferAttribute(normal, i).length(), 1, 1e-5, what)
+    }
+  }
+})
+
 test('every expression, alone or together, is the figure built with it, and at 0 the figure at rest', () => {
   const mixes = [{}, ...names.map(name => ({ [name]: 1 })), { smile: 1, speech: 1, blink: 1, pucker: 1 }, { smile: .5, speech: .3, pucker: .8 }]
   for (const options of people) {

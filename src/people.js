@@ -943,7 +943,15 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     if (!fine) continue
     // A smile adds to a blink, as it does in a live face.
     const salt = side > 0 ? 40 : 60, rest = look.lines[side], smiling = squintLines(rest)
-    const pushed = (grow, part) => o.smile ? (from => ({ ...part, ...Object.fromEntries(['position', 'normal'].map(key => [key, part[key].map((v, i) => v + o.smile*(from[1][key][i] - from[0][key][i]))])) }))([rest, smiling].map(grow)) : part
+    const pushed = (grow, part) => {
+      if (!o.smile) return part
+      const start = grow(rest), end = grow(smiling)
+      const blend = key => part[key].map((v, i) => v + o.smile*(end[key][i] - start[key][i]))
+      // Adding the smile to a blinking lid changes the length of its normals.
+      const normal = blend('normal'), direction = new Vector3()
+      for (let i = 0; i < normal.length; i += 3) direction.fromArray(normal, i).normalize().toArray(normal, i)
+      return { ...part, position: blend('position'), normal }
+    }
     const moist = pushed(tears, tears(lines)), hairs = pushed(lines => lashes(lines, 0, salt), lashes(lines, o.blink, salt))
     put(eyes, moist, false, (i, x, y) => { shaded(wet, x, y, 1); eyes.uv.push(.02, .02); carriers.push(number('head')) })
     put(fringe, hairs, false, i => fringe.colours.push(...[lash.r, lash.g, lash.b].map(v => v*hairs.tones[i])))
