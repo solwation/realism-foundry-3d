@@ -185,6 +185,10 @@
       "thumbnail": "thumbnails/grinder.webp",
       "hash": "a77dfeca6a00476ae7a4fdd0b798e41e"
     },
+    "examples/gull.glb": {
+      "thumbnail": "thumbnails/gull.webp",
+      "hash": "81569c5832bb8572b1581ee753df7046"
+    },
     "examples/harbour.glb": {
       "thumbnail": "thumbnails/harbour.webp",
       "hash": "d8e1070d8d106136e983e89dc4dcc087"
@@ -236,6 +240,10 @@
     "examples/lounge-table.glb": {
       "thumbnail": "thumbnails/lounge-table.webp",
       "hash": "abacade653544d18719d582ea9679d3e"
+    },
+    "examples/magpie.glb": {
+      "thumbnail": "thumbnails/magpie.webp",
+      "hash": "d3c5d7b5297eaf887af3c07392a3c80a"
     },
     "examples/marble.glb": {
       "thumbnail": "thumbnails/marble.webp",

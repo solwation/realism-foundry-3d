@@ -42,6 +42,7 @@ import { slab } from './src/slab.js'
 import { counterFront, cofferedCeiling } from './src/joinery.js'
 import { bareChestFrom, child, childHeight, clothColours, human } from './src/people.js'
 import { partBox } from './src/merged-figure.js'
+import { bird } from './src/bird.js'
 import { squirrel } from './src/squirrel.js'
 import { dog } from './src/dog.js'
 import { modelHash, readModel, settings } from './tools/share.js'
@@ -59,7 +60,7 @@ import { changelogDialog, historyOf, recentReleases, recentState, states } from 
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('#stage canvas'), status = $('status')
-const factories = {clock,bookcase,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,squirrel,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {clock,bookcase,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,bird,squirrel,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null
 let catalog, kind, params, root, active, renderer, close = false, photoSkin = null, contextLost = false
 const camera = new T.PerspectiveCamera(36, 1, .001, 80)
@@ -718,7 +719,7 @@ function fields() {
           $('option-top').focus()
         }
         enable()
-        generate(natural || newStyle || (kind === 'waterfront' && key === 'item') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass')
+        generate((kind === 'bird' && ['species', 'pose'].includes(key)) || natural || newStyle || (kind === 'waterfront' && key === 'item') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass')
       }
     } else {
       const k = p.integer ? 1 : 1000

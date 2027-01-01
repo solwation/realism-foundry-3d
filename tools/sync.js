@@ -53,6 +53,7 @@ const catalog = {
   hair: ['hair.js', 'steps.js', 'patches.js'],
   // For a host that closes the hands of its own rigged figures.
   grip: ['grip.js', 'skeleton.js', 'steps.js'],
+  bird: ['bird.js'],
   squirrel: ['squirrel.js', 'squirrel-coat.js'],
   dog: ['dog.js', 'dog-skin.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.

@@ -702,6 +702,15 @@
         "finish":{"type":"finish","default":"glass"}
       }
     },
+    "bird": {
+      "origin":"lowest point at Y=0, bill toward +Z, X across the wings",
+      "example":{"species":"magpie","pose":"perch"},
+      "parameters":{
+        "species":{"enum":["gull","crow","jackdaw","magpie","sparrow","blueTit"],"default":"gull"},
+        "pose":{"enum":["glide","flap","land","perch","hop","walk"],"default":"glide"},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "squirrel": {
       "origin":"ground at Y=0, nose +Z. Climbing has the lowest point on Y=0 and the trunk plane at Z=0",
       "example":{"coat":"winter","pose":"holding"},
@@ -999,6 +1008,8 @@
     {"name":"Child","path":"examples/child.glb","kind":"child","aliases":["kid","person"],"options":{"age":8,"skin":"light","seed":7,"freckles":0.3,"hair":"tousled","hairColour":"auburn","shirt":"red","pattern":"stripes","trousers":"denim","shoes":"navy","smile":0.4}},
     {"name":"Blazer","path":"examples/blazer.glb","kind":"human","aliases":["man","person","suit jacket","sport coat"],"options":{"height":1.8,"age":45,"weight":0.2,"skin":"olive","hair":"side-parting","hairColour":"espresso","beard":"short","grey":0.25,"top":"roll-neck","shirt":"charcoal","jacket":"blazer","jacketColour":"navy","trousers":"charcoal","shoes":"black","shoeStyle":"leather"}},
     {"name":"Waistcoat","path":"examples/waistcoat.glb","kind":"human","aliases":["man","person","vest","waiter","shirtsleeves"],"options":{"height":1.8,"age":38,"skin":"light","hair":"side-parting","hairColour":"chestnut","top":"button-up","shirt":"white","sleeves":"long","tucked":"yes","tie":"bow","tieColour":"wine","waistcoat":"navy","waistcoatBack":"charcoal","waistcoatLapels":"yes","trousers":"black","shoes":"black","shoeStyle":"leather"}},
+    {"name":"Gliding gull","path":"examples/gull.glb","kind":"bird","options":{}},
+    {"name":"Perched magpie","path":"examples/magpie.glb","kind":"bird","options":{"species":"magpie","pose":"perch"}},
     {"name":"Red squirrel","path":"examples/squirrel.glb","kind":"squirrel","options":{"pose":"holding"}},
     {"name":"Beagle","path":"examples/beagle.glb","kind":"dog","aliases":["dog","puppy"],"options":{}},
     {"name":"Sleeping spitz","path":"examples/sleeping-spitz.glb","kind":"dog","aliases":["dog"],"options":{"breed":"spitz","pose":"sleeping","collar":"teal"}},

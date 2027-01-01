@@ -4157,6 +4157,31 @@ to a cache outside the repository. Improve the shared surface there, the face in
 `people.js`, bones and poses in [skeleton.js](src/skeleton.js), hairstyles and beards in [hair.js](src/hair.js) and random skins in
 `skin-map.js`. A new cut is one row in `hairStyles`. Never add a second figure beside this one.
 
+## Birds
+
+The [gliding gull](examples/gull.glb) and [perched magpie](examples/magpie.glb)
+use the same 11 joints. Select the `bird` sync module and import `bird` from
+`src/bird.js`. For example, `bird({ species: 'crow', pose: 'land' })` returns
+`root`, the skinned `mesh` and `bones`. Generate a light flock member with
+
+```sh
+node tools/make.js bird sparrow.glb '{"species":"sparrow","detail":"light","pose":"flap"}'
+```
+
+Defaults are `gull`, `glide` and `full`. Other poses are `flap`, `land`,
+`perch`, `hop` and `walk`. These are snapshots. The bill faces +Z, the
+wings extend along X and the lowest point is at Y=0, including in flight.
+Place the root at the desired height. In another engine retain the glTF
+skin, joint transforms including scale, vertex colours and double-sided
+material. Each bird uses one draw and no textures. The host controls motion,
+flock batching and distance selection.
+
+| Species | Light triangles | Full triangles | Saved bytes |
+| --- | ---: | ---: | ---: |
+| gull | 227 | 2,711 | 135,948 |
+| crow, jackdaw, magpie | 235 | 2,735 | 137,576 for magpie |
+| sparrow, blueTit | 231 | 2,731 | — |
+
 ## Red squirrel
 
 Select the `squirrel` sync module. The saved [red squirrel](examples/squirrel.glb)
