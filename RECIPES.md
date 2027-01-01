@@ -5022,6 +5022,25 @@ others on the left. `slideDoor` opens these too. `base: "legs"` stands it on fou
 round legs and needs hinged doors. `plinth` is then the height of the legs.
 `bare` is the number of a section without shelves, or 0.
 
+More choices for hinged doors:
+
+- `doors` also takes `open`, a bay without a door, and `drawers`, two over each other.
+- `look` is how the fronts meet the body. `flush` lies in it. `cover` hides its
+  edges and has a cut for the hand. `shadow` has raised edges and a dark gap under the top.
+- `hinges` is one `l` or `r` per section, for the side each door hangs on. In the
+  shadow look a pair `lr` shares one room.
+- `shares` divides the width, for example `4,7`.
+- `base` can be `squareLegs`.
+
+Drawers are `Drawer1` and on. `openPart(gltf.scene, 'Drawer1', 1)` opens any part by
+its name. `cabinet(options)` also returns `drawers`, with the clear `space` in each.
+
+| Saved model | Size in cm |
+| --- | --- |
+| Sideboard with open bay | 162 × 44 × 70 |
+| Sideboard with drawers | 180 × 42 × 75 |
+| Display cabinet | 105 × 43.6 × 166 |
+
 The default in high detail is 3,844 triangles in ten meshes, and low detail is 1,156.
 Select the `cabinet` sync module.
 

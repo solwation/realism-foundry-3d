@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Box3, Raycaster, Vector3 } from 'three'
-import { cabinet, slideDoor } from '../src/cabinet.js'
+import { cabinet, openPart, slideDoor } from '../src/cabinet.js'
 
 const near = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) < by, a + ' vs ' + b)
 const hits = (root, from, way, far) => { root.updateWorldMatrix(true, true); return new Raycaster(new Vector3(...from), new Vector3(...way), 0, far).intersectObject(root, true) }
@@ -74,8 +74,40 @@ test('a sideboard stands on legs, and its doors swing clear of each other', () =
   }
 })
 
+const kinds = {
+  openBay: {"width":1.62,"depth":0.44,"height":0.7,"plinth":0.22,"doors":"wood,wood,open","shelves":1,"opening":"hinge","look":"cover","base":"legs","hinges":"lrr"},
+  drawers: {"width":1.8,"depth":0.42,"height":0.75,"plinth":0.24,"doors":"wood,wood,drawers,wood","shelves":1,"opening":"hinge","look":"shadow","base":"squareLegs","hinges":"lrlr"},
+  display: {"width":1.05,"depth":0.436,"height":1.66,"plinth":0.3,"doors":"wood,glass","shares":"4,7","shelves":3,"opening":"hinge","look":"cover","base":"legs","hinges":"lr"}
+}
+test('covering and shadow fronts keep the size, and every room can be reached', () => {
+  for (const [name, options] of Object.entries(kinds)) for (const detail of ['low', 'high']) {
+    const { root, doors, drawers, shelves } = cabinet({ ...options, detail }), box = new Box3().setFromObject(root, true)
+    near(box.min.y, 0); near(box.max.y, options.height); near(box.max.z - box.min.z, options.depth, .0011); near(box.max.x - box.min.x, options.width, .0011)
+    assert.deepEqual([doors.length, drawers.length, shelves.length], { openBay: [2, 0, 6], drawers: [3, 2, 4], display: [2, 0, 8] }[name])
+    const all = [...doors, ...drawers.map(d => d.node)], closed = all.map(node => new Box3().setFromObject(node, true))
+    for (const [i, a] of closed.entries()) for (const b of closed.slice(i + 1)) assert.ok(!a.intersectsBox(b), name + ' closed')
+    for (const node of all) openPart(root, node.name, 1)
+    for (const { x, y, z, room } of shelves) for (const part of [.3, .7]) {
+      const found = hits(root, [x[0] + (x[1] - x[0])*part, y + room*.4, 1], [0, 0, -1], 2).filter(h => h.object.parent === root)
+      assert.ok(found[0].point.z < z[0] + .001, name + ' is open to the back')
+      near(hits(root, [x[0] + (x[1] - x[0])*part, y + .02, 0], [0, -1, 0], .1)[0].point.y, y, 1e-5)
+    }
+    const open = all.map(node => new Box3().setFromObject(node, true))
+    for (const [i, a] of open.entries()) for (const b of open.slice(i + 1)) assert.ok(!a.intersectsBox(b), name + ' open')
+  }
+})
+
+test('things lie on the bottom of a drawer', () => {
+  const { root, drawers } = cabinet(kinds.drawers)
+  for (const { node, travel, space: { x, y, z } } of drawers) {
+    openPart(root, node.name, 1); near(node.position.z, travel)
+    for (const px of [x[0] + .005, x[1] - .005]) for (const pz of [z[0] + .005, z[1] - .005]) near(hits(node, [px, y[1], pz + travel], [0, -1, 0], .5)[0].point.y, y[0], 1e-5)
+  }
+})
+
 test('a cabinet refuses what it cannot build', () => {
-  for (const options of [{ width: 5 }, { depth: .1 }, { height: 3 }, { plinth: 0 }, { doors: 'steel' }, { doors: 'wood,' }, { doors: 'wood', width: 2 }, { doors: 'wood,glass,wood', width: 1.2 }, { shelves: 1.5 }, { shelves: 5, height: .8 }, { opening: 'push' }, { base: 'legs' }, { bare: 4 }, { ...sideboard, width: 3 }, { colour: 'toString' }, { detail: 'medium' }]) assert.throws(() => cabinet(options), RangeError, JSON.stringify(options))
+  for (const options of [{ width: 5 }, { depth: .1 }, { height: 3 }, { plinth: 0 }, { doors: 'steel' }, { doors: 'wood,' }, { doors: 'wood', width: 2 }, { doors: 'wood,glass,wood', width: 1.2 }, { shelves: 1.5 }, { shelves: 5, height: .8 }, { opening: 'push' }, { look: 'cover' }, { doors: 'open' }, { ...sideboard, hinges: 'lx' }, { ...sideboard, hinges: 'l' }, { ...sideboard, shares: '1,9,1' }, { ...sideboard, shares: '1,2' }, { base: 'legs' }, { bare: 4 }, { ...sideboard, width: 3 }, { colour: 'toString' }, { detail: 'medium' }]) assert.throws(() => cabinet(options), RangeError, JSON.stringify(options))
   const { root } = cabinet({ detail: 'low' })
+  assert.throws(() => openPart(root, 'Drawer1', 1), RangeError)
   for (const [i, amount] of [[6, 0], [-1, 0], [.5, 0], [0, 2]]) assert.throws(() => slideDoor(root, i, amount), RangeError)
 })

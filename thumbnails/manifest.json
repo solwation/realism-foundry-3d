@@ -161,6 +161,14 @@
       "thumbnail": "thumbnails/desk.webp",
       "hash": "abec01a7f1f1b2d8aa6f5837be7744c1"
     },
+    "examples/display-cabinet.glb": {
+      "thumbnail": "thumbnails/display-cabinet.webp",
+      "hash": "71d9aebdd956e8e289332a48d0a98fc5"
+    },
+    "examples/drawer-sideboard.glb": {
+      "thumbnail": "thumbnails/drawer-sideboard.webp",
+      "hash": "bbbcae741276bb7a7894f7f67c0aeebb"
+    },
     "examples/duckling.glb": {
       "thumbnail": "thumbnails/duckling.webp",
       "hash": "406da8b036087bed9ba9947b02f8f4d1"
@@ -296,6 +304,10 @@
     "examples/older-man.glb": {
       "thumbnail": "thumbnails/older-man.webp",
       "hash": "0e2785e1148dcd4a4bd6ad7ec3e33199"
+    },
+    "examples/open-sideboard.glb": {
+      "thumbnail": "thumbnails/open-sideboard.webp",
+      "hash": "6cc2c1e17ce6806c648006e9754a0a56"
     },
     "examples/palm.glb": {
       "thumbnail": "thumbnails/palm.webp",
