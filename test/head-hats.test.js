@@ -228,3 +228,31 @@ test('a knitted cap covers short and long hair on adults and children', () => {
     assert.ok(seen > 15, what + seen)
   }
 })
+
+test('a peaked cap clears the brows and ears, holds the crown and turns half round', () => {
+  for (const shape of [[.067,.095,.086,false],[.081,.116,.101,true],[.086,.126,.112,true]]) for (const hatDetail of ['high', 'low']) for (const hatSize of [.85, 1.15]) {
+    const { head, gap } = fixture(...shape)
+    for (const [kind, way] of [['cap', 1], ['cap-back', -1]]) {
+      const options = { hat: kind, hatDetail, hatSize, colour: 0x1f2a44, tilt: 0 }, { parts, form } = run(hatSteps(head, options, () => true))
+      const { hat } = fitHeadHat(head, options), all = vertices(hat), what = JSON.stringify({ kind, shape, hatDetail, hatSize })
+      assert.deepEqual(hat.geometry.attributes.position.array, Float32Array.from(form.position))
+      assert.equal(hat.material.name, 'twill')
+      assert.deepEqual([parts.crown[0], parts.crown[1], parts.band[1], parts.peak[1], parts.button[1]], [0, parts.band[0], parts.peak[0], parts.button[0], all.length])
+      assert.ok(all.slice(...parts.crown).every(p => gap(p) > .002), 'the scalp shows through ' + what)
+      const crown = all.slice(...parts.crown), peak = all.slice(...parts.peak), out = list => Math.max(...list.map(p => way*p.z))
+      assert.ok(out(peak) > out(crown) + .05*hatSize && out(peak) < out(crown) + .08*hatSize, 'the peak ' + what)
+      // The opening faces the other way, above the strap. The cap sits lower at the back.
+      const up = new Vector3(0, 1, Math.sin(-.08)).normalize()
+      const foot = list => Math.min(...list.filter(p => Math.abs(p.x) < .012).map(p => p.dot(up))), behind = crown.filter(p => way*p.z < -.03), before = crown.filter(p => way*p.z > .03)
+      assert.ok(foot(behind) > foot(before) + .02*hatSize, 'no opening ' + what)
+      const band = all.slice(...parts.band), lowest = Math.min(...band.map(p => p.dot(up)))
+      for (const [marks, clear] of [[head.ears, .001], [head.brows, .01]]) for (const p of marks) assert.ok(lowest > new Vector3(...p).dot(up) + clear, 'the band on the brows or ears ' + what)
+    }
+  }
+})
+
+test('a felt hat without a feather is the felt hat with nothing behind its cord', () => {
+  const { head } = fixture(.081,.116,.101,true), look = hat => run(hatSteps(head, { hat, seed: 3 })), plain = look('felt-plain'), felt = look('felt')
+  assert.deepEqual(plain.form.position, felt.form.position.slice(0, 3*plain.parts.cord[1]))
+  assert.equal(plain.parts.trim[0], plain.parts.trim[1])
+})

@@ -2495,11 +2495,13 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   `button-up`, `roll-neck` or `hoodie`. The second yarn comes from **shirt**. The folded collar, placket, hood,
   pocket and hem stay solid. `two-tone` gives the sleeves the second yarn, with the seam at the shoulder,
   and a tank top edges in it.
-- **hat** defaults to `none`. For felt, choose `felt` with a feather or `tuft` with a brush.
+- **hat** defaults to `none`. For felt, choose `felt` with a feather, `felt-plain` without or `tuft` with a brush.
   Choose `santa` for red cloth with a cream fur brim and pompom. Its fixed colours ignore
   **hatColour**. **hatSize** scales the droop and pompom while the band still fits the head.
   Choose `knit` for a ribbed wool cap with a turned-up cuff in **hatColour**. It stays clear of
   the brows and ears, and **hatSize** scales the cuff's height and the slack on top.
+  Choose `cap` for a cotton cap with its peak in front, or `cap-back` to wear it backwards, with the strap
+  and the opening over the forehead. **hatSize** scales the peak and the opening.
   The paper cone comes with a pompom (`party`) or streamers (`foil`). **hatColour** uses
   the clothing palette. **hatSize** scales the brim width or cone height from 0.85 to
   1.15, default 1. The band still fits the head. **partyPattern** offers `dots`,
@@ -3460,7 +3462,7 @@ headJoint.add(hat)
 looseHair.geometry = hair
 ```
 
-- `skin` includes the crown and jaw. For `felt` (default), `tuft`, `santa` or `knit`, pass
+- `skin` includes the crown and jaw. For every hat but `party` and `foil`, pass
   nonempty lists `ears` and `brows` with the highest points to clear on both
   sides. Include glasses if worn. `side` places the feather, brush or hanging pompom on
   local +X (`1`, default, the wearer's left) or −X (`-1`).
@@ -3499,10 +3501,11 @@ const hat = new Mesh(surfaceGeometry(form), partyPaper)
 
 - `parts` gives the first and end vertex of each part: `felt`, `crown` (the
   felt above the brim), `cord` and `trim`, or `cone`, `topper` and `elastic`. For `santa` the parts
-  are `crown`, `brim` and `pompom`, and for `knit` `crown` and `cuff`.
+  are `crown`, `brim` and `pompom`, for `knit` `crown` and `cuff`,
+  and for `cap` and `cap-back` `crown`, `band`, `peak` and `button`.
 - Paper carries `uv` on one unrolled print: 0.92 of the height from the brim
   to the tip, opened over 120 degrees. Card is at `[0, 0]` and foil at `[1, 0]`.
-- `shade(x, y, z)` is the light left under a felt or fur brim or a knitted cuff at a point of the
+- `shade(x, y, z)` is the light left under a felt or fur brim or the edge of a cap at a point of the
   head, 0 to 1, to multiply into the skin's vertex colours. It is `null` for paper.
 - `hair` and `shell` keep the old normals. Call `computeVertexNormals()` if needed.
 

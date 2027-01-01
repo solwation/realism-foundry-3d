@@ -113,7 +113,7 @@ test('a live face stays clear of the glasses in every expression and gaze', () =
 })
 
 test('glasses fit under every hat and inside the elastic of a paper one', () => {
-  for (const [i, hat] of ['felt', 'tuft', 'party', 'foil', 'knit'].entries()) for (const look of [{}, { figure: 0, headWidth: -1, ears: 1, brows: 1 }, { headWidth: 1, ears: -1, detail: 'low' }]) {
+  for (const [i, hat] of ['felt', 'tuft', 'party', 'foil', 'knit', 'cap', 'cap-back', 'felt-plain'].entries()) for (const look of [{}, { figure: 0, headWidth: -1, ears: 1, brows: 1 }, { headWidth: 1, ears: -1, detail: 'low' }]) {
     const root = fitted({ ...look, hat, glasses: shapes[i % 3] }), cloth = triangles(root, 'Hat').filter(t => Math.min(t.a.y, t.b.y, t.c.y) < 60)
     // The arms are closed bars, so a strap inside one would lie within its half thickness of the surface.
     const gap = Math.min(...local(root, 'Glasses').map(p => Math.abs(outside(cloth, p))))
