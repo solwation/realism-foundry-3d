@@ -66,8 +66,8 @@ function rear(low) {
 
 /** In metres. The host places the light, from `beams()`. */
 export function spotlights({ length = .8, spots = 4, metal = 'black', pose = 'mixed', colour = 'warm', glow = 1, detail = 'high' } = {}) {
-  if (!Number.isFinite(length) || length < .3 || length > 2 || !Number.isInteger(spots) || spots < 2 || spots > 8 ||
-    (length - 2 * inset) / (spots - 1) < .14) throw RangeError('Check spotlight length and number')
+  if (!Number.isFinite(length) || length < .5 || length > 2 || !Number.isInteger(spots) || spots < 2 || spots > 8 ||
+    (length - 2 * inset) / (spots - 1) < .14 - 1e-9) throw RangeError('Check spotlight length and number')
   if (!Object.hasOwn(metals, metal) || !Object.hasOwn(poses, pose) || !Object.hasOwn(colours, colour) ||
     !['high', 'low'].includes(detail) || !Number.isFinite(glow) || glow < 0 || glow > 1) throw RangeError('Check spotlight options')
   const low = detail === 'low', round = low ? 18 : 56

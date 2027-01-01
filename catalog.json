@@ -199,8 +199,8 @@
       "origin":"centre of the ceiling plate on Y=0, hangs down, bar along X",
       "example":{"length":0.6,"spots":3,"metal":"nickel","pose":"walls","colour":"ivory","glow":0.5,"detail":"low"},
       "parameters":{
-        "length":{"min":0.3,"max":2,"default":0.8},
-        "spots":{"integer":true,"min":2,"max":8,"maxWith":{"length":0.3},"default":4},
+        "length":{"min":0.5,"max":2,"default":0.8},
+        "spots":{"integer":true,"min":2,"max":8,"maxWith":{"length":1.1},"default":4},
         "metal":{"enum":["black","white","nickel"],"default":"black"},
         "pose":{"enum":["mixed","walls","down"],"default":"mixed"},
         "colour":{"enum":["warm","ivory","neutral"],"default":"warm"},

@@ -7,7 +7,7 @@ const near = (x, y, by = 1e-5) => assert.ok(Math.abs(x - y) < by, [x, y].join(' 
 const box = o => { o.updateWorldMatrix(true, true); return new Box3().setFromObject(o, true) }
 
 test('the bar hangs from the ceiling at the size asked for', () => {
-  for (const options of [{}, { detail: 'low' }, { length: 2, spots: 8 }, { length: .3, spots: 2, metal: 'white' }]) {
+  for (const options of [{}, { detail: 'low' }, { length: 2, spots: 8 }, { length: .5, spots: 2, metal: 'white' }]) {
     const { root } = spotlights({ ...options, pose: 'down' }), { min, max } = box(root), { length = .8, spots = 4 } = options
     near(max.x - min.x, length); near(max.z - min.z, .125); near(max.y, 0); near(min.y, -.17)
     assert.equal(spotBeams(root).length, spots)
@@ -58,7 +58,7 @@ test('the housing clears the bar and its stem at every tilt', () => {
 })
 
 test('wrong options and aims are refused', () => {
-  for (const bad of [{ length: .2 }, { spots: 1 }, { spots: 2.5 }, { length: .3, spots: 4 }, { metal: 'gold' }, { pose: 'up' }, { colour: 'red' }, { glow: 2 }, { detail: 'mid' }])
+  for (const bad of [{ length: .4 }, { spots: 1 }, { spots: 2.5 }, { length: .5, spots: 5 }, { metal: 'gold' }, { pose: 'up' }, { colour: 'red' }, { glow: 2 }, { detail: 'mid' }])
     assert.throws(() => spotlights(bad), RangeError)
   const { aim } = spotlights({ detail: 'low' })
   for (const args of [[4, { turn: 0 }], [0, { tilt: 120 }], [0, { turn: NaN }]]) assert.throws(() => aim(...args), RangeError)
