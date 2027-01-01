@@ -196,7 +196,7 @@ test('cats refuse what they do not know and take every coat', () => {
 test('closed lids cover the whole eye, and open ones leave it free', () => {
   const ray = new Raycaster()
   for (const breed of Object.keys(breeds)) for (const detail of ['full', 'light']) {
-    const made = cat({ breed, detail }), eye = made.root.getObjectByName('EyeLeft'), lids = ['UpperLidLeft', 'LowerLidLeft'].flatMap(n => made.joints[n].children.filter(m => m.isMesh))
+    const made = cat({ breed, detail, meshes: 'parts' }), eye = made.root.getObjectByName('EyeLeft'), lids = ['UpperLidLeft', 'LowerLidLeft'].flatMap(n => made.joints[n].children.filter(m => m.isMesh))
     const seen = eyes => {
       made.setPose({ eyes }); made.root.updateMatrixWorld(true)
       const { position, normal } = eye.geometry.attributes, at = new Vector3(), out = new Vector3()
@@ -213,4 +213,30 @@ test('closed lids cover the whole eye, and open ones leave it free', () => {
     assert.equal(seen(0), 0, `${breed} ${detail} shows through its lids`)
     assert.ok(seen(1) > eye.geometry.attributes.position.count*.25, `${breed} ${detail} squints`)
   }
+})
+
+test('the lids and the skin close round the eye without a gap, in every breed', () => {
+  const ray = new Raycaster(), from = new Vector3(), at = new Vector3()
+  for (const kind of kinds) for (const detail of ['full', 'light']) {
+    const made = cat({ ...kind, detail, meshes: 'parts' }), { frame } = partsOf(bodyOf(kind), detail === 'full' ? 1 : 1.6), { eye, R, yaw } = frame
+    const meshes = ['EyeLeft', 'Coat'].map(name => made.root.getObjectByName(name)).concat(['UpperLidLeft', 'LowerLidLeft'].flatMap(name => made.joints[name].children.filter(m => m.isMesh)))
+    made.root.updateMatrixWorld(true)
+    for (const m of meshes) m.material.side = DoubleSide
+    const world = (u, v, w, out) => out.set(...frame.on([eye[0] + Math.cos(yaw)*u + Math.sin(yaw)*w, eye[1] + v, eye[2] - Math.sin(yaw)*u + Math.cos(yaw)*w])).multiplyScalar(.01)
+    for (let i = 0; i < 40; i++) for (const far of [.5, .7, .85, 1]) {
+      const a = i/20*Math.PI, u = far*R*Math.cos(a), v = far*R*Math.sin(a)
+      world(u, v, 2.2*R, from); world(u, v, 0, at)
+      ray.set(from, at.clone().sub(from).normalize())
+      const [hit] = ray.intersectObjects(meshes, false), ball = Math.sqrt(Math.max(0, 1 - far*far))
+      assert.ok(hit && 2.2 - hit.distance/R*100 > ball - .3, `${Object.values(kind).join(' ')} ${detail} has a gap at ${Math.round(a*57)}°, ${far}`)
+    }
+  }
+})
+
+test('pupils narrow to slits or open wide, and a kitten has blue eyes until it grows up', () => {
+  const dark = pupils => { const { color, position } = cat({ pupils, meshes: 'parts', ...light }).root.getObjectByName('EyeLeft').geometry.attributes, xs = Array.from({ length: position.count }, (_, i) => i).filter(i => color.getX(i) + color.getY(i) < .05 && i < position.count*4/14).map(i => position.getX(i)); return Math.max(...xs) - Math.min(...xs) }
+  const [thin, usual, wide] = ['slits', 'usual', 'round'].map(dark)
+  assert.ok(thin < .6*usual && usual < .4*wide, [thin, usual, wide].join())
+  const tint = options => { const { color } = cat({ ...options, meshes: 'parts', ...light }).root.getObjectByName('EyeLeft').geometry.attributes, i = Math.round(color.count*6.5/14); return color.getZ(i) - color.getX(i) }
+  assert.ok(tint({ age: 'kitten' }) > 0 && tint({}) < 0 && tint({ age: 'kitten', eyes: 'amber' }) < 0)
 })

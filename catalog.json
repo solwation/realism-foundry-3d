@@ -915,12 +915,13 @@
         "age":{"enum":["adult","kitten"],"default":"adult"},
         "coat":{"enum":["usual","brown-tabby","brown-tabby-and-white","silver-tabby","red-tabby","red-tabby-and-white","black","tuxedo","grey","grey-and-white","blue","white","cream","calico","tortoiseshell","sealpoint","bluepoint","bare"],"default":"usual","sameAsDefault":"brown-tabby"},
         "eyes":{"enum":["usual","green","yellow","amber","copper","blue","hazel"],"default":"usual"},
+        "pupils":{"enum":["usual","slits","round"],"default":"usual"},
         "size":{"min":0.7,"max":1.3,"default":1,"unit":"ratio"},
         "pose":{"enum":["standing","sitting","lying","sleeping","grooming","stalking","climbing","carried"],"default":"standing"},
         "collar":{"enum":["none","leather","black","red","blue","teal","yellow","purple"],"default":"none"},
         "mouth":{"min":0,"max":1,"default":0,"unit":"ratio"},
         "motions":{"enum":["none","all"],"default":"none"},
-        "meshes":{"enum":["parts","merged"],"default":"parts"},
+        "meshes":{"enum":["parts","merged"],"default":"merged"},
         "detail":{"enum":["full","light","distant"],"default":"full"}
       }
     },

@@ -4703,33 +4703,36 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 | Breed | Height at the withers | Usual coat | Build |
 | --- | --- | --- | --- |
 | `shorthair` | 25 cm | `brown-tabby` | The ordinary house cat |
-| `siamese` | 26 cm | `sealpoint` | Slim, long legs and nose, large ears, thin tail |
-| `british` | 24 cm | `blue` | Stocky, round cheeks, small ears, thick tail |
-| `maine-coon` | 30 cm | `brown-tabby-and-white` | Large and long, long coat, ruff, lynx tufts on the ears |
-| `norwegian` | 28 cm | `tuxedo` | Large, long coat with a ruff, smaller ear tufts |
-| `persian` | 22 cm | `cream` | Low and broad, flat face, the longest coat |
+| `siamese` | 26 cm | `sealpoint` | Slim, with a long wedge of a head, slanting eyes, large ears set low and a thin tail |
+| `british` | 24 cm | `blue` | Round all over: full cheeks, round eyes, small ears far apart, a thick tail and a dense coat that stands |
+| `maine-coon` | 30 cm | `brown-tabby-and-white` | Large and long, with a square muzzle, tall ears with lynx tufts, a ruff and a bushy tail |
+| `norwegian` | 28 cm | `tuxedo` | Large, with a triangular head, slanting eyes, a ruff and smaller ear tufts |
+| `persian` | 22 cm | `cream` | Low and broad, with a flat face, large round eyes, very small ears and the longest coat |
 | `sphynx` | 26 cm | `bare` | No hair, folded skin, very large ears |
 
-- **age** is `adult` or `kitten`, about eight weeks old: short legs, a large head with large eyes, and the tail up.
+- **age** is `adult` or `kitten`, about eight weeks old: short legs, a large domed head with large low eyes that are still blue, and the tail up.
 - **coat** is `usual` or any of `brown-tabby`, `silver-tabby`, `red-tabby`, `brown-tabby-and-white`,
   `red-tabby-and-white`, `black`, `tuxedo`, `grey`, `grey-and-white`, `blue`, `white`, `cream`, `calico`,
   `tortoiseshell`, `sealpoint`, `bluepoint` and `bare`.
 - **eyes** is `usual` for the coat, or `green`, `yellow`, `amber`, `copper`, `blue` or `hazel`.
+- **pupils** is `usual`, `slits` for bright light or `round` for the dark and for play.
 - **pose** is `standing`, `sitting`, `lying`, `sleeping` (rolled into a ring), `grooming`, `stalking`, `climbing` or `carried`.
   The climbing cat holds a wall at Z=0. The carried one hangs as if it sits in somebody's arms.
-- **collar**, **mouth**, **size** and **meshes** work as for the dog. A cat has no collar unless you ask for one.
+- **collar**, **mouth** and **size** work as for the dog. **meshes** is `merged`, two draws, unless you ask for `parts` with a named mesh for each eye, lid and claw. A cat has no collar unless you ask for one.
 - **motions** set to `all` keeps sixteen clips in the GLB, for an engine that does not run this code.
 - **detail** is `full`, `light` for a phone or a cat across the room, or `distant` for one that is further than about
   seven metres away. A distant cat is always one draw without pictures, on the same skeleton as the others.
 
 | Adult, in triangles | `full` | `light` | `distant` |
 | --- | ---: | ---: | ---: |
-| Short coat | 39,000–42,000 | 15,500–16,400 | 3,800–5,500 |
-| Long coat | 53,000–62,000 | 17,700–20,500 | 4,700–5,400 |
-| `sphynx` | 35,000 | 16,100 | 5,400 |
+| Short coat | 59,000–65,000 | 17,100–18,400 | 3,900–6,000 |
+| `british` | 74,000 | 20,700 | 5,400 |
+| Long coat | 58,000–68,000 | 17,300–20,600 | 4,900–6,100 |
+| `sphynx` | 58,000 | 17,500 | 5,800 |
 
-A kitten has about 10,000 to 15,400 at `light` and 2,600 to 5,800 at `distant`. Parts take 17 draws and `"meshes":"merged"` takes two. The coat
-uses two small textures of 256 pixels. A light shorthair is 0.96 MB as a GLB, or 1.45 MB merged with all clips.
+A kitten has about 11,100 to 15,800 at `light` and 2,700 to 5,900 at `distant`. Two draws are usual and `"meshes":"parts"` takes 17.
+The coat uses two small textures of 256 pixels. A light shorthair is 1.15 MB as a GLB, or 1.6 MB with all clips. In full it is
+4.0 MB, and a maine coon 6.3 MB, so use `light` unless the camera comes close.
 
 ### Move a cat
 
@@ -4738,7 +4741,7 @@ The sync module is `cat`. `cat(options)` returns `{ root, joints, setPose, withe
 
 ```js
 import { cat, motions, standing } from './src/realism-foundry-3d/cat.js'
-const pet = cat({ breed: 'siamese', detail: 'light', meshes: 'merged' })
+const pet = cat({ breed: 'siamese', detail: 'light' })
 scene.add(pet.root)
 // Each frame, a cat that trots from a walk to a run:
 strides += metres / pet.stride(run)
