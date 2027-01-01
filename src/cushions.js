@@ -10,6 +10,15 @@ const ROWS = [
 ]
 const EDGE = [[.001, .034, .08], [.009, .011, .42], [.03, 0, 1]]
 const full = s => 1 - s ** 4
+// Up close the padding is round all the way out, and a cord is sewn in along the front.
+const FINE = {
+  rows: [
+    [.1655, .014, .6], [.19, .002], [.28, 0], [.42, 0], [.53, 0], [.6, .0005], [.65, .003], [.69, .0085], [.718, .016], [.7355, .0235, .9],
+    [.7395, .0262, .5], [.7425, .0245, 1.1], [.7475, .0258, 1.2], [.7505, .0302, 1.1], [.7495, .035, .5], [.7535, .0375, .8], [.76, .05], [.7645, .063], [.7655, .074],
+  ],
+  edge: [[.0006, .052, .1], [.003, .036, .2], [.009, .0205, .42], [.019, .009, .7], [.034, .0025, .92], [.055, 0, 1]],
+  swell: s => (1 - s * s) * (1 + .55 * s * s)
+}
 const CROWN = .024, TOP = .502
 
 // A flat contact patch, fading into the neighbouring padding. Overlapping
@@ -24,12 +33,13 @@ function givesAt(x, loads) {
 }
 
 function cushion(width, low) {
-  const edge = EDGE.map(([inset, drop, tone]) => [width / 2 - inset, drop, tone])
+  const shape = low ? { rows: ROWS, edge: EDGE, swell: full } : FINE
+  const edge = shape.edge.map(([inset, drop, tone]) => [width / 2 - inset, drop, tone])
   // Run from the left seam to the right, with a vertex at the crown.
-  const inner = low ? 4 : 12, across = edge.map(([x, drop, tone]) => [-x, drop, tone])
+  const inner = low ? 4 : 10, across = edge.map(([x, drop, tone]) => [-x, drop, tone])
   for (let i = 1; i < inner; i++) across.push([edge.at(-1)[0] * (2 * i / inner - 1), 0, 1])
   across.push(...edge.slice().reverse())
-  const rows = ROWS.length, columns = across.length
+  const rows = shape.rows.length, columns = across.length
   const positions = [], uv = [], colors = [], indices = [], flat = [], swell = []
   function point(x, y, z, shade) {
     positions.push(x, y, z)
@@ -38,9 +48,9 @@ function cushion(width, low) {
     return positions.length / 3 - 1
   }
   for (const [x, drop, tone] of across) {
-    for (const [z, roll, tint = 1] of ROWS) {
+    for (const [z, roll, tint = 1] of shape.rows) {
       flat.push(TOP - Math.max(drop, roll) - .3 * Math.min(drop, roll))
-      swell.push(CROWN * full(2 * x / width) * full(Math.max(-1, (z - .42) / .35)))
+      swell.push(CROWN * shape.swell(2 * x / width) * shape.swell(Math.min(1, Math.max(-1, (z - .42) / .35))))
       const light = .16 + .84 * MathUtils.smoothstep(z, .3, .64)
       point(x, 0, z - .4 - (z > .7 ? .4 * drop : 0), Math.min(1, tone * tint * light))
     }

@@ -57,10 +57,11 @@ for (const [factory, file, width, height] of [
     for (const key of Object.keys(root.userData)) assert.deepEqual(saved.userData[key], root.userData[key])
     saved.traverse(m => {
       if (!m.isMesh) return
-      const painted = file === 'stool' && { Cushion: [256, 256], Frame: [64, 512], FootRing: [1024, 64] }[m.name]
+      const veneered = m.name === 'Plinth' || m.name === 'Top'
+      const painted = veneered ? [256, 512] : file === 'stool' && { Cushion: [256, 256], Frame: [64, 512], FootRing: [1024, 64] }[m.name]
       const { width, height } = m.material.map.userData
       assert.deepEqual([width, height], painted || [128, 128])
-      assert.ok(m.material.roughnessMap)
+      assert.ok(m.material.roughnessMap || veneered)
       assert.equal(!!m.material.normalMap, !!root.getObjectByName(m.name).material.normalMap)
     })
   })
@@ -197,8 +198,8 @@ test('worn maps have no join around the seat, ring or legs and no pinched centre
   for (const options of [{}, { upholstery: 'green', metal: 'steel', radius: .26 }]) {
     const { Cushion, FootRing, Frame } = parts(stool({ wear: 1, ...options }).root)
     // The seat is one flat sheet: the lathe's first and last columns meet.
-    const { uv, position } = Cushion.geometry.attributes, rows = position.count / 73
-    for (let j = 0; j < rows; j++) for (const axis of ['getX', 'getY']) near(uv[axis](j), uv[axis](72 * rows + j))
+    const { uv, position } = Cushion.geometry.attributes, rows = position.count / 145
+    for (let j = 0; j < rows; j++) for (const axis of ['getX', 'getY']) near(uv[axis](j), uv[axis](144 * rows + j))
     for (let i = rows - 1; i < uv.count; i += rows) assert.deepEqual([uv.getX(i), uv.getY(i)], [.5, .5])
     // From above one metre is about as many pixels in both directions everywhere.
     for (let i = 0; i < uv.count; i++) {
@@ -220,4 +221,33 @@ test('worn maps have no join around the seat, ring or legs and no pinched centre
       }
     }
   }
+})
+
+test('close up the leather folds at the nails, the seats swell and the wood has grain of its own', () => {
+  // The cover stays inside the nails however it folds.
+  const seat = stool({ wear: 0 }).root.getObjectByName('Cushion').geometry.attributes, turns = []
+  for (let i = 0; i < seat.position.count; i++) {
+    const [x, y, z] = [seat.position.getX(i), seat.position.getY(i) - .76 + .082, seat.position.getZ(i)], r = Math.hypot(x, z)
+    assert.ok(r <= .188 + 1e-6 && y <= .082 + 1e-6)
+    if (Math.abs(y - .032) < .002) turns.push(r)
+  }
+  const deep = Math.max(...turns) - Math.min(...turns)
+  assert.ok(deep > .0015 && deep < .004, 'folds ' + deep)
+  // A seat is higher at its middle than half way to each side, and lower again at the edge.
+  const { root } = banquette({ bays: 1 }), pad = root.getObjectByName('Cushion-1'), height = (x, z) => {
+    const [hit] = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0)).intersectObject(pad)
+    return hit.point.y
+  }
+  root.updateMatrixWorld(true)
+  for (const at of [height(.15, .02), height(-.15, .02), height(0, .2)]) assert.ok(at < .525 && at > .512, 'swell ' + at)
+  assert.ok(height(.27, .02) < .506)
+  for (const { geometry } of root.children) assert.ok(geometry.attributes.color?.array.every(v => v >= 0 && v <= 1) ?? true)
+  // The worn rim of a table is lighter than its middle.
+  const { color, position } = loungeTable().root.getObjectByName('Top').geometry.attributes, rim = [], middle = []
+  for (let i = 0; i < color.count; i++) {
+    assert.ok(color.getX(i) >= 0 && color.getX(i) <= 1)
+    const r = Math.hypot(position.getX(i), position.getZ(i))
+    if (position.getY(i) > .763) (r > .38 ? rim : r < .01 ? middle : []).push(color.getX(i))
+  }
+  assert.ok(Math.max(...rim) > 1.3 * Math.max(...middle))
 })

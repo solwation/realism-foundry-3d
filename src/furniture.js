@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { material } from './materials.js'
 import { cushions } from './cushions.js'
 import { wearSeat, wearRing, wearLegs } from './wear.js'
+import { grainUv, veneer } from './veneer.js'
 
 function range(value, min, max, label) {
   if (!Number.isFinite(value) || value < min || value > max) throw RangeError('Check ' + label)
@@ -36,7 +37,8 @@ function finishes(detail, metal, upholstery) {
   if (!['low', 'high'].includes(detail) || !['brass', 'steel'].includes(metal)) throw RangeError('Check detail and metal')
   const low = detail === 'low'
   const trim = surface(metal, low, { metalness: .92 })
-  const wood = surface('walnut', low, { color: 0x351b14 })
+  // A dark stain leaves the lines of the wood to be seen, also where it shines.
+  const wood = low ? surface('walnut', low, { color: 0x351b14 }) : veneer({ name: 'walnut', color: 0x432818, sheen: .34 })
   const options = { oxblood: 0x5a1d16, wine: 0x611527, green: 0x125049 }
   if (upholstery === undefined) return { low, trim, wood }
   if (!Object.hasOwn(options, upholstery)) throw RangeError('Check upholstery')
@@ -46,6 +48,22 @@ function finishes(detail, metal, upholstery) {
   })
   return { low, trim, wood, cloth }
 }
+
+/** Velvet on a part: dark where it faces you, and lighter where you look along the pile. */
+function nap(mesh) {
+  const own = !mesh.material.isMeshPhysicalMaterial
+  textile(mesh, 'pile')
+  if (!own) return
+  const m = mesh.material
+  m.sheen = 1
+  m.sheenRoughness = .3
+  m.sheenColor.copy(m.color).lerp(new THREE.Color(1, .92, .88), .05)
+  m.color.multiplyScalar(.62)
+}
+
+const bell = x => Math.exp(-x * x)
+// A fixed number from 0 to 1 for a place, so that no two folds are alike.
+const odd = k => { const s = Math.sin(k * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s) }
 
 function tone(geometry, shade) {
   const p = geometry.attributes.position
@@ -64,6 +82,41 @@ function rod(a, b, r0, r1, sides) {
     .translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
 }
 
+/** How deep the cover is folded, 0 to 1, at a turn round the seat and a height over its base. */
+function gathers(around) {
+  const folds = Array.from({ length: 46 }, (_, k) => ({ at: (k + .7 * odd(k)) / 46 * 2 * Math.PI, wide: .012 + .016 * odd(k + 100), deep: .35 + .65 * odd(k + 200), high: .008 + .03 * odd(k + 300) ** 1.5 }))
+  return (turn, y) => {
+    // They start at the nails at .032 and run out over the swell. Under the nails they are short.
+    const up = y - .032
+    let most = 0
+    for (const { at, wide, deep, high } of folds) {
+      const off = Math.atan2(Math.sin(turn - at), Math.cos(turn - at))
+      if (Math.abs(off) < 3 * wide) most = Math.max(most, deep * bell(off / wide) * bell(up / (up > 0 ? high : .014)))
+    }
+    return most
+  }
+}
+
+// Presses the folds into the lathe and takes its normals from the new shape, joined where it meets itself.
+function gather(pad, fold, rows, scale) {
+  const { position: p, normal } = pad.attributes, last = p.count - rows
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z)
+    if (!r) continue
+    const depth = .0026 * fold(Math.atan2(z, x), y)
+    p.setXYZ(i, x * (1 - depth / r), y - .4 * depth * (y > .032), z * (1 - depth / r))
+  }
+  for (let j = 0; j < rows; j++) p.setXYZ(last + j, p.getX(j), p.getY(j), p.getZ(j))
+  const poles = [0, rows - 1].map(j => [j, normal.getY(j)])
+  pad.computeVertexNormals()
+  const n = new THREE.Vector3(), m = new THREE.Vector3()
+  for (let j = 0; j < rows; j++) {
+    n.fromBufferAttribute(normal, j).add(m.fromBufferAttribute(normal, last + j)).normalize()
+    for (const i of [j, last + j]) normal.setXYZ(i, n.x, n.y, n.z)
+  }
+  for (const [j] of poles) for (let i = j; i < p.count; i += rows) normal.setXYZ(i, 0, j ? 1 : -1, 0)
+}
+
 export function stool({
   height = .76, radius = .188, upholstery = 'oxblood', metal = 'brass', wear = .5, detail = 'high'
 } = {}) {
@@ -73,27 +126,38 @@ export function stool({
   const { low, trim, wood, cloth } = finishes(detail, metal, upholstery)
   const root = new THREE.Group()
   root.name = 'Stool'
-  const around = low ? 24 : 72, sides = low ? 8 : 16, scale = radius / .188
-  const hoop = (r, tube, y) => new THREE.TorusGeometry(r, tube, low ? 4 : 8, around)
+  const around = low ? 24 : 144, sides = low ? 8 : 16, scale = radius / .188
+  const hoop = (r, tube, y) => new THREE.TorusGeometry(r, tube, low ? 4 : 8, low ? 24 : 72)
     .rotateX(Math.PI / 2).translate(0, y, 0)
   // Rolled leather, with the fine shoulder of the round velvet seat.
   const profile = [[0, 0], [.168, 0], [.182, .012], [.188, .036], [.181, .06], [.15, .076], [.08, .081], [0, .082]]
-  if (!low) profile.splice(5, 0, [.174, .068], [.164, .073])
+  if (!low) {
+    // One round swell from the nails to the middle, and a smaller one under them.
+    profile.splice(1)
+    for (let k = 0; k <= 5; k++) { const a = k / 5 * Math.PI / 2; profile.push([.161 + .027 * Math.sin(a), .032 * (1 - Math.cos(a))]) }
+    for (let k = 1; k <= 14; k++) { const a = k / 14 * Math.PI / 2; profile.push([.188 * Math.cos(a) ** .68, .032 + .05 * Math.sin(a) ** .68]) }
+    profile[profile.length - 1] = [0, .082]
+  }
   const pad = turn(profile, around).scale(scale, 1, scale)
-  tone(pad, (x, y, z) => .72 + .28 * (1 - Math.hypot(x, z) / radius))
+  const fold = low ? () => 0 : gathers(around)
+  if (!low) gather(pad, fold, profile.length, scale)
+  tone(pad, (x, y, z) => (.72 + .28 * (1 - Math.hypot(x, z) / radius)) * (1 - .3 * fold(Math.atan2(z, x), y)))
   if (wear) wearSeat(pad, cloth, { wear, scale, low, leather: upholstery === 'oxblood' })
   const cushion = add(root, 'Cushion', pad.translate(0, height - .082, 0), cloth)
-  if (!low && upholstery !== 'oxblood') textile(cushion, 'pile')
+  if (!low && upholstery !== 'oxblood') nap(cushion)
   const beads = [hoop(.187 * scale, .0035, height - .05)]
   if (!low) {
-    for (let i = 0; i < around; i++) {
-      const a = i * Math.PI * 2 / around
-      beads.push(new THREE.SphereGeometry(.005, 8, 4)
+    for (let i = 0; i < 72; i++) {
+      const a = i * Math.PI / 36
+      beads.push(new THREE.SphereGeometry(.005, 10, 4, 0, 2 * Math.PI, 0, Math.PI / 2).rotateZ(-Math.PI / 2).rotateY(-a)
         .translate(radius * Math.cos(a), height - .05, radius * Math.sin(a)))
     }
   }
   add(root, 'Nailheads', beads, trim)
-  const legs = [new THREE.CylinderGeometry(.165 * scale, .155 * scale, .03, around).translate(0, height - .097, 0)]
+  // A turned plate, with a bead under the cushion and a hollow below it.
+  const plate = [[0, 0], [.142, 0], [.147, .002], [.149, .006], [.15, .011], [.153, .015], [.158, .018], [.163, .019], [.1665, .0215], [.1665, .0265], [.164, .03], [0, .03]]
+  const legs = [low ? new THREE.CylinderGeometry(.165 * scale, .155 * scale, .03, around).translate(0, height - .097, 0)
+    : turn(plate, 72).scale(scale, 1, scale).translate(0, height - .112, 0)]
   const ferrules = []
   for (let k = 0; k < 4; k++) {
     const a = Math.PI / 4 + k * Math.PI / 2
@@ -101,7 +165,14 @@ export function stool({
     legs.push(rod(at(.115, height - .11), at(.17, .012), .016, .012, sides))
     ferrules.push(rod(at(.17, 0), at(.17, .03), .014, .014, sides))
   }
-  if (wear && !low) wearLegs(legs, wood, wear)
+  if (!low && wear) wearLegs(legs, wood, wear)
+  else if (!low) for (const [k, { attributes: { uv } }] of legs.entries()) {
+    // Along each leg and round the plate, and back again across the wood, so that it meets itself.
+    for (let i = 0; i < uv.count; i++) {
+      const [along, across] = k ? [1 - uv.getY(i), uv.getX(i)] : [uv.getX(i), uv.getY(i)]
+      uv.setXY(i, k ? .4 * along + .23 * k : 1.2 * Math.abs(2 * along - 1), .1 * (k ? Math.abs(2 * across - 1) : across) + .17 * k)
+    }
+  }
   add(root, 'Frame', legs, wood)
   add(root, 'Ferrules', ferrules, trim)
   const ring = { radius: .1446 * scale, y: .3 * height / .76, tube: .009 }
@@ -139,10 +210,23 @@ export function loungeTable({ height = .764, radius = .39, metal = 'brass', deta
   add(root, 'Band', band.translate(0, top, 0), trim)
   add(root, 'Stand', stand, trim)
   const board = turn([[0, 0], [radius - .006, 0], [radius, .012], [radius, .044],
-    [radius - .001, .047], [radius - .004, .048], [0, .048]], sides)
-  const { position, uv } = board.attributes
-  for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, position.getX(i) / (radius * 2) + .5, position.getZ(i) / (radius * 2) + .5)
+    ...low ? [[radius - .001, .047]] : [[radius - .0003, .0458], [radius - .0012, .0471], [radius - .0025, .0478]],
+    [radius - .004, .048], ...low ? [] : [[radius - .009, .048], [radius - .018, .048]], [0, .048]], sides)
+  if (low) {
+    const { position, uv } = board.attributes
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, position.getX(i) / (radius * 2) + .5, position.getZ(i) / (radius * 2) + .5)
+    }
+  } else {
+    grainUv(board, 'x', 2)
+    // Sleeves and glasses have worn the stain from the edge, more in some places than in others.
+    const stain = .5
+    tone(board, (x, y, z) => {
+      const round = Math.atan2(z, x), worn = bell((Math.hypot(x, z) - radius + .001) / .007) * (y > .03)
+      return stain + (1 - stain) * worn * (.6 + .25 * Math.sin(2 * round + 1) + .15 * Math.sin(7 * round) * Math.sin(3 * round))
+    })
+    wood.vertexColors = true
+    wood.color.multiplyScalar(1 / stain)
   }
   add(root, 'Top', board.translate(0, top, 0), wood)
   const surface = { y: height, radius: radius - .004 }
@@ -150,51 +234,91 @@ export function loungeTable({ height = .764, radius = .39, metal = 'brass', deta
   return { root, surface }
 }
 
+// One upholstered roll of the back, with its two buttons.
+function channels(height) {
+  const rise = height - .45, lean = y => (.68 - y) * .2 - .246, buttons = [.25, .49]
+  // More rows and columns at the buttons, and few behind.
+  const rows = [0, .05, .11, .16, .195, .22, .237, .25, .263, .28, .305, .345, .395, .435, .46, .477, .49, .503, .52, .545, .575, .605, .63, .65, .664, .673, .678, .68]
+  const turns = [-90, -72, -56, -42, -30, -20, -11, -4, 4, 11, 20, 30, 42, 56, 72, 90, 130, 180, 230].map(a => a * Math.PI / 180)
+  // The radius at a height: fuller in the middle, and round over the top.
+  const wide = y => {
+    const s = Math.max(0, (y - .585) / .095)
+    return (.11 + .012 * Math.sin(Math.PI * Math.min(1, (y + .05) / .75))) * Math.sqrt(Math.max(0, 1 - s ** 2.4))
+  }
+  const dent = (x, y) => {
+    let depth = 0
+    for (const [k, at] of buttons.entries()) {
+      const dy = y - at, d = Math.hypot(x, dy), a = Math.atan2(dy, x)
+      // The button draws the cloth in, and folds run from it to the sides and up and down.
+      depth += .017 * bell(d / .02) + .011 * Math.exp(-d / .045)
+      depth += .0016 * Math.cos(4 * a + .5 * k - .3) * bell((d - .036) / .018)
+      depth += .0035 * bell(dy / .011) * Math.min(1, Math.abs(x) / .03) * bell(x / .08)
+    }
+    return depth
+  }
+  const point = (a, y, out) => {
+    const r = wide(y), x = r * Math.sin(a), front = Math.max(0, Math.cos(a))
+    return out.set(x, .45 + rise * y / .68, r * Math.cos(a) + lean(y) - (r > .03 ? dent(x, y) * front ** .5 : 0))
+  }
+  const position = [], normal = [], color = [], uv = [], index = [], p = new THREE.Vector3(), q = p.clone(), u = p.clone(), v = p.clone(), e = 1e-4
+  for (const y of rows) for (const a of [...turns, turns[0] + 2 * Math.PI]) {
+    point(a, y, p)
+    position.push(p.x, p.y, p.z)
+    const at = Math.min(y, .6799)
+    point(a + e, at, u).sub(point(a - e, at, q))
+    point(a, Math.min(.68, at + e), v).sub(point(a, at - e, q))
+    u.cross(v).normalize()
+    normal.push(...(y === .68 ? [0, 1, 0] : u.toArray()))
+    // The pile opens round a button and shows its light side there. Down in the seams it is dark.
+    let shade = .5 + .5 * Math.max(0, Math.cos(a)) ** .6
+    for (const button of buttons) {
+      const d = Math.hypot(p.x, y - button)
+      if (Math.cos(a) > 0) shade *= 1 - .5 * bell(d / .015) + .16 * bell((d - .042) / .016)
+    }
+    shade *= .55 + .45 * Math.min(1, y / .16)
+    shade = Math.min(1, .92 * shade)
+    color.push(shade, shade, shade)
+    uv.push(a / (2 * Math.PI) + .25, y)
+  }
+  const n = turns.length + 1
+  for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < n - 1; i++) {
+    const a = j * n + i
+    index.push(a, a + 1, a + n)
+    if (j < rows.length - 2) index.push(a + 1, a + n + 1, a + n)
+  }
+  const roll = new THREE.BufferGeometry()
+  for (const [name, list, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', color, 3]]) roll.setAttribute(name, new THREE.Float32BufferAttribute(list, size))
+  roll.setIndex(index)
+  const pieces = [roll]
+  for (const y of buttons) {
+    const button = new THREE.SphereGeometry(.0125, 14, 5, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, .5, 1).rotateX(Math.PI / 2)
+      .translate(0, .45 + rise * y / .68, point(0, y, p).z + .0015)
+    pieces.push(tone(button, () => .8))
+  }
+  return mergeGeometries(pieces)
+}
+
 // A row of overlapping, leaning bolsters. Keep the rear halves too so the
-// banquette can stand free of a wall. Pull in the fabric under each button.
+// banquette can stand free of a wall.
 function backrest(length, height, low) {
   const count = Math.round((length - .244) / .166) + 1
   const pitch = (length - .244) / (count - 1), rise = height - .45
+  const row = channel => Array.from({ length: count }, (_, i) => channel.clone().translate((i - (count - 1) / 2) * pitch, 0, 0))
+  if (!low) return row(channels(height))
   const profile = [[0, 0], [.109, 0], [.122, .403], [.118, .61], [.09, .668], [0, .68]]
-  const tufts = [[.25, .117], [.49, .12]]
-  if (!low) {
-    for (const [y, r] of tufts) {
-      for (const offset of [-.04, 0, .04]) profile.push([r, y + offset])
-    }
-    profile.sort((a, b) => a[1] - b[1])
-  }
-  const bolster = turn(profile, low ? 12 : 24)
+  const bolster = turn(profile, 12)
   const { position: p, normal } = bolster.attributes
   const n = new THREE.Vector3()
   tone(bolster, (x, y, z) => .48 + .52 * Math.abs(z) / .122)
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
-    let indent = 0, slope = -.2
-    if (!low && z > 0) {
-      for (const [at] of tufts) {
-        const pull = .018 * Math.exp(-(x * x + (y - at) ** 2) / .0007)
-        indent += pull
-        slope += 2 * pull * (y - at) / .0007
-      }
-    }
-    // Transform the original normal with the slope of the deformed cloth.
     // The duplicate lathe poles have no triangle normal of their own.
     n.fromBufferAttribute(normal, i)
-    n.set(n.x - 2 * x * indent * n.z / .0007, (n.y - slope * n.z) * .68 / rise, n.z).normalize()
+    n.set(n.x, (n.y + .2 * n.z) * .68 / rise, n.z).normalize()
     normal.setXYZ(i, n.x, n.y, n.z)
-    p.setXYZ(i, x, .45 + rise * y / .68, z + (.68 - y) * .2 - .246 - indent)
+    p.setXYZ(i, x, .45 + rise * y / .68, z + (.68 - y) * .2 - .246)
   }
-  const pieces = [bolster]
-  if (!low) {
-    for (const [y, r] of tufts) {
-      const button = new THREE.SphereGeometry(.012, 8, 4).scale(1, 1, .52)
-        .translate(0, .45 + rise * y / .68, r + (.68 - y) * .2 - .246 - .014)
-      pieces.push(tone(button, () => .65))
-    }
-  }
-  const channel = mergeGeometries(pieces)
-  return Array.from({ length: count }, (_, i) =>
-    channel.clone().translate((i - (count - 1) / 2) * pitch, 0, 0))
+  return row(bolster)
 }
 
 export function banquetteSize(bays, length) {
@@ -217,7 +341,9 @@ export function banquette({
   const root = new THREE.Group()
   root.name = 'Banquette'
   const box = (h, d, y, z) => new THREE.BoxGeometry(size.length, h, d).translate(0, y, z)
-  add(root, 'Plinth', [box(.4, .71, .2, 0), box(.15, .12, .475, -.295)], wood)
+  const plinth = [box(.4, .71, .2, 0), box(.15, .12, .475, -.295)]
+  if (!low) plinth.forEach((part, i) => grainUv(part, 'x', i + 4))
+  add(root, 'Plinth', plinth, wood)
   add(root, 'Rail', box(.008, .015, .388, .366), trim)
   add(root, 'Tufting', backrest(size.length, height, low), cloth)
   const { seats, setLoads } = cushions(root, cloth, size.length, size.bays, low)
@@ -225,10 +351,10 @@ export function banquette({
   setLoads([{ x: centre.seat[0], weight: compression }])
   if (!low && upholstery !== 'oxblood') {
     const tufting = root.getObjectByName('Tufting')
-    textile(tufting, 'pile')
+    nap(tufting)
     for (const piece of root.children) if (piece.material === cloth) {
       piece.material = tufting.material
-      textile(piece, 'pile')
+      nap(piece)
     }
   }
   root.userData.seats = seats

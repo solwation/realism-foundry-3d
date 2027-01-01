@@ -1214,6 +1214,12 @@ default or low). The low setting omits texture maps and replaces individual
 nailheads with a continuous bead. It retains the foot ring, channel tufting,
 crown and compression.
 
+High detail is for a close look. Leather folds where it is drawn to the nails,
+velvet is dark where it faces you and lighter along its edges, and seats swell
+with a cord along the front. Dark wood has the grain of the shared veneer, and
+the rim of a table is worn. Low detail is meant for a host that puts its own
+finish on the parts.
+
 The stool looks used but looked after. `wear` goes from 0 for factory new to 1,
 default 0.5. The seat is polished where people sit and rubbed along its rolled
 edge, shoes have left fine scratches on the front of the ring, and the legs
@@ -1261,9 +1267,9 @@ generator for changes over time.
 
 | Default recipe | Meshes | Triangles, high | Triangles, low |
 | --- | ---: | ---: | ---: |
-| stool | 5 | 7,856 | 1,072 |
-| banquette | 11 | 23,348 | 5,492 |
-| loungeTable | 3 | 3,200 | 960 |
+| stool | 5 | 15,200 | 1,072 |
+| banquette | 11 | 47,736 | 5,492 |
+| loungeTable | 3 | 3,840 | 960 |
 
 ### Sofa and armchair
 

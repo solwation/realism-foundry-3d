@@ -246,6 +246,6 @@ export function wearLegs([plate, ...legs], material, wear) {
   }
   const { uv } = plate.attributes
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), .4 + .5 * mirror(uv.getX(i)))
-  // The grain follows the leg.
-  repaint(material, [64, 512], wear, (u, v) => [v, mirror(u)], scuffed, 2.4)
+  // The grain follows the leg: two thirds of a metre of it, and 8 cm round.
+  repaint(material, [64, 512], wear, (u, v) => [.4 * v, .3 + .1 * mirror(u)], scuffed, 2.4)
 }
