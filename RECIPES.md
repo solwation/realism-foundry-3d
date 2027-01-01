@@ -5230,3 +5230,35 @@ skirt and trousers. The quilted parka has its hood down the back. For a child's
 jacket use 0.68 to 0.8. Supply an sRGB integer, a scale from 0.55 to 1.1 and low or high
 detail. The default scale is 1 and detail is high. The low setting keeps
 the same cuts with fewer folds and simpler hardware.
+
+## European hedgehog
+
+Sync `hedgehog` and import `hedgehog` from `hedgehog.js`. The saved example is
+`examples/hedgehog.glb`. The origin is on the ground, with the nose toward +Z.
+The estimated nose-to-rump length including the tips of the quills is 22 cm.
+
+```js
+const { root, seek, mouth } = hedgehog({ detail: 'light', pose: 'sniff' })
+seek('eat', .25)
+const pickup = mouth.getWorldPosition(new THREE.Vector3())
+```
+
+All nine clips are on the same 13-bone skeleton. The first is selected by
+`pose` (default `walk`). Use the clips or call `seek(action, fraction)` with
+a value from 0 to 1. Move the root along the lawn in the host for `walk`
+and `run`. Loop `sniff` for the ground and `listen` for a raised nose.
+Use `freeze`, play `curl` once, hold `ball`, then play `uncurl` once.
+One relative morph raises the swept quills as the head and feet tuck in.
+
+For `eat`, place the end of the worm at the pickup point, about 4 mm
+above the ground. Attach it to the `Mouth` bone at a quarter of the
+2.4-second clip, then draw it in as the head rises and the jaw closes.
+The host owns the worm and its disappearance.
+
+| Detail | Quills | Triangles | Draws | Walk GLB bytes |
+| --- | ---: | ---: | ---: | ---: |
+| full (default) | 1,930 | 22,817 | 2 | 1,635,956 |
+| light | 490 | 6,625 | 1 | 618,332 |
+
+Both use vertex colours without maps. Full has a separate glossy nose.
+Light uses a small pale highlight in the same mesh.

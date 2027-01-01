@@ -60,6 +60,7 @@ const catalog = {
   toys: ['toys.js', 'moulded.js', 'metalwork.js'],
   mussel: ['mussel.js'],
   butterfly: ['butterfly.js'],
+  hedgehog: ['hedgehog.js'],
   bird: ['bird.js'],
   duck: ['duck.js', 'duck-body.js', 'duck-plumage.js', 'duck-rig.js', 'noise.js', 'steps.js'],
   squirrel: ['squirrel.js', 'squirrel-coat.js'],

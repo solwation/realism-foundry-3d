@@ -814,6 +814,14 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "hedgehog": {
+      "origin":"Feet on Y=0, nose toward +Z. About 22 cm long.",
+      "example":{"pose":"sniff"},
+      "parameters":{
+        "detail":{"enum":["full","light"],"default":"full"},
+        "pose":{"enum":["walk","run","sniff","listen","eat","freeze","curl","ball","uncurl"],"default":"walk"}
+      }
+    },
     "bird": {
       "origin":"lowest point at Y=0, bill toward +Z, X across the wings",
       "example":{"species":"magpie","pose":"perch"},
@@ -1151,6 +1159,7 @@
     {"name":"Bay pony","path":"examples/pony.glb","kind":"pony","options":{"pose":"walk","blanket":"blue"}},
     {"name":"River mussel","path":"examples/mussel.glb","kind":"mussel","options":{"pose":"ajar"}},
     {"name":"Peacock butterfly","path":"examples/butterfly.glb","kind":"butterfly","options":{"pose":"flap"}},
+    {"name":"European hedgehog","path":"examples/hedgehog.glb","kind":"hedgehog","options":{"pose":"walk"}},
     {"name":"River perch","path":"examples/perch.glb","kind":"fish","options":{}},
     {"name":"Hanging trout","path":"examples/trout.glb","kind":"fish","options":{"species":"trout","pose":"hang"}},
     {"name":"Gliding gull","path":"examples/gull.glb","kind":"bird","options":{}},

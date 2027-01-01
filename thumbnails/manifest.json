@@ -233,6 +233,10 @@
       "thumbnail": "thumbnails/harbour.webp",
       "hash": "ea5fae1d63372241f2a32c4284b0b119"
     },
+    "examples/hedgehog.glb": {
+      "thumbnail": "thumbnails/hedgehog.webp",
+      "hash": "f0691b9092abc4892a37a60e50ecd599"
+    },
     "examples/herringbone.glb": {
       "thumbnail": "thumbnails/herringbone.webp",
       "hash": "754a1e64744cec902c6cc3511ebad309"
