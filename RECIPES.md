@@ -2455,11 +2455,14 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **watch** defaults to `none`, or `left-classic` (brown leather strap, light dial), `left-square`
   (black rubber strap, dark dial), `left-sport` (wide green strap, large case, dark dial) and the
   same three on `right`. Fitted proximal of any bracelet on the same wrist, bound to the lower arm bone.
+  **watchStrap** and **watchDial** default to `style`, the colours above. Choose a cloth colour or
+  `#rrggbb` for another strap or dial. The hands turn light or dark to show on it.
 - **metal** defaults to `gold`, or `silver`, `copper` or `titanium`. Tints `ring`, `bracelet`
   and the metal case of `watch`. Choosing a metal without wearing jewellery leaves the figure
   unchanged.
 - **tie** defaults to `none`. Choose `long` or `bow` with the top `polo` or `button-up`, since a tie
   needs a collar. With a t-shirt, roll-neck or christmas-jumper it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
+  **tieAccent** is the colour of the stripes or dots: a cloth colour, `#rrggbb`, or `auto` (the default), a paler or darker yarn to suit **tieColour**.
 - **scarf** defaults to `none`. `loop` goes once round the neck with both ends down the front, over
   any top or jacket. **scarfColour** uses the clothing palette and **scarfPattern** is `plain`, `stripes` or `checks`.
 - **shoeStyle** defaults to `classic`, a plain slip-on with a round toe, a welted

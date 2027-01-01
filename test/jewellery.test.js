@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Triangle, Vector3 } from 'three'
+import { Box3, Color, Triangle, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { human, humanRanges } from '../src/people.js'
@@ -336,4 +336,21 @@ test('the catalog lists the same jewellery choices as the generator', () => {
   assert.deepEqual(p.bracelet.enum, braceletStyles)
   assert.deepEqual(p.watch.enum, watchStyles)
   assert.deepEqual(p.metal.enum, Object.keys(metalColours))
+})
+
+test('a watch takes the colours of its strap and dial, with hands that show on it', () => {
+  const colours = (detail, o) => {
+    const { color, position } = part(human({ detail, hair: 'none', watch: 'left-classic', ...o }).root, 'Watch').geometry.attributes, seen = new Set()
+    for (let i = 0; i < color.count; i++) seen.add(new Color(color.getX(i), color.getY(i), color.getZ(i)).getHexString())
+    return { seen, position: position.array }
+  }
+  for (const detail of ['high', 'low']) {
+    const plain = colours(detail, {}), same = colours(detail, { watchStrap: 'style', watchDial: 'style' }), dark = colours(detail, { watchStrap: '#1b1c20', watchDial: 'black' })
+    assert.deepEqual([...same.seen], [...plain.seen])
+    assert.deepEqual(dark.position, plain.position)
+    assert.ok(plain.seen.has('5b3a25') && !dark.seen.has('5b3a25'), 'the strap')
+    assert.ok(dark.seen.has('1b1c20') && dark.seen.has('1f2125') && dark.seen.has('e9e6dc'), 'a dark dial with light hands')
+    assert.ok(colours(detail, { watchDial: 'white' }).seen.has('14161b'), 'a light dial with dark hands')
+  }
+  for (const key of ['watchStrap', 'watchDial']) for (const bad of ['auto', '#12', 'gold', 7]) assert.throws(() => human({ [key]: bad }), RangeError)
 })

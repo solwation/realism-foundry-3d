@@ -47,15 +47,13 @@ export const clothColours = {
 const hexColour = /^#[0-9a-f]{6}$/i
 const clothHex = value => typeof value !== 'string' ? null : Object.hasOwn(clothColours, value) ? clothColours[value] : hexColour.test(value) ? Number.parseInt(value.slice(1), 16) : null
 
-function blazerDyes({ lapelColour, waistcoat }) {
-  const dye = (key, value, off) => {
-    if (value === off) return null
-    const hex = clothHex(value)
-    if (hex === null) throw RangeError('Unknown ' + key + ': ' + value)
-    return new Color(hex)
-  }
-  return { facing: dye('lapelColour', lapelColour, 'jacket'), vest: dye('waistcoat', waistcoat, 'none') }
+/** The colour an option names, or null where it has its own word, `off`, for none chosen. */
+function chosenHex(o, key, off) {
+  const hex = o[key] === off ? null : clothHex(o[key])
+  if (hex === null && o[key] !== off) throw RangeError('Unknown ' + key + ': ' + o[key])
+  return hex
 }
+const chosenDye = (o, key, off) => { const hex = chosenHex(o, key, off); return hex === null ? null : new Color(hex) }
 export { humanActions } from './human-actions.js'
 export { gazeRange, humanFace } from './human-face.js'
 export { beardStyles, hairStyles, savedSkin, skinLayout, skinMap, skinNames }
@@ -650,9 +648,9 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
     ...o, figure: .25, muscle: 0, beard: 'none', beardColour: 'followHair', moustacheColour: 'followHair', grey: 0,
     complexion: 'random', shoeStyle: 'trainers', shoeEU: 0, heelRise: .036,
     headphones: 'none', headphonesColour: 'black', pocketSquare: 'none', pocketSquareColour: 'white', lapelFlower: 'none',
-    tucked: 'no', braces: 'none', bracesColour: 'brown', tie: 'none', tieColour: 'navy', tiePattern: 'plain',
+    tucked: 'no', braces: 'none', bracesColour: 'brown', tie: 'none', tieColour: 'navy', tiePattern: 'plain', tieAccent: 'auto',
     scarf: 'none', scarfColour: 'red', scarfPattern: 'plain',
-    earrings: 'none', necklace: 'none', ring: 'none', bracelet: 'none', watch: 'none', metal: 'gold',
+    earrings: 'none', necklace: 'none', ring: 'none', bracelet: 'none', watch: 'none', watchStrap: 'style', watchDial: 'style', metal: 'gold',
     rest: 'none', legs: 'apart', feet: 'floor',
     ...Object.fromEntries(Object.entries(restRanges).map(([key, [,, value]]) => [key, value]))
   }, { photo, held, isChild: true }, spent)
@@ -668,8 +666,8 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
     glasses: 'none', glassesColour: 'black', lenses: 'clear', headphones: 'none', headphonesColour: 'black',
     sleeves: 'rolled', jacket: 'none', jacketColour: 'navy', jacketPattern: 'plain', lapelColour: 'jacket', waistcoat: 'none', pocketSquare: 'none', pocketSquareColour: 'white', lapelFlower: 'none',
-    tucked: 'no', braces: 'none', bracesColour: 'brown', tie: 'none', tieColour: 'navy', tiePattern: 'plain', scarf: 'none', scarfColour: 'red', scarfPattern: 'plain',
-    earrings: 'none', necklace: 'none', ring: 'none', bracelet: 'none', watch: 'none', metal: 'gold',
+    tucked: 'no', braces: 'none', bracesColour: 'brown', tie: 'none', tieColour: 'navy', tiePattern: 'plain', tieAccent: 'auto', scarf: 'none', scarfColour: 'red', scarfPattern: 'plain',
+    earrings: 'none', necklace: 'none', ring: 'none', bracelet: 'none', watch: 'none', watchStrap: 'style', watchDial: 'style', metal: 'gold',
     stand: 'flat', hold: 'none', rest: 'none', legs: 'apart', feet: 'floor', skeleton: 'none', animation: 'none', expressions: 'none', meshes: 'parts',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
@@ -727,7 +725,8 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const live = o.expressions === 'live' && rigs[o.skeleton], start = expressions.map(name => o[name])
   if (live) for (const name of expressions) o[name] = 0
   else o.expressions = 'none'
-  const blazer = blazerDyes(o)
+  const blazer = { facing: chosenDye(o, 'lapelColour', 'jacket'), vest: chosenDye(o, 'waistcoat', 'none') }
+  const tieAccent = chosenDye(o, 'tieAccent', 'auto'), watchHex = { strap: chosenHex(o, 'watchStrap', 'style'), dial: chosenHex(o, 'watchDial', 'style') }
   const lowDetail = o.detail === 'low'
   if (lowDetail) o.hatDetail = o.shoeDetail = o.eyeDetail = o.trouserDetail = 'low'
   const facialHair = {}
@@ -1012,7 +1011,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   if (spent()) yield
   const skinIndex = lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count) : undefined
   if (o.glasses !== 'none' || o.headphones === 'over-ear') yield* dressEars(root, mesh, o, { ...look, eyeY, eyeZ, scale: headScale, ears: earRims(), index: skinIndex }, spent)
-  if (shirt && (o.tie !== 'none' || o.scarf !== 'none')) yield* dressNeck(root, mesh, o, { tie: new Color(clothHex(o.tieColour)), scarf: new Color(clothHex(o.scarfColour)) }, follow, spent, hair?.tail)
+  if (shirt && (o.tie !== 'none' || o.scarf !== 'none')) yield* dressNeck(root, mesh, o, { tie: new Color(clothHex(o.tieColour)), accent: tieAccent, scarf: new Color(clothHex(o.scarfColour)) }, follow, spent, hair?.tail)
   if (lowDetail) for (const piece of root.children) if (piece.name !== 'Skin') {
     if (spent()) yield
     const covered = shirt && !tuckedTrousers && piece.name === 'Trousers'
@@ -1020,7 +1019,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     if (covered) tuckWaist(piece, .017*o.height/1.75)
   }
   if (o.headphones === 'neck') yield* dressNeckPhones(root, mesh, o, { joints, number, headScale, skinIndex }, spent)
-  yield* dressJewellery(root, mesh, o, { joints, number, headScale, ears: earRims, skinIndex, skinTies: i => ties(skin.first + split.of[i]) }, spent)
+  yield* dressJewellery(root, mesh, o, { joints, number, headScale, ears: earRims, skinIndex, skinTies: i => ties(skin.first + split.of[i]), watchHex }, spent)
   if (spent()) yield
   if (skirt && shirt) tuckShirt(root.getObjectByName('Shirt'), skirt, o.pattern)
   else if (tuckedTrousers && shirt) tuckShirtIntoTrousers(root.getObjectByName('Shirt'), tuck, o.top === 'christmas-jumper' ? 'plain' : o.pattern)

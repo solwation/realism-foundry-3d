@@ -129,3 +129,17 @@ test('at low detail they cost little and join the one mesh, and a GLB keeps them
     assert.ok(part(scene, name).isSkinnedMesh && part(scene, name).material.map)
   }
 })
+
+test('the stripes and dots of a tie take a colour of their own, and the rest stays', () => {
+  const tie = o => part(human({ ...base, tie: 'long', tieColour: '#2a2b2e', tiePattern: 'stripes', ...o }).root, 'Tie')
+  const yarns = mesh => { const { data } = mesh.material.map.image, seen = []; for (let i = 0; i < data.length; i += 4) seen.push([...data.subarray(i, i + 3)]); return seen }
+  const auto = tie({}), same = tie({ tieAccent: 'auto' }), gold = tie({ tieAccent: '#d3a351' }), named = tie({ tiePattern: 'dots', tieAccent: 'red' })
+  assert.deepEqual(yarns(same), yarns(auto))
+  const golden = ([r, g, b]) => r > 180 && g > 130 && b < 110
+  assert.ok(!yarns(auto).some(golden) && yarns(gold).filter(golden).length > .2*64*64)
+  assert.ok(yarns(named).some(([r, g, b]) => r > 140 && g < 80 && b < 80))
+  assert.deepEqual(gold.geometry.attributes.position.array, auto.geometry.attributes.position.array)
+  for (const bad of ['style', '#abc', 'gold', null]) assert.throws(() => human({ tieAccent: bad }), RangeError)
+  const { tieAccent } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes.human.parameters
+  assert.deepEqual(tieAccent.enum, ['auto', ...Object.keys(clothColours)])
+})

@@ -30,10 +30,10 @@ class Cloth extends Form {
   }
 }
 
-/** A woven tile that repeats every `period` mm. shade(u, v) gives the share of the second yarn and the light. */
-function woven(name, dye, period, shade) {
+/** A woven tile that repeats every `period` mm. shade(u, v) gives the share of the second yarn and the light. Without `accent` that yarn is a paler or darker one to suit `dye`. */
+function woven(name, dye, period, shade, accent) {
   const light = .3*dye.r + .55*dye.g + .15*dye.b, size = 64, data = new Uint8Array(4*size*size), c = new Color()
-  const alt = light > .2 ? dye.clone().multiplyScalar(.35) : dye.clone().lerp(new Color(.8, .78, .7), .62)
+  const alt = accent ?? (light > .2 ? dye.clone().multiplyScalar(.35) : dye.clone().lerp(new Color(.8, .78, .7), .62))
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const [share, tone] = shade((x + .5)/size, (y + .5)/size)
     c.copy(dye).lerp(alt, share).multiplyScalar(tone).convertLinearToSRGB()
@@ -230,7 +230,7 @@ function* overScarf(hair, mm, { axis, at, deep, tall }, spent, tail) {
 // The front of the clothes at a place, or `otherwise` where there are none.
 const lying = front => (x, y, otherwise = -Infinity) => { const z = front(x, y); return Number.isFinite(z) ? z : otherwise }
 
-/** Puts a tie and a scarf on a dressed person from people.js before it takes its pose. dyes holds their two colours. */
+/** Puts a tie and a scarf on a dressed person from people.js before it takes its pose. dyes holds their colours, and `accent` for a pattern on the tie. */
 export function* dressNeck(root, mesh, o, dyes, follow, spent, tail) {
   const mm = o.height/1750, low = o.detail === 'low', shirt = root.getObjectByName('Shirt'), collar = root.getObjectByName('Tailoring')
   const scaled = piece => vertices(piece).map(p => p.divideScalar(mm)), points = scaled(shirt), index = [...shirt.geometry.index.array]
@@ -255,7 +255,7 @@ export function* dressNeck(root, mesh, o, dyes, follow, spent, tail) {
     const stopAt = o.jacket === 'zip' ? mix(throat.y, lowY, .16) - 10 : tucked ? mix(throat.y, lowY, .39) - 16 : undefined
     yield* (o.tie === 'bow' ? bowTie : longTie)({ throat, front, low, stopAt, tucked }, cloth, spent)
     if (spent()) yield
-    yield* put('Tie', cloth, woven('silk ' + o.tiePattern, dyes.tie, 24, (u, v) => [silk[o.tiePattern](u, v), twill(u, v)]), { name: 'silk', roughness: .5 })
+    yield* put('Tie', cloth, woven('silk ' + o.tiePattern, dyes.tie, 24, (u, v) => [silk[o.tiePattern](u, v), twill(u, v)], dyes.accent), { name: 'silk', roughness: .5 })
     // A scarf lies over the tie.
     for (const i of cloth.index) drawn.push(i + worn.length)
     for (let i = 0; i < cloth.position.length; i += 3) worn.push(new Vector3().fromArray(cloth.position, i).multiplyScalar(1000))

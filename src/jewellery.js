@@ -1,4 +1,4 @@
-import { BufferAttribute, DataTexture, Triangle, Vector3 } from 'three'
+import { BufferAttribute, Color, DataTexture, SRGBColorSpace, Triangle, Vector3 } from 'three'
 import { hit } from './hats.js'
 import { partsWithin, surface, sweep, torsoParts, within } from './headgear.js'
 import { Form } from './patches.js'
@@ -443,6 +443,10 @@ function* addWatch(metal, watch, root, skinIndex, o, ctx, spent) {
     square: { halfW: 6.4*s, thick: 2.0*s, strap: WATCH.square, rx: 10.5*s, ry: 12.2*s, h: 5.5*s, dial: WATCH.dial, hand: WATCH.face },
     sport: { halfW: 7.8*s, thick: 2.3*s, strap: WATCH.sport, r: 17.6*s, h: 7.6*s, dial: WATCH.dial, hand: WATCH.face }
   }[kind]
+  const { strap, dial } = ctx.hexes ?? {}
+  if (strap != null) spec.strap = strap
+  // The hands stand out from a dial in any colour.
+  if (dial != null) Object.assign(spec, { dial, hand: new Color(dial).getHSL({}, SRGBColorSpace).l > .5 ? WATCH.dial : WATCH.face })
   const n = low ? 14 : 32
   const { center, armDir, out, across, rs, tris, bone } = yield* wristFrame(root, skinIndex, side, 52*s, spec.halfW, n, ctx, spent)
   metal.bone = watch.bone = bone
@@ -509,7 +513,7 @@ function* addWatch(metal, watch, root, skinIndex, o, ctx, spent) {
  * Adds any worn jewellery (earrings, necklace, ring, bracelet, wristwatch) to a human figure
  * before posing, fitted to the actual drawn skin and clothes. Adds no meshes if none is worn.
  */
-export function* dressJewellery(root, mesh, o, { joints, number, headScale, ears, skinIndex, skinTies }, spent) {
+export function* dressJewellery(root, mesh, o, { joints, number, headScale, ears, skinIndex, skinTies, watchHex }, spent) {
   const any = o.earrings !== 'none' || o.necklace !== 'none' || o.ring !== 'none' || o.bracelet !== 'none' || o.watch !== 'none'
   if (!any) return
   if (spent()) yield
@@ -533,7 +537,7 @@ export function* dressJewellery(root, mesh, o, { joints, number, headScale, ears
   }
   if (o.ring !== 'none') yield* addRing(metal, skinGeo, skinIndex, skinTies, o, { joints, number, s, low }, spent)
   if (o.bracelet !== 'none') yield* addBracelet(metal, root, skinIndex, o, { joints, number, s, low }, spent)
-  if (o.watch !== 'none') yield* addWatch(metal, watch, root, skinIndex, o, { joints, number, s, low }, spent)
+  if (o.watch !== 'none') yield* addWatch(metal, watch, root, skinIndex, o, { joints, number, s, low, hexes: watchHex }, spent)
 
   const put = function* (name, form, material) {
     if (!form.position.length) return
