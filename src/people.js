@@ -26,7 +26,7 @@ import { earlier, guess, planeAt } from './body-pack.js'
 import { humanData } from './human-data.js'
 import { addTargets, expressions, targetNames } from './human-face.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
-import { along, beardAt, beardStyles, growHairSteps, hairStyles, jitter, lipLow, noise, strandFinish, strandTexture } from './hair.js'
+import { along, beardAt, beardStyles, combBand, growHairSteps, hairStyles, jitter, lipLow, noise, strandFinish, strandTexture } from './hair.js'
 import { buildBones, crossings, gripRange, headingOf, holdUpSteps, placeFoot, poser, restRanges, seatRange } from './skeleton.js'
 import { byteGain, gainByte, savedSkin, savedSkinSteps, skinLayout, skinMap, skinMapSteps, skinNames, skinPlace, skinRanges } from './skin-map.js'
 import { blushAt, blushes, eyeMakeups, liftMap, linerAt, lipstickColours, lipstickOn, lipVertices } from './make-up.js'
@@ -1409,7 +1409,7 @@ function* bristles(faces, index, offset, o, ratio, spent) {
   const pattern = beard?.pattern ?? beard
   if (beard?.pattern) out.dyeOrder = []
   let skipped = 0
-  const patches = [], rise = 4*o.browHeight
+  const patches = [], lipPatches = [], rise = 4*o.browHeight
   const [{ points }] = faces, placeOn = points => i => [points[3*i], points[3*i+1], points[3*i+2]].map(v => v*1000/ratio), place = placeOn(points)
   for (let t = 0; t < index.length; t += 3) {
     if (!(t % 192) && spent()) yield
@@ -1419,7 +1419,9 @@ function* bristles(faces, index, offset, o, ratio, spent) {
     const [a, b, c] = ids.map(place), n = cross(sub(b, a), sub(c, a)), area = Math.hypot(...n)/2
     const brow = Math.max(...ids.map(i => browAt(at[i - offset], eyeX, browsOf(o))))
     if (brow > .02) cells.brow.push([ids, area])
-    if (beard?.length) {
+    if (beard?.comb) {
+      if (home[1] > -90 && home[1] < -32 && home[2] > -35) lipPatches.push([ids, ...ids.map(i => at[i - offset])])
+    } else if (beard?.length) {
       const cover = Math.max(...ids.map(i => { const p = at[i - offset]; return Math.max(...beardAt(pattern, Math.abs(p[0])/(2*eyeX), (p[1] - seam)/(2*eyeX), p[2])) }))
       if (cover > .04) cells.beard.push([ids, area])
     }
@@ -1463,7 +1465,48 @@ function* bristles(faces, index, offset, o, ratio, spent) {
     }
   }
   const across = p => Math.sign(p[0]) || 1
-  if (beard?.length) yield* grow(cells.beard, beard.stands ? 4.4 : 4, 50, (p, n) => {
+  if (beard?.comb) {
+    // Follow the skin under the whole strand. A straight tangent from the
+    // middle would leave the ends in the air as the cheeks draw in.
+    const room = o.detail === 'low', { end, height } = beard.comb, scale = 2*eyeX
+    const rows = Math.ceil(height*scale/(room ? 1.28 : .54)), steps = Math.ceil(end*scale/(room ? 2.8 : 1.7))
+    const path = room ? [0, 1] : [0, .5, 1]
+    let n = 0
+    for (const sign of [-1, 1]) for (let j = 0; j < steps; j++) for (let i = 0; i < rows; i++, n++) {
+      if (!(n & 7) && spent()) yield
+      const start = .002 + (end - .043)*(j + jitter(n, 76))/steps
+      const length = beard.length*(.8 + .4*jitter(n, 77))/scale
+      const stop = Math.min(end - .024*jitter(n, 78), start + length)
+      const layer = (i + jitter(n, 79))/rows, tone = .65 + .55*jitter(n, 80)
+      const samples = path.map((t, k) => {
+        const d = mixed(start, stop, t), [low, span] = combBand(beard.comb, d)
+        const incline = (.22 + .28*jitter(n, 85))*(1 - ease(d, .12, .43))
+        const up = low + span*(layer + (.5 - t)*incline + .14*(jitter(n, 86 + k) - .5))
+        return raisedRoot(lipPatches, sign*d*scale, seam + up*scale)
+      })
+      if (samples.some(p => !p)) continue
+      const first = out.tones.length
+      for (const [f, { points, normals }] of faces.entries()) {
+        const to = f ? out.moved[f - 1] : out, point = placeOn(points)
+        const curve = samples.map(([ids, w]) => ids.reduce((a, id, k) => add(a, point(id), w[k]), [0, 0, 0]))
+        for (const [k, t] of path.entries()) {
+          const [ids, w] = samples[k]
+          const normal = unit(ids.reduce((a, id, l) => add(a, normals.subarray(3*id, 3*id + 3), w[l]), [0, 0, 0]))
+          const tangent = sub(curve[Math.min(k + 1, path.length - 1)], curve[Math.max(k - 1, 0)])
+          const side = unit(cross(tangent, normal))
+          const lift = (room ? .27 : .1) + (.7 + jitter(n, 81))*(t === .5 ? 1.55 : t)
+          for (const edge of t === 1 ? [0] : [-1, 1]) {
+            const p = add(add(curve[k], normal, lift), side, edge*(room ? .8 : .225)*(1 - .4*t))
+            to.position.push(...p.map(v => v/1000))
+            if (!f) { out.normal.push(...unit(add(normal, side, edge*.45))); out.tones.push(tone*(.84 + .3*t)) }
+          }
+        }
+      }
+      out.roots.push(samples[0][0][0]); out.regions.push('moustache')
+      out.index.push(first, first + 1, first + 2)
+      if (!room) out.index.push(first + 1, first + 3, first + 2, first + 2, first + 3, first + 4)
+    }
+  } else if (beard?.length) yield* grow(cells.beard, beard.stands ? 4.4 : 4, 50, (p, n) => {
     const d = Math.abs(p[0])/(2*eyeX), [cheek, lip] = beardAt(pattern, d, (p[1] - seam)/(2*eyeX), p[2]), cover = Math.max(cheek, lip)
     if (cover < .12 + .75*jitter(n, 61)) return null
     const side = ease(d, .5, 1.05), moustache = lip > cheek, uneven = .7 + .6*jitter(n, 62), lean = .5*(jitter(n, 63) - .5), tone = .72 + .5*jitter(n, 64)

@@ -2773,9 +2773,13 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   corner by the nose lie between the lids. Choose `low` on a phone or for a figure seen from
   more than about three metres: the iris is drawn on the cornea, the lashes are a line
   painted on the lids, and the eyes take 396 triangles in the same mesh instead of 1,788 in two.
-- **hair** is one of 21 cuts, or `none`. **beard** is `stubble`, `moustache`, `goatee`,
-  `short`, `full`, `full-no-moustache` or `none` (default). Choose `full-no-moustache`
-  for the same cheeks, jaw and chin as `full` with a bare upper lip.
+- **hair** is one of 21 cuts, or `none`. **beard** defaults to `none`. Choose
+  `stubble`, `goatee`, `short`, `full` or `full-no-moustache` for a beard. The last
+  keeps the cheeks, jaw and chin of `full` and leaves the upper lip bare.
+  The original `moustache` grows down past the mouth. `trimmed-moustache`
+  clears the lip and turns up at the tips. `pencil` is short and narrow,
+  `handlebar` longer with a waxed curl. The combed strands follow the skin
+  through a smile, speech and a pucker, also with `expressions: 'live'`.
   **hairColour** also colours the brows, beard and moustache by default.
   Set **eyebrowColour**, **beardColour** or **moustacheColour** to any hair colour
   independently, or use `followHair` to link that area back to the hair. These choices

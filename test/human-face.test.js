@@ -379,3 +379,38 @@ test('the studio plays the live face and puts it back', () => {
   move.reset()
   assert.deepEqual([...eye.quaternion.toArray(), face.get().blink], [0, 0, 0, 1, 0])
 })
+
+test('combed moustaches clear the upper lip and turn with the live face', () => {
+  for (const detail of ['low', 'high']) {
+    const sign = detail === 'low' ? -1 : 1
+    const widths = []
+    for (const beard of ['pencil', 'trimmed-moustache', 'handlebar']) {
+      const { root } = human({ ...live, detail, beard, hair: 'none', grey: .4, noseTip: sign, noseWidth: -sign,
+        noseSize: -sign, noseBridge: sign, jaw: sign, headLength: -sign, headWidth: sign })
+      const hair = root.getObjectByName('Bristles'), mouth = root.getObjectByName('Mouth'), face = humanFace(root)
+      // The corner of the mouth rises with the cheeks. Measure from the centre.
+      const lip = Math.max(...drawn(mouth).filter(p => Math.abs(p.x) < .001).map(p => p.y))
+      // Separate the moustache from the eyebrows by the space between them.
+      const indices = drawn(hair).flatMap((p, i) => p.y < lip + .035 ? [i] : [])
+      const strands = () => { const points = drawn(hair); return indices.map(i => points[i]) }
+      const rest = strands(), width = Math.max(...rest.map(p => p.x))
+      widths.push(width)
+      assert.ok(rest.length > 50)
+      for (const p of rest) assert.ok(p.y > lip + (Math.abs(p.x) < .008 ? .004 : 0), beard + ' at ' + p.x)
+      if (beard !== 'pencil') for (const side of [-1, 1]) {
+        const half = rest.filter(p => p.x*side > 0)
+        const end = half.reduce((a, b) => a.x*side > b.x*side ? a : b)
+        assert.ok(end.y > Math.min(...half.map(p => p.y)) + .001, beard + ' tip')
+      }
+      face.set({ smile: 1 })
+      assert.ok(Math.max(...strands().map(p => p.x)) > width + .001)
+      face.set({ smile: 0, speech: 1 })
+      assert.ok(strands().every(p => p.y > lip), beard + ' speech')
+      face.set({ speech: 0, pucker: 1 })
+      assert.ok(Math.max(...strands().map(p => p.x)) < width - .001)
+      face.set({ pucker: 0 })
+      assert.equal(furthest(rest, strands()), 0)
+    }
+    assert.ok(widths[0] < widths[1] && widths[1] < widths[2])
+  }
+})
