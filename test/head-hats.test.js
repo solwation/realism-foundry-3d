@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Raycaster, SphereGeometry, Vector3 } from 'three'
+import { DoubleSide, Raycaster, SphereGeometry, Vector3 } from 'three'
 import { fitHeadHat, hatSteps } from '../src/hats.js'
 import { surfaceGeometry } from '../src/patches.js'
-import { human } from '../src/people.js'
+import { child, human } from '../src/people.js'
 
 // The radius through a vertex gives the exact intersection with this test head.
 function fixture(x, y, z, withHair) {
@@ -179,5 +179,52 @@ test('Santa cap presses hair and drapes its pompom to either side on a host head
     assert.ok(Math.max(...pom.map(p => p.y)) < Math.max(...all.slice(...parts.crown).map(p => p.y)))
     assert.equal(parts.brim[0], parts.crown[1])
     assert.equal(parts.brim[1], parts.pompom[0])
+  }
+})
+
+test('a knitted cap clears the brows and ears of a host head and holds its crown', () => {
+  for (const shape of [[.067,.095,.086,false],[.081,.116,.101,true],[.086,.126,.112,true]]) for (const hatDetail of ['high', 'low']) for (const hatSize of [.85, 1.15]) {
+    const { head, gap } = fixture(...shape), before = head.hair?.attributes.position.array.slice()
+    const options = { hat: 'knit', hatDetail, hatSize, colour: 0x1f2a44, seed: 5 }
+    const { form, parts } = run(hatSteps(head, options, () => true)), { hat, hair } = fitHeadHat(head, options), all = vertices(hat)
+    assert.deepEqual(hat.geometry.attributes.position.array, Float32Array.from(form.position))
+    assert.deepEqual([parts.crown[0], parts.crown[1], parts.cuff[1]], [0, parts.cuff[0], all.length])
+    if (hair) {
+      assert.deepEqual(head.hair.attributes.position.array, before)
+      assert.notDeepEqual(hair.attributes.position.array, before)
+    }
+    assert.ok(all.slice(...parts.crown).every(p => gap(p) > .002), 'the scalp shows through')
+    // Level with the cuff, which sits lower at the back.
+    const up = new Vector3(Math.sin(.045), 1, Math.sin(-.16)).normalize(), lowest = Math.min(...all.map(p => p.dot(up)))
+    for (const [marks, clear] of [[head.ears, .001], [head.brows, .01]]) for (const p of marks) assert.ok(lowest > new Vector3(...p).dot(up) + clear, 'the cuff on the brows or ears')
+    const cuff = all.slice(...parts.cuff), crown = all.slice(...parts.crown), high = list => Math.max(...list.map(p => p.y)), ahead = list => Math.max(...list.map(p => p.z))
+    assert.ok(high(crown) > high(cuff) && ahead(cuff) > ahead(crown))
+    const blue = form.colours
+    for (let i = 0; i < blue.length; i += 3) assert.ok(blue[i+2] > blue[i], 'the cap ignores its colour')
+  }
+})
+
+test('a knitted cap covers short and long hair on adults and children', () => {
+  const heads = [[human, {}], [human, { figure: 0, headWidth: -1, headLength: 1 }], [human, { headWidth: 1, detail: 'low', hatSize: .85 }], [child, { age: 4 }], [child, { age: 12, detail: 'low' }]]
+  for (const [i, [make, look]] of heads.entries()) for (const hair of i % 2 ? ['curls', 'loose'] : ['short', 'chignon']) {
+    const { root } = make({ ...look, hair, hat: 'knit', hatColour: 'wine' }), hat = root.getObjectByName('Hat'), what = JSON.stringify({ ...look, hair })
+    assert.equal(hat.material.name, 'wool')
+    hat.material.side = DoubleSide
+    root.updateMatrixWorld(true)
+    const points = vertices(hat), low = Math.min(...points.map(p => p.y)), high = Math.max(...points.map(p => p.y))
+    // From the middle of the head, level with the cuff.
+    const from = points.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(points.length).setY(low + .4*(high - low))
+    let seen = 0
+    for (const name of ['Skin', 'Hair']) {
+      const { position } = root.getObjectByName(name).geometry.attributes
+      const under = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i)).filter(p => p.y > from.y + .012 && p.distanceTo(from) > .03)
+      for (let i = 0; i < under.length; i += Math.ceil(under.length/60)) {
+        const p = under[i], far = p.distanceTo(from)
+        const hits = new Raycaster(from, p.sub(from).normalize()).intersectObject(hat)
+        assert.ok(hits.length && hits.at(-1).distance > far, name + ' through the cap ' + what)
+        seen++
+      }
+    }
+    assert.ok(seen > 15, what + seen)
   }
 })

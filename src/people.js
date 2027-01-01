@@ -644,7 +644,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
   for (const key of ['shirt', 'trousers', 'shoes', 'skirt', 'hatColour', 'jacketColour']) {
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil', 'santa'],
+  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil', 'santa', 'knit'],
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'long-sleeve', 'button-up', 'hoodie'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
     bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
@@ -701,7 +701,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   for (const key of ['skirt', 'hatColour', 'jacketColour', 'pocketSquareColour', 'tieColour', 'scarfColour']) {
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], rest: ['none', 'left', 'right', 'both'], legs: Object.keys(crossings), feet: ['floor', 'ring'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil', 'santa'],
+  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], rest: ['none', 'left', 'right', 'both'], legs: Object.keys(crossings), feet: ['floor', 'ring'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil', 'santa', 'knit'],
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'long-sleeve', 'polo', 'button-up', 'roll-neck', 'hoodie', 'christmas-jumper'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pocketSquare: pocketSquareStyles, lapelFlower: ['none', ...Object.keys(lapelFlowerColours)], tucked: ['no', 'yes'], braces: bracesStyles, bracesColour: Object.keys(bracesColours), pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
     bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], nailLength: ['short', 'long'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
@@ -1058,10 +1058,11 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     Sleeves: ['long-sleeve', 'roll-neck', 'hoodie', 'christmas-jumper'].includes(o.top) ? 'knit' : 'plain', Tailoring: ['polo', 'roll-neck', 'hoodie', 'christmas-jumper'].includes(o.top) ? 'knit' : 'plain', Waistcoat: 'twill', Jacket: o.jacket === 'blazer' ? 'twill' : 'plain', Skirt: !dress ? 'twill' : o.top === 'button-up' ? 'plain' : 'knit',
   }
   if (o.hatDetail === 'high' && ['felt', 'tuft', 'santa'].includes(o.hat)) fabrics.Hat = 'pile'
+  if (o.hatDetail === 'high' && o.hat === 'knit') fabrics.Hat = 'knit'
   if (o.shoeDetail === 'high' && o.shoeStyle === 'trainers') fabrics.Shoes = 'plain'
   for (const piece of root.children) if (fabrics[piece.name]) {
     if (spent()) yield
-    textile(piece, fabrics[piece.name])
+    textile(piece, fabrics[piece.name], piece.name === 'Hat' && o.hat === 'knit' ? .5 : 1)
   }
   if (spent()) yield
   const nails = !isChild && o.nails !== 'none'
