@@ -44,6 +44,24 @@
    CI works them out from the files that changed, so never write them by hand.
    Every consumer can then [update the same source](UPSTREAM.md).
 
+## Adding a model or setting to Studio
+
+- Give each choice one place. Find the existing control first. When replacing
+  it, remove the old one in the same change.
+- Keep the model visible. Show a setting when it can change the result, beside
+  the choice that enables it. For example, show strap and dial colours when a
+  person wears a watch. Hide both when the watch is removed.
+- Keep frequent choices in view. Put less common ones one tap away.
+- Use the same control and wording for the same choice across models. Reuse
+  the spacing, colours and type styles in [the Studio stylesheet](site/style.css).
+- Use plain names for what people see and change. Put file details, mesh
+  options and the recipe under **Export**.
+
+Check the model on a phone and a desktop. Find it from the library, change
+the setting, undo it and reopen a shared link. Check that the preview stays
+visible and the downloaded model reflects the choice. Cover the path in
+[the Studio browser checks](ci/browser.js).
+
 ## Automatic checks
 
 On main, [the workflow](.github/workflows/pages.yml) keeps a running check
