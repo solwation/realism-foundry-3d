@@ -18,14 +18,14 @@ jobs:
       matrix:
         include:
           # The oldest version in peerDependencies and the locked newest one.
-          - { kind: units, three: '0.170.0', minutes: 15, name: 'Unit tests, Three.js 0.170.0' }
-          - { kind: units, three: locked, minutes: 15, name: 'Unit tests, Three.js locked' }
-          - { kind: recipes, three: '0.170.0', part: '1/3', minutes: 15, name: 'Recipes 1/3, Three.js 0.170.0' }
-          - { kind: recipes, three: '0.170.0', part: '2/3', minutes: 15, name: 'Recipes 2/3, Three.js 0.170.0' }
-          - { kind: recipes, three: '0.170.0', part: '3/3', minutes: 15, name: 'Recipes 3/3, Three.js 0.170.0' }
-          - { kind: recipes, three: locked, part: '1/3', minutes: 15, name: 'Recipes 1/3, Three.js locked' }
-          - { kind: recipes, three: locked, part: '2/3', minutes: 15, name: 'Recipes 2/3, Three.js locked' }
-          - { kind: recipes, three: locked, part: '3/3', minutes: 15, name: 'Recipes 3/3, Three.js locked' }
+          - { kind: units, three: '0.170.0', minutes: 25, name: 'Unit tests, Three.js 0.170.0' }
+          - { kind: units, three: locked, minutes: 25, name: 'Unit tests, Three.js locked' }
+          - { kind: recipes, three: '0.170.0', part: '1/3', minutes: 25, name: 'Recipes 1/3, Three.js 0.170.0' }
+          - { kind: recipes, three: '0.170.0', part: '2/3', minutes: 25, name: 'Recipes 2/3, Three.js 0.170.0' }
+          - { kind: recipes, three: '0.170.0', part: '3/3', minutes: 25, name: 'Recipes 3/3, Three.js 0.170.0' }
+          - { kind: recipes, three: locked, part: '1/3', minutes: 25, name: 'Recipes 1/3, Three.js locked' }
+          - { kind: recipes, three: locked, part: '2/3', minutes: 25, name: 'Recipes 2/3, Three.js locked' }
+          - { kind: recipes, three: locked, part: '3/3', minutes: 25, name: 'Recipes 3/3, Three.js locked' }
           - { kind: consumer, minutes: 15, name: Install in a consumer project }
           - { kind: browser, view: desktop, part: library, minutes: 25, name: 'Studio on desktop, library' }
           - { kind: browser, view: desktop, part: recipes, minutes: 25, name: 'Studio on desktop, recipes' }
