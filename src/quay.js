@@ -408,7 +408,7 @@ export function* waterfrontSteps(random = dice(4798), spent = never) {
   const skyline = new Float32Array(W)
   for (let x = 0; x < W; x++) {
     let y = top
-    while (code[y * W + x] < CODE.roof / 2) y++
+    while (2 * code[y * W + x] < CODE.roof) y++
     skyline[x] = 1 - y / H
   }
 

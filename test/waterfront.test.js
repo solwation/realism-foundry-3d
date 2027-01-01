@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { Box3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -172,4 +173,13 @@ test('the sheer rises at both ends and the sails have draft without changing hul
       assert.ok(bounds.max.z-bounds.min.z > .007)
     }
   }
+})
+
+// es-module-lexer, which Vite splits a host's code with, takes a slash after a minified `roof` or `proof` for a regular expression.
+test('no module divides a name that ends in "of"', () => {
+  const folder = new URL('../src/', import.meta.url), files = readdirSync(folder).filter(name => /\.(js|ts)$/.test(name))
+  assert.ok(files.length > 100)
+  const code = name => readFileSync(new URL(name, folder), 'utf8').replace(/\/\*[^]*?\*\/|\/\/.*/g, '')
+  assert.deepEqual(files.filter(name => /\wof\s*\/\s*[\w(.]/.test(code(name))), [])
+  assert.ok(/\wof\s*\/\s*[\w(.]/.test('y < CODE.roof / 2'))
 })
