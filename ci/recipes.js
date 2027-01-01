@@ -86,8 +86,14 @@ for (const { name, path, kind, options } of deal(catalog.saved)) {
     const [saved, fresh] = await Promise.all([readFileSync(join(root, path)), (await make(kind, options)).bytes].map(inspect))
     assert.deepEqual(saved.problems, [])
     // Compare each clip’s actual keys, leaving out the UUID assigned on load.
-    const clips = glb => glb.animations.map(({ name, duration, tracks }) => ({ name, duration, tracks }))
+    // Another computer rounds the last digits otherwise, so times and values are only as equal as the shapes below.
+    const clips = glb => glb.animations.map(({ name, tracks }) => ({ name, tracks: tracks.map(({ name, times, values, ...rest }) => ({ name, keys: times.length, numbers: values.length, ...rest })) }))
     assert.deepEqual(clips(saved), clips(fresh))
+    for (const [i, clip] of saved.animations.entries()) {
+      const next = fresh.animations[i]
+      close(clip.duration, next.duration, clip.name + ' duration')
+      for (const [j, track] of clip.tracks.entries()) for (const key of ['times', 'values']) track[key].forEach((n, k) => close(n, next.tracks[j][key][k], `${clip.name} ${track.name} ${key}`))
+    }
     assert.deepEqual(saved.meshes.map(m => m.name), fresh.meshes.map(m => m.name))
     for (const [i, mesh] of saved.meshes.entries()) {
       const next = fresh.meshes[i]
