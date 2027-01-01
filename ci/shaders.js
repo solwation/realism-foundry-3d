@@ -357,18 +357,18 @@ async function drink({ T, gpu, drawn, difference }) {
 async function tights({ T, gpu, against }) {
   const { shadeTights } = await import('/src/people.js')
   const rows = [], dye = 0x321163, facing = 0x997755, pixel = .0005
-  for (const [marked, z] of [[1, 1], [1, .2], [0, .2]]) {
+  for (const [marked, z, attribute] of [[1, 1, 'tights'], [1, .2, 'tights'], [0, .2, 'tights'], [1, .2, '_tights'], [1, .2, '__tights']]) {
     const geometry = new T.PlaneGeometry(.14, .08), material = new T.MeshStandardMaterial({ color: facing })
     const panel = new T.Mesh(geometry, material)
     panel.userData.tightsDye = dye
-    geometry.setAttribute('_tights', new T.BufferAttribute(new Float32Array(4).fill(marked), 1))
+    geometry.setAttribute(attribute, new T.BufferAttribute(new Float32Array(4).fill(marked), 1))
     for (let i = 0; i < 4; i++) geometry.attributes.normal.setXYZ(i, Math.sqrt(1-z*z), 0, z)
     material.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = diffuseColor;')
     }
     shadeTights(panel)
     const expected = new T.Color(facing).lerp(new T.Color(dye), marked*(1-z)**1.5).toArray()
-    rows.push([marked ? 'facing ' + z : 'unmarked', against(gpu([panel], pixel), pixel,
+    rows.push([marked ? attribute + ' facing ' + z : 'unmarked', against(gpu([panel], pixel), pixel,
       (x, y) => Math.abs(x) < .069 && Math.abs(y) < .039 ? expected : null), 1e-5])
   }
   return rows

@@ -28,7 +28,8 @@ test('the colour continues into each shoe opening, with no change to the shoe', 
     const leg = root.getObjectByName('Legs')
     assert.ok(leg.material.color.equals(root.getObjectByName(foot).material.color))
     assert.ok(leg.material.color.equals(new Color(outfit.tights).lerp(bare, outfit.tightsSheerness)))
-    assert.equal(root.getObjectByName('Shoes')?.geometry.attributes._tights, undefined)
+    assert.ok(leg.geometry.attributes.tights.array.every(n => n === 1))
+    assert.equal(root.getObjectByName('Shoes')?.geometry.attributes.tights, undefined)
   }
 })
 
@@ -64,8 +65,11 @@ test('a seated person with crossed legs stays merged and the finish can be resto
     const { _tights } = figurePart(scene, name).geometry.attributes
     assert.ok(_tights.array.every(n => n === Number(name === 'Legs' || name === 'Ankles')))
   }
-  const { material } = scene.getObjectByName('Figure')
+  const { geometry, material } = scene.getObjectByName('Figure')
+  const mask = geometry.attributes._tights
   shadeTights(scene)
+  assert.equal(geometry.attributes.tights, mask)
+  assert.equal(geometry.attributes._tights, undefined)
   const hook = material.onBeforeCompile
   assert.match(material.customProgramCacheKey(), /^tights\|/)
   shadeTights(scene)
