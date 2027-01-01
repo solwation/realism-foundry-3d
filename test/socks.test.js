@@ -12,12 +12,12 @@ import catalog from '../catalog.json' with { type: 'json' }
 
 test('both figures keep the three sock colours in links and reject unknown choices', () => {
   for (const [kind, make] of [['human', human], ['child', child]]) {
-    for (const socks of ['white', 'dark', 'grey', 'none']) {
+    for (const socks of ['white', 'dark', 'grey', 'red', 'mint', 'none']) {
       const hash = modelHash(catalog, kind, { bottom: 'dress', socks })
       assert.equal(readModel(catalog, hash).options.socks, socks)
     }
-    assert.throws(() => make({ socks: 'red' }), RangeError)
-    assert.throws(() => modelHash(catalog, kind, { socks: 'red' }), RangeError)
+    assert.throws(() => make({ socks: 'infrared' }), RangeError)
+    assert.throws(() => modelHash(catalog, kind, { socks: 'infrared' }), RangeError)
   }
 })
 

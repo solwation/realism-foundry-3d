@@ -2716,9 +2716,10 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
   All cloth colour options (**shirt**, **trousers**, **skirt**, **shoes**, **jacketColour**,
-  **tights**, **pocketSquareColour**, **hatColour**, **tieColour** and **scarfColour**) accept the 18 named cloth colours
+  **tights**, **pocketSquareColour**, **hatColour**, **tieColour** and **scarfColour**) accept the 32 named cloth colours
   (`white`, `charcoal`, `navy`, `blue`, `teal`, `green`, `sand`, `ochre`, `red`, `purple`,
-  `denim`, `black`, `dark-green`, `wine`, `plum`, `orange`, `brown`, `grey`) or any custom
+  `denim`, `black`, `dark-green`, `wine`, `plum`, `orange`, `brown`, `grey`,
+  `light-pink`, `dark-pink`, `coral`, `yellow`, `mint`, `olive`, `turquoise`, `light-blue`, `lavender`, `burgundy`, `cream`, `khaki`, `rust`, `light-grey`) or any custom
   `#rrggbb` hex colour in both the recipe and the studio colour picker.
 - Choose **None** (`"none"`) for **shirt**, **trousers** or **shoes** independently.
   With **shirt** set to `none`, **figure** below 0.9 (90% in the studio) wears an
@@ -2746,7 +2747,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   pattern from **shirt**, **top** and **pattern**, and `"shirt":"none"` is refused with it.
   A shirt is tucked into a skirt. Both work with every figure, age, weight and muscle. See
   [Skirts and dresses](#skirts-and-dresses).
-- **socks** takes `none` (default), `white`, `dark` or `grey` with a skirt, dress or
+- **socks** takes `none` (default), `dark` or any named cloth colour (keeping the original sock shades for `white` and `grey`) with a skirt, dress or
   shorts. The knit replaces the lower leg surface, including tights or leggings,
   from 130 mm above the ankle on a 1.75 m figure down into the shoe. The cuff
   scales with height. Boots hide the whole sock. For example, try
@@ -2805,9 +2806,22 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   (`none`, `red`, `white`, `ochre`, `purple`) adds a boutonniere in the left lapel.
   Without a shirt it is left out. See [Jackets, roll-neck and long sleeves](#jackets-roll-neck-and-long-sleeves).
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on `t-shirt`, `tank-top`, `long-sleeve`, `polo`,
-  `button-up`, `roll-neck` or `hoodie`. The second yarn comes from **shirt**. The folded collar, placket, hood,
+  `button-up`, `roll-neck` or `hoodie`. The automatic second yarn comes from **shirt**. The folded collar, placket, hood,
   pocket and hem stay solid. `two-tone` gives the sleeves the second yarn, with the seam at the shoulder,
-  and a tank top edges in it.
+  and a tank top edges in it. Choose `colour-block` to change colour across the chest at 71% of standing height.
+- Both ages can use `pinstripes`, `wide-stripes`, `vertical-stripes`, `gingham`, `tartan`, `houndstooth`,
+  `herringbone`, `polka-dots`, `flowers` and `camouflage`. The nominal repeat is 60 mm. Around the torso a whole number of tiles fits the estimated girth.
+  Pinstripes are about 1 mm wide on 15 mm centres. Wide stripes are 30 mm deep. Gingham squares are 10 mm.
+  The print moves with the skin and may stretch over curves. Mipmaps soften the small marks at a distance.
+  Existing stripes, checks and marl keep their original scale.
+- Choose **pattern** and **shirtAccent** for tops and dresses. Use **jacketPattern**, **waistcoatPattern**,
+  **trouserPattern** (including shorts and jeans), **skirtPattern**, **sockPattern**, **hatPattern**
+  (knit, cap and felt styles) and **shoePattern** (trainers). Adults also have **tightsPattern**,
+  **apronPattern**, **scarfPattern** and **tiePattern**. An apron picture takes precedence on the bib.
+  Replace `Pattern` with `Accent` for the second yarn. Choose `auto` (default), a cloth colour or `#rrggbb`.
+  For example, try `{"bottom":"shorts","trouserPattern":"gingham","trouserAccent":"mint","socks":"rust","sockPattern":"stripes"}`.
+  Each printed panel uses a repeating colour texture. The merged figure packs prints into the same atlas,
+  with extra vertices where a triangle crosses a tile boundary.
 - **hat** defaults to `none`. For felt, choose `felt` with a feather, `felt-plain` without or `tuft` with a brush.
   Choose `santa` for red cloth with a cream fur brim and pompom. Its fixed colours ignore
   **hatColour**. **hatSize** scales the droop and pompom while the band still fits the head.
@@ -2849,11 +2863,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   needs a collar. A tie closes a button-up shirt around the neck. Choose **collar** `standard`
   for a folded collar or `wing` for two short turned tips. Without a tie the collar stays open.
   On a button-up shirt **shirtButtons** can be `buttons` (default) or `studs` for black shirt studs with gold rims.
-  With a t-shirt, roll-neck or christmas-jumper it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
+  With a t-shirt, roll-neck or christmas-jumper it is left out. **tieColour** uses the clothing palette and **tiePattern** takes `plain`, `stripes`, `dots` and the ten prints above on a 24 mm repeat.
   **tieAccent** is the colour of the stripes or dots: a cloth colour, `#rrggbb`, or `auto` (the default), a paler or darker yarn to suit **tieColour**.
   **tieKnot** is the middle of a bow tie: a cloth colour, `#rrggbb`, or `tie` (the default), the tie's own cloth.
 - **scarf** defaults to `none`. `loop` goes once round the neck with both ends down the front, over
-  any top or jacket. **scarfColour** uses the clothing palette and **scarfPattern** is `plain`, `stripes` or `checks`.
+  any top or jacket. **scarfColour** uses the clothing palette and **scarfPattern** takes `plain`, `stripes`, `checks` and the ten prints above on a 72 mm repeat.
 - **shoeStyle** defaults to `classic`, a plain slip-on with a round toe, a welted
   sole and a heel. Choose `leather` for laced cap toes, `plain`
   for strap loafers, `trainers` for crossed laces and rubber soles, `boots` for

@@ -117,6 +117,7 @@ The original projects retain their own terms.
 | rain.js | Issue 269. New Foundry work. No external source material. |
 | pinch.js | Issue 287. New Foundry work. No external source material. |
 | own-body.js | Issue 247. New Foundry work. No external source material. |
+| Wardrobe colours and measured prints | Issue 346. New Foundry sRGB estimates and procedural tiles on the existing clothes.js and neckwear.js cloth. Repeat sizes are design choices. No external textile samples or maps. |
 | Closed shirt collar in clothes.js and neckwear.js | Issue 273. Compared the stand, folded points, placket and studs of UntappdBolaget’s bartender-uniform.ts at 8d7f999ae. New cut measured on the shared shirt and neck, with dimensions estimated for a 1.75 m adult. |
 | neckwear.js | Issue 176. The long tie, bow tie and scarf of the guests in UntappdBolaget’s bar were the starting point (guest-model.ts at 189572d6: a striped blade with a knot, two wings round a knot, and a loop with a hanging end). The knot in the gap of the collar, the cloth that falls taut over the chest and plumb below it, the pleats, folds and fringe, the woven tiles and the hair over the scarf are new here. No photographs or purchased assets |
 | Santa hat, blazer facings and waistcoat | Issue 188. New geometry on Foundry’s fitted hat band and shirt. The red wool and cream fur colours, roll and pompom dimensions follow UntappdBolaget’s guest-model.ts at 2e69ab18. Its contrast trim and the raised lapels of people-garments.ts informed the facings. No new data or images. |

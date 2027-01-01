@@ -3,7 +3,7 @@ import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, DataTexture, 
 import { dressApron, checkApronMap } from './apron.js'
 import { cropTop, cropTrousers, fitSocks } from './cropped.js'
 import { matchArmholes, wearWaistcoat } from './waistcoat.js'
-import { bindEdges, bindTo, coverNeck, dressHuman, lineHems, neckOf, sewSkirt, shortenWrists, tuckShirt, tuckWaist, dropHidden } from './clothes.js'
+import { motifs, fabric, fabricPatterns, topPatterns, bindEdges, bindTo, coverNeck, dressHuman, lineHems, neckOf, sewSkirt, shortenWrists, tuckShirt, tuckWaist, dropHidden } from './clothes.js'
 import { jacketCuts, lapelFlowerColours, pocketSquareStyles } from './jackets.js'
 import { bracesColours, bracesStyles, trouserTuck, tuckShirtIntoTrousers } from './outfits.js'
 import { clearArms, cutSkirt, skirtBones, skirtCuts, skirtHanger } from './skirt.js'
@@ -552,6 +552,11 @@ function reduceDetail({ name, geometry }, cut = name, adjust = index => index) {
     remap[i] = keep.length
     keep.push(i)
   }
+  copyVertices(geometry, keep)
+  geometry.setIndex(index.map(i => remap[i]))
+}
+
+function copyVertices(geometry, keep) {
   for (const [key, { array, itemSize, normalized }] of Object.entries(geometry.attributes)) {
     const data = new array.constructor(keep.length*itemSize)
     for (let i = 0; i < keep.length; i++) for (let k = 0; k < itemSize; k++)
@@ -560,7 +565,34 @@ function reduceDetail({ name, geometry }, cut = name, adjust = index => index) {
   }
   for (const list of Object.values(geometry.morphAttributes)) for (const [n, { name, array }] of list.entries())
     list[n] = Object.assign(new BufferAttribute(Float32Array.from(keep.flatMap(i => [...array.subarray(3*i, 3*i+3)])), 3), { name })
-  geometry.setIndex(index.map(i => remap[i]))
+}
+
+// Wrap an integer number of repeats around a torso. Use the same axis and
+// circumference for every panel, including the sleeves and a dress below the
+// waist. At the back only the UV changes. The two copies move together.
+function wrapPrint(geometry, turns, shoulder) {
+  const { position, uv } = geometry.attributes
+  const keep = Array.from({ length: position.count }, (_, i) => i)
+  const index = [...geometry.index.array], copies = new Map()
+  for (const i of keep) {
+    const x = position.getX(i)
+    // The front of a sleeve faces forward again beyond the shoulder.
+    const extra = Math.sign(x)*Math.max(0, Math.abs(x) - shoulder)
+    uv.setX(i, turns*Math.atan2(x, position.getZ(i))/(2*Math.PI) + extra/.06)
+  }
+  for (let t = 0; t < index.length; t += 3) {
+    const row = index.slice(t, t + 3).map(i => uv.getX(i))
+    if (Math.max(...row) - Math.min(...row) < turns/2) continue
+    for (let k = 0; k < 3; k++) if (row[k] < 0) {
+      const i = index[t+k]
+      if (!copies.has(i)) copies.set(i, keep.push(i) - 1)
+      index[t+k] = copies.get(i)
+    }
+  }
+  if (!copies.size) return
+  copyVertices(geometry, keep)
+  for (const [i, j] of copies) geometry.attributes.uv.setX(j, uv.getX(i) + turns)
+  geometry.setIndex(index)
 }
 
 let parted
@@ -679,6 +711,12 @@ export function human(options) { return drain(humanSteps(options)) }
  */
 export function child(options) { return drain(childSteps(options)) }
 
+const fabricsBoth = ['trouser', 'sock', 'hat', 'shoe', 'waistcoat']
+const fabricsAdult = ['apron', 'tights']
+const clothDefaults = Object.fromEntries([
+  ...fabricsBoth.map(key => [key + 'Pattern', 'plain']),
+  ...[...fabricsBoth, 'shirt', 'skirt', 'jacket'].map(key => [key + 'Accent', 'auto'])
+])
 const jewelleryDefaults = {
   earrings: 'none', necklace: 'none', ring: 'none', bracelet: 'none', watch: 'none', watchStrap: 'style', watchDial: 'style', metal: 'gold'
 }
@@ -691,7 +729,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
     trousers: 'denim', shoes: 'charcoal', bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain', socks: 'none',
     shoeStyle: 'trainers', shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high',
     partyPattern: 'dots', eyeDetail: 'high', glasses: 'none', glassesColour: 'black', lenses: 'clear',
-    ...jewelleryDefaults,
+    ...clothDefaults, ...jewelleryDefaults,
     headphones: 'none', headphonesColour: 'black', stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none', expressions: 'none', meshes: 'parts',
     ...Object.fromEntries(Object.entries(childRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
@@ -710,8 +748,8 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ detail: ['high', 'medium', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeStyle: ['trainers', 'leather', 'boots', 'sandals'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: hatShapes,
-    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'tank-top', 'long-sleeve', 'button-up', 'hoodie'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, waistcoatLapels: ['no', 'yes'], jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
-    bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'],
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'tank-top', 'long-sleeve', 'button-up', 'hoodie'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, waistcoatLapels: ['no', 'yes'], jacketPattern: fabricPatterns, pattern: topPatterns,
+    bottom: skirtCuts, skirtPattern: fabricPatterns, glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'],
     headphones: headphoneShapes, headphonesColour: Object.keys(headphoneColours) })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
@@ -738,6 +776,7 @@ export function* humanSteps({ skinMap: photo, apronMap, held, ...options } = {},
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
     bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain', socks: 'none',
+    tightsPattern: 'plain', tightsAccent: 'auto', apronPattern: 'plain', apronAccent: 'auto', scarfAccent: 'auto',
     tights: 'none', nails: 'none', nailLength: 'short', lipstick: 'none', eyeMakeup: 'none', blush: 'none',
     apron: 'none', apronLength: 'full', apronStraps: 'leather', apronBack: 'crossed',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
@@ -745,7 +784,7 @@ export function* humanSteps({ skinMap: photo, apronMap, held, ...options } = {},
     sleeves: 'rolled', jacket: 'none', jacketColour: 'navy', jacketPattern: 'plain', lapelColour: 'jacket', waistcoat: 'none', waistcoatBack: 'waistcoat', waistcoatLapels: 'no', pocketSquare: 'none', pocketSquareColour: 'white', lapelFlower: 'none',
     collar: 'standard', shirtButtons: 'buttons',
     tucked: 'no', braces: 'none', bracesColour: 'brown', tie: 'none', tieColour: 'navy', tiePattern: 'plain', tieAccent: 'auto', tieKnot: 'tie', scarf: 'none', scarfColour: 'red', scarfPattern: 'plain',
-    ...jewelleryDefaults,
+    ...clothDefaults, ...jewelleryDefaults,
     stand: 'flat', hold: 'none', rest: 'none', legs: 'apart', feet: 'floor', skeleton: 'none', animation: 'none', expressions: 'none', meshes: 'parts',
     ...Object.fromEntries(Object.entries(humanRanges).map(([key, [,, value]]) => [key, value])) }
   for (const key of Object.keys(options)) if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
@@ -769,8 +808,8 @@ export function* humanSteps({ skinMap: photo, apronMap, held, ...options } = {},
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ detail: ['high', 'medium', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], rest: ['none', 'left', 'right', 'both'], legs: Object.keys(crossings), feet: ['floor', 'ring'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: hatShapes,
-    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'tank-top', 'long-sleeve', 'polo', 'button-up', 'roll-neck', 'hoodie', 'christmas-jumper'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, waistcoatLapels: ['no', 'yes'], jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pocketSquare: pocketSquareStyles, lapelFlower: ['none', ...Object.keys(lapelFlowerColours)], tucked: ['no', 'yes'], braces: bracesStyles, bracesColour: Object.keys(bracesColours), pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
-    bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], nailLength: ['short', 'long'] })) {
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'tank-top', 'long-sleeve', 'polo', 'button-up', 'roll-neck', 'hoodie', 'christmas-jumper'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, waistcoatLapels: ['no', 'yes'], jacketPattern: fabricPatterns, pocketSquare: pocketSquareStyles, lapelFlower: ['none', ...Object.keys(lapelFlowerColours)], tucked: ['no', 'yes'], braces: bracesStyles, bracesColour: Object.keys(bracesColours), pattern: topPatterns,
+    bottom: skirtCuts, skirtPattern: fabricPatterns, nailLength: ['short', 'long'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'], headphones: headphoneShapes, headphonesColour: Object.keys(headphoneColours),
@@ -800,7 +839,7 @@ export function* humanSteps({ skinMap: photo, apronMap, held, ...options } = {},
   return yield* buildPerson(o, { photo, apronMap, held, isChild: false }, spent)
 }
 
-const sockColours = { white: 0xf2f0ec, dark: 0x25262b, grey: 0x8b8e95 }
+const sockColours = { ...clothColours, white: 0xf2f0ec, dark: 0x25262b, grey: 0x8b8e95 }
 
 function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
   if (o.headphones === 'over-ear' && o.hat !== 'none') throw RangeError('The band of the headphones needs the crown of the head. Choose headphones or a hat')
@@ -818,6 +857,13 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
   const live = o.expressions === 'live' && rigs[o.skeleton], start = expressions.map(name => o[name])
   if (live) for (const name of expressions) o[name] = 0
   else o.expressions = 'none'
+  for (const key of isChild ? fabricsBoth : [...fabricsBoth, ...fabricsAdult]) {
+    const value = o[key + 'Pattern']
+    if (!fabricPatterns.includes(value)) throw RangeError('Unknown ' + key + 'Pattern: ' + value)
+  }
+  for (const key of Object.keys(o)) if (key.endsWith('Accent') && key !== 'tieAccent') {
+    o[key.slice(0, -6) + 'Yarn'] = chosenDye(o, key, 'auto')
+  }
   const blazer = { facing: chosenDye(o, 'lapelColour', 'jacket'), vest: chosenDye(o, 'waistcoat', 'none') }
   const waistcoatBack = chosenDye(o, 'waistcoatBack', 'waistcoat')
   // On its own a waistcoat is a whole garment over the shirt, with the small things a blazer has.
@@ -1044,8 +1090,8 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
       Array.from({ length: count }, (_, i) => new Vector3().fromArray(points, 3*(first + i)).multiplyScalar(scale)))
     const bodice = bones && root.getObjectByName('Shirt'), at = bodice && bodice.geometry.attributes.position
     const cut = { low: lightClothes, seat, follow: bodice ? bindTo(bodice, Array.from({ length: at.count }, (_, i) => new Vector3().fromBufferAttribute(at, i))) : seat }
-    const kept = skirt && (yield* sewSkirt(mesh, skirt, { ...cut, ...dress ? { name: cloth.shirt.name, dye: outer, pattern: o.pattern === 'two-tone' ? 'plain' : o.pattern } : { name: 'twill', dye: clothHex(o.skirt), pattern: o.skirtPattern } }, spent))
-    const panels = coat && (yield* sewSkirt(mesh, hanging, { ...cut, seat: skirt ? undefined : seat, coat, name: 'suiting', dye: clothHex(o.jacketColour), pattern: o.jacketPattern }, spent))
+    const kept = skirt && (yield* sewSkirt(mesh, skirt, { ...cut, ...dress ? { name: cloth.shirt.name, dye: outer, accent: o.shirtYarn, pattern: o.pattern === 'two-tone' ? 'plain' : o.pattern } : { name: 'twill', dye: clothHex(o.skirt), accent: o.skirtYarn, pattern: o.skirtPattern } }, spent))
+    const panels = coat && (yield* sewSkirt(mesh, hanging, { ...cut, seat: skirt ? undefined : seat, coat, name: 'suiting', dye: clothHex(o.jacketColour), accent: o.jacketYarn, pattern: o.jacketPattern }, spent))
     const front = apron && (yield* dressApron(root, mesh, hanging, { ...outfit, ...cut, seat: skirt ? undefined : seat, dye: clothHex(o.apron),
       neck: joints[number('neck')], picture: apronMap }, spent))
     if (kept || panels || front) root.userData.skirt = kept || panels || front
@@ -1155,7 +1201,7 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
   if (o.hat !== 'none') yield* dressHead(root, mesh, o, clothHex(o.hatColour), eyeY, eyeZ, headScale, spent)
   if (spent()) yield
   if (o.glasses !== 'none' || o.headphones === 'over-ear') yield* dressEars(root, mesh, o, { ...look, eyeY, eyeZ, scale: headScale, ears: earRims(), index: skinIndex }, spent)
-  if (shirt && (o.tie !== 'none' || o.scarf !== 'none')) yield* dressNeck(root, mesh, outfit, { tie: new Color(clothHex(o.tieColour)), accent: tieAccent, knot: tieKnot, scarf: new Color(clothHex(o.scarfColour)) }, follow, spent, hair?.tail, throat)
+  if (shirt && (o.tie !== 'none' || o.scarf !== 'none')) yield* dressNeck(root, mesh, outfit, { tie: new Color(clothHex(o.tieColour)), accent: tieAccent, scarfAccent: o.scarfYarn, knot: tieKnot, scarf: new Color(clothHex(o.scarfColour)) }, follow, spent, hair?.tail, throat)
   if (lightClothes) for (const piece of root.children) if (piece.name !== 'Skin') {
     if (spent()) yield
     const covered = shirt && !tuckedTrousers && piece.name === 'Trousers'
@@ -1185,6 +1231,41 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
   if (!trousers) lineHems(root.getObjectByName('Briefs'))
   if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
   if (spent()) yield
+  // Map assembled panels in the same rest coordinates before skinning. The
+  // normal weave then gets its own UV channel and the colour can enter the atlas.
+  const turns = Math.round(o.height*(.48 + .12*o.weight)/.06)
+  const panels = {
+    Trousers: trousers && !skirted && 'trouser', Waistcoat: 'waistcoat',
+    Hat: ['knit', 'cap', 'cap-back', 'felt', 'felt-plain', 'tuft'].includes(o.hat) && 'hat',
+    Shoes: o.shoeStyle === 'trainers' && 'shoe',
+    Apron: !apronMap && 'apron', ApronSkirt: 'apron'
+  }
+  for (const piece of root.children) if (piece.isMesh) {
+    const { name, material } = piece
+    if (Object.hasOwn(motifs, material.map?.name) && ['Shirt', 'Sleeves', 'Jacket', 'Coattails', 'Skirt'].includes(name)) wrapPrint(piece.geometry, turns, .11*o.height)
+    if (material.map?.name === 'colour-block') {
+      // A single band across the chest, with the skirt below it.
+      const { uv, position } = piece.geometry.attributes
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, .5, Math.max(.25, Math.min(1.25, 1 + position.getY(i)/o.height - .71)))
+    }
+    const key = material.name === 'socks' ? 'sock' : material.name === 'tights' ? 'tights' : panels[name]
+    if (!key || o[key + 'Pattern'] === 'plain' || !o[key + 'Pattern']) continue
+    if (spent()) yield
+    const dye = { Hat: o.hatColour, Shoes: o.shoes, Apron: o.apron, Waistcoat: !ownWaistcoat && o.waistcoat }[name]
+    if (dye) {
+      // On these parts the dye is baked into the vertices. Keep the relief
+      // shading once, and let the two yarns supply the colour.
+      const base = material.color.set(clothHex(dye)), colour = piece.geometry.attributes.color
+      const sum = base.r + base.g + base.b
+      if (colour) for (let i = 0; i < colour.count; i++) {
+        const shade = !sum ? 1 : Math.min(1, (colour.getX(i) + colour.getY(i) + colour.getZ(i))/sum)
+        colour.setXYZ(i, shade, shade, shade)
+      }
+    }
+    const accent = o[key + 'Yarn']
+    fabric(piece, null, o[key + 'Pattern'], undefined, key === 'tights' && accent ? accent.clone().lerp(bare.color, o.tightsSheerness) : accent)
+    if (key === 'waistcoat' && Object.hasOwn(motifs, material.map.name)) wrapPrint(piece.geometry, turns, .11*o.height)
+  }
   const fabrics = {
     Apron: 'twill', ApronSkirt: 'twill', ApronTies: 'plain',
     Shirt: o.top === 'button-up' ? 'plain' : 'knit', Trousers: isChild && skirted ? 'knit' : 'twill', Briefs: 'knit', SportsTop: 'knit',

@@ -14,15 +14,16 @@ const catalog = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.u
 const part = (root, name) => root.getObjectByName(name)
 const hexOf = value => new Color(value).getHex()
 
-test('existing 12 cloth colours stay byte-identical and 6 new named colours are added', () => {
+test('existing 18 cloth colours stay byte-identical and 14 new named colours are added', () => {
   const original = {
     white: 0xe8e8e0, charcoal: 0x3a3f4a, navy: 0x2a3650, blue: 0x2f6db5, teal: 0x2e8a90, green: 0x3c7a4e,
-    sand: 0xb7a684, ochre: 0xc9912e, red: 0xa5382f, purple: 0x6a4a90, denim: 0x3f5673, black: 0x1f2125
+    sand: 0xb7a684, ochre: 0xc9912e, red: 0xa5382f, purple: 0x6a4a90, denim: 0x3f5673, black: 0x1f2125,
+    'dark-green': 0x1f4733, wine: 0x6b2231, plum: 0x592e4e, orange: 0xc85c24, brown: 0x5c3d2b, grey: 0x80848a
   }
   for (const [name, hex] of Object.entries(original)) {
     assert.equal(clothColours[name], hex, `${name} stayed unchanged`)
   }
-  const added = ['dark-green', 'wine', 'plum', 'orange', 'brown', 'grey']
+  const added = ['light-pink', 'dark-pink', 'coral', 'yellow', 'mint', 'olive', 'turquoise', 'light-blue', 'lavender', 'burgundy', 'cream', 'khaki', 'rust', 'light-grey']
   for (const name of added) {
     assert.equal(typeof clothColours[name], 'number', `${name} is defined`)
     assert.ok(clothColours[name] >= 0 && clothColours[name] <= 0xffffff, `${name} is a valid sRGB hex`)
@@ -31,7 +32,7 @@ test('existing 12 cloth colours stay byte-identical and 6 new named colours are 
 })
 
 test('new named cloth colours work on human and child garments and patterns', () => {
-  const added = ['dark-green', 'wine', 'plum', 'orange', 'brown', 'grey']
+  const added = ['light-pink', 'dark-pink', 'coral', 'yellow', 'mint', 'olive', 'turquoise', 'light-blue', 'lavender', 'burgundy', 'cream', 'khaki', 'rust', 'light-grey']
   for (const colour of added) {
     const { root } = human({ detail: 'low', hair: 'none', shirt: colour, trousers: colour, shoes: colour, jacket: 'blazer', jacketColour: colour, hat: 'felt', hatColour: colour, top: 'button-up', tie: 'long', tieColour: colour, scarf: 'loop', scarfColour: colour })
     assert.equal(part(root, 'Shirt').material.color.getHex(), hexOf(clothColours[colour]), `human shirt ${colour}`)
@@ -94,6 +95,7 @@ test('catalog, validate and share links agree on named and custom cloth colours 
   const names = Object.keys(clothColours)
   const h = catalog.recipes.human.parameters
   const c = catalog.recipes.child.parameters
+  for (const p of [h, c]) assert.deepEqual(p.socks.enum, ['none', 'dark', ...names])
   for (const key of ['hatColour', 'jacketColour', 'pocketSquareColour', 'tieColour', 'scarfColour', 'skirt']) {
     assert.equal(h[key].type, 'colour', `human.${key}.type`)
     assert.deepEqual(h[key].enum, names, `human.${key}.enum`)
