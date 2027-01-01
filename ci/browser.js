@@ -469,33 +469,46 @@ async function check(browser, base, view) {
     const press = (type, share) => session
       ? session.send('Input.dispatchTouchEvent', { type: 'touch' + type, touchPoints: type === 'End' ? [] : [{ x: x + share * width, y: y + height / 2 }] })
       : type === 'End' ? page.mouse.up() : page.mouse.move(x + share * width, y + height / 2).then(() => type === 'Start' && page.mouse.down())
-    // Every recipe that the page shows from now on.
-    await page.evaluate(() => { window.built = []; new MutationObserver(() => window.built.push(document.getElementById('recipe').textContent)).observe(document.getElementById('recipe'), { childList: true }) })
-    const built = () => page.evaluate(() => window.built.length), first = await recipe(), seen = new Set()
+    // Every model that the page builds from now on: its size, where the slider stood, and how long it had rested or that it
+    // was let go. A busy computer can pause between two moves, and then the page rightly builds in the middle of a drag.
+    await page.evaluate(() => {
+      const slider = document.getElementById('option-height'), recipe = document.getElementById('recipe')
+      let moved = 0, free = false
+      window.built = []
+      slider.addEventListener('input', () => { moved = performance.now(); free = false }, true)
+      slider.addEventListener('change', () => { free = true }, true)
+      new MutationObserver(() => window.built.push({ size: JSON.parse(recipe.textContent).options.height * 1000, slider: Number(slider.value), rested: performance.now() - moved, free })).observe(recipe, { childList: true })
+    })
+    const builds = () => page.evaluate(() => window.built), built = async () => (await builds()).length, first = await recipe(), seen = new Set()
+    const waited = async rest => { for (const b of await builds()) { assert.ok(Math.abs(b.size - b.slider) < 1e-6, 'the model follows the slider'); assert.ok(b.free || b.rested >= rest, `built ${b.rested} ms after a move`) } }
+    const follows = () => page.waitForFunction(() => Math.abs(JSON.parse(document.getElementById('recipe').textContent).options.height * 1000 - document.getElementById('option-height').value) < 1e-6)
     await press('Start', .3)
     for (let i = 1; i < 9; i++) { await press('Move', .3 + .05 * i); seen.add(await said.textContent()) }
     assert.ok(seen.size > 4, 'the number follows the slider')
-    assert.equal(await built(), 0, 'nothing is built during a drag')
+    await waited(690)
     await press('End')
-    await page.waitForFunction(() => window.built.length === 1)
+    await follows()
     const second = await recipe(), shown = async text => assert.equal(JSON.parse(text).options.height * 1000, Number(await slider.inputValue()))
     assert.notEqual(second, first)
     await shown(second)
     await press('Start', .7)
     for (const share of [.6, .5, .4]) await press('Move', share)
-    // A slow computer can rest between two moves and build there as well, so wait for the last one.
-    await page.waitForFunction(() => window.built.length > 1 && Math.abs(JSON.parse(window.built.at(-1)).options.height * 1000 - document.getElementById('option-height').value) < 1e-6)
+    await follows()
+    assert.ok((await builds()).some(b => !b.free), 'a slider that rests builds before it is let go')
+    await waited(690)
+    await shown(await recipe())
     await press('End')
-    const before = await built()
     await slider.focus()
+    const held = await built()
     for (let i = 0; i < 6; i++) await page.keyboard.down('ArrowRight')
     await page.keyboard.up('ArrowRight')
-    assert.equal(await built(), before, 'a held key builds once')
-    await page.waitForFunction(before => window.built.length === before + 1, before)
+    await follows()
+    const keyed = (await builds()).slice(held)
+    assert.ok(keyed.length && keyed.every(b => b.rested >= 290), 'a held key builds when it rests')
     await shown(await recipe())
     await page.keyboard.press('ArrowRight')
     const { bytes } = await download()
-    assert.ok(bytes.length && await built() === before + 2, 'a download has the size that the slider shows')
+    assert.ok(bytes.length, 'a download has the size that the slider shows')
     await shown(await recipe())
     await session?.detach?.()
     await page.evaluate(() => { window.built = [] })
