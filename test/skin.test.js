@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import { faceSurface, human, savedSkin, skinLayout, skinMap, skinNames } from '../src/people.js'
 import { byteGain, gainByte } from '../src/skin-map.js'
@@ -32,6 +33,19 @@ test('a human wears a saved skin, a random skin or a map of its own', () => {
   for (const complexion of skinNames) assert.ok(human({ complexion }).root)
   assert.throws(() => human({ complexion: 'marble' }), RangeError)
   assert.throws(() => human({ skinMap: { data: new Uint8Array(4), width: 2, height: 2 } }), RangeError)
+})
+
+test('a host may leave the saved skins out', () => {
+  const people = new URL('../src/people.js', import.meta.url).href, script = `
+    import { registerHooks } from 'node:module'
+    registerHooks({ load: (url, context, next) => url.endsWith('/skin-library.js')
+      ? { format: 'module', shortCircuit: true, source: 'export const skinLibrary = {}' } : next(url, context) })
+    const { human, child, skinNames } = await import('${people}'), refused = []
+    for (const make of [human, child]) { make(); make({ detail: 'low', seed: 4, freckles: 1 }) }
+    try { human({ complexion: 'sunny' }) } catch ({ message }) { refused.push(message) }
+    console.log(JSON.stringify([skinNames, refused]))`
+  assert.ok(skinNames.includes('sunny'))
+  assert.equal(execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' }).trim(), '[[],["Unknown complexion: sunny"]]')
 })
 
 // A drawn photo of the base face: a skin map under a lamp from one side, turned by yaw.

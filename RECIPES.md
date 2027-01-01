@@ -2616,6 +2616,10 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   Freckles and moles change pigment alone. Saved and supplied maps keep their own surface
   detail. Low detail paints the face in the existing colour map, with no extra textures
   for skin relief or oil. Skin tone leaves the mesh, rig and facial movements unchanged.
+  The saved skins are 403 kB of a browser's compressed download. A host that wears none of
+  them can leave them out: let its bundler put `export const skinLibrary = {}` in the place
+  of `skin-library.js`, as with Vite's `resolve.alias: [{ find: './skin-library.js',
+  replacement: … }]`. Every other choice works as before, and a saved name is refused.
 - **stand** is `flat`, `ramp` (12°), `step` (one foot on an 18 cm tread) or `seat`. `ramp`
   and `step` add a separate `Ground` mesh, and `seat` a round `Seat` that you can hide. The
   ramp lifts the whole figure about 9 cm.
