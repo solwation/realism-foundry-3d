@@ -304,6 +304,7 @@ let page, link, copied, invalid = false, exportsPending = 0, lib = null
 let draft = { kind: 'clock', options: { diameter: .32 } }
 
 $('share').onclick = async () => {
+  buildNow()
   const url = link
   try {
     await navigator.clipboard.writeText(url)
@@ -372,7 +373,33 @@ motion.addEventListener('change', () => {
   }
 })
 
+// A model takes up to seconds to build, and nothing else moves meanwhile. So while a control is dragged only the control
+// changes, and the model follows when it is let go or has rested.
+const REST = { drag: 700, keys: 300 }
+let waiting, reframe = false
+function buildSoon(after) { clearTimeout(waiting); waiting = setTimeout(buildNow, after) }
+function buildNow() {
+  if (!waiting) return
+  const around = reframe
+  if (generate(false) && around) frame()
+}
+function stopWaiting() { clearTimeout(waiting); waiting = null; reframe = false }
+/** `use` takes the value from the input. With `around` the view is set anew for the new size when the input is let go. */
+function adjust(input, use, around = false) {
+  let keys = false
+  input.addEventListener('keydown', () => { keys = true })
+  input.addEventListener('pointerdown', () => { keys = false })
+  input.oninput = () => { use(); buildSoon(keys ? REST.keys : REST.drag) }
+  input.onchange = () => {
+    if (!waiting) { if (around && !invalid) frame(); return }
+    reframe ||= around
+    // A held key changes the value many times a second.
+    if (!keys) buildNow()
+  }
+}
+
 function generate(reset = true, update = true) {
+  stopWaiting()
   player.stop()
   let made
   try {
@@ -525,7 +552,7 @@ function fields() {
       input.type = 'color'
       input.id = 'option-' + key
       input.value = value
-      input.oninput = () => { params[key] = input.value; generate(false) }
+      adjust(input, () => { params[key] = input.value })
       label.append(key === 'colour' ? 'Colour' : 'Foam colour', input)
       host.append(label)
       continue
@@ -581,12 +608,11 @@ function fields() {
         wrap.append(input, picker)
         row.append(label, wrap)
         host.append(row)
-        picker.oninput = () => {
+        adjust(picker, () => {
           params[key] = picker.value
           setCustom(picker.value)
           enable()
-          generate(false)
-        }
+        })
       } else {
         input.value = value
         label.append(input)
@@ -690,7 +716,7 @@ function fields() {
       host.append(label, input)
       const show = () => { output.textContent = inactiveDepth ? '—' : input.value === '-1' ? 'Off' : p.unit === 'ratio' ? input.value / 10 + ' %' : input.value + (p.integer ? '' : ' mm') }
       show()
-      input.oninput = () => {
+      adjust(input, () => {
         if (kind === 'bottle' && key === 'depth') followWidth = false
         params[key] = p.nullable && input.value === '-1' ? null : Number(input.value) / k
         if (key === 'diameter' && defs.depth?.maxRatioOfDiameter) {
@@ -722,9 +748,7 @@ function fields() {
           if (h) { h.value = Math.round(params.height * 1000); h.previousElementSibling.querySelector('output').textContent = h.value + ' mm' }
         }
         show()
-        generate(false)
-      }
-      if (!p.integer || key === 'count' || key === 'scatter') input.onchange = () => frame()
+      }, !p.integer || key === 'count' || key === 'scatter')
     }
   }
   if (kind === 'espresso') fitGroups()
@@ -772,6 +796,7 @@ $('kind-search').oninput = () => {
 }
 
 $('download').onclick = async () => {
+  buildNow()
   player.stop()
   // The file is the model as it was made, whatever stands open.
   const open = parts.reset()
@@ -797,6 +822,7 @@ $('download').onclick = async () => {
 }
 
 $('copy').onclick = async () => {
+  buildNow()
   try { await navigator.clipboard.writeText($('recipe').textContent); $('copy').textContent = 'Copied' }
   catch { $('copy').textContent = 'Select the JSON above to copy' }
 }
@@ -1187,6 +1213,7 @@ async function start() {
 
   async function navigate(mode) {
     cancelActiveLoad()
+    stopWaiting()
     parts.clear()
     player.clear()
     const current = ++visit, hash = location.hash

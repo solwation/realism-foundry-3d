@@ -424,6 +424,48 @@ async function check(browser, base, view) {
     target.dispatchEvent(new Event('input', { bubbles: true }))
     target.dispatchEvent(new Event('change', { bubbles: true }))
   }, String(value))
+  // The slider moves at once, and the model follows when it is let go or has rested.
+  async function slide() {
+    step = 'drag a slider'
+    await page.selectOption('#kind', 'mug')
+    const slider = page.locator('#option-height'), recipe = () => page.locator('#recipe').textContent()
+    await slider.scrollIntoViewIfNeeded()
+    const { x, y, width, height } = await slider.boundingBox(), said = page.locator('label[for="option-height"] output')
+    const session = view === 'phone' && await page.context().newCDPSession(page)
+    const press = (type, share) => session
+      ? session.send('Input.dispatchTouchEvent', { type: 'touch' + type, touchPoints: type === 'End' ? [] : [{ x: x + share * width, y: y + height / 2 }] })
+      : type === 'End' ? page.mouse.up() : page.mouse.move(x + share * width, y + height / 2).then(() => type === 'Start' && page.mouse.down())
+    // Every recipe that the page shows from now on.
+    await page.evaluate(() => { window.built = []; new MutationObserver(() => window.built.push(document.getElementById('recipe').textContent)).observe(document.getElementById('recipe'), { childList: true }) })
+    const built = () => page.evaluate(() => window.built.length), first = await recipe(), seen = new Set()
+    await press('Start', .3)
+    for (let i = 1; i < 9; i++) { await press('Move', .3 + .05 * i); seen.add(await said.textContent()) }
+    assert.ok(seen.size > 4, 'the number follows the slider')
+    assert.equal(await built(), 0, 'nothing is built during a drag')
+    await press('End')
+    await page.waitForFunction(() => window.built.length === 1)
+    const second = await recipe(), shown = async text => assert.equal(JSON.parse(text).options.height * 1000, Number(await slider.inputValue()))
+    assert.notEqual(second, first)
+    await shown(second)
+    await press('Start', .7)
+    for (const share of [.6, .5, .4]) await press('Move', share)
+    await page.waitForFunction(() => window.built.length === 2)
+    await shown(await recipe())
+    await press('End')
+    await slider.focus()
+    for (let i = 0; i < 6; i++) await page.keyboard.down('ArrowRight')
+    await page.keyboard.up('ArrowRight')
+    assert.equal(await built(), 2, 'a held key builds once')
+    await page.waitForFunction(() => window.built.length === 3)
+    await shown(await recipe())
+    await page.keyboard.press('ArrowRight')
+    const { bytes } = await download()
+    assert.ok(bytes.length && await built() === 4, 'a download has the size that the slider shows')
+    await shown(await recipe())
+    await session?.detach?.()
+    await page.evaluate(() => { window.built = [] })
+  }
+  await slide()
   // What an option depends on is a size, shown in millimetres, or a choice.
   const metres = text => text === '' || isNaN(text) ? text : text / 1000, shown = value => typeof value === 'number' ? value * 1000 : value
   const tried = offered.filter(part.takes)

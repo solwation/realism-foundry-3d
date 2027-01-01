@@ -146,7 +146,7 @@ export function segmentPanel(read) {
     use.onclick = () => {
       const input = $('option-segments')
       input.value = use.value
-      input.dispatchEvent(new Event('input', { bubbles: true }))
+      for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, { bubbles: true }))
     }
     return { distance, name, cells, use }
   })
