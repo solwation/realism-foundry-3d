@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { AnimationMixer, Box3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { readFileSync } from 'node:fs'
-import { hedgehog } from '../src/hedgehog.js'
+import { hedgehog, hedgehogSteps } from '../src/hedgehog.js'
+import { drain } from '../src/steps.js'
 
 const size = root => new Box3().setFromObject(root, true).getSize(new Vector3())
 const walks = ['walk', 'run', 'sniff', 'listen', 'eat', 'freeze', 'curl', 'ball', 'uncurl', 'rest']
@@ -59,6 +60,12 @@ test('hedgehogs of every age keep their size, their pace and their skin whole', 
   assert.ok(wide('slim') + .008 < wide('normal') && wide('normal') + .008 < wide('round'))
   assert.deepEqual(hedgehog({ detail: 'light' }).mesh.geometry.attributes.position.array, hedgehog({ detail: 'light' }).mesh.geometry.attributes.position.array)
   for (const bad of [{ detail: 'mini' }, { age: 'old' }, { condition: 'fat' }, { pose: 'fly' }, { pose: 'squirm' }]) assert.throws(() => hedgehog(bad), RangeError, JSON.stringify(bad))
+})
+
+test('a hedgehog made in steps is the same hedgehog', () => {
+  const options = { age: 'juvenile', detail: 'light' }, whole = hedgehog(options), steps = drain(hedgehogSteps(options, () => true)), dataOf = ({ mesh: { geometry: g } }) => [g.index, ...Object.values(g.attributes), ...Object.values(g.morphAttributes).flat()].map(a => a.array)
+  assert.deepEqual(dataOf(steps), dataOf(whole))
+  assert.deepEqual(steps.clips.map(c => c.tracks.map(t => t.values)), whole.clips.map(c => c.tracks.map(t => t.values)))
 })
 
 test('the saved hedgehog curls, rests and walks again on its original skeleton', async () => {

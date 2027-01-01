@@ -1,7 +1,7 @@
 import { AnimationClip, Bone, BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, NumberKeyframeTrack, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, SphereGeometry, Vector3, VectorKeyframeTrack } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ball, cone, place, skinSteps, solid } from './implicit.js'
-import { drain } from './steps.js'
+import { drain, never } from './steps.js'
 import { random } from './fur.js'
 import { ages, bodyOf, conditions } from './hedgehog-body.js'
 import { colours, furOf, mantleOf, painter, spineColours, spinesOf, whiskersOf } from './hedgehog-coat.js'
@@ -13,7 +13,10 @@ const smooth = x => { const t = min(1, max(0, x)); return t*t*(3 - 2*t) }, mix =
 const levels = { full: { spines: 3900, thick: .072, fur: 5000, hair: .03, whiskers: 9 }, light: { spines: 1500, thick: .19, fur: 700, hair: .12, whiskers: 0 } }
 
 /** A European hedgehog, from newborn to adult. Feet on Y=0, nose toward +Z, in metres. */
-export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full', pose = 'walk' } = {}) {
+export function hedgehog(options) { return drain(hedgehogSteps(options)) }
+
+/** The same hedgehog in steps, for a host that spreads the work over several frames: see steps.js. */
+export function* hedgehogSteps({ age = 'adult', condition = 'normal', detail = 'full', pose = 'walk' } = {}, spent = never) {
   for (const [name, value, known] of [['age', age, ages], ['condition', condition, conditions], ['detail', detail, levels], ['pose', pose, durations]]) if (!Object.hasOwn(known, value) || name === 'pose' && value === 'squirm') throw RangeError(`Unknown hedgehog ${name}: ${value}`)
   const light = detail === 'light', level = levels[detail], b = bodyOf(age, condition, light), { head, limbs, mid } = b, unit = .01*b.size, next = random(347)
   const actions = b.walks ? walking : lying, start = b.walks ? pose : 'rest'
@@ -43,13 +46,15 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
     legs.push({ leg: at[side + name], foot: at[foot], front: l.front, sign })
   }
 
-  const skin = drain(skinSteps(b.parts, { centre: [0, 5, 1], size: 32, levels: 9 })), { position, normal, index, lists } = skin, count = lists.length, wide = bones.length
-  const mantle = mantleOf(b), where = Array.from({ length: count }, (_, i) => mantle(position[3*i], position[3*i + 1], position[3*i + 2]))
+  const skin = yield* skinSteps(b.parts, { centre: [0, 5, 1], size: 32, levels: 9 }, spent), { position, normal, index, lists } = skin, count = lists.length, wide = bones.length
+  const mantle = yield* mantleOf(b, spent), where = []
+  for (let i = 0; i < count; i++) { if (spent()) yield; where.push(mantle(position[3*i], position[3*i + 1], position[3*i + 2])) }
   where.of = mantle
   // Bones and regions from the parts that a vertex lies on, evened out along the skin.
   const names = { Fore: ['RightFore', 'LeftFore'], ForeFoot: ['RightPaw', 'LeftPaw'], Hind: ['RightHind', 'LeftHind'], HindFoot: ['RightHeel', 'LeftHeel'] }, regions = []
   let rows = new Float32Array(count*wide)
   for (let i = 0; i < count; i++) {
+    if (spent()) yield
     const [x, y, z] = position.subarray(3*i, 3*i + 3), near = lists[i].map(p => [b.parts[p], b.parts[p].d(abs(x), y, z)]), least = min(...near.filter(([p]) => !p.cut).map(([, d]) => d))
     regions.push((near.find(([p, d]) => p.cut && abs(d) < .03) ?? near.filter(([p]) => !p.cut).reduce((a, c) => c[1] < a[1] ? c : a))[0].region)
     for (const [{ bone, cut }, d] of near) if (!cut) {
@@ -62,6 +67,7 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
   const even = () => { for (let i = 0; i < rows.length; i += wide) { let t = 0; for (let j = 0; j < wide; j++) t += rows[i + j]; for (let j = 0; j < wide; j++) rows[i + j] /= t } }
   even()
   for (let pass = 0; pass < (light ? 2 : 5); pass++) {
+    if (spent()) yield
     const now = rows.map(v => 2*v)
     for (let i = 0; i < index.length; i++) { const a = index[i]*wide, c = index[i % 3 < 2 ? i + 1 : i - 2]*wide; for (let j = 0; j < wide; j++) now[a + j] += rows[c + j] }
     rows = now
@@ -69,6 +75,7 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
   }
   const joints = new Uint8Array(4*count), weights = new Uint8Array(4*count)
   for (let i = 0; i < count; i++) {
+    if (spent()) yield
     const best = [...rows.subarray(i*wide, (i + 1)*wide)].map((w, j) => [w, j]).sort((p, q) => q[0] - p[0]).slice(0, 4), total = best.reduce((t, [w]) => t + w, 0)
     let left = 255
     best.forEach(([w, j], k) => { const v = Math.round(w/total*255); weights[4*i + k] = v; left -= v; joints[4*i + k] = v ? j : 0 })
@@ -94,6 +101,7 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
   }
   const light3 = v => v.map(x => min(1, x))
   for (let i = 0; i < count; i++) {
+    if (spent()) yield
     const p = [...position.subarray(3*i, 3*i + 3)], n = [...normal.subarray(3*i, 3*i + 3)], w = where[i], q = w.t < 1 && regions[i] !== 'ear' ? ballAt(w) : null
     const m = q && new Vector3(...q).sub(new Vector3(...centre)).normalize().toArray()
     vertex(p, n, light3(paint(...p, regions[i], w.t)), i, q, m ?? n)
@@ -101,7 +109,8 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
   for (const i of index) I.push(i)
   const plus = (p, ...more) => p.map((v, i) => more.reduce((t, [d, k]) => t + d[i]*k, v))
   const cross = (a, c) => { const v = [a[1]*c[2] - a[2]*c[1], a[2]*c[0] - a[0]*c[2], a[0]*c[1] - a[1]*c[0]], l = Math.hypot(...v) || 1; return v.map(x => x/l) }
-  for (const s of spinesOf(b, skin, regions, where, next, Math.round(level.spines*b.spines), ballAt, light ? .38 : .75)) {
+  for (const s of yield* spinesOf(b, skin, regions, where, next, Math.round(level.spines*b.spines), ballAt, light ? .38 : .75, spent)) {
+    if (spent()) yield
     const states = Object.fromEntries(Object.entries(s.states).map(([name, { at, n, d }]) => { const side = cross(d, n), up = cross(side, d); return [name, { at, d, side, up }] }))
     const tint = spineColours(s, 1 - b.old, light), r = level.thick*(s.white && !b.old && !light ? 1.5 : 1), from = index[s.face]
     const make = (u, k, width, colour) => {
@@ -121,7 +130,10 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
     const side = cross(d, n), a = vertex(plus(p, [side, -width]), n, light3(low), from), c = vertex(plus(p, [side, width]), n, light3(low), from), e = vertex(plus(p, [d, length], [n, -length*length*.06]), n, light3(high), from)
     I.push(a, c, e)
   }
-  for (const h of furOf(b, skin, regions, where, paint, next, Math.round(level.fur))) strand(index[h.face], h.at, h.d, h.n, h.length, level.hair*(h.length > .6 ? 1.25 : .8), h.colour.map(v => v*h.tone*.72), h.colour.map(v => v*h.tone*1.3))
+  for (const h of yield* furOf(b, skin, regions, where, paint, next, Math.round(level.fur), spent)) {
+    if (spent()) yield
+    strand(index[h.face], h.at, h.d, h.n, h.length, level.hair*(h.length > .6 ? 1.25 : .8), h.colour.map(v => v*h.tone*.72), h.colour.map(v => v*h.tone*1.3))
+  }
   const nearest = p => { let best = 0, least = Infinity; for (let i = 0; i < count; i++) { const d = (position[3*i] - p[0])**2 + (position[3*i + 1] - p[1])**2 + (position[3*i + 2] - p[2])**2; if (d < least) { least = d; best = i } } return best }
   if (b.fur) for (const w of whiskersOf(b, next, level.whiskers)) { const i = nearest(w.at); strand(i, [...position.subarray(3*i, 3*i + 3)], w.d, [0, 1, 0], w.length, .01, colours.dark, colours.dark) }
   // Eyes and nose shine. In light they lie in the same mesh.
@@ -131,7 +143,7 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
     g.translate(sign*head.eye[0], head.eye[1], head.eye[2])
     shiny.push(g)
   }
-  if (!light) shiny.push(noseOf(head))
+  if (!light) shiny.push(yield* noseOf(head, spent))
   const wet = shiny.length > 0 && mergeGeometries(shiny.map(g => { g.deleteAttribute('uv'); return g }))
   shiny.forEach(g => g.dispose())
   if (light && wet) {
@@ -139,6 +151,7 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
     for (let i = 0; i < p.count; i++) vertex([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], n.getY(i) > .6 && n.getZ(i) > .2 ? [.55, .55, .55] : [.006, .004, .004], from)
     for (const i of wet.index.array) I.push(first + i)
   }
+  if (spent()) yield
   const total = onBall.length, geometry = new BufferGeometry(), metres = list => Float32Array.from(list, v => v*unit)
   geometry.setAttribute('position', new BufferAttribute(metres(P), 3))
   geometry.setAttribute('normal', new BufferAttribute(Float32Array.from(N), 3))
@@ -211,6 +224,7 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
   settle()
   const heart = new Vector3(...centre).multiplyScalar(unit), lift = bones[at.Body].position.y - mid*unit, inside = .7*R*unit
   for (let i = 0; i < total; i++) {
+    if (spent()) yield
     point.fromBufferAttribute(now, i)
     blended(i)
     if (onBall[i]) moved.set(...onBall[i]).multiplyScalar(unit)
@@ -238,6 +252,7 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
   // Only the vertices that come lowest in some pose decide how high the body stands.
   const near = Array.from({ length: total }, (_, i) => i).filter(i => P[3*i + 1] < 3.2 - b.drop*.5 || P[3*i + 2] > head.o[2] + 3), everyone = Array.from({ length: total }, (_, i) => i), chosen = new Set()
   for (const action of actions) for (let s = 0; s <= (action === 'uncurl' || action === 'ball' ? 0 : action === 'curl' ? 20 : 8); s++) {
+    if (spent()) yield
     setPose(action, s/(action === 'curl' ? 20 : 8))
     settle()
     const list = action === 'curl' ? everyone : near, heights = list.map(heightOf), least = heights.reduce((a, v) => min(a, v), Infinity)
@@ -255,7 +270,7 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
   }
 
   // Bake the same absolute pose function used for direct, seekable playback.
-  function clip(action) {
+  function* clip(action) {
     const times = [], tracks = [], add = (node, key, Track = VectorKeyframeTrack) => tracks.push({ node, key, Track, values: [] }), rotate = i => add(bones[i], 'quaternion', QuaternionKeyframeTrack)
     add(bones[at.Body], 'position')
     add(bones[at.Mantle], 'scale')
@@ -266,13 +281,15 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
     for (const { leg, foot } of legs) { add(bones[leg], 'position'); rotate(leg); rotate(foot) }
     add(mesh, 'morphTargetInfluences', NumberKeyframeTrack)
     for (let i = 0; i <= 32; i++) {
+      if (spent()) yield
       times.push(durations[action]*i/32)
       frame(action, i/32)
       for (const { node, key, values } of tracks) values.push(...(node === mesh ? node[key] : node[key].toArray()))
     }
     return new AnimationClip(action, durations[action], tracks.map(({ node, key, Track, values }) => new Track(node.name + '.' + key, times, values)))
   }
-  root.animations = [start, ...actions.filter(name => name !== start)].map(clip)
+  root.animations = []
+  for (const action of [start, ...actions.filter(name => name !== start)]) root.animations.push(yield* clip(action))
   function seek(action, t) {
     if (!actions.includes(action) || !Number.isFinite(t) || t < 0 || t > 1) throw Error('Unknown hedgehog frame')
     frame(action, t)
@@ -285,14 +302,14 @@ export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full',
 }
 
 /** The bare, wet tip of the nose with its two nostrils and the groove between them. */
-function noseOf({ nose, H, o, pitch }) {
+function* noseOf({ nose, H, o, pitch }, spent) {
   const [, y, z] = nose.at, parts = [
     { d: ball([0, y, z], [.47*H, .4*H, .4*H]), k: .05, cell: .12*H },
     { d: ball([.24*H, y - .02*H, z + .1*H], [.25*H, .27*H, .3*H]), k: .12*H, cell: .12*H },
     { d: cone([.22*H, y - .02*H, z + .5*H], [.46*H, y - .1*H, z + .22*H], .085*H, .06*H), k: .05*H, cell: .05*H, cut: true },
     { d: cone([0, y + .1*H, z + .5*H], [0, y - .45*H, z + .42*H], .05*H, .05*H), k: .06*H, cell: .06*H, cut: true }
   ].map(p => ({ ...p, d: place(o, pitch, p.d) }))
-  const { position, normal, index } = drain(skinSteps(parts, { centre: [0, o[1] + y, o[2] + z], size: 2*H, levels: 6 })), g = new BufferGeometry()
+  const { position, normal, index } = yield* skinSteps(parts, { centre: [0, o[1] + y, o[2] + z], size: 2*H, levels: 6 }, spent), g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(Float32Array.from(position), 3))
   g.setAttribute('normal', new BufferAttribute(normal, 3))
   g.setAttribute('uv', new BufferAttribute(new Float32Array(position.length/3*2), 2))

@@ -1,6 +1,7 @@
 import { Color } from 'three'
 import { random } from './fur.js'
 import { noise } from './noise.js'
+import { mapped, never } from './steps.js'
 import { placed, solid } from './implicit.js'
 import { rim } from './hedgehog-body.js'
 
@@ -15,33 +16,37 @@ const colours = Object.fromEntries(Object.entries({
   nose: 0x161214, lid: 0x1d1613, mouth: 0x1f1210, pink: 0xe2a291, flush: 0xd17f72, bare: 0x77604f, cream: 0xd8c59c, band: 0x2f2219, tip: 0xb89f77, white: 0xf7f1e6
 }).map(([name, hex]) => [name, linear(hex)]))
 
-/** Where a point lies on the mantle: `t` from 0 on the back to 1 at the edge of the spines, and the heading round it. */
-export function mantleOf(b) {
+/** In steps: a function that tells where a point lies on the mantle: `t` from 0 on the back to 1 at the edge of the spines, and the heading round it. */
+export function* mantleOf(b, spent) {
   const f = solid(b.parts), list = b.parts.map((_, i) => i), c = [0, b.mid, -1], turns = 96
   const skinAt = d => { let near = 0, far = 16; for (let i = 0; i < 22; i++) { const r = (near + far)/2; if (f(c[0] + d[0]*r, c[1] + d[1]*r, c[2] + d[2]*r, list) < 0) near = r; else far = r } return near }
-  const edge = Array.from({ length: turns }, (_, i) => {
+  const edge = []
+  for (let i = 0; i < turns; i++) {
+    if (spent()) yield
     const phi = i/turns*2*PI
     let low = .1, high = PI*.95
     for (let k = 0; k < 14; k++) { const a = (low + high)/2, d = [sin(a)*sin(phi), cos(a), sin(a)*cos(phi)], r = skinAt(d); if (c[1] + d[1]*r > rim(b, c[2] + d[2]*r)) low = a; else high = a }
-    return low
-  })
+    edge.push(low)
+  }
   return (x, y, z) => {
     const d = [x - c[0], y - c[1], z - c[2]], phi = Math.atan2(d[0], d[2]), at = (phi/(2*PI) + 1) % 1*turns, i = Math.floor(at), k = at - i
     return { t: Math.acos(clamp(d[1]/(hypot(...d) || 1), -1, 1))/(edge[i % turns]*(1 - k) + edge[(i + 1) % turns]*k), phi }
   }
 }
 
-/** Points spread over the triangles that `dense` picks, as [triangle, position, normal]. None lies closer to another than `gap` allows. */
-export function scatter({ position, normal, index }, next, count, dense, gap = .72) {
+/** In steps: points spread over the triangles that `dense` picks, as [triangle, position, normal]. None lies closer to another than `gap` allows. */
+export function* scatter({ position, normal, index }, next, count, dense, gap = .72, spent = never) {
   const sums = [], faces = []
   let total = 0
   for (let i = 0; i < index.length; i += 3) {
+    if (spent()) yield
     const [a, b, c] = [0, 1, 2].map(k => index.slice(i, i + 3)[k]*3), u = [0, 1, 2].map(k => position[b + k] - position[a + k]), v = [0, 1, 2].map(k => position[c + k] - position[a + k])
     const much = dense(i)
     if (much > 0) { total += hypot(...cross(u, v))/2*much; sums.push(total); faces.push(i) }
   }
   const out = [], near = gap*Math.sqrt(total/count), cells = new Map(), key = (x, y, z) => (x*4001 + y)*4001 + z
   for (let tries = 0; tries < count*9 && out.length < count; tries++) {
+    if (spent()) yield
     const goal = next()*total
     let low = 0, high = sums.length - 1
     while (low < high) { const m = low + high >> 1; if (sums[m] < goal) low = m + 1; else high = m }
@@ -97,12 +102,12 @@ export function painter(b) {
   }
 }
 
-/** Every spine as { face, at, state } where state(name) gives its root, direction, upper side and length: lying or on the ball, where they stand as `steep` as that many radians. */
-export function spinesOf(b, skin, regions, where, next, count, ballAt, steep) {
+/** In steps: every spine as { face, at, state } where state(name) gives its root, direction, upper side and length: lying or on the ball, where they stand as `steep` as that many radians. */
+export function* spinesOf(b, skin, regions, where, next, count, ballAt, steep, spent) {
   const { head } = b, H = head.H, crown = head.world([0, 2, 2.15]), index = skin.index
   const part = (x, z) => Math.exp(-((x/(.34*H))**2))*ease(z, crown[2] - 2.6*H, crown[2] - 1.2*H)
-  const spots = scatter(skin, next, count, i => { const t = (where[index[i]].t + where[index[i + 1]].t + where[index[i + 2]].t)/3, x = (skin.position[3*index[i]] + skin.position[3*index[i + 1]])/2, z = skin.position[3*index[i] + 2]; return t < 1 && part(x, z) < .5 && [0, 1, 2].every(k => regions[index[i + k]] !== 'ear') ? 1 : 0 })
-  return spots.map(([face, p, n]) => {
+  const spots = yield* scatter(skin, next, count, i => { const t = (where[index[i]].t + where[index[i + 1]].t + where[index[i + 2]].t)/3, x = (skin.position[3*index[i]] + skin.position[3*index[i + 1]])/2, z = skin.position[3*index[i] + 2]; return t < 1 && part(x, z) < .5 && [0, 1, 2].every(k => regions[index[i + k]] !== 'ear') ? 1 : 0 }, .72, spent)
+  return yield* mapped(spots, ([face, p, n]) => {
     const w = where.of(...p), r = [next(), next(), next(), next(), next()], clump = noise(p[0]*.55, p[1]*.55, p[2]*.55 + 40), cross1 = noise(p[0]*1.3 + 9, p[1]*1.3, p[2]*1.3)
     const brow = ease(p[2], crown[2] - 3*H, crown[2]), edge = ease(w.t, .8, 1), side = Math.sign(p[0]) || 1
     // Along the skin: back over the body, down toward the edge and away from the parting.
@@ -115,7 +120,7 @@ export function spinesOf(b, skin, regions, where, next, count, ballAt, steep) {
     const q = ballAt(w, 0), m = unit(q.map((v, i) => v - ballAt.centre[i])), a = unit(cross(Math.abs(m[1]) > .95 ? [1, 0, 0] : [0, 1, 0], m)), e = cross(m, a), around = r[3]*2*PI + clump*3, rise = steep*(.5 + r[2])
     states.ball = { at: q, n: m, d: [0, 1, 2].map(i => (a[i]*cos(around) + e[i]*sin(around))*cos(rise) + m[i]*sin(rise)) }
     return { face, length, states, white: r[4] < b.white, dark: r[4] > .62, tone: .74 + .42*r[1], band: .66 + .14*(r[0] - .5) }
-  })
+  }, spent)
 }
 /** The colours of a spine at the root, in the pale middle, in the dark band and at the tip. */
 export function spineColours(s, young, coarse) {
@@ -127,16 +132,16 @@ export function spineColours(s, young, coarse) {
   return [pale.map(v => v*.5), pale, c.band.map(v => v*s.tone), mix(c.band, c.tip, .45 + .3*young).map(v => v*s.tone)]
 }
 
-/** Every hair as { face, at, n, d, length, wide, colour }. Short on the face, long and coarse where the flank meets the spines. */
-export function furOf(b, skin, regions, where, paint, next, count) {
+/** In steps: every hair as { face, at, n, d, length, wide, colour }. Short on the face, long and coarse where the flank meets the spines. */
+export function* furOf(b, skin, regions, where, paint, next, count, spent) {
   if (!b.fur) return []
   const { head } = b, [, oy, oz] = head.o, H = head.H, index = skin.index, bare = { nose: 1, lid: 1, claw: 1, toe: 1 }
-  const spots = scatter(skin, next, count, i => {
+  const spots = yield* scatter(skin, next, count, i => {
     const k = index[i], region = regions[k], z = (skin.position[3*k + 2] - oz)/H, y = skin.position[3*k + 1]
     if (bare[region] || where[k].t < .965 || region === 'foot' && y > 3) return 0
     return region === 'ear' ? .7 : region === 'foot' ? .5 : z > .4 ? 2.1 + 1.2*ease(z, 2.5, 4.5) : where[k].t < 1.25 ? 1.5 : .8
-  }, .35)
-  return spots.map(([face, p, n]) => {
+  }, .35, spent)
+  return yield* mapped(spots, ([face, p, n]) => {
     const region = regions[index[face]], w = where.of(...p), ahead = (p[2] - oz)/H, r = [next(), next(), next(), next()], front = ease(ahead, -.4, .8), side = Math.sign(p[0]) || 1
     const skirt = (1 - ease(w.t, 1, 1.3))*(1 - ease(ahead, .2, 2)), muzzle = ease(ahead, 2.4, 4.6)
     let length = (1.05 + 1.5*skirt)*(1 - front) + front*(.75*(1 - muzzle) + .17*muzzle + .5*(1 - ease(w.t, 1, 1.12)))
@@ -154,7 +159,7 @@ export function furOf(b, skin, regions, where, paint, next, count) {
     // Under the belly it ends above the ground, also when the animal crouches.
     if (region !== 'foot' && region !== 'leg' && d[1] < 0) length = Math.min(length, Math.max(.05, (p[1] - least)/-d[1]))
     return { face, at: p, n, d, length, colour: mix(colour, colours.pale, .22*r[3] + .15*skirt), tone: .8 + .45*r[3] }
-  })
+  }, spent)
 }
 /** Stiff hairs beside the nose: roots and directions in the skin's own units. */
 export function whiskersOf(b, next, count) {

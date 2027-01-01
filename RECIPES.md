@@ -5383,6 +5383,9 @@ Ages that walk have ten clips: `walk`, `run`, `sniff`, `listen`, `eat`, `freeze`
 frightened, with a hunched back and raised spines. A newborn and a nestling have `rest` and
 `squirm`. Use the clips or call `seek(action, fraction)` with a value from 0 to 1.
 
+A light hedgehog takes about 0.2 seconds to make. `hedgehogSteps(options, spent)` spreads that over frames and
+returns the same hedgehog, as [for a dog](#move-a-dog). Clone it for the next one.
+
 Move the root along the lawn in the host. The paws do not slide when it moves at `speed.walk`
 or `speed.run`, 0.072 and 0.338 m/s for an adult, times the rate of the clip.
 
