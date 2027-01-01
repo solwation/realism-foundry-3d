@@ -8,6 +8,7 @@ import { pixelRows } from '../ci/pixels.js'
 import { packFigure, unpackFigure } from '../src/figure-parcel.js'
 import { gazeRange } from '../src/human-face.js'
 import { ankleHeight, livePose, newPose, seatedPose, seatFeet, twistOf, withinGaze } from '../src/live-pose.js'
+import { partBox } from '../src/merged-figure.js'
 import { child, human } from '../src/people.js'
 
 const v = (x, y, z) => new Vector3(x, y, z), up = v(0, 1, 0), about = (axis, angle) => new Quaternion().setFromAxisAngle(axis, angle)
@@ -497,4 +498,47 @@ test('a grip takes priority over a dragged wrist until let go', () => {
   hand.gesture = null
   hand.wrist.z = Infinity
   assert.throws(() => live.pose(pose), /wrist/)
+})
+
+test('drag either ankle within reach and let go without moving the planted foot', () => {
+  for (const [make, detail] of [[human, 'low'], [child, 'high']]) {
+    const { root } = make({ detail, skeleton: 'humanoid' })
+    const live = livePose(root), pose = poseOf(live)
+    show(live, pose)
+    for (const side of ['left', 'right']) {
+      const foot = pose.feet[side], sign = side === 'left' ? 1 : -1
+      const joint = name => at(live, side + name)
+      const hip = joint('UpperLeg'), rest = joint('Foot'), planted = at(live, other(side) + 'Foot')
+      const length = hip.distanceTo(rest), near = hip.clone().add(v(.1*sign, -.72, .24).multiplyScalar(length))
+      const pull = target => {
+        foot.ankle = target.clone()
+        show(live, pose)
+        const knee = joint('LowerLeg'), ankle = joint('Foot')
+        const thigh = knee.clone().sub(hip), shin = ankle.clone().sub(knee)
+        assert.ok(thigh.angleTo(shin) < 2.3)
+        assert.ok(thigh.angleTo(v(0, -1, 0)) < 1.94)
+        assert.ok(root.getObjectByName(side + 'Foot').quaternion.angleTo(new Quaternion()) < .8)
+        const soles = partBox(root, 'Soles') ?? partBox(root, 'Shoes')
+        assert.ok(soles.min.y >= -.001)
+        assert.ok(at(live, other(side) + 'Foot').distanceTo(planted) < 1e-6)
+        assert.ok(foot.ankle.equals(target))
+        return ankle
+      }
+      assert.ok(pull(near).distanceTo(near) < .001)
+      assert.ok(pull(hip.clone().add(v(2*sign, 0, 0))).distanceTo(hip) >= length)
+      const far = hip.clone().add(v(.2*sign, -.5, 1.7))
+      const reach = pull(far).sub(hip)
+      assert.ok(reach.length() >= length && reach.angleTo(far.sub(hip)) < .001)
+      for (const delta of [[0, 0, 0], [0, -.1, -.28], [0, .1, .05], [2*sign, -1, 0], [0, -4, 0]]) pull(hip.clone().add(v(...delta)))
+      foot.ankle = v(NaN, 0, 0)
+      assert.throws(() => live.pose(pose), /ankle/)
+      foot.ankle = null
+      show(live, pose)
+      assert.ok(joint('Foot').distanceTo(rest) < 1e-6)
+    }
+    pose.feet.left.ankle = v(.2, .4, .25)
+    show(live, pose)
+    live.reset()
+    assert.ok(at(live, 'leftFoot').distanceTo(live.poser.rest.get('leftFoot')) < 1e-6)
+  }
 })

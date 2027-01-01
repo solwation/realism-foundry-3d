@@ -61,7 +61,7 @@ export function ankleHeight({ sole, heel, ball, toe }, pitch, flex) {
   return sole*Math.cos(pitch) + Math.max(-heel*up, ball*up, ball*up + (toe - ball)*Math.sin(pitch*(1 - flex)))
 }
 
-const foot = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, flex: 0, lift: 0 })
+const foot = () => ({ ankle: null, x: 0, z: 0, yaw: 0, pitch: 0, flex: 0, lift: 0 })
 const hand = () => ({ at: v(), wrist: null, turn: q(), open: 0, grasp: null, radius: .035, taper: 0, gesture: null, round: null, elbow: v(0, -1, 0), rests: 0, lap: 0, along: v(0, -1, 0), facing: v(0, 0, -1), swing: 0, pinch: -1, thickness: .006 })
 /** What livePose takes. Keep one for each person and change it every frame. RECIPES.md says what each number does. */
 export const newPose = () => ({
@@ -207,8 +207,13 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
 
   // Where the ankles are over the shoes, and how long those are.
   const soles = (figurePart(root, 'Soles') ?? figurePart(root, 'Shoes') ?? figurePart(root, 'Feet')).geometry.attributes.position, ankle = p.rest.get('leftFoot')
-  let back = Infinity, front = -Infinity
-  for (let i = 0; i < soles.count; i++) { const z = soles.getZ(i); back = Math.min(back, z); front = Math.max(front, z) }
+  let back = Infinity, front = -Infinity, width = 0
+  for (let i = 0; i < soles.count; i++) {
+    const z = soles.getZ(i)
+    back = Math.min(back, z)
+    front = Math.max(front, z)
+    width = Math.max(width, Math.abs(Math.abs(soles.getX(i)) - ankle.x))
+  }
   const shoe = { sole: ankle.y, heel: ankle.z - back, ball: p.rest.get('leftToes').z - ankle.z, toe: front - ankle.z }
   const points = Object.fromEntries(sides.map(side => { const way = p.rest.get(side + 'Toes').clone().sub(p.rest.get(side + 'Foot')); return [side, Math.atan2(way.x, way.z)] }))
   const joint = p.rest.get('leftUpperLeg')
@@ -466,8 +471,50 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     actual.turn.multiply(turn.copy(grip.toGrip).invert())
   }
 
+  // A pulled ankle has no prescribed foot angle. Solve in the plane of
+  // the knee, tilted out to the side, and let the shoe follow the shin.
+  function poseAnkle(side, target) {
+    if (!Number.isFinite(target.x) || !Number.isFinite(target.y) || !Number.isFinite(target.z)) throw RangeError('Expected a finite ankle position')
+    const upper = side + 'UpperLeg', lower = side + 'LowerLeg', end = side + 'Foot'
+    const hip = p.place(upper, start), sign = side === 'left' ? 1 : -1
+    const a = p.rest.get(upper).distanceTo(p.rest.get(lower)), b = p.rest.get(lower).distanceTo(p.rest.get(end))
+    const dx = target.x - hip.x, dz = target.z - hip.z
+    let floor = shoe.sole, roll, pitch, tilt, thighTurn, shinTurn
+    for (let pass = 0; pass < 5; pass++) {
+      const drop = Math.max(.04*(a + b), hip.y - Math.max(floor, target.y))
+      const across = Math.max(-.04*drop, sign*dx), span = Math.hypot(drop, across)
+      tilt = sign*Math.min(.68, Math.atan2(across, drop))
+      // Leave room for the calf when the target reaches the hip. The two
+      // angles at the ends of the triangle give thigh and shin inclinations.
+      const d = clamp(Math.hypot(span, dz), .43*(a + b), .9999*(a + b))
+      const thigh = Math.acos((a*a + d*d - b*b)/(2*a*d))
+      const shin = Math.acos((b*b + d*d - a*a)/(2*b*d))
+      const angle = clamp(Math.atan2(dz, span), Math.max(-.43 - thigh, shin - 1.8), Math.min(1.76 - thigh, 1.32))
+      thighTurn = -angle - thigh
+      shinTurn = shin - angle
+      pitch = shinTurn - clamp(shinTurn, -.42, .27)
+      roll = tilt - clamp(tilt, -.18, .18)
+      const high = ankleHeight(shoe, pitch, 0)*Math.cos(roll) + width*Math.abs(Math.sin(roll))
+      if (hip.y - d*Math.cos(tilt)*Math.cos(angle) >= high - 1e-6) break
+      floor = high
+    }
+    // Rotate each bone from its own rest direction. A single shared plane
+    // keeps the foot from twisting when the knee rises out to the side.
+    pole.set(0, -1, 0)
+    turn.setFromAxisAngle(Z, tilt)
+    wanted.setFromUnitVectors(way.subVectors(p.rest.get(lower), p.rest.get(upper)).normalize(), pole)
+    p.face(upper, turned.setFromAxisAngle(X, thighTurn).premultiply(turn).multiply(wanted))
+    wanted.setFromUnitVectors(way.subVectors(p.rest.get(end), p.rest.get(lower)).normalize(), pole)
+    p.face(lower, turned.setFromAxisAngle(X, shinTurn).premultiply(turn).multiply(wanted))
+    p.face(end, turned.setFromAxisAngle(Z, roll).multiply(wanted.setFromAxisAngle(X, pitch)))
+  }
+
   function poseLegs({ afoot, feet }) {
     for (const side of sides) {
+      if (feet[side].ankle != null) {
+        poseAnkle(side, feet[side].ankle)
+        continue
+      }
       const { x, z, yaw, pitch, flex, lift } = feet[side], heads = .5*(yaw + points[side])
       place.set(x, ankleHeight(shoe, pitch, flex) + lift, z)
       pole.set(Math.sin(heads), 0, Math.cos(heads))
