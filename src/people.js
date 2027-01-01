@@ -25,7 +25,7 @@ import { roomTriangles } from './people-detail.js'
 import { mergeSteps } from './merged-figure.js'
 import { earlier, guess, planeAt } from './body-pack.js'
 import { humanData } from './human-data.js'
-import { addTargets, expressions, targetNames } from './human-face.js'
+import { addTargets, expressionRanges, expressions, targetNames } from './human-face.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, combBand, growHairSteps, hairStyles, jitter, lipLow, noise, strandFinish, strandTexture } from './hair.js'
 import { buildBones, crossings, gripRange, headingOf, holdUpSteps, placeFoot, poser, restRanges, seatRange } from './skeleton.js'
@@ -48,7 +48,7 @@ function chosenHex(o, key, off) {
 const chosenDye = (o, key, off) => { const hex = chosenHex(o, key, off); return hex === null ? null : new Color(hex) }
 export { clothColours, eyeColours, hairColours, skinTones }
 export { humanActions } from './human-actions.js'
-export { gazeRange, humanFace } from './human-face.js'
+export { expressionRanges, gazeRange, humanFace } from './human-face.js'
 export { skinPicture, skinPictureRanges } from './skin-picture.js'
 export { rainOn } from './rain.js'
 export { headFit, headShare, wearHead, wearHeadSteps } from './host-head.js'
@@ -68,7 +68,7 @@ export const humanRanges = {
   seed: [0, 65535, 1], pores: [0, 1, .5], freckles: [0, 1, 0], moles: [0, 12, 2], blotches: [0, 1, .4],
   shoeSize: [.92, 1.08, 1], heelRise: [.018, .042, .036], hatSize: [.85, 1.15, 1],
   seat: seatRange, grip: gripRange, ...restRanges, // metres
-  smile: [0, 1, 0], speech: [0, 1, 0], blink: [0, 1, 0], pucker: [0, 1, 0]
+  smile: [0, 1, 0], speech: [0, 1, 0], blink: [0, 1, 0], pucker: [0, 1, 0], browLift: [...expressionRanges.browLift, 0]
 }
 
 /** Shirt → None keeps the sports bra until the last tenth of the Figure slider. */
@@ -99,7 +99,7 @@ export const childRanges = {
   seed: [0, 65535, 1], pores: [0, 1, .2], freckles: [0, 1, 0], moles: [0, 12, 1], blotches: [0, 1, .2],
   shoeSize: [.92, 1.08, 1], hatSize: [.85, 1.15, 1],
   seat: childSeatRange, grip: gripRange, // metres
-  smile: [0, 1, 0], speech: [0, 1, 0], blink: [0, 1, 0], pucker: [0, 1, 0]
+  smile: [0, 1, 0], speech: [0, 1, 0], blink: [0, 1, 0], pucker: [0, 1, 0], browLift: [...expressionRanges.browLift, 0]
 }
 
 const holds = { none: [], left: ['left'], right: ['right'], both: ['left', 'right'], 'left-mug': ['left'], 'right-mug': ['right'] }, rigs = { none: false, humanoid: true }
@@ -370,6 +370,13 @@ function smiled(ax, up, deep) {
   const fold = ease(ax - 31 + .42*up, -7, 9), cheek = ease(deep, -66, -30)*fold*bump(ax - 41, 19)*bump(up - 27, 22)*(1 - ease(up, 14, 46))
   return [5.5*t*out*lips + .8*cheek, 7.8*t**1.7*out*lips + 4.4*cheek, -(1 + 2.4*t*t)*out*lips + 5*cheek]
 }
+// How far fully raised brows take a place of the base shape up, in millimetres from between the eyes. The edge of the upper lid stays,
+// so a blink still closes, and the skin between unfolds. The forehead gives way up to where hats and hair begin.
+function raised(x, y, z, eyeX) {
+  const t = (Math.abs(x) - eyeX + 16)/40, along = clamp(t), middle = 14.5 + 5*Math.sin(along*Math.PI) - 4*t
+  const arch = 4.2 + 1.8*Math.sin(along*Math.PI) - 1.4*ease(-t, 0, .4)
+  return arch*ease(y, 6.5, Math.max(12, middle - 1))*(1 - ease(y, middle + 6, 56))*(1 - ease(Math.abs(x), 54, 72))*ease(z, -45, -18)
+}
 // At rest the corners of the base shape hang. This share of the lift of a smile brings them level.
 const LEVEL = .3
 
@@ -381,7 +388,7 @@ function* face(body, o, skinPart, spent) {
   const width = 1 + .07*o.headWidth, length = 1 + .06*o.headLength, jaw = .11*o.jaw, eyeSize = 1 + .1*o.eyeSize
   const skin = skinColour(o.skin), colours = new Float32Array(skinPart.count*3)
   // The lips of the first shape find the seam, whatever the profile.
-  const restMark = (i, k) => rest[3*i + k]*1000, tone = skin.r*.21 + skin.g*.72 + skin.b*.07
+  const restEye = [0, 1, 2].map(k => rest[k]*1000), restMark = (i, k) => rest[3*i + k]*1000, tone = skin.r*.21 + skin.g*.72 + skin.b*.07
   const bend = place => {
     // Moves one point near the head. Returns what the colours need.
     let [x, y, z] = place
@@ -405,7 +412,8 @@ function* face(body, o, skinPart, spent) {
   }
   const { lips: lipOf, lids, rest: home } = mouthAndLids(), first = skinPart.first, bent = new Array(skinPart.count)
   // For live expressions: the vertices that each one moves, and where it takes them.
-  const moved = o.expressions === 'live' ? targetNames.map(name => ({ name, ids: [], at: [], face: { smile: 0, speech: 0, blink: 0, pucker: 0, [name]: 1 } })) : []
+  const still = Object.fromEntries(expressions.map(name => [name, 0]))
+  const moved = o.expressions === 'live' ? targetNames.map(name => ({ name, ids: [], at: [], face: { ...still, [name]: 1 } })) : []
   for (let i = first; i < first + skinPart.count; i++) {
     if (!(i & 63) && spent()) yield
     const p = [points[3*i]*1000, (points[3*i+1]-eyeY)*1000, (points[3*i+2]-eyeZ)*1000]
@@ -456,8 +464,10 @@ function* face(body, o, skinPart, spent) {
         at[1] += (lip*top*(.6*apart + .3) - (1 - lip)*edge*.4*apart)*along
       }
       const open = (lip >= 0 ? lip : below)*drop, [x0, y0, z0] = at, [ahead, together] = pursed(ax)
+      const by = raised(restMark(marks + i, 0), restMark(marks + i, 1) - restEye[1], restMark(marks + i, 2) - restEye[2], restEye[0])
       const show = e => {
         const to = [x0, y0, z0]
+        to[1] += e.browLift*by
         to[1] += e.speech*-7*open + e.smile*smile[1]
         to[2] += e.speech*-2*open + e.smile*smile[2] + e.pucker*purse*ahead
         to[0] += e.smile*side*smile[0] - e.pucker*purse*together*x0

@@ -174,7 +174,7 @@ test('live expressions and the gaze work in one mesh', () => {
   assert.deepEqual(Object.keys(morphTargetDictionary).sort(), [...targetNames].sort())
   assert.equal(humanFace(pair[1]).get().smile, .4)
   assert.equal(apart(pair, 1), 0)
-  for (const values of [{ smile: 0, blink: 1 }, { smile: 1, speech: 1, blink: .4, pucker: .7 }]) {
+  for (const values of [{ smile: 0, blink: 1 }, { smile: 1, speech: 1, blink: .4, pucker: .7, browLift: .6 }]) {
     // Up, aside and down: the lids of the one mesh follow the eyes as those of the parts do.
     for (const [side, up] of [[0, gazeRange.up], [-.2, .1], [.2, -.2]]) {
       for (const root of pair) { humanFace(root).set(values); humanFace(root).look(side, up); humanActions(root)[1].sample(.4) }

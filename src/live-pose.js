@@ -1,6 +1,6 @@
 import { Box3, MathUtils, Matrix4, Quaternion, Vector3, Skeleton } from 'three'
 import { contacts, restPlan } from './body-contact.js'
-import { gazeRange, humanFace } from './human-face.js'
+import { expressionRanges, gazeRange, humanFace } from './human-face.js'
 import { figurePart } from './merged-figure.js'
 import { ownBody } from './own-body.js'
 import { handFrame, neutral, seatRange } from './skeleton.js'
@@ -64,7 +64,7 @@ const hand = () => ({ at: v(), turn: q(), open: 0, elbow: v(0, -1, 0), rests: 0,
 /** What livePose takes. Keep one for each person and change it every frame. RECIPES.md says what each number does. */
 export const newPose = () => ({
   risen: 0, bob: 0, eased: 0, afoot: 0, trunk: q(), head: q(), feet: { left: foot(), right: foot() }, hands: { left: hand(), right: hand() },
-  smile: 0, speech: 0, blink: 0
+  smile: 0, speech: 0, blink: 0, browLift: 0
 })
 
 /** Ankles on what is under them: the waist of each shoe on a ring, or the shoes set aside from a table's foot. */
@@ -400,7 +400,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     poseLegs(motion)
     for (const side of held) poseHeld(arms[side], motion.hands[side])
     for (const side of sides) if (!held.includes(side)) poseFree(arms[side], motion.hands[side])
-    face?.set({ smile: clamp(motion.smile, 0, 1), speech: clamp(motion.speech, 0, 1), blink: clamp(motion.blink, 0, 1) })
+    face?.set({ smile: clamp(motion.smile, 0, 1), speech: clamp(motion.speech, 0, 1), blink: clamp(motion.blink, 0, 1), browLift: clamp(motion.browLift ?? 0, ...expressionRanges.browLift) })
     for (const bone of moved) bone.quaternion.copy(joints.get(bone.name).quaternion)
     bones[0].position.copy(hips.position)
     // A skirt hangs from the hips by where the legs are, and costs more than all the rest: not again while they are still.
@@ -427,7 +427,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
       skirt?.reset()
       for (const turn of hung) turn.set(0, 0, 0, 0)
       face?.look(0, 0)
-      face?.set({ smile: 0, speech: 0, blink: 0 })
+      face?.set({ smile: 0, speech: 0, blink: 0, browLift: 0 })
     }
   }
 }

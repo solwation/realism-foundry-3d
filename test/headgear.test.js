@@ -76,7 +76,7 @@ function clear(root, what) {
 }
 
 test('glasses rest on the nose and the ears at every face limit, clear of the eyes and lashes', () => {
-  const sliders = ['headWidth', 'headLength', 'jaw', 'eyeSize', 'eyeOpening', 'noseSize', 'noseWidth', 'noseBridge', 'noseTip', 'ears', 'brows', 'smile', 'speech', 'blink', 'figure', 'weight', 'age', 'height']
+  const sliders = ['headWidth', 'headLength', 'jaw', 'eyeSize', 'eyeOpening', 'noseSize', 'noseWidth', 'noseBridge', 'noseTip', 'ears', 'brows', 'browLift', 'smile', 'speech', 'blink', 'figure', 'weight', 'age', 'height']
   let turn = 0
   for (const key of sliders) for (const end of [0, 1]) fitted({ [key]: humanRanges[key][end], glasses: shapes[turn++ % 3], hair: 'none' })
   const wide = { headWidth: 1, headLength: 1, noseWidth: 1, noseSize: 1, noseBridge: 1, noseTip: 1, ears: 1, eyeSize: 1, eyeOpening: 1, brows: 1 }
@@ -104,10 +104,13 @@ test('a live face stays clear of the glasses in every expression and gaze', () =
   const looks = [{}, { detail: 'low', weight: 1, eyeSize: 1 }, { figure: 0, age: 80, noseSize: -1, eyeSize: 1 }]
   for (const [i, look] of looks.entries()) for (const glasses of i ? [shapes[i]] : shapes) {
     const options = { ...look, glasses, hair: 'none', skeleton: 'humanoid', expressions: 'live' }, { root } = human(options), face = humanFace(root)
-    for (const [mix, side, up] of [[{ blink: 1 }, 1, 0], [{ blink: .5, smile: 1 }, -.7, .7], [{ blink: 0, smile: 1, speech: 1, pucker: 1 }, 0, 1], [{}, -1, 0], [{}, .7, -.7]]) {
+    for (const [mix, side, up] of [[{ blink: 1, browLift: -.4 }, 1, 0], [{ blink: .5, smile: 1 }, -.7, .7], [{ blink: 0, smile: 1, speech: 1, pucker: 1, browLift: 1 }, 0, 1], [{}, -1, 0], [{}, .7, -.7]]) {
       face.set(mix)
       face.look(side*gazeRange.side, up*(up > 0 ? gazeRange.up : gazeRange.down))
       clear(root, JSON.stringify({ ...options, ...mix, side, up }))
+      // Lowered brows come down behind the lenses and at most brush the rim.
+      const frame = triangles(root, 'Glasses'), brow = local(root, 'Bristles').filter(p => p.y > 5)
+      assert.ok(lensGap(root, brow) > .5 && brow.every(p => outside(frame, p) > -.3), JSON.stringify({ ...options, ...mix }) + ' brows')
     }
   }
 })

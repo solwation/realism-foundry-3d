@@ -269,7 +269,7 @@ test('a person from a worker is posed the same, wherever the host puts them', ()
   const { root } = human({ ...low, figure: 0, bottom: 'skirt', hold: 'right', grip: .033 }), sits = structuredClone(seatedPose(root, seat)), parcel = packFigure(root)
   const twin = unpackFigure(structuredClone(parcel, { transfer: [parcel.buffer] }))
   twin.position.set(2, .5, -1); twin.rotation.y = 1.2; twin.scale.setScalar(1.1)
-  const [a, b] = [root, twin].map(figure => livePose(figure, { seat, sits })), pose = poseOf(a, { smile: .5, blink: .2 })
+  const [a, b] = [root, twin].map(figure => livePose(figure, { seat, sits })), pose = poseOf(a, { smile: .5, blink: .2, browLift: .5 })
   show(a, pose); show(b, pose)
   twin.updateMatrixWorld(true)
   for (let i = 0; i < a.mesh.geometry.attributes.position.count; i += 97) {

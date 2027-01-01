@@ -2620,12 +2620,15 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   - **noseBridge** arches the bridge up to 4 mm forward at 1 and hollows it up to 2.5 mm at −1.
     **noseTip** lifts the tip up to 5 mm at 1 and lowers it as much at −1. Glasses, a moustache and
     the expressions follow the nose.
-- **smile**, **speech**, **blink** and **pucker** are expressions from 0 to 1. At rest the lips
+- **smile**, **speech**, **blink**, **pucker** and **browLift** are expressions from 0 to 1. At rest the lips
   meet and the corners of the mouth are level, so a still face looks calm. A smile takes the
   corners up, out and back, fills out the cheeks and lifts the lower lids. About 0.3 looks
   friendly and 1 glad, with the lips together. Speech lowers the jaw and the lower lip. The upper
   lip stays. A blink brings the upper lid down over the eye to the lower one, with its lashes. A
-  pucker draws the corners of the mouth together and the lips forward, as in “oo”.
+  pucker draws the corners of the mouth together and the lips forward, as in “oo”. browLift
+  raises the brows about 6 mm with the forehead and the skin of the upper lids. It also goes down
+  to −0.4, for lowered brows. Greet or stress a word with about 0.5. The edges of the lids stay, so a
+  blink still closes the eyes. (**brows** is how full the brows are and **browHeight** where they grow.)
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
   All cloth colour options (**shirt**, **trousers**, **skirt**, **shoes**, **jacketColour**,
@@ -3142,7 +3145,7 @@ Everything is in the person's own frame: metres and radians, +Z ahead, +X to the
 | `feet.left`, `feet.right` | `x`, `z` of the ankle; `yaw`; `pitch` with the toes down; `flex` 0–1, how far the toes bend back; `lift` |
 | `hands.*` around something | `at` and `turn` of the grip, +Y up along what is held; `open` 0–1; `elbow`, which way it points |
 | `hands.*` free | `rests` 0 beside them to 1 where it is asked to be; then `lap` 1 on its own thigh, or `at`, `along` and `facing`: the middle of the palm, where the fingers point and where the palm faces. `swing` of a hanging arm |
-| `smile`, `speech`, `blink` | 0–1, with a [live face](#live-face) |
+| `smile`, `speech`, `blink`, `browLift` | 0–1, and `browLift` from −0.4, with a [live face](#live-face) |
 
 - `seatedPose` takes about as long as the person does to make. It returns plain data, so call it in the
   same worker and post it along. `seatedPoseSteps` does it in steps.
@@ -3284,7 +3287,7 @@ It fits adults. `humanFace` and the gaze no longer show, and a mirrored head has
 npm run make -- human talker.glb '{"skeleton":"humanoid","expressions":"live","smile":0.2}'
 ```
 
-With `expressions: 'live'` the figure smiles, speaks, blinks, puckers and looks around without
+With `expressions: 'live'` the figure smiles, speaks, blinks, puckers, moves its brows and looks around without
 being built again:
 
 ```js
@@ -3292,9 +3295,9 @@ import { human, humanFace } from './realism-foundry-3d/people.js'
 
 const { root } = human({ skeleton: 'humanoid', expressions: 'live' })
 const face = humanFace(root)          // null for a figure without live expressions
-face.set({ smile: .4, blink: 1 })     // any of smile, speech, blink and pucker, 0–1. The others stay
+face.set({ smile: .4, blink: 1 })     // any of smile, speech, blink, pucker and browLift, each in its range. The others stay
 face.look(.25, -.1)                   // radians: toward the figure's own left, then up
-face.get()                            // { smile: .4, speech: 0, blink: 1, pucker: 0 }
+face.get()                            // { smile: .4, speech: 0, blink: 1, pucker: 0, browLift: 0 }
 ```
 
 `look` turns both eyes up to 0.3 rad to either side, 0.2 up and 0.3 down, which `gazeRange` holds. Aside
@@ -3310,13 +3313,13 @@ also holds for a new `humanFace` on the same figure or on a loaded GLB.
 
 Skin, lashes, mouth, brows and beard follow together, and the neck stays where it meets the body.
 Every mix of expressions has the shape of the same figure built with those values. The recipe's own
-**smile**, **speech**, **blink** and **pucker** are where the live ones start. The
+**smile**, **speech**, **blink**, **pucker** and **browLift** are where the live ones start. The
 [actions](#human-actions) and clips move the body only, so set the face before, during or after them.
 
 Live expressions and the gaze work with [merged figures](#one-mesh-for-a-room-full-of-people) too, where the targets lie on `Figure`.
 
-The file holds the expressions as morph targets named `smile`, `speech`, `blink` and `pucker` on
-`Skin`, `Eyes`, `Lashes`, `Mouth` and `Bristles`, each on the meshes that it moves. A fifth, `lids`,
+The file holds the expressions as morph targets named `smile`, `speech`, `blink`, `pucker` and `browLift` on
+`Skin`, `Eyes`, `Lashes`, `Mouth` and `Bristles`, each on the meshes that it moves. `expressionRanges` holds how far each goes. A sixth, `lids`,
 raises the upper lids for the gaze. The eyes turn on two more bones, `leftEye` and `rightEye` as in VRM. Each lies in a `leftEyeSocket` or
 `rightEyeSocket` scaled to the eye, so turn the eye bones and leave the sockets alone. With
 GLTFLoader use `humanFace(gltf.scene)`, or drive the targets and bones from any engine. Then set `lids`
@@ -3327,11 +3330,11 @@ What it adds to a GLB, in kB, with the default hair and clothes:
 
 | Figure | Without | Live | Live, gzip |
 | --- | ---: | ---: | ---: |
-| `detail: "high"` | 2,035 | 3,171 | 1,339 |
-| `detail: "high"`, full beard | 3,779 | 6,652 | 2,802 |
-| `detail: "low"` | 571 | 827 | 417 |
-| `detail: "low"`, `meshes: "merged"` | 548 | 1,074 | 403 |
-| `detail: "low"`, full beard | 714 | 1,043 | 563 |
+| `detail: "high"` | 2,372 | 3,775 | 1,699 |
+| `detail: "high"`, full beard | 4,129 | 7,709 | 3,336 |
+| `detail: "low"` | 568 | 874 | 424 |
+| `detail: "low"`, `meshes: "merged"` | 536 | 1,141 | 404 |
+| `detail: "low"`, full beard | 712 | 1,102 | 573 |
 
 Building a high figure takes about 0.1 s longer. For a crowd choose `detail: "low"` and give only the nearest
 guests a live face. Triangles stay the same.

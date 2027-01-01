@@ -249,14 +249,14 @@ test('a live face leaves the skirt alone, in its parts, merged and in a GLB', as
     for (const [scene, limit] of [[root, 1e-6], [loaded, 1e-3]]) {
       const face = humanFace(scene), actions = humanActions(scene)
       assert.deepEqual(actions.map(action => action.name), ['Idle', 'Walk', 'Run', 'Sit'])
-      face.set({ smile: 1, speech: 1, blink: .5, pucker: 1 })
+      face.set({ smile: 1, speech: 1, blink: .5, pucker: 1, browLift: 1 })
       face.look(.2, .05)
       for (const [i, action] of actions.entries()) {
         action.sample(.95)
         others[i].sample(.95)
         assert.ok(apart(places(scene), places(still)) < limit, `${JSON.stringify(options)} ${action.name}`)
       }
-      assert.deepEqual(face.get(), { smile: 1, speech: 1, blink: .5, pucker: 1 })
+      assert.deepEqual(face.get(), { smile: 1, speech: 1, blink: .5, pucker: 1, browLift: 1 })
     }
   }
 })

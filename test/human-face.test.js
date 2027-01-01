@@ -5,10 +5,10 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import { pixelRows } from '../ci/pixels.js'
-import { gazeRange, human, humanActions, humanFace } from '../src/people.js'
+import { child, gazeRange, human, humanActions, humanFace } from '../src/people.js'
 import { animations } from '../site/playback.js'
 
-const live = { skeleton: 'humanoid', expressions: 'live' }, names = ['smile', 'speech', 'blink', 'pucker']
+const live = { skeleton: 'humanoid', expressions: 'live' }, names = ['smile', 'speech', 'blink', 'pucker', 'browLift'], rest = Object.fromEntries(names.map(name => [name, 0]))
 const near = (a, b, delta, what = '') => assert.ok(Math.abs(a - b) < delta, `${what} ${a} expected near ${b}`)
 const positions = mesh => mesh.geometry.attributes.position
 const morph = (mesh, name, key = 'position') => mesh.geometry.morphAttributes[key]?.[mesh.morphTargetDictionary[name]]?.array
@@ -38,11 +38,11 @@ test('a live face is chosen, needs the rig and refuses what it does not know', (
   assert.equal(human({ skeleton: 'humanoid' }).root.getObjectByName('Skin').skeleton.bones.length, 52)
   assert.throws(() => human({ expressions: 'yes' }), RangeError)
   const face = humanFace(human(live).root)
-  for (const values of [{ frown: 1 }, { smile: 1.1 }, { blink: -.1 }, { speech: NaN }]) assert.throws(() => face.set(values), RangeError)
+  for (const values of [{ frown: 1 }, { smile: 1.1 }, { blink: -.1 }, { speech: NaN }, { browLift: -.5 }, { browLift: 1.1 }]) assert.throws(() => face.set(values), RangeError)
   for (const gaze of [[gazeRange.side + .01, 0], [0, gazeRange.up + .01], [0, -gazeRange.down - .01], [NaN, 0], [.8*gazeRange.side, .8*gazeRange.up], [-.8*gazeRange.side, -.8*gazeRange.down]]) assert.throws(() => face.look(...gaze), RangeError)
   // A refused call changes nothing.
   assert.throws(() => face.set({ smile: .5, blink: 2 }), RangeError)
-  assert.deepEqual(face.get(), { smile: 0, speech: 0, blink: 0, pucker: 0 })
+  assert.deepEqual(face.get(), rest)
 })
 
 test('smiling eyes keep unit normals before export, even during a blink', () => {
@@ -56,18 +56,18 @@ test('smiling eyes keep unit normals before export, even during a blink', () => 
 })
 
 test('every expression, alone or together, is the figure built with it, and at 0 the figure at rest', () => {
-  const mixes = [{}, ...names.map(name => ({ [name]: 1 })), { smile: 1, speech: 1, blink: 1, pucker: 1 }, { smile: .5, speech: .3, pucker: .8 }]
+  const mixes = [{}, ...names.map(name => ({ [name]: 1 })), { browLift: -.4 }, { smile: 1, speech: 1, blink: 1, pucker: 1, browLift: 1 }, { smile: .5, speech: .3, pucker: .8, browLift: -.3 }]
   for (const options of people) {
     const { root } = human({ ...options, ...live }), face = humanFace(root), fine = !options.detail && !options.eyeDetail
     for (const mix of mixes) {
       const built = human({ ...options, skeleton: 'humanoid', ...mix }).root, what = JSON.stringify([options, mix])
-      face.set({ smile: 0, speech: 0, blink: 0, pucker: 0, ...mix })
+      face.set({ ...rest, ...mix })
       for (const name of ['Skin', 'Mouth', ...fine ? ['Eyes', 'Lashes'] : [], ...Object.keys(mix).length ? [] : ['Bristles']]) {
         const mine = root.getObjectByName(name), other = built.getObjectByName(name)
         assert.deepEqual(mine.geometry.index.array, other.geometry.index.array, what)
         assert.ok(furthest(drawn(mine), drawn(other)) < 5e-6, what + ' ' + name)
         const [only, ...more] = Object.keys(mix)
-        if (!only || more.length) continue
+        if (!only || more.length || mix[only] !== 1) continue
         const turned = morph(mine, only, 'normal'), at = mine.geometry.attributes.normal.array
         assert.ok(other.geometry.attributes.normal.array.every((n, i) => Math.abs(at[i] + (turned?.[i] ?? 0) - n) < 1e-5), what + ' normals of ' + name)
       }
@@ -112,6 +112,37 @@ test('beard and brows move with the skin under them, and nothing opens at the ne
   }
 })
 
+test('the brows rise and sink with the forehead, and the lids still close', () => {
+  for (const [make, options] of [[human, {}], [human, { figure: 0, age: 80, eyeOpening: 1, browHeight: 1 }], [human, { detail: 'low', headLength: 1 }], [child, { age: 5 }], [child, { age: 12, detail: 'low' }]]) {
+    const { root } = make({ ...options, ...live }), face = humanFace(root), what = make.name + JSON.stringify(options), eyes = root.getObjectByName('leftEye').getWorldPosition(new Vector3())
+    const high = () => { const at = drawn(root.getObjectByName('Bristles')).map(p => 1000*(p.y - eyes.y)); return at.reduce((a, b) => a + b)/at.length }
+    const lids = () => drawn(root.getObjectByName('Skin')).filter(p => Math.abs(p.x - eyes.x) < .012 && Math.abs(p.y - eyes.y) < .004 && p.z > eyes.z)
+    const still = high(), shut = mix => { face.set({ ...rest, ...mix, blink: 1 }); return lids() }, closed = shut({})
+    face.set({ browLift: 1, blink: 0 })
+    const up = high() - still
+    face.set({ browLift: -.4 })
+    const down = high() - still
+    // Size follows the head, which is smaller on a child.
+    assert.ok(up > 3 && up < 7.5, what + ' up ' + up)
+    near(down, -.4*up, 1e-3, what)
+    for (const browLift of [1, -.4]) {
+      const now = shut({ browLift })
+      assert.ok(closed.length > 10 || options.detail, what)
+      assert.ok(furthest(closed, now) < 1e-4, what + ' lids ' + furthest(closed, now))
+    }
+    face.set(rest)
+    near(high(), still, 1e-9, what)
+  }
+})
+
+test('a file from before the brows could move works as it did', () => {
+  const { root } = human({ ...live, detail: 'low' })
+  root.traverse(node => { if (node.morphTargetDictionary) delete node.morphTargetDictionary.browLift })
+  const face = humanFace(root)
+  face.set({ smile: .5, browLift: 1 })
+  assert.deepEqual(face.get(), { smile: .5, speech: 0, blink: 0, pucker: 0 })
+})
+
 /** Every triangle of a mesh as it is drawn, with its box, or only those with a vertex in the set. */
 function triangles(mesh, only) {
   const at = drawn(mesh), { array } = mesh.geometry.index, list = []
@@ -145,7 +176,7 @@ test('an old chin that speaks never reaches the shirt or its collar', () => {
     const stirred = new Set()
     for (const name of ['smile', 'speech', 'pucker']) morph(skin, name).forEach((v, i) => { if (v) stirred.add(i/3 | 0) })
     for (const mix of [{}, { speech: 1 }, { speech: 1, smile: 1, pucker: 1 }]) {
-      face.set({ smile: 0, speech: 0, blink: 0, pucker: 0, ...mix })
+      face.set({ ...rest, ...mix })
       assert.equal(crossings(triangles(skin, stirred), worn), 0, what + ' ' + JSON.stringify(mix))
     }
     // The measure does see a collar that is 10 cm too high.
@@ -321,14 +352,14 @@ test('Idle, Walk, Run and Sit leave the face to the host, at both levels of deta
     mine.forEach((action, n) => {
       action.sample(.3); other[n].sample(.3)
       // Set while the action plays, as a host does, and kept through the frames that follow.
-      face.set({ smile: .6, speech: .2, blink: .4, pucker: .1 }); face.look(.25, -.1)
+      face.set({ smile: .6, speech: .2, blink: .4, pucker: .1, browLift: .7 }); face.look(.25, -.1)
       const held = eyes.map(eye => eye.quaternion.toArray())
       assert.ok(held[0].some((v, i) => Math.abs(v - [0, 0, 0, 1][i]) > .1))
       for (const share of [.4, .7, 1]) {
         const seconds = share*action.duration
         action.sample(seconds); other[n].sample(seconds)
         assert.deepEqual(eyes.map(eye => eye.quaternion.toArray()), held, action.name)
-        assert.deepEqual(face.get(), { smile: .6, speech: .2, blink: .4, pucker: .1 }, action.name)
+        assert.deepEqual(face.get(), { smile: .6, speech: .2, blink: .4, pucker: .1, browLift: .7 }, action.name)
         // The body moves exactly as without the live face.
         root.updateMatrixWorld(true); plain.updateMatrixWorld(true)
         for (const bone of plain.getObjectByName('Skin').skeleton.bones) {
@@ -345,14 +376,14 @@ test('Idle, Walk, Run and Sit leave the face to the host, at both levels of deta
 
 test('a GLB keeps the expressions, the gaze and the face it was built with', async () => {
   installCanvas()
-  for (const options of [{ smile: .4, blink: .25, beard: 'goatee' }, { detail: 'low', eyeSize: .5 }]) {
+  for (const options of [{ smile: .4, blink: .25, browLift: -.25, beard: 'goatee' }, { detail: 'low', eyeSize: .5 }]) {
     const { root } = human({ ...options, ...live }), bytes = await new GLTFExporter().parseAsync(root, { binary: true })
     const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, ''), made = humanFace(root), read = humanFace(scene), what = JSON.stringify(options)
-    assert.deepEqual(made.get(), { smile: 0, speech: 0, pucker: 0, blink: 0, ...Object.fromEntries(names.filter(n => n in options).map(n => [n, options[n]])) })
+    assert.deepEqual(made.get(), { ...rest, ...Object.fromEntries(names.filter(n => n in options).map(n => [n, options[n]])) })
     for (const name of names) near(read.get()[name], options[name] ?? 0, 1e-6, what)
     // The stature is read from the skin alone, not from the reach of its expressions.
     humanActions(scene).forEach((action, n) => action.stride && near(action.stride, humanActions(root)[n].stride, 1e-6, what))
-    for (const face of [made, read]) { face.set({ smile: .3, speech: .7, blink: .5, pucker: .9 }); face.look(-.2, .1) }
+    for (const face of [made, read]) { face.set({ smile: .3, speech: .7, blink: .5, pucker: .9, browLift: -.4 }); face.look(-.2, .1) }
     for (const mesh of root.children.filter(m => m.morphTargetDictionary)) {
       const other = scene.getObjectByName(mesh.name)
       assert.deepEqual(other.morphTargetDictionary, mesh.morphTargetDictionary, what)
@@ -368,10 +399,10 @@ test('the studio plays the live face and puts it back', () => {
   const [show, move] = list(root)
   names.forEach((name, i) => {
     show.sample(2*i + 1)
-    assert.deepEqual(face.get(), { smile: 0, speech: 0, blink: 0, pucker: 0, [name]: 1 })
+    assert.deepEqual(face.get(), { ...rest, [name]: 1 })
   })
   show.reset()
-  assert.deepEqual(face.get(), { smile: .4, speech: 0, blink: 0, pucker: 0 })
+  assert.deepEqual(face.get(), { ...rest, smile: .4 })
   for (let t = 0; t < 7; t += .1) move.sample(t)
   move.sample(1.5)
   assert.equal(face.get().blink, 1)
