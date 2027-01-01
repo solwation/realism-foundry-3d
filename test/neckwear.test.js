@@ -143,3 +143,21 @@ test('the stripes and dots of a tie take a colour of their own, and the rest sta
   const { tieAccent } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes.human.parameters
   assert.deepEqual(tieAccent.enum, ['auto', ...Object.keys(clothColours)])
 })
+
+test('the knot of a bow tie takes a colour of its own, where it was', () => {
+  for (const detail of ['high', 'low']) {
+    const of = o => human({ ...base, tie: 'bow', tieColour: '#272033', detail, ...o }).root, plain = of({}), same = of({ tieKnot: 'tie' }), gold = of({ tieKnot: '#af8142' })
+    const points = root => ['Tie', 'Knot'].flatMap(name => [...part(root, name)?.geometry.attributes.position.array ?? []])
+    assert.ok(!part(plain, 'Knot') && !part(same, 'Knot'))
+    assert.deepEqual(points(gold), points(plain))
+    const { data } = part(gold, 'Knot').material.map.image
+    assert.ok(data[0] > 150 && data[1] > 110 && data[2] < 80, 'it is gold')
+    assert.deepEqual(part(gold, 'Tie').material.map.image.data, part(plain, 'Tie').material.map.image.data)
+  }
+  assert.ok(!part(human({ ...base, tie: 'long', tieKnot: 'red' }).root, 'Knot'), 'a long tie is one cloth')
+  const { parts } = part(human({ ...base, detail: 'low', meshes: 'merged', tie: 'bow', tieKnot: 'red' }).root, 'Figure').userData
+  assert.ok(parts.Knot[1] > 10)
+  for (const bad of ['auto', '#abc', null]) assert.throws(() => human({ tieKnot: bad }), RangeError)
+  const { tieKnot } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes.human.parameters
+  assert.deepEqual(tieKnot.enum, ['tie', ...Object.keys(clothColours)])
+})

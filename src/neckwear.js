@@ -102,8 +102,8 @@ function* longTie({ throat, front, low, stopAt, tucked }, cloth, spent) {
   blade(long - 40, 9, 0, 1)
 }
 
-/** Two pleated wings over two ends, gathered by the knot. */
-function* bowTie({ throat, front, low }, cloth, spent) {
+/** Two pleated wings over two ends, gathered by the knot, which goes in a cloth of its own where there is one. */
+function* bowTie({ throat, front, low, knot }, cloth, spent) {
   const { y: top, z: at } = throat, y0 = top + 5, wings = low ? 5 : 14, ring = low ? 8 : 18
   // It clears the collar where it lies.
   const out = x => max(at, ...[-16, -8, 0, 8].flatMap(h => [x - 6, x, x + 6].map(k => front(k, y0 + h))).filter(Number.isFinite))
@@ -122,7 +122,7 @@ function* bowTie({ throat, front, low }, cloth, spent) {
     })
   }
   if (spent()) yield
-  cloth.lay(ring, low ? 3 : 6, (u, v) => {
+  (knot ?? cloth).lay(ring, low ? 3 : 6, (u, v) => {
     const a = -tau*u, q = PI*(v - .5), w = 8*abs(cos(q))**.35, y = 10.5*sin(q)
     return [[w*sin(a), y0 - y, bows + 6 + 8.5*abs(cos(q))**.4*cos(a), .86 + .14*max(0, cos(a))], [w*sin(a) + 5, y], V(0, top - 4, at)]
   })
@@ -230,7 +230,7 @@ function* overScarf(hair, mm, { axis, at, deep, tall }, spent, tail) {
 // The front of the clothes at a place, or `otherwise` where there are none.
 const lying = front => (x, y, otherwise = -Infinity) => { const z = front(x, y); return Number.isFinite(z) ? z : otherwise }
 
-/** Puts a tie and a scarf on a dressed person from people.js before it takes its pose. dyes holds their colours, and `accent` for a pattern on the tie. */
+/** Puts a tie and a scarf on a dressed person from people.js before it takes its pose. dyes holds their colours, `accent` for a pattern on the tie and `knot` for the middle of a bow. */
 export function* dressNeck(root, mesh, o, dyes, follow, spent, tail) {
   const mm = o.height/1750, low = o.detail === 'low', shirt = root.getObjectByName('Shirt'), collar = root.getObjectByName('Tailoring')
   const scaled = piece => vertices(piece).map(p => p.divideScalar(mm)), points = scaled(shirt), index = [...shirt.geometry.index.array]
@@ -248,17 +248,20 @@ export function* dressNeck(root, mesh, o, dyes, follow, spent, tail) {
     if (name === 'Tie') follow?.(piece, cloth.anchors.map(p => p.clone().multiplyScalar(mm)))
   }
   if (o.tie !== 'none') {
-    const cloth = new Cloth(), front = lying(frontAt(drawn, worn, o.tie === 'bow' ? 70 : 40)), twill = (u, v) => .95 + .05*sin(tau*16*(u - v))
+    const cloth = new Cloth(), knot = o.tie === 'bow' && dyes.knot ? new Cloth() : undefined, front = lying(frontAt(drawn, worn, o.tie === 'bow' ? 70 : 40)), twill = (u, v) => .95 + .05*sin(tau*16*(u - v))
     // Under a closed zip jacket the blade ends just inside the zip opening so it cannot poke through the chest.
     const lowY = min(...points.map(p => p.y))
     const tucked = !!root.getObjectByName('Waistcoat')
     const stopAt = o.jacket === 'zip' ? mix(throat.y, lowY, .16) - 10 : tucked ? mix(throat.y, lowY, .39) - 16 : undefined
-    yield* (o.tie === 'bow' ? bowTie : longTie)({ throat, front, low, stopAt, tucked }, cloth, spent)
+    yield* (o.tie === 'bow' ? bowTie : longTie)({ throat, front, low, stopAt, tucked, knot }, cloth, spent)
     if (spent()) yield
     yield* put('Tie', cloth, woven('silk ' + o.tiePattern, dyes.tie, 24, (u, v) => [silk[o.tiePattern](u, v), twill(u, v)], dyes.accent), { name: 'silk', roughness: .5 })
+    if (knot) yield* put('Knot', knot, woven('silk knot', dyes.knot, 24, (u, v) => [0, twill(u, v)]), { name: 'silk', roughness: .5 })
     // A scarf lies over the tie.
-    for (const i of cloth.index) drawn.push(i + worn.length)
-    for (let i = 0; i < cloth.position.length; i += 3) worn.push(new Vector3().fromArray(cloth.position, i).multiplyScalar(1000))
+    for (const piece of knot ? [cloth, knot] : [cloth]) {
+      for (const i of piece.index) drawn.push(i + worn.length)
+      for (let i = 0; i < piece.position.length; i += 3) worn.push(new Vector3().fromArray(piece.position, i).multiplyScalar(1000))
+    }
   }
   if (o.scarf !== 'none') {
     // It lies over a jacket too.

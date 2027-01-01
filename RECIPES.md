@@ -2514,6 +2514,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **tie** defaults to `none`. Choose `long` or `bow` with the top `polo` or `button-up`, since a tie
   needs a collar. With a t-shirt, roll-neck or christmas-jumper it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
   **tieAccent** is the colour of the stripes or dots: a cloth colour, `#rrggbb`, or `auto` (the default), a paler or darker yarn to suit **tieColour**.
+  **tieKnot** is the middle of a bow tie: a cloth colour, `#rrggbb`, or `tie` (the default), the tie's own cloth.
 - **scarf** defaults to `none`. `loop` goes once round the neck with both ends down the front, over
   any top or jacket. **scarfColour** uses the clothing palette and **scarfPattern** is `plain`, `stripes` or `checks`.
 - **shoeStyle** defaults to `classic`, a plain slip-on with a round toe, a welted
