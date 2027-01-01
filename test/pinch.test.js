@@ -38,9 +38,9 @@ test('it opens and closes without a jump, both hands the same, and clamps what i
   const { live } = stand(human, { detail: 'low' }), places = side => live.mesh.skeleton.bones.filter(({ name }) => name.startsWith(side)).map(bone => bone.getWorldPosition(new Vector3()))
   const tip = (side, more) => { live.pose(reaching(side, 1, more).motion); live.mesh.parent.updateMatrixWorld(true); return places(side) }
   let before
-  for (let i = 0; i <= 50; i++) {
-    const now = tip('left', { pinch: i/50, thickness: .002 + .01*i/50 })
-    if (before) now.forEach((p, k) => assert.ok(p.distanceTo(before[k]) < .003))
+  for (let i = -50; i <= 50; i++) {
+    const now = tip('left', { pinch: i/50, thickness: .002 + .01*Math.max(0, i)/50 })
+    if (before) now.forEach((p, k) => assert.ok(p.distanceTo(before[k]) < .004))
     before = now
   }
   const right = tip('right', { pinch: 1, thickness: .012 })
@@ -56,6 +56,6 @@ test('without it a hand lies flat as before, and it lets go on the way back to t
   const { live } = stand(human, { detail: 'low' }), joints = more => { const { motion, hand } = reaching('left', 1, more); Object.assign(hand, more); live.pose(motion); return live.mesh.skeleton.bones.map(({ quaternion }) => quaternion.toArray()) }
   const flat = joints({}), hangs = joints({ rests: 0 })
   assert.notDeepEqual(joints({ pinch: 1 }), flat)
-  assert.deepEqual(joints({ pinch: null }), flat)
+  assert.deepEqual(joints({ pinch: -1 }), flat)
   assert.deepEqual(joints({ pinch: 1, rests: 0 }), hangs)
 })

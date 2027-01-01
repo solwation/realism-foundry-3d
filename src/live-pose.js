@@ -62,7 +62,7 @@ export function ankleHeight({ sole, heel, ball, toe }, pitch, flex) {
 }
 
 const foot = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, flex: 0, lift: 0 })
-const hand = () => ({ at: v(), turn: q(), open: 0, grasp: null, radius: .035, taper: 0, gesture: null, round: null, elbow: v(0, -1, 0), rests: 0, lap: 0, along: v(0, -1, 0), facing: v(0, 0, -1), swing: 0, pinch: null, thickness: .006 })
+const hand = () => ({ at: v(), turn: q(), open: 0, grasp: null, radius: .035, taper: 0, gesture: null, round: null, elbow: v(0, -1, 0), rests: 0, lap: 0, along: v(0, -1, 0), facing: v(0, 0, -1), swing: 0, pinch: -1, thickness: .006 })
 /** What livePose takes. Keep one for each person and change it every frame. RECIPES.md says what each number does. */
 export const newPose = () => ({
   risen: 0, bob: 0, eased: 0, afoot: 0, trunk: q(), head: q(), feet: { left: foot(), right: foot() }, hands: { left: hand(), right: hand() },
@@ -364,8 +364,11 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     if (!amount) return keepOut(side, names, 1)
     for (let i = 0; i < names.length; i++) hung[i].copy(joints.get(names[i]).quaternion)
     facingOf(along, facing, palm).multiply(toHand)
-    const small = pinch !== null && (pinches[side] ??= pinchOf(p, side, mesh, size))
-    wrist.copy(small ? small.pose(joints, clamp(pinch, 0, 1), thickness, meet) : face).applyQuaternion(palm).negate().add(at)
+    // From flat, with the middle of the palm where it is asked to be, over open to closed, with the fingertips there.
+    const small = clamp(pinch + 1, 0, 1)
+    meet.copy(face)
+    if (small) meet.lerp((pinches[side] ??= pinchOf(p, side, mesh, size)).pose(joints, clamp(pinch, 0, 1), thickness, place), small)
+    wrist.copy(meet).applyQuaternion(palm).negate().add(at)
     const on = sat ? lap : 0
     if (on) {
       place.copy(sat.wrists[side]).applyMatrix4(joints.get(side + 'UpperLeg').matrixWorld)
@@ -385,7 +388,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     if (beside) names.forEach((name, i) => joints.get(name).quaternion.slerp(hung[i], beside))
     for (const [name, turn] of hangs) {
       const bone = joints.get(name).quaternion
-      if (!small) bone.copy(flat.get(name) ?? none)
+      bone.copy(turned.copy(flat.get(name) ?? none).slerp(bone, small))
       if (on) bone.slerp(sat.turns.get(name), on)
       bone.slerp(turn, smooth((away - clear.turns)/(1 - clear.turns)))
     }
