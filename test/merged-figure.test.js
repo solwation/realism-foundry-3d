@@ -43,7 +43,7 @@ function apart(pair, step = 11) {
   return most
 }
 
-test('a merged person is one opaque mesh, and only a low-detail person that asks for it', () => {
+test('a merged person is one opaque mesh, and only at reduced detail on request', () => {
   for (const bad of [true, null, 'one']) assert.throws(() => human({ detail: 'low', meshes: bad }), RangeError)
   assert.ok(human({ meshes: 'merged' }).root.getObjectByName('Shirt'))
   for (const options of guests) {

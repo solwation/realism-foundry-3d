@@ -303,7 +303,7 @@ to 14 whole years, `1.00–1.85` m tall, standing on `Y=0` facing `+Z`.
 - **Shoes:** `shoeStyle` defaults to `trainers`. Choose `leather` for the shared lace-up
   shoe, `boots` for laced boots with a rolled cuff or `sandals` for open toes and three
   straps. These scale with the child's height. All styles take a named colour or `#rrggbb` in `shoes`, a relative `shoeSize` from
-  0.92 to 1.08 and `shoeDetail` (`high` or `low`). Whole-figure `low` uses low-detail shoes.
+  0.92 to 1.08 and `shoeDetail` (`high` or `low`). Both `medium` and `low` use low-detail shoes.
 - **Headphones** are off by default (`headphones: "none"`). Choose `"over-ear"` to fit
   the cups around the ears and the band over the hair. Remove any hat first.
   Choose `"neck"` to rest the cups on the chest and keep the hat. Both work with
@@ -321,7 +321,8 @@ to 14 whole years, `1.00–1.85` m tall, standing on `Y=0` facing `+Z`.
   in `0.26–0.60` m, default `0.36` m), `hold` (`none`, `left`, `right`, `both`,
   `left-mug`, `right-mug` — no alcohol), `skeleton: 'humanoid'`, `animation: 'walk'`,
   `humanActions(root)` (`Idle`, `Walk`, `Run`, `Sit`), `expressions: 'live'` with
-  `humanFace(root)`, `detail: 'low'`, and `meshes: 'merged'`.
+  `humanFace(root)`. Choose `detail: 'medium'` for conversation or `'low'` across a room.
+  Both support `meshes: 'merged'`.
 
 ```sh
 node tools/make.js child listener.glb '{"age":4,"headphones":"over-ear","headphonesColour":"red","glasses":"round"}'
@@ -2841,7 +2842,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **expressions** defaults to `none`, a face fixed as built. Choose `live` with **skeleton** set
   to `humanoid` to change the expressions and the gaze afterwards. See [Live face](#live-face).
   Existing recipes and links keep their original pose.
-- **meshes** defaults to `parts`. Choose `merged` with **detail** set to `low` to
+- **meshes** defaults to `parts`. Choose `merged` with **detail** set to `medium` or `low` to
   [draw the whole person in one call](#one-mesh-for-a-room-full-of-people). High detail always has its parts.
 
 The catalog's `when` rules also lock **seat**, **grip** and the resting poses until they apply.
@@ -2862,7 +2863,28 @@ colour and the shade of the lids. The eyes turn 2° toward each other, as at som
 pace away. The red of the lips, their furrows, the line between them and the roots of the
 lashes are painted on the skin's map, so they follow every face shape and expression.
 
-**Whole figure detail (#143).** Choose `detail: "low"` for people a few
+**Whole figure detail (#143, #284).** Choose `detail: "medium"` for conversation at about
+1–2 metres. Adults and children keep the full facial surface, expression targets, eyes,
+lashes and brows. Hands also keep their detail for grips. Medium uses `hairDetail: "low"`,
+lighter clothing, hats and shoes, and skips the skin relief and roughness maps. Use high
+for a close look at skin texture, loose hairs or the folds and edges of clothes.
+
+```sh
+node tools/make.js human listener.glb '{"detail":"medium","skeleton":"humanoid","expressions":"live","top":"button-up","shirt":"white","shoeStyle":"trainers"}'
+```
+
+Measured with that recipe on Three.js r188, changing only the kind and detail.
+The figures use separate parts. Each cell gives triangles and GLB bytes.
+
+| Kind | Low | Medium | High (default) |
+| --- | ---: | ---: | ---: |
+| human | 7,609 / 1,033,568 | 24,120 / 2,808,240 | 43,008 / 3,989,824 |
+| child | 7,536 / 969,376 | 23,819 / 2,717,736 | 42,615 / 3,803,940 |
+
+Merging saves draw calls but can increase file size because expression targets then
+span the whole mesh. Hair length, beards, accessories and clothing change the savings.
+
+Choose `detail: "low"` for people a few
 metres away, around 200 screen pixels per metre. The seated guest above
 uses 6,855 triangles for the person, plus 192 for the seat. A sample of five
 dressed adults including a full beard, a checked shirt and a polo ranged
@@ -2875,13 +2897,13 @@ The default `detail: "high"` keeps existing recipes and enables the separate
 `hairDetail`, `eyeDetail`, `hatDetail`, `trouserDetail` and `shoeDetail` choices. Low uses fewer hair samples
 and the low eye, hat, trouser and shoe levels regardless of those choices. Its eyes have nine sides. Switching back
 in the studio restores them. Set detail at generation time. The same bones,
-grips, fabric motion and poses work at both levels. Vertex numbers differ
+grips, fabric motion and poses work at all three levels. Vertex numbers differ
 between levels. For matching vertices use the same level and cut.
 
 Low still builds the shared surfaces and solves the grip on the full hand.
 Generation stays synchronous unless you
 [make the person over several frames](#a-person-over-several-frames). The people sync module includes a 77 kB
-table of triangle indices decoded on first low use. After changing the base
+table of triangle indices decoded on first use of medium or low detail. After changing the base
 surface, cuts or contact landmarks, regenerate with the locked Three version
 using `node tools/people-detail.js`. It cuts one half of the skin and mirrors it, so both sides of a face stay alike. Add `--check` to verify the committed table.
 
@@ -2891,11 +2913,11 @@ using `node tools/people-detail.js`. It cuts one half of the skin and mirrors it
 npm run make -- human guest.glb '{"detail":"low","meshes":"merged","skeleton":"humanoid","shirt":"red","top":"button-up","pattern":"checks"}'
 ```
 
-With `meshes: "merged"` a low-detail person is one mesh, `Figure`, with one material. Skin, eyes, hair and
+With `meshes: "merged"` a person at medium or low detail is one mesh, `Figure`, with one material. Skin, eyes, hair and
 clothes share one picture, and a smaller one holds the roughness and metal of each part. Only what is
 transparent stays a mesh of its own, such as `Lenses`. The seat, the ground and anything in a hand are separate as before.
 
-| | Parts | Merged |
+| Low detail | Parts | Merged |
 | --- | ---: | ---: |
 | Draw calls, the default person | 10 | 1 |
 | Draw calls, eight different people | 90 | 9 |
@@ -3281,7 +3303,7 @@ and wrist (1), 0.22–0.64 by default. **width** is how far it goes round the ar
 is turned from the back of the arm toward the thumb (0.5 rad). The edge texels are made clear.
 
 It is a mesh of its own, `Skin picture`, on copies of the skin's triangles with their bones, so it follows every pose at
-both levels of detail, merged or not, and is kept in a GLB. It costs one draw call and about 30 triangles at low detail.
+all three levels of detail, merged or not, and is kept in a GLB. It costs one draw call and about 30 triangles at low detail.
 A sleeve hides what it covers, and where no skin is left the answer is null. Only the host has the picture.
 
 ### Rain and snow
@@ -3376,6 +3398,9 @@ What it adds to a GLB, in kB, with the default hair and clothes:
 | --- | ---: | ---: | ---: |
 | `detail: "high"` | 2,372 | 3,775 | 1,699 |
 | `detail: "high"`, full beard | 4,129 | 7,709 | 3,336 |
+| `detail: "medium"` | 1,257 | 2,660 | 966 |
+| `detail: "medium"`, `meshes: "merged"` | 1,245 | 3,392 | 915 |
+| `detail: "medium"`, full beard | 3,015 | 6,595 | 2,605 |
 | `detail: "low"` | 568 | 874 | 424 |
 | `detail: "low"`, `meshes: "merged"` | 536 | 1,141 | 404 |
 | `detail: "low"`, full beard | 712 | 1,102 | 573 |
@@ -3561,8 +3586,7 @@ pockets, and for `denim` the yoke. Without a shirt it adds the waistband, a
 triangles under a shirt and about 2,330 without. The default figure goes from
 42,194 to 43,522 triangles and from 1,703,540 to 1,748,640 bytes. With
 `"trouserDetail":"low"` it keeps 42,194 triangles and its eleven draws. The
-saved people grow by 39,480–52,580 bytes each. Whole-figure `detail: "low"`
-leaves `Seams` out and keeps its triangle count.
+saved people grow by 39,480–52,580 bytes each. Whole-figure `medium` and `low` both omit `Seams`.
 
 The classic shoe keeps its 960 and 384 vertices and its two bones. Its sole is
 24 mm at the heel and 11.5 mm under the ball, with a 4 mm welt, a heel breast

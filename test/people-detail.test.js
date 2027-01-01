@@ -9,7 +9,7 @@ const count = root => root.children.reduce((sum, mesh) =>
 const bounds = root => new Box3().setFromObject(root, true)
 
 test('room detail is opt-in and budgets a dressed guest including hair and facial hair', () => {
-  for (const bad of [false, null, 'room', 'medium']) assert.throws(() => human({ detail: bad }), RangeError)
+  for (const bad of [false, null, 'room', 'middle']) assert.throws(() => human({ detail: bad }), RangeError)
   assert.throws(() => human({ detail: 'low', shoeDetail: 'unknown' }), RangeError)
   const guest = { hairDetail: 'low', shoeDetail: 'low', stand: 'seat', hold: 'right', beard: 'full' }
   const old = human(guest).root, high = human({ ...guest, detail: 'high' }).root
@@ -197,9 +197,9 @@ function buriedHem(root) {
   return 100*buried/all
 }
 
-test('a lifted thigh stays under the shirt, walking, running and seated, at both levels of detail', () => {
+test('a lifted thigh stays under the shirt, walking, running and seated, at all three levels of detail', () => {
   const thin = { figure: 1, weight: -1, muscle: -1 }
-  for (const options of [thin, { ...thin, detail: 'low', top: 'polo' }, {}, { figure: 0, weight: 1, muscle: 1, detail: 'low', top: 'button-up' }]) {
+  for (const options of [thin, { ...thin, detail: 'medium', top: 'button-up' }, { ...thin, detail: 'low', top: 'polo' }, {}, { figure: 0, weight: 1, muscle: 1, detail: 'low', top: 'button-up' }]) {
     const { root } = human({ skeleton: 'humanoid', hair: 'none', ...options }), actions = humanActions(root)
     for (const [name, ...times] of [['Walk', 1/16, 7/16], ['Run', .25, .75], ['Sit', 1]]) for (const t of times) {
       const action = actions.find(a => a.name === name)
