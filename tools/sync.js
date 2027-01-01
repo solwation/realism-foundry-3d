@@ -21,6 +21,7 @@ const catalog = {
   espressoActions: ['espresso-actions.js', 'drink.js', 'drink-look.js', 'drink-motion.js', 'espresso.js', 'glass.ts', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   furniture: ['furniture.js', 'cushions.js', 'wear.js', 'materials.js', 'finishes.ts'],
   wardrobe: ['wardrobe.js', 'hangers.js', 'outerwear.js', 'patches.js', 'loft-parts.js'],
+  chest: ['chest.js', 'loft-parts.js'],
   curtain: ['curtain.js', 'loft-parts.js', 'patches.js'],
   secretary: ['secretary.js', 'loft-desk.js', 'loft-parts.js', 'lamp.js', 'metalwork.js', 'materials.js', 'finishes.ts', 'timber.js'],
   sofa: ['sofa.js', 'loft-parts.js', 'finishes.ts'],

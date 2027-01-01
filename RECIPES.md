@@ -3948,6 +3948,24 @@ Read the painting bottom row first. The lamp heights are measured above
 with the alpha ranks in `CODE`. For a moving promenade use a prefix of
 `STROLLERS` up to `PROMENADE_LIMIT[detail]` on the paving at `QUAY`.
 
+## Chest of drawers
+
+A chest without handles. A recessed gap above each front is the grip. The origin is on
+the floor under the middle of the chest and the drawers open toward +Z. Step is how
+much taller each front is than the one above, and open slides the top drawer out.
+The defaults are a white bedside chest, 35 × 40 × 49 cm.
+
+```sh
+node tools/make.js chest out/chest.glb '{"width":0.8,"depth":0.48,"height":1.2,"drawers":5,"step":1.1,"colour":"blackBrown"}'
+```
+
+Fronts lower than 8 cm are refused, so a low chest takes fewer drawers.
+
+Select the chest sync module. `chest(options)` returns `root`, `drawers`, `slide(index, 0.7)`,
+`top` and `footprint`. Each drawer is its own node, `Drawer1` from the top, with `travel`
+in metres and `space`, the room inside in the chest's coordinates with the drawer shut.
+Parent the contents to the node, and they follow it. Both are also extras in a saved GLB.
+
 ## Curtain
 
 A pair of see-through lace curtains gathered on a round rod. The origin is on the

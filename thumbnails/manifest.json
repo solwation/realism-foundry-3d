@@ -37,6 +37,10 @@
       "thumbnail": "thumbnails/bean.webp",
       "hash": "335ea85120c53b0a3f2b10ed31189f86"
     },
+    "examples/bedside-chest.glb": {
+      "thumbnail": "thumbnails/bedside-chest.webp",
+      "hash": "76edf3eb24914766c8f89bc4ee2c719c"
+    },
     "examples/beer-mug.glb": {
       "thumbnail": "thumbnails/beer-mug.webp",
       "hash": "e85853a5a9b183ca8d0c9b5af4be5339"
