@@ -8,7 +8,7 @@ import { pixelRows } from '../ci/pixels.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import { hit } from '../src/hats.js'
 import { jacketCuts } from '../src/jackets.js'
-import { clothColours, human, humanActions } from '../src/people.js'
+import { child, clothColours, human, humanActions } from '../src/people.js'
 
 const part = (root, name) => root.getObjectByName(name)
 const base = { top: 'button-up', shirt: 'white', hair: 'none', skeleton: 'humanoid' }
@@ -85,7 +85,7 @@ test('a jacket goes with crossed legs and a hand on a table', () => {
 })
 
 test('a long sleeve is one whole cloth from the shoulder to the cuff at any bend, with no arm drawn under it', () => {
-  for (const options of [{ jacket: 'blazer' }, { jacket: 'zip', top: 't-shirt' }, { sleeves: 'long' }, { top: 'roll-neck' }]) for (const detail of ['high', 'low']) {
+  for (const options of [{ jacket: 'blazer' }, { jacket: 'zip', top: 't-shirt' }, { sleeves: 'long' }, { top: 'roll-neck' }, { top: 'long-sleeve' }]) for (const detail of ['high', 'low']) {
     const { root } = human({ ...base, ...options, detail }), what = JSON.stringify({ ...options, detail }), sleeves = part(root, options.jacket ? 'Jacket' : 'Sleeves')
     const { position, skinIndex, skinWeight } = sleeves.geometry.attributes, elbow = part(root, 'leftLowerArm').getWorldPosition(new Vector3())
     // Skin starts again inside the cuff, or at low detail at least below what bends.
@@ -109,6 +109,8 @@ test('jackets, the roll-neck and long sleeves can be combined, and unknown choic
   const worn = o => human({ hair: 'none', ...o }).root
   assert.ok(!part(worn({ shirt: 'none', jacket: 'blazer' }), 'Jacket'), 'no jacket without a shirt')
   assert.ok(!part(worn({ top: 'roll-neck', tie: 'long' }), 'Tie'), 'no tie on a roll-neck')
+  const tee = worn({ top: 'long-sleeve', tie: 'long', watch: 'left-classic' })
+  assert.ok(!part(tee, 'Tie') && !part(tee, 'Watch') && !part(tee, 'Tailoring'), 'a long-sleeved T-shirt has no collar or tie and covers a watch')
   assert.ok(!part(worn({ jacket: 'zip', watch: 'left-classic' }), 'Watch'), 'the sleeve covers a watch')
   for (const bottom of ['skirt', 'dress']) assert.ok(part(worn({ jacket: 'blazer', bottom }), 'Jacket') && part(worn({ jacket: 'zip', bottom }), 'Skirt'))
   const sand = part(worn({ jacket: 'blazer', jacketColour: 'sand' }), 'Jacket'), checked = part(worn({ jacket: 'blazer', jacketPattern: 'checks' }), 'Jacket')
@@ -146,7 +148,7 @@ function bared(root) {
 }
 
 test('a raised arm lifts no skin through the cloth round the neck, and every body leaves out the same skin', () => {
-  for (const top of ['t-shirt', 'button-up', 'roll-neck', 'christmas-jumper']) for (const detail of ['high', 'low']) {
+  for (const top of ['t-shirt', 'long-sleeve', 'button-up', 'roll-neck', 'christmas-jumper']) for (const detail of ['high', 'low']) {
     let index
     for (const body of bodies.slice(0, 3)) {
       const { root } = human({ ...base, ...body, top, detail }), what = JSON.stringify({ ...body, top, detail }), arm = part(root, 'leftUpperArm'), own = part(root, 'Skin').geometry.index.array
@@ -215,8 +217,25 @@ test('the collar of a shirt stays inside a zip jacket', () => {
   }
 })
 
+test('the sleeve of a long-sleeved T-shirt narrows over the upper arm, and nothing but the sleeve moves', () => {
+  for (const detail of ['high', 'low']) for (const [make, body] of [...bodies.map(b => [human, b]), ...[{ age: 4 }, { age: 14, weight: 1 }].map(b => [child, b])]) {
+    const shirt = top => part(make({ ...body, detail, top, skeleton: 'humanoid', hair: 'none' }).root, 'Shirt'), cloth = shirt('long-sleeve'), what = JSON.stringify({ ...body, detail })
+    const short = shirt('button-up').geometry.attributes, long = cloth.geometry.attributes, names = cloth.skeleton.bones.map(b => b.name), moved = [0, 0], own = (a, i) => new Vector3().fromBufferAttribute(a.position, i)
+    assert.equal(short.position.count, long.position.count)
+    for (let i = 0; i < long.position.count; i++) {
+      const drawn = own(short, i).distanceTo(own(long, i))
+      if (drawn < 1e-6) continue
+      assert.ok(drawn < .035, `${drawn} ${what}`)
+      const weights = [0, 1, 2, 3].filter(k => /^(left|right)(Upper|Lower)Arm/.test(names[long.skinIndex.getComponent(i, k)])).reduce((sum, k) => sum + long.skinWeight.getComponent(i, k), 0)
+      assert.ok(weights > .3, `a vertex of the body moves, ${weights} of it goes with the arm ${what}`)
+      moved[Number(long.position.getX(i) > 0)]++
+    }
+    assert.ok(moved.every(n => n > 20) && Math.abs(moved[0] - moved[1]) < 20, `${moved} ${what}`)
+  }
+})
+
 test('a turned forearm and a bent hand bring no skin through a long sleeve, and every body leaves out the same skin', () => {
-  for (const look of [{ jacket: 'blazer' }, { top: 't-shirt', jacket: 'zip' }, { top: 'roll-neck' }, { top: 'christmas-jumper' }, { sleeves: 'long' }]) for (const detail of ['high', 'low']) {
+  for (const look of [{ jacket: 'blazer' }, { top: 't-shirt', jacket: 'zip' }, { top: 'roll-neck' }, { top: 'christmas-jumper' }, { top: 'long-sleeve' }, { sleeves: 'long' }]) for (const detail of ['high', 'low']) {
     let index
     for (const body of bodies) {
       const { root } = human({ ...base, ...look, ...body, detail }), what = JSON.stringify({ ...look, ...body, detail }), skin = part(root, 'Skin')
