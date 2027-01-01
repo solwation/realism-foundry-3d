@@ -426,10 +426,10 @@ function enable() {
   }
 }
 
-function bottleWidth(input) {
+function bottleWidth(input, factor = 1) {
   const { natural, min, max } = bottleRadius(params.shape, params.height, params.closure)
-  input.min = Math.ceil(min * 10000) / 10
-  input.max = Math.floor(max * 10000) / 10
+  input.min = Math.ceil(factor * min * 10000) / 10
+  input.max = Math.floor(factor * max * 10000) / 10
   if (min === max) input.min = input.max = natural * 1000
   return natural
 }
@@ -461,6 +461,7 @@ function fields() {
   $('skin-tools').hidden = kind !== 'human'
   $('plain-skin').hidden = !photoSkin
   params = settings(catalog, kind, params)
+  let followWidth = kind === 'bottle' && params.shape === 'square' && params.depth === 2 * params.radius
   const bench = kind === 'banquette'
   const container = $('fields')
   container.replaceChildren()
@@ -623,7 +624,10 @@ function fields() {
         const natural = (kind === 'bottle' && ['shape', 'closure'].includes(key)) || (kind === 'glassShelf' && key === 'shelves')
         if (natural || (kind === 'glass' && key === 'shape')) {
           delete params.height
-          if (kind === 'bottle') delete params.radius
+          if (kind === 'bottle') {
+            delete params.radius
+            delete params.depth
+          }
           if (kind === 'bottle' && !bottleClosures(params.shape).includes(params.closure)) delete params.closure
           fields()
           $('option-' + key).focus()
@@ -653,8 +657,8 @@ function fields() {
       input.step = kind === 'bottle' && key === 'height' ? .1 : key === 'height' && kind === 'shaker' ? .5 : p.unit === 'ratio' ? 10 : kind === 'mug' && (p.max < .03 || key === 'attachment') ? .1 : ['mug', 'saucer', 'jug', 'bean', 'spoon', 'bell', 'drink'].includes(kind) && !p.integer ? .5 : kind === 'board' && p.max <= .03 ? .5 : 1
       input.min = shelfSize ? Math.round(shelfHeight(params.shelves, true) * k) : p.min * k
       input.max = p.maxRatioOfDiameter ? (params.diameter ?? defs.diameter.default) * 500 : p.max * k
-      if (kind === 'bottle' && key === 'radius') {
-        bottleWidth(input)
+      if (kind === 'bottle' && (key === 'radius' || key === 'depth')) {
+        if (key === 'radius' || params.shape === 'square') bottleWidth(input, key === 'depth' ? 2 : 1)
         input.step = .1
       }
       if (bench && key === 'length') {
@@ -662,7 +666,8 @@ function fields() {
         input.max = 900 * params.bays
         input.step = .25
       }
-      input.value = value === null ? -1 : value * k
+      const inactiveDepth = kind === 'bottle' && key === 'depth' && params.shape !== 'square'
+      input.value = inactiveDepth ? 2 * bottleRadius('square').natural * k : value === null ? -1 : value * k
       if (value !== null && Math.abs(Number(input.value) - value * k) > 1e-6) {
         input.step = 'any'
         input.value = value * k
@@ -671,9 +676,10 @@ function fields() {
       label.htmlFor = input.id
       label.append(output)
       host.append(label, input)
-      const show = () => { output.textContent = input.value === '-1' ? 'Off' : p.unit === 'ratio' ? input.value / 10 + ' %' : input.value + (p.integer ? '' : ' mm') }
+      const show = () => { output.textContent = inactiveDepth ? '—' : input.value === '-1' ? 'Off' : p.unit === 'ratio' ? input.value / 10 + ' %' : input.value + (p.integer ? '' : ' mm') }
       show()
       input.oninput = () => {
+        if (kind === 'bottle' && key === 'depth') followWidth = false
         params[key] = p.nullable && input.value === '-1' ? null : Number(input.value) / k
         if (key === 'diameter' && defs.depth?.maxRatioOfDiameter) {
           const depth = $('option-depth')
@@ -686,6 +692,15 @@ function fields() {
           width.step = 'any'
           width.value = params.radius * 1000
           width.previousElementSibling.querySelector('output').textContent = (+width.value).toFixed(2) + ' mm'
+        }
+        if (kind === 'bottle' && params.shape === 'square' && (key === 'height' || key === 'radius' && followWidth)) {
+          followWidth = true
+          const depth = $('option-depth')
+          bottleWidth(depth, 2)
+          params.depth = 2 * params.radius
+          depth.step = 'any'
+          depth.value = params.depth * 1000
+          depth.previousElementSibling.querySelector('output').textContent = (+depth.value).toFixed(2) + ' mm'
         }
         if (kind === 'espresso' && key === 'width') fitGroups()
         if (kind === 'mug' && key === 'height') follow(p, params.height)

@@ -20,6 +20,8 @@ export function settings(catalog, kind, options) {
     values.height ??= bottleHeight(values.shape, values.closure)
     const { natural, min, max } = bottleRadius(values.shape, values.height, values.closure)
     values.radius ??= natural
+    if (values.shape === 'square') values.depth ??= 2 * values.radius
+    if (values.depth !== null && (values.shape !== 'square' || values.depth < 2 * min || values.depth > 2 * max)) throw RangeError('Check bottle depth')
     if (values.radius < min || values.radius > max) throw RangeError('Check radius for ' + values.shape + ' at this height')
   }
   if (kind === 'glassShelf' && values.height === null) values.height = shelfHeight(values.shelves)

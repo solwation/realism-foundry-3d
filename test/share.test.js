@@ -90,3 +90,18 @@ test('all bottle link sizes round trip at each height and closure limit', () => 
     }
   }
 })
+
+test('square bottle links keep their width and depth independently', () => {
+  const shape = 'square'
+  for (const closure of bottleClosures(shape)) for (const height of [.09, null, .45]) {
+    const { min, max } = bottleRadius(shape, height, closure)
+    for (const radius of [min, max]) for (const depth of [2 * min, null, 2 * max]) {
+      const hash = modelHash(catalog, 'bottle', { shape, closure, height, radius, depth })
+      const saved = readModel(catalog, hash).options
+      assert.equal(saved.radius, radius)
+      assert.equal(saved.depth, depth ?? 2 * radius)
+    }
+    for (const depth of [2 * min - .0001, 2 * max + .0001]) assert.throws(() => modelHash(catalog, 'bottle', { shape, closure, height, depth }))
+  }
+  assert.throws(() => modelHash(catalog, 'bottle', { shape: 'beer', depth: .054 }))
+})

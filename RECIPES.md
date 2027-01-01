@@ -502,7 +502,15 @@ original proportions. `bottleRadius(shape, height, closure)` returns
 natural radius at that height. Cans have a fixed 33.25 mm radius.
 In the studio set height first, since it restores the natural radius.
 
-Only the bottle body and shoulders change with radius. Neck, closure,
+For rectangular glass use `{ shape: 'square', height: .261, radius: .038,
+depth: .054 }`. This glass measures 76 mm along X and 54 mm along Z,
+with a total height of 261 mm including the stopper. `depth` measures
+the full glass body from front to back in metres. Only `square` accepts
+it. Its range is twice the radius range at the chosen height. Omit it
+or pass null for equal width and depth. In the studio set height first,
+then radius and depth. Changing height restores both proportions.
+
+Only the bottle body and shoulders change with radius or depth. Neck, closure,
 wall inset and paper height stay put. A front panel retains its cut length
 along the facets. A full wrap always covers the new circumference.
 

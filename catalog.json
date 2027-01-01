@@ -65,6 +65,7 @@
         "shape":{"enum":["beer","can","malt","triangular","square","pot","tall","apothecary","squat","column","round","bell","slim","bordeaux","burgundy","flute","champagne","dash"],"default":"beer"},
         "height":{"min":0.09,"max":0.45,"nullable":true,"default":null,"naturalDefault":0.236},
         "radius":{"min":0.0069,"max":0.129,"defaultRange":[0.02475,0.0429],"nullable":true,"default":null,"naturalDefault":0.033},
+        "depth":{"min":0.017,"max":0.17,"defaultRange":[0.054,0.0936],"nullable":true,"default":null,"when":{"shape":["square"]}},
         "optics":{"enum":["transmission","alpha"],"default":"transmission","when":{"detail":["high","low"]}},
         "glass":{"enum":["amber","clear","olive","green","blue"],"default":"amber"},
         "liquid":{"enum":["gold","amber","red","straw","clear"],"default":"gold"},

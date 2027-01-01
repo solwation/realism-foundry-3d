@@ -415,3 +415,32 @@ test('the saved whisky bottle has a rounded triangular section, inset drink and 
   }
   blankLabel(scene)
 })
+
+test('a rectangular body keeps the round neck and stopper, with paper and grip on its facets', () => {
+  for (const [detail, sides] of [['high', 12], ['low', 12], ['shelf', 12], ['shelf', 8]]) {
+    const options = { shape: 'square', height: .261, radius: .038, detail, sides, level: .64 }
+    const original = bottle(options).root
+    const { root, points, held } = bottle({ ...options, depth: .054 })
+    original.updateMatrixWorld(true)
+    root.updateMatrixWorld(true)
+    const glass = root.getObjectByName('Glass'), { min, max } = bounds(glass)
+    near(max.x - min.x, .076)
+    near(max.z - min.z, .054)
+    near(bounds(root).max.y, .261)
+    for (const name of ['Cork', 'Cap']) assert.deepEqual(bounds(root.getObjectByName(name)), bounds(original.getObjectByName(name)))
+    for (const a of [0, .8, 1.5]) near(seen(glass, .211, a).distance, seen(original.getObjectByName('Glass'), .211, a).distance)
+    blankLabel(root)
+    for (let i = -30; i <= 30; i++) {
+      const angle = Math.PI * i / 30, hit = seen(root, held.at, angle)
+      assert.equal(hit.object.name, Math.abs(angle) < points.label.sweep / 2 ? 'Label' : 'Glass')
+      close3(.2 - hit.distance, held.radiusAt(held.at, angle), .00001)
+    }
+    if (detail !== 'shelf') {
+      const fill = bounds(root.getObjectByName('Liquid'))
+      near(fill.max.y, points.fill)
+      for (const axis of ['x', 'z']) near(max[axis] - fill.max[axis], .0029 * root.scale.y)
+    }
+  }
+  for (const bad of [{}, { shape: 'can' }, { shape: 'triangular' }]) assert.throws(() => bottle({ ...bad, depth: .054 }), RangeError)
+  for (const depth of [.01, .2, NaN, '.054']) assert.throws(() => bottle({ shape: 'square', depth }), RangeError)
+})

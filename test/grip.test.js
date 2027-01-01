@@ -101,8 +101,8 @@ test('a seated guest holds a stem, and what cannot be held is refused', () => {
 })
 
 test('the fingers close against the real facets of the whisky bottle at each detail', () => {
-  for (const detail of ['high', 'low', 'shelf']) {
-    const { held, root: prop } = bottle({ shape: 'triangular', radius: .04428, detail })
+  for (const profile of [{ shape: 'triangular', radius: .04428 }, { shape: 'square', height: .261, radius: .038, depth: .054 }]) for (const detail of ['high', 'low', 'shelf']) {
+    const { held, root: prop } = bottle({ ...profile, detail })
     const { root } = human({ hold: 'right', held, hair: 'none', skeleton: 'humanoid', detail: 'low' })
     const skin = root.getObjectByName('Skin'), { skinIndex } = skin.geometry.attributes
     root.updateMatrixWorld(true)
