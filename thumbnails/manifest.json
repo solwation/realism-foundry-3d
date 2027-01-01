@@ -381,6 +381,10 @@
       "thumbnail": "thumbnails/shaker.webp",
       "hash": "586c27cc372687adea107ed664ac7173"
     },
+    "examples/shark-skeleton.glb": {
+      "thumbnail": "thumbnails/shark-skeleton.webp",
+      "hash": "a88845109d8b0b836327ad54f95a34df"
+    },
     "examples/shark.glb": {
       "thumbnail": "thumbnails/shark.webp",
       "hash": "8e0e1b658e606d833c1d053364c73e21"

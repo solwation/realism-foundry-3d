@@ -41,3 +41,52 @@ test('the exported shark can bite while swimming', async () => {
   mixer.setTime(.9)
   assert.ok(scene.getObjectByName('LowerJaw').rotation.x < 0)
 })
+
+test('both detached fins fit the swimmer and only the trophy has a red underside', () => {
+  for (const detail of ['full', 'light']) {
+    const whole = shark({ detail }).body.geometry.attributes.position
+    for (const form of ['fin', 'trophy']) {
+      const { root, body } = shark({ detail, form })
+      const { position, color } = body.geometry.attributes
+      const box = new Box3().setFromObject(root, true)
+      assert.equal(box.min.y, 0)
+      assert.ok(Math.abs(box.max.y - .448) < 1e-6)
+      assert.ok(box.max.x > -box.min.x)
+      assert.equal(root.children.length, 1)
+      assert.ok(body.geometry.index.count >= 76*3)
+      for (let i=0;i<36;i++) {
+        const point = new Vector3().fromBufferAttribute(position, i).add(new Vector3(0, .091*3.2, .05*3.2))
+        let nearest = Infinity
+        for (let k=0;k<whole.count;k++) nearest = Math.min(nearest, point.distanceTo(new Vector3().fromBufferAttribute(whole,k)))
+        assert.ok(nearest < 1e-6)
+      }
+      for (let i=36;i<position.count;i++) {
+        assert.equal(position.getY(i), 0)
+        assert.equal(color.getX(i) > color.getY(i), form === 'trophy')
+      }
+    }
+  }
+})
+
+test('the remains and the still shark lie on the ground at the swimmer’s length', () => {
+  for (const detail of ['full', 'light']) for (const form of ['skeleton', 'ashore']) {
+    const { root, body, lower } = shark({ detail, form })
+    const bounds = new Box3().setFromObject(root, true)
+    assert.ok(Math.abs(bounds.min.y) < 1e-6)
+    assert.ok(Math.abs(bounds.max.x - bounds.min.x - 3.2) < 1e-5)
+    assert.equal(root.animations.length, 0)
+    if (form === 'skeleton') {
+      assert.equal(root.children.length, 1)
+      assert.ok(body.geometry.attributes.position.count/3 >= 660)
+    } else {
+      assert.ok(lower.rotation.x > 0 && lower.rotation.x < .3)
+      const points = body.geometry.attributes.position, touches = []
+      for (let i=0;i<points.count;i++) {
+        const p = new Vector3().fromBufferAttribute(points,i).applyMatrix4(body.matrixWorld)
+        if (p.y < .00001 && Math.abs(p.z) > .14) touches.push(p.x)
+      }
+      assert.ok(touches.some(x=>x<-.5) && touches.some(x=>x>0))
+    }
+  }
+  assert.throws(() => shark({ form: 'unknown' }))
+})

@@ -152,16 +152,14 @@ function section(z) {
   return [1, 2, 3].map((k) => {
     const v0 = (b[k] - before[k]) / 2,
       v1 = (after[k] - a[k]) / 2
-    return (
-      (2 * a[k] - 2 * b[k] + v0 + v1) * t * t * t + (-3 * a[k] + 3 * b[k] - 2 * v0 - v1) * t * t + v0 * t + a[k]
-    )
+    return (2 * a[k] - 2 * b[k] + v0 + v1) * t * t * t + (-3 * a[k] + 3 * b[k] - 2 * v0 - v1) * t * t + v0 * t + a[k]
   })
 }
 function at(z, a) {
   const [w, h, cy] = section(z)
   return new T.Vector3(Math.max(F.minRadius, w) * Math.cos(a), cy + Math.max(F.minRadius, h) * Math.sin(a), z)
 }
-function surface(light) {
+function surface(light, ashore) {
   const F = light ? S.surface : { ...S.surface, rings: 56, around: 36 }
   const p = [],
     colors = [],
@@ -209,6 +207,7 @@ function surface(light) {
     tri((F.rings - 1) * F.around + j, (F.rings - 1) * F.around + ((j + 1) % F.around), nose)
   }
   // Thin closed fins preserve a coherent swept silhouette from either side.
+  const folded = []
   function fin(points, axis) {
     const first = p.length / 3,
       indexStart = idx.length,
@@ -216,8 +215,17 @@ function surface(light) {
     for (const sd of [1, -1]) {
       const offset = new T.Vector3().setComponent(axis, sd * F.finThickness),
         surfaceColor = axis === 1 && sd < 0 ? belly.clone().lerp(finColor, F.finBellyMix) : finColor
-      vertex(center.clone().add(offset), surfaceColor)
-      for (const v of points) vertex(v.clone().add(offset), surfaceColor.clone().multiplyScalar(F.finEdgeShade))
+      // Rotate the lower paired fins onto the sand. Keep the two layers
+      // a fin thickness either side of the centre plane to avoid flicker.
+      const place = (point) => {
+        if (ashore && axis === 1 && point.x < -0.088) {
+          folded.push(p.length)
+          return new T.Vector3(-0.088 - offset.y, point.y + point.x + 0.088, point.z)
+        }
+        return point.clone().add(offset)
+      }
+      vertex(place(center), surfaceColor)
+      for (const v of points) vertex(place(v), surfaceColor.clone().multiplyScalar(F.finEdgeShade))
     }
     const n = points.length,
       step = n + 1
@@ -282,6 +290,13 @@ function surface(light) {
     }
     for (let j = 0; j < F.eye.segments; j++) tri(first, first + 1 + j, first + 1 + ((j + 1) % F.eye.segments))
   }
+  // The gill ridges stand proud of the flank. The folded surfaces meet
+  // the same support plane without losing the thickness of the fins.
+  if (ashore) {
+    let floor = 0
+    for (let i=0;i<p.length;i+=3) floor = Math.min(floor,p[i])
+    for (const i of folded) p[i] += floor + .088 + F.finThickness
+  }
   let g = geometry(p, colors, idx)
   {
     const fin = sharkFinSurface(F.wholeDorsal.height).translate(...F.wholeDorsal.at)
@@ -341,7 +356,138 @@ function jawParts(lower, light) {
   return parts
 }
 
-export function shark({ jaw = 'closed', detail = 'full' } = {}) {
+// The same dorsal profile as the swimmer. Separate rings on the underside
+// keep the cut flat and the colour boundary sharp without another material.
+function dorsal(cut, light) {
+  const h = F.wholeDorsal.height,
+    g = sharkFinSurface(h)
+  const p = Array.from(g.attributes.position.array),
+    c = Array.from(g.attributes.color.array)
+  const idx = Array.from(g.index.array).slice(0, -6),
+    base = p.length / 3 - 4
+  // At the tip the four profile positions coincide. Keep one triangle per face.
+  const tip = idx.length - 24
+  for (let k = 3; k >= 0; k--) idx.splice(tip + 6 * k + 3, 3)
+  const shade = new T.Color(cut ? 0x8a2a24 : S.finColor)
+  const centre = (h * (F.finProfile[0][1] + F.finProfile[0][2])) / 2
+  for (let k = 0; k < 4; k++)
+    shade
+      .clone()
+      .multiplyScalar(0.75)
+      .toArray(c, 3 * (base + k))
+  let previous = base
+  for (const radius of light ? [0.8, 0.36] : [0.91, 0.78, 0.62, 0.44, 0.28, 0.12]) {
+    const start = p.length / 3
+    for (let k = 0; k < 4; k++) {
+      const i = 3 * (base + k)
+      p.push(p[i] * radius, 0, centre + (p[i + 2] - centre) * radius)
+      c.push(
+        ...shade
+          .clone()
+          .multiplyScalar(cut ? 1 + 0.22 * Math.sin(16 * radius + k) : 0.8 + 0.1 * radius)
+          .toArray(),
+      )
+      const next = (k + 1) % 4
+      idx.push(previous + k, start + k, start + next, previous + k, start + next, previous + next)
+    }
+    previous = start
+  }
+  idx.push(previous, previous + 2, previous + 1, previous, previous + 3, previous + 2)
+  g.dispose()
+  return geometry(p, c, idx)
+}
+
+// Lunden's paired jaw arcs, vertebrae, ribs and fin rays. Dimensions below
+// are in metres before fitting the entire spread to the swimmer's length.
+function skeleton(light) {
+  const parts = [],
+    ivory = 0xe6dfca
+  const add = (g, shade = 1, color = ivory) => {
+    const bare = g.index ? g.toNonIndexed() : g
+    parts.push(coloured(bare, new T.Color(color).multiplyScalar(shade)))
+    if (g !== bare) g.dispose()
+  }
+  const rod = (a, b, r, end = r, shade = 0.94) => {
+    const from = new T.Vector3(...a),
+      to = new T.Vector3(...b),
+      dir = to.clone().sub(from)
+    const axis = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), dir.clone().normalize())
+    add(
+      new T.CylinderGeometry(end, r, dir.length(), light ? 4 : 8, 1, true)
+        .applyQuaternion(axis)
+        .translate(...from.lerp(to, 0.5).toArray()),
+      shade,
+    )
+  }
+  add(new T.SphereGeometry(0.5, light ? 8 : 18, light ? 5 : 12).scale(0.32, 0.16, 0.5).translate(0, 0.1, 1.21))
+  for (const [y, z, r] of [
+    [0.102, 1.48, 0.17],
+    [0.026, 1.45, 0.15],
+  ]) {
+    add(
+      new T.TorusGeometry(r, 0.024, light ? 4 : 8, light ? 8 : 22, Math.PI).rotateX(Math.PI / 2).translate(0, y, z),
+      0.95,
+    )
+    const count = light ? 7 : 18
+    for (let i = 0; i < count; i++) {
+      const a = 0.25 + (i / (count - 1)) * (Math.PI - 0.5),
+        upper = y > 0.05
+      add(
+        new T.ConeGeometry(0.012, 0.045, light ? 3 : 6, 1, true)
+          .rotateX(upper ? Math.PI : 0)
+          .translate(Math.cos(a) * r, y + (upper ? -0.03 : 0.03), z + Math.sin(a) * r),
+        1,
+        0xf6f2e6,
+      )
+    }
+  }
+  const n = light ? 20 : 36
+  rod([0, 0.075, 1.08], [0, 0.04, -1.43], 0.024, 0.012, 0.74)
+  for (let i = 0; i < n; i++) {
+    const u = i / (n - 1),
+      r = 0.05 - 0.03 * u,
+      z = 1 - u * 2.35,
+      y = 0.075 - 0.035 * u
+    add(
+      new T.CylinderGeometry(r, r, (0.94 * 2.35) / n, light ? 6 : 10, 1, light).rotateX(Math.PI / 2).translate(0, y, z),
+      i % 2 ? 0.92 : 1,
+    )
+    if (!light) rod([0, y, z], [0, y + 1.6 * r, z - 0.036], r * 0.36, 0.004)
+  }
+  for (const s of [-1, 1]) {
+    rod([s * 0.14, 0.09, 1.3], [s * 0.166, 0.1, 1.49], 0.032, 0.023)
+    rod([s * 0.14, 0.09, 1.3], [s * 0.15, 0.028, 1.45], 0.024, 0.018)
+    for (let i = 0; i < (light ? 6 : 11); i++) {
+      const u = i / (light ? 5 : 10),
+        z = 0.85 - u * 1.16,
+        span = 0.32 - 0.18 * u
+      const elbow = [s * span * 0.68, 0.106, z - 0.065]
+      rod([s * 0.018, 0.065, z], elbow, 0.015, 0.011)
+      rod(elbow, [s * span, 0.008, z - 0.17], 0.011, 0.006)
+    }
+    for (let i = 0; i < (light ? 3 : 7); i++) {
+      const t = i / (light ? 2 : 6)
+      rod([s * 0.04, 0.06, 0.88], [s * (0.55 - 0.21 * t), 0.017, 0.65 - 0.38 * t], 0.017, 0.006, 0.84)
+      rod(
+        [0, 0.04, -1.4],
+        [s * (0.11 + 0.22 * t), 0.011, -1.42 - (s > 0 ? 0.48 : 0.29) * (1 - 0.36 * t)],
+        0.018,
+        0.006,
+        0.88,
+      )
+    }
+  }
+  const g = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  g.computeBoundingBox()
+  const b = g.boundingBox,
+    span = b.max.z - b.min.z
+  g.translate(0, -b.min.y, -(b.max.z + b.min.z) / 2).scale(1 / length, 1 / length, 1 / span)
+  return g
+}
+
+export function shark({ jaw = 'closed', detail = 'full', form = 'swimmer' } = {}) {
+  if (!['swimmer', 'fin', 'trophy', 'skeleton', 'ashore'].includes(form)) throw Error('Unknown shark form')
   if (!['closed', 'open'].includes(jaw) || !['full', 'light'].includes(detail)) throw Error('Unknown shark option')
   const light = detail === 'light',
     root = new T.Group()
@@ -361,9 +507,19 @@ export function shark({ jaw = 'closed', detail = 'full' } = {}) {
     root.add(obj)
     return obj
   }
-  const body = build([surface(light), ...jawParts(false, light)], 'Shark')
-  bends(body.geometry, length, 0.12, 5, 0.25)
-  body.updateMorphTargets()
+  if (form === 'fin' || form === 'trophy' || form === 'skeleton') {
+    const bones = form === 'skeleton'
+    if (bones) material.roughness = 0.87
+    const body = build([bones ? skeleton(light) : dorsal(form === 'trophy', light)], bones ? 'Skeleton' : 'Dorsal')
+    root.rotation.y = Math.PI / 2
+    root.updateMatrixWorld(true)
+    return { root, body }
+  }
+  const body = build([surface(light, form === 'ashore'), ...jawParts(false, light)], 'Shark')
+  if (form === 'swimmer') {
+    bends(body.geometry, length, 0.12, 5, 0.25)
+    body.updateMorphTargets()
+  }
   const lower = build(jawParts(true, light), 'LowerJaw')
   lower.position.set(0, hinge * length, pivot * length)
   lower.geometry.translate(0, -hinge * length, -pivot * length)
@@ -378,10 +534,14 @@ export function shark({ jaw = 'closed', detail = 'full' } = {}) {
     body.morphTargetInfluences[0] = Math.cos(phase) * amount
     body.morphTargetInfluences[1] = Math.sin(phase) * amount
   }
-  setJaw(jaw === 'closed' ? 0 : 1)
+  if (form === 'ashore') {
+    root.rotateZ(Math.PI / 2)
+    setJaw(0.38)
+  } else setJaw(jaw === 'closed' ? 0 : 1)
   root.updateMatrixWorld(true)
   root.position.y = -new T.Box3().setFromObject(root, true).min.y
   root.updateMatrixWorld(true)
+  if (form === 'ashore') return { root, body, lower }
   const times = Array.from({ length: 25 }, (_, i) => i / 12)
   const swim = new T.NumberKeyframeTrack(
     'Shark.morphTargetInfluences',
@@ -391,7 +551,9 @@ export function shark({ jaw = 'closed', detail = 'full' } = {}) {
   const bite = new T.QuaternionKeyframeTrack(
     'LowerJaw.quaternion',
     [0, 0.36, 0.48, 0.67, 1],
-    [-0.105, 0.72, 0.72, -0.105, -0.105].flatMap((a) => new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), a).toArray()),
+    [-0.105, 0.72, 0.72, -0.105, -0.105].flatMap((a) =>
+      new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), a).toArray(),
+    ),
   )
   root.animations = [new T.AnimationClip('Swim', 2, [swim]), new T.AnimationClip('Bite', 1, [bite])]
   return { root, body, lower, setJaw, bend }

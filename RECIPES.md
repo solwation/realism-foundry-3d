@@ -4292,6 +4292,25 @@ walking example takes 406 kB. Use light for distant ponies.
 npm run make -- shark shark.glb '{"jaw":"open","detail":"light"}'
 ```
 
+The `shark` module takes `form` as well as `detail`. The default `swimmer`
+keeps the existing controls and clips. The other forms are still. All face
++X with the lowest point on Y = 0. For example, use
+`shark({ form: 'skeleton', detail: 'light' }).root`.
+
+| Form | Full triangles | Light triangles | Draws |
+| --- | ---: | ---: | ---: |
+| `fin` or `trophy` | 110 | 78 | 1 |
+| `skeleton` | 4,564 | 802 | 1 |
+| `ashore` | 9,010 | 1,518 | 2 |
+
+The fin rises 448 mm from its base, matching 14% of the whole length.
+Its leading edge points ahead. The trophy has the same skin with a red
+cut underneath. The 3.2 m skeleton is a stylised spread of skull, jaws,
+teeth, spine, ribs and fin rays. See `examples/shark-skeleton.glb`
+(494,192 bytes). The beached shark retains its dorsal and rests on its
+side with the lower paired fins folded and the jaw slightly open.
+Only the swimmer uses the `jaw` control.
+
 The straight shark is about 3.2 m long. Its nose points along +X and its
 lowest point starts at Y = 0. Choose closed (default) or open for jaw and
 full (default) or light for detail. Use full near the camera and light for
