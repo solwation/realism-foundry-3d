@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { REVISION } from 'three'
+import { Box3, REVISION } from 'three'
 import project from '../package.json' with { type: 'json' }
 import { casesFor, catalog, dealer, rejectedFor } from './cases.js'
 import { inspect } from './glb.js'
@@ -46,8 +46,20 @@ for (const kind of Object.keys(catalog.recipes)) {
       if (!key || isDefault) {
         if (name !== 'example' && !bytes.equals(plain.bytes)) problems.push(name + ': output is not repeatable')
       } else if (bytes.equals(plain.bytes)) problems.push(name + ': has no effect')
-      if (/Y=0/.test(origin) && Math.abs(bounds.min.y) > 1e-5) problems.push(name + ': base at ' + bounds.min.y)
+      if (kind === 'spotlights' || kind === 'lampshade') {
+        if (Math.abs(bounds.max.y) > 1e-5) problems.push(name + ': ceiling mount at ' + bounds.max.y)
+      } else if (/Y=0/.test(origin) && Math.abs(bounds.min.y) > 1e-5) problems.push(name + ': base at ' + bounds.min.y)
+      if (kind === 'lampshade') {
+        // The drop ends at the upper hem. Only the cloth spans the requested height.
+        const cloth = meshes.find(mesh => mesh.name === 'Cloth')
+        if (!cloth) return problems.push(name + ': missing shade cloth')
+        const { min, max } = new Box3().setFromObject(cloth, true)
+        const drop = options.drop ?? parameters.drop.default, height = options.height ?? parameters.height.default
+        if (Math.abs(-max.y - drop) > 1e-5) problems.push(name + ': drop measures ' + -max.y)
+        if (Math.abs(max.y - min.y - height) > 1e-5) problems.push(name + ': shade measures ' + (max.y - min.y))
+      }
       for (const [param, axis] of [['height', 'y'], ['diameter', 'x']]) {
+        if (param === 'height' && kind === 'lampshade') continue
         // measure names the mesh whose top is the stated height, such as a crown under hair.
         const { measure } = parameters[param] ?? {}, measured = measure ? meshes.map(m => partBox(m, measure)).find(Boolean).max[axis] : size[axis]
         const expected = value ?? parameters[param]?.naturalDefault ?? value
