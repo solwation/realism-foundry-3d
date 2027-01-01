@@ -30,7 +30,8 @@ function look(root, turn = 0, far = .62) {
   camera.lookAt(aim)
   camera.updateMatrixWorld()
   return { camera, hit([x, y], side = 1) {
-    const unit = wide / count / 31, p = middle.clone().add(new Vector3(side * x * unit, y * unit, .01)).project(camera)
+    // The eyes looking straight ahead measure this much on average, in the millimetres of the spots.
+    const unit = wide / count / 31.4, p = middle.clone().add(new Vector3(side * x * unit, y * unit, .01)).project(camera)
     ray.setFromCamera(new Vector2(p.x, p.y), camera)
     return ray.ray.clone()
   } }
