@@ -1478,13 +1478,15 @@ npm run make -- loftBed furnished.glb '{"computer":"desktop","lamp":"table","boo
 In Studio, **Edit** either bed. Pick **Duvet cover** (`duvetCover`) and
 **Pillowcase** (`pillowcase`) independently. Select the same name for a set.
 Both offer `peach` with a checked edge, grey-blue `mist`, green `pineCheck`,
-`indigoStripe` and a `marigold` print. Older links keep the peach cover and
+`indigoStripe`, a `marigold` print and `cutLeaves`, large cut-out leaves in navy,
+teal, pale blue, grey and sand on white with a plainer reverse. Older links keep the peach cover and
 mist pillow. **Bedding** still selects only the initial pose. Copy link and
 GLB export preserve both fabric choices.
 
 ```sh
 npm run make -- loftBed green.glb '{"duvetCover":"pineCheck","pillowcase":"pineCheck"}'
 npm run make -- loftBed mixed.glb '{"duvetCover":"marigold","pillowcase":"indigoStripe","bedding":"unmade"}'
+npm run make -- loftBed leaves.glb '{"duvetCover":"cutLeaves","pillowcase":"cutLeaves"}'
 ```
 
 For another 2 × 0.9 m bed, sync `bedLinen` alone or use the same file from

@@ -74,3 +74,23 @@ test('shared matching and mixed sets keep print coordinates and folds through ex
     }
   }
 })
+
+test('the leaf print shows its inks on white, runs to the seam and has a plainer reverse', () => {
+  const { root } = bedLinen({ duvetCover: 'cutLeaves', pillowcase: 'cutLeaves' })
+  const share = (name, from, to, is) => {
+    const { data, width, height } = root.getObjectByName(name).material.map.image
+    let hits = 0, all = 0
+    for (let j = 0; j < height; j++) for (let i = Math.round(from * width); i < Math.round(to * width); i++, all++) {
+      const k = 4 * (j * width + i)
+      hits += is(data[k], data[k + 1], data[k + 2])
+    }
+    return hits / all
+  }
+  const white = (r, g, b) => r > 235 && g > 235 && b > 235, deep = (r, g, b) => r < 90 && b > 85, sand = (r, g, b) => r - b > 35
+  const pale = (r, g, b) => b - r > 20 && r > 120, grey = (r, g, b) => r > 185 && r < 215 && Math.abs(r - b) < 6
+  for (const [name, to] of [['Duvet', .84], ['Pillow', 1]]) {
+    assert.ok(share(name, 0, to, white) > .25 && share(name, 0, to, white) < .6, name)
+    for (const ink of [deep, sand, pale, grey]) assert.ok(share(name, 0, to, ink) > .03, name + ink)
+  }
+  assert.ok(share('Duvet', .85, 1, deep) + share('Duvet', .85, 1, pale) === 0 && share('Duvet', .85, 1, sand) > .3)
+})

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { textile } from './finishes.ts'
 import { finish, part, pixels, sweep } from './loft-parts.js'
+import { cutLeaves } from './bedding-leaves.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Like Lunden's bedding, the two skins meet at a single sewn perimeter.
@@ -181,6 +182,7 @@ const prints = {
     if (Math.abs(dx) + 1.8 * Math.abs(dz) < .091 && Math.abs(dx - dz) > .052) return [102, 137, 96]
     return cuff ? [247, 215, 171] : [133, 52, 57]
   },
+  cutLeaves,
 }
 
 const fabrics = ['peach', 'mist', ...Object.keys(prints)]
@@ -196,6 +198,8 @@ function fabric(name, isCase, low) {
     const x = u * w, z = v * h
     const edge = Math.min(x, w - x, z, h - z)
     const cuff = isCase ? .35 : 1.218
+    // This print runs to the seam, without a contrast binding.
+    if (name === 'cutLeaves') return cutLeaves(x, z, !isCase && x > cuff, isCase, 1 / density)
     if (edge < .009 || Math.abs(x - cuff) < .005) return [242, 222, 187]
     if (name === 'mist') return x > cuff ? [115, 145, 153] : [156, 174, 179]
     return prints[name](x, z, x > cuff)
