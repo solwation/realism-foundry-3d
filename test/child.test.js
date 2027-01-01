@@ -157,6 +157,54 @@ test('child Idle, Walk, Run and Sit actions fit shorter legs and keep foot/seat 
   }
 })
 
+test('the child mouth stays behind both corners and covers the opening during speech', () => {
+  const limits = ['headWidth', 'headLength', 'jaw', 'eyeSize', 'eyeOpening', 'noseSize', 'noseWidth', 'noseBridge', 'noseTip', 'ears', 'brows', 'weight']
+  const ray = new Ray(new Vector3(), new Vector3(0, 0, -1)), hit = new Vector3()
+  for (const detail of ['high', 'low']) for (const age of [4, 9, 14]) for (const limit of [0, -1, 1]) {
+    const options = Object.fromEntries(limits.map(key => [key, limit]))
+    const { root } = child({ age, detail, ...options, hair: 'none', skeleton: 'humanoid', expressions: 'live' })
+    root.updateMatrixWorld(true)
+    const face = humanFace(root), skin = root.getObjectByName('Skin'), mouth = root.getObjectByName('Mouth')
+    const at = (mesh, i) => mesh.getVertexPosition(i, new Vector3())
+    // Upper edge, lower ridge and the nearest retained corner on the reduced mesh.
+    const [top, bottom, side] = detail === 'low' ? [90, 146, 1067] : [521, 678, 4810]
+    const lip = at(skin, top)
+    // Keep skin triangles near the lips, including where a full smile takes them.
+    const near = []
+    const { index, attributes: { position } } = skin.geometry
+    for (let i = 0; i < index.count; i += 3) {
+      const a = index.getX(i)
+      if (Math.abs(position.getX(a)) < .055 && Math.abs(position.getY(a) - lip.y) < .045 && position.getZ(a) > lip.z - .05)
+        near.push([a, index.getX(i + 1), index.getX(i + 2)])
+    }
+    for (const expression of [{}, { blink: 1 }, { smile: 1 }, { pucker: 1 }, { speech: 1 }, { smile: 1, pucker: 1, speech: 1 }]) {
+      face.set({ smile: 0, pucker: 0, speech: 0, blink: 0, ...expression })
+      const label = JSON.stringify({ age, detail, limit, ...expression })
+      const cheek = near.map(ids => ids.map(i => at(skin, i)))
+      const corner = Math.abs(at(skin, side).x)
+      const dark = Array.from({ length: mouth.geometry.attributes.position.count }, (_, i) => at(mouth, i))
+      for (let i = 0; i < dark.length; i += 2) {
+        if (Math.abs(dark[i].x) < .9*corner) continue
+        for (const t of [0, .5, 1]) {
+          const p = dark[i].clone().lerp(dark[i + 1], t)
+          ray.origin.set(p.x, p.y, 1)
+          assert.ok(cheek.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit) && hit.z > p.z), label + ' at ' + p.x)
+        }
+      }
+      const upper = at(skin, top), lower = at(skin, bottom)
+      assert.ok(dark[0].x < -corner && dark.at(-1).x > corner, label)
+      if (expression.speech) {
+        ray.origin.copy(upper).lerp(lower, .5)
+        const index = mouth.geometry.index.array
+        let covered = false
+        for (let i = 0; i < index.length; i += 3)
+          covered ||= !!ray.intersectTriangle(dark[index[i]], dark[index[i + 1]], dark[index[i + 2]], true, hit)
+        assert.ok(covered, label)
+      }
+    }
+  }
+})
+
 test('child supports live face, glasses, hats, low detail, merged mesh, steps and GLB export', async () => {
   installCanvas()
   // Steps generator yields and matches sync child()

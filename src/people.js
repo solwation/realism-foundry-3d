@@ -974,18 +974,29 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   if (spent()) yield
   if (fine) yield* mesh('Lashes', { ...fringe, moved: live && { smile: smileFringe, blink: shutFringe, lids: liftFringe } }, { name: 'lashes', roughness: 1, side: DoubleSide }, undefined, headScale)
   // The dark behind the lips, so an open mouth never shows the inside of the head.
-  const mouthOf = ({ smile, speech, pucker }) => {
+  const mouthOf = ({ smile, speech, pucker }, skinPoints) => {
     const mouth = { position: [], index: [] }
     for (let i = -11; i <= 11; i++) {
-      // It follows the lips forward and together, a little higher so no light falls in above it.
-      const x = 2.5*i, [ahead, together] = pursed(Math.abs(x)), [aside, lift, back] = smiled(Math.abs(x), 0, 0), z = look.mouthZ - 1.5 - .018*x*x + ahead*pucker + back*smile, a = (i + 11)*2
-      for (const y of [-6 - 7*speech, 4 + 3*pucker]) mouth.position.push((x*(1 - together*pucker) + Math.sign(x)*aside*smile)*width/1000, eyeY + ((look.mouthY + y)*length + (LEVEL + smile)*lift)/1000, eyeZ + z/1000)
+      const a = (i + 11)*2
+      if (isChild) {
+        // Trace the upper lip from the centre to its corner on this very
+        // shape, including each live target. Extend the curve a little
+        // into the cheek and recess it behind the lower lip even in speech.
+        const centre = 3*lipMarks.upperEdge, corner = 3*4810, t = i/10
+        const along = k => mixed(skinPoints[centre+k], skinPoints[corner+k], t*t)/ratio
+        const x = t*skinPoints[corner]/ratio, y = along(1), z = along(2) - .006
+        mouth.position.push(x, y - .007*(1 + speech), z, x, y + .005, z)
+      } else {
+        // It follows the lips forward and together, a little higher so no light falls in above it.
+        const x = 2.5*i, [ahead, together] = pursed(Math.abs(x)), [aside, lift, back] = smiled(Math.abs(x), 0, 0), z = look.mouthZ - 1.5 - .018*x*x + ahead*pucker + back*smile
+        for (const y of [-6 - 7*speech, 4 + 3*pucker]) mouth.position.push((x*(1 - together*pucker) + Math.sign(x)*aside*smile)*width/1000, eyeY + ((look.mouthY + y)*length + (LEVEL + smile)*lift)/1000, eyeZ + z/1000)
+      }
       if (i > -11) mouth.index.push(a-2, a, a+1, a+1, a-1, a-2)
     }
     return { ...mouth, normal: normalsOf(mouth.position, mouth.index) }
   }
   if (spent()) yield
-  yield* mesh('Mouth', { ...mouthOf(o), moved: live && Object.fromEntries(look.moved.map(({ name, face }) => [name, mouthOf(face)])) }, { name: 'mouth', color: 0x2c1512, roughness: .7 }, undefined, headScale)
+  yield* mesh('Mouth', { ...mouthOf(o, points), moved: live && Object.fromEntries(look.moved.map(({ name, face }, i) => [name, mouthOf(face, faces[i].points)])) }, { name: 'mouth', color: 0x2c1512, roughness: .7 }, undefined, headScale)
   if (spent()) yield
   // The beard and brows follow the actual, coarser cheeks for this cut.
   const split = faceSurface()
