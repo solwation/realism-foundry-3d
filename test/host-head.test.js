@@ -97,3 +97,66 @@ test('the steps give the same head, the body takes its tint, and wrong requests 
   assert.ok(root.getObjectByName('Figure').geometry.index.count === plain.index.count)
   assert.throws(() => wearHead(human({ hair: 'none' }).root, egg()), RangeError)
 })
+
+// A separate cap and a wisp on the same indexed head, all in metres.
+function toppedEgg() {
+  const head = egg(), g = head.geometry, skin = g.attributes.position
+  const cap = new LatheGeometry([[.088, .015], [.081, .074], [.053, .121], [0, .143]].map(p => new Vector2(...p)), 32).scale(1, 1, 1.15)
+  const a = skin.count, b = a + cap.attributes.position.count, n = b+3
+  const points = [...skin.array, ...cap.attributes.position.array, -.002,.141,.01, .002,.141,.01, 0,.158,.01]
+  g.setIndex([...g.index.array, ...Array.from(cap.index.array, i => i+a), b,b+1,b+2])
+  g.setAttribute('position', new BufferAttribute(new Float32Array(points), 3))
+  g.deleteAttribute('normal')
+  g.computeVertexNormals()
+  g.setAttribute('color', new BufferAttribute(new Float32Array(3*n).fill(.8), 3))
+  g.morphAttributes.position = [new BufferAttribute(new Float32Array(3*n), 3)]
+  return { head, surface: [0,a], shell: [a,b], locks: [b,n] }
+}
+
+for (const [kind, detail] of [['party','low'], ['felt','high'], ['santa','low']]) test('a ' + kind + ' hat on a supplied head', () => {
+  const root = build(figures[1]), { head, surface, shell, locks } = toppedEgg()
+  const original = head.geometry.attributes, before = original.position.array.slice(), colors = original.color.array.slice()
+  const material = kind === 'felt' ? new MeshStandardMaterial() : undefined
+  const options = { hat: kind, hatDetail: detail }
+  const scale = [-1.04, .98, 1.02], hat = { options, shell, locks, material, ears: [.07,-.04,.02,-.025,.025] }
+  const steps = wearHeadSteps(root, head, { surface, scale, hat }, () => true)
+  let yields = 0, step
+  while (!(step = steps.next()).done) yields++
+  const { hat: cap, frame, mesh, remove } = step.value
+  assert.ok(yields > 15)
+  assert.equal(cap.parent, frame)
+  assert.ok(cap.geometry.attributes.position.array.every(Number.isFinite))
+  const { position, color } = mesh.geometry.attributes
+  assert.deepEqual(original.position.array, before)
+  assert.deepEqual(original.color.array, colors)
+  assert.equal(mesh.morphTargetInfluences, head.morphTargetInfluences)
+  assert.ok(position.getY(locks[1]-1) < original.position.getY(locks[1]-1))
+  if (kind === 'party') assert.ok(cap.geometry.attributes.uv && cap.geometry.userData.cone)
+  else {
+    assert.ok(color.array.some((v,i) => v < colors[i]))
+    assert.notDeepEqual(position.array.slice(3*shell[0],3*shell[1]), before.slice(3*shell[0],3*shell[1]))
+  }
+  // With the head turned, the hat turns in the same mirrored frame.
+  const at = () => { root.updateMatrixWorld(true); return cap.localToWorld(new Vector3().fromBufferAttribute(cap.geometry.attributes.position,0)) }
+  const start = at()
+  root.getObjectByName('head').rotation.y = .6
+  assert.ok(at().distanceTo(start) > .005 && cap.matrixWorld.determinant() < 0)
+  let freed = 0, freedMaterial = 0
+  cap.geometry.addEventListener('dispose', () => freed++)
+  cap.material.addEventListener('dispose', () => freedMaterial++)
+  remove()
+  assert.equal(freed,1)
+  assert.equal(freedMaterial, material ? 0 : 1)
+  assert.ok(!cap.parent && !frame.parent)
+})
+
+test('bad hat data fails before replacing the original head', () => {
+  const root = build(figures[1]), { head, surface } = toppedEgg()
+  const skin = skinOf(root).mesh, index = skin.geometry.index
+  const options = { hat: 'felt' }
+  for (const hat of [{ options, shell: [-1,3] }, { options, shell: [1,3] }, { options, strands: [null] },
+    { options, ears: [1] }, { options: { hat: 'unknown' } }]) {
+    assert.throws(() => wearHead(root, head, { surface, hat }), RangeError)
+    assert.equal(skin.geometry.index, index)
+  }
+})

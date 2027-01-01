@@ -3485,6 +3485,39 @@ free the figure. `wearHeadSteps` does the same in short steps.
 
 It fits adults. `humanFace` and the gaze no longer show, and a mirrored head has not been tried in a GLB.
 
+#### A hat on that head
+
+Pass a `hat` to fit one before attaching the head. Here the solid cap of hair follows the skin and
+the loose locks follow that cap. Each pair is the first vertex and the one past the end. Use the same
+hat options as [fitHeadHat](#fit-a-hat-to-a-hosts-animated-head). Keep each part's triangles inside its own range.
+
+```js
+const worn = wearHead(root, head, {
+  surface: [0, skinEnd],
+  scale: [-1, 1.05, 1],
+  hat: {
+    options: { hat: 'felt', hatDetail: 'low', colour: 0x426442 },
+    shell: [skinEnd, capEnd],
+    locks: [capEnd, locksEnd],
+    ears: [.07, -.04, .02, -.025, .025]
+  }
+})
+```
+
+All ranges besides the skin are optional. A band presses the shell, locks and any extra `strands`
+(an array of ranges), shades vertex colours and keeps the scalp inside the pressed shell. `ears`
+marks the flaps to leave clear. Give the lower bound on absolute X, the bottom and top Y, then the
+back and front Z. `protect` can mark a wider box to leave alone when tucking the scalp. `trim`
+is the range of brows or glasses that the brim must clear. For a paper hat the elastic follows
+skin, shell and the optional `beard`. Only the locks are pressed. Set `chin` to [x,y,z] where
+the strap turns under the chin if the centre of the face runs into a long neck. All landmarks
+and boxes use metres after stretching and before mirroring.
+
+`worn.hat` is a mesh attached to `worn.frame`. Its geometry has the part ranges and fit from
+`hatSteps` in `userData`. The paper UVs are ready for a custom print. Pass your own `material`
+beside `options` to keep control of that finish. `worn.remove()` disposes of the hat geometry
+and any material and maps it created. You keep ownership of a material you supplied.
+
 ### Live face
 
 ```sh
