@@ -80,6 +80,16 @@ test('the saved maypole keeps both suspension pivots and the seeded flowers', as
   const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(file).buffer, '')
   const { root } = summer()
   assert.equal(cost(scene), cost(root))
+  const foliage = scene.getObjectByName('Left-ring').children.find(m => m.material.name === 'Leaves and paper')
+  assert.equal(foliage.material.map.channel, 1)
+  const { uv, uv1 } = foliage.geometry.attributes
+  assert.ok(uv1.array.some(n => n > .9))
+  for (let i = 0; i < uv.count; i++) {
+    if (uv.getX(i) === .25) near(uv1.getX(i) + uv1.getY(i), 0)
+  }
+  const petals = scene.getObjectByName('Left-ring').children.find(m => m.material.name === 'Petals and fabric')
+  assert.ok(petals.material.transmission > 0)
+  assert.ok(petals.geometry.attributes.uv.array.includes(.75))
   for (const name of ['Left-ring', 'Right-ring']) {
     const ring = scene.getObjectByName(name)
     near(ring.position.y, .345 * .65)
@@ -180,4 +190,47 @@ test('room eggs keep the original bands and a table flag can fly along a wall', 
   flag.computeBoundingBox()
   assert.ok(flag.boundingBox.max.x < 4.01)
   assert.ok(flag.boundingBox.max.z > 2.23)
+})
+
+test('both painted bands occupy full horizontal rings at either detail', () => {
+  for (const compact of [false, true]) {
+    const parts = []
+    summerParts.paintedEgg({ compact, place: g => parts.push(g) }, 0, 0, 0, 1, 0)
+    const [shell, band] = parts
+    if (compact) assert.equal((shell.index.count + band.index.count) / 3, 198)
+    const levels = g => new Set(Array.from(g.index.array, i => Math.round(g.attributes.position.getY(i) * 1e6)))
+    const other = levels(shell)
+    assert.deepEqual([...levels(band)].filter(y => other.has(y)).sort((a, b) => a - b), [12600, 17220, 22260, 26880])
+  }
+})
+
+test('the wreath binds overlapping leaves of several lengths around the same ribbon mounts', () => {
+  const lengths = [], anchors = []
+  let step = 0
+  summerParts.flowerRing({
+    compact: false, random: () => (step++ % 17) / 17,
+    place(g) {
+      if (!g.userData.blade) return
+      const { position } = g.attributes
+      const tip = new Vector3().fromBufferAttribute(position, position.count / 2 - 1)
+      lengths.push(tip.distanceTo(new Vector3().fromBufferAttribute(position, 0)))
+    },
+    suspend(name, at) { anchors.push([name, at]) },
+  }, 0, 0, 0, 0, .15, 0)
+  assert.ok(lengths.length > 100 && Math.max(...lengths) > 1.5 * Math.min(...lengths))
+  assert.deepEqual(anchors.map(([name]) => name), ['Tail-1', 'Tail-2'])
+  for (const [, at] of anchors) near(at.distanceTo(new Vector3(0, -.15, .012)), 0)
+})
+
+test('feathers have gaps between barbs and the quill stays continuous', () => {
+  const { root } = summer({ piece: 'twigs' })
+  const { material } = root.children.find(m => m.material.name === 'Petals and fabric')
+  const { width, height, data } = material.map.image
+  const visible = (x, y) => data[(y * width + x) * 4 + 3] >= material.alphaTest * 255
+  let splits = 0
+  for (let y = 0; y < height; y++) {
+    assert.ok(visible(width / 2, y))
+    if (y && visible(20, y) !== visible(20, y - 1)) splits++
+  }
+  assert.ok(splits > 20)
 })

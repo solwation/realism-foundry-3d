@@ -1773,12 +1773,12 @@ The Swedish flag uses a 16 by 10 field and a two-unit cross.
 
 | Piece | Default reference | Triangles high / low |
 | --- | --- | ---: |
-| egg | 42 mm painted shell | 952 / 198 |
-| hangingEgg | 100 mm thread | 964 / 210 |
-| twigs | 132 mm vase with dyed feathers | 29,988 / 2,750 |
-| daffodils | 108 mm pot diameter | 4,082 / 1,010 |
-| wreath | 150 mm ring radius with ribbon tails | 6,356 / 1,488 |
-| maypole | 345 mm nominal pole height | 13,376 / 3,676 |
+| egg | 42 mm painted shell | 1,632 / 198 |
+| hangingEgg | 100 mm thread | 1,644 / 210 |
+| twigs | 132 mm vase with dyed feathers | 29,868 / 2,750 |
+| daffodils | 108 mm pot diameter | 9,072 / 1,010 |
+| wreath | 150 mm ring radius with ribbon tails | 16,756 / 1,488 |
+| maypole | 345 mm nominal pole height | 28,820 / 3,676 |
 | lantern | 105 mm paper radius | 1,360 / 600 |
 | moon | Same radius with painted face | 1,892 / 844 |
 | dill | 75 mm stem rise plus seed head | 3,154 / 162 |
@@ -1786,12 +1786,20 @@ The Swedish flag uses a 16 by 10 field and a two-unit cross.
 | flag | 500 mm staff and 230 mm flag | 332 / 228 |
 | flags | Nine 98 mm flags at default sag | 636 / 388 |
 
-The saved high-detail maypole uses nine meshes and 517,620 bytes.
+The saved high-detail maypole uses nine meshes and 1,182,460 bytes.
 High-detail leaves here and on the hop garland have a pale reverse and
 a two-texel transmission mask. Stems stay opaque in the same mesh.
-Renderers supporting transmission may need a separate scene pass.
+Summer petals also have a pale reverse and transmit light. Birch and
+daffodil leaves use a second UV set for branching or parallel veins.
+The feather texture uses alpha cutouts between barbs. All maps are
+procedural. Renderers supporting transmission may need a separate scene pass.
 Low detail uses one double-sided skin without transmission.
 Dill uses the same seed head as the crayfish plate.
+
+Both detail levels align the painted egg bands with the shell rings.
+The bar's explicit `eggDetail: 'room'` keeps its existing mesh.
+The denser wreath keeps its tail pivots on the ring. Centring the wider
+bounds moves both pivots about +1.4 mm in X and −2.4 mm in Z at default size.
 
 Low detail reduces tessellation, flower and leaf counts and omits fabric
 sheen. Lit paper uses a baked colour gradient and emissive material. Hosts

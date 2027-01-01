@@ -43,6 +43,8 @@ class SummerDecor extends DecorBatch {
       }
     }
     super.batch(g, mat)
+    if (mat.map && g.userData.blade) g.setAttribute(mat.map.channel === 1 ? 'uv1' : 'uv', g.userData.blade)
+    else if (mat.map?.channel === 1) g.setAttribute('uv1', new THREE.Float32BufferAttribute(new Float32Array(p.count * 2), 2))
   }
 
   lightPaper(skin, light) {
@@ -77,29 +79,68 @@ class SummerDecor extends DecorBatch {
   }
 }
 
+// The same blade coordinates run across the ribs and from stem to tip.
+// Leave a white margin for the opaque surfaces sharing the leaf batch.
+function bladeMap(kind) {
+  const feather = kind === 'feather', size = 128, height = feather ? 256 : size
+  const pixels = new Uint8Array(size * height * 4)
+  for (let y = 0; y < height; y++) for (let x = 0; x < size; x++) {
+    const s = 2 * (x + .5) / size - 1, r = Math.abs(s), t = (y + .5) / height
+    const spine = Math.exp(-1800 * r * r)
+    let value = 1, alpha = 1
+    if (feather) {
+      // Swept barbs separate into smaller wisps towards the edges.
+      const fan = t * 23 - 2.7 * r - .82 * r * r + .21 * Math.sin(17 * t + s)
+      const vane = Math.sin(2 * Math.PI * fan)
+      value = .82 + .18 * vane + .22 * spine
+      alpha = .99 + .42 * vane - r ** 1.4 * (.85 + .32 * Math.sin(fan * 1.6))
+    } else if (t > .04) {
+      const phase = kind === 'strap' ? 3 * s : 6 * t - r * (1.05 - .45 * t) + .09 * s
+      const vein = Math.exp(-65 * (phase - Math.round(phase)) ** 2)
+      value = .78 + .09 * t + .18 * spine + (.18 * vein - .045 * Math.cos(18 * phase)) * (1 - .45 * r)
+    }
+    const tone = Math.min(255, Math.round(255 * value))
+    pixels.set([tone, tone, tone, Math.round(255 * THREE.MathUtils.clamp(alpha, 0, 1))], 4 * (y * size + x))
+  }
+  const texture = new THREE.DataTexture(pixels, size, height)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.channel = feather ? 0 : 1
+  texture.generateMipmaps = true
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.magFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
 // Sweep a pointed blade around an arched, slightly twisted centre line.
 // Shared vertices give the two halves a continuous normal at the midrib.
-function blade(compact, kind, length, width, cup, along) {
-  const leaf = kind === 'leaf', feather = kind === 'feather'
-  const columns = compact || kind === 'petal' ? [-1, 0, 1] : [-1, -.09, 0, .09, 1]
-  const rows = compact ? along : feather ? 14 : along + 2
-  const positions = [], tones = [], index = []
+function blade(compact, kind, length, width, cup, along, phase = 0) {
+  const strap = kind === 'strap', leaf = kind === 'leaf' || strap, feather = kind === 'feather'
+  const columns = compact ? [-1, 0, 1] : [-1, -.42, 0, .42, 1]
+  const rows = compact ? along : feather ? 11 : along === 3 ? 4 : along + 2
+  const positions = [], tones = [], index = [], uv = []
   let previous
   for (let i = 0; i <= rows; i++) {
-    const t = i / rows, arch = Math.sin(Math.PI * t), pole = !i || i === rows
-    const radius = width * .5 * Math.sin(Math.PI * t ** (leaf ? .78 : 1.15)) ** (feather ? .68 : .86)
+    const t = !compact && kind === 'petal' && i === rows - 1 ? .96 : i / rows
+    const arch = Math.sin(Math.PI * t), pole = !i || i === rows
+    const radius = width * .5 * Math.sin(Math.PI * t ** (leaf ? .78 : 1.15)) ** (feather ? .68 : compact || leaf ? .86 : .48)
     const row = []
     for (const s of pole ? [0] : columns) {
       // Feather barbs sweep away from the quill, with gaps at staggered tips.
       const edge = Math.abs(s) === 1, barb = feather && edge
       const notch = barb && !compact && (i + s) % 3 === 0
-      const x = s * radius * (notch ? .48 : 1)
+      const tooth = leaf && !strap && edge && i % 2 ? .11 : 0
+      const x = s * radius * (compact ? 1 : (notch ? .79 : 1) - tooth)
       const y = length * t + (barb ? .7 * Math.abs(x) : 0)
       const z = width * (cup * .46 * s * s * arch + .09 * s * arch * (2 * t - 1) + .17 * arch - .13 * t * t)
       row.push(tones.length)
-      positions.push(x + width * .065 * arch, y, z)
+      const wave = compact ? 0 : width * (.09 * s * arch * Math.sin(phase + 4 * t) +
+        .055 * s * s * Math.sin(phase + 9 * t) * arch + (feather ? .85 : .13) * t * t * Math.sin(phase))
+      const drift = !compact && feather ? width * .85 * t * t * Math.cos(phase) : 0
+      positions.push(x + width * .065 * arch + drift, y, z + wave)
+      if (!compact) uv.push((s + 1) / 2, t)
       const pigment = leaf ? .72 + .35 * t : .52 + .65 * t
-      tones.push(pigment * (s === 0 && kind !== 'petal' ? 1.52 : notch ? .78 : 1))
+      tones.push(pigment * (s === 0 && kind !== 'petal' ? compact ? 1.52 : 1.19 : notch ? .78 : 1))
     }
     if (previous) for (let j = 1; j < columns.length; j++) {
       const a = previous[j - 1] ?? previous[0], b = previous[j] ?? previous[0]
@@ -112,13 +153,24 @@ function blade(compact, kind, length, width, cup, along) {
   const g = new THREE.BufferGeometry().setIndex(index)
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   g.computeVertexNormals()
-  return leafSkin(g, tones, leaf && !compact ? .00012 : 0)
+  if (!compact && (feather || leaf)) g.userData.blade = new THREE.Float32BufferAttribute(leaf ? [...uv, ...uv] : uv, 2)
+  return leafSkin(g, tones, compact || feather ? 0 : leaf ? .00012 : .00007)
 }
 
 function vase(decor, foot, color, size = 1) {
-  decor.place(new THREE.LatheGeometry([
+  const path = [
     [0, 0], [.03, 0], [.046, .02], [.05, .055], [.04, .1], [.026, .122], [.03, .13], [.028, .132],
-  ].map(([r, h]) => new THREE.Vector2(size * r, size * h)), 24).translate(foot.x, foot.y, foot.z), decor.ceramic, color)
+  ]
+  if (!decor.compact) {
+    // Roll the lip back inside the neck. The opening still clears the stems.
+    path.splice(2, 0, [.033, .002])
+    path.splice(6, 0, [.03, .115])
+    path.push([.026, .13], [.024, .122], [.037, .099], [.046, .055], [.042, .022], [0, .008])
+  }
+  const profile = path.map(([r, h]) => new THREE.Vector2(size * r, size * h))
+  const curve = decor.compact ? profile : new THREE.SplineCurve(profile).getPoints(60)
+  for (const p of curve) p.y = THREE.MathUtils.clamp(p.y, 0, .132 * size)
+  decor.place(new THREE.LatheGeometry(curve, decor.compact ? 24 : 48).translate(foot.x, foot.y, foot.z), decor.ceramic, color)
   return foot.clone().add(v(0, .125 * size, 0))
 }
 
@@ -133,7 +185,7 @@ const SPRING = [0x84ad42, 0x6d9a34, 0x9bbd58]
 function paintedEgg(decor, x, y, z, size, kind, tip = 0) {
   const k = ((kind % EGGS.length) + EGGS.length) % EGGS.length
   const base = new THREE.Color(EGGS[k]), band = new THREE.Color(BANDS[k])
-  const g = egg(decor.compact, 11, decor.eggDetail === 'room').scale(size, size, size)
+  const g = egg(decor.compact, decor.eggDetail === 'room').scale(size, size, size)
   const pos = g.getAttribute('position'), whole = .042 * size
   const rings = [new THREE.BufferGeometry(), new THREE.BufferGeometry()]
   // The bands follow the lathe's own rings, so their edges are clean at any tier.
@@ -166,21 +218,23 @@ function feathers(decor, at, angle, size, kind) {
     const across = 2 * (k + .5) / count - 1, down = k % 2
     const turn = angle - Math.PI / 2 + (down ? .95 : .62) * across + .22 * (decor.random() - .5)
     const long = size * (down ? .046 : .082 - .02 * across * across) * (.9 + .2 * decor.random())
-    decor.place(blade(decor.compact, 'feather', long, size * .0115, .3, decor.compact ? 3 : 4).rotateX(.12 + .3 * decor.random() + .2 * down).rotateZ(turn).translate(at.x, at.y, at.z),
+    decor.place(blade(decor.compact, 'feather', long, size * (decor.compact ? .0115 : .014), .3, decor.compact ? 3 : 4, turn + k * 2.4).rotateX(.12 + .3 * decor.random() + .2 * down).rotateZ(turn).translate(at.x, at.y, at.z),
       decor.cloth, color, p => (down ? 1.12 : .8) + .22 * Math.min(1, p.distanceTo(at) / long))
   }
 }
 
 /** a potted daffodil bunch (*påskliljor*) `tall` metres high, its flowers turned to the room (`facing` ±1 along x). */
 function daffodils(decor, x, y, z, facing, tall = .27) {
-  decor.place(new THREE.LatheGeometry([[0, 0], [.036, 0], [.049, .072], [.054, .074], [.054, .088], [.047, .088], [.045, .078], [0, .078]]
-    .map(([r, h]) => new THREE.Vector2(r, h)), decor.compact ? 12 : 20).translate(x, y, z), decor.ceramic, 0xf4efe2)
-  decor.place(new THREE.CircleGeometry(.046, 10).rotateX(-Math.PI / 2).translate(x, y + .08, z), decor.foliage, 0x2c1d13)
+  const profile = decor.compact ? [[0, 0], [.036, 0], [.049, .072], [.054, .074], [.054, .088], [.047, .088], [.045, .078], [0, .078]]
+    : [[0, 0], [.034, 0], [.0355, .0005], [.036, .002], [.049, .071], [.0495, .072], [.053, .073],
+      [.054, .0745], [.054, .086], [.0535, .0875], [.052, .088], [.048, .088], [.047, .087], [.045, .078], [0, .078]]
+  decor.place(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), decor.compact ? 12 : 48).translate(x, y, z), decor.ceramic, 0xf4efe2)
+  decor.place(new THREE.CircleGeometry(.046, decor.compact ? 10 : 48).rotateX(-Math.PI / 2).translate(x, y + .08, z), decor.foliage, 0x2c1d13)
   const flowers = decor.compact ? 4 : 6
   for (let i = 0; i < 2 * flowers; i++) {
     // Strap leaves, standing in a loose fan.
     const a = 2.4 * i, lean = .12 + .22 * decor.random()
-    decor.place(blade(decor.compact, 'leaf', tall * (.62 + .25 * decor.random()), .013, .6, decor.compact ? 4 : 6).rotateX(lean).rotateY(a)
+    decor.place(blade(decor.compact, 'strap', tall * (.62 + .25 * decor.random()), .013, .6, decor.compact ? 4 : 6, a).rotateX(lean).rotateY(a)
       .translate(x + .02 * Math.sin(a), y + .078, z + .02 * Math.cos(a)), decor.foliage, i % 2 ? 0x4f8f3f : 0x3f7a38)
   }
   for (let i = 0; i < flowers; i++) {
@@ -190,13 +244,14 @@ function daffodils(decor, x, y, z, facing, tall = .27) {
     // The flower looks out into the room and a little down: six petals behind a trumpet.
     const nod = .12 + .25 * decor.random(), turn = facing * Math.PI / 2 + .7 * (decor.random() - .5)
     const aim = (g) => g.rotateX(nod).rotateY(turn).translate(top.x, top.y, top.z)
-    for (let k = 0; k < 6; k++) decor.place(aim(blade(decor.compact, 'petal', .031, .019, .25, decor.compact ? 4 : 6).rotateX(.18).rotateZ(k * Math.PI / 3 + a)), decor.cloth, decor.colours?.[0] ?? (k % 2 ? 0xf7d732 : 0xf2cb22))
+    for (let k = 0; k < 6; k++) decor.place(aim(blade(decor.compact, 'petal', .031, .019, .25, decor.compact ? 4 : 6, k * 2.4 + a).rotateX(.18).rotateZ(k * Math.PI / 3 + a)), decor.cloth, decor.colours?.[0] ?? (k % 2 ? 0xf7d732 : 0xf2cb22))
     const trumpet = new THREE.LatheGeometry([[.0001, .001], [.0075, .012], [.012, .022], [.0135, .0225]]
-      .map(([r, h]) => new THREE.Vector2(r, h)), decor.compact ? 8 : 24)
+      .map(([r, h]) => new THREE.Vector2(r, h)), decor.compact ? 8 : 48)
     const { position } = trumpet.attributes
     for (let j = 0; j < position.count; j++) {
       const h = position.getY(j), a = Math.atan2(position.getX(j), position.getZ(j))
-      position.setY(j, h + .0013 * (h / .0225) ** 3 * Math.sin(6 * a))
+      const ripple = decor.compact ? 0 : .065 * Math.sin(17 * a) * (h / .0225) ** 4
+      position.setXYZ(j, position.getX(j) * (1 + ripple), h + .0013 * (h / .0225) ** 3 * Math.sin(6 * a) + .009 * ripple, position.getZ(j) * (1 + ripple))
     }
     trumpet.computeVertexNormals()
     decor.place(aim(trumpet.rotateX(Math.PI / 2)), decor.velvet, 0xef8f14, p => .46 + .65 * p.distanceTo(top) / .026)
@@ -229,17 +284,19 @@ function easterTwigs(decor, foot = v(0, 0, 0), kind = decor.kind ?? 0) {
 }
 
 /** an egg: rounder below, narrower above. Base at the origin. */
-function egg(compact, rings, room) {
+function egg(compact, room) {
   const profile = []
-  // Keep the original paint boundaries and refine only the polar caps.
-  const heights = Array.from({ length: rings + 1 }, (_, i) => i / rings)
+  // Preserve the host’s room mesh. Align the other tiers with the paint
+  // boundaries using the same eleven intervals, then refine only the caps.
+  const heights = Array.from({ length: 12 }, (_, i) => i / 11)
+  if (!room) heights.splice(3, 5, .3, .41, 5 / 11, .53, .64)
   if (!compact && !room) heights.push(.005, .02, .05, .95, .98, .995)
   for (const t of heights.sort((a, b) => a - b)) {
     // Round at both ends (an ellipse), fuller below the middle.
     const r = .017 * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) * (1.08 - .2 * t)
     profile.push(new THREE.Vector2(r, .042 * t))
   }
-  return new THREE.LatheGeometry(profile, compact ? 9 : room ? 14 : 28)
+  return new THREE.LatheGeometry(profile, compact ? 9 : room ? 14 : 48)
 }
 
 /** meadow flowers built from real petals, facing +Z, or turned `turn` about the vertical.
@@ -251,7 +308,7 @@ function blossom(decor, at, kind, size = 1, turn = 0) {
   const petals = (count, length, width, cup, tilt, color, mat) => {
     for (let k = 0; k < count; k++) {
       const a = k * 2 * Math.PI / count + .3 * kind
-      add(blade(decor.compact, 'petal', length, width, .4, 3).rotateX(tilt).rotateZ(a - Math.PI / 2).translate(0, 0, cup), mat, color)
+      add(blade(decor.compact, 'petal', length, width, .4, 3, 2.4 * k + yaw).rotateX(tilt).rotateZ(a - Math.PI / 2).translate(0, 0, cup), mat, color)
     }
   }
   if (kind === 0) {
@@ -277,7 +334,7 @@ function blossom(decor, at, kind, size = 1, turn = 0) {
 
 /** a birch leaf on a stalk, pointing along `angle` in the XY plane, or in that plane turned `turn` about the vertical. */
 function leaf(decor, at, angle, size, color, turn = 0) {
-  decor.place(blade(decor.compact, 'leaf', .034 * size, .02 * size, .5, decor.compact ? 3 : 4).rotateY(.5 * (decor.random() - .5)).rotateX(.35)
+  decor.place(blade(decor.compact, 'leaf', .034 * size, .02 * size, .5, decor.compact ? 3 : 4, angle + size).rotateY(.5 * (decor.random() - .5)).rotateX(.35)
     .rotateZ(angle - Math.PI / 2).rotateY(turn).translate(at.x, at.y, at.z), decor.foliage, color)
 }
 
@@ -292,12 +349,16 @@ function flowerRing(decor, side, x, y, z, r, kind, flowers = decor.compact ? 8 :
   const at = (a, out = r, toward = 0) => side
     ? new THREE.Vector3(x - side * toward, y + out * Math.sin(a), z + side * out * Math.cos(a))
     : new THREE.Vector3(x + out * Math.cos(a), y + out * Math.sin(a), z + toward)
-  decor.place(new THREE.TorusGeometry(r, .011, 5, decor.compact ? 18 : 28).rotateY(side ? Math.PI / 2 : 0).translate(x, y, z), decor.foliage, 0x3d6a2c)
-  const leaves = decor.compact ? 26 : 40
+  decor.place(new THREE.TorusGeometry(r, decor.compact ? .011 : .0065, 5, decor.compact ? 18 : 28).rotateY(side ? Math.PI / 2 : 0).translate(x, y, z), decor.foliage, 0x3d6a2c)
+  const leaves = decor.compact ? 26 : 116
   for (let i = 0; i < leaves; i++) {
     // Laid along the ring one way, in to the middle and out by turns.
     const a = i / leaves * 2 * Math.PI
-    leaf(decor, at(a, r + .012 * (i % 3 - 1), .008 + .008 * decor.random()), a + Math.PI / 2 + (i % 2 ? .6 : -.6), 1.35, SUMMER[i % SUMMER.length], turn)
+    const roll = 2.4 * i, light = decor.compact
+    const base = light ? at(a, r + .012 * (i % 3 - 1), .008 + .008 * decor.random())
+      : at(a, r + .005 * Math.cos(roll), .005 * Math.sin(roll))
+    const lean = light ? (i % 2 ? .6 : -.6) : .86 * Math.cos(roll) + .24 * (decor.random() - .5)
+    leaf(decor, base, a + Math.PI / 2 + lean, light ? 1.35 : .87 + .73 * decor.random(), SUMMER[i % SUMMER.length], turn)
   }
   for (let i = 0; i < flowers; i++) blossom(decor, at((i + .3) / flowers * 2 * Math.PI, r, .026), (i + kind) % 4, i % 2 ? 1.9 : 2.5, turn)
   for (const [k, color] of (decor.colours ?? FLAG).entries()) {
@@ -400,17 +461,18 @@ function maypole(decor, side, foot, tall) {
   const bar = .65, reach = .26, ring = .105
   /** Leaves laid close along a pole, flowers among them. */
   const bind = (from, to, leaves, flowers, kind) => {
-    decor.place(new THREE.TubeGeometry(new THREE.LineCurve3(from, to), 1, .016 * tall, 6), decor.foliage, 0x3d6a2c)
+    decor.place(new THREE.TubeGeometry(new THREE.LineCurve3(from, to), 1, (decor.compact ? .016 : .011) * tall, 6), decor.foliage, 0x3d6a2c)
     const run = to.clone().sub(from), slope = Math.atan2(run.y, run.dot(across))
     for (let i = 0; i < leaves; i++) {
-      const p = from.clone().lerp(to, (i + .3) / leaves).addScaledVector(toward, (.012 + .02 * decor.random()) * tall)
-      leaf(decor, p, slope + (i % 3 - 1) * .75, .85 * size, SUMMER[i % SUMMER.length], turn)
+      const p = from.clone().lerp(to, (i + .3) / leaves).addScaledVector(toward, (decor.compact ? .012 + .02 * decor.random() : .01 * Math.sin(i * 2.4)) * tall)
+      const angle = slope + (i % 3 - 1) * .75 + (decor.compact ? 0 : .42 * Math.sin(i * 2.4))
+      leaf(decor, p, angle, (decor.compact ? .85 : .54 + .46 * decor.random()) * size, SUMMER[i % SUMMER.length], turn)
     }
     for (let i = 0; i < flowers; i++) {
       blossom(decor, from.clone().lerp(to, (i + .5) / flowers).addScaledVector(toward, .05 * tall), (i + kind) % 4, (i % 2 ? .95 : 1.25) * size, turn)
     }
   }
-  const light = decor.compact, dense = light ? .5 : 1, posies = light ? 4 : 5
+  const light = decor.compact, dense = light ? .5 : 2, posies = light ? 4 : 5
   bind(at(0, .05), at(0, .95), Math.round(34 * dense), light ? 5 : 7, 0)
   bind(at(0, bar), at(-reach, bar), Math.round(10 * dense), 2, 1)
   bind(at(0, bar), at(reach, bar), Math.round(10 * dense), 2, 2)
@@ -418,7 +480,8 @@ function maypole(decor, side, foot, tall) {
   for (const [k, color] of (decor.colours ?? FLAG).entries()) {
     const wound = Array.from({ length: 25 }, (_, i) => {
       const a = i / 24 * 6 * Math.PI + k * Math.PI
-      return at(.034 * Math.cos(a), .08 + .54 * i / 24, .034 * Math.sin(a))
+      const radius = light ? .034 : .044
+      return at(radius * Math.cos(a), .08 + .54 * i / 24, radius * Math.sin(a))
     })
     decor.ribbon(wound, color, .02 * tall, 0, 0)
   }
@@ -427,13 +490,13 @@ function maypole(decor, side, foot, tall) {
     const centre = at(s * (reach - .02), bar - .19)
     decor.suspend(s < 0 ? 'Left-ring' : 'Right-ring', at(s * (reach - .02), bar), () => {
       for (const d of [-.05, .05]) decor.stem([at(s * (reach - .02), bar), centre.clone().addScaledVector(across, d * tall).setY(centre.y + ring * tall * .86)], .004 * tall, 0xf1e9da)
-      const torus = new THREE.TorusGeometry(ring * tall, .013 * tall, 5, decor.compact ? 14 : 22)
+      const torus = new THREE.TorusGeometry(ring * tall, (light ? .013 : .009) * tall, 5, decor.compact ? 14 : 22)
       decor.place(torus.rotateY(side ? Math.PI / 2 : 0).translate(centre.x, centre.y, centre.z), decor.foliage, 0x3d6a2c)
       const round = (a, t) => centre.clone().addScaledVector(across, ring * tall * Math.cos(a)).addScaledVector(toward, t * tall).add(v(0, ring * tall * Math.sin(a), 0))
       const leaves = Math.round(16 * dense)
       for (let i = 0; i < leaves; i++) {
         const a = i / leaves * 2 * Math.PI
-        leaf(decor, round(a, .012), a + Math.PI / 2 + (i % 2 ? .5 : -.5), .62 * size, SUMMER[i % SUMMER.length], turn)
+        leaf(decor, round(a, light ? .012 : .008 * Math.cos(2.4 * i)), a + Math.PI / 2 + (i % 2 ? .5 : -.5), (light ? .62 : .43 + .32 * decor.random()) * size, SUMMER[i % SUMMER.length], turn)
       }
       for (let i = 0; i < posies; i++) blossom(decor, round((i + .25) / posies * 2 * Math.PI, .04), (i + (s > 0 ? 2 : 0)) % 4, .95 * size, turn)
     })
@@ -614,6 +677,18 @@ export function summer({
     : supportsFor(points).map(p => p.divideScalar(size))
   if (!decor.compact && ['maypole', 'wreath', 'twigs', 'daffodils'].includes(piece)) {
     decor.foliage = leafMaterial(decor.foliage.name, decor.foliage.roughness)
+    decor.foliage.map = bladeMap(piece === 'daffodils' ? 'strap' : 'birch')
+    if (piece === 'twigs') {
+      decor.cloth.map = bladeMap('feather')
+      decor.cloth.alphaTest = .5
+    } else {
+      decor.cloth.transmission = .1
+      decor.cloth.transmissionMap = decor.foliage.transmissionMap
+      if (piece !== 'daffodils') {
+        // Buttercups and the glazed foot share one finish.
+        decor.ceramic = leafMaterial(decor.ceramic.name, decor.ceramic.roughness)
+      }
+    }
   }
   pieces[piece](decor, path)
   const { root } = decor
