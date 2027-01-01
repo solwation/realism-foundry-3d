@@ -654,7 +654,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
   for (const key of ['shirt', 'trousers', 'shoes', 'skirt', 'hatColour', 'jacketColour']) {
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeStyle: ['trainers', 'leather'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: hatShapes,
+  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeStyle: ['trainers', 'leather', 'boots'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: hatShapes,
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'tank-top', 'long-sleeve', 'button-up', 'hoodie'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
     bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'],
     headphones: headphoneShapes, headphonesColour: Object.keys(headphoneColours) })) {
@@ -817,7 +817,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const skirt = skirted && hanging
   const joints = body.joints.map(([x, y, z]) => [x*scale, y*scale, z*scale])
   if (spent()) yield
-  const lastScale = isChild && o.shoeStyle === 'leather' ? o.height/1.75 : 1
+  const lastScale = o.shoeStyle === 'boots' || isChild && o.shoeStyle === 'leather' ? o.height/1.75 : 1
   const footwear = shoes && !classic && (yield* fitShoes(o, clothHex(o.shoes), points, parts, scale, joints, number, spent, lastScale))
   if (spent()) yield
   if (classic) lastClassic(points, parts)
@@ -911,6 +911,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     if (spent()) yield
     const split = name === 'skin' && faceSurface(), pick = values => split ? Float32Array.from({ length: 3*split.of.length }, (_, n) => values[3*split.of[n/3 | 0] + n%3]) : values
     const instep = footwear && name === 'feet'
+    if (instep && o.shoeStyle === 'boots') continue
     const surface = (points, normals) => ({ position: pick(points.subarray(3*first, 3*(first + count))), normal: pick(normals.subarray(3*first, 3*(first + count))) })
     const moved = live && name === 'skin' && Object.fromEntries(yield* mapped(faces, face => [face.name, surface(face.points, face.normals)], spent))
     yield* mesh(instep ? 'Instep' : name[0].toUpperCase() + name.slice(1), { ...surface(points, normals), moved,
@@ -925,6 +926,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const tuckedTrousers = !isChild && shirt && trousers && o.tucked === 'yes'
   const follow = yield* bindEdges(root, mesh, sewn, hang, skirted, spent, tuckedTrousers)
   if (spent()) yield
+  footwear?.tuck?.(root)
   const tuck = skirt || (tuckedTrousers ? trouserTuck(root.getObjectByName('Trousers'), o.height/1.75) : undefined)
   if (shirt) {
     const place = name => new Vector3(...joints[number(name)]), arms = ['right', 'left'].map(side => ({ elbow: place(side + 'LowerArm'), wrist: place(side + 'Hand'), bones: [number(side + 'UpperArm'), number(side + 'LowerArm')] }))

@@ -298,8 +298,8 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
   colours on cloth options (`shirt`, `trousers`, `skirt`, `shoes`, `jacketColour`,
   `hatColour`).
 - **Shoes:** `shoeStyle` defaults to `trainers`. Choose `leather` for the shared lace-up
-  shoe with its heel, upper and ankle opening scaled to the child's height. Both
-  styles take a named colour or `#rrggbb` in `shoes`, a relative `shoeSize` from
+  shoe or `boots` for laced boots with a rolled cuff. Both scale with the child's
+  height. All three styles take a named colour or `#rrggbb` in `shoes`, a relative `shoeSize` from
   0.92 to 1.08 and `shoeDetail` (`high` or `low`). Whole-figure `low` uses low-detail shoes.
 - **Headphones** are off by default (`headphones: "none"`). Choose `"over-ear"` to fit
   the cups around the ears and the band over the hair. Remove any hat first.
@@ -2651,9 +2651,9 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   any top or jacket. **scarfColour** uses the clothing palette and **scarfPattern** is `plain`, `stripes` or `checks`.
 - **shoeStyle** defaults to `classic`, a plain slip-on with a round toe, a welted
   sole and a heel. Choose `leather` for laced cap toes, `plain`
-  for strap loafers, `trainers` for crossed laces and rubber soles, or `heels` for
-  pumps. **shoes** sets the upper colour. `none` removes the shoes in every style.
-  On the four fitted styles **shoeEU** accepts whole sizes 36–46. Choose
+  for strap loafers, `trainers` for crossed laces and rubber soles, `boots` for
+  mid-calf boots with tucked trousers, or `heels` for pumps. **shoes** sets the upper colour. `none` removes the shoes in every style.
+  On the five fitted styles **shoeEU** accepts whole sizes 36–46. Choose
   **Shoe size (EU)** in Tools after selecting a fitted style. EU 42 targets
   a 266.7 mm foot before heel lift. We allow two Paris points for toe room,
   giving (size − 2) × 20/3 mm. Each measured heel-to-toe length determines
@@ -3472,8 +3472,18 @@ the head bone, including its trim and any elastic. Printed paper carries a
 colour map and a combined metalness and roughness map for the foil.
 [The fitted shoes](src/footwear.js) use the bare foot as their last. `Instep`
 keeps the visible skin, `Shoes` carries the upper and `Soles` includes the heel.
-The shoe bends between the existing foot and toe bones. These are fitted
-surfaces without cloth, hair or strap simulation. Extreme poses can let
+The shoe bends between the existing foot and toe bones. Boots cover the whole
+foot and omit `Instep`. The shaft follows the shin. The cuff reaches about
+210 mm above the ankle at 1.75 m stature and scales with height. Both uppers
+together use 1,304 triangles at high detail or 400 at low detail.
+
+```sh
+npm run make -- human boots.glb '{"shoeStyle":"boots","shoes":"#8a4c26","trousers":"denim"}'
+npm run make -- child winter.glb '{"age":9,"bottom":"skirt","shoeStyle":"boots","shoes":"wine","stand":"seat","detail":"low"}'
+```
+
+These are fitted surfaces without cloth, hair or strap simulation.
+Extreme poses can let
 strands or the trouser hem cross an edge.
 
 #### Glasses, headphones and jewellery

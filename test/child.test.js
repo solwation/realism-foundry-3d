@@ -208,6 +208,58 @@ test('child leather shoes scale with the ankle and retain their colour and conta
   }
 })
 
+test('boots stay on the shin as the ankle flexes, with hems and calves inside', async () => {
+  installCanvas()
+  for (const [make, height, seat, options] of [
+    [child, 1, .28, { age: 4, shoeSize: .92, bottom: 'skirt' }],
+    [child, 1.6, .44, { age: 14, shoeSize: 1.08, bottom: 'shorts' }],
+    [human, 1.45, .4, { weight: 1, figure: 0, bottom: 'wide', shoeEU: 42 }],
+    [human, 2.1, .55, { weight: -1, bottom: 'trousers', shoeEU: 42 }]
+  ]) for (const detail of ['high', 'low']) {
+    const { root } = make({ ...options, height, detail, shoes: 'wine', shoeStyle: 'boots', skeleton: 'humanoid' })
+    const scale = height/1.75, upper = root.getObjectByName('Shoes'), sole = boxOf(root.getObjectByName('Soles'))
+    const ankle = root.getObjectByName('leftFoot').getWorldPosition(new Vector3())
+    const shin = root.getObjectByName('leftLowerLeg'), knee = shin.getWorldPosition(new Vector3())
+    near(boxOf(upper).max.y, ankle.y + .211*scale, .002)
+    if (options.shoeEU) near(sole.max.z - sole.min.z, .267 + .016*scale + .01, .006)
+    for (const y of soles(root)) near(y, 0)
+    const cuff = upper.geometry.attributes.position
+    let top = 0
+    for (let i = 0; i < cuff.count; i++) if (cuff.getX(i) > 0 && cuff.getY(i) > cuff.getY(top)) top = i
+    const inShin = () => shin.worldToLocal(upper.getVertexPosition(top, new Vector3()))
+    const rim = inShin()
+    for (const name of ['Trousers', 'Legs', 'Seams', 'Bindings']) {
+      const mesh = root.getObjectByName(name)
+      if (!mesh) continue
+      const index = mesh.geometry.index.array, edge = new Vector3()
+      // Coarse triangles can reach from the hem to the knee. Intersect
+      // their edges with the opening, even when both ends are clear.
+      const y = ankle.y + .2*scale, axis = ankle.clone().lerp(knee, (y - ankle.y)/(knee.y - ankle.y))
+      const points = Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => mesh.getVertexPosition(i, new Vector3()))
+      for (let i = 0; i < index.length; i += 3) for (let j = 0; j < 3; j++) {
+        const a = points[index[i+j]], b = points[index[i+(j+1)%3]]
+        if (a.x < 0 || a.y > y || b.y <= y) continue
+        edge.lerpVectors(a, b, (y - a.y)/(b.y - a.y))
+        assert.ok(Math.hypot(edge.x - axis.x, (edge.z - axis.z)/1.06) < .065*scale, name)
+      }
+    }
+    for (const action of humanActions(root, { seat })) {
+      for (const t of [.25, .75, 1]) {
+        action.sample(t*action.duration)
+        assert.ok(Math.min(...soles(root)) >= -.0015)
+        near(inShin().distanceTo(rim), 0)
+      }
+      action.reset()
+    }
+    if (options.age === 4 || height === 2.1) {
+      const bytes = await new GLTFExporter().parseAsync(root, { binary: true })
+      const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
+      assert.equal(scene.getObjectByName('Shoes').material.name, 'boots')
+      for (const y of soles(scene)) near(y, 0)
+    }
+  }
+})
+
 test('the child mouth stays behind both corners and covers the opening during speech', () => {
   const limits = ['headWidth', 'headLength', 'jaw', 'eyeSize', 'eyeOpening', 'noseSize', 'noseWidth', 'noseBridge', 'noseTip', 'ears', 'brows', 'weight']
   const ray = new Ray(new Vector3(), new Vector3(0, 0, -1)), hit = new Vector3()
