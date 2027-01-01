@@ -209,12 +209,12 @@ test('figure shapes the face as well as the body, on the same vertices', () => {
     const { root } = human({ hair: 'none', ...options }), skin = root.getObjectByName('Skin').geometry, p = skin.attributes.position
     const eyes = boxOf(root.getObjectByName('Eyes')), mouth = boxOf(root.getObjectByName('Mouth')), hairs = root.getObjectByName('Bristles').geometry.attributes.position
     const eyeY = (eyes.min.y + eyes.max.y)/2, mm = (boxOf(root.getObjectByName('Skin')).max.y - eyeY)/109
-    const level = (mouth.min.y + mouth.max.y)/2 - 16*mm
+    const level = mouth.min.y - 11*mm
     let jaw = 0, cheek = 0, brow = 0, lips = 0
     for (let i = 0; i < p.count; i++) if (p.getZ(i) > eyes.max.z - 75*mm) {
       if (Math.abs(p.getY(i) - level) < 4*mm) jaw = Math.max(jaw, Math.abs(p.getX(i)))
       if (Math.abs(p.getY(i) - eyeY + 22*mm) < 4*mm) cheek = Math.max(cheek, Math.abs(p.getX(i)))
-      if (Math.abs(p.getX(i)) < 4*mm && Math.abs(p.getY(i) - mouth.max.y + 4*mm) < 12*mm) lips = Math.max(lips, p.getZ(i) - mouth.max.z)
+      if (Math.abs(p.getX(i)) < 4*mm && Math.abs(p.getY(i) - mouth.min.y - 6*mm) < 12*mm) lips = Math.max(lips, p.getZ(i) - mouth.max.z)
     }
     for (let i = 0; i < hairs.count; i++) brow += hairs.getY(i)/hairs.count
     return { taper: jaw/cheek, brow: (brow - eyeY)/mm, hairs: hairs.count/5, lips: lips/mm, eyes, index: skin.index.array, count: p.count }
@@ -623,8 +623,24 @@ test('the lips meet at rest, part for speech and lift for a smile', () => {
     // Speech takes the lower lip down and leaves the whole upper lip where it was, inside too.
     for (const i of [upperEdge, inside, 513, 398]) assert.deepEqual(speech(i), rest(i), name + ' upper lip ' + i)
     assert.ok(rest(front)[1] - speech(front)[1] > .0025 && speech(upperEdge)[1] - speech(lowerRidge)[1] > .0015, name + ' open')
-    // A smile lifts and widens both corners alike.
-    assert.ok(smile(corner)[1] - rest(corner)[1] > .002 && smile(corner)[0] - rest(corner)[0] > .001, name + ' smile ' + (smile(corner)[1] - rest(corner)[1]))
+    // At rest the corners neither hang nor smile. They once hung 2 mm, and the face looked sad.
+    const level = rest(corner)[1] - rest(upperEdge)[1]
+    assert.ok(level > -.0008 && level < .002, name + ' rest ' + level)
+    // A smile takes the corners well above the middle, out and back, and the lips follow in a curve.
+    const by = i => smile(i).map((v, k) => 1000*(v - rest(i)[k])), [out, up, ahead] = by(corner), halfway = by(4881), middle = by(upperEdge)
+    assert.ok(out > 3.5 && up > 5 && ahead < -2, name + ' corner ' + [out, up, ahead])
+    assert.ok(Math.abs(middle[1]) < .2 && halfway[1] > middle[1] + .3 && halfway[1] < .5*up, name + ' lips ' + [halfway[1], middle[1]])
+    // The cheeks fill out and the lower lids rise. The upper lids and the brows stay.
+    const eyes = boxOf(human({ ...options, hair: 'none' }).root.getObjectByName('Eyes')), eyeY = (eyes.min.y + eyes.max.y)/2
+    const most = { cheek: 0, lid: 0, above: 0 }
+    for (let i = 0; i < 9000; i++) {
+      const [x, y, z] = rest(i).map((v, k) => 1000*(v - [0, eyeY, 0][k])), moved = by(i)
+      if (!Number.isFinite(x) || z < 20) continue
+      if (y > 2) most.above = Math.max(most.above, Math.hypot(...moved))
+      else if (y > -9 && Math.abs(x) < 45) most.lid = Math.max(most.lid, moved[1])
+      else if (y < -28 && y > -56 && Math.abs(x) > 32) most.cheek = Math.max(most.cheek, moved[2])
+    }
+    assert.ok(most.cheek > 2.5 && most.lid > .6 && most.above < .01, name + ' ' + JSON.stringify(most))
   }
   // The red of the lips and the line between them are painted on the skin's map, on every tone.
   const map = o => human(o).root.getObjectByName('Skin').material.map.image

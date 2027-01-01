@@ -2322,9 +2322,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
     **noseTip** lifts the tip up to 5 mm at 1 and lowers it as much at −1. Glasses, a moustache and
     the expressions follow the nose.
 - **smile**, **speech**, **blink** and **pucker** are expressions from 0 to 1. At rest the lips
-  meet. Speech lowers the jaw and the lower lip. The upper lip stays. A blink brings the upper
-  lid down over the eye to the lower one, with its lashes. A pucker draws the corners of the
-  mouth together and the lips forward, as in “oo”.
+  meet and the corners of the mouth are level, so a still face looks calm. A smile takes the
+  corners up, out and back, fills out the cheeks and lifts the lower lids. About 0.3 looks
+  friendly and 1 glad, with the lips together. Speech lowers the jaw and the lower lip. The upper
+  lip stays. A blink brings the upper lid down over the eye to the lower one, with its lashes. A
+  pucker draws the corners of the mouth together and the lips forward, as in “oo”.
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
   All cloth colour options (**shirt**, **trousers**, **skirt**, **shoes**, **jacketColour**,

@@ -25,7 +25,7 @@ import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, growHairSteps, hairStyles, jitter, lipLow, noise, strandTexture } from './hair.js'
 import { buildBones, crossings, gripRange, headingOf, holdUpSteps, placeFoot, poser, restRanges, seatRange } from './skeleton.js'
 import { byteGain, gainByte, savedSkin, savedSkinSteps, skinLayout, skinMap, skinMapSteps, skinNames, skinPlace, skinRanges } from './skin-map.js'
-import { eyeball, eyeShape, irisTexture, lashes, lidAt, lidLines, lidShade, lift, liftLines, lipAt, lipLine, lipMarks, lipSides, openLids, shut, shutLines, tears } from './face-detail.js'
+import { eyeball, eyeShape, irisTexture, lashes, lidAt, lidLines, lidShade, lift, liftLines, lipAt, lipLine, lipMarks, lipSides, openLids, shut, shutLines, squint, squintLines, tears } from './face-detail.js'
 
 // One generator for whole adults. Head, hands, clothes and shoes share a surface
 // built by tools/human-data.js, so a face always fits its body. Invented people only.
@@ -318,6 +318,17 @@ function chestDetail(points, { first, count, nipples }) {
 // How far a full pucker brings the lips forward, in millimetres, and how much closer together, by the distance from the middle.
 const pursed = across => [6*(1-ease(across, 8, 36)), .34*(1-ease(across, 20, 46))]
 
+// How far a full smile takes a place on the face, in millimetres, from its distance to the middle and its height and depth from the
+// mouth: aside, up and forward. The corners go out, up and back along the cheek muscles and the lips follow in a curve. The cheeks
+// rise and fill out above a fold from the nose to outside the mouth.
+function smiled(ax, up, deep) {
+  const held = ease(deep, -40, -20), lips = held*(1 - ease(up, 5, 32))*(1 - ease(-up, 4, 27)), out = 1 - ease(ax, 26, 50), t = Math.min(1, ax/24)
+  const fold = ease(ax - 31 + .42*up, -7, 9), cheek = ease(deep, -66, -30)*fold*bump(ax - 41, 19)*bump(up - 27, 22)*(1 - ease(up, 14, 46))
+  return [5.5*t*out*lips + .8*cheek, 7.8*t**1.7*out*lips + 4.4*cheek, -(1 + 2.4*t*t)*out*lips + 5*cheek]
+}
+// At rest the corners of the base shape hang. This share of the lift of a smile brings them level.
+const LEVEL = .3
+
 // The face sliders, colours and expressions, in millimetres around the eyes.
 function* face(body, o, skinPart, spent) {
   const { points, eyes, nose, mouth } = body, rest = load().shapes[0], marks = load().marks
@@ -342,9 +353,10 @@ function* face(body, o, skinPart, spent) {
     y *= 1+(length-1)*head
     // Expressions, on the finished proportions. The jaw takes what lies below the lips with it.
     const below = ease(-(y/length-mouthY), .15, 1.15), drop = ease(z, mouthZ-32, mouthZ+4)*(1-ease(ax, 8, 31))*head
-    const smile = bump(ax-24, 18)*bump(y/length-mouthY, 21)*ease(z, mouthZ-24, mouthZ+4)
+    const smile = smiled(ax, y/length - mouthY, z - mouthZ).map(v => v*head)
     // A pucker moves the space round the mouth as one, so lips that meet stay together.
     const purse = (1-ease(Math.abs(y/length-mouthY), 9, 25))*ease(z, mouthZ-32, mouthZ-8)*head
+    y += LEVEL*smile[1]*(1 - ease(y/length - mouthY, 6, 22))
     return { at: [x, y, z], ax, socket, ear, below, drop, smile, purse, side }
   }
   const { lips: lipOf, lids, rest: home } = mouthAndLids(), first = skinPart.first, bent = new Array(skinPart.count)
@@ -400,14 +412,14 @@ function* face(body, o, skinPart, spent) {
       const open = (lip >= 0 ? lip : below)*drop, [x0, y0, z0] = at, [ahead, together] = pursed(ax)
       const show = e => {
         const to = [x0, y0, z0]
-        to[1] += e.speech*-7*open + e.smile*5*smile
-        to[2] += e.speech*-2*open + e.pucker*purse*ahead
-        to[0] += e.smile*side*3*smile - e.pucker*purse*together*x0
-        if (e.blink && near) {
-          const closed = shut(line, inEye(side || 1, to), e.blink)
-          to[1] = closed[1]*eye.up; to[2] = closed[2]
-        }
-        if (e.lids && near) to[1] = lift(line, inEye(side || 1, to), o.detail === 'low')[1]*eye.up
+        to[1] += e.speech*-7*open + e.smile*smile[1]
+        to[2] += e.speech*-2*open + e.smile*smile[2] + e.pucker*purse*ahead
+        to[0] += e.smile*side*smile[0] - e.pucker*purse*together*x0
+        // Each lid follows its own expression, from where it rests.
+        const lid = near && inEye(side || 1, [x0, y0, z0]), slide = ([, up, forward], by = 1) => { to[1] += by*(up - lid[1])*eye.up; to[2] += by*(forward - lid[2]) }
+        if (e.blink && near) slide(shut(line, lid, e.blink))
+        if (e.smile && near) slide(squint(line, lid), e.smile)
+        if (e.lids && near) slide(lift(line, lid, o.detail === 'low'))
         return [to[0]/1000, to[1]/1000 + eyeY, to[2]/1000 + eyeZ]
       }
       points.set(show(o), 3*i)
@@ -858,7 +870,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const fine = o.eyeDetail === 'high', iris = new Color(eyeColours[o.eyes]).multiplyScalar(1.5), white = new Color(0xd9d2c8), turn = [Math.cos(eyeShape.turn), Math.sin(eyeShape.turn)]
   const eyes = { position: [], normal: [], colours: [], uv: [], index: [] }, fringe = { position: [], normal: [], colours: [], index: [] }
   // The same with closed lids, and the bone that carries each vertex: a live eye turns in its socket.
-  const shutEyes = { position: [], normal: [], index: [] }, shutFringe = { position: [], normal: [], index: [] }, liftFringe = { position: [], normal: [], index: [] }, carriers = []
+  const shutEyes = { position: [], normal: [], index: [] }, shutFringe = { position: [], normal: [], index: [] }, liftFringe = { position: [], normal: [], index: [] }, smileEyes = { position: [], normal: [], index: [] }, smileFringe = { position: [], normal: [], index: [] }, carriers = []
   const tones = { iris, wall: iris.clone().multiplyScalar(.2), rim: white.clone().lerp(iris, .25).multiplyScalar(fine ? .62 : .7), white }
   const lash = facialHair.eyebrow.clone().lerp(new Color(0x050404), .75).lerp(new Color(0x8a8580), .35*o.grey), wet = new Color(0xc4978a)
   for (const side of [1, -1]) {
@@ -884,28 +896,29 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
       eyes.colours.push(tone.r*light, tone.g*light*(1 - .3*pink*(1 - red)), tone.b*light*(1 - .27*pink*(1 - red)))
     }
     put(eyes, sunk(ball, o.blink), true, (i, x, y) => { shaded(tones[ball.part[i]], x, y); eyes.uv.push(ball.uv[2*i], ball.uv[2*i + 1]); carriers.push(n + (side > 0 ? 1 : 3)) })
-    if (live) put(shutEyes, sunk(ball, 1), true, () => {})
+    if (live) { put(shutEyes, sunk(ball, 1), true, () => {}); put(smileEyes, ball, true, () => {}) }
     if (!fine) continue
-    const moist = tears(lines), hairs = lashes(lines, o.blink, side > 0 ? 40 : 60)
+    // A smile adds to a blink, as it does in a live face.
+    const salt = side > 0 ? 40 : 60, rest = look.lines[side], smiling = squintLines(rest)
+    const pushed = (grow, part) => o.smile ? (from => ({ ...part, ...Object.fromEntries(['position', 'normal'].map(key => [key, part[key].map((v, i) => v + o.smile*(from[1][key][i] - from[0][key][i]))])) }))([rest, smiling].map(grow)) : part
+    const moist = pushed(tears, tears(lines)), hairs = pushed(lines => lashes(lines, 0, salt), lashes(lines, o.blink, salt))
     put(eyes, moist, false, (i, x, y) => { shaded(wet, x, y, 1); eyes.uv.push(.02, .02); carriers.push(number('head')) })
     put(fringe, hairs, false, i => fringe.colours.push(...[lash.r, lash.g, lash.b].map(v => v*hairs.tones[i])))
     if (!live) continue
-    const closed = shutLines(look.lines[side], 1)
-    put(shutEyes, tears(closed), false, () => {})
-    put(shutFringe, lashes(closed, 1, side > 0 ? 40 : 60), false, () => {})
-    put(liftFringe, lashes(liftLines(look.lines[side]), 0, side > 0 ? 40 : 60), false, () => {})
+    const closed = shutLines(rest, 1)
+    for (const [to, part] of [[shutEyes, tears(closed)], [smileEyes, tears(smiling)], [shutFringe, lashes(closed, 1, salt)], [liftFringe, lashes(liftLines(rest), 0, salt)], [smileFringe, lashes(smiling, 0, salt)]]) put(to, part, false, () => {})
   }
   if (spent()) yield
-  yield* mesh('Eyes', { ...eyes, moved: live && { blink: shutEyes } }, { name: 'eyes', roughness: .24, map: yield* irisTexture(spent) }, live ? i => [[carriers[i], 0, 0, 0], [255, 0, 0, 0]] : undefined, headScale)
+  yield* mesh('Eyes', { ...eyes, moved: live && { smile: smileEyes, blink: shutEyes } }, { name: 'eyes', roughness: .24, map: yield* irisTexture(spent) }, live ? i => [[carriers[i], 0, 0, 0], [255, 0, 0, 0]] : undefined, headScale)
   if (spent()) yield
-  if (fine) yield* mesh('Lashes', { ...fringe, moved: live && { blink: shutFringe, lids: liftFringe } }, { name: 'lashes', roughness: 1, side: DoubleSide }, undefined, headScale)
+  if (fine) yield* mesh('Lashes', { ...fringe, moved: live && { smile: smileFringe, blink: shutFringe, lids: liftFringe } }, { name: 'lashes', roughness: 1, side: DoubleSide }, undefined, headScale)
   // The dark behind the lips, so an open mouth never shows the inside of the head.
-  const mouthOf = ({ speech, pucker }) => {
+  const mouthOf = ({ smile, speech, pucker }) => {
     const mouth = { position: [], index: [] }
     for (let i = -11; i <= 11; i++) {
       // It follows the lips forward and together, a little higher so no light falls in above it.
-      const x = 2.5*i, [ahead, together] = pursed(Math.abs(x)), z = look.mouthZ - 1.5 - .018*x*x + ahead*pucker, a = (i + 11)*2
-      for (const y of [-6 - 7*speech, 4 + 3*pucker]) mouth.position.push(x*(1 - together*pucker)*width/1000, eyeY + (look.mouthY + y)*length/1000, eyeZ + z/1000)
+      const x = 2.5*i, [ahead, together] = pursed(Math.abs(x)), [aside, lift, back] = smiled(Math.abs(x), 0, 0), z = look.mouthZ - 1.5 - .018*x*x + ahead*pucker + back*smile, a = (i + 11)*2
+      for (const y of [-6 - 7*speech, 4 + 3*pucker]) mouth.position.push((x*(1 - together*pucker) + Math.sign(x)*aside*smile)*width/1000, eyeY + ((look.mouthY + y)*length + (LEVEL + smile)*lift)/1000, eyeZ + z/1000)
       if (i > -11) mouth.index.push(a-2, a, a+1, a+1, a-1, a-2)
     }
     return { ...mouth, normal: normalsOf(mouth.position, mouth.index) }

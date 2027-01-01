@@ -78,21 +78,15 @@ test('beard and brows move with the skin under them, and nothing opens at the ne
       for (const name of names) assert.ok(morph(skin, name).subarray(i, i + 3).every(v => v === 0), what + ' neck ' + name)
     }
     assert.ok(still > 100)
-    // How the skin nearest a root moves. Few points are left at low detail, so there it is read inside the triangle.
-    const faces = options.detail && Array.from({ length: skin.geometry.index.count/3 }, (_, t) => {
-      const ids = [0, 1, 2].map(k => skin.geometry.index.getX(3*t + k))
-      return { ids, face: new Triangle(...ids.map(i => new Vector3().fromArray(at, 3*i))) }
+    // How the skin under a root moves, read inside the triangle it grows from. Few triangles are near enough to look at closely.
+    const faces = Array.from({ length: skin.geometry.index.count/3 }, (_, t) => {
+      const ids = [0, 1, 2].map(k => skin.geometry.index.getX(3*t + k)), face = new Triangle(...ids.map(i => new Vector3().fromArray(at, 3*i)))
+      return { ids, face, box: new Box3().setFromPoints([face.a, face.b, face.c]) }
     }).filter(({ face }) => face.getArea() > 0), spot3 = new Vector3()
     const under = (root, moves) => {
       let least = Infinity, best
-      if (!faces) {
-        for (let i = 0; i < at.length; i += 3) {
-          const d = (at[i] - root.x)**2 + (at[i + 1] - root.y)**2 + (at[i + 2] - root.z)**2
-          if (d < least) { least = d; best = i }
-        }
-        return new Vector3().fromArray(moves, best)
-      }
       for (const one of faces) {
+        if (one.box.distanceToPoint(root)**2 >= least) continue
         const d = one.face.closestPointToPoint(root, spot3).distanceToSquared(root)
         if (d < least) { least = d; best = { ...one, spot: spot3.clone() } }
       }

@@ -198,6 +198,17 @@ export function lift(lines, [across, up, forward], coarse) {
 export const liftLines = lines => ({ ...lines, upper: lines.upper.map((y, i) => y + rising(lines, i - N)),
   upperFront: lines.upperFront.map(([y, z], i) => lift(lines, [i - N, y, z]).slice(1)) })
 
+/** Raises the lower lid, and the skin below it, by a sixth of the opening, as the cheeks do in a smile. Takes and returns a place like shut. */
+export function squint(lines, [across, up, forward]) {
+  const upper = lidAt(lines.upper, across), lower = lidAt(lines.lower, across)
+  if (abs(across) > N || forward < -8 || up >= (upper + lower)/2) return [across, up, forward]
+  const to = up + .16*(upper - lower)*(1 - ease(lower - up, 0, 11))*ease(forward, -8, 2)
+  return [across, to, forward > 0 ? sqrt(max(0, forward*forward + up*up - to*to)) : forward]
+}
+/** The same lines in a full smile. */
+export const squintLines = lines => ({ ...lines, lower: lines.lower.map((y, i) => y + .16*(lines.upper[i] - y)),
+  lowerFront: lines.lowerFront.map(([y, z], i) => squint(lines, [i - N, y, z]).slice(1)) })
+
 /** How the lids shade a place on the eyeball: [light left, how red]. The lashes and the brow keep light off the top. */
 export function lidShade(lines, across, up) {
   const upper = lidAt(lines.upper, across), lower = lidAt(lines.lower, across), corner = min(across - lines.inner, lines.outer - across)
