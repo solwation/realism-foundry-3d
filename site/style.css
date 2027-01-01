@@ -1340,6 +1340,9 @@ dialog p { margin: 10px 0; }
   #back-to-library { order: 1; }
   .stage-tools { order: 2; margin-left: auto; }
   .caption { order: 3; flex: 1 0 100%; }
+  /* Without the library button the name stands beside the tools, clear of the model. */
+  #back-to-library[hidden] + .caption { order: 1; flex: 1 1 0; }
+  #model-version { min-height: 24px; padding: 0 2px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
   h1 { font-size: 21px; }
   .viewer-actions { padding: 0 12px 10px; }
   #animations:not([hidden]) {

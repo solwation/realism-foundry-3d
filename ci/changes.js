@@ -63,6 +63,12 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   assert.ok(box.x >= 0 && box.x + box.width <= width && await dialog.evaluate(d => d.scrollWidth <= d.clientWidth), 'the changelog fits the screen')
   await shoot(page, 'changes-model')
   await dialog.locator('.close-btn').click()
+  // A version may not cover the model below it. On a phone the name stands beside the tools.
+  await page.click('.sections a[href="#tools"]')
+  await page.locator('#model-version').waitFor()
+  await page.waitForFunction(() => !document.getElementById('download').disabled)
+  const [caption, tools] = await Promise.all(['.caption', '.stage-tools'].map(at => page.locator(at).boundingBox()))
+  assert.ok(Math.abs(caption.y - tools.y) < 12 && caption.x + caption.width <= tools.x + 1, 'the name and version stand beside the tools')
   await page.context().close()
 
   // A build without tags says so and has nothing else to show.
