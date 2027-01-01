@@ -217,10 +217,15 @@ test('the collar of a shirt stays inside a zip jacket', () => {
   }
 })
 
-test('the sleeve of a long-sleeved T-shirt narrows over the upper arm, and nothing but the sleeve moves', () => {
+test('a long sleeve narrows over the upper arm, and nothing but the sleeve moves', () => {
   for (const detail of ['high', 'low']) for (const [make, body] of [...bodies.map(b => [human, b]), ...[{ age: 4 }, { age: 14, weight: 1 }].map(b => [child, b])]) {
     const shirt = top => part(make({ ...body, detail, top, skeleton: 'humanoid', hair: 'none' }).root, 'Shirt'), cloth = shirt('long-sleeve'), what = JSON.stringify({ ...body, detail })
     const short = shirt('button-up').geometry.attributes, long = cloth.geometry.attributes, names = cloth.skeleton.bones.map(b => b.name), moved = [0, 0], own = (a, i) => new Vector3().fromBufferAttribute(a.position, i)
+    // Every long sleeve starts on the same cut.
+    for (const more of make === human ? [{ top: 'roll-neck' }, { top: 'christmas-jumper' }, { top: 'button-up', sleeves: 'long' }] : [{ top: 'button-up', sleeves: 'long' }]) {
+      const other = part(make({ ...body, detail, ...more, skeleton: 'humanoid', hair: 'none' }).root, 'Shirt').geometry.attributes
+      for (let i = 0; i < long.position.count; i += 7) assert.ok(own(other, i).distanceTo(own(long, i)) < 1e-6, what + JSON.stringify(more))
+    }
     assert.equal(short.position.count, long.position.count)
     for (let i = 0; i < long.position.count; i++) {
       const drawn = own(short, i).distanceTo(own(long, i))

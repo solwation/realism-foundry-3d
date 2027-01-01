@@ -708,12 +708,12 @@ const roundNecked = top => top === 't-shirt' || top === 'long-sleeve'
 // Fold back each raw opening onto the garment along its local tangent plane.
 // Use a single draw for all turned edges. The duplicated last column closes
 // the stitch repeat without changing the source cut or splitting its weights.
-export function* bindEdges(root, mesh, { top, jacket, height, trousers, trouserDetail, detail }, stored, tucked, spent, tuckedTrousers = false) {
+export function* bindEdges(root, mesh, { top, sleeves, jacket, height, trousers, trouserDetail, detail }, stored, tucked, spent, tuckedTrousers = false) {
   const size = height/1.75, thread = [], cuffs = [], swing = []
   const legs = root.getObjectByName('Trousers'), shirt = root.getObjectByName('Shirt')
   const cover = shirt && !tuckedTrousers ? Math.min(...vertices(shirt).map(p => p.y)) : Infinity
   if (shirt) drapeShirt(shirt, size/1000)
-  if (shirt && (top === 'long-sleeve' || top === 'hoodie') && jacket === 'none') taperSleeves(shirt, size/1000)
+  if (shirt && jacket === 'none' && (top === 'button-up' ? sleeves === 'long' : top !== 't-shirt' && top !== 'polo')) taperSleeves(shirt, size/1000)
   if (legs && !tucked) yield* cutTrousers(legs, ['Shoes', 'Instep', 'Feet'].flatMap(name => root.getObjectByName(name) ?? []), size, cover, stored, spent)
   let front
   const part = { position: [], colours: [], uv: [], index: [] }, ties = []
