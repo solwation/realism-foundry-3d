@@ -390,7 +390,7 @@ async function check(browser, base, view) {
     assert.equal(new URL(page.url()).searchParams.get('tags'), 'walnut,seating')
     await page.getByRole('button', { name: 'Remove Walnut' }).click()
     await page.selectOption('#sort', 'name')
-    const seats = ['Armchair', 'Bar stool', 'Sofa with a chaise', 'Tufted banquette']
+    const seats = ['Armchair', 'Bar stool', 'Shell desk chair', 'Sofa with a chaise', 'Tufted banquette']
     assert.deepEqual(await listed(), seats)
     const sorted = value => page.waitForFunction(value => document.getElementById('sort').value === value && document.getElementById('stage').ariaBusy === 'false', value)
     await page.goBack()
