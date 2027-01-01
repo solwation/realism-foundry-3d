@@ -1,11 +1,11 @@
 import { espressoSteam } from '../src/espresso.js'
 import { waterfrontMotion } from '../src/waterfront.js'
-import { openSecretary } from '../src/secretary.js'
 import { rackMotion } from '../src/bar-tools.js'
 import { clothMotion } from '../src/cloth.js'
 import { humanActions } from '../src/human-actions.js'
 import { expressions, gazeRange, humanFace } from '../src/human-face.js'
 import { espressoActions } from '../src/espresso-actions.js'
+import { movingParts, there } from './parts.js'
 import { AnimationMixer, Vector3 } from 'three'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
@@ -52,6 +52,9 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
       sample: seconds => parts.forEach(move => move(seconds)),
       reset: () => parts.forEach(move => move(null)) })
   }
+  // The same parts as a click on the model moves, slowly there and back.
+  const parts = movingParts(kind, options, root)
+  const swing = name => parts.filter(part => !name || part.name === name).map(({ rest, set }) => t => set(t === null ? rest : there(rest, t)))
   const sin = Math.sin, tau = 2 * Math.PI
   const matching = pattern => root.getObjectsByProperty('isObject3D', true).filter(node => pattern.test(node.name))
   if (kind === 'waterfront' && options.item !== 'quay') demo('Swell and passage', waterfrontMotion(root))
@@ -69,7 +72,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
       ...hand('Hour', 43200), ...hand('Minute', 3600), ...(seconds ? hand('Second', 60) : []))
   }
   if (kind === 'palm' && sway) demo('Draught · 3×', t => sway(t ?? 0, t === null ? 0 : 3))
-  if (kind === 'fridge') demo('Open door', turn('Door', 'rotateY', t => 1.15 * cycle(t)))
+  if (kind === 'fridge') demo('Open door', ...swing())
   if (kind === 'bicycle' && options.stand !== 'wheel-rack') {
     const wheel = t => -tau * t, crank = t => wheel(t) * .448
     demo('Ride', turn('RearWheel', 'rotateZ', wheel), turn('FrontWheel', 'rotateZ', wheel), turn('Crank', 'rotateZ', crank),
@@ -78,15 +81,10 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
   if (kind === 'escooter') {
     const roll = t => -2 * tau * t
     demo('Ride', turn('RearWheel', 'rotateZ', roll), turn('FrontWheel', 'rotateZ', roll), turn('Steering', 'rotateY', t => .15 * sin(t)))
-    demo('Service hatch', turn('Hatch', 'rotateY', t => 2 * cycle(t) * (options.hatch ? -options.hatch : 1)))
+    demo('Service hatch', ...swing())
   }
-  if (kind === 'secretary') {
-    // From the pose it has, so a saved open flap closes and opens again.
-    const turned = name => { const r = find(name)?.rotation; return r ? Math.abs(name === 'Flap' ? r.x / (Math.PI / 2) : r.y / (Math.PI / 1.8)) : 0 }
-    const start = { flap: Math.min(1, turned('Flap')), door: Math.min(1, turned('Door')) }
-    const move = t => { const open = v => t === null ? v : v > .5 ? 1 - cycle(t) : cycle(t); openSecretary(root, { flap: open(start.flap), door: open(start.door) }) }
-    demo('Open flap and door', move)
-  }
+  if (kind === 'secretary') demo('Open flap and door', ...swing())
+  if (kind === 'wardrobe') demo('Open doors', ...swing())
   if (kind === 'taps') demo('Tap levers', ...matching(/^Lever-\d+$/).flatMap((lever, i) => {
     const angle = t => -.32 * cycle(t - i * .4)
     const hanging = lever.children.filter(part => part.name.startsWith('Hanger-'))
@@ -197,13 +195,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     }
   }
   if (!reduced && kind === 'lamp') demo('Candle flicker', turn('Flame', 'rotateZ', t => .09 * sin(4 * t) + .04 * sin(7 * t)))
-  const duvet = kind === 'loftBed' && find('Duvet')
-  if (duvet?.morphTargetInfluences) {
-    const weights = duvet.morphTargetInfluences, start = weights[0]
-    demo('Make / unmake bed', t => {
-      weights[0] = t === null ? start : start + (1 - 2*start) * cycle(t)
-    })
-  }
+  if (kind === 'loftBed') demo('Make / unmake bed', ...swing())
   if (!reduced && kind === 'newYear' && setTime) demo(options.piece === 'letters' ? 'Shimmer' : 'Fireworks', setTime)
   if (!reduced && kind === 'winter' && options.lights === 'twinkle') {
     const bulbs = matching(/^Fairy[ _]lights[ _]/)
@@ -237,7 +229,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
 }
 
 // A single loop follows the mounted object across library, tools and shared links.
-export function playback(stage, draw, controls) {
+export function playback(stage, draw, controls, before = () => {}) {
   const panel = stage.querySelector('#animations'), select = panel.querySelector('select')
   const play = panel.querySelector('#play'), stopButton = panel.querySelector('#stop')
   const description = panel.querySelector('#animation-source')
@@ -344,6 +336,7 @@ export function playback(stage, draw, controls) {
   function startAction(index) {
     stop()
     if (!index) return // None
+    before()
     playing = list[index - 1]
     frame = requestAnimationFrame(step)
     state()

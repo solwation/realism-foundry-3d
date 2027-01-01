@@ -559,6 +559,19 @@ kbd {
   color: #fff;
 }
 #play:hover:not(:disabled) { background: var(--accent-hover); }
+/* What a click on the model opens, also for the keyboard and for a screen reader. */
+#animations #parts { align-items: center; justify-content: flex-start; font-size: 12.5px; color: var(--text-muted); }
+#animations #parts[hidden] { display: none; }
+#part-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+#animations #part-buttons button { min-height: 32px; padding: 4px 12px; font-size: 12.5px; border-radius: 999px; }
+#parts .with-finger { display: none; }
+@media (pointer: coarse) {
+  #parts .with-mouse { display: none; }
+  #animations #parts { flex-wrap: wrap; gap: 2px 6px; }
+  #parts .with-finger { display: block; flex: 1 0 100%; }
+  #animations #part-buttons button { min-height: 44px; }
+}
+#stage canvas.on-part, #stage canvas.on-part:active { cursor: pointer; }
 
 /* Aside / Inspector Panel */
 aside {

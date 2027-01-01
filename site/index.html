@@ -76,6 +76,7 @@
         <li><span>Orbit</span><kbd>Drag</kbd> / <kbd>← ↑ ↓ →</kbd></li>
         <li><span>Pan</span><kbd>Space</kbd> + drag · 2 fingers</li>
         <li><span>Zoom</span><kbd>Scroll</kbd> / Pinch</li>
+        <li><span>Open</span><kbd>Click</kbd> / tap a door or another part that moves</li>
         <li><span>Reset</span><kbd>Reset view</kbd> button</li>
       </ul>
     </div>
@@ -96,6 +97,10 @@
       <select id="animation" aria-describedby="animation-source"></select>
       <button id="play" type="button">Play</button>
       <button id="stop" type="button" title="Stop and restore the initial pose">Stop</button>
+      <div id="parts" role="group" aria-label="Parts that move" hidden>
+        <span class="with-mouse">Click the model or</span><span class="with-finger">Tap the model to open it, or use</span>
+        <span id="part-buttons"></span>
+      </div>
     </section>
 
     <div id="browse-prompt" hidden>

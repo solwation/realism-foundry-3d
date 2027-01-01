@@ -43,6 +43,7 @@ import { dog } from './src/dog.js'
 import { modelHash, readModel, settings } from './tools/share.js'
 import { asset, resume, watchUpdates } from './updates.js'
 import { playback } from './site/playback.js'
+import { partControls } from './site/parts.js'
 import { photoDialog } from './photo-skin.js'
 import { studioLight } from './studio-light.js'
 import { segmentPanel } from './segments.js'
@@ -60,7 +61,7 @@ const camera = new T.PerspectiveCamera(36, 1, .001, 80)
 const scene = new T.Scene(), controls = new OrbitControls(camera, canvas)
 
 const animatedKinds = new Set([
-  'clock','fridge','taps','shaker','toolMat','bottle','corkscrew','espresso',
+  'clock','fridge','secretary','wardrobe','escooter','bicycle','taps','shaker','toolMat','bottle','corkscrew','espresso',
   'gramophone','bell','chalkboard','dog','lamp','loftBed','newYear','winter','palm','waterfront'
 ])
 function hasAnimation(entry) {
@@ -119,7 +120,10 @@ controls.zoomSpeed = .65
 const player = playback($('stage'), () => {
   if (['human', 'child', 'dog', 'waterfront'].includes(kind)) lightPreview.update()
   draw()
-}, controls)
+}, controls, () => parts.reset())
+// A click on the model stops what plays, so that the part starts from its own place.
+const parts = partControls({ canvas, camera, panel: $('animations'), draw, blocked: () => space || exportsPending || contextLost,
+  before: () => { if ($('stage').dataset.playing === 'true') player.stop() } })
 const adviseSegments = segmentPanel(() => ({ catalog, kind, params, root, make: factories[kind], camera, height: canvas.height }))
 
 function draw() {
@@ -177,7 +181,7 @@ function frame(bounds) {
   controls.update()
   draw()
 }
-$('reset').onclick = () => { close = false; frame() }
+$('reset').onclick = () => { close = false; parts.reset(); frame() }
 $('face').onclick = () => { close = !close; frame() }
 
 function resize() {
@@ -197,6 +201,7 @@ function resize() {
 
 let mounted, lightPreview
 function unmount() {
+  parts.clear()
   player.clear()
   mounted = null
   const old = root
@@ -214,7 +219,9 @@ function unmount() {
 }
 
 function mount(model, reset = true) {
+  parts.clear()
   player.load(kind, params, model, motion.matches)
+  parts.load(kind, params, model, motion.matches)
   mounted = model
   const old = root
   if (old) scene.remove(old)
@@ -354,6 +361,7 @@ function showVersion() {
 const hint = 'Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 motion.addEventListener('change', () => {
+  parts.reduce(motion.matches)
   if ($('download').disabled) return
   player.stop()
   if (kind === 'winter' && !active) generate(false)
@@ -763,6 +771,8 @@ $('kind-search').oninput = () => {
 
 $('download').onclick = async () => {
   player.stop()
+  // The file is the model as it was made, whatever stands open.
+  const open = parts.reset()
   exportsPending++
   $('play').disabled = $('animation').disabled = true
   try {
@@ -781,7 +791,7 @@ $('download').onclick = async () => {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
     link.click()
   } catch { setStatus('Export failed. Try another recipe.', true) }
-  finally { $('play').disabled = $('animation').disabled = --exportsPending > 0 }
+  finally { $('play').disabled = $('animation').disabled = --exportsPending > 0; open() }
 }
 
 $('copy').onclick = async () => {
@@ -1175,6 +1185,7 @@ async function start() {
 
   async function navigate(mode) {
     cancelActiveLoad()
+    parts.clear()
     player.clear()
     const current = ++visit, hash = location.hash
     const direct = hash && hash !== '#tools' && hash !== '#library'

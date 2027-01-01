@@ -167,7 +167,7 @@ async function check(browser, base, view) {
       assert.equal(names.length, new Set(names).size)
       assert(await player.evaluate(el => ['#stage canvas', '.viewer-actions'].every(selector =>
         document.querySelector(selector).getBoundingClientRect().bottom <= el.getBoundingClientRect().top)))
-      const controls = await player.locator('select,button').evaluateAll(nodes => nodes.map(node => {
+      const controls = await player.locator('#animation,#play,#stop').evaluateAll(nodes => nodes.map(node => {
         const { y, height } = node.getBoundingClientRect()
         return { y, height }
       }))
@@ -185,6 +185,28 @@ async function check(browser, base, view) {
     await page.click('#stop')
     await checkActions()
     assert.ok(await pixels() === initial, 'the door must return to the initial pose')
+    step = 'click on a part'
+    const door = player.getByRole('group', { name: 'Parts that move' }).getByRole('button'), middle = await page.locator('#stage canvas').boundingBox()
+    // The left half is a fixed window.
+    const spot = [middle.x + middle.width * .6, middle.y + middle.height / 2]
+    const says = text => page.waitForFunction(text => document.querySelector('#part-buttons button').textContent === text, text)
+    const settled = async () => { let seen; do { seen = await pixels(); await page.waitForTimeout(150) } while (seen !== await pixels()) }
+    const address = page.url()
+    await says('Door: closed')
+    await (view === 'phone' ? page.touchscreen.tap(...spot) : page.mouse.click(...spot))
+    await says('Door: open')
+    await page.mouse.move(2, 2)
+    await settled()
+    assert.ok(await pixels() !== initial, 'a click opens the door')
+    assert.equal(page.url(), address)
+    await page.click('#reset')
+    await says('Door: closed')
+    assert.ok(await pixels() === initial, 'reset closes it')
+    await door.press('Enter')
+    await says('Door: open')
+    await pan(page, view === 'phone')
+    await says('Door: open')
+    await page.click('#reset')
     await pick('Espresso machine')
     await checkActions()
     const machine = await pixels()
