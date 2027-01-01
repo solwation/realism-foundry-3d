@@ -289,7 +289,8 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
   `grey`, `complexion`, and `balding` are not accepted and throw `RangeError`.
 - **Always fully dressed:** `shirt`, `trousers`, `shoes`, and `skirt` do not accept
   `'none'`. Skirts and dresses include opaque knit leggings underneath — no underwear
-  and no bare body surface under clothes.
+  and no bare body surface under clothes. With a skirt, dress or shorts, **socks**
+  accepts the same choices as on an adult. The cuff follows the child's height.
 - **Clothes & accessories:** `top` (`t-shirt`, `tank-top`, `long-sleeve`, `button-up`, `hoodie`), `sleeves` (`rolled`,
   `elbow`, `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, `coat`, with `jacketColour` and
   `jacketPattern`), `bottom` (`trousers`, `wide`, `shorts`, `skirt`, `dress`), hair, skin tones, glasses,
@@ -2645,6 +2646,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   pattern from **shirt**, **top** and **pattern**, and `"shirt":"none"` is refused with it.
   A shirt is tucked into a skirt. Both work with every figure, age, weight and muscle. See
   [Skirts and dresses](#skirts-and-dresses).
+- **socks** takes `none` (default), `white`, `dark` or `grey` with a skirt, dress or
+  shorts. The knit replaces the lower leg surface, including tights or leggings,
+  from 130 mm above the ankle on a 1.75 m figure down into the shoe. The cuff
+  scales with height. Boots hide the whole sock. For example, try
+  `{"bottom":"dress","socks":"white","shoeStyle":"leather"}`.
 - **tights** and **nails** each take `none` (the default), a named clothing colour or
   `#rrggbb`. With a skirt or dress, tights follow the surface from waist to toes,
   including the part of the foot seen in an open shoe. **tightsSheerness** runs

@@ -785,13 +785,13 @@ export function* bindRim(part, ties, piece, points, ring, { dye, detail, width, 
 // Fold back each raw opening onto the garment along its local tangent plane.
 // Use a single draw for all turned edges. The duplicated last column closes
 // the stitch repeat without changing the source cut or splitting its weights.
-export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, trousers, trouserDetail, detail, tank, shorts, loose, shoeStyle }, stored, tucked, spent, tuckedTrousers = false) {
+export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, trousers, trouserDetail, detail, tank, shorts, loose, shoeStyle, fittedSocks }, stored, tucked, spent, tuckedTrousers = false) {
   const size = height/1.75, thread = [], cuffs = [], swing = []
   const legs = root.getObjectByName('Trousers'), shirt = root.getObjectByName('Shirt')
   const cover = shirt && !tuckedTrousers ? Math.min(...vertices(shirt).map(p => p.y)) : Infinity
   if (shirt) drapeShirt(shirt, size/1000)
   if (shirt && (jacket === 'coat' || jacket === 'none' && (top === 'button-up' ? sleeves === 'long' : top !== 't-shirt' && top !== 'polo'))) taperSleeves(shirt, size/1000)
-  if (legs && (!tucked || shoeStyle === 'leather')) yield* cutTrousers(legs, ['Shoes', 'Instep', 'Feet'].flatMap(name => root.getObjectByName(name) ?? []), size, cover, stored, spent, tucked, loose)
+  if (legs && !fittedSocks && (!tucked || shoeStyle === 'leather')) yield* cutTrousers(legs, ['Shoes', 'Instep', 'Feet'].flatMap(name => root.getObjectByName(name) ?? []), size, cover, stored, spent, tucked, loose)
   let front
   const part = { position: [], colours: [], uv: [], index: [] }, ties = []
   for (const name of ['Shirt', 'Trousers', 'SportsTop', 'Briefs']) {
@@ -811,7 +811,7 @@ export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, 
       // A short sleeve under a jacket is not drawn.
       if (jacket !== 'none' && name === 'Shirt' && ring !== bottom && centre.y < highest) continue
       // What is cut off later gets its edges then.
-      if (name === 'Shirt' && tank && ring !== bottom || name === 'Trousers' && shorts && centre.y < highest) continue
+      if (name === 'Shirt' && tank && ring !== bottom || name === 'Trousers' && (shorts || fittedSocks) && centre.y < highest) continue
       let paint
       if (name === 'Shirt' && ring === bottom) {
         front = paint = yield* hang(root, piece, points, ring, 'hem', null, .18*size, spent)

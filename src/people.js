@@ -1,6 +1,6 @@
 import { textile, textileTangents } from './finishes.ts'
 import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
-import { cropTop, cropTrousers } from './cropped.js'
+import { cropTop, cropTrousers, fitSocks } from './cropped.js'
 import { bindEdges, bindTo, coverNeck, dressHuman, lineHems, neckOf, sewSkirt, shortenWrists, tuckShirt, tuckWaist, dropHidden } from './clothes.js'
 import { jacketCuts, lapelFlowerColours, pocketSquareStyles } from './jackets.js'
 import { bracesColours, bracesStyles, trouserTuck, tuckShirtIntoTrousers } from './outfits.js'
@@ -634,7 +634,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
   const o = { detail: 'high', skin: 'light', hair: 'short', hairDetail: 'high', hairColour: 'brown',
     eyebrowColour: 'followHair', eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal',
     sleeves: 'rolled', jacket: 'none', jacketColour: 'navy', jacketPattern: 'plain', lapelColour: 'jacket', waistcoat: 'none',
-    trousers: 'denim', shoes: 'charcoal', bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain',
+    trousers: 'denim', shoes: 'charcoal', bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain', socks: 'none',
     shoeStyle: 'trainers', shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high',
     partyPattern: 'dots', eyeDetail: 'high', glasses: 'none', glassesColour: 'black', lenses: 'clear',
     ...jewelleryDefaults,
@@ -683,7 +683,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   const o = { detail: 'high', skin: 'light', complexion: 'random', hair: 'short', hairDetail: 'high', beard: 'none', hairColour: 'brown',
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
-    bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain',
+    bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain', socks: 'none',
     tights: 'none', nails: 'none', nailLength: 'short',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
     glasses: 'none', glassesColour: 'black', lenses: 'clear', headphones: 'none', headphonesColour: 'black',
@@ -739,10 +739,12 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   return yield* buildPerson(o, { photo, held, isChild: false }, spent)
 }
 
+const sockColours = { white: 0xf2f0ec, dark: 0x25262b, grey: 0x8b8e95 }
+
 function* buildPerson(o, { photo, held, isChild }, spent) {
   if (o.headphones === 'over-ear' && o.hat !== 'none') throw RangeError('The band of the headphones needs the crown of the head. Choose headphones or a hat')
   for (const [key, choices] of Object.entries({
-    earrings: earringShapes, necklace: necklaceShapes, ring: ringPlaces,
+    socks: ['none', ...Object.keys(sockColours)], earrings: earringShapes, necklace: necklaceShapes, ring: ringPlaces,
     bracelet: braceletStyles, watch: watchStyles, metal: Object.keys(metalColours)
   })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
@@ -908,6 +910,12 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     cloth.briefs.color = tights
     cloth.legs = cloth.ankles = cloth.feet = { name: 'tights', color: tights.clone().lerp(bare.color, o.tightsSheerness), roughness: .62 }
   }
+  // The boot shaft covers the entire sock. Otherwise the knit continues through each shoe opening.
+  const socks = (skirted || shorts) && o.socks !== 'none' && !(shoes && o.shoeStyle === 'boots')
+  if (socks) {
+    cloth.ankles = cloth.feet = { name: 'socks', color: sockColours[o.socks], roughness: .82 }
+    if (isChild && skirted) sewn.fittedSocks = true
+  }
   for (const { name, first, count, index } of parts) {
     if (spent()) yield
     const split = name === 'skin' && faceSurface(), pick = values => split ? Float32Array.from({ length: 3*split.of.length }, (_, n) => values[3*split.of[n/3 | 0] + n%3]) : values
@@ -1070,6 +1078,11 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   }
   if (tank) yield* cropTop(root, mesh, { ...o, dye: new Color(outer) }, spent)
   if (shorts) yield* cropTrousers(root, mesh, { ...o, knee: joints[number('leftLowerLeg')][1] }, spent)
+  if (socks) {
+    if (spent()) yield
+    const calf = .13*o.height/1.75
+    fitSocks(root, worn.legs ? 'Legs' : 'Trousers', joints[number('leftFoot')][1] + calf, cloth.feet, calf)
+  }
   // Keep the adult part order. On children the cups fit over the finished necklace.
   const phones = o.headphones === 'neck' && dressNeckPhones(root, mesh, o, { joints, number, headScale, skinIndex, isChild }, spent)
   if (phones && !isChild) yield* phones
@@ -1089,6 +1102,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     Shirt: o.top === 'button-up' ? 'plain' : 'knit', Trousers: isChild && skirted ? 'knit' : 'twill', Briefs: 'knit', SportsTop: 'knit',
     Sleeves: ['long-sleeve', 'roll-neck', 'hoodie', 'christmas-jumper'].includes(o.top) ? 'knit' : 'plain', Tailoring: ['polo', 'roll-neck', 'hoodie', 'christmas-jumper'].includes(o.top) ? 'knit' : 'plain', Waistcoat: 'twill', Coattails: 'twill', Jacket: coat || o.jacket === 'blazer' ? 'twill' : 'plain', Skirt: !dress ? 'twill' : o.top === 'button-up' ? 'plain' : 'knit',
   }
+  if (socks) Object.assign(fabrics, { Socks: 'knit', Feet: 'knit', Instep: 'knit', Ankles: 'knit' })
   if (o.hatDetail === 'high' && ['felt', 'felt-plain', 'tuft', 'santa'].includes(o.hat)) fabrics.Hat = 'pile'
   if (o.hatDetail === 'high' && o.hat === 'knit') fabrics.Hat = 'knit'
   if (o.hatDetail === 'high' && o.hat.startsWith('cap')) fabrics.Hat = 'twill'
@@ -1109,17 +1123,18 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   if (flesh.material.normalMap) textileTangents(flesh.geometry, 0)
   if (spent()) yield
   if (lowDetail && o.meshes === 'merged') yield* mergeSteps(root, root.children.filter(({ isMesh, name }) => isMesh && !['Seat', 'Ground', 'Surface'].includes(name)), spent)
-  if (tights && o.tightsSheerness) markTights(root, tights)
+  if (tights && o.tightsSheerness) markTights(root, tights, socks)
   return { root }
 }
 
 // More threads cross the line of sight towards the silhouette. Use the actual posed
 // normal and keep the facing colour as a portable fallback in a standard glTF viewer.
-function markTights(root, dye) {
+function markTights(root, dye, socks) {
+  const exposed = socks ? ['Legs'] : ['Legs', 'Ankles', 'Feet', 'Instep']
   for (const mesh of root.children) {
     if (!mesh.isMesh) continue
     const { geometry, userData } = mesh
-    const spans = ['Legs', 'Ankles', 'Feet', 'Instep'].map(name =>
+    const spans = exposed.map(name =>
       mesh.name === name ? [0, geometry.attributes.position.count] : userData.parts?.[name]).filter(Boolean)
     if (!spans.length) continue
     const mask = new Float32Array(geometry.attributes.position.count)

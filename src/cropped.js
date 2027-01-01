@@ -1,4 +1,4 @@
-import { BufferAttribute, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, MeshStandardMaterial, Triangle, Vector3 } from 'three'
 import { bindRim, hang, openings, rims, secondYarn, upSleeve, vertices } from './clothes.js'
 import { hit } from './hats.js'
 
@@ -183,4 +183,85 @@ export function* cropTrousers(root, mesh, { height, detail, knee }, spent) {
   yield* edge(root, mesh, legs, ring => max(...ring.map(p => p.y)) < hem + 5*mm, { dye: legs.material.color, detail, follow: ['trouser', 'LowerLeg', 90*mm] }, spent)
   const skin = root.getObjectByName('Legs'), points = vertices(skin)
   under(skin, i => points[i].y > hem + 110*mm)
+}
+
+// Leggings flare over shoes. Replace their lower part with knit running straight
+// from the cut to the open rim of the foot. Each rim keeps its own vertices,
+// normals and weights, even when the low-detail cuff has fewer corners.
+function ankleKnit(leggings, foot, calf) {
+  // Ease the loose leggings in over the calf so the sock can narrow gradually.
+  const { position } = leggings.geometry.attributes
+  const cuff = min(...vertices(leggings).map(p => p.y))
+  for (const side of [-1, 1]) {
+    const rim = vertices(leggings).filter(p => p.x*side > 0 && p.y === cuff)
+    const middle = axis => (max(...rim.map(p => p[axis])) + min(...rim.map(p => p[axis])))/2
+    const x = middle('x'), z = middle('z')
+    for (let i = 0; i < position.count; i++) {
+      if (position.getX(i)*side < 0 || position.getY(i) > cuff + calf) continue
+      const scale = .62 + .38*ease(position.getY(i) - cuff, 0, calf)
+      position.setX(i, x + scale*(position.getX(i) - x))
+      position.setZ(i, z + scale*(position.getZ(i) - z))
+    }
+  }
+  leggings.geometry.computeVertexNormals()
+  const sources = [], index = [], geometry = new BufferGeometry()
+  const ring = (piece, side) => {
+    const points = vertices(piece)
+    // The highest opening on this side is the ankle, above any hidden toe
+    // triangles. On leggings the other opening is the waist, spanning both legs.
+    const loops = rims(piece.geometry.index.array).filter(r => r.every(i => points[i].x*side > 0))
+    const top = r => max(...r.map(i => points[i].y))
+    const ids = loops.sort((a, b) => top(b) - top(a))[0]
+    if (piece === foot) ids.reverse()
+    const front = max(...ids.map(i => points[i].z)), start = ids.findIndex(i => points[i].z === front)
+    const row = [...ids.slice(start), ...ids.slice(0, start)].map(i => ({
+      id: sources.push([piece.geometry.attributes, i]) - 1, p: points[i],
+      normal: new Vector3().fromBufferAttribute(piece.geometry.attributes.normal, i)
+    }))
+    return [...row, row[0]]
+  }
+  for (const side of [-1, 1]) {
+    const high = ring(leggings, side), low = ring(foot, side)
+    // The ankle edge climbs steeply over the heel. Of the ways to join the
+    // rims, take the strip whose triangles best follow their surface normals.
+    const face = new Vector3(), normal = new Vector3()
+    function cost(a, b, c) {
+      Triangle.getNormal(a.p, b.p, c.p, face)
+      return (1 - face.dot(normal.copy(a.normal).add(b.normal).add(c.normal).normalize()))**2
+    }
+    const best = high.map(() => [])
+    for (const [i, a] of high.entries()) for (const [j, b] of low.entries()) {
+      if (!i && !j) { best[i][j] = { score: 0 }; continue }
+      const up = i ? best[i-1][j].score + cost(high[i-1], b, a) : Infinity
+      const down = j ? best[i][j-1].score + cost(a, low[j-1], b) : Infinity
+      best[i][j] = { score: min(up, down), up: up < down }
+    }
+    let i = high.length - 1, j = low.length - 1
+    while (i || j) {
+      const a = high[i].id, b = low[j].id
+      index.push(b, a, best[i][j].up ? high[--i].id : low[--j].id)
+    }
+  }
+  for (const [key, a] of Object.entries(foot.geometry.attributes)) {
+    const data = new a.array.constructor(sources.length*a.itemSize)
+    for (const [k, [attrs, i]] of sources.entries()) data.set(attrs[key].array.subarray(i*a.itemSize, (i+1)*a.itemSize), k*a.itemSize)
+    geometry.setAttribute(key, new BufferAttribute(data, a.itemSize, a.normalized))
+  }
+  geometry.setIndex(index)
+  return geometry
+}
+
+export function fitSocks(root, name, height, knit, calf) {
+  const legs = root.getObjectByName(name), socks = legs.clone()
+  socks.name = 'Socks'
+  socks.material = new MeshStandardMaterial({ ...knit, side: legs.material.side })
+  const field = vertices(legs).map(p => p.y - height)
+  if (name === 'Legs') {
+    // Cutting the same edges from both sides gives the cuff identical weights.
+    socks.geometry = legs.geometry.clone()
+    cut(socks, field.map(y => -y))
+  }
+  cut(legs, field)
+  if (name === 'Trousers') socks.geometry = ankleKnit(legs, root.getObjectByName('Instep'), calf)
+  root.add(socks)
 }
