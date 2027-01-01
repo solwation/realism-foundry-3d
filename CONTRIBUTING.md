@@ -50,6 +50,10 @@ Frequent pushes can delay publication until one run has time to finish.
 After all checks pass, [the delivery workflow](.github/workflows/deliver.yml)
 checks that the tested commit still heads main. Once publication starts,
 the release and Pages deployment finish together while newer checks can run.
+Pages follows the release, since the studio shows each model's version and what
+changed. [tools/changelog.js](tools/changelog.js) reads that from the tags, the catalog
+at each tag and the commit titles, so there is no list to keep. Write titles that
+a reader of the studio understands.
 
 GitHub runs [the checks](.github/workflows/checks.yml) on every pull request,
 before the studio and a release are published. They read catalog.json, so

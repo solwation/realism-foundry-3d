@@ -116,6 +116,24 @@ header.topbar {
   white-space: nowrap;
 }
 
+/* Foundry's version in the header and a model's version above its name */
+.version {
+  min-height: 28px;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  pointer-events: auto;
+}
+.version:hover { color: var(--text); border-color: var(--copper); }
+#version { margin-right: auto; }
+#recent { width: auto; flex: none; text-transform: none; }
+
 nav { display: flex; align-items: center; gap: 16px; }
 nav a { text-decoration: none; font-size: 14px; white-space: nowrap; }
 nav a:hover { text-decoration: underline; }
@@ -792,6 +810,22 @@ aside {
   letter-spacing: 0.03em;
 }
 
+.card-thumb[data-change]::before {
+  content: attr(data-change);
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--copper-border);
+  background: var(--copper-soft);
+  color: var(--copper);
+  font-size: 10px;
+  font-weight: 700;
+}
+.card-thumb[data-change="New"]::before { background: var(--copper); color: #fff; }
+
 .card-body {
   padding: 8px 10px 10px;
   display: grid;
@@ -836,6 +870,7 @@ aside {
 #saved.list-view .card-thumb[data-animated="true"]::after {
   display: none;
 }
+#saved.list-view .card-thumb[data-change]::before { top: 1px; left: 1px; padding: 0 4px; font-size: 9px; }
 #saved.list-view .card-body {
   padding: 0;
   flex: 1;
@@ -1127,6 +1162,24 @@ dialog {
 dialog::backdrop { background: rgba(24, 34, 30, 0.65); }
 dialog h2 { font: 400 25px Georgia, serif; margin: 0; }
 dialog p { margin: 10px 0; }
+#changelog { width: min(620px, 94vw); }
+#changelog form { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+#changelog ol { list-style: none; margin: 0; padding: 0; }
+#changelog ol > li { border-top: 1px solid var(--border); padding: 12px 0; }
+#changelog h3 { margin: 0; font-size: 15px; }
+#changelog time { margin-left: 4px; font-weight: 400; font-size: 13px; color: var(--text-muted); }
+#changelog ul { margin: 6px 0; padding-left: 18px; }
+#changelog li p { margin: 6px 0; font-size: 13.5px; }
+#changelog li { overflow-wrap: anywhere; }
+.change-badge {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--copper-border);
+  border-radius: var(--radius-pill);
+  background: var(--copper-soft);
+  color: var(--copper);
+  font-size: 11px;
+}
 .views, .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .views button { flex: 1; min-height: 40px; }
 .views button[aria-pressed=true] { border-color: var(--copper); background: var(--surface-selected); }
@@ -1404,6 +1457,11 @@ dialog p { margin: 10px 0; }
 }
 
 @media (max-width: 500px) {
+  /* The version stands under the name, so the header keeps its height. */
+  header.topbar { position: relative; }
+  .brand { padding-bottom: 14px; }
+  .brand img { margin-bottom: -14px; }
+  #version { position: absolute; top: 31px; left: 56px; min-height: 24px; padding: 0 2px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
   dialog { padding: 14px; font-size: 14px; }
   dialog button { padding: 9px 7px; }
   .views, .actions, .corrections { gap: 5px; }

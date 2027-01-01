@@ -70,7 +70,7 @@ export function searcher({ saved, recipes, tags = {} }) {
 }
 
 export const sorts = { best: 'Best match', name: 'Name', category: 'Category' }
-const plain = { query: '', category: '', section: '', tags: [], sort: 'best', animated: false }
+const plain = { query: '', category: '', section: '', tags: [], sort: 'best', animated: false, recent: '' }
 
 /**
  * browse(view) returns the entries to show and, for each tag, how many there
@@ -105,12 +105,12 @@ export function readView(params, catalog) {
   const category = places.some(([group]) => group === get('category')) ? get('category') : ''
   const section = category && places.some(([group, part]) => group === category && part === get('section')) ? get('section') : ''
   const tags = [...new Set(get('tags').split(','))].filter(tag => Object.hasOwn(catalog.tags ?? {}, tag))
-  return { query: get('q').slice(0, 100), category, section, tags, sort: Object.hasOwn(sorts, get('sort')) ? get('sort') : 'best', animated: get('animated') === '1' }
+  return { query: get('q').slice(0, 100), category, section, tags, sort: Object.hasOwn(sorts, get('sort')) ? get('sort') : 'best', animated: get('animated') === '1', recent: ['any', 'new', 'added', 'changed'].includes(get('recent')) ? get('recent') : '' }
 }
 /** Writes a view to the address, without what is at its default, and keeps the rest of it. */
 export function writeView(url, view) {
-  const { query, category, section, tags, sort, animated } = { ...plain, ...view }, result = new URL(url)
-  const values = { q: query.trim(), category, section, tags: tags.join(), sort: sort === 'best' ? '' : sort, animated: animated ? '1' : '' }
+  const { query, category, section, tags, sort, animated, recent } = { ...plain, ...view }, result = new URL(url)
+  const values = { q: query.trim(), category, section, tags: tags.join(), sort: sort === 'best' ? '' : sort, animated: animated ? '1' : '', recent }
   for (const [key, value] of Object.entries(values)) value ? result.searchParams.set(key, value) : result.searchParams.delete(key)
   return result
 }

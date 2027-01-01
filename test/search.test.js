@@ -77,11 +77,11 @@ test('tags in a group widen, groups narrow, and the counts tell what a tag would
   assert.equal(library({ saved: [{ path: 'x' }] })({ sort: 'name' }).found.length, 1, 'an older catalog has no tags')
 })
 test('an address keeps the view and nothing unknown', () => {
-  const view = { query: 'räksmörgås & co', category: 'Bar', section: 'Bar tools', tags: ['steel', 'cocktail'], sort: 'name', animated: true }
+  const view = { query: 'räksmörgås & co', category: 'Bar', section: 'Bar tools', tags: ['steel', 'cocktail'], sort: 'name', animated: true, recent: 'added' }
   const url = writeView('https://example.test/a/?studioBuild=1#library', view)
   assert.deepEqual(readView(url.searchParams, catalog), view)
   assert.equal(url.hash, '#library')
   assert.equal(writeView(url, {}).href, 'https://example.test/a/?studioBuild=1#library')
   assert.deepEqual(readView(new URLSearchParams('category=X&section=Bar tools&tags=steel,x,steel&sort=toString'), catalog),
-    { query: '', category: '', section: '', tags: ['steel'], sort: 'best', animated: false })
+    { query: '', category: '', section: '', tags: ['steel'], sort: 'best', animated: false, recent: '' })
 })

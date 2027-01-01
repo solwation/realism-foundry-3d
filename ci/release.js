@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { modelVersions } from '../tools/changelog.js'
 
 const parts = version => version.split('.').map(Number)
 const newer = (a, b) => { const i = a.findIndex((n, k) => n !== b[k]); return i >= 0 && a[i] > b[i] }
@@ -21,25 +22,6 @@ export function releaseNotes(commits) {
     const text = body.filter(line => !/^(Co-Authored-By|Claude-Session|Signed-off-by): |^(Fixes|Closes|Refs) #\d+$/i.test(line)).join('\n')
     return ['## ' + title, text.replace(/\n{3,}/g, '\n\n').trim()].filter(Boolean).join('\n\n')
   }).join('\n\n') + '\n'
-}
-
-/** The release that last changed any of these files. changes holds [version, changed files] for each release, oldest first. */
-export const lastChange = (changes, files) => changes.findLast(([, changed]) => files.some(file => changed.includes(file)))?.[0]
-
-/**
- * A version for every sync module and every model. It is the release that last changed its files, so a project
- * has an update when the version is higher than the one in its foundry.lock.json.
- * modules maps a module to its files, kinds lists the models in catalog.json and source reads a file in src.
- */
-export function modelVersions(changes, modules, kinds, source) {
-  const versions = Object.fromEntries(Object.entries(modules).map(([name, files]) => [name, lastChange(changes, [...files, 'LICENSE'])]))
-  const models = Object.fromEntries(kinds.map(kind => {
-    const makes = file => new RegExp(`^export function ${kind}\\b`, 'm').test(source(file))
-    const [module] = Object.keys(modules).filter(name => modules[name].some(makes)).sort((a, b) => modules[a].length - modules[b].length)
-    if (!module) throw Error('No sync module delivers ' + kind)
-    return [kind, { version: versions[module], module }]
-  }))
-  return { schemaVersion: 1, release: changes.at(-1)[0], models, modules: versions }
 }
 
 /** The first line of the notes: what a project may have to update. */

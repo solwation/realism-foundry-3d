@@ -42,10 +42,12 @@ import { segmentPanel } from './segments.js'
 import { computeCameraFrame, disposeObject } from './framing.js'
 import { createLibraryIndex } from './library.js'
 import { library as browser, readView, sorts, writeView } from './search.js'
+import { changelogDialog, historyOf, recentReleases, recentState, states } from './changelog.js'
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('#stage canvas'), status = $('status')
 const factories = {clock,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+let releases = [], changes = null
 let catalog, kind, params, root, active, renderer, close = false, photoSkin = null, contextLost = false
 const camera = new T.PerspectiveCamera(36, 1, .001, 80)
 const scene = new T.Scene(), controls = new OrbitControls(camera, canvas)
@@ -324,11 +326,22 @@ function describe(update = true) {
   const meta = active ? lib?.get(active) : null
   $('stage-category').hidden = !meta
   if (meta) $('stage-category').textContent = `${meta.group} · ${meta.section}`
+  showVersion()
   $('recipe').textContent = JSON.stringify({ kind, options: params }, null, 2)
   $('copy').textContent = 'Copy JSON'
   for (const b of $('saved').querySelectorAll('button')) {
     b.setAttribute('aria-pressed', String(b._entry === active))
   }
+}
+
+// The version of the model on screen. Opens what has changed in it.
+function showVersion() {
+  const entry = active ?? { kind }, history = historyOf(releases, entry), button = $('model-version')
+  button.hidden = !history.length
+  if (!history.length) return
+  button.textContent = 'v' + history[0].version
+  button.ariaLabel = `Version ${history[0].version}. Show what changed in ${$('title').textContent}`
+  button.onclick = () => changes.model($('title').textContent, entry)
 }
 
 const hint = 'Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
@@ -797,6 +810,7 @@ async function start() {
   const categoryChips = $('category-chips'), animFilter = $('filter-animated')
   const browse = browser(catalog)
   let filtered = lib.items, currentPage = 1, animatedOnly = false, tags = []
+  const recent = $('recent'), recently = new Map()
 
   function choices(select, label, values) {
     select.replaceChildren(new Option(label, ''), ...[...new Set(values)].map(v => new Option(v, v)))
@@ -874,7 +888,7 @@ async function start() {
   }
 
   function updateMatchStatus() {
-    const narrowed = !!(search.value.trim() || category.value || animatedOnly || tags.length)
+    const narrowed = !!(search.value.trim() || category.value || animatedOnly || recent.value || tags.length)
     $('clear').hidden = !narrowed
     $('search-clear').hidden = !search.value
     $('matches').textContent = !narrowed
@@ -887,6 +901,14 @@ async function start() {
       chip.setAttribute('aria-pressed', String(category.value === val))
     }
     animFilter.setAttribute('aria-pressed', String(animatedOnly))
+  }
+
+  // The badge is text in the style sheet, so the card keeps its name and gets a description.
+  function badge(button) {
+    const state = recently.get(button._entry)
+    if (!state) return
+    button.querySelector('.card-thumb').dataset.change = states[state]
+    button.setAttribute('aria-description', states[state])
   }
 
   function renderPage() {
@@ -931,6 +953,7 @@ async function start() {
       body.append(titleEl)
 
       button.append(wrap, body)
+      badge(button)
       button.onclick = () => {
         savedScrollTop = $('scroll-panel').scrollTop
         if (mobilePortraitMQ.matches && page === 'library') {
@@ -955,8 +978,9 @@ async function start() {
   // The address keeps the view for a shared link and for back and forward.
   // A choice is a step back, while typing stays in the same one.
   function filter(step = false) {
-    const view = { query: search.value, category: category.value, section: sub.value, tags, sort: sort.value, animated: animatedOnly }
-    const { found, counts } = browse(view, animatedOnly ? hasAnimation : undefined)
+    const view = { query: search.value, category: category.value, section: sub.value, tags, sort: sort.value, animated: animatedOnly, recent: recent.value }
+    const { found, counts } = browse(view, entry => (!animatedOnly || hasAnimation(entry)) &&
+      (!recent.value || !releases.length || (recent.value === 'any' ? recently.has(entry) : recently.get(entry) === recent.value)))
     filtered = found.map(lib.get)
     currentPage = 1
     renderPage()
@@ -994,15 +1018,16 @@ async function start() {
     tags = view.tags
     sort.value = view.sort
     animatedOnly = view.animated
+    recent.value = view.recent
     filter()
   }
   category.onchange = () => { sections(); filter(true) }
-  sub.onchange = sort.onchange = () => filter(true)
+  sub.onchange = sort.onchange = recent.onchange = () => filter(true)
   search.oninput = () => filter()
   $('search-clear').onclick = () => { search.value = ''; filter(); search.focus() }
   animFilter.onclick = () => { animatedOnly = !animatedOnly; filter(true) }
   $('clear').onclick = () => {
-    search.value = category.value = ''
+    search.value = category.value = recent.value = ''
     animatedOnly = false
     tags = []
     sections()
@@ -1129,7 +1154,7 @@ async function start() {
         updatePressed()
         $('title').textContent = ''
         $('source').textContent = ''
-        $('stage-category').hidden = true
+        $('stage-category').hidden = $('model-version').hidden = true
         $('location').textContent = `${catalog.saved.length} models · Select one to preview`
         $('browse-prompt').hidden = false
         $('stage').ariaBusy = 'false'
@@ -1195,6 +1220,27 @@ async function start() {
     camera.position.fromArray(previous.offset).multiplyScalar(controls.maxDistance).add(controls.target)
     controls.update()
     $('scroll-panel').scrollTop = previous.scroll
+  }
+  // The history waits until the first model is up. The studio works without it.
+  const loaded = fetch(asset('./changelog.json'), { priority: 'low' }).then(reply => reply.ok ? reply.json() : []).catch(() => []).then(list => {
+    releases = list
+    changes = changelogDialog($('changelog'), releases, kind => $('kind').querySelector(`[value="${kind}"]`)?.textContent ?? kind)
+    if (!releases.length) return
+    for (const entry of catalog.saved) {
+      const state = recentState(releases, entry)
+      if (state) recently.set(entry, state)
+    }
+    $('version').textContent = 'v' + releases[0].version
+    recent.title = `What happened in the last ${recentReleases} releases`
+    recent.hidden = false
+    if (recent.value) filter()
+    else for (const button of $('saved').children) badge(button)
+    if (kind && !$('download').disabled) showVersion()
+  })
+  $('version').onclick = async () => {
+    await loaded
+    if (releases.length) changes.foundry()
+    else setStatus('This is a local build without release history.', true)
   }
   watchUpdates(previous, () => {
     if (photoSkin || draft.photo) return 'Väntar medan du använder en fotobaserad hud.'

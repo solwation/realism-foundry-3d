@@ -12,6 +12,7 @@
     <img src="./icon.png" width="32" height="32" alt="">
     <strong>Realism Foundry 3D</strong>
   </a>
+  <button id="version" type="button" class="version" aria-haspopup="dialog" title="What is new">{{release}}</button>
   <nav class="sections" aria-label="Studio">
     <a href="#library">Model library</a>
     <a href="#tools">Tools</a>
@@ -37,6 +38,7 @@
           <div class="caption-meta">
             <small id="source"></small>
             <span id="stage-category" class="stage-badge" hidden></span>
+            <button id="model-version" type="button" class="version" aria-haspopup="dialog" title="What changed in this model" hidden></button>
           </div>
           <h1 id="title"></h1>
         </div>
@@ -163,6 +165,13 @@
               <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               Animated
             </button>
+            <select id="recent" class="filter-chip" aria-label="Recent changes" hidden>
+              <option value="">New and old</option>
+              <option value="any">New or changed</option>
+              <option value="new">New</option>
+              <option value="added">Additions</option>
+              <option value="changed">Changed</option>
+            </select>
             <span id="matches" role="status" aria-live="polite"></span>
             <button id="clear" type="button" class="link-btn" hidden>Clear filters</button>
           </div>
@@ -296,6 +305,13 @@
   <p>Automatic copying is unavailable. Select and copy the address below.</p>
   <input aria-label="Model link" readonly>
   <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<dialog id="changelog" aria-labelledby="changelog-title">
+  <form method="dialog"><h2 id="changelog-title"></h2><button class="close-btn" aria-label="Close">×</button></form>
+  <p></p>
+  <ol></ol>
+  <button type="button" class="older">Show older</button>
 </dialog>
 
 <dialog id="photos" aria-labelledby="photos-title">

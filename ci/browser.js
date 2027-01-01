@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { catalog, choicesOf } from './cases.js'
 import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
+import { checkChanges } from './changes.js'
 import { inspect } from './glb.js'
 import { listen, preview, root } from './preview.js'
 
@@ -258,6 +259,7 @@ async function check(browser, base, view) {
   step = 'share a model'
   await showBrowse()
   await checkSharing(browser, page, views[view], shoot, note)
+  await checkChanges(browser, base, views[view], (at, name) => at.screenshot({ path: join(folder, view + '-' + name + '.png') }))
   if (process.argv[4] === '--sharing') {
     await photoSkin()
     assert.deepEqual(problems, [])

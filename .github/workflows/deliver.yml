@@ -54,8 +54,10 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    needs: current
-    if: needs.current.outputs.ready == 'true'
+    # The studio shows the release and its changes, which it reads from the tags. Publish it also when nothing
+    # was released, or when the release failed: then the last one that exists is shown.
+    needs: [current, release]
+    if: ${{ !cancelled() && needs.current.outputs.ready == 'true' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -64,6 +66,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

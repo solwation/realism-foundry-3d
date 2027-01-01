@@ -4,6 +4,7 @@ import { stripTypeScriptTypes } from 'node:module'
 import { dirname, relative } from 'node:path'
 import catalog from '../catalog.json' with { type: 'json' }
 import { thumbnailPathFor } from '../site/library.js'
+import { changelog, readReleases, usersOf } from './changelog.js'
 
 rmSync('dist',{recursive:true,force:true})
 function copy(file,dest=file){
@@ -14,7 +15,7 @@ copy('catalog.json')
 copy('icon.png')
 copy('LICENSE','LICENSE.txt')
 copy('node_modules/three/LICENSE','three-LICENSE.txt')
-for (const name of ['studio.js','studio-light.js','framing.js','library.js','search.js','style.css','updates.js']) copy('site/'+name,name)
+for (const name of ['studio.js','studio-light.js','framing.js','library.js','search.js','changelog.js','style.css','updates.js']) copy('site/'+name,name)
 copy('site/playback.js')
 for (const entry of catalog.saved) {
   copy(entry.path)
@@ -36,6 +37,10 @@ for (const file of ['clock-detail.js','objects.js','timber.js','slab.js','parque
   writeFileSync('dist/src/'+file.replace('.ts','.js'),text.replaceAll(".ts'",".js'"))
 }
 
+// What each release changed, from the tags. Without tags the studio says that it is a local build.
+const releases = changelog(readReleases(), usersOf(catalog), catalog)
+writeFileSync('dist/changelog.json', JSON.stringify(releases))
+
 // Fingerprint what Pages will serve, independent of the package version and
 // build time. The timestamp only orders deployments, including rollbacks.
 const files = readdirSync('dist', { recursive:true, withFileTypes:true })
@@ -52,6 +57,7 @@ for(const file of files.filter(path=>path.endsWith('.js'))){
 }
 const html = readFileSync('site/index.html','utf8')
   .replace('<html ', '<html data-build="{{build}}" data-built="{{built}}" ')
+  .replace('{{release}}',releases.length?'v'+releases[0].version:'Local build')
   .replaceAll('./icon.png',version('/icon.png'))
   .replace('./catalog.json',version('/catalog.json'))
   .replace('./style.css',version('/style.css'))
