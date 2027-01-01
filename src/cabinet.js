@@ -64,7 +64,7 @@ export function cabinet(options = {}) {
   if (!Number.isInteger(bare) || !inside(bare, 0, kinds.length)) throw RangeError('bare is the number of a section without shelves, or 0')
   if (typeof shares !== 'string' || (shares && (!hinge || !/^\d+(,\d+){0,3}$/.test(shares) || shares.split(',').length !== kinds.length))) throw RangeError('Use one whole number per section, e.g. 2,3, with opening: hinge')
   const split = shares ? shares.split(',').map(Number) : kinds.map(() => 1), whole = split.reduce((a, b) => a + b)
-  if (hinge ? !split.every(part => inside(width*part/whole, .3, .7)) : !inside(section, .6, 1.2)) throw RangeError(hinge ? 'Each section needs 30 to 70 cm' : 'Each section needs 60 to 120 cm')
+  if (hinge ? !split.every(part => inside(width*part/whole, .3, .9)) : !inside(section, .6, 1.2)) throw RangeError(hinge ? 'Each section needs 30 to 90 cm' : 'Each section needs 60 to 120 cm')
   const low = detail === 'low', edge = .0009, root = new T.Group(); root.name = 'Cabinet'
   const wood = colour === 'white' ? finish('Wood', WOOD.white, .47) : veneer({ name: 'Wood', low, color: WOOD[colour], sheen: .5 })
   if (wood.map) { const { data } = wood.map.image; for (let i = 0; i < data.length; i++) data[i] += (255 - data[i])*.5 }

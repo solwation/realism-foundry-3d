@@ -400,11 +400,11 @@
         "shelves":{"integer":true,"min":0,"max":5,"default":2},
         "plinth":{"min":0.04,"max":0.3,"default":0.095},
         "opening":{"enum":["slide","hinge"],"default":"slide"},
-        "base":{"enum":["plinth","legs","squareLegs"],"default":"plinth"},
-        "look":{"enum":["flush","cover","shadow"],"default":"flush"},
-        "hinges":{"type":"text","max":4,"default":""},
-        "shares":{"type":"text","max":15,"default":""},
-        "bare":{"integer":true,"min":0,"max":4,"default":0},
+        "base":{"enum":["plinth","legs","squareLegs"],"default":"plinth","when":{"opening":["hinge"]}},
+        "look":{"enum":["flush","cover","shadow"],"default":"flush","when":{"opening":["hinge"]}},
+        "hinges":{"type":"text","max":4,"default":"","samples":["lll","rlr"],"when":{"opening":["hinge"]}},
+        "shares":{"type":"text","max":15,"default":"","samples":["8,9,8","9,8,8"],"when":{"opening":["hinge"]}},
+        "bare":{"integer":true,"min":0,"max":4,"maxWith":{"doors":"wood,wood,wood,glass"},"default":0},
         "colour":{"enum":["oak","darkOak","white"],"default":"oak"},
         "detail":{"enum":["low","high"],"default":"high"}
       }

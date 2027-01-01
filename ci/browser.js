@@ -525,7 +525,9 @@ async function check(browser, base, view) {
   }
   await slide()
   // What an option depends on is a size, shown in millimetres, or a choice.
-  const metres = text => text === '' || isNaN(text) ? text : text / 1000, shown = value => typeof value === 'number' ? value * 1000 : value
+  // Sliders for sizes are in millimetres. Counts are shown as they are.
+  const count = (kind, key) => catalog.recipes[kind].parameters[key].integer
+  const metres = (kind, key, text) => text === '' || isNaN(text) ? text : text / (count(kind, key) ? 1 : 1000), shown = (kind, key, value) => typeof value === 'number' && !count(kind, key) ? value * 1000 : value
   const tried = offered.filter(part.takes)
   for (const kind of tried) {
     step = kind
@@ -550,14 +552,14 @@ async function check(browser, base, view) {
       if (needs.length && !await control.isDisabled()) note('can be moved without effect')
       for (const [other, choices] of needs) await set(other, choices[0])
       if (await control.isDisabled()) note('cannot be moved')
-      for (const other of Object.keys({ ...p.minWith, ...p.maxWith })) before[other] = metres(await page.locator('#option-' + other).inputValue())
+      for (const other of Object.keys({ ...p.minWith, ...p.maxWith })) before[other] = metres(kind, other, await page.locator('#option-' + other).inputValue())
       const values = p.type === 'colour' ? choicesOf(p).map(colour => [colour]) : p.samples?.map(text => [text]) ?? await control.evaluate(e => e.tagName === 'SELECT' ? [...e.options].map(o => [o.value]) : [[e.min, 'minWith'], [e.max, 'maxWith']])
       for (const [value, extra] of [...values, [start, 'start']]) {
         step = `${kind} ${key}=${value}`
         // Sizes that depend on each other pass through states that do not fit, so set the value last.
-        for (const [other, size] of Object.entries(extra === 'start' ? before : p[extra] ?? {})) await set(other, shown(size))
+        for (const [other, size] of Object.entries(extra === 'start' ? before : p[extra] ?? {})) await set(other, shown(kind, other, size))
         await set(key, value)
-        if (extra === 'start') for (const [other, size] of Object.entries(before)) await set(other, shown(size))
+        if (extra === 'start') for (const [other, size] of Object.entries(before)) await set(other, shown(kind, other, size))
         const status = await page.locator('#status').textContent()
         if (!status.startsWith('Drag to orbit')) note('the studio says "' + status + '"')
         const used = JSON.parse(await page.locator('#recipe').textContent()).options[key]

@@ -56,7 +56,7 @@ test('only glazed doors can be seen through', () => {
 
 const sideboard = { width: 1.6, depth: .4, height: .8, plinth: .19, doors: 'wood,glass,wood', shelves: 1, bare: 2, opening: 'hinge', base: 'legs' }
 test('a sideboard stands on legs, and its doors swing clear of each other', () => {
-  for (const detail of ['low', 'high']) for (const options of [{}, { base: 'plinth' }, { width: .6, doors: 'wood' }]) {
+  for (const detail of ['low', 'high']) for (const options of [{}, { base: 'plinth' }, { width: .6, doors: 'wood' }, { width: 2.451 }]) {
     const { root, doors, shelves } = cabinet({ ...sideboard, detail, bare: options.doors ? 0 : 2, ...options }), box = new Box3().setFromObject(root, true)
     near(box.min.y, 0); near(box.max.y, .8); near(box.max.z - box.min.z, .4); near(box.max.x - box.min.x, options.width ?? 1.6)
     // Air under the body on legs, seen from the front between them.

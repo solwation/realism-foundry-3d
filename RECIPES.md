@@ -5017,7 +5017,7 @@ behind or in front of its neighbour. Open one of a pair at a time. Two open
 doors only change places.
 
 `opening: "hinge"` gives flush doors without grips in one body of boards. A section
-is then 30 to 70 cm wide. The last door of several hangs on the right, and the
+is then 30 to 90 cm wide. The last door of several hangs on the right, and the
 others on the left. `slideDoor` opens these too. `base: "legs"` stands it on four
 round legs and needs hinged doors. `plinth` is then the height of the legs.
 `bare` is the number of a section without shelves, or 0.
