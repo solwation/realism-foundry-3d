@@ -3267,6 +3267,12 @@ Everything is in the person's own frame: metres and radians, +Z ahead, +X to the
 - `seat.ring` `{ y, radius }` puts the feet on a stool's ring. `seat.clear` `{ x, z, radius }` keeps them beside a table's foot.
 - To drink, call `poseTrunk(pose)`, bring the glass to `mouthAt(point)` and call `poseLimbs(pose)`.
 - The hand turns a little round a glass to meet the forearm. Pass `round: false` for a handle.
+- For a head drag, call `turnHead(pose, side, up, tilt)` after setting `pose.trunk`.
+  It writes `pose.head` from absolute angles in radians relative to the trunk.
+  Positive values turn left, look up and tip the crown to the right, respectively.
+  The animation limits are 1.25 sideways, 0.6 up or 0.78 down, and 0.5 for tilt.
+  Combined turns share one limit. `turnHead(pose, 0)` looks straight ahead.
+  Setting the quaternion directly still leaves the angles to the host.
 - Set `pose.feet.left.ankle` or `pose.feet.right.ankle` while dragging. The knee bends forward,
   the shoe follows the shin and the other leg keeps its pose. The target stops at the floor,
   the joint limits or the length of the leg. Read the resulting `leftFoot` or `rightFoot` bone

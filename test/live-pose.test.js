@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Matrix4, Quaternion, Vector3 } from 'three'
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import { pixelRows } from '../ci/pixels.js'
 import { packFigure, unpackFigure } from '../src/figure-parcel.js'
 import { gazeRange } from '../src/human-face.js'
-import { ankleHeight, livePose, newPose, seatedPose, seatFeet, twistOf, withinGaze } from '../src/live-pose.js'
+import { ankleHeight, livePose, newPose, seatedPose, seatFeet, turnHead, twistOf, withinGaze } from '../src/live-pose.js'
 import { partBox } from '../src/merged-figure.js'
 import { child, human } from '../src/people.js'
 
@@ -540,5 +540,39 @@ test('drag either ankle within reach and let go without moving the planted foot'
     show(live, pose)
     live.reset()
     assert.ok(at(live, 'leftFoot').distanceTo(live.poser.rest.get('leftFoot')) < 1e-6)
+  }
+})
+
+test('turn a head from the trunk without adding up three extreme turns', () => {
+  for (const make of [human, child]) {
+    const live = livePose(make(low).root), pose = poseOf(live)
+    const trunk = about(up, .59).multiply(about(v(1, 0, 0), -.14))
+    pose.trunk.copy(trunk)
+    const head = pose.head
+    const check = (side, above, tilt, scale) => {
+      turnHead(pose, side, above, tilt)
+      assert.equal(pose.head, head)
+      assert.ok(pose.trunk.equals(trunk))
+      const expected = trunk.clone().multiply(new Quaternion().setFromEuler(new Euler(-above*scale, side*scale, tilt*scale, 'YXZ')))
+      near(head.angleTo(expected), 0, 1e-6)
+      show(live, pose)
+      for (const [name, share] of [['neck', .4], ['head', .86]]) {
+        near(facing(live, name).angleTo(trunk.clone().slerp(expected, share)), 0, 1e-6)
+      }
+    }
+    check(.4, .18, -.07, 1)
+    for (const sign of [-1, 1]) {
+      check(5*sign, 0, 0, 1.25/5)
+      check(0, 5*sign, 0, (sign > 0 ? .6 : .78)/5)
+      check(0, 0, 5*sign, .5/5)
+      check(1.25*sign, .6, -.5*sign, 1/Math.sqrt(3))
+      assert.ok(live.root.getObjectByName('leftEye').quaternion.angleTo(new Quaternion()) > .05)
+    }
+    check(0, 0, 0, 1)
+    for (const bad of [NaN, Infinity, '0']) {
+      assert.throws(() => turnHead(pose, .4, bad), /angle/)
+      assert.ok(head.equals(trunk))
+    }
+    live.reset()
   }
 })

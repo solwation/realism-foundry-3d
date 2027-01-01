@@ -1,4 +1,4 @@
-import { Box3, MathUtils, Matrix4, Quaternion, Vector3, Skeleton } from 'three'
+import { Box3, Euler, MathUtils, Matrix4, Quaternion, Vector3, Skeleton } from 'three'
 import { contacts, restPlan } from './body-contact.js'
 import { expressionRanges, gazeRange, humanFace } from './human-face.js'
 import { figurePart } from './merged-figure.js'
@@ -53,6 +53,15 @@ export function twistOf({ x, y, z, w }, axis) {
 export function withinGaze(side, up) {
   const far = Math.hypot(side/gazeRange.side, up/(up > 0 ? gazeRange.up : gazeRange.down)), k = far > .98 ? .98/far : 1
   return [side*k, up*k]
+}
+
+const headAngles = new Euler()
+/** Aim the head relative to the trunk in radians. A long drag keeps its
+ * direction, sharing one limit across a turn, a nod and a sideways tilt. */
+export function turnHead({ trunk, head }, side, up = 0, tilt = 0) {
+  if (!Number.isFinite(side) || !Number.isFinite(up) || !Number.isFinite(tilt)) throw RangeError('Expected finite head angles')
+  const scale = 1/Math.max(1, Math.hypot(side/1.25, up/(up > 0 ? .6 : .78), tilt/.5))
+  return head.setFromEuler(headAngles.set(-up*scale, side*scale, tilt*scale, 'YXZ')).premultiply(trunk)
 }
 
 /** How high the ankle of a `shoe` is, turned `pitch` with the toes down and bent back flat by `flex`, its lowest point on the floor. */
