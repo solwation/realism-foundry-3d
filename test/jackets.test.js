@@ -268,3 +268,36 @@ test('a turned forearm and a bent hand bring no skin through a long sleeve, and 
     }
   }
 })
+
+test('a coat shares its hip seam and follows the lap on adult and child, live and from GLB', async () => {
+  installCanvas()
+  assert.ok(part(human({ jacket: 'coat' }).root, 'Coattails'))
+  assert.ok(!part(human({ jacket: 'coat', shirt: 'none' }).root, 'Coattails'))
+  for (const [make, clothes] of [[human, {}], [child, { age: 9, bottom: 'skirt' }]]) for (const detail of ['low', 'high']) {
+    const { root } = make({ ...base, ...clothes, detail, jacket: 'coat', jacketColour: '#986044', jacketPattern: 'checks' })
+    const tails = part(root, 'Coattails')
+    assert.equal(tails.material.map.name, 'checks')
+    assert.equal(tails.material.color.getHex(), part(root, 'Jacket').material.color.getHex())
+    assert.equal(part(root, 'Fastenings').geometry.attributes.position.count, 3*(detail === 'low' ? 18 : 70))
+    assert.equal(tails.skeleton.bones.filter(b => /^Skirt\d/.test(b.name)).length, 72)
+    assert.equal(!!part(root, 'Skirt'), !!clothes.bottom)
+    const data = await new GLTFExporter().parseAsync(root, { binary: true })
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(data, '')
+    for (const model of [root, scene]) {
+      model.updateMatrixWorld(true)
+      const cloth = part(model, 'Coattails'), world = name => part(model, name).getWorldPosition(new Vector3())
+      const knee = world('leftLowerLeg'), long = world('leftUpperLeg').distanceTo(knee)
+      const hem = Math.min(...placed(cloth).map(p => p.y))
+      assert.ok(hem > knee.y && hem < knee.y + .22*long, 'the hem sits just above the knee')
+      for (const action of humanActions(model)) {
+        action.sample(action.duration*({ Walk: .8, Run: .25, Sit: 1 }[action.name] ?? 0))
+        model.updateMatrixWorld(true)
+        const key = p => p.toArray().map(x => Math.round(x*1e5)).join()
+        const upper = new Set(placed(part(model, 'Jacket')).map(key)), lower = placed(cloth)
+        assert.ok(lower.filter(p => upper.has(key(p))).length > 12, action.name + ' opens the seam')
+        if (action.name === 'Sit') assert.ok(Math.max(...lower.map(p => p.z)) > world('hips').z + .65*long, 'the coat falls across the lap')
+        action.reset()
+      }
+    }
+  }
+})

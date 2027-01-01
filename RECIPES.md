@@ -291,7 +291,7 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
   `'none'`. Skirts and dresses include opaque knit leggings underneath — no underwear
   and no bare body surface under clothes.
 - **Clothes & accessories:** `top` (`t-shirt`, `tank-top`, `long-sleeve`, `button-up`, `hoodie`), `sleeves` (`rolled`,
-  `elbow`, `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, with `jacketColour` and
+  `elbow`, `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, `coat`, with `jacketColour` and
   `jacketPattern`), `bottom` (`trousers`, `shorts`, `skirt`, `dress`), hair, skin tones, glasses,
   and hats use the same option
   names as `human`, including all 18 named cloth colours and custom `#rrggbb` hex
@@ -2516,13 +2516,13 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **braces** defaults to `none`. Choose `leather` for Bavarian-style leather suspenders with a
   front chest bar, brass buckles and trouser waistband clips over a tucked shirt. **bracesColour**
   is `brown` (default), `tan`, `black` or `oxblood`. They are left out on a tank top.
-- **jacket** defaults to `none`. Choose `blazer`, open over any top, or `zip`, closed up to the chest.
+- **jacket** defaults to `none`. Choose an open `blazer`, a longer `coat` or a `zip` closed up to the chest.
   **jacketColour** uses the clothing palette and **jacketPattern** the patterns of a shirt.
-  On a blazer, **lapelColour** defaults to `jacket` to match its cloth. Choose a colour for
+  On a blazer or coat, **lapelColour** defaults to `jacket` to match its cloth. Choose a colour for
   satin facings. **waistcoat** defaults to `none`. Choose a colour to add two buttoned
-  fronts between the shirt and blazer. Both take named cloth colours or `#rrggbb`.
+  fronts between the shirt and jacket. Both take named cloth colours or `#rrggbb`.
   **pocketSquare** (`none`, `folded`, `peaked`, with **pocketSquareColour** from the clothing palette,
-  default `white`) adds a breast welt pocket and silk pocket square on a `blazer`, and **lapelFlower**
+  default `white`) adds a breast welt pocket and silk pocket square on a `blazer` or `coat`, and **lapelFlower**
   (`none`, `red`, `white`, `ochre`, `purple`) adds a boutonniere in the left lapel.
   Without a shirt it is left out. See [Jackets, roll-neck and long sleeves](#jackets-roll-neck-and-long-sleeves).
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on `t-shirt`, `tank-top`, `long-sleeve`, `polo`,
@@ -3448,14 +3448,15 @@ The meshes are `Tie` and `Scarf`. A long tie has 1,720 triangles, a bow tie 2,23
 ```sh
 npm run make -- human festive.glb '{"hat":"santa","shirt":"white","top":"button-up","jacket":"blazer","jacketColour":"navy","lapelColour":"#dfa937","waistcoat":"wine","tie":"bow","smile":0.5}'
 npm run make -- human blazer.glb '{"top":"button-up","shirt":"white","jacket":"blazer","tie":"long","pocketSquare":"peaked","lapelFlower":"red"}'
+npm run make -- human coat.glb '{"hair":"side-parting","top":"roll-neck","shirt":"charcoal","trousers":"navy","jacketColour":"#986044","shoeStyle":"leather","shoes":"black","jacket":"coat"}'
 npm run make -- human zip.glb '{"jacket":"zip","jacketColour":"sand","detail":"low","meshes":"merged","skeleton":"humanoid"}'
 npm run make -- human jumper.glb '{"top":"christmas-jumper","shirt":"red"}'
 npm run make -- human braces.glb '{"top":"button-up","shirt":"white","sleeves":"long","braces":"leather","trousers":"charcoal"}'
 ```
 
 The [blazer](examples/blazer.glb) shows one over a roll-neck. [A jacket](src/jackets.js) is the surface of the
-shirt moved out 9–10 mm at 1.75 m and cut open in front, so it follows every body and goes with the same
-bones and the same swing of the hem. A blazer has lapels, a turned-down collar, two buttons and pocket flaps,
+shirt moved out 9–10 mm for short cuts or 16 mm for a coat at 1.75 m and cut open in front. It follows
+the same bones down to the waist. A blazer has lapels, a turned-down collar, two buttons and pocket flaps,
 and shows the cuffs of a button-up; optional `pocketSquare` (`folded` or `peaked`) and `lapelFlower` sit on
 the left breast welt and lapel. A zip jacket has a stand collar and drawn-in cuffs. [Outfits](src/outfits.js)
 adds `tucked` shirts into the trouser waistband, `braces` (leather straps with a chest bar, brass buckles
@@ -3463,11 +3464,23 @@ and waistband clips), and `top: "christmas-jumper"` (Fair Isle knit with ribbed 
 hem). The cloth and skin under a jacket or long sleeve are not drawn, apart from the opening and a little
 way in under its edges, so they cannot come through when an arm bends. An elbow can bend to 150°.
 
-Both jackets work with trousers, skirt and dress, on both `human` and `child`. A scarf lies over the jacket
-or roll-neck and a tie sits under an open blazer or tucked inside a closed zip jacket. A tie is omitted on
+The open coat uses the same lapels and pockets with tapered sleeves, three 19 mm horn buttons
+and turned edges with a darker facing. The lower panels (`Coattails`) join the jacket at the waist
+and end about 6 cm above the knee on a 1.75 m adult. They share the [skirt](src/skirt.js) support
+and its 72 joints even with a skirt or dress underneath. The panels spread over the lap and the back
+lifts clear of a bent knee. This approximates a firm cloth at 1–5 m. Deep folds and extreme poses
+can bring the lining into contact with the hands or clothes underneath.
+
+At high detail the coat example above has 46,679 triangles and exports to 2,587,660 bytes,
+2,513 triangles and 95,972 bytes more than the same figure in a blazer. At low detail on a
+seated nine-year-old in a skirt the coat adds 992 triangles and 46,444 bytes over a blazer.
+Each adds one mesh for the panels in `parts` mode.
+
+All cuts work with trousers, skirt and dress, on both `human` and `child`. A scarf lies over the jacket
+or roll-neck. A tie shows under a blazer or coat and tucks inside a closed zip jacket. A tie is omitted on
 a `t-shirt`, `tank-top`, `long-sleeve`, `roll-neck`, `hoodie` or `christmas-jumper`. A hood lies outside a jacket,
 which then has no collar of its own if it is a zip jacket, and loose hair goes down inside it. A long sleeve or jacket leaves out `watch` and `bracelet`,
-which it would cover. When a figure sits, up to 4.5 % of the lowest 9 cm of the jacket lies more than 3 mm
+which it would cover. When a figure sits, up to 4.5 % of the lowest 9 cm of a short jacket lies more than 3 mm
 inside the fold of the lap.
 
 The meshes are `Jacket`, `Fastenings`, `PocketSquare`, `LapelFlower`, `Braces`, `BracesHardware`, and long
