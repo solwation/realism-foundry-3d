@@ -188,6 +188,10 @@ function frame(bounds) {
   player.resetPan()
   bounds ??= new T.Box3().setFromObject(root, true)
   const framed = computeCameraFrame(bounds, kind, params, camera.aspect)
+  // Keep the grazing muzzle clear of the link above the player.
+  if (kind === 'pony' && params.pose === 'graze' && matchMedia('(max-width: 700px)').matches) {
+    framed.position.set(1.2, .18, .38).multiplyScalar(framed.distance).add(framed.target)
+  }
   controls.target.copy(framed.target)
   let d = framed.distance
   const eyes = partBox(root, 'Eyes')
@@ -736,7 +740,7 @@ function fields() {
           $('option-top').focus()
         }
         enable()
-        generate((kind === 'mussel' && key === 'pose') || (['fish', 'bird'].includes(kind) && ['species', 'pose'].includes(key)) || (kind === 'duck' && ['bird', 'pose'].includes(key)) || natural || newStyle || (['waterfront', 'blasterGear', 'sandToys'].includes(kind) && key === 'item') || (kind === 'blaster' && key === 'style') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass')
+        generate((kind === 'pony' && ['build', 'size', 'pose'].includes(key)) || (kind === 'mussel' && key === 'pose') || (['fish', 'bird'].includes(kind) && ['species', 'pose'].includes(key)) || (kind === 'duck' && ['bird', 'pose'].includes(key)) || natural || newStyle || (['waterfront', 'blasterGear', 'sandToys'].includes(kind) && key === 'item') || (kind === 'blaster' && key === 'style') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass')
       }
     } else {
       const k = p.integer ? 1 : 1000

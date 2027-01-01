@@ -4286,21 +4286,32 @@ and ajar mussel take 138 kB and 326 kB respectively.
 npm run make -- pony pony.glb '{"pose":"walk","blanket":"blue"}'
 ```
 
-Import pony from the pony sync module. It returns root, body (PonyMesh)
-and skeleton. The nose points along +Z and the hooves start at Y = 0.
-The three sizes scale the same 22-joint skeleton. Estimated withers are
-1.32 m for medium (default), 1.12 m for small and 1.46 m for large.
-Coat choices are bay (default), grey and chestnut. The optional blue or wine
-winter blanket follows Joint_Body as a rigid garment. It defaults to none.
+Import pony from the pony sync module. It returns root, body (PonyMesh),
+skeleton and stride. Add root to the scene so PonyDetails shares the same
+22 joints. The nose points along +Z and the hooves start at Y = 0.
+
+Choose build for proportions. Estimated medium withers are 1.32 m for
+gotland (default, retaining the original scale), 1.02 m for shetland,
+1.44 m for riding and 0.96 m for foal. These are artistic estimates,
+not breed standards. Size small and large multiply those by 1.12/1.32
+and 1.46/1.32. For a Gotland type around 1.25 m, scale the medium root
+and its travel by 1.25/1.32. Choose bay (default), grey or chestnut for
+coat. Season winter adds coat depth and softens reflections. Summer is
+the default. The optional blue or wine blanket follows Joint_Body as a
+rigid garment. It defaults to none.
 
 Choose look (default), graze, walk, trot or rest for pose. Each GLB starts
-in that pose and carries the matching loop, vertex colours and roughness.
-Walk takes 1.2 s, trot 0.76 s and the other loops 2.5 s. The host supplies
-travel, terrain adjustment, sound and behaviour.
+in that pose with the matching loop. Advance along local +Z by stride
+metres per loop (also root.userData.stride). A medium Gotland walks
+0.84 m in 1.2 s or trots 1.18 m in 0.76 s. The other loops take 2.5 s
+and stay put. Match travel to animation time to keep the feet planted.
+The host supplies terrain adjustment, sound and behaviour.
 
-Full (default) has 9,848 triangles, light 3,132. Both need one opaque draw
-and no textures. The blanket adds 70 triangles and one draw. The saved
-walking example takes 406 kB. Use light for distant ponies.
+Full (default) uses two draws and two 256 px square hair maps. Adults
+cost 18,922 triangles and the foal 17,622. Light uses two draws without
+textures and 4,738 or 4,510 triangles respectively. Four light adults
+total 18,952 triangles and eight draws. A blanket adds one draw and
+3,072 triangles in full or 936 in light. The saved walk takes 1.18 MB.
 
 ## Shark
 

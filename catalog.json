@@ -791,6 +791,8 @@
       "origin":"ground Y=0, nose toward +Z",
       "example":{"pose":"walk","blanket":"blue"},
       "parameters":{
+        "build":{"enum":["gotland","shetland","riding","foal"],"default":"gotland"},
+        "season":{"enum":["summer","winter"],"default":"summer"},
         "coat":{"enum":["bay","grey","chestnut"],"default":"bay"},
         "size":{"enum":["medium","small","large"],"default":"medium"},
         "pose":{"enum":["look","graze","walk","trot","rest"],"default":"look"},
