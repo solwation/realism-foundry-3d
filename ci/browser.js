@@ -661,6 +661,22 @@ async function check(browser, base, view) {
       for (const [i, [other]] of needs.entries()) await set(other, idle[i])
     }
     if (kind === 'human' || kind === 'child') {
+      const previous = page.viewportSize()
+      for (const [width, height] of view === 'phone' ? [[320, 568], [393, 659]] : [[768, 900], [1440, 900]]) {
+        await page.setViewportSize({ width, height })
+        const face = page.locator('#face'), share = page.locator('#share')
+        for (const close of [true, false]) {
+          const a = await face.boundingBox(), b = await share.boundingBox()
+          assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y,
+            kind + ' Face overlaps Copy link at ' + width)
+          const player = await page.locator('#animations').boundingBox()
+          if (player) assert.ok(Math.max(a.y + a.height, b.y + b.height) <= player.y, kind + ' controls covered by player')
+          await share.click({ trial: true })
+          await face.click()
+          assert.equal(await face.getAttribute('aria-pressed'), String(close))
+        }
+      }
+      await page.setViewportSize(previous)
       for (const meshes of ['parts', 'merged']) {
         step = 'face view of ' + meshes
         const merged = meshes === 'merged'

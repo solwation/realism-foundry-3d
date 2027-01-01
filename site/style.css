@@ -1352,6 +1352,15 @@ dialog p { margin: var(--space-10) 0; }
   .stage-tools { order: 2; margin-left: auto; position: relative; }
   /* Leave the head clear in the short preview above the editor. */
   body:not(.viewer) .stage-tools #face { position: absolute; right: 0; top: calc(100% + 6px); }
+  /* The short editor can put Copy link at the height of the second tool row. */
+  body.page-tools main:has(#face:not([hidden])) {
+    grid-template-rows: max(260px, 42%) minmax(0, 1fr);
+  }
+  .page-tools #stage:has(#face:not([hidden])) .viewer-action-btns {
+    order: -1;
+    margin-inline: 0 auto;
+  }
+  .page-tools #stage:has(#face:not([hidden])) #share { padding-inline: var(--space-6); font-size: var(--compact); }
   body:not(.viewer) #parts .with-finger { display: none; }
   .caption { order: 3; flex: 1 0 100%; }
   /* Without the library button the name stands beside the tools, clear of the model. */
