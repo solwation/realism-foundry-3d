@@ -151,9 +151,11 @@ export function ownBody(p, mesh, size, hands) {
       const shape = shapes[side === 'left' ? 0 : 1], { satSeen: seen, sat } = shape
       way.copy(toward).applyQuaternion(shape.back)
       const at = clamp(along*bands - .5, 0, bands - 1), band = Math.min(bands - 2, Math.floor(at)), k = Math.round((Math.atan2(way.x, way.z)/(2*Math.PI) + 1)*sectors)
+      const most = band => Math.max(...[-1, 0, 1].map(by => seen[band*sectors + (k + by)%sectors]))
+      // The skin may be gone under a skirt. Then the nearest there is counts.
       const from = band => {
-        const most = Math.max(...[-1, 0, 1].map(by => seen[band*sectors + (k + by)%sectors]))
-        return most ? Math.sqrt(most) : sat[band*sectors + k%sectors]
+        for (let by = 0; by < bands; by++) for (const near of [band + by, band - by]) if (near >= 0 && near < bands && most(near)) return Math.sqrt(most(near))
+        return sat[band*sectors + k%sectors]
       }
       return lerp(from(band), from(band + 1), at - band) + (wears ? lies : 0)
     },

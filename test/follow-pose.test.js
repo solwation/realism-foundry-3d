@@ -5,10 +5,11 @@ import '../tools/node-canvas.js'
 import { followPose, newTargets } from '../src/follow-pose.js'
 import { solveFeet } from '../src/foot-contact.js'
 import { child, human } from '../src/people.js'
+import { skirtHanger } from '../src/skirt.js'
 import { poses, stands, targetsOf } from './follow-poses.js'
 
 const low = { detail: 'low', meshes: 'merged', skeleton: 'humanoid' }, sides = ['left', 'right'], made = new Map()
-const people = { adult: [human, {}], tall: [human, { figure: 1, height: 2 }], small: [human, { figure: 0, height: 1.55, jacket: 'blazer' }], child: [child, {}] }
+const people = { adult: [human, {}], tall: [human, { figure: 1, height: 2 }], small: [human, { figure: 0, height: 1.55, jacket: 'blazer' }], skirt: [human, { figure: 0, bottom: 'skirt' }], child: [child, {}] }
 function person(name) {
   if (!made.has(name)) { const [make, options] = people[name], { root } = make({ ...low, ...options }); made.set(name, { root, live: followPose(root, { stands }) }) }
   const one = made.get(name); one.live.reset(); return one
@@ -77,8 +78,9 @@ test('the pelvis lies down with the trunk, and a free foot keeps the bend of the
 })
 
 test('an empty hand on its own thigh lies flat on the cloth, and one that holds something stays', () => {
-  for (const name of ['adult', 'small']) {
+  for (const name of ['adult', 'small', 'skirt']) {
     const one = person(name), targets = show(one, targetsOf(poses.riding)), { root } = one
+    if (name === 'skirt') { skirtHanger(root, root.getObjectByName('Figure').skeleton).hang(); root.updateMatrixWorld(true) }
     const mesh = root.getObjectByName('Figure'), { position, skinIndex } = mesh.geometry.attributes, names = mesh.skeleton.bones.map(bone => bone.name), point = new Vector3()
     mesh.skeleton.update()
     const from = at(root, 'leftUpperLeg'), axis = at(root, 'leftLowerLeg').sub(from).normalize(), palm = at(root, 'leftMiddleProximal'), along = palm.clone().sub(from).dot(axis)
@@ -88,7 +90,7 @@ test('an empty hand on its own thigh lies flat on the cloth, and one that holds 
       const bone = names[skinIndex.getX(i)]
       mesh.localToWorld(mesh.getVertexPosition(i, point))
       if (Math.abs(point.clone().sub(from).dot(axis) - along) > .045) continue
-      if (bone === 'leftUpperLeg' && Math.abs(point.x - palm.x) < .05) top = Math.max(top, point.y)
+      if ((bone === 'leftUpperLeg' || /^Skirt/.test(bone)) && Math.abs(point.x - palm.x) < .05) top = Math.max(top, point.y)
       if (/^left(Hand|Middle|Index|Ring)/.test(bone)) under = Math.min(under, point.y)
     }
     assert.ok(under - top > -.02 && under - top < .03, `${name}: the hand is ${under - top} over the thigh`)
