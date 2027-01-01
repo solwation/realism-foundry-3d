@@ -2744,7 +2744,10 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   and the metal case of `watch`. Choosing a metal without wearing jewellery leaves the figure
   unchanged.
 - **tie** defaults to `none`. Choose `long` or `bow` with the top `polo` or `button-up`, since a tie
-  needs a collar. With a t-shirt, roll-neck or christmas-jumper it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
+  needs a collar. A tie closes a button-up shirt around the neck. Choose **collar** `standard`
+  for a folded collar or `wing` for two short turned tips. Without a tie the collar stays open.
+  On a button-up shirt **shirtButtons** can be `buttons` (default) or `studs` for black shirt studs with gold rims.
+  With a t-shirt, roll-neck or christmas-jumper it is left out. **tieColour** uses the clothing palette and **tiePattern** is `plain`, `stripes` or `dots`.
   **tieAccent** is the colour of the stripes or dots: a cloth colour, `#rrggbb`, or `auto` (the default), a paler or darker yarn to suit **tieColour**.
   **tieKnot** is the middle of a bow tie: a cloth colour, `#rrggbb`, or `tie` (the default), the tie's own cloth.
 - **scarf** defaults to `none`. `loop` goes once round the neck with both ends down the front, over

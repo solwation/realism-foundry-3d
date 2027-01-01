@@ -100,11 +100,14 @@ test('tails and plaits retain their depth over a scarf and clear the collar', ()
   }
 })
 
-test('without them a person is the same, and with them only long hair moves', () => {
+test('without them a person is the same, and with them only long hair and the collar change', () => {
   const plain = human({ ...base, hair: 'bob' }).root, colours = human({ ...base, hair: 'bob', tieColour: 'red', tiePattern: 'dots', scarfColour: 'green', scarfPattern: 'checks' }).root, worn = human({ ...base, hair: 'bob', tie: 'bow', scarf: 'loop' }).root
   assert.deepEqual(colours.children.map(m => m.name), plain.children.map(m => m.name))
   assert.deepEqual(worn.children.map(m => m.name).filter(name => !['Tie', 'Scarf'].includes(name)), plain.children.map(m => m.name))
-  for (const { name, geometry } of plain.children) if (geometry && name !== 'Hair') for (const other of [colours, worn]) assert.deepEqual(part(other, name).geometry.attributes.position.array, geometry.attributes.position.array, name)
+  for (const { name, geometry } of plain.children) if (geometry && name !== 'Hair') for (const other of [colours, worn]) {
+    if (name === 'Tailoring' && other === worn) assert.notDeepEqual(part(other, name).geometry.attributes.position.array, geometry.attributes.position.array)
+    else assert.deepEqual(part(other, name).geometry.attributes.position.array, geometry.attributes.position.array, name)
+  }
 })
 
 test('a tie without a collar and a scarf without a shirt are left out, and unknown choices refused', () => {

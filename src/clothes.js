@@ -113,18 +113,23 @@ export function bindTo(mesh, points) {
       near.sort((a, b) => a[1] - b[1])
       if (near.length > 6) near.pop()
     }
-    const share = new Map()
-    for (const [i, d] of near) for (let k = 4*i; k < 4*i+4; k++) {
-      const b = skinIndex.array[k]
-      share.set(b, (share.get(b) ?? 0) + skinWeight.array[k]/d)
-    }
-    const most = [...share].sort((a, b) => b[1]-a[1]).slice(0, 4)
-    while (most.length < 4) most.push([0, 0])
-    const total = most.reduce((s, [, w]) => s+w, 0)
-    const weights = most.map(([, w]) => Math.round(w/total*255))
-    weights[0] += 255 - weights.reduce((s, w) => s+w, 0)
-    return [most.map(([b], i) => weights[i] ? b : 0), weights]
+    return weightedTies(mesh, near, true)
   }
+}
+
+function weightedTies(mesh, samples, inverse = false) {
+  const { skinIndex, skinWeight } = mesh.geometry.attributes
+  const share = new Map()
+  for (const [i, factor] of samples) for (let k = 4*i; k < 4*i+4; k++) {
+    const b = skinIndex.array[k]
+    share.set(b, (share.get(b) ?? 0) + (inverse ? skinWeight.array[k]/factor : skinWeight.array[k]*factor))
+  }
+  const most = [...share].sort((a, b) => b[1]-a[1]).slice(0, 4)
+  while (most.length < 4) most.push([0, 0])
+  const total = most.reduce((s, [, w]) => s+w, 0)
+  const weights = most.map(([, w]) => Math.round(w/total*255))
+  weights[0] += 255 - weights.reduce((s, w) => s+w, 0)
+  return [most.map(([b], i) => weights[i] ? b : 0), weights]
 }
 
 function* trim(mesh, name, material, bind, draw, follow) {
@@ -186,9 +191,89 @@ export function frontAt(index, points, width) {
   }
 }
 
+// A continuous stand sewn to the shirt. Measure outwards from inside the
+// neck so the underside of the chin cannot be mistaken for the throat.
+function* fastened(part, rim, centre, ink, mm, z, fit, spent) {
+  const { skin, index, length, wing, anchors, snug } = fit, wall = [], faces = []
+  for (let i = 0; i < index.length; i += 3) {
+    if (!(i % 768) && spent()) yield
+    const a = skin[index[i]]
+    if (Math.abs(a.y - centre.y) < 120*mm && Math.abs(a.x) < 160*mm) {
+      faces.push(i)
+      wall.push(...a.toArray(), ...skin[index[i+1]].toArray(), ...skin[index[i+2]].toArray())
+    }
+  }
+  const stand = yield* mapped(rim, p => {
+    const way = new Vector3(p.x-centre.x, 0, p.z-centre.z).normalize()
+    const front = Math.max(0, way.z)
+    const high = p.y + mm*(26 + front*(6 + 14*length))
+    const at = (y, ease) => {
+      const o = new Vector3(centre.x, y, centre.z), contact = {}, r = hit(wall, o, way, contact)
+      const q = o.addScaledVector(way, Number.isFinite(r) ? r + ease*mm : Math.hypot(p.x-centre.x, p.z-centre.z))
+      // Match the exact surface triangle when the head bows or turns.
+      if (contact.weights) anchors.set(q, contact.weights.map((w, k) => [index[faces[contact.face]+k], w]))
+      return q
+    }
+    const edge = at(high, 4), mid = at((p.y+high)/2, 5)
+    const roll = edge.clone().addScaledVector(way, 3*mm)
+    roll.y -= mm
+    return { p, way, mid, edge, roll }
+  }, spent)
+  panel(part, [
+    stand.map(({ p }) => [p, ink(.72)]),
+    stand.map(({ mid }) => [mid, ink(.86)]),
+    stand.map(({ edge }) => [edge, ink(1)]),
+    stand.map(({ roll, edge }) => [roll, ink(.94), edge])
+  ])
+  // The shirt dips below the throat here. Continue the band over the
+  // seam onto the placket, just as the open collar covers its sides.
+  const bib = [...stand.slice(-4), ...stand.slice(0, 5)]
+  panel(part, [
+    bib.map(({ mid }) => [mid, ink(.87)]),
+    bib.map(({ p, mid }) => {
+      const q = p.clone()
+      q.z = Math.max(q.z + 2*mm, mid.z)
+      return [q, ink(.9), p]
+    }),
+    bib.map(({ p }) => {
+      const q = p.clone()
+      q.y -= 12*mm
+      q.z = z(q.x, q.y) + 2*mm
+      return [q, ink(.83), p]
+    })
+  ], false)
+  fit.throat = stand[0].edge
+  // Leave the buttoned band visible behind the knot. A wing collar turns
+  // down only at its two tips. A regular collar folds all the way round.
+  const leaves = wing ? [stand.slice(1, 6), stand.slice(-5)] : [stand.slice(1)]
+  for (const leaf of leaves) {
+    const ends = leaf.map(({ p, way, roll }, i) => {
+      const along = Math.min(i, leaf.length-1-i)
+      const tip = Math.max(0, 1 - along/5)
+      const q = p.clone().addScaledVector(way, (snug ? 1 : 6)*mm)
+      q.x += Math.sign(p.x)*tip*(snug ? 5 : 26)*mm
+      q.y -= (tip*34 - 4)*mm
+      if (wing) {
+        const f = way.z
+        q.lerp(roll, 1 - f*.65)
+        q.y = roll.y - mm*(6 + 23*tip)
+        q.x += Math.sign(p.x)*12*tip*mm
+      }
+      if (way.z > 0) q.z = Math.max(q.z, z(q.x, q.y) + (snug ? 2 : 7)*mm)
+      return q
+    })
+    panel(part, [
+      leaf.map(({ roll, edge }) => [roll, ink(1), edge]),
+      leaf.map(({ p, roll, way, mid }, i) => [snug ? p : roll.clone().lerp(ends[i], .5).addScaledVector(way, 5*mm), ink(.94), mid]),
+      ends.map((q, i) => [q, ink(.83), leaf[i].p]),
+      ends.map((q, i) => [q.clone().addScaledVector(leaf[i].way, -2*mm), ink(.47), leaf[i].p])
+    ], false)
+  }
+}
+
 // UntappdBolaget's standing collar, turnover and cuff bands, sized on the
 // openings of this particular shirt. Dimensions in mm at 1.75 m. `snug` keeps them close to the shirt, inside a zip jacket.
-function* tailoring(part, index, points, { neck, sleeves, hem, sleeveDye }, dye, mm, buttoned, room, spent, tuck, snug) {
+function* tailoring(part, index, points, { neck, sleeves, hem, sleeveDye }, dye, mm, buttoned, room, spent, tuck, snug, fit, studs) {
   const ink = factor => dye.clone().multiplyScalar(factor)
   if (!buttoned) for (const sleeve of sleeves) {
     const centre = mean(sleeve)
@@ -204,7 +289,8 @@ function* tailoring(part, index, points, { neck, sleeves, hem, sleeveDye }, dye,
   const z = frontAt(index, points, 125*mm)
   const start = neck.indexOf(front)
   const around = [...neck.slice(start), ...neck.slice(0, start+1)]
-  panel(part, yield* mapped([[0, 0, .58], [26, -5, .67], [27, -2, 1], [24, 2, .9], [0, snug ? 9 : 19, .78], [-2, snug ? 8 : 18, .46]], ([up, off, tone], row) =>
+  if (fit) yield* fastened(part, around.slice(0, -1), centre, ink, mm, z, fit, spent)
+  else panel(part, yield* mapped([[0, 0, .58], [26, -5, .67], [27, -2, 1], [24, 2, .9], [0, snug ? 9 : 19, .78], [-2, snug ? 8 : 18, .46]], ([up, off, tone], row) =>
     around.map((p, i) => {
       const along = Math.min(i, neck.length-i)
       const point = Math.max(0, 1 - Math.abs(along-1)/5)
@@ -242,7 +328,8 @@ function* tailoring(part, index, points, { neck, sleeves, hem, sleeveDye }, dye,
       const a = i*turn/length
       return [stitch(mm*radius*Math.sin(a), top-mm*(drop-radius*Math.cos(a)), lift), new Color(colour)]
     })
-    panel(part, room ? [row(6, 2, 0x645b51), row(6, 6, 0xf3ebda), row(1, 6, 0xe7d5b1)] : [row(6, 2, 0x645b51), row(6, 5, 0xcac1aa), row(5, 6, 0xf3ebda), row(1, 6, 0xe7d5b1), row(.8, 3, 0x514b44)])
+    if (studs) panel(part, [row(5, 2, 0x393026), row(5, 6, 0xd8b676), row(4, 6, 0x1d1b19), row(.1, 7, 0x09090c)])
+    else panel(part, room ? [row(6, 2, 0x645b51), row(6, 6, 0xf3ebda), row(1, 6, 0xe7d5b1)] : [row(6, 2, 0x645b51), row(6, 5, 0xcac1aa), row(5, 6, 0xf3ebda), row(1, 6, 0xe7d5b1), row(.8, 3, 0x514b44)])
   }
 }
 
@@ -1043,12 +1130,12 @@ export function coverNeck(body, rest, ring, top) {
   }))
 }
 
-export function* dressHuman(root, { top, sleeves: length, jacket, pattern, ...o }, mesh, { rest, follow, tuck, arms: places, coarse, jacketDye, pocketSquareDye, facing, vest }, spent) {
+export function* dressHuman(root, { top, sleeves: length, jacket, pattern, ...o }, mesh, { rest, follow, tuck, arms: places, skinIndex, coarse, jacketDye, pocketSquareDye, facing, vest }, spent) {
   const { height, detail } = o, jacketed = jacket !== 'none', christmas = top === 'christmas-jumper', jersey = top === 'long-sleeve', hooded = top === 'hoodie', long = hooded || top === 'roll-neck' || christmas || jersey || top === 'button-up' && length === 'long'
   const braced = o.braces && o.braces !== 'none'
   if (top === 't-shirt' && pattern === 'plain' && !jacketed && !braced) return
   const shirt = root.getObjectByName('Shirt'), dye = shirt.material.color.clone(), mm = height/1750
-  let sleeves
+  let sleeves, fit
   if (top !== 't-shirt' || jacketed || braced) {
     const points = vertices(shirt), index = shirt.geometry.index.array, cut = openings(index, points)
     const buttoned = top === 'button-up', knitted = hooded || top === 'roll-neck' || christmas
@@ -1091,7 +1178,9 @@ export function* dressHuman(root, { top, sleeves: length, jacket, pattern, ...o 
       if (part.points.length) sleeves = yield* mesh('Sleeves', part, { name: knitted || jersey ? 'jersey' : 'poplin', side: DoubleSide, roughness: christmas ? .92 : .84 }, i => { const a = part.anchors[i]; return Array.isArray(a) ? a : shirtTies(a) }, 1)
     }
     if (buttoned || top === 'polo') {
-    yield* trim(mesh, 'Tailoring', buttoned ? 'poplin' : 'rib knit', shirtTies, part => tailoring(part, index, points, { ...cut, sleeves: jacketed ? [] : cut.sleeves, sleeveDye: pattern === 'two-tone' ? secondYarn(dye) : dye }, dye, mm, buttoned, detail === 'low', spent, tuck, jacket === 'zip'), follow)
+    if (buttoned && o.tie !== 'none') fit = { skin, index: skinIndex ?? body.geometry.index.array, length: o.neck, wing: o.collar === 'wing', snug: jacket === 'zip', anchors: new Map() }
+    const bind = p => fit?.anchors.has(p) ? weightedTies(body, fit.anchors.get(p)) : shirtTies(p)
+    yield* trim(mesh, 'Tailoring', buttoned ? 'poplin' : 'rib knit', bind, part => tailoring(part, index, points, { ...cut, sleeves: jacketed ? [] : cut.sleeves, sleeveDye: pattern === 'two-tone' ? secondYarn(dye) : dye }, dye, mm, buttoned, detail === 'low', spent, tuck, jacket === 'zip', fit, buttoned && o.shirtButtons === 'studs'), follow)
     if (under) mark(root.getObjectByName('Tailoring'), vertices(root.getObjectByName('Tailoring')).map(under))
     if (buttoned) {
       // A sharp bend compresses skin and cloth differently. Omit only the
@@ -1131,4 +1220,5 @@ export function* dressHuman(root, { top, sleeves: length, jacket, pattern, ...o 
   if (christmas) christmasKnit(shirt, sleeves, dye, mm)
   else if (pattern === 'two-tone') twoTone(shirt, sleeves, mm)
   else if (pattern !== 'plain') fabric(shirt, sleeves, pattern)
+  return fit?.throat
 }
