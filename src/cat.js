@@ -26,6 +26,10 @@ export const motions = {
   Stretch: [3, t => ({ chest: 1 - .85*wave(t), tail: .7*wave(t) }), true],
   Sit: [.9, t => ({ hips: 1 - settle(t), wrap: settle(t) })],
   Groom: [1.5, t => ({ hips: 0, groom: 1, lick: wave(t), eyes: .5, jaw: .25*(1 - wave(t)) }), true],
+  // The mouth stays at the ground while the head nods over the food.
+  Eat: [.8, t => ({ eat: 1 - .1*wave(t), jaw: .5*wave(t), eyes: .6 }), true],
+  Swat: [.7, t => ({ hips: 0, swat: Math.sin(Math.PI*t)**2, nod: .2*Math.sin(Math.PI*t)**2, tilt: .3*Math.sin(Math.PI*t)**2 })],
+  Pounce: [.6, t => ({ crouch: Math.max(0, 1 - 4*t), pounce: Math.sin(Math.PI*Math.max(0, t - .1)/.9)**2, earLeft: -.1, earRight: -.1 })],
   'Curl up': [2.6, t => { const k = settle(t); return { hips: 1 - Math.min(1, 2*k), chest: 1 - Math.min(1, 2*k), curl: Math.max(0, 2*k - 1), eyes: 1 - Math.max(0, 2*k - 1) } }],
   Sleep: [3.6, t => ({ hips: 0, chest: 0, curl: 1, eyes: 0, breath: .003*wave(t) }), true],
   Carried: [3, t => ({ hips: 0, held: 1, turn: .2*Math.sin(2*Math.PI*t), wag: .15*Math.sin(2*Math.PI*t) }), true]
@@ -38,9 +42,9 @@ const kind = {
   eye: { open: [.63, .47], slit: .34, tilt: .13, thin: .7, aside: .13, liner: [1, 1, .9, .5, .2, .06, 0] }
 }
 
-/** One cat, facing +Z with the paws on Y=0. Returns { root, joints, setPose, withers, box, stride }.
+/** One cat, facing +Z with the paws on Y=0. Returns { root, joints, setPose, withers, nose, box, stride }.
  * joints holds the named bones. setPose moves the whole cat and keeps its feet on the ground.
- * stride(run) is how far it comes in one stride, in metres. */
+ * nose() is where the tip of its nose is in the world. stride(run) is how far it comes in one stride, in metres. */
 export function cat(options) { return drain(catSteps(options)) }
 
 /** The same cat for a host that spreads the work over several frames. It yields wherever `spent()` is true.

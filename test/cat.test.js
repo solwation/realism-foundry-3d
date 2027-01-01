@@ -9,6 +9,8 @@ import { cat, catSteps, motions, poses, standing } from '../src/cat.js'
 import { ages, bodyOf, breeds, partsOf } from '../src/cat-body.js'
 import { coats } from '../src/cat-coat.js'
 import { catSkinSteps, jointNames } from '../src/cat-skin.js'
+import { dog } from '../src/dog.js'
+import { breeds as dogs } from '../src/dog-body.js'
 import { bodySteps } from '../src/four-legs-body.js'
 import { drain } from '../src/steps.js'
 
@@ -19,7 +21,7 @@ const placesOf = ({ root, joints }) => { root.updateMatrixWorld(true); return Ob
 const triangles = ({ root }) => { let sum = 0; root.traverse(m => { if (m.isMesh) sum += (m.geometry.index ?? m.geometry.attributes.position).count/3 }); return sum }
 
 test('every cat and kitten is one closed skin that is the same on both sides', () => {
-  for (const kind of kinds) for (const coarse of [1.6, 2.8]) {
+  for (const kind of kinds) for (const coarse of [1.6, 2.8, 5]) {
     const name = Object.values(kind).join(' ') + ' ' + coarse, { position, index, normal } = drain(bodySteps({ partsOf }, bodyOf(kind), coarse)), edges = new Set(), next = new Map()
     for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) edges.add(index[i + k]*1e6 + index[i + (k + 1) % 3])
     for (const e of edges) {
@@ -68,6 +70,10 @@ test('a walking and a running cat keep a standing paw where it is', () => {
       before = now
     }
     assert.deepEqual([...stood].sort(), feet.toSorted(), run ? 'runs' : 'walks')
+    made.setPose({ run, strides: 7.3, halt: 1 })
+    const still = placesOf(made)
+    made.setPose({ run })
+    for (const [name, p] of Object.entries(placesOf(made))) assert.ok(p.distanceTo(still[name]) < 1e-6, 'halts in the middle of a stride')
   }
 })
 
@@ -89,6 +95,40 @@ test('the cat curls into a ring, lifts a paw to its mouth, and turns each ear by
     const now = Object.values(at({ hips: 0, chest: 0, curl: i/200 }))
     if (last) assert.ok(Math.max(...now.map((p, k) => p.distanceTo(last[k]))) < .1*h, 'jump at ' + i)
     last = now
+  }
+})
+
+test('a cat eats from the ground, swats, pounces and looks up from where it stands', () => {
+  const paws = ['FrontPawLeft', 'FrontPawRight', 'HindPawLeft', 'HindPawRight']
+  for (const kind of kinds) {
+    const made = cat({ ...kind, detail: 'distant' }), h = made.withers, name = Object.values(kind).join(' '), at = state => { made.setPose({ ...standing, ...state }); return { ...placesOf(made), nose: made.nose(), low: boxOf(made).min.y } }
+    for (const hips of [0, 1]) {
+      const rest = at({ hips }), eats = at({ hips, eat: 1 })
+      assert.ok(eats.nose.y > .01*h && eats.nose.y < .2*h, `${name} holds its nose ${eats.nose.y/h} above the ground`)
+      // The tail of a long-haired cat and the chin may brush the ground.
+      assert.ok(eats.low > -.035*h, `${name} goes ${eats.low/h} below the ground`)
+      for (const paw of paws) assert.ok(eats[paw].distanceTo(rest[paw]) < .12*h, `${name} moves its ${paw} as it eats`)
+      const swats = at({ hips, swat: 1 })
+      assert.ok(swats.FrontPawLeft.y > rest.FrontPawLeft.y + .15*h && swats.FrontPawLeft.z > rest.FrontPawLeft.z + .3*h, name + ' reaches out')
+      for (const paw of paws.slice(1)) assert.ok(swats[paw].distanceTo(rest[paw]) < 1e-6, name + ' stands on the others')
+      const up = at({ hips, nod: -.5 }), down = at({ hips, nod: .5 })
+      assert.ok(up.nose.y > rest.nose.y + .1*h && down.nose.y < rest.nose.y - .1*h && up.Chest.distanceTo(rest.Chest) < 1e-6, name + ' looks up and down')
+    }
+    const rest = at({}), leaps = at({ pounce: 1 })
+    for (const paw of paws.slice(0, 2)) assert.ok(leaps[paw].y > rest[paw].y + .2*h, name + ' lifts its front')
+    for (const paw of paws.slice(2)) assert.ok(leaps[paw].distanceTo(rest[paw]) < .05*h, name + ' stands on its hind paws')
+  }
+})
+
+test('a distant cat or dog is one plain draw that moves like the others', () => {
+  for (const [make, kind] of [...kinds.map(kind => [cat, kind]), ...['labrador', 'spitz'].filter(breed => dogs[breed]).map(breed => [dog, { breed }])]) {
+    const made = make({ ...kind, detail: 'distant' }), meshes = [], name = Object.values(kind).join(' ')
+    made.root.traverse(m => { if (m.isMesh) meshes.push(m) })
+    assert.equal(meshes.length, 1, name)
+    assert.ok(!meshes[0].material.map && !meshes[0].geometry.attributes.uv, name + ' needs no picture')
+    assert.ok(triangles(made) < 8000, `${name} has ${triangles(made)}`)
+    const other = make({ ...kind, ...light }), [a, b] = [boxOf(made), boxOf(other)]
+    if (make === cat) assert.ok(a.min.distanceTo(b.min) < .2*made.withers && a.max.distanceTo(b.max) < .2*made.withers, name + ' has the same size')
   }
 })
 

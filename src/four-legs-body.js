@@ -102,5 +102,7 @@ export function torsoOf(b) {
 export function* bodySteps(kind, b, coarse = 1, spent = never) {
   const { parts, frame } = kind.partsOf(b, coarse > 2 ? 1.6 : 1)
   const front = frame.on([0, 0, frame.zz(20)])[2], back = b.tail.base[1] - b.tail.length, half = 1.06*Math.max((front - back)/2, b.withers*.75), unit = .16*b.build**.8, levels = Math.ceil(Math.log2(2*half/unit))
-  return { ...yield* skinSteps(parts.map(p => ({ ...p, cell: p.cell*coarse })), { centre: [0, unit*2**(levels - 1) - .28*half, (front + back)/2], size: unit*2**levels, levels }, spent), parts, frame }
+  // Thin legs and tails stay whole however large the other triangles are.
+  const thin = b.build**.8, cell = c => c < .6*thin ? Math.min(c*coarse, Math.max(1.7*(b.bone ?? 1), 2.8*c)) : c*coarse
+  return { ...yield* skinSteps(parts.map(p => ({ ...p, cell: cell(p.cell) })), { centre: [0, unit*2**(levels - 1) - .28*half, (front + back)/2], size: unit*2**levels, levels }, spent), parts, frame }
 }

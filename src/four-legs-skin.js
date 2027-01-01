@@ -2,7 +2,7 @@ import { bodySteps } from './four-legs-body.js'
 import { never } from './steps.js'
 
 // The skin of an animal on four legs and what moves it, in plain numbers. Nothing here needs Three.js, so a worker can do it.
-export const details = { full: 1.6, light: 2.8 }
+export const details = { full: 1.6, light: 2.8, distant: 5 }
 /** How much thicker the thin parts are, so that a coarse skin still finds them. */
 export const coarse = detail => details[detail] > 2 ? 1.6 : 1
 const LIMBS = ['Ear', 'EarTip', 'UpperLid', 'LowerLid', 'Shoulder', 'UpperArm', 'Forearm', 'Wrist', 'FrontPaw', 'Thigh', 'Shin', 'Hock', 'HindPaw']

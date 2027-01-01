@@ -4417,7 +4417,7 @@ npm run make -- dog visitor.glb '{"breed":"dachshund","pose":"sitting","collar":
 - **collar** is `none`, `leather`, `black`, `red`, `blue`, `teal`, `yellow` or `purple`.
 - **mouth** opens the jaw from 0 to 1, with teeth and tongue inside.
 - **detail** is `full`, about 50,000 triangles, or `light`, about 15,000, for a phone or a
-  dog across the room.
+  dog across the room. `distant` is one draw without pictures, for a dog further than about seven metres away.
 - **meshes** defaults to `parts`, with each eye, lid, claw group and accessory named.
   Choose `merged` for two draws. `Coat` keeps its hair maps. `Parts` holds the other
   surfaces on the same skeleton. A small texture stores roughness, metalness and
@@ -4610,21 +4610,22 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 - **pose** is `standing`, `sitting`, `lying`, `sleeping` (rolled into a ring), `grooming`, `stalking`, `climbing` or `carried`.
   The climbing cat holds a wall at Z=0. The carried one hangs as if it sits in somebody's arms.
 - **collar**, **mouth**, **size** and **meshes** work as for the dog. A cat has no collar unless you ask for one.
-- **motions** set to `all` keeps thirteen clips in the GLB, for an engine that does not run this code.
-- **detail** is `full`, or `light` for a phone or a cat across the room.
+- **motions** set to `all` keeps sixteen clips in the GLB, for an engine that does not run this code.
+- **detail** is `full`, `light` for a phone or a cat across the room, or `distant` for one that is further than about
+  seven metres away. A distant cat is always one draw without pictures, on the same skeleton as the others.
 
-| Adult, in triangles | `full` | `light` |
-| --- | ---: | ---: |
-| Short coat | 39,000–42,000 | 15,500–16,400 |
-| Long coat | 53,000–62,000 | 17,700–20,500 |
-| `sphynx` | 35,000 | 16,100 |
+| Adult, in triangles | `full` | `light` | `distant` |
+| --- | ---: | ---: | ---: |
+| Short coat | 39,000–42,000 | 15,500–16,400 | 3,800–5,500 |
+| Long coat | 53,000–62,000 | 17,700–20,500 | 4,700–5,400 |
+| `sphynx` | 35,000 | 16,100 | 5,400 |
 
-A kitten has about 10,000 to 15,400 at `light`. Parts take 17 draws and `"meshes":"merged"` takes two. The coat
+A kitten has about 10,000 to 15,400 at `light` and 2,600 to 5,800 at `distant`. Parts take 17 draws and `"meshes":"merged"` takes two. The coat
 uses two small textures of 256 pixels. A light shorthair is 0.96 MB as a GLB, or 1.45 MB merged with all clips.
 
 ### Move a cat
 
-The sync module is `cat`. `cat(options)` returns `{ root, joints, setPose, withers, box, stride }`. `catSteps` and
+The sync module is `cat`. `cat(options)` returns `{ root, joints, setPose, withers, nose, box, stride }`. `catSteps` and
 `catSkinSteps` spread the work over frames or hand it to a worker, as [for a dog](#move-a-dog).
 
 ```js
@@ -4646,6 +4647,7 @@ pet.setPose({ ...standing, ...state(time / seconds % 1) })
 | --- | --- |
 | `strides` | How many strides the cat has taken. Use it instead of `travel`. |
 | `run` | 0 walks and 1 gallops. `stride(run)` is the length of a stride in metres. |
+| `halt` | 1 stands still wherever `strides` is. Let it grow as the cat stops and shrink as it sets off. |
 | `crouch` | 1 is close to the ground |
 | `tail` | −1 tucked to 1 straight up |
 | `wrap` | 1 lays the tail of a sitting cat round its paws |
@@ -4654,10 +4656,17 @@ pet.setPose({ ...standing, ...state(time / seconds % 1) })
 | `climb` | 1 is upright against a wall at Z=0, the tail just clear of the ground. `strides` climbs. Move `root` up yourself. |
 | `held` | 1 hangs in somebody’s arms, the tail just clear of Y=0. Set `hips` to 0, and lift `root` until `joints.Chest` is at the arm. |
 | `earLeft`, `earRight` | Each ear turned outward, in radians |
+| `nod` | The head down, in radians. Negative looks up, as at a bird in a tree. |
+| `eat` | 1 bends the legs and the neck until the mouth is at the ground, standing or sitting |
+| `swat` | 1 stretches the left front paw ahead. The other three stand. |
+| `pounce` | 1 lifts the chest and both front paws. Move `root` up and ahead yourself. |
 
 Blink with `eyes`. `motions` holds Walk, Run, Stalk, Climb, Tail up, Look around, Blink, Stretch, Sit, Groom,
-Curl up, Sleep and Carried. Each is a length in seconds, the state at a moment from 0 to 1, and whether it loops.
+Eat, Swat, Pounce, Curl up, Sleep and Carried. Each is a length in seconds, the state at a moment from 0 to 1, and whether it loops.
 They stay in place, both here and as clips, so move the cat yourself.
+
+`nose()` gives the tip of the nose in the world, so that two cats can touch noses or a cat can sniff at a hand. `nose(out)`
+writes it into a vector of yours. Turn and nod the head first, then move `root` by what is left.
 
 Another engine can read everything from the GLB: one skin with 39 named joints, vertex colours, standard
 materials and the clips. Nothing in it needs a shader of its own. The studio lowers its exposure to 0.75 for cats.

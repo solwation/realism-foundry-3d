@@ -67,9 +67,9 @@ function lowestOf(mesh) {
 /** Leave the textured coat intact. All the other surfaces share one draw, including
  * rigid parts such as teeth which follow a single joint. Each part samples one
  * texel in the standard glTF roughness (G), metalness (B) and specular (A) maps. */
-function* mergeParts(root, coat, name, spent) {
+function* mergeParts(root, coat, name, spent, all = false) {
   const parts = [], { bones, boneInverses } = coat.skeleton
-  root.traverse(m => { if (m.isMesh && m !== coat) parts.push(m) })
+  root.traverse(m => { if (m.isMesh && (all || m !== coat)) parts.push(m) })
   const count = parts.reduce((n, m) => n + m.geometry.attributes.position.count, 0)
   const position = new Float32Array(3*count), normal = new Float32Array(3*count), color = new Float32Array(3*count)
   const uv = new Float32Array(2*count), indices = new Uint16Array(4*count), weights = new Uint8Array(4*count)
@@ -114,11 +114,18 @@ function* mergeParts(root, coat, name, spent) {
   g.setIndex(faces)
   for (const [name, array, size] of [['position', position, 3], ['normal', normal, 3], ['color', color, 3], ['uv', uv, 2],
     ['skinIndex', indices, 4], ['skinWeight', weights, 4]]) g.setAttribute(name, new BufferAttribute(array, size, array === weights))
-  const map = new DataTexture(pixels, parts.length, 1)
-  map.needsUpdate = true
-  const mesh = new SkinnedMesh(g, new MeshPhysicalMaterial({ name, vertexColors: true, metalness: 1,
-    roughnessMap: map, metalnessMap: map, specularIntensityMap: map }))
-  mesh.name = 'Parts'
+  let material
+  if (all) {
+    // From afar one plain surface will do.
+    g.deleteAttribute('uv')
+    material = new MeshStandardMaterial({ name, vertexColors: true, roughness: .7 })
+  } else {
+    const map = new DataTexture(pixels, parts.length, 1)
+    map.needsUpdate = true
+    material = new MeshPhysicalMaterial({ name, vertexColors: true, metalness: 1, roughnessMap: map, metalnessMap: map, specularIntensityMap: map })
+  }
+  const mesh = new SkinnedMesh(g, material)
+  mesh.name = all ? 'Coat' : 'Parts'
   mesh.bind(coat.skeleton, coat.bindMatrix)
   mesh.boundingBox = coat.boundingBox.clone()
   mesh.boundingSphere = coat.boundingSphere.clone()
@@ -178,7 +185,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   for (const [name, table] of Object.entries(kind.choices ?? {})) known(name, o[name], table)
   within('size', size, .7, 1.3); within('mouth', mouth, 0, 1)
 
-  const b = kind.bodyOf(o), which = kind.skinOf(o), look = coat === 'usual' ? b.coat : coat, colours = kind.coloursOf?.(coats[look], o) ?? coats[look], light = detail === 'light'
+  const b = kind.bodyOf(o), which = kind.skinOf(o), look = coat === 'usual' ? b.coat : coat, colours = kind.coloursOf?.(coats[look], o) ?? coats[look], far = detail === 'distant', light = detail !== 'full'
   if (made && (made.detail !== detail || kind.skinOf({ ...o, ...made }) !== which)) throw RangeError(`Expected the skin of a ${which} in ${detail} detail`)
   const { position, normal, index, lists, from: starts, joints, weights } = made ?? (yield* skinFor(kind, b, which, detail, spent)), { parts, frame } = kind.partsOf(b, coarse(detail)), scale = .01*size, count = starts.length - 1
   const rig = rigOf(b, frame, scale), T = b.build
@@ -298,17 +305,17 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   const hair = new MeshPhysicalMaterial({ name: 'Coat', vertexColors: true, roughness: long > 1 ? .8 : mix(.6, .48, gloss), specularIntensity: long > 1 ? .28 : mix(.28, .34, gloss), anisotropy: long > 1 ? 0 : .8*gloss, ...(bald ? skinMaps() : hairMaps()) })
   hair.normalScale.setScalar(long > 1 ? .4 : .75)
   if (bald) Object.assign(hair, { roughness: .58, specularIntensity: .5 }).normalScale.setScalar(.28)
-  const coatMesh = yield* build(true, 'Coat', hair, true), skin = yield* build(false, 'Skin', new MeshStandardMaterial({ name: 'Bare skin', vertexColors: true, roughness: .45 }))
+  const coatMesh = yield* build(true, 'Coat', hair, !far), skin = yield* build(false, 'Skin', new MeshStandardMaterial({ name: 'Bare skin', vertexColors: true, roughness: .45 }))
   if (spent()) yield
-  along(coatMesh.geometry)
+  if (!far) along(coatMesh.geometry)
   if (spent()) yield
   // The body in the rest pose, for hair that has to stay outside it.
   const solids = parts.map((_, i) => i).filter(i => !parts[i].cut), whole = solid(parts), inside = (x, y, z) => whole(x, y, z, solids)
   root.add(coatMesh, skin)
   addFace()
-  if (kind.whiskers) addWhiskers()
+  if (kind.whiskers && !far) addWhiskers()
   if (spent()) yield
-  addClaws()
+  if (!far) addClaws()
   if (spent()) yield
   if (collarColours[collar] !== null) root.add(...yield* collarOf())
   root.updateMatrixWorld(true)
@@ -383,7 +390,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       total += Math.max(c.sub(a).cross(d.sub(a)).length(), ...stretched.map(at => areaOf(at, t)))/2*(share[owner[t[0]]] ?? 1)*(long > 1 ? 1 + 5*ease(places[t[0]].tailAt, .82, 1) : 1)*(long > 1 && worn && /neck|trunk|fore/.test(owner[t[0]]) && position[3*t[0] + 1] > b.trunk.at(-1)[2] ? 1 + 3*bump(Math.abs(ahead(...position.subarray(3*t[0], 3*t[0] + 3))) - strap.wide - .5, 1.4) : 1)
       areas.push(total); tris.push(t)
     }
-    const amount = bald ? 0 : Math.round((light ? 1400 : 6500)*(long > 1 ? kind.lithe ? 3 : 2.2 : 1)), n = new Vector3(), at = new Vector3(), flow = new Vector3(), wide = new Vector3()
+    const amount = bald || far && long === 1 ? 0 : Math.round((far ? 400 : light ? 1400 : 6500)*(long > 1 ? kind.lithe ? 3 : 2.2 : 1)), n = new Vector3(), at = new Vector3(), flow = new Vector3(), wide = new Vector3()
     const put = (e, normal, colour, v, u = v) => {
       P.push(e.x*scale, e.y*scale, e.z*scale); N.push(normal.x, normal.y, normal.z); C.push(...colour.map(q => clamp(q)))
       if (u === v) { for (let j = 0; j < 4; j++) { J.push(joints[4*v + j]); W.push(weights[4*v + j]) } return }
@@ -428,7 +435,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       }
       const lengthOf = { trunk: 1.2, neck: 1.2, head: .5, ear: .6, fore: .8, hind: 1.1, tail: 1.3, paw: .5 }[which]*(which === 'head' ? ease(-p.snout, -.4, .3)*.8 + .2 : 1)
       const l = lengthOf*long*Math.sqrt(T)*(.6 + .7*next()), lift = .07 + .11*next()
-      wide.crossVectors(n, flow).multiplyScalar(mix(.065, .04, gloss)*Math.sqrt(T)*(light ? 1.5 : 1)*(.7 + .6*next()))
+      wide.crossVectors(n, flow).multiplyScalar(mix(.065, .04, gloss)*Math.sqrt(T)*(far ? 3.5 : light ? 1.5 : 1)*(.7 + .6*next()))
       flow.addScaledVector(wide, (next() - .5)*3)
       const tone = .82 + .36*next(), root = at.clone().addScaledVector(n, -.05)
       // A coarse triangle can bridge a hollow at a joint or cut through a corner.
@@ -441,14 +448,14 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       if (owner[t[0]] !== 'ear' || normal[3*t[0] + 2] < .25) continue
       const [a, c, d] = t.map(v => new Vector3(position[3*v], position[3*v + 1], position[3*v + 2])), size = c.clone().sub(a).cross(d.clone().sub(a)).length()/2
       n.fromArray(normal, 3*t[0])
-      for (let left = size/frame.size.E**2*(light ? 7 : 42); left > next(); left--) inEar(a.clone().lerp(c, next()).lerp(d, next()*.7), n, t[0])
+      for (let left = size/frame.size.E**2*(far ? 0 : light ? 7 : 42); left > next(); left--) inEar(a.clone().lerp(c, next()).lerp(d, next()*.7), n, t[0])
     }
     // A lynx tuft stands on the tip of each ear.
     if (b.ear.tuft) for (const side of [1, -1]) {
       let top = -1
       owner.forEach((which, v) => { if (which === 'ear' && position[3*v]*side > 0 && (top < 0 || position[3*v + 1] > position[3*top + 1])) top = v })
       const E = frame.size.E, tone = paint({ ...places[top], ear: 1 })
-      for (let i = light ? 12 : 44; i--;) {
+      for (let i = far ? 0 : light ? 12 : 44; i--;) {
         const root = new Vector3(position[3*top], position[3*top + 1], position[3*top + 2]).add(new Vector3((next() - .5)*.3*E, -.5*next()*E, (next() - .5)*.16*E))
         const way = new Vector3(side*.12 + (next() - .5)*.4, 1, -.12 + (next() - .5)*.3).normalize(), l = E*b.ear.tuft*(.9 + 1.1*next()), shade = .5 + .3*next()
         n.set(0, .3, 1).normalize(); wide.crossVectors(n, way).normalize().multiplyScalar(.04*E*(light ? 2 : 1))
@@ -522,7 +529,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
     return m
   }
   function addFace() {
-    const { eye, R, yaw, on } = frame, { N, D } = frame.size, zz = frame.zz, seg = light ? 11 : 28
+    const { eye, R, yaw, on } = frame, { N, D } = frame.size, zz = frame.zz, seg = far ? 6 : light ? 11 : 28
     const iris = new Color(colours.eye), sclera = new Color(0x311e16), black = new Color(0x050404), brown = new Color(0x1d100a)
     const wet = new MeshStandardMaterial({ name: 'Eye', vertexColors: true, roughness: .13 }), lidMaterial = new MeshPhysicalMaterial({ name: 'Eyelid', vertexColors: true, roughness: .55, specularIntensity: .5 })
     // How far the lids are apart above and below, in radians, and a pupil that narrows to an upright slit.
@@ -531,7 +538,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       const side = s > 0 ? 'Left' : 'Right', c = Math.cos(yaw), n = Math.sin(yaw)
       // Eye space: x outward along the lids, y up, z out of the eye.
       const place = ([x, y, z]) => on([s*(eye[0] + c*x + n*z), eye[1] + y, eye[2] - n*x + c*z]), turn = v => { const a = place(v), o = place([0, 0, 0]); return a.map((q, i) => q - o[i]) }
-      const P = [], C = [], Nn = [], I = [], rings = [0, 10, 17, 20, 22, 30, 38, 47, 51, 56, 61, 70, 85, 105]
+      const P = [], C = [], Nn = [], I = [], rings = far ? [0, 20, 22, 50, 56, 75] : [0, 10, 17, 20, 22, 30, 38, 47, 51, 56, 61, 70, 85, 105]
       rings.forEach((deg, r) => { for (let k = 0; k < seg; k++) {
         const a = deg*Math.PI/180, f = k/seg*2*Math.PI, q = R*(1 + .055*ease(-deg, -44, -14)), gx = -aside, round = ease(deg, 20, 47)
         const v = [Math.sin(a)*Math.cos(f)*mix(slit, 1, round) + gx*Math.cos(a), Math.sin(a)*Math.sin(f)*mix(slit < 1 ? 1.35 : 1, 1, round), Math.cos(a)], l = Math.hypot(...v), d = v.map(x => x/l)
@@ -545,19 +552,20 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       } })
       ride('Eye' + side, 'Head', wet, P, Nn, I, C)
       for (const [joint, up] of [['UpperLid', 1], ['LowerLid', -1]]) {
-        const P = [], C = [], I = [], across = light ? 8 : 16, reach = 66*Math.PI/180
+        const P = [], C = [], I = [], across = far ? 4 : light ? 8 : 16, reach = 66*Math.PI/180
         const near = survey(s*eye[0], ...place([0, up*R*1.3, R*.5]).slice(1), 'head'), fur = paint({ ...near, socket: 1 })
-        const deep = [[-.02, 1.0], [-.02, 1.045], [.03, 1.1], [.12, 1.115], [.3, 1.115], [.7, 1.11], [1.3, 1.1]]
+        const deep = [[-.02, 1.0], [-.02, 1.045], [.03, 1.1], [.12, 1.115], [.3, 1.115], [.7, 1.11], [1.3, 1.1]].filter((_, j) => !far || j % 2 === 0)
         deep.forEach(([back, r], j) => { for (let i = 0; i <= across; i++) {
           const a = (i/across*2 - 1)*reach, e = (i/across*2 - 1), rimAt = (up > 0 ? above*Math.sqrt(1 - e*e)*(1 - .18*e) + .02 : beneath*Math.sqrt(1 - e*e)) + .02*e*up, t = up*(rimAt + back), q = R*(1 + (r - 1)*thin + (up > 0 ? .012 : 0) - (thin < 1 ? .07*ease(back, .3, .9) : 0))
           P.push(place([Math.sin(a)*q, Math.cos(a)*Math.sin(t)*q + tilt*Math.sin(a)*q, Math.cos(a)*Math.cos(t)*q]))
-          const k = liner[j]
+          const k = liner[far ? 2*j : j]
           C.push(fur.map((v, m) => clamp(mix(v, rim[m], k))))
           if (j && i) { const m = across + 1, b1 = j*m + i, a1 = b1 - m; I.push(...((s > 0) === (up > 0) ? [a1 - 1, a1, b1, a1 - 1, b1, b1 - 1] : [a1 - 1, b1, a1, a1 - 1, b1 - 1, b1])) }
         } })
         ride(joint + side, joint + side, lidMaterial, P, null, I, C)
       }
     }
+    if (far) return
     // Teeth and tongue.
     const mouthZ = frame.mouth.zz, ivory = new MeshStandardMaterial({ name: 'Teeth', color: 0xe4dcc6, roughness: .3 }), k = N
     for (const [name, joint, up] of [['UpperTeeth', 'Head', 1], ['LowerTeeth', 'Jaw', -1]]) {
@@ -828,7 +836,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   low[chosen.climb ? 'climb' : chosen.held ? 'held' : 'floor'] += (chosen.climb || chosen.held ? -1 : 1)*floor/scale
   rig.pose(chosen)
   if (!kept.length) tuft.removeFromParent()
-  if (o.meshes === 'merged') yield* mergeParts(root, coatMesh, kind.name + ' parts', spent)
+  if (far || o.meshes === 'merged') yield* mergeParts(root, coatMesh, far ? 'Coat' : kind.name + ' parts', spent, far)
   const meshes = []
   root.traverse(m => { if (m.isMesh) meshes.push(m) })
   let bounds
@@ -864,7 +872,11 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
     }
     setPose()
   }
-  return { root, joints: rig.joints, withers, box(out = new Box3()) {
+  // The tip of the nose, measured on the skin, so that two animals can touch noses.
+  let tip = 0
+  for (let i = 0; i < count; i++) if (owner[i] === 'nose' && position[3*i + 2] > (tip ? tip[2] : -Infinity)) tip = [0, position[3*i + 1], position[3*i + 2]]
+  tip = (tip ? new Vector3(...tip).sub(rig.rest.Head) : new Vector3()).multiplyScalar(scale)
+  return { root, joints: rig.joints, withers, nose: (out = new Vector3()) => { rig.joints.Head.updateWorldMatrix(true, false); return rig.joints.Head.localToWorld(out.copy(tip)) }, box(out = new Box3()) {
     bounds ??= boundsOf(root, rig.skeleton, meshes)
     return bounds(out)
   }, setPose, ...kind.lithe && { stride: (run = 0) => mix(paces.walk, paces.run, run)*withers } }

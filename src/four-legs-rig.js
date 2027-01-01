@@ -20,8 +20,9 @@ export const resting = { hips: 1, chest: 1, look: 1, turn: 0, tilt: 0, ears: 0, 
 /** More that a lithe animal does, all 0 at rest and 1 in full unless said. run: a gallop instead of a walk. strides: how many strides it has taken,
  * used instead of travel. crouch: close to the ground. tail: −1 tucked, 1 straight up. wrap: a seated tail round the paws. curl: a lying
  * body rolled into a ring. groom: a seated one lifts its right paw, and lick moves it from the mouth over the ear. climb: upright against
- * a wall at Z = 0. held: hanging in somebody's arms. earLeft and earRight: each ear turned outward, in radians. */
-export const lithe = { run: 0, strides: 0, crouch: 0, tail: 0, wrap: 0, curl: 0, groom: 0, lick: 0, climb: 0, held: 0, earLeft: 0, earRight: 0 }
+ * a wall at Z = 0. held: hanging in somebody's arms. earLeft and earRight: each ear turned outward, in radians. halt: brings the paws back under the body, wherever `strides` has them. nod: the head down, in radians, negative is up.
+ * eat: crouched with the mouth at the ground. swat: the left front paw lifted and stretched ahead. pounce: the chest and both front paws off the ground. */
+export const lithe = { run: 0, strides: 0, crouch: 0, tail: 0, wrap: 0, curl: 0, groom: 0, lick: 0, climb: 0, held: 0, earLeft: 0, earRight: 0, halt: 0, nod: 0, eat: 0, swat: 0, pounce: 0 }
 /** Withers' heights in one stride, walking and running. */
 export const paces = { walk: 1.14, run: 4.2 }
 
@@ -95,12 +96,12 @@ export function rigOf(b, frame, scale) {
   function pose(state = {}) {
     const p = { ...resting, ...lithe, ...state }, { hips, chest: front } = p
     // Trunk: raise each end to its height, then find the slope that joins them.
-    const tall = b.withers, { run: fast, curl: ring, held } = p, climb = ease(p.climb), groom = ease(p.groom)
-    const strideLength = tall*mix(paces.walk, paces.run, fast), step = p.strides || p.travel/strideLength, walking = Math.min(1, Math.abs(step)*2), dip = .03*tall*walking*(1 - fast) + tall*(.34*p.crouch + .2*climb) // bent legs reach further
+    const tall = b.withers, { run: fast, curl: ring, held } = p, climb = ease(p.climb), groom = ease(p.groom), eat = ease(p.eat), pounce = ease(p.pounce)
+    const strideLength = tall*mix(paces.walk, paces.run, fast), step = p.strides || p.travel/strideLength, walking = Math.min(1, Math.abs(step)*2)*(1 - p.halt), dip = .03*tall*walking*(1 - fast) + tall*(.34*Math.max(p.crouch, .8*eat) + .2*climb) // bent legs reach further
     // A gallop gathers and stretches the back once a stride, and leaves the ground at both ends of it.
     const gather = fast*walking*Math.cos(2*Math.PI*(step - .93)), leap = fast*walking*.05*tall*Math.cos(4*Math.PI*(step - .4))
     const sit = front*(1 - hips)
-    const shoulderY = mix(low.chest, S0.y, front) + p.breath - dip + leap - .05*tall*gather, hipY = mix(mix(low.hips, low.sit, front), H0.y, hips) - dip*(1 - .25*p.crouch) + leap + .02*tall*gather
+    const shoulderY = Math.max(eat ? low.chest : -Infinity, mix(low.chest, S0.y, front) + p.breath - dip*front + leap - .05*tall*gather - .1*tall*eat*front + .3*tall*pounce), hipY = mix(mix(low.hips, low.sit, front), H0.y, hips) - dip*(1 - .25*p.crouch)*hips + leap + .02*tall*gather
     const upright = b.upright ?? 0, bendLoin = (.36 + .36*upright)*sit + .3*gather, bendChest = (.3 + .34*upright)*sit + .24*gather
     let from = -1.4, to = 1.4
     const height = a => {
@@ -121,9 +122,19 @@ export function rigOf(b, frame, scale) {
     // Neck and head. `look` 0 rests the chin on the ground.
     const down = 1 - p.look, yaw = p.turn*.9
     const stretch = .34*fast*walking + .5*p.crouch - .18*climb - .3*upright*sit
-    set('Neck', turnY(yaw*.25).multiply(turnX(lean*.35 + down*low.neck*.95 + stretch)))
-    set('Nape', turnY(yaw*.55).multiply(turnX(lean*.1 + down*low.neck + stretch*.8 + .25*groom)))
-    set('Head', turnY(yaw).multiply(turnX(down*(-frame.pitch - .02) + .42*groom - .3*climb)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), p.tilt*.4)))
+    const bow = a => {
+      set('Neck', turnY(yaw*.25).multiply(turnX(lean*.35 + down*low.neck*.95 + stretch + .25*p.nod + a)))
+      set('Nape', turnY(yaw*.55).multiply(turnX(lean*.1 + down*low.neck + stretch*.8 + .25*groom + .6*p.nod + a)))
+      set('Head', turnY(yaw).multiply(turnX(down*(-frame.pitch - .02) + .42*groom - .3*climb + p.nod + .55*a)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), p.tilt*.4)))
+    }
+    bow(0)
+    if (eat) {
+      // The neck bends until the mouth is at the ground.
+      const lips = new Vector3(...frame.on([0, frame.mouth.lower ?? -1.95*frame.size.D, frame.mouth.zz(16)])).sub(rest.Head)
+      let least = 0, most = 2.2
+      for (let i = 0; i < 14; i++) { const a = (least + most)/2; bow(a); if (lips.clone().applyQuaternion(world.Head).y + place.Head.y > .05*tall) least = a; else most = a }
+      bow(least*eat)
+    }
     inside('Jaw', 'Head', turnX(frame.open + p.jaw*.42))
     for (const [side, s] of [['Left', 1], ['Right', -1]]) {
       inside('Ear' + side, 'Head', new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), s*((b.ear.kind === 'hanging' ? (b.ear.out ?? 0) - .2 : 0) + .4*down*low.ear + .12*p.ears + p.tilt*-.2*s)).multiply(turnX((b.ear.kind === 'hanging' ? -.25 : .25)*p.ears)).multiply(turnY(s*(s > 0 ? p.earLeft : p.earRight))))
@@ -193,9 +204,11 @@ export function rigOf(b, frame, scale) {
         const mouth = frame.on([0, frame.eye[1] - 2.6*frame.R, frame.eye[2] + 2.5*frame.R]), ear = frame.on([-1.5*frame.eye[0], frame.eye[1] + 1.4*frame.R, frame.eye[2] - .4*frame.R])
         aim(new Vector3(.1, .8, mix(.5, -.5, k)), at(mouth).lerp(at(ear), k), groom)
       }
+      if (s > 0) aim(new Vector3(0, .12, 1), arm.clone().add(new Vector3(-.03*tall, -.2*tall, .72*tall)), ease(p.swat))
+      aim(new Vector3(0, -.25, 1), arm.clone().add(new Vector3(-s*.02*tall, -.3*tall, .6*tall)), pounce)
       aim(new Vector3(0, -.8, .55), arm.clone().add(new Vector3(-s*.02*tall, -.16*tall, .36*tall)), held)
       const wrist = M.clone().sub(toPaw)
-      const got = reach('UpperArm' + side, 'Forearm' + side, 'Wrist' + side, wrist, new Vector3(s*(.25*(1 - t) + .5*climb + .35*p.crouch), -.1, -1), fast)
+      const got = reach('UpperArm' + side, 'Forearm' + side, 'Wrist' + side, wrist, new Vector3(s*(.25*(1 - t) + .5*climb + .35*Math.max(p.crouch, eat)), -.1, -1), fast)
       place['Wrist' + side] = got
       set('Wrist' + side, between(pastern, X, M.clone().sub(got), X))
       set('FrontPaw' + side, turnX(f.lift*.12))
@@ -210,7 +223,7 @@ export function rigOf(b, frame, scale) {
       if (climb) { P.x += s*.07*tall*climb; P.z += .06*tall*climb }
       if (held) { P.lerp(hip.clone().add(new Vector3(s*.03*tall, -.34*tall, .3*tall)), held); sole.lerp(new Vector3(0, -.75*l, .66*l), held) }
       const hock = P.clone().sub(sole)
-      const foot = reach('Thigh' + side, 'Shin' + side, 'Hock' + side, hock, new Vector3(s*mix(.42, .05, w) + s*(.4*climb + .3*p.crouch), .35, 1), fast)
+      const foot = reach('Thigh' + side, 'Shin' + side, 'Hock' + side, hock, new Vector3(s*mix(.42, .05, w) + s*(.4*climb + .3*Math.max(p.crouch, eat)), .35, 1), fast)
       place['Hock' + side] = foot
       set('Hock' + side, between(mt, X, P.clone().sub(foot), X))
       set('HindPaw' + side, turnY(s*.16*(1 - w)).multiply(turnX(h.lift*.1)))

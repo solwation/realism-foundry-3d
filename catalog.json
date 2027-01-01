@@ -851,7 +851,7 @@
         "collar":{"enum":["none","leather","black","red","blue","teal","yellow","purple"],"default":"leather"},
         "mouth":{"min":0,"max":1,"default":0,"unit":"ratio"},
         "meshes":{"enum":["parts","merged"],"default":"parts"},
-        "detail":{"enum":["full","light"],"default":"full"}
+        "detail":{"enum":["full","light","distant"],"default":"full"}
       }
     },
     "duck": {
@@ -878,7 +878,7 @@
         "mouth":{"min":0,"max":1,"default":0,"unit":"ratio"},
         "motions":{"enum":["none","all"],"default":"none"},
         "meshes":{"enum":["parts","merged"],"default":"parts"},
-        "detail":{"enum":["full","light"],"default":"full"}
+        "detail":{"enum":["full","light","distant"],"default":"full"}
       }
     },
     "drink": {
