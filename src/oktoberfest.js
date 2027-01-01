@@ -84,87 +84,81 @@ export function strand(points, radius, segments, sides, closed = false) {
 
 // ---- Hops ----
 
-/** Half a hop leaf's outline, base to tip: a heart's foot, one side lobe, a sinus and the long middle lobe. */
-const LEAF = [[0, .1], [.2, -.03], [.37, .06], [.4, .22], [.57, .5], [.36, .5], [.24, .46], [.27, .66], [.15, .86], [0, 1.08]]
+// Five lobes fan out from the petiole. Deep notches separate the side lobes
+// from the long centre. On a near blade each span gets a second, smaller tooth.
+const LEAF = [[0, .08], [.18, -.035], [.29, .012], [.41, .05], [.28, .165], [.416, .22],
+  [.43, .29], [.59, .5], [.22, .44], [.265, .67], [.19, .71], [.16, .86], [0, 1.08]]
 
-/** #4791: a hop leaf 1 unit long: three pointed, toothed lobes over a heart-shaped foot, folded along its midrib and
- * drooping to its tip. It hangs from the origin along −y and faces +z. */
+/** A toothed blade hanging down −Y and facing +Z. One set of shared points per side. */
 export function hopLeaf(compact) {
-  const outline = []
-  LEAF.forEach(([x, y], i) => {
-    if (i && !compact) {
-      // A tooth.
-      const [a, b] = LEAF[i - 1], dx = x - a, dy = y - b
-      outline.push([a + .45 * dx + .1 * dy, b + .45 * dy - .1 * dx])
+  const pos = [], normals = [], index = [], tones = [], n = vec(0, 0, 0)
+  function vertex(x, y, tooth = false) {
+    const z = .45*x*x - .19*y*y + .052*Math.sin(Math.PI*y) + (tooth ? .012 : 0)
+    pos.push(x, -y, z)
+    n.set(-.9*x, -.38*y + .052*Math.PI*Math.cos(Math.PI*y), 1).normalize()
+    normals.push(n.x, n.y, n.z)
+    tones.push((.74 + .28*y)*(x === 0 ? 1.36 : tooth ? 1.14 : .93))
+    return tones.length - 1
+  }
+  const hub = vertex(0, .26)
+  for (const sign of [-1, 1]) {
+    let last = vertex(...LEAF[0])
+    function edge(x, y, tooth) {
+      const current = vertex(x*sign, y, tooth)
+      if (sign > 0) index.push(hub, current, last)
+      else index.push(hub, last, current)
+      last = current
     }
-    outline.push([x, y])
-  })
-  const at = (x, y) => [x, -y, .56 * x * x - .22 * y * y + .05 * Math.sin(Math.PI * y)]
-  const position = []
-  for (const side of [1, -1]) {
-    for (let i = 1; i < outline.length; i++) {
-      const [[x0, y0], [x1, y1]] = [outline[i - 1], outline[i]]
-      const rib = (y) => at(0, THREE.MathUtils.clamp(y, .1, 1.08))
-      const quad = [rib(y0), at(side * x0, y0), at(side * x1, y1), rib(y1)]
-      // Two successive points can share a height at the side lobe.
-      // Keep that outline edge, but skip a face with no projected area.
-      if (y0 === y1) continue
-      for (const k of side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) position.push(...quad[k])
+    for (let i = 1; i < LEAF.length; i++) {
+      const [x, y] = LEAF[i], [a, b] = LEAF[i-1]
+      if (!compact) {
+        const dx = x - a, dy = y - b, height = Math.min(.035, .22*Math.hypot(dx, dy))
+        // Push the tooth radially, keeping the rays in order at each narrow sinus.
+        const u = a + .6*dx, v = b + .6*dy, k = height/Math.hypot(u, v - .26)
+        edge(u*(1+k), v + k*(v - .26), true)
+      }
+      edge(x, y, false)
     }
   }
-  const g = whole(position)
-  const { position: p, normal } = g.attributes, n = vec(0, 0, 0), tones = []
-  // Use the surface derivatives at each tooth so the lobes shade as one blade.
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = -p.getY(i)
-    n.set(-1.12 * x, -.44 * y + .05 * Math.PI * Math.cos(Math.PI * y), 1).normalize()
-    normal.setXYZ(i, n.x, n.y, n.z)
-    tones.push((.68 + .4 * y) * (x === 0 ? 1.44 : 1))
-  }
-  g.setIndex(Array.from({ length: p.count }, (_, i) => i))
+  const g = new THREE.BufferGeometry().setIndex(index)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
   return leafSkin(g, tones, compact ? 0 : .0016)
 }
 
-/** Without the triangles that have no area: their normals are NaN, and the bloom paints those black (#4778). */
-function whole(position) {
-  const kept = [], t = new THREE.Triangle()
-  for (let i = 0; i < position.length; i += 9) {
-    t.a.fromArray(position, i); t.b.fromArray(position, i + 3); t.c.fromArray(position, i + 6)
-    if (t.getArea() > 1e-9) kept.push(...position.slice(i, i + 9))
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(kept, 3))
-  g.computeVertexNormals()
-  return g
-}
-
-/** #4791: a hop cone 1 unit long, hanging from the origin: pale, pointed bracts laid like tiles, in rings, each over
- * the next, round a darker core. */
+/** A pendant cone. Stagger the bracts so the bulge of each scale covers the join beneath. */
 export function hopCone(compact) {
   const rings = compact ? 4 : 7, around = compact ? 5 : 6
-  const radius = (t) => .31 * Math.sin(Math.PI * (.16 + .78 * t)) ** .8
-  const position = []
+  const radius = t => .28*Math.sin(Math.PI*(.17 + .79*t))**.75
+  const pos = [], normals = [], index = [], tones = [], n = vec(0, 0, 0)
   for (let k = 0; k < rings; k++) {
-    const t = k / rings, r = radius(t), wide = 1.25 * Math.PI / around
+    const t = k/rings, r = radius(t), wide = 1.26*Math.PI/around
     for (let j = 0; j < around; j++) {
-      const a = (j + .5 * (k % 2)) * 2 * Math.PI / around
-      const on = (b, out, y) => [out * Math.sin(b), -y, out * Math.cos(b)]
-      const top = on(a, .8 * r, t - .04), tip = on(a, r + .09, t + 1.55 / rings)
-      const left = on(a - wide, r, t + .55 / rings), right = on(a + wide, r, t + .55 / rings), belly = on(a, r + .07, t + .6 / rings)
-      for (const [p, q, s] of [[top, left, belly], [top, belly, right], [left, tip, belly], [belly, tip, right]]) position.push(...p, ...q, ...s)
+      const a = (j + .5*(k%2))*2*Math.PI/around + .09*Math.sin(j + 3*k)
+      const scale = 1 + .07*Math.cos(j*2.7 + k)
+      function on(angle, out, drop, tone) {
+        const b = a + angle*wide
+        pos.push(out*Math.sin(b), -t - drop/rings, out*Math.cos(b))
+        n.set(Math.sin(b), .35 - .7*t - .28*drop, Math.cos(b)).normalize()
+        normals.push(n.x, n.y, n.z)
+        tones.push(tone*scale)
+        return tones.length - 1
+      }
+      const top = on(0, .76*r, -.12, .48), left = on(-1, r, .56, .78), right = on(1, r, .56, .78)
+      const belly = on(0, r+.065, .76, 1.07), tip = on(0, .92*r+.068, 1.55, 1.32)
+      index.push(top, left, belly, top, belly, right)
+      if (compact) index.push(left, tip, belly, belly, tip, right)
+      else {
+        const l = on(-.68, r+.034, 1.12, 1.13), h = on(.68, r+.034, 1.12, 1.13)
+        index.push(left, l, belly, l, tip, belly, belly, tip, h, belly, h, right)
+      }
     }
   }
-  const core = new THREE.SphereGeometry(.5, compact ? 4 : 6, compact ? 2 : 4).scale(.5, 1, .5).translate(0, -.5, 0)
-  const bracts = whole(position), p = bracts.attributes.position, n = bracts.attributes.normal
-  const tones = [], aroundCone = vec(0, 0, 0)
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = -p.getY(i), z = p.getZ(i)
-    aroundCone.set(x, .12 - .25 * y, z).normalize()
-    n.setXYZ(i, aroundCone.x, aroundCone.y, aroundCone.z)
-    // Each overlapping scale casts shade on the next one.
-    tones.push(.68 + .46 * (Math.hypot(x, z) - .8 * radius(Math.min(.96, y)) + .07) / .24)
-  }
+  const bracts = new THREE.BufferGeometry().setIndex(index)
+  bracts.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  bracts.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
   bracts.userData.tones = tones
+  const core = new THREE.SphereGeometry(.5, compact ? 4 : 6, compact ? 2 : 4).scale(.5, 1, .5).translate(0, -.5, 0)
   return { bracts, core }
 }
 
@@ -234,25 +228,79 @@ function hops(decor, coarse = decor.compact) {
 /** #4791: a stoneware stein at `at` (its foot), its handle turned `yaw` from the right: salt-glazed grey, cobalt rings
  * and a painted band of lozenges, under a domed pewter lid. */
 function stein(decor, at, scale, yaw) {
-  const { compact } = decor, sides = compact ? 14 : 28
+  const { compact } = decor, sides = compact ? 18 : 40
   const frame = new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(vec(0, 1, 0), yaw), vec(scale, scale, scale))
   const put = (g, mat, color) => decor.place(g.applyMatrix4(frame), mat, color)
-  const turned = (profile) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides)
-  const GREY = 0xb3aea2, COBALT = 0x1f3f8f, PEWTER = decor.gloss.map ? 0xffffff : 0xa9aeb4
-  put(turned([[0, 0], [.05, 0], [.053, .006], [.051, .014], [.048, .02], [.047, .08], [.045, .135], [.047, .14], [.047, .146], [.042, .147]]), decor.ceramic, GREY)
-  for (const y of [.024, .042, .108, .126]) put(turned([[.0476, y - .0035], [.0492, y], [.0476, y + .0035]]), decor.ceramic, COBALT)
-  const band = lozenges((u, v) => vec(.0485 * Math.sin(2 * Math.PI * u), .047 + .056 * v, .0485 * Math.cos(2 * Math.PI * u)), compact ? 9 : 12, 2, vec(0, 0, 0), false)
-  // The band faces out all round, not to one side.
-  const normal = band.blue.getAttribute('normal'), position = band.blue.getAttribute('position')
-  for (let i = 0; i < position.count; i++) normal.setXYZ(i, position.getX(i) / .0485, 0, position.getZ(i) / .0485)
-  band.white.dispose()
-  put(band.blue, decor.ceramic, COBALT)
-  put(strand([[.044, .122], [.078, .126], [.09, .1], [.087, .062], [.066, .036], [.045, .034]].map(([x, y]) => vec(x, y, 0)), t => .0075 + .002 * Math.sin(Math.PI * t), compact ? 10 : 20, compact ? 5 : 8), decor.ceramic, GREY)
-  // Recessed inner wall and floor remain visible when the lid swings open.
-  put(turned([[.042, .147], [.041, .141], [.043, .014], [0, .014]]), decor.ceramic, GREY)
-  // The lid, its knob and the thumb lift over the handle.
-  put(turned([[.05, .146], [.051, .151], [.044, .158], [.034, .172], [.016, .181], [.006, .184], [.005, .19], [.009, .196], [.006, .203], [0, .205]]), decor.gloss, PEWTER)
-  put(strand([vec(.048, .152, 0), vec(.066, .16, 0), vec(.07, .185, 0), vec(.062, .2, 0)], t => .004 + .003 * t, compact ? 5 : 9, compact ? 4 : 6), decor.gloss, PEWTER)
+  const turned = (profile, count = sides) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), count)
+  const GREY = 0xb3aea2, COBALT = decor.tint === BLUE ? 0x1f3f8f : decor.tint, PEWTER = decor.gloss.map ? 0xffffff : 0xa9aeb4
+  // The cobalt collects in the grooves turned into the same wall. No sleeves of
+  // colour floating over the stoneware, even where it narrows toward the mouth.
+  function wall(profile) {
+    const g = turned(profile), colors = [], c = new THREE.Color()
+    for (let i = 0; i <= sides; i++) for (const [, y, blue] of profile) {
+      c.set(blue ? COBALT : GREY).multiplyScalar(1 + .045*Math.sin(y*691 + i*2*Math.PI*7/sides))
+      colors.push(c.r, c.g, c.b)
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+    put(g, decor.ceramic, null)
+  }
+  wall([[0, 0], [.05, 0], [.053, .006], [.048, .02], ...compact ? [[.0482, .039]] : [
+    [.049, .022], [.049, .024, true], [.048, .026], [.0475, .038], [.0488, .04],
+  ], [.048, .042, true], [.0475, .047]])
+  // Alternate diagonals of the four courses to make two rows of diamonds.
+  // Sink each blue centre into the clay and soften the arris in the glaze.
+  const relief = (x, row) => {
+    const a = 2*Math.PI*x/sides, y = .047 + row*.014
+    const centre = row % 2 && x % 2
+    const r = .0475 - .0003*row - (centre ? .00065 : 0)
+    return [r*Math.sin(a), y, r*Math.cos(a)]
+  }
+  const pos = [], normals = [], colors = [], index = [], seen = new Map(), c = new THREE.Color()
+  function corner(x, row, blue) {
+    const id = (x%sides)*10 + 2*row + Number(blue)
+    if (!seen.has(id)) {
+      const [px, y, pz] = relief(x, row), n = vec(px, .001, pz).normalize()
+      seen.set(id, pos.length/3)
+      pos.push(px, y, pz)
+      normals.push(n.x, n.y, n.z)
+      c.set(blue ? COBALT : GREY).multiplyScalar(blue && row%2 && x%2 ? .56 : 1)
+      colors.push(c.r, c.g, c.b)
+    }
+    return seen.get(id)
+  }
+  for (let x = 0; x < sides; x++) for (let row = 0; row < 4; row++) {
+    // One corner is a blue centre, the opposite corner is plain clay.
+    const u = x + 1 - x%2, v = row + 1 - row%2, dx = u === x ? 1 : -1, dy = v === row ? 1 : -1
+    for (const blue of [true, false]) {
+      const i = corner(u + dx, v, blue), j = corner(u, v + dy, blue)
+      index.push(blue ? corner(u, v, true) : corner(u + dx, v + dy, false), ...((dx*dy > 0) === blue ? [i, j] : [j, i]))
+    }
+  }
+  const band = new THREE.BufferGeometry().setIndex(index)
+  for (const [name, values] of Object.entries({ position: pos, normal: normals, color: colors })) band.setAttribute(name, new THREE.Float32BufferAttribute(values, 3))
+  put(band, decor.ceramic, null)
+  wall([[.0463, .103], [.0475, .108, true], ...compact ? [[.046, .111]] : [
+    [.048, .11], [.046, .112], [.0455, .122], [.047, .124], [.046, .126, true], [.046, .128],
+  ], [.045, .135], [.047, .145], [.042, .147], [.043, .014], [0, .014]])
+  put(strand([[.044, .122], [.078, .126], [.09, .1], [.087, .062], [.066, .036], [.045, .034]].map(([x, y]) => vec(x, y, 0)), t => .0075 + .002 * Math.sin(Math.PI * t), compact ? 7 : 20, compact ? 5 : 8), decor.ceramic, GREY)
+
+  // A fixed saddle on the handle and a pin through it. The lid turns about
+  // the existing z axis through the pin, including the thumb lever.
+  put(new THREE.BoxGeometry(.012, .023, .013).rotateZ(.43).translate(.055, .136, 0), decor.ceramic, 0x716e67)
+  const pin = (r, length) => new THREE.CylinderGeometry(r, r, length, compact ? 5 : 12).rotateX(Math.PI/2).translate(.05, .146, 0)
+  put(pin(.0032, .023), decor.ceramic, 0x918e85)
+  put(pin(.0047, .016), decor.gloss, PEWTER)
+  put(turned([[.05, .146], [.051, .151], ...compact ? [] : [
+    [.05, .153], [.044, .155], [.043, .157], [.044, .158],
+  ], [.034, .168], [.017, .18], ...compact ? [] : [
+    [.016, .182], [.016, .184], [.013, .185], [.008, .186],
+  ], [.005, .189], ...compact ? [] : [
+    [.005, .191], [.007, .192], [.0086, .194],
+  ], [.009, .196], ...compact ? [] : [[.0087, .199], [.0076, .201]], [.006, .203], [0, .205]], compact ? 17 : 40), decor.gloss, PEWTER)
+  const lift = [vec(.05, .146, 0), vec(.066, .16, 0), vec(.07, .185, 0), vec(.062, .197, 0)]
+  put(strand(lift, t => .0035 + .002*t, compact ? 4 : 12, compact ? 4 : 8), decor.gloss, PEWTER)
+  // The thumb presses a rounded pad rather than the open end of a tube.
+  put(new THREE.SphereGeometry(.007, compact ? 5 : 12, compact ? 2 : 7).scale(.96, 1, 1.45).translate(.062, .197, 0), decor.gloss, PEWTER)
 }
 
 /** Sample the uncentred arch from inside to outside (u) and right to left (v). */
@@ -371,7 +419,7 @@ const pieces = {
   bunting: valance,
   hops(d, path) {
     const vine = hops(d)
-    vine.garland(path, 0, defaults)
+    vine.garland(path, 0, { ...defaults, cone: .061, cones: d.compact ? 3 : 4 })
     vine.dispose()
   }
 }

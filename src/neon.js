@@ -1,6 +1,6 @@
 import { AdditiveBlending, DataTexture, LinearFilter, Mesh, MeshStandardMaterial, PlaneGeometry, BoxGeometry, BufferGeometry, CatmullRomCurve3, Color, ExtrudeGeometry, Float32BufferAttribute, Path, Shape, SphereGeometry, TubeGeometry, Vector3 } from 'three'
 import { surface } from './decor.js'
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { chalkText, chalkStrokes, flatten } from './chalk-hand.js'
 
 /** Each letter on a unit's height: its width, outline and holes. Bold and square-cut, to read across the room. */
@@ -57,52 +57,81 @@ function bent(points, compact) {
     // A bow's own points are bent already.
     const turn = Math.abs(Math.atan2(after[1] - y, after[0] - x) - Math.atan2(y - before[1], x - before[0]))
     if (Math.min(turn, 2 * Math.PI - turn) < .6) return [[x, y]]
-    const [a, b] = [before, after].map(([px, py]) => {
-      const long = Math.hypot(px - x, py - y), k = Math.min(TUBE.corner, long / 2) / long
-      return [x + (px - x) * k, y + (py - y) * k]
+    // A circular elbow tangent to both straight runs. Leave room for the
+    // elbow at the other end of a short run (notably across the top of A).
+    const ax = x - before[0], ay = y - before[1], bx = after[0] - x, by = after[1] - y
+    const inLength = Math.hypot(ax, ay), outLength = Math.hypot(bx, by)
+    const angle = Math.atan2(ax*by - ay*bx, ax*bx + ay*by), tangent = Math.tan(angle/2)
+    const trim = Math.min(.49*inLength, .49*outLength, Math.min(TUBE.corner, .065/Math.sin(Math.abs(angle)/2))*Math.abs(tangent))
+    if (trim < .001) return [[x, y]]
+    const r = trim/tangent, u = ax/inLength, v = ay/inLength
+    const cx = x - trim*u - r*v, cy = y - trim*v + r*u
+    const steps = compact ? Math.ceil(Math.abs(angle)/.76) : Math.max(4, Math.ceil(Math.abs(angle)/.32))
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i*angle/steps, c = Math.cos(t), s = Math.sin(t)
+      return [cx + r*(u*s + v*c), cy + r*(v*s - u*c)]
     })
-    return (compact ? [0, .5, 1] : [0, .25, .5, .75, 1]).map(t => [
-      (1 - t) ** 2 * a[0] + 2 * t * (1 - t) * x + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * y + t * t * b[1],
-    ])
   })
   return all.filter(([x, y], i) => !i || Math.hypot(x - all[i - 1][0], y - all[i - 1][1]) > .004)
 }
 
 /** A tube with round ends along `points`, in the letter's plane. */
-function glassTube(points, radius, sides) {
-  const rings = []
+function glassTube(points, radius, sides, sockets) {
+  const rings = [], short = sockets && sides === 5
   points.forEach(([x, y], i) => {
     const [ax, ay] = points[Math.max(0, i - 1)], [bx, by] = points[Math.min(points.length - 1, i + 1)]
-    const long = Math.hypot(bx - ax, by - ay), tx = (bx - ax) / long, ty = (by - ay) / long
+    // Average unit tangents so a long straight cannot flatten the first ring of a bend.
+    const a = Math.hypot(x - ax, y - ay) || 1, b = Math.hypot(bx - x, by - y) || 1
+    const dx = (x - ax)/a + (bx - x)/b, dy = (y - ay)/a + (by - y)/b
+    const long = Math.hypot(dx, dy) || 1, tx = dx/long, ty = dy/long
     const end = (side) => ({ r: .66 * radius, x: x + side * .75 * radius * tx, y: y + side * .75 * radius * ty, tx, ty, slope: side })
-    if (i === 0) rings.push(end(-1))
+    if (!short && i === 0) rings.push(end(-1))
     rings.push({ r: radius, x, y, tx, ty, slope: 0 })
-    if (i === points.length - 1) rings.push(end(1))
+    if (!short && i === points.length - 1) rings.push(end(1))
   })
-  const position = [], normal = []
-  const put = (ring, j) => {
-    const a = j / sides * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), k = 1 / Math.hypot(1, ring.slope)
-    position.push(ring.x - ring.ty * c * ring.r, ring.y + ring.tx * c * ring.r, s * ring.r)
-    normal.push((-ring.ty * c + ring.slope * ring.tx) * k, (ring.tx * c + ring.slope * ring.ty) * k, s * k)
-  }
-  const tip = (ring) => {
-    position.push(ring.x + ring.slope * .25 * radius * ring.tx, ring.y + ring.slope * .25 * radius * ring.ty, 0)
-    normal.push(ring.slope * ring.tx, ring.slope * ring.ty, 0)
-  }
-  for (let j = 0; j < sides; j++) {
-    const first = rings[0], last = rings[rings.length - 1]
-    tip(first); put(first, j + 1); put(first, j)
-    for (let i = 1; i < rings.length; i++) {
-      const a = rings[i - 1], b = rings[i]
-      put(a, j); put(a, j + 1); put(b, j + 1)
-      put(a, j); put(b, j + 1); put(b, j)
+  // Share each ring between spans. The caps have their own rings at the seam
+  // so the host can light the glass and leave the sockets dark.
+  function tube(body, caps) {
+    const position = [], normal = [], index = []
+    function strip(first, last) {
+      let start = position.length/3
+      for (let i = first; i <= last; i++, start += sides) {
+        const { x, y, tx, ty, slope, r } = rings[i], k = 1/Math.hypot(1, slope)
+        for (let j = 0; j < sides; j++) {
+          const a = j/sides*2*Math.PI, c = Math.cos(a), s = Math.sin(a)
+          position.push(x - ty*c*r, y + tx*c*r, s*r)
+          normal.push((-ty*c + slope*tx)*k, (tx*c + slope*ty)*k, s*k)
+          if (i < last) {
+            const u = start+j, v = start+(j+1)%sides
+            index.push(u, v, v+sides, u, v+sides, u+sides)
+          }
+        }
+      }
     }
-    tip(last); put(last, j); put(last, j + 1)
+    const edge = short ? 0 : 1, end = rings.length - 1
+    if (body && caps) strip(0, end)
+    else if (body) strip(edge, end - edge)
+    else { strip(0, edge); strip(end - edge, end) }
+    if (caps) {
+      const last = position.length/3 - sides
+      for (const sign of [-1, 1]) {
+        const { x, y, tx, ty } = rings[sign < 0 ? 0 : end], base = sign < 0 ? 0 : last
+        const tip = position.length/3, length = sign*(short ? .78 : .25)*radius
+        position.push(x + length*tx, y + length*ty, 0)
+        normal.push(sign*tx, sign*ty, 0)
+        for (let j = 0; j < sides; j++) {
+          const u = base+j, v = base+(j+1)%sides
+          index.push(tip, sign < 0 ? v : u, sign < 0 ? u : v)
+        }
+      }
+    }
+    const g = new BufferGeometry().setIndex(index)
+    g.setAttribute('position', new Float32BufferAttribute(position, 3))
+    g.setAttribute('normal', new Float32BufferAttribute(normal, 3))
+    return g
   }
-  const g = new BufferGeometry()
-  g.setAttribute('position', new Float32BufferAttribute(position, 3))
-  g.setAttribute('normal', new Float32BufferAttribute(normal, 3))
-  return g
+  if (sockets) sockets.push(tube(false, true).translate(0, 0, TUBE.z))
+  return tube(true, !sockets)
 }
 const PUFF = .045
 const BLACK = new Color(0x0d0b0c), BRONZE = new Color(0x33241a)
@@ -138,14 +167,14 @@ export function neonGlyph(char, compact = false) {
   const [own, ...more] = char === ' ' ? ' ' : typeof char === 'string' && chalkText(char).match(/[^\p{M}]\p{M}*/gu) || []
   if (!own || more.length) throw RangeError('Expected one letter')
   const { width, strokes = [], plate = null } = glyph(own, compact)
-  return { width, plate, tubes: strokes.map(points => {
+  const sockets = []
+  const tubes = strokes.map(points => {
     const path = bent(points, compact), ends = compact ? [] : [path[0], path.at(-1)].filter(([, y]) => y < .11 || y > .89)
-    return {
-      path, channel: plate ? null : mergeVertices(glassTube(path, .094, 6)),
-      glass: mergeVertices(glassTube(path, TUBE.radius, compact ? 5 : 8)).translate(0, 0, TUBE.z),
-      holders: ends.map(([x, y]) => new BoxGeometry(.12, .05, .07).translate(x, y, .055)),
-    }
-  }) }
+    const glass = glassTube(path, TUBE.radius, compact ? 5 : 8, sockets).translate(0, 0, TUBE.z)
+    const channel = plate ? null : mergeGeometries([glassTube(path, .094, 6), sockets.pop()])
+    return { path, channel, glass, holders: ends.map(([x, y]) => new BoxGeometry(.12, .05, .07).translate(x, y, .055)) }
+  })
+  return { width, plate: plate && mergeGeometries([mergeVertices(plate.deleteAttribute('uv')), ...sockets]), tubes }
 }
 
 // The bar's distance falloff on a card above the glass. An empty path
@@ -154,14 +183,15 @@ export function haloMap(size, strokes = [], width = 0) {
   const data = new Uint8Array(size * size * 4)
   const lines = strokes.flatMap(points => points.slice(1).map(([x, y], i) => {
     const [ax, ay] = points[i], dx = x - ax, dy = y - ay
-    return [ax - width / 2, ay - .5, dx, dy, 1 / (dx * dx + dy * dy)]
+    return { ax: ax - width / 2, ay: ay - .5, dx, dy, scale: 1 / (dx * dx + dy * dy) }
   }))
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const u = (i + .5) / size - .5, v = (j + .5) / size - .5
     let light = Math.max(0, 1 - 4 * (u * u + v * v)) ** 4
     if (lines.length) {
       let near = Infinity
-      for (const [ax, ay, dx, dy, scale] of lines) {
+      for (let k = 0; k < lines.length; k++) {
+        const { ax, ay, dx, dy, scale } = lines[k]
         const px = u * 2.3 - ax, py = v * 2.1 - ay
         const t = Math.max(0, Math.min(1, (px * dx + py * dy) * scale))
         near = Math.min(near, (px - dx * t) ** 2 + (py - dy * t) ** 2)

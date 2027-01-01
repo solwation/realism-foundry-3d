@@ -1586,8 +1586,13 @@ npm run make -- oktoberfest stein.glb '{"colour":"wine"}'
 npm run make -- oktoberfest flag.glb '{"piece":"banner","detail":"low"}'
 ```
 
-The default hop garland uses one mesh with 6,210 triangles at high
-detail and 1,944 at low detail.
+The diamonds sit in the stoneware wall. The saddle on the handle stays still as the
+lid and thumb lift turn on its pin. The stein uses two meshes and 4,444 triangles
+at high detail or 1,014 at low detail.
+
+The default hop garland uses one mesh with 7,140 triangles at high detail and
+1,944 at low detail. Each cluster carries four cones at high detail and three at low.
+The parts below keep their own counts and spacing for mounts in a room.
 
 JavaScript callers can supply **points** for hops or bunting, in metres
 in the parent's frame. Use 2–65 points at least 5 mm apart, up to 12 m
@@ -1669,7 +1674,7 @@ npm run make -- newYear party.glb '{"piece":"bouquet","count":8,"detail":"low"}'
 | --- | --- | --- |
 | cluster | 406 mm across with two curling tails | 20,318 / 1,192 |
 | bouquet | 1.76 m tall including ties | 19,524 / 1,640 |
-| letters | 165 mm letters on two 1.48 m cables | 5,276 / 3,458 |
+| letters | 165 mm letters on two 1.48 m cables | 5,804 / 3,228 |
 | streamers | 11 mm wide foil, 300–540 mm drops | 11,384 / 268 |
 | confetti | 96 pieces of 9 × 6 mm foil over 440 × 280 mm | 192 / 192 |
 | fireworks | 2.76 m across at rest, including glow | 4,320 / 1,440 |
@@ -1722,7 +1727,8 @@ Positions are vectors in the host's metres.
 for a sign that the host merges and lights: `width`, the cut `plate` if it has
 one, and `tubes` with `glass`, `path`, `holders` and `channel`. Pass the
 paths to `haloMap(size, paths, width)` for the glow, on a card 2.3 × 2.1 units
-round the middle of the letter.
+round the middle of the letter. Keep the plate or channel with the dark hardware.
+It carries the sockets at the ends of the glass, also at low detail.
 
 #### Fireworks in a painted sky
 

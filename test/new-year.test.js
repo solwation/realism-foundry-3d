@@ -213,3 +213,20 @@ test('compact foil and balloon batches stay within their original triangle budge
     assert.ok(count <= budget, piece)
   }
 })
+
+test('the dark backing carries the ends of the luminous strokes, also on a phone', () => {
+  for (const compact of [false, true]) {
+    const { tubes, plate } = neonGlyph('E', compact), stroke = tubes[0]
+    const path = stroke.path
+    assert.ok(path.length > 7)
+    for (const [x, y] of [path[0], path.at(-1)]) {
+      const p = plate.attributes.position
+      assert.ok(Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i))
+        .some(v => Math.abs(v.y-y) < 1e-5 && Math.abs(v.z-.105) < 1e-5 && v.x > x+.03))
+    }
+    const { root } = newYear({ piece: 'letters', detail: compact ? 'low' : 'high' })
+    let faces = 0
+    root.traverse(m => { if (m.isMesh) faces += m.geometry.index.count/3 })
+    if (compact) assert.ok(faces <= 3458)
+  }
+})

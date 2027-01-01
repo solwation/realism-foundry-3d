@@ -186,3 +186,46 @@ test('inspect unbatched festival geometry and reject unsafe part settings before
   assert.equal(d.parts.size, 0)
   green.dispose()
 })
+
+test('the cobalt diamonds are part of the wall and the pin sits on the lid axis', () => {
+  for (const detail of ['low', 'high']) {
+    const { root } = oktoberfest({ detail })
+    const lid = root.getObjectByName('Lid'), body = root.getObjectByName('Glaze')
+    const p = body.geometry.attributes.position, pin = lid.position
+    let inset = 0, ends = 0, width = 0
+    for (let i = 0; i < p.count; i++) {
+      const { x, y, z } = new Vector3().fromBufferAttribute(p, i)
+      if (Math.abs(y - .061) < 1e-6) {
+        const radius = Math.hypot(x, z)
+        if (radius < .047) inset++
+        assert.ok(radius < .0473)
+      }
+      if (Math.hypot(x - pin.x, y - pin.y) < 1e-6 && Math.abs(z) > .01) ends++
+      if (Math.abs(y - .047) < 1e-6) width++
+    }
+    assert.ok(ends >= 2 && inset > 0 && width > inset)
+    const start = lid.getWorldPosition(new Vector3())
+    lid.rotation.z = -1
+    near(lid.getWorldPosition(new Vector3()).distanceTo(start), 0)
+    if (detail === 'low') assert.ok(check(root) <= 1024)
+  }
+})
+
+test('hop lobes have no folded-back teeth and each cone hangs longer than it is wide', () => {
+  for (const coarse of [true, false]) {
+    const blade = hopLeaf(coarse), { position, normal } = blade.attributes
+    for (let i = 0; i < blade.index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map(j => new Vector3().fromBufferAttribute(position, blade.index.getX(i+j)))
+      const face = b.sub(a).cross(c.sub(a))
+      assert.ok(face.dot(new Vector3().fromBufferAttribute(normal, blade.index.getX(i))) > 0)
+    }
+    const reach = (from, to) => Math.max(...Array.from({ length: position.count }, (_, i) =>
+      -position.getY(i) >= from && -position.getY(i) < to ? position.getX(i) : 0))
+    assert.ok(reach(.48, .53) > 1.8*reach(.6, .7))
+    assert.ok(reach(.48, .53) > 1.3*reach(.15, .25))
+    assert.ok(reach(1, 2) < .1)
+    const { bracts } = hopCone(coarse), bounds = new Box3().setFromBufferAttribute(bracts.attributes.position)
+    const size = bounds.getSize(new Vector3())
+    assert.ok(size.y > 1.25*size.x && bounds.max.y < .06)
+  }
+})
