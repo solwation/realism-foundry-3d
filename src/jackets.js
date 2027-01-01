@@ -330,8 +330,8 @@ export function* jacketShell(cut, { index: whole, points: drawn, normals: facing
   return { shell, arms, bottom }
 }
 
-/** Lapels, a turned-down collar and pocket flaps, laid on the jacket. `breadth` in mm is that of a lapel. Without `collar` there are only the lapels. */
-export function* lapels(cut, { shell, front, neck, low, mm, facing = cut, breadth = 74, collar = true }, spent) {
+/** Lapels, a turned-down collar and pocket flaps, laid on the jacket. `breadth` in mm is that of a lapel. Without `collar` there are only the lapels. `leans(p)` is how far the neck goes in above a point of the rim. */
+export function* lapels(cut, { shell, front, neck, leans, low, mm, facing = cut, breadth = 74, collar = true }, spent) {
   const points = cut.points.slice(), z = reach(shell, points, ['x', 'y', 'z'], front.centre.z), y = reach(shell, points, ['x', 'z', 'y'])
   // Just off the edge of the cloth, take the nearest place on it.
   const ground = (x, h) => {
@@ -374,13 +374,17 @@ export function* lapels(cut, { shell, front, neck, low, mm, facing = cut, breadt
     return { p: new Vector3(x, h, ground(x, h) - 6*mm), a: end.a, t }
   })
   const span = [...edge(ring[0], 1).reverse(), ...ring, ...edge(ring.at(-1), -1)]
-  const profile = [[-1, 11, .5], [14, 13, .6], [27, 15, .8], [30, 18, 1], [26, 23, 1], [null, 34, 1], [null, 47, 1], [null, 57, .97], [null, 56, .55]]
+  const profile = [[-1, 11, .5], [14, 13, .6], [27, 15, .8], [30, 18, 1], [26, 23, 1], [null, 31, 1], [null, 40, 1], [null, 48, .97], [null, 47, .55]]
+  const inward = span.map(({ p, t }) => t ? 0 : leans(p))
   let last
-  for (const [up, off, tone] of low ? profile.filter((_, i) => ![1, 4, 6].includes(i)) : profile) {
+  for (const [up, wide, tone] of low ? profile.filter((_, i) => ![1, 4, 6].includes(i)) : profile) {
     if (spent()) yield
-    const row = span.map(({ p, a, t }) => {
+    const row = span.map(({ p, a, t }, i) => {
+      // Over the shoulders it falls shorter than down the back.
+      const off = t || up !== null ? wide : 23 + (wide - 23)*mix(.45, 1, .5 - .5*cos(a))
+      const lean = (up === null ? 0 : inward[i]*ease(up, -1, 27))
       const nape = .5 - .5*cos(a), out = new Vector3(p.x - centre.x, 0, p.z - centre.z).normalize(), flat = ease(t, 0, .5), under = tone < .6 ? .5 : 4.5
-      const q = p.clone().addScaledVector(t ? new Vector3(sign(p.x), .12*t, 0).lerp(out, 1 - flat) : out, mix(off, (off - 11)*.95, flat)*mm)
+      const q = p.clone().addScaledVector(t ? new Vector3(sign(p.x), .12*t, 0).lerp(out, 1 - flat) : out, mix(off, (off - 11)*.95, flat)*mm - lean)
       if (up !== null) q.y += up*mm*mix(.55, 1, nape)*(1 - flat)
       else if (!t) {
         const floor = y(q.x, q.z), hang = p.y - mix(20, 34, nape)*mm*ease(off, 20, 60) - (tone < .6 ? 3 : 0)*mm
@@ -458,8 +462,8 @@ export function* fastenings(cut, { kind, shell, points, front, low, mm }, spent)
 
 export const jacketMaterial = { side: DoubleSide, roughness: .88 }
 
-/** A breast welt pocket on the wearer's left chest, with a folded or two-peak silk pocket square emerging from it. In mm: its width, and how far off the opening it starts at most and at least. */
-export function* pocketSquare(cut, { style, shell, points, front, dye, jacketDye, low, mm, wide: welted = 78, off = 50, least = 14 }, spent) {
+/** Where a breast pocket is on the wearer's left chest. In mm: its width, and how far off the opening it starts at most and at least. */
+function breastPocket({ shell, points, front, mm, wide: welted = 78, off = 50, least = 14 }) {
   const z = reach(shell, points, ['x', 'y', 'z'], front.centre.z)
   const gorge = front.throat - 12*mm, h = mix(front.close, gorge, .46)
   // Place on wearer's left chest (+X), outboard of the lapel, staying on the forward-facing chest.
@@ -473,10 +477,17 @@ export function* pocketSquare(cut, { style, shell, points, front, dye, jacketDye
     }
     return front.centre.z + 40*mm
   }
-  const put = (x, y, lift, colour) => {
-    const ahead = ground(x, y)
+  /** A point `lift` mm off the cloth, in millimetres over the slit. */
+  const put = (cut, x, up, lift, colour) => {
+    const y = h + (x - cx)*slant + up*mm, ahead = ground(x, y)
     return cut.add(new Vector3(x, y, ahead + lift*mm), colour, new Vector3(x, y, ahead - 6*mm))
   }
+  return { cx, wide, put }
+}
+
+/** A folded or two-peak silk pocket square that comes out of a breast pocket. */
+export function* pocketSquare(cut, { style, dye, low, ...on }, spent) {
+  const { cx, wide, put } = breastPocket(on), { mm } = on
   // Pocket square emerging from the welt slit.
   const cols = low ? 6 : 16, sqWide = wide - 10*mm
   const peak = u => style === 'peaked'
@@ -487,22 +498,21 @@ export function* pocketSquare(cut, { style, shell, points, front, dye, jacketDye
   for (const [v, lift, shade] of layers) {
     if (spent()) yield
     const row = Array.from({ length: cols + 1 }, (_, i) => {
-      const u = i/cols, x = cx + (u - .5)*sqWide, baseY = h + (x - cx)*slant
+      const u = i/cols, x = cx + (u - .5)*sqWide
       const fold = style === 'peaked' ? 1.4*sin(PI*4*u)*v : .8*sin(PI*2*u)*v
-      const y = baseY + v*peak(u)*mm
-      return put(x, y, lift + fold, dye.clone().multiplyScalar(shade))
+      return put(cut, x, v*peak(u), lift + fold, dye.clone().multiplyScalar(shade))
     })
     if (last) cut.join(row, last, false)
     last = row
   }
-  // Crisp breast welt strip in the blazer's own colour, sitting just over the base of the square.
-  const weltCols = low ? 4 : 8, welt = [[4, .6, .6], [2, 4.8, 1.04], [-10, 4.8, 1], [-12, .6, .55]]
-  last = null
-  for (const [dy, lift, shade] of welt) {
-    const row = Array.from({ length: weltCols + 1 }, (_, i) => {
-      const u = i/weltCols, x = cx + (u - .5)*wide, y = h + (x - cx)*slant + dy*mm
-      return put(x, y, lift, jacketDye.clone().multiplyScalar(shade))
-    })
+}
+
+/** The crisp welt of that pocket, in the jacket's own cloth, just over the base of the square. */
+export function breastWelt(cut, { low, ...on }) {
+  const { cx, wide, put } = breastPocket(on), cols = low ? 4 : 8
+  let last
+  for (const [up, lift, tone] of [[4, .6, .6], [2, 4.8, 1.04], [-10, 4.8, 1], [-12, .6, .55]]) {
+    const row = Array.from({ length: cols + 1 }, (_, i) => put(cut, cx + (i/cols - .5)*wide, up, lift, tone))
     if (last) cut.join(last, row, false)
     last = row
   }

@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, Vector3 } from 'three'
 import { bindTo, openings, rims, vertices } from './clothes.js'
 import { armholes, cut, largest, refine } from './cropped.js'
-import { Cut, frontOf, jacketMaterial, lapelFlower, lapelFlowerColours, lapels, pocketSquare, reach, turnIn } from './jackets.js'
+import { breastWelt, Cut, frontOf, jacketMaterial, lapelFlower, lapelFlowerColours, lapels, pocketSquare, reach, turnIn } from './jackets.js'
 
 // A waistcoat worn on its own, over shirtsleeves. It is the shirt's surface moved out and cut to shape, as a jacket is,
 // so it fits every body and goes with the same bones. Under a jacket only its fronts are made: see jackets.js.
@@ -217,6 +217,8 @@ export function* wearWaistcoat(root, mesh, { height, detail, bottom, waistcoatLa
   const on = { shell, points: panel.points.slice(), front, low, mm }, buttons = new Cut()
   yield* details(panel, buttons, { ...on, hem }, spent)
   const satin = facing ? new Cut() : panel, breadth = 50
+  const pocket = { ...on, wide: 54, off: lapel ? 46 : 30, least: lapel ? 30 : 6 }
+  if (square !== 'none') breastWelt(panel, pocket)
   if (lapel) yield* lapels(panel, { ...on, neck: [], facing: satin, breadth, collar: false }, spent)
   tidy(panel)
   const sew = (name, part, material) => mesh(name, part, { side: jacketMaterial.side, ...material }, i => part.anchors[i].tie ?? ties(part.anchors[i]), 1), cloth = { name: 'suiting', color: dye, ...jacketMaterial }
@@ -229,7 +231,7 @@ export function* wearWaistcoat(root, mesh, { height, detail, bottom, waistcoatLa
   if (lapel && facing) yield* sew('Lapels', satin, { name: 'satin', color: facing, roughness: .42 })
   if (square !== 'none') {
     const part = new Cut()
-    yield* pocketSquare(part, { ...on, style: square, dye: squareDye, jacketDye: dye, wide: 54, off: lapel ? 46 : 30, least: lapel ? 30 : 6 }, spent)
+    yield* pocketSquare(part, { ...pocket, style: square, dye: squareDye }, spent)
     if (part.points.length) yield* sew('PocketSquare', part, { name: 'silk', roughness: .5 })
   }
   if (flower !== 'none') {

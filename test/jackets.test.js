@@ -217,6 +217,26 @@ test('the collar of a shirt stays inside a zip jacket', () => {
   }
 })
 
+test("a blazer's collar lies against the neck behind, with the shirt's inside it", () => {
+  for (const [make, body] of [...bodies.map(body => [human, body]), [child, {}]]) for (const dressed of [{}, { tie: 'long' }, { top: 'polo' }]) for (const detail of ['high', 'low']) {
+    if (make === child && Object.keys(dressed).length) continue
+    const options = { ...base, ...body, ...dressed, jacket: 'blazer', detail }, { root } = make(options)
+    const [jacket, collar, skin] = ['Jacket', 'Tailoring', 'Skin'].map(name => { const mesh = part(root, name), at = placed(mesh); return faces(mesh).flatMap(face => face.flatMap(i => at[i].toArray())) })
+    const neck = part(root, 'neck').getWorldPosition(new Vector3()), size = (options.height ?? (make === child ? 1.3 : 1.75))/1.75
+    for (let turn = -60; turn <= 60; turn += 15) {
+      const way = new Vector3(Math.sin(turn*Math.PI/180), 0, -Math.cos(turn*Math.PI/180)), back = way.clone().negate(), from = y => neck.clone().addScaledVector(way, .3).setY(y)
+      let top, gap
+      for (let y = neck.y - .03*size; y < neck.y + .1*size; y += .003*size) {
+        const cloth = hit(jacket, from(y), back)
+        if (cloth > .3) continue
+        assert.ok(hit(collar, from(y), back) > cloth - .0005, `the shirt's collar outside at ${turn}° ${JSON.stringify(options)}`)
+        top = y; gap = hit(skin, from(y), back) - cloth
+      }
+      assert.ok(top && gap < .034*size, `${(1000*gap/size).toFixed(1)} mm from the neck at ${turn}° ${JSON.stringify(options)}`)
+    }
+  }
+})
+
 test('a long sleeve narrows over the upper arm, and nothing but the sleeve moves', () => {
   for (const detail of ['high', 'low']) for (const [make, body] of [...bodies.map(b => [human, b]), ...[{ age: 4 }, { age: 14, weight: 1 }].map(b => [child, b])]) {
     const shirt = top => part(make({ ...body, detail, top, skeleton: 'humanoid', hair: 'none' }).root, 'Shirt'), cloth = shirt('long-sleeve'), what = JSON.stringify({ ...body, detail })
