@@ -2296,6 +2296,7 @@ npm run make -- human sportswear.glb '{"figure":0,"shirt":"none","trousers":"non
 npm run make -- human jeans.glb '{"figure":1,"shirt":"none","trousers":"denim"}'
 npm run make -- human skirt.glb '{"figure":0,"height":1.68,"shirt":"white","bottom":"skirt","skirt":"red","skirtPattern":"checks","skeleton":"humanoid","animation":"walk"}'
 npm run make -- human dress.glb '{"figure":0,"shirt":"blue","top":"polo","bottom":"dress","stand":"seat"}'
+npm run make -- human evening.glb '{"figure":0,"bottom":"dress","shirt":"wine","tights":"#171a32","tightsSheerness":0.25,"nails":"#aa0b34","nailLength":"long","shoeStyle":"heels","stand":"seat","legs":"left-knee"}'
 npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"side-parting","beard":"full","hairColour":"auburn","eyebrowColour":"black","beardColour":"grey","moustacheColour":"white","grey":0.2}'
 ```
 
@@ -2330,7 +2331,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **skin**, **eyes**, **shirt**, **trousers** and **shoes** choose the colours. See
   [catalog.json](catalog.json) for the names. Skin colour never changes a shape.
   All cloth colour options (**shirt**, **trousers**, **skirt**, **shoes**, **jacketColour**,
-  **pocketSquareColour**, **hatColour**, **tieColour** and **scarfColour**) accept the 18 named cloth colours
+  **tights**, **pocketSquareColour**, **hatColour**, **tieColour** and **scarfColour**) accept the 18 named cloth colours
   (`white`, `charcoal`, `navy`, `blue`, `teal`, `green`, `sand`, `ochre`, `red`, `purple`,
   `denim`, `black`, `dark-green`, `wine`, `plum`, `orange`, `brown`, `grey`) or any custom
   `#rrggbb` hex colour in both the recipe and the studio colour picker.
@@ -2359,6 +2360,17 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   pattern from **shirt**, **top** and **pattern**, and `"shirt":"none"` is refused with it.
   A shirt is tucked into a skirt. Both work with every figure, age, weight and muscle. See
   [Skirts and dresses](#skirts-and-dresses).
+- **tights** and **nails** each take `none` (the default), a named clothing colour or
+  `#rrggbb`. With a skirt or dress, tights follow the surface from waist to toes,
+  including the part of the foot seen in an open shoe. **tightsSheerness** runs
+  from 0 (opaque) to 1 (skin colour straight on), default 0.45. The waistband stays
+  opaque. The generated WebGL material shows more dye towards the silhouette.
+  A GLB carries the facing colour. To restore the angle effect after GLTFLoader,
+  import `shadeTights` from `src/people.js` and call `shadeTights(gltf.scene)`.
+  **nailLength** chooses a `short` (default) or `long` glossy patch on each
+  fingernail. It follows the fingertip through a grip, without extending past it.
+  The polish shares the skin material. Both options keep the merged figure at one
+  opaque draw call.
 - **top** defaults to `t-shirt`. Choose `polo` for short sleeves with ribbed bands and
   three buttons, `button-up` for rolled sleeves and seven buttons to the hem, `roll-neck` for a
   knitted jumper with long sleeves and a turned-down collar, or `christmas-jumper` for a Fair Isle

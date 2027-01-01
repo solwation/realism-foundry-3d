@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm, drink, fine, fireworks }
+const cases = { timber, body, palm, drink, fine, fireworks, tights }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -349,6 +349,27 @@ async function drink({ T, gpu, drawn, difference }) {
     if (samples < 150) throw Error(`${glass}: only ${samples} rays`)
     // A phone takes the wall to be upright, so its rays may end a little early or late.
     rows.push([`${glass} rays ${detail}, ${samples} of them (m)`, most, detail === 'full' ? .0025 : .02])
+  }
+  return rows
+}
+
+// Both the leg and a plain piece of the same mesh, seen straight on and at an angle.
+async function tights({ T, gpu, against }) {
+  const { shadeTights } = await import('/src/people.js')
+  const rows = [], dye = 0x321163, facing = 0x997755, pixel = .0005
+  for (const [marked, z] of [[1, 1], [1, .2], [0, .2]]) {
+    const geometry = new T.PlaneGeometry(.14, .08), material = new T.MeshStandardMaterial({ color: facing })
+    const panel = new T.Mesh(geometry, material)
+    panel.userData.tightsDye = dye
+    geometry.setAttribute('_tights', new T.BufferAttribute(new Float32Array(4).fill(marked), 1))
+    for (let i = 0; i < 4; i++) geometry.attributes.normal.setXYZ(i, Math.sqrt(1-z*z), 0, z)
+    material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = diffuseColor;')
+    }
+    shadeTights(panel)
+    const expected = new T.Color(facing).lerp(new T.Color(dye), marked*(1-z)**1.5).toArray()
+    rows.push([marked ? 'facing ' + z : 'unmarked', against(gpu([panel], pixel), pixel,
+      (x, y) => Math.abs(x) < .069 && Math.abs(y) < .039 ? expected : null), 1e-5])
   }
   return rows
 }

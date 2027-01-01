@@ -422,7 +422,7 @@ function groupNameFor(recipeKind, key, p) {
     if (['headWidth','headLength','jaw','eyeSize','eyeOpening','noseSize','noseWidth','noseBridge','noseTip','ears','brows'].includes(key)) return 'Facial proportions'
     if (['smile','speech','blink','pucker','expressions'].includes(key)) return 'Expressions'
     if (['skeleton','animation','stand','seat','legs','feet','ringHeight','ringRadius','rest','surface','surfaceEdge','surfaceTurn','hold','grip','meshes','detail'].includes(key)) return 'Pose & Rig'
-    if (['shirt','top','pattern','sleeves','tucked','braces','bracesColour','jacket','jacketColour','jacketPattern','pocketSquare','pocketSquareColour','lapelFlower','collar','tie','tieColour','tiePattern','scarf','scarfColour','scarfPattern','bottom','trousers','trouserDetail','skirt','skirtPattern','shoes','shoeStyle','shoeEU','shoeSize','heelRise','shoeDetail','hat','hatColour','glasses','headphones','ring','bracelet','watch','metal'].includes(key)) return 'Clothing & Accessories'
+    if (['shirt','top','pattern','sleeves','tucked','braces','bracesColour','jacket','jacketColour','jacketPattern','pocketSquare','pocketSquareColour','lapelFlower','collar','tie','tieColour','tiePattern','scarf','scarfColour','scarfPattern','bottom','trousers','trouserDetail','skirt','skirtPattern','tights','tightsSheerness','nails','nailLength','shoes','shoeStyle','shoeEU','shoeSize','heelRise','shoeDetail','hat','hatColour','glasses','headphones','ring','bracelet','watch','metal'].includes(key)) return 'Clothing & Accessories'
     return 'Body & Appearance'
   }
   if (p.type === 'finish' || p.type === 'colour' || /colour|finish|glaze|fabric|wood|rim|face|hands|accent|glass|liquid|skin/i.test(key)) return 'Materials & Finish'

@@ -13,7 +13,7 @@ import { holdVesselSteps, vessel } from './grip.js'
 import { dressHead } from './hats.js'
 import { dressNeck, scarfPatterns, scarfShapes, tiePatterns, tieShapes } from './neckwear.js'
 import { dressEars, dressNeckPhones, frameColours, glassesShapes, headphoneColours, headphoneShapes } from './headgear.js'
-import { braceletStyles, dressJewellery, earringShapes, metalColours, necklaceShapes, ringPlaces, watchStyles } from './jewellery.js'
+import { braceletStyles, dressJewellery, nailBeds, paintNails, earringShapes, metalColours, necklaceShapes, ringPlaces, watchStyles } from './jewellery.js'
 import { cross, normalsOf, normalSteps, surfaceSteps, unit } from './patches.js'
 import { drain, mapped, never } from './steps.js'
 import { unpack } from './unpack.js'
@@ -59,7 +59,7 @@ export const humanRanges = {
   headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
   eyeOpening: [-1, 1, 0], noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], noseBridge: [-1, 1, 0], noseTip: [-1, 1, 0],
   ears: [-1, 1, 0], brows: [-1, 1, 0],
-  grey: [0, 1, 0],
+  grey: [0, 1, 0], tightsSheerness: [0, 1, .45],
   seed: [0, 65535, 1], pores: [0, 1, .5], freckles: [0, 1, 0], moles: [0, 12, 2], blotches: [0, 1, .4],
   shoeSize: [.92, 1.08, 1], heelRise: [.018, .042, .036], hatSize: [.85, 1.15, 1],
   seat: seatRange, grip: gripRange, ...restRanges, // metres
@@ -630,6 +630,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
     bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain',
+    tights: 'none', nails: 'none', nailLength: 'short',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
     glasses: 'none', glassesColour: 'black', lenses: 'clear', headphones: 'none', headphonesColour: 'black',
     sleeves: 'rolled', jacket: 'none', jacketColour: 'navy', jacketPattern: 'plain', pocketSquare: 'none', pocketSquareColour: 'white', lapelFlower: 'none',
@@ -651,7 +652,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, stand: stands, hold: holds, skeleton: rigs })) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const key of ['shirt', 'trousers', 'shoes']) {
+  for (const key of ['shirt', 'trousers', 'shoes', 'tights', 'nails']) {
     if (o[key] !== 'none' && clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const key of ['skirt', 'hatColour', 'jacketColour', 'pocketSquareColour', 'tieColour', 'scarfColour']) {
@@ -659,7 +660,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   }
   for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], rest: ['none', 'left', 'right', 'both'], legs: Object.keys(crossings), feet: ['floor', 'ring'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil'],
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'polo', 'button-up', 'roll-neck', 'christmas-jumper'], sleeves: ['rolled', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pocketSquare: pocketSquareStyles, lapelFlower: ['none', ...Object.keys(lapelFlowerColours)], tucked: ['no', 'yes'], braces: bracesStyles, bracesColour: Object.keys(bracesColours), pattern: ['plain', 'stripes', 'checks', 'marl'],
-    bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'] })) {
+    bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], nailLength: ['short', 'long'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'], headphones: headphoneShapes, headphonesColour: Object.keys(headphoneColours),
@@ -830,6 +831,12 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     shirt: { name: 'jersey', color: clothHex(o.shirt), roughness: .86, side: DoubleSide },
     trousers: { name: isChild && skirted ? 'knit' : 'twill', color: isChild && skirted ? clothColours.charcoal : clothHex(o.trousers), roughness: .82, side: DoubleSide },
     shoes: { name: 'leather', color: clothHex(o.shoes), roughness: .5 }, soles: { name: 'rubber', color: 0x4a3a2e, roughness: .8 } }
+  const tights = !isChild && skirted && o.tights !== 'none' && new Color(clothHex(o.tights))
+  if (tights) {
+    // Opaque at the waist. The leg runs on into the exposed foot, including the opening in a heel.
+    cloth.briefs.color = tights
+    cloth.legs = cloth.ankles = cloth.feet = { name: 'tights', color: tights.clone().lerp(bare.color, o.tightsSheerness), roughness: .62 }
+  }
   for (const { name, first, count, index } of parts) {
     if (spent()) yield
     const split = name === 'skin' && faceSurface(), pick = values => split ? Float32Array.from({ length: 3*split.of.length }, (_, n) => values[3*split.of[n/3 | 0] + n%3]) : values
@@ -988,13 +995,57 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     textile(piece, fabrics[piece.name])
   }
   if (spent()) yield
+  const nails = !isChild && o.nails !== 'none'
+  if (nails) yield* nailBeds(root.getObjectByName('Skin'), split.at, number, i => ties(skin.first + split.of[i]), o.nailLength, spent)
   if (bones) yield* takePose(root, bones, o, scale, glass, plan, spent)
   if (spent()) yield
   if (lowDetail) reduceDetail(root.getObjectByName('Skin'))
   dropHidden(root.getObjectByName('Skin'))
+  if (nails) yield* paintNails(root.getObjectByName('Skin'), new Color(clothHex(o.nails)), bare.color, spent)
   if (spent()) yield
   if (lowDetail && o.meshes === 'merged') yield* mergeSteps(root, root.children.filter(({ isMesh, name }) => isMesh && !['Seat', 'Ground', 'Surface'].includes(name)), spent)
+  if (tights && o.tightsSheerness) markTights(root, tights)
   return { root }
+}
+
+// More threads cross the line of sight towards the silhouette. Use the actual posed
+// normal and keep the facing colour as a portable fallback in a standard glTF viewer.
+function markTights(root, dye) {
+  for (const mesh of root.children) {
+    if (!mesh.isMesh) continue
+    const { geometry, userData } = mesh
+    const spans = ['Legs', 'Ankles', 'Feet', 'Instep'].map(name =>
+      mesh.name === name ? [0, geometry.attributes.position.count] : userData.parts?.[name]).filter(Boolean)
+    if (!spans.length) continue
+    const mask = new Float32Array(geometry.attributes.position.count)
+    for (const [first, count] of spans) mask.fill(1, first, first + count)
+    geometry.setAttribute('_tights', new BufferAttribute(mask, 1))
+    userData.tightsDye = dye.getHex()
+  }
+  shadeTights(root)
+}
+
+const shaded = new WeakSet()
+/** Restore the tights finish on a GLTFLoader scene. Already shaded materials are left alone. */
+export function shadeTights(root) {
+  root.traverse(({ geometry, material, userData }) => {
+    if (!geometry?.attributes._tights || !Number.isInteger(userData.tightsDye) || shaded.has(material)) return
+    const dye = new Color(userData.tightsDye), compile = material.onBeforeCompile
+    const key = material.customProgramCacheKey, own = Object.hasOwn(material, 'customProgramCacheKey')
+    material.onBeforeCompile = function (shader, renderer) {
+      compile.call(this, shader, renderer)
+      shader.uniforms.tightsDye = { value: dye }
+      shader.vertexShader = 'attribute float _tights; varying float vTights;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTights = _tights;')
+      shader.fragmentShader = 'uniform vec3 tightsDye; varying float vTights;\n' + shader.fragmentShader
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          float facing = abs(dot(normal, isOrthographic ? vec3(0., 0., 1.) : normalize(vViewPosition)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, tightsDye, vTights * pow(max(0., 1. - facing), 1.5));`)
+    }
+    material.customProgramCacheKey = function () { return 'tights|' + (own ? key.call(this) : compile.toString()) }
+    material.needsUpdate = true
+    shaded.add(material)
+  })
 }
 
 // The skirt takes the place of the fitted trousers, and the hands make room for it.
