@@ -1,7 +1,7 @@
 import { Color, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
 import { rackMotion } from '../src/bar-tools.js'
 import { umbrellaMotion } from '../src/belongings.js'
-import { poseCycle } from '../src/cycle-parts.js'
+import { onGround, poseCycle } from '../src/cycle-parts.js'
 import { openSecretary } from '../src/secretary.js'
 import { openWardrobe } from '../src/wardrobe.js'
 
@@ -39,10 +39,17 @@ export function movingParts(kind, options, root) {
   if (kind === 'bicycle' || kind === 'escooter') {
     const rack = kind === 'bicycle' && options.stand === 'wheel-rack'
     const leg = find('Stand')
-    let stand = leg?.userData.start
+    const vehicle = find('RearWheel')?.parent, from = vehicle?.clone(false)
+    let stand = leg?.userData.start, steered = 0
     // Ground contact depends on both controls. They may reset in either order.
-    const place = () => { if (stand !== undefined) poseCycle(root, { stand }) }
-    if (!rack) part('Steering', 'Handlebar', 0, all(turning('Steering', 'rotateY', .45), place), { states: ['straight', 'turned'] })
+    const place = () => {
+      if (stand !== undefined) return poseCycle(root, { stand })
+      // Without a leg only the handlebar moves the frame.
+      if (steered) return onGround(vehicle)
+      vehicle.position.copy(from.position)
+      vehicle.quaternion.copy(from.quaternion)
+    }
+    if (!rack) part('Steering', 'Handlebar', 0, all(turning('Steering', 'rotateY', .45), v => { steered = v; place() }), { states: ['straight', 'turned'] })
     if (kind === 'bicycle' && !rack) {
       // Two whole turns of the wheel for one of the cranks, close to its gear, so that both end where they began.
       part('Crank', 'Turn the pedals', 0, all(turning('Crank', 'rotateZ', -TAU), turning('RearWheel', 'rotateZ', -2 * TAU),

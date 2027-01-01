@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Vector3 } from 'three'
+import { Group, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
@@ -168,6 +168,39 @@ test('handlebar and stand reset independently of order on generated and saved cy
         leg.set(.6)
         for (const p of order) p.set(p.rest)
         assert.ok(off(pose(model), start) < 1e-6, file + ' interrupted')
+      }
+    }
+  }
+})
+
+test('both tyres stay on the ground when a cycle without a leg is steered', async () => {
+  // The lowest point of a wheel, in the coordinates of the group the vehicle stands in.
+  const lowest = (wheel, host) => {
+    let y = Infinity
+    const into = host.matrixWorld.clone().invert(), at = new Vector3()
+    wheel.traverse(({ isMesh, name, geometry, matrixWorld }) => {
+      if (!isMesh || /Spokes$/.test(name)) return
+      const { position } = geometry.attributes
+      for (let i = 0; i < position.count; i++) y = Math.min(y, at.fromBufferAttribute(position, i).applyMatrix4(matrixWorld).applyMatrix4(into).y)
+    })
+    return y
+  }
+  for (const [kind, make] of [['bicycle', bicycle], ['escooter', escooter]]) {
+    for (const options of [{ detail: 'low', stand: 'none' }, { detail: 'far', stand: 'none' }, { detail: 'far', stand: 'folded' }]) for (const steer of [0, -1, 1]) {
+      const { root } = make({ ...options, steer })
+      for (const model of [root, await saved(await new GLTFExporter().parseAsync(root, { binary: true }))]) {
+        const host = new Group(), what = JSON.stringify([kind, options, steer])
+        host.position.set(3, 1.2, -2)
+        host.rotation.set(.1, .8, -.15)
+        host.add(model)
+        const start = pose(host), bar = movingParts(kind, options, model).find(({ name }) => name === 'Steering')
+        for (const v of [.3, .7, 1]) {
+          bar.set(v)
+          host.updateMatrixWorld(true)
+          for (const wheel of ['RearWheel', 'FrontWheel']) assert.ok(Math.abs(lowest(model.getObjectByName(wheel), model.parent)) < .00005, `${wheel} ${v} ${what}`)
+        }
+        bar.set(0)
+        assert.ok(off(pose(host), start) < 1e-9, what)
       }
     }
   }
