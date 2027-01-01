@@ -87,7 +87,7 @@ test('nothing that turns with the bar runs into the frame, and the pedals clear 
     assert.ok(places.wheels.front[0] - guard > pedal - .01, frame + size + ': ' + (places.wheels.front[0] - guard - pedal))
     assert.ok(places.crank.at[1] - places.crank.arm > .1)
   }
-  const { root } = bicycle({ stand: 'down' }), { min } = box(root.getObjectByName('Frame'))
+  const { root } = bicycle({ stand: 'down' }), { min } = box(root.getObjectByName('Stand'))
   near(min.y, 0, .004)
   assert.ok(root.rotation.x < 0 && bicycle().root.rotation.x === 0)
 })
@@ -133,6 +133,6 @@ test('it stands on the ground at every detail, on its stand and at full lock', (
     root.updateMatrixWorld(true)
     root.traverse(mesh => { if (mesh.isMesh && !/Spokes$/.test(mesh.name)) lows[mesh.parent.name] = Math.min(lows[mesh.parent.name] ?? Infinity, low(mesh)) })
     near(Math.min(...Object.values(lows)), 0, 1e-6)
-    if (!o.steer) for (const name of ['RearWheel', 'FrontWheel', ...o.stand ? ['Frame'] : []]) near(lows[name], 0, .0005)
+    if (!o.steer) for (const name of ['RearWheel', 'FrontWheel', ...o.stand ? ['Stand'] : []]) near(lows[name], 0, .0005)
   }
 })

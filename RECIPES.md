@@ -1395,6 +1395,30 @@ Angles are in radians. Rolling forward is negative, and a positive steer turns l
 steering axis, footprint and lean, in the bicycle's own space before it leans.
 `places.basket` is the room inside the basket.
 
+The bicycle and e-scooter use the same stand motion in generated models
+and saved GLBs. For a part interaction, find the `Stand` group above
+`Stand-Trim`. Its origin is the hinge and the leg and foot turn together.
+Pass the generated root or the loaded scene to `poseCycle`.
+
+```js
+const leg = root.getObjectByName('Stand')
+if (leg) {
+  const { start } = leg.userData
+  poseCycle(root, { stand: 0.5 }) // absolute fraction, 0 folded and 1 down
+  poseCycle(root, { stand: 1 - start }) // opposite the saved pose
+  poseCycle(root, { stand: start }) // reset
+}
+```
+
+The vehicle leans during the last quarter of the swing. The motion sets
+the vehicle's X rotation and Y position to keep it on the ground. Apply
+host placement, rotation and scale to a parent group. `places.lean`
+describes the starting pose. Straight wheels give three-point support.
+A wheel holder keeps the bicycle upright and the foot clear of the ground.
+As before, `none` omits the stand and `far` includes only a stand initially
+down. Fleets bake the selected pose into the frame draw. Use a single
+model for a vehicle whose stand needs to move.
+
 A host that draws many uses one draw for each of paint, trim and spokes:
 
 ```js
@@ -1447,6 +1471,7 @@ material.emissiveMap.dispose()
 material.emissiveMap = scooterScreen({ speed: 18, charge: .6 })
 ```
 
+The [bicycle stand motion](#bicycle) also works here.
 `RearWheel`, `FrontWheel`, `Steering` and `Hatch` are nodes, also in a saved file. Any
 texture fits the display: its top is away from the rider. Change it only when the number
 changes. `places` holds the deck's standing room, hands, display, hatch, bell, wheels,

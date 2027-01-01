@@ -26,7 +26,7 @@ test('every height and detail stands on the ground and is the size of a rental s
   }
   // The stand's foot is on the ground when it is down, and the feet have room on the deck.
   const { root, places } = escooter({ stand: 'down' })
-  near(box(root.getObjectByName('Frame')).min.y, 0, .005)
+  near(box(root.getObjectByName('Stand')).min.y, 0, .005)
   assert.ok(places.deck.x[1] - places.deck.x[0] > .45 && places.deck.y > .13 && places.deck.y < .17)
 })
 
@@ -126,6 +126,6 @@ test('it stands on the ground at every detail, on its stand and at full lock', (
     root.updateMatrixWorld(true)
     root.traverse(mesh => { if (mesh.isMesh && !/Spokes$/.test(mesh.name)) lows[mesh.parent.name] = Math.min(lows[mesh.parent.name] ?? Infinity, low(mesh)) })
     near(Math.min(...Object.values(lows)), 0, 1e-6)
-    if (!o.steer) for (const name of ['RearWheel', 'FrontWheel', ...o.stand ? ['Frame'] : []]) near(lows[name], 0, .0005)
+    if (!o.steer) for (const name of ['RearWheel', 'FrontWheel', ...o.stand ? ['Stand'] : []]) near(lows[name], 0, .0005)
   }
 })
