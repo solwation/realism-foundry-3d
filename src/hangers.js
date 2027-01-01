@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { coatCut } from './outerwear.js'
 
 // X along the rail, Y up, Z across the shoulders. Lengths below the hanger in metres.
-const lengths = { shirt: .72, tee: .62, dress: 1, skirt: .45, trousers: .62, jacket: .8, coat: 1.05 }
+const lengths = { shirt: .72, tee: .62, dress: 1, skirt: .45, trousers: .62, jacket: .8, parka: .78, coat: 1.05 }
 const { sin, cos, PI } = Math
 
 // Closed, flattened sections. Folds grow towards the hem. Pinch the sides back
@@ -79,6 +79,39 @@ export function onHanger(kind, colour, size = 1, detail = 'high') {
     for (const s of [-1, 1]) put(new T.BoxGeometry(.032, .032, .022).translate(0, bar - .007, s * span * .55), metal)
     cloth([[bar, span * .68, .011], [bar - .03, span * .68, .014], [bar - .5 * len, span * .89, .017, .004],
       [bar - len, span * 1.13, .021, .009]])
+  } else if (kind === 'parka') {
+    // Quilted channels, with the hood lying down the back. Front towards +X like the coat.
+    const top = -.052, w = span * .94, hem = top - len, channels = 6, step = 4
+    const quilt = (from, to, count, row) => Array.from({ length: count * step + 1 }, (_, i) => {
+      const t = i / (count * step)
+      return row(from + (to - from) * t, .6 + .4 * Math.abs(sin(PI * t * count)) ** .5, t)
+    })
+    const body = quilt(bar, hem + .035, channels, (y, puff, t) => [y, w * (.97 + .03 * puff), (.019 + .004 * t) * puff, .0015])
+    cloth([[top, .32 * w, .012], ...body])
+    cloth([[hem + .038, .97 * w, .015], [hem + .019, .95 * w, .017], [hem, .95 * w, .015]], shade(.68))
+    for (const s of [-1, 1]) {
+      const end = top - .8 * len, out = t => s * w * (.85 + .18 * Math.min(1, 4 * t) ** .5)
+      cloth([[bar + .012, .02, .012, 0, s * w * .84], ...quilt(bar - .012, end + .026, 5, (y, puff, t) => [y, (.046 - .008 * t) * (.8 + .2 * puff), .021 * puff, 0, out(t)])])
+      cloth([[end + .028, .03, .013, 0, out(1)], [end, .028, .014, 0, out(1)]], shade(.68))
+    }
+    // The zip follows the channels, and a flap covers each pocket.
+    const at = y => {
+      const i = Math.max(1, body.findIndex(r => r[0] <= y)), [a, b] = [body[i - 1], body[i]], t = (y - a[0]) / (b[0] - a[0])
+      return a[2] + t * (b[2] - a[2])
+    }
+    for (let i = 1; i < body.length; i++) {
+      const [a, b] = [body[i - 1], body[i]], rise = b[0] - a[0], out = b[2] - a[2]
+      put(new T.BoxGeometry(.003, Math.hypot(rise, out) + .001, .008).rotateZ(Math.atan2(out, -rise))
+        .translate((a[2] + b[2]) / 2 + .001, (a[0] + b[0]) / 2, 0), shade(.3))
+    }
+    const pocket = top - .66 * len
+    for (const s of [-1, 1]) put(new T.BoxGeometry(.004, .016, .3 * w).rotateX(s * .5).translate(at(pocket) * .9, pocket, s * w * .55), shade(.6))
+    // The empty hood, the rolled edge round the neck and the dark opening inside it.
+    const deep = .26 * len, hood = [[top + .012, .3, .007], [top, .4, .0095], [top - .25 * deep, .47, .0105], [top - .6 * deep, .46, .0105],
+      [top - .85 * deep, .34, .009], [top - deep, .14, .005]]
+    put(drape(hood.map(([y, half, thick]) => [y, half * w, thick, .0012]), low).translate(-.0195, 0, 0), tint)
+    cloth([[top + .016, .29 * w, .014], [top + .003, .36 * w, .019], [top - .012, .4 * w, .018]], shade(.8))
+    cloth([[top + .0165, .24 * w, .009], [top + .012, .25 * w, .0095]], shade(.35))
   } else {
     const top = -.052, dress = kind === 'dress', w = span * (dress ? .74 : .92)
     const rows = [[top, .32 * w, .011], [bar, w, .016], [top - .23 * len, w, .018, .003]]

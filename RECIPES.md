@@ -4242,7 +4242,8 @@ and radius from `Wardrobe.userData.rail`.
 For a separate rail, `onHanger('shirt', 0x608498, 0.75, 'low')` from
 `hangers.js` returns indexed geometry for a double-sided vertex-colour material.
 The hook rests on a 24 mm diameter rod along X through the origin. Allow 65 mm
-between parallel hangers. The cuts are shirt, tee, jacket, coat, dress, skirt
-and trousers. Supply an sRGB integer, a scale from 0.55 to 1.1 and low or high
+between parallel hangers. The cuts are shirt, tee, jacket, parka, coat, dress,
+skirt and trousers. The quilted parka has its hood down the back. For a child's
+jacket use 0.68 to 0.8. Supply an sRGB integer, a scale from 0.55 to 1.1 and low or high
 detail. The default scale is 1 and detail is high. The low setting keeps
 the same cuts with fewer folds and simpler hardware.

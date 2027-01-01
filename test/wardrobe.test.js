@@ -47,7 +47,7 @@ test('the saved hinges move separately and the rail stays put', async () => {
 })
 
 test('each cut sits on a 24 mm rail and fits between adjacent hangers', () => {
-  for (const kind of ['shirt','tee','jacket','coat','dress','skirt','trousers']) {
+  for (const kind of ['shirt','tee','jacket','parka','coat','dress','skirt','trousers']) {
     for (const size of [.55, 1, 1.1]) for (const detail of ['low', 'high']) {
       const g = onHanger(kind, 0xbbaacc, size, detail)
       g.computeBoundingBox()
@@ -61,10 +61,23 @@ test('each cut sits on a 24 mm rail and fits between adjacent hangers', () => {
   }
 })
 
+test('the hood of a parka lies down the back', () => {
+  for (const size of [.68, 1]) for (const detail of ['low', 'high']) {
+    const { position } = onHanger('parka', 0xe84393, size, detail).attributes
+    let front = 0, back = 0
+    for (let i = 0; i < position.count; ++i) if (position.getY(i) > -.06 - .15 * size && Math.abs(position.getZ(i)) < .05) {
+      front = Math.max(front, position.getX(i))
+      back = Math.min(back, position.getX(i))
+    }
+    assert.ok(back < -.026 && back + front < -.004, [back, front].join(' '))
+  }
+})
+
 test('no wooden arm shows through a shoulder', () => {
   const wood = new Color(0xb48353), steel = new Color(0xa2a19d), ray = new Raycaster()
   for (const [kind, size, detail] of [['shirt', 1, 'high'], ['shirt', .55, 'low'], ['tee', .68, 'low'], ['dress', 1, 'high'],
-    ['dress', .64, 'low'], ['jacket', .6, 'low'], ['jacket', 1.1, 'low'], ['coat', 1, 'low'], ['coat', 1, 'high']]) {
+    ['dress', .64, 'low'], ['jacket', .6, 'low'], ['jacket', 1.1, 'low'], ['coat', 1, 'low'], ['coat', 1, 'high'],
+    ['parka', 1, 'high'], ['parka', .68, 'low']]) {
     const { attributes: { position, color }, index } = onHanger(kind, 0x3366cc, size, detail), cloth = [], arms = []
     const is = (i, c) => Math.abs(color.getX(i) - c.r) + Math.abs(color.getY(i) - c.g) + Math.abs(color.getZ(i) - c.b) < 1e-4
     for (let i = 0; i < index.count; i += 3) {
