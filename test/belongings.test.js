@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Raycaster, Texture, Vector3 } from 'three'
+import { Box3, Matrix4, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
-import { belongings } from '../src/belongings.js'
+import { belongings, umbrellaMotion } from '../src/belongings.js'
 import { clothMotion } from '../src/cloth.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import catalog from '../catalog.json' with { type: 'json' }
@@ -274,5 +274,55 @@ test('default mobile props stay within their original triangle budgets', () => {
     let tris = 0
     root.traverse(m => { if (m.isMesh) tris += m.geometry.index.count / 3 })
     assert.ok(tris <= max, item)
+  }
+})
+
+test('the six umbrella panels open around a fixed shaft, live and after export', async () => {
+  installCanvas()
+  assert.equal(umbrellaMotion(belongings().root), null)
+  for (const detail of details) for (const [size, hanging] of [[.65, 'yes'], [1.35, 'no']]) {
+    const { root } = belongings({ item: 'umbrella', detail, size, hanging, colour: 'sky' })
+    const bytes = await new GLTFExporter().parseAsync(root, { binary: true })
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
+    const bounds = object => new Box3().setFromObject(object, true)
+    const both = [root, scene].map(model => {
+      const grip = model.getObjectByName('Grip'), closed = bounds(model), start = grip.matrixWorld.clone()
+      const part = model.getObjectByName('umbrella'), original = part.isMesh ? part : part.children[0]
+      const geometry = original.geometry, motion = umbrellaMotion(model)
+      for (const value of [-.01, 1.01, NaN, '1']) assert.throws(() => motion.set(value), RangeError)
+      const widths = []
+      for (const value of [.1, .5, 1, .5, 1]) {
+        motion.set(value)
+        const box = bounds(model), width = (box.max.x - box.min.x) / size
+        widths.push(width)
+        assert.ok(grip.matrixWorld.equals(start))
+        const shaft = hanging === 'yes' ? 'y' : 'z'
+        for (const end of ['min', 'max']) assert.ok(Math.abs(closed[end][shaft] - box[end][shaft]) < 1e-6)
+        assert.ok(original.geometry.attributes.normal.array.every(Number.isFinite))
+        const ribs = part.getObjectByName('Ribs')
+        assert.ok(ribs.isInstancedMesh)
+        // Each rib follows the polygon seams, inset just inside the cloth.
+        const matrix = new Matrix4(), end = new Vector3(), cloth = new Vector3()
+        const rows = (ribs.count - 1) / 6, columns = detail === 'low' ? 18 : 60
+        for (let n = 0; n < 6; n++) for (let row = 0; row < rows - 1; row++) {
+          ribs.getMatrixAt(n * rows + row, matrix)
+          end.set(0, -.5, 0).applyMatrix4(matrix)
+          cloth.fromBufferAttribute(original.geometry.attributes.position, row * (columns + 1) + n * columns / 6)
+          assert.ok(end.y > cloth.y && Math.hypot(end.x, end.z) < Math.hypot(cloth.x, cloth.z))
+          assert.ok(end.distanceTo(cloth) < .004)
+        }
+      }
+      assert.ok(widths[0] < widths[1] && widths[1] < widths[2] && widths[2] > .8 && widths[2] < 1.02)
+      assert.deepEqual(widths.slice(1, 3), widths.slice(3))
+      motion.set(0)
+      assert.equal(original.geometry, geometry)
+      assert.ok(bounds(model).equals(closed))
+      motion.set(.4)
+      motion.dispose()
+      assert.equal(original.geometry, geometry)
+      assert.ok(!part.getObjectByName('Ribs'))
+      return widths
+    })
+    assert.deepEqual(...both)
   }
 })

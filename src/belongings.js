@@ -1,5 +1,5 @@
 import { Box3, BufferGeometry, CatmullRomCurve3, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Float32BufferAttribute,
-  Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector3 } from 'three'
+  CylinderGeometry, Group, InstancedMesh, Mesh, Object3D, MeshPhysicalMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector3 } from 'three'
 import { chalkStrokes, chalkText, flatten } from './chalk-hand.js'
 import { Form } from './patches.js'
 import { coatCut, cutFrame, scarfCut } from './outerwear.js'
@@ -478,6 +478,7 @@ function umbrellaShape(outfit, simple) {
   lookOf(looks, shape.count, 'satin')
   shape.stroke(0x8f9298, [[0, top + 4, 0], [0, (top + low) / 2, 0], [0, low, 0]], shaft * .7, 0, 1, 6)
   shape.stroke(0x9a9da3, [[0, low + 4, 0], [0, 8 - length, 0], [0, -length, 0]], 4, 0, 2, 6)
+  const studStart = shape.count
   if (!simple) {
     shape.patch(0xb7a990, 16, 4, (u, v) => {
       const [r, out] = [[4, 21], [4, 23], [3.5, 23.8], [2.4, 24], [0, 24.2]][Math.round(4 * v)]
@@ -491,6 +492,7 @@ function umbrellaShape(outfit, simple) {
     shape.patch(0x82858a, 20, 1, (u, v) => [4 * v * Math.cos(tau * u), -length, 4 * v * Math.sin(tau * u)])
     lookOf(looks, shape.count, 'alloy')
   }
+  const tipStart = shape.count
   const wood = simple ? 0x5a3218 : 0x784226
   if (!simple) for (let i = 0; i < folds; i++) {
     const a = tau * (i + .8) / folds
@@ -514,8 +516,161 @@ function umbrellaShape(outfit, simple) {
     })
   }
   lookOf(looks, shape.count, 'leather')
-  return { shape, looks }
+  return { shape, looks, rings, cols, folds, tipStart, studStart }
 }
+
+// The canopy hangs tip down. Measure along a rib from the ferrule toward the
+// handle. Its arc stays 506 mm long as the runner pushes the ribs out.
+function canopy(open) {
+  const bend = .73 * open, angle = 1.49 * open
+  return distance => {
+    const half = .5 * bend * distance / 506, chord = half ? distance * Math.sin(half) / half : distance
+    return [4 + chord * Math.sin(angle - half), -594 + chord * Math.cos(angle - half)]
+  }
+}
+
+// The braces run from a sliding collar to fixed points on the ribs. Draw
+// these only while opening. The folded prop pays for neither mesh nor buffers.
+function umbrellaFrame(folds, simple, rings, cols) {
+  // Follow the same polygon edges even at low detail. A smooth arc here
+  // would poke through the longer straight segments of the mobile shade.
+  const up = new Vector3(0, 1, 0), dir = new Vector3(), joint = new Object3D()
+  const frame = new InstancedMesh(new CylinderGeometry(1, 1, 1, simple ? 3 : 5),
+    new MeshStandardMaterial({ color: 0x68676a, roughness: .38, metalness: .7 }), folds * rings.length + 1)
+  frame.name = 'Ribs'
+  const join = rings.findIndex(([d]) => d >= 303.6)
+  const from = rings[join - 1][0], along = (303.6 - from) / (rings[join][0] - from)
+  let i
+  function rod(a, b, radius) {
+    dir.subVectors(b, a)
+    joint.position.lerpVectors(a, b, .5)
+    joint.scale.set(radius, dir.length(), radius)
+    joint.quaternion.setFromUnitVectors(up, dir.normalize())
+    joint.updateMatrix()
+    frame.setMatrixAt(i++, joint.matrix)
+  }
+  const ends = rings.map(() => new Vector3()), collar = new Vector3(), pin = new Vector3()
+  return { frame, move(p) {
+    i = 0
+    for (let n = 0; n < folds; n++) {
+      for (const [k, end] of ends.entries()) {
+        end.fromBufferAttribute(p, k * (cols + 1) + n * cols / folds)
+        const inside = 1 - .0028 / Math.hypot(end.x, end.z)
+        end.set(end.x * inside, end.y + .0021, end.z * inside)
+        if (k) rod(ends[k - 1], end, .0014)
+      }
+      // Pin the brace 202.4 mm along a rib. The fixed length of the
+      // brace determines where the collar slides on the shaft.
+      pin.lerpVectors(ends[join - 1], ends[join], along)
+      collar.set(0, pin.y + Math.sqrt(.238 ** 2 - pin.x ** 2 - pin.z ** 2), 0)
+      rod(collar, pin, .0017)
+    }
+    pin.copy(collar)
+    rod(collar.setY(collar.y - .009), pin.setY(pin.y + .009), .008)
+    frame.instanceMatrix.needsUpdate = true
+    frame.boundingSphere = frame.boundingBox = null
+  } }
+}
+
+/** Open a generated or reloaded umbrella around its shaft, from 0 to 1. Reset before export. */
+export function umbrellaMotion(root) {
+  const umbrella = root.getObjectByName('umbrella')
+  if (!umbrella) return null
+  const meshes = []
+  umbrella.traverse(node => { if (node.isMesh) meshes.push(node) })
+  // GLTFLoader splits this mesh by finish. All the primitives retain the
+  // same vertex order. Keep the original buffers untouched for reset.
+  const satin = meshes.find(mesh => [mesh.material].flat().some(m => m.name === 'satin'))
+  if (!satin) return null
+  const { position, color } = satin.geometry.attributes
+  const simple = !meshes.some(mesh => [mesh.material].flat().some(m => m.name === 'alloy'))
+  const { shape, rings, cols, folds, tipStart, studStart } = umbrellaShape({ accent: 0 }, simple)
+  if (shape.count !== position.count) return null
+  const moving = shape.geometry(), p = moving.attributes.position, tint = moving.attributes.color
+  const originals = meshes.map(mesh => mesh.geometry)
+  const posed = originals.map(source => {
+    const g = new BufferGeometry()
+    g.setIndex(source.index.clone())
+    for (const { start, count, materialIndex } of source.groups) g.addGroup(start, count, materialIndex)
+    for (const [name, attr] of Object.entries(moving.attributes)) g.setAttribute(name, attr)
+    return g
+  })
+  const { frame, move } = umbrellaFrame(folds, simple, rings, cols)
+  const rest = new Vector3(), point = new Vector3()
+  const dye = new Vector3().fromBufferAttribute(color, 0), white = new Vector3(1, 1, 1)
+  const button = new Vector3(.009, -.24, .02062)
+  function reset() {
+    frame.removeFromParent()
+    meshes.forEach((mesh, i) => { mesh.geometry = originals[i] })
+  }
+  function set(open) {
+    if (!Number.isFinite(open) || open < 0 || open > 1) throw RangeError('Expected opening from 0 to 1')
+    if (!open) return reset()
+    if (!frame.parent) umbrella.add(frame)
+    const rib = canopy(open), loose = Math.min(1, open * 5)
+    p.copyArray(position.array)
+    tint.copyArray(color.array)
+    // Let out the spiral pleats before tension pulls the panels straight
+    // between adjacent ribs. The middle of each hem draws in a little.
+    for (const [row, [d]] of rings.entries()) {
+      const [radius, y] = rib(506 - d)
+      for (let j = 0; j <= cols; j++) {
+        const i = row * (cols + 1) + j, panel = folds * j / cols, u = panel % 1
+        const a = tau * (Math.floor(panel) + .8) / folds, b = a + tau / folds
+        const slack = 4 * u * (1 - u), r = radius * (1 - .04 * slack * (1 - d / 506) ** 8)
+        rest.fromBufferAttribute(position, i)
+        const x = r * ((1 - u) * Math.cos(a) + u * Math.cos(b)), z = r * ((1 - u) * Math.sin(a) + u * Math.sin(b))
+        const extra = (1 - open) * (3 + 9 * slack + 31 * (1 - loose)) * (1 - d / 506), angle = tau * (panel + .8) / folds
+        point.set(x + extra * Math.cos(angle), y + slack * (1 - d / 506) * open * 8, z + extra * Math.sin(angle))
+        point.multiplyScalar(.001).lerp(rest, 1 - loose)
+        p.setXYZ(i, point.x, point.y, point.z)
+        point.copy(dye).multiplyScalar(1.16 - .09 * slack).min(white).lerp(rest.fromBufferAttribute(color, i), 1 - loose)
+        tint.setXYZ(i, point.x, point.y, point.z)
+      }
+    }
+    if (!simple) {
+      // The tie unbuttons and trails from one seam. The button goes with it.
+      const [radius, y] = rib(354), a = tau * .8 / folds, r = radius + (1 - open) * 3 * 354 / 506
+      const tie = rings.length * (cols + 1)
+      for (let i = tie; i < tie + 6 * 45; i++) {
+        const u = (i - tie) % 45 / 44, v = Math.floor((i - tie) / 45)
+        const x = r + [0, 3, 3.6, 3.6, 3, 0][v] + 9 * Math.sin(5 * u), z = [-9, -9, -8, 8, 9, 9][v]
+        point.set(x * Math.cos(a) - z * Math.sin(a), y - 113 * u, x * Math.sin(a) + z * Math.cos(a)).multiplyScalar(.001)
+        point.lerp(rest.fromBufferAttribute(position, i), 1 - loose)
+        p.setXYZ(i, point.x, point.y, point.z)
+      }
+      for (let i = studStart; i < studStart + 17 * 5; i++) {
+        rest.fromBufferAttribute(position, i)
+        point.set((r - 5) * Math.cos(a), y - 104, (r - 3) * Math.sin(a)).multiplyScalar(.001)
+        point.sub(button).multiplyScalar(loose).add(rest)
+        p.setXYZ(i, point.x, point.y, point.z)
+      }
+      const [edge, h] = rib(506)
+      for (let n = 0; n < folds; n++) {
+        const a = tau * (n + .8) / folds
+        for (let i = tipStart + 60 * n; i < tipStart + 60 * (n + 1); i++) {
+          rest.fromBufferAttribute(position, i)
+          const out = (edge - 11 + (3 + 31 * (1 - loose)) * (1 - open)) * loose * .001
+          p.setXYZ(i, rest.x + out * Math.cos(a), rest.y + (h + 88) * loose * .001, rest.z + out * Math.sin(a))
+        }
+      }
+    }
+    move(p)
+    shape.normals(moving)
+    p.needsUpdate = tint.needsUpdate = true
+    meshes.forEach((mesh, i) => {
+      mesh.geometry = posed[i]
+      mesh.geometry.boundingSphere = mesh.geometry.boundingBox = null
+    })
+  }
+  return { set, reset, dispose() {
+    reset()
+    for (const g of posed) g.dispose()
+    frame.geometry.dispose()
+    frame.material.dispose()
+  } }
+}
+
 function roundRect(w, h, r) {
   const s = new Shape(), x = w / 2 - r, y = h / 2 - r;
   s.moveTo(-x, -h / 2); s.lineTo(x, -h / 2); s.absarc(x, -y, r, -Math.PI / 2, 0, false);

@@ -4210,6 +4210,25 @@ root.position.copy(hookPosition).sub(pivot.position.clone().applyQuaternion(root
 const mobile = belongings({ item: 'phone', face: 'up' }, { screen: portraitTexture })
 ```
 
+To open the umbrella in place, use the same module on a generated root or
+the scene loaded from a Foundry GLB. Keep the original mesh names and vertex
+order. A different item returns `null`.
+
+```js
+import { umbrellaMotion } from './src/realism-foundry-3d/belongings.js'
+const motion = umbrellaMotion(root)
+motion.set(.6)   // 0 folded, 1 fully open
+motion.reset()   // restore the original geometry before export
+motion.dispose() // release the moving parts when leaving the viewer
+```
+
+The crook, grip and ferrule stay put. Allow about 46 cm on each side of
+the shaft at size 1, including below an umbrella laid on its side. The
+six panels follow bent ribs and a sliding collar. The folds and loose tie
+are posed geometrically. The open pose is for playback and adds one draw
+(3,140 triangles at high detail or 588 at low). A closed export keeps the
+original mesh and size.
+
 The menu accepts up to 200 characters of `text`. At high detail, the first
 line is the heading. Each following line sets one row on both sides of the
 paper. A final number separated by a space goes into the price column,
