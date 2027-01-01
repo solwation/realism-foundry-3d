@@ -89,9 +89,9 @@ export function childHeight(age = 9) {
 
 export const childHairStyles = Object.fromEntries(Object.entries(hairStyles).filter(([name]) => name !== 'balding'))
 
-/** Numbers as [least, most, default] for a child (4–14 years). height defaults to childHeight(age). */
+/** Numbers as [least, most, default] for a child (4–14 years). height defaults to childHeight(age) and ends at a tall 14-year-old, +2 SD in WHO 2007. */
 export const childRanges = {
-  height: [1, 1.6, null],
+  height: [1, 1.85, null],
   age: [4, 14, 9],       // whole years
   weight: [-1, 1, 0],
   neck: [-1, 1, 0], headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],

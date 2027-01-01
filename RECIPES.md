@@ -279,12 +279,14 @@ adjusts head-to-stature along the measured Snyder 1977 curve across 4–14 years
 
 `child(options)` and `childSteps(options, spent)` in `src/people.js` (delivered by
 the `people` sync module alongside `human`) generate a gender-neutral child from 4
-to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
+to 14 whole years, `1.00–1.85` m tall, standing on `Y=0` facing `+Z`.
 
 - **Default height by age** (`childHeight(age)`, Snyder 1977 combined medians):
   4 yr = `1.01` m, 5 yr = `1.08` m, 6 yr = `1.15` m, 7 yr = `1.21` m, 8 yr = `1.27` m,
   9 yr = `1.33` m (default), 10 yr = `1.38` m, 11 yr = `1.44` m, 12 yr = `1.49` m,
   13 yr = `1.55` m, 14 yr = `1.60` m. Omit `height` (or pass `null`) to use the age median.
+  A tall teenager can be up to `1.85` m. That is two standard deviations over the median for boys
+  near the end of their fifteenth year (1.84 m at 14 years 11 months, WHO 2007). The head grows by only 3 % from 1.60 to 1.85 m.
 - **No adult traits:** `figure`, `muscle`, `beard`, `beardColour`, `moustacheColour`,
   `grey`, `complexion`, and `balding` are not accepted and throw `RangeError`.
 - **Always fully dressed:** `shirt`, `trousers`, `shoes`, and `skirt` do not accept

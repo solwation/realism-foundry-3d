@@ -44,8 +44,8 @@ test('child stands on Y=0, defaults height by Snyder 1977 age medians, and repea
       for (let i = 0; i < n.count; i++) near(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)), 1, 1e-5, name)
     })
   }
-  // Explicit height override within 1.00..1.60 m works
-  for (const [age, height] of [[4, 1.0], [9, 1.4], [14, 1.6]]) {
+  // Explicit height override within 1.00..1.85 m works
+  for (const [age, height] of [[4, 1.0], [9, 1.4], [14, 1.6], [14, 1.85]]) {
     const { root } = child({ age, height, hair: 'none' })
     near(boxOf(root).min.y, 0, 1e-5)
     near(boxOf(root.getObjectByName('Skin')).max.y, height, 1e-5)
@@ -74,6 +74,9 @@ test('child proportions follow Snyder 1977 head-to-stature ratios and are not a 
   // 4-year-old has much larger head-to-height share and shorter leg ratio than 14-year-old
   assert.ok(ratios[4].headsTall < ratios[10].headsTall && ratios[10].headsTall < ratios[14].headsTall)
   assert.ok(ratios[4].hipRatio < ratios[14].hipRatio - 0.03)
+  // A tall teenager's head keeps close to its own size.
+  const tall = child({ age: 14, height: 1.85, hair: 'none' }).root.getObjectByName('Skin')
+  near((1.85 - tall.geometry.attributes.position.getY(1126))/ratios[14].head, 1.85/1.6*(.2 + .8*1.6/1.85), .01)
   // Shape never depends on skin tone
   const base = child({ age: 8, skin: 'light' }).root.getObjectByName('Skin').geometry.attributes.position.array
   for (const skin of Object.keys(skinTones)) {
@@ -89,7 +92,7 @@ test('child rejects adult traits, underwear, bare garments and out-of-range inpu
     { shirt: 'none' }, { trousers: 'none' }, { shoes: 'none' }, { top: 'polo' },
     { shoeStyle: 'classic' }, { shoeStyle: 'plain' }, { shoeStyle: 'heels' }, { shoeEU: 38 }, { heelRise: 0.03 },
     { tie: 'long' }, { scarf: 'loop' }, { earrings: 'invalid' }, { headphones: 'buds' }, { headphonesColour: 'invalid' },
-    { age: 3 }, { age: 15 }, { age: 8.5 }, { height: 0.95 }, { height: 1.65 }, { height: NaN },
+    { age: 3 }, { age: 15 }, { age: 8.5 }, { height: 0.95 }, { height: 1.9 }, { height: NaN },
     { seat: 0.20 }, { seat: 0.70 }, { hold: 'beer' }, { bogus: 1 }
   ]
   for (const bad of rejected) {
@@ -161,7 +164,7 @@ test('child Idle, Walk, Run and Sit actions fit shorter legs and keep foot/seat 
 test('child leather shoes scale with the ankle and retain their colour and contact through poses and GLB', async () => {
   installCanvas()
   for (const detail of ['high', 'low']) for (const [age, height, shoeSize, shoes, seat] of [
-    [4, 1, .92, 'wine', .28], [9, 1.33, 1, '#884028', .36], [14, 1.6, 1.08, 'brown', .44]
+    [4, 1, .92, 'wine', .28], [9, 1.33, 1, '#884028', .36], [14, 1.6, 1.08, 'brown', .44], [14, 1.85, 1.08, 'navy', .5]
   ]) {
     const { root } = child({ age, height, shoeSize, detail, shoes, shoeStyle: 'leather', skeleton: 'humanoid', bottom: age === 9 ? 'skirt' : 'trousers' })
     const upper = root.getObjectByName('Shoes'), sole = boxOf(root.getObjectByName('Soles'))
@@ -213,6 +216,7 @@ test('boots stay on the shin as the ankle flexes, with hems and calves inside', 
   for (const [make, height, seat, options] of [
     [child, 1, .28, { age: 4, shoeSize: .92, bottom: 'skirt' }],
     [child, 1.6, .44, { age: 14, shoeSize: 1.08, bottom: 'shorts' }],
+    [child, 1.85, .5, { age: 14, shoeSize: 1.08, bottom: 'shorts' }],
     [human, 1.45, .4, { weight: 1, figure: 0, bottom: 'wide', shoeEU: 42 }],
     [human, 2.1, .55, { weight: -1, bottom: 'trousers', shoeEU: 42 }]
   ]) for (const detail of ['high', 'low']) {
@@ -393,7 +397,8 @@ test('child jackets and long sleeves fit ages 4, 9 and 14 across weights, poses,
     { age: 4, weight: 1, jacket: 'blazer', seat: 0.28, top: 'button-up', shirt: 'white' },
     { age: 9, weight: 0, jacket: 'blazer', seat: 0.36, top: 'button-up', shirt: 'white' },
     { age: 14, weight: -1, jacket: 'zip', seat: 0.44, top: 't-shirt' },
-    { age: 14, weight: 1, jacket: 'blazer', seat: 0.44, top: 'button-up', shirt: 'white' }
+    { age: 14, weight: 1, jacket: 'blazer', seat: 0.44, top: 'button-up', shirt: 'white' },
+    { age: 14, height: 1.85, jacket: 'blazer', seat: 0.5, top: 'button-up', shirt: 'white' }
   ]
   for (const { seat, ...body } of cases) for (const detail of ['high', 'low']) {
     const options = { ...body, detail, hair: 'none', skeleton: 'humanoid' }, what = JSON.stringify(options)

@@ -355,7 +355,8 @@ test('child headphones fit ears or collars and stay attached through actions and
   const looks = [
     { age: 4, height: 1, weight: -1, hair: 'loose', glasses: 'round', top: 'button-up' },
     { age: 9, hair: 'bob', glasses: 'square', top: 'hoodie' },
-    { age: 14, height: 1.6, weight: 1, hair: 'waves', glasses: 'aviator', top: 'button-up', jacket: 'blazer' }
+    { age: 14, height: 1.6, weight: 1, hair: 'waves', glasses: 'aviator', top: 'button-up', jacket: 'blazer' },
+    { age: 14, height: 1.85, hair: 'waves', glasses: 'round', top: 'button-up' }
   ]
   for (const look of looks) for (const detail of ['high', 'low']) for (const headphones of ['over-ear', 'neck']) {
     const over = headphones === 'over-ear', what = [look.age, detail, headphones].join(' ')
