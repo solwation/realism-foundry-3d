@@ -29,6 +29,7 @@ import { footDefaults, solveFeet } from './foot-contact.js'
 import { along, beardAt, beardStyles, growHairSteps, hairStyles, jitter, lipLow, noise, strandFinish, strandTexture } from './hair.js'
 import { buildBones, crossings, gripRange, headingOf, holdUpSteps, placeFoot, poser, restRanges, seatRange } from './skeleton.js'
 import { byteGain, gainByte, savedSkin, savedSkinSteps, skinLayout, skinMap, skinMapSteps, skinNames, skinPlace, skinRanges } from './skin-map.js'
+import { blushAt, blushes, eyeMakeups, liftMap, linerAt, lipstickColours, lipstickOn, lipVertices } from './make-up.js'
 import { eyeball, eyeShape, irisTexture, lashes, lidAt, lidLines, lidShade, lift, liftLines, lipAt, lipLine, lipMarks, lipSides, openLids, shut, shutLines, squint, squintLines, tears } from './face-detail.js'
 
 // One generator for whole adults. Head, hands, clothes and shoes share a surface
@@ -684,7 +685,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     eyebrowColour: 'followHair', beardColour: 'followHair', moustacheColour: 'followHair',
     eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal', trousers: 'denim', shoes: 'charcoal',
     bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain', socks: 'none',
-    tights: 'none', nails: 'none', nailLength: 'short',
+    tights: 'none', nails: 'none', nailLength: 'short', lipstick: 'none', eyeMakeup: 'none', blush: 'none',
     shoeStyle: 'classic', shoeEU: 0, shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high', partyPattern: 'dots', eyeDetail: 'high',
     glasses: 'none', glassesColour: 'black', lenses: 'clear', headphones: 'none', headphonesColour: 'black',
     sleeves: 'rolled', jacket: 'none', jacketColour: 'navy', jacketPattern: 'plain', lapelColour: 'jacket', waistcoat: 'none', pocketSquare: 'none', pocketSquareColour: 'white', lapelFlower: 'none',
@@ -730,6 +731,9 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
   if (o.braces !== 'none') o.tucked = 'yes'
   if (o.shirt === 'none') o.scarf = 'none'
   if (photo && (!(photo.width > 0 && photo.height > 0) || photo.data?.length !== photo.width*photo.height*4)) throw RangeError('Expected a skin map as { data, width, height } in RGBA')
+  for (const [key, choices] of Object.entries({ lipstick: ['none', ...Object.keys(lipstickColours)], eyeMakeup: Object.keys(eyeMakeups), blush: Object.keys(blushes) })) {
+    if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
+  }
   if (o.complexion !== 'random' && !skinNames.includes(o.complexion)) throw RangeError('Unknown complexion: ' + o.complexion)
   if (!Number.isInteger(o.seed) || !Number.isInteger(o.moles)) throw RangeError('Expected seed and moles as whole numbers')
   if (!Number.isInteger(o.age)) throw RangeError('Expected age in whole years')
@@ -916,6 +920,12 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     cloth.ankles = cloth.feet = { name: 'socks', color: sockColours[o.socks], roughness: .82 }
     if (isChild && skirted) sewn.fittedSocks = true
   }
+  // A lipstick brighter than the skin needs brighter skin under it. The map takes the same away round the lips.
+  const lipstick = lipstickOn(o.lipstick ?? 'none', bare.color)
+  const painted = colours => {
+    if (lipstick) lipVertices(drawnFace(o)).forEach((on, i) => { if (on) for (let c = 0; c < 3; c++) colours[3*i + c] *= lipstick.lift[c] })
+    return colours
+  }
   for (const { name, first, count, index } of parts) {
     if (spent()) yield
     const split = name === 'skin' && faceSurface(), pick = values => split ? Float32Array.from({ length: 3*split.of.length }, (_, n) => values[3*split.of[n/3 | 0] + n%3]) : values
@@ -925,7 +935,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     const moved = live && name === 'skin' && Object.fromEntries(yield* mapped(faces, face => [face.name, surface(face.points, face.normals)], spent))
     yield* mesh(instep ? 'Instep' : name[0].toUpperCase() + name.slice(1), { ...surface(points, normals), moved,
       colours: name === 'chest' ? tint : undefined,
-      index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? bare, i => (instep ? footwear.instep(first + i) : undefined) ?? ties(first + (split ? split.of[i] : i)))
+      index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: painted(pick(Float32Array.from(look.colours, v => v*skinLayout.gain))), uv: split.uv } }, cloth[name] ?? bare, i => (instep ? footwear.instep(first + i) : undefined) ?? ties(first + (split ? split.of[i] : i)))
   }
   if (footwear) yield* footwear.draw(mesh)
   // Where each trouser vertex lies on the stored shape, in millimetres, so every build ties its hems to the bones alike.
@@ -961,7 +971,8 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   // The same with closed lids, and the bone that carries each vertex: a live eye turns in its socket.
   const shutEyes = { position: [], normal: [], index: [] }, shutFringe = { position: [], normal: [], index: [] }, liftFringe = { position: [], normal: [], index: [] }, smileEyes = { position: [], normal: [], index: [] }, smileFringe = { position: [], normal: [], index: [] }, carriers = []
   const tones = { iris, wall: iris.clone().multiplyScalar(.2), rim: white.clone().lerp(iris, .25).multiplyScalar(fine ? .62 : .7), white }
-  const lash = facialHair.eyebrow.clone().lerp(new Color(0x050404), .75).lerp(new Color(0x8a8580), .35*o.grey), wet = new Color(0xc4978a)
+  const mascara = eyeMakeups[o.eyeMakeup ?? 'none'].mascara, thicker = mascara ? 1 : 0
+  const lash = mascara ? new Color(0x050404) : facialHair.eyebrow.clone().lerp(new Color(0x050404), .75).lerp(new Color(0x8a8580), .35*o.grey), wet = new Color(0xc4978a)
   for (const side of [1, -1]) {
     if (spent()) yield
     const lines = shutLines(look.lines[side], o.blink), { across, up, middle } = look.eye
@@ -998,12 +1009,12 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
       for (let i = 0; i < normal.length; i += 3) direction.fromArray(normal, i).normalize().toArray(normal, i)
       return { ...part, position: blend('position'), normal }
     }
-    const moist = pushed(tears, tears(lines)), hairs = pushed(lines => lashes(lines, 0, salt), lashes(lines, o.blink, salt))
+    const moist = pushed(tears, tears(lines)), hairs = pushed(lines => lashes(lines, 0, salt, thicker), lashes(lines, o.blink, salt, thicker))
     put(eyes, moist, false, (i, x, y) => { shaded(wet, x, y, 1); eyes.uv.push(.02, .02); carriers.push(number('head')) })
     put(fringe, hairs, false, i => fringe.colours.push(...[lash.r, lash.g, lash.b].map(v => v*hairs.tones[i])))
     if (!live) continue
     const closed = shutLines(rest, 1)
-    for (const [to, part] of [[shutEyes, tears(closed)], [smileEyes, tears(smiling)], [shutFringe, lashes(closed, 1, salt)], [liftFringe, lashes(liftLines(rest), 0, salt)], [smileFringe, lashes(smiling, 0, salt)]]) put(to, part, false, () => {})
+    for (const [to, part] of [[shutEyes, tears(closed)], [smileEyes, tears(smiling)], [shutFringe, lashes(closed, 1, salt, thicker)], [liftFringe, lashes(liftLines(rest), 0, salt, thicker)], [smileFringe, lashes(smiling, 0, salt, thicker)]]) put(to, part, false, () => {})
   }
   if (spent()) yield
   yield* mesh('Eyes', { ...eyes, moved: live && { smile: smileEyes, blink: shutEyes } }, { name: 'eyes', roughness: .24, map: yield* irisTexture(spent) }, live ? i => [[carriers[i], 0, 0, 0], [255, 0, 0, 0]] : undefined, headScale)
@@ -1277,6 +1288,9 @@ function browAt([x, y, z], eyeX, full, rise = 0) {
   return ease(half + .8 - Math.abs(y - centre), 0, 1.8)*ease(t, -.06, .14)*(1 - .5*ease(t, .7, 1))
 }
 
+// The face as it is drawn: at low detail with the triangles that are kept.
+const drawnFace = ({ detail }) => detail === 'low' ? { ...faceSurface(), index: trianglesFor('Skin', faceSurface().index.length) } : faceSurface()
+
 // The skin's own map with what grows on it: the shade of a beard and the brows.
 function* skinTexture(o, map, facialHair, spent) {
   const { under, N, eyeX, seam } = faceSurface(), { width, height, data } = map, out = new Uint8Array(data), beard = beardStyles[o.beard], lids = mouthAndLids().lines
@@ -1285,19 +1299,20 @@ function* skinTexture(o, map, facialHair, spent) {
   const skin = skinColour(o.skin), silver = new Color(0xb5afa6), fade = 1 - .45*(skin.r*.21 + skin.g*.72 + skin.b*.07)
   // Lips lose colour with the years. Without lashes of their own the lids get a darker line.
   const pale = .92 - .3*ease(o.age, 40, 85)
-  const lined = o.eyeDetail === 'high' ? .48 : .65
+  const lined = (o.eyeDetail === 'high' ? .48 : .65)*(eyeMakeups[o.eyeMakeup ?? 'none'].mascara ? 1.35 : 1)
   const ratios = Object.fromEntries(Object.entries(facialHair).map(([region, colour]) => {
     const tone = colour.clone().lerp(silver, .8*o.grey)
     return [region, ['r', 'g', 'b'].map(k => Math.min(1.25, tone[k]/skin[k]))]
   }))
   const p = [0, 0, 0], brows = browsOf(o)
+  const lipstick = lipstickOn(o.lipstick ?? 'none', skin), lift = lipstick && liftMap(drawnFace(o), width), eyeMakeup = eyeMakeups[o.eyeMakeup ?? 'none'], blush = blushes[o.blush ?? 'none']
   const onFace = i => under[i+1] || under[i+2]
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     if (!(x & 63) && spent()) yield
     const i = Math.min(N - 1, Math.floor((x + .5)/width*N)), j = Math.min(N - 1, Math.floor((y + .5)/height*N)), at = 3*(j*N + i), k = 4*(y*width + x)
     // Between the cells, so no edge is a stair.
     const i2 = Math.min(N - 1, i + 1), j2 = Math.min(N - 1, j + 1), u = clamp((x + .5)/width*N - .5 - i), v = clamp((y + .5)/height*N - .5 - j)
-    if (!under[at + 2] && !under[at + 1] || !beard && under[at + 1] < -90 || under[at + 1] > (finish ? 76 : 40)) continue
+    if (!under[at + 2] && !under[at + 1] || !beard && !lift?.[y*width + x] && under[at + 1] < -90 || under[at + 1] > (finish ? 76 : 40)) continue
     const right = 3*(j*N + i2), above = 3*(j2*N + i), corner = 3*(j2*N + i2)
     const near = onFace(right) && onFace(above) && onFace(corner)
     for (let n = 0; n < 3; n++) p[n] = !near ? under[at+n]
@@ -1314,13 +1329,14 @@ function* skinTexture(o, map, facialHair, spent) {
         ratio = lip > cheek ? ratios.moustache : ratios.beard
       }
     }
+    if (blush) { const glow = blushAt(p, blush); if (glow[1] < .995) for (let c = 0; c < 3; c++) out[k + c] = gainByte(byteGain(out[k + c])*glow[c]) }
     // The lips: their red, finer furrows and the line where they part.
     const lips = lipAt(p), across = Math.abs(p[0]) - eyeX
     if (finish && p[2] > -30) {
       // The oil film on the forehead and bridge catches a narrower highlight.
       const nose = bump(p[0], 14)*bump(p[1] + 20, 28)
       const brow = bump(p[0], 34)*bump(p[1] - 33, 23)
-      const oil = Math.max(.34*nose, .25*brow, .29*(lips?.red ?? 0))
+      const oil = Math.max(.34*nose, .25*brow, .29*(lips?.red ?? 0)*(lipstick ? 1.6 : 1))
       finish[k+1] -= 4*Math.round(64*oil*ease(p[2], -30, -10))
     }
     if (lips && lips.red + lips.line > .01) {
@@ -1329,16 +1345,22 @@ function* skinTexture(o, map, facialHair, spent) {
       const red = lips.red*(lips.lower ? .9 : 1)*(.74 + .26*lips.edge)*pale
       const dark = (1 - .59*lips.line)*(1 - lips.red*(.24*groove + (lips.lower ? 0 : .09)))
       const paint = [dark*(1 + .05*red), dark*(1 - .46*red*fade), dark*(1 - .25*red*fade)]
+      // A lipstick covers the lip's own colour and keeps its furrows. Its edge is drawn.
+      const worn = lipstick && .9*ease(lips.red, .22, .6)
       for (let c = 0; c < 3; c++) {
-        const value = gainByte(byteGain(out[k + c])*paint[c])
+        const value = gainByte((lipstick ? byteGain(out[k + c])*paint[c]*(1 - worn) + dark*lipstick.ratio[c]*worn : byteGain(out[k + c])*paint[c])/(lift ? 1 + (lipstick.lift[c] - 1)*lift[y*width + x] : 1))
         out[k + c] = finish ? value : value & 254
       }
-    }
+    } else if (lift?.[y*width + x]) for (let c = 0; c < 3; c++) out[k + c] = gainByte(byteGain(out[k + c])/(1 + (lipstick.lift[c] - 1)*lift[y*width + x]))
     // The roots of the lashes along both lids.
     if (Math.abs(across) < 17 && Math.abs(p[1]) < 10 && p[2] > 2) {
       const within = ease(across - lids.inner, 1.5, 6)*ease(lids.outer + 1 - across, 0, 1.5)
       const line = within*(lined*bump(p[1] - lidAt(lids.upper, across) - .9, .85) + .35*lined*bump(p[1] - lidAt(lids.lower, across) + .8, .6))
       if (line > .01) for (let c = 0; c < 3; c++) out[k + c] = gainByte(byteGain(out[k + c])*(1 - line*(c ? 1 : .9)))
+    }
+    if (eyeMakeup.liner) {
+      const line = p[2] > -25 && .93*linerAt(across, p[1], lids)
+      if (line > .01) for (let c = 0; c < 3; c++) out[k + c] = gainByte(byteGain(out[k + c])*(1 - line))
     }
     if (cover > .01) for (let c = 0; c < 3; c++) out[k + c] = gainByte(byteGain(out[k + c])*(1 + (ratio[c] - 1)*Math.min(1, cover)))
   }

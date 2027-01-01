@@ -2664,6 +2664,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   from 130 mm above the ankle on a 1.75 m figure down into the shoe. The cuff
   scales with height. Boots hide the whole sock. For example, try
   `{"bottom":"dress","socks":"white","shoeStyle":"leather"}`.
+- **lipstick** (`none`, `pink`, `red`, `burgundy`, `nude`), **eyeMakeup** (`none`, `mascara`,
+  `liner`, `mascara-liner`) and **blush** (`none`, `light`, `strong`) paint the face of an adult.
+  The lipstick covers the lips in its own colour on every skin and keeps their furrows. Mascara
+  makes the lashes black, longer and thicker. The liner ends in a short wing. All of it follows
+  blinking, smiling and speech. For example, try `{"lipstick":"red","eyeMakeup":"mascara-liner","blush":"light"}`.
 - **tights** and **nails** each take `none` (the default), a named clothing colour or
   `#rrggbb`. With a skirt or dress, tights follow the surface from waist to toes,
   including the part of the foot seen in an open shoe. **tightsSheerness** runs
