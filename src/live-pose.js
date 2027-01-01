@@ -1,4 +1,5 @@
 import { Box3, Euler, MathUtils, Matrix4, Quaternion, Vector3, Skeleton } from 'three'
+import { armLayer, facingOf, flatFingers } from './arm.js'
 import { contacts, restPlan } from './body-contact.js'
 import { expressionRanges, gazeRange, humanFace } from './human-face.js'
 import { figurePart } from './merged-figure.js'
@@ -31,9 +32,6 @@ const hanging = { out: .03, elbow: .2, curl: .22 }
 // The way of a hand from where it lies to beside them, as shares of it: when it is up, when it starts to turn, when it is
 // out, when it is back, when it starts down and when the arm is as good as hanging. wide and lift carry it round what lies between.
 const clear = { up: .25, turns: .1, out: .5, back: .8, down: .3, hangs: .75, wide: .06, lift: .07 }
-// The upper arm turns about itself so that the elbow bends the way an elbow does: so much of the way, or the sleeve is
-// torn open there, and so far at the most, or the shoulder is.
-const elbowTurn = { share: .8, most: 1.2 }
 // A trunk leans after what its arm does not reach: from this much of the arm's length on, and so far at the most.
 const leaning = { from: .95, most: .35 }
 // The collarbone's share of a reach, from this much of the arm's length on.
@@ -43,11 +41,7 @@ const sink = .035
 // Half a shoe's width, and how far apart two of them stand side by side.
 const shoeWidth = { half: .055, apart: .12 }
 
-/** The part of `turn` that is about `axis`, a unit vector, as an angle. */
-export function twistOf({ x, y, z, w }, axis) {
-  const angle = 2*Math.atan2(x*axis.x + y*axis.y + z*axis.z, w)
-  return Math.atan2(Math.sin(angle), Math.cos(angle))
-}
+export { twistOf } from './arm.js'
 
 /** A gaze `side` to their left and `up`, brought within what the eyes reach. */
 export function withinGaze(side, up) {
@@ -101,35 +95,6 @@ export function seatFeet(feet, { ring, clear, legs = 'apart' }, { sole, heel, ba
     at.x = near*Math.min(near*at.x, most)
     most = near*at.x - shoeWidth.apart*size
   }
-}
-
-const axes = new Matrix4(), ahead = v(), faces = v(), beside = v()
-/** The turn of a hand whose palm faces `palm` and that points along `along` as near as that allows, both unit vectors. */
-function facingOf(along, palm, into) {
-  faces.copy(palm).normalize()
-  ahead.copy(along).addScaledVector(faces, -along.dot(faces)).normalize()
-  return into.setFromRotationMatrix(axes.makeBasis(ahead, faces, beside.crossVectors(ahead, faces)))
-}
-
-// So much of their own curl the fingers keep in a hand laid flat, and the thumb: nobody presses them down.
-const curlLeft = { finger: .2, thumb: .6 }
-/** The turns of the fingers' joints of a hand laid flat, each finger and the thumb along the palm. */
-function flatFingers({ rest }, side, palm) {
-  const turns = new Map(), way = v(), long = [['Proximal', 'Intermediate'], ['Intermediate', 'Distal'], ['Distal', '']], thumb = [['Metacarpal', 'Proximal'], ['Proximal', 'Distal'], ['Distal', '']]
-  for (const digit of ['Index', 'Middle', 'Ring', 'Little', 'Thumb']) {
-    let before = q()
-    const keeps = digit === 'Thumb' ? curlLeft.thumb : curlLeft.finger
-    for (const [name, next] of digit === 'Thumb' ? thumb : long) {
-      const from = rest.get(side + digit + name), to = rest.get(side + digit + next)
-      if (!from) continue
-      // The last joint has nothing beyond it to aim: it goes on as the one before.
-      const turn = before.clone()
-      if (to) turn.setFromUnitVectors(way.subVectors(to, from).normalize(), ahead.copy(way).addScaledVector(palm, (keeps - 1)*way.dot(palm)).normalize())
-      turns.set(side + digit + name, before.clone().invert().multiply(turn))
-      before = turn
-    }
-  }
-  return turns
 }
 
 /** The figure's skinned surface that has its skin in it, and how tall it is. */
@@ -198,7 +163,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     return [side, { ...all, flat, face, hangs: relaxed, gestures: { relaxed, point, open: flat }, turned: facingOf(along, palm, q()).invert() }]
   }))
 
-  const body = ownBody(p, mesh, size, sides)
+  const body = ownBody(p, mesh, size, sides), layArm = armLayer(p)
 
   /** How far the skin of a flat hand is out of its palm from its wrist. */
   function palmDepth(side, flat, wrist, palm) {
@@ -263,7 +228,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
   let seated = 0
   const face = humanFace(root), skirt = skirtHanger(root, skin.skeleton)
   const legs = moved.filter(({ name }) => /(Upper|Lower)Leg$/.test(name)), hung = legs.map(() => new Quaternion(0, 0, 0, 0))
-  const place = v(), way = v(), wrist = v(), pole = v(), up = v(), arm = v(), wanted = q(), turned = q(), third = q(), none = q(), rests = q(), palm = q(), turn = q()
+  const place = v(), way = v(), wrist = v(), pole = v(), up = v(), arm = v(), wanted = q(), turned = q(), third = q(), none = q(), palm = q(), turn = q()
 
   // The first half of a reach brings the open hand to the object. Only then close it.
   function gripOf(a, target) {
@@ -316,35 +281,6 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     // The eyes go the rest of the way.
     way.set(0, 0, 1).applyQuaternion(turned.copy(wanted).invert().multiply(head))
     face?.look(...withinGaze(Math.atan2(way.x, way.z), Math.asin(clamp(way.y, -1, 1))))
-  }
-
-  /** The hand facing `hand` with its wrist at `at`, the elbow toward `toward`. The forearm takes half of the hand's twist. */
-  function layArm({ names: [upper, lower, end], long }, at, hand, toward) {
-    if (!hand) {
-      // A wrist dragged right up to its shoulder still leaves room for the elbow.
-      const from = p.place(upper, start), least = .36 * long
-      way.subVectors(at, from)
-      if (way.lengthSq() < least * least) {
-        if (way.lengthSq() < 1e-10) way.set(0, 0, 1)
-        at.copy(from).addScaledVector(way.normalize(), least)
-      }
-    }
-    p.reach(upper, lower, end, at, toward)
-    const down = p.place(lower, next).sub(p.place(upper, start)).normalize(), bends = p.place(end, last).sub(p.place(lower, start)).normalize(), bent = smooth(4*way.copy(down).cross(bends).length())
-    if (bent) {
-      // At rest an elbow bends forward, about −X.
-      const own = arm.set(-1, 0, 0).applyQuaternion(p.facing(upper, jointTurn)), reached = p.place(end, last)
-      p.turn(upper, jointTurn.setFromAxisAngle(down, bent*clamp(elbowTurn.share*Math.atan2(place.copy(own).cross(way).dot(down), own.dot(way)), -elbowTurn.most, elbowTurn.most)))
-      p.aim(lower, p.place(end, start), reached)
-    }
-    // No palm direction requested. Leave the wrist in its rest pose relative to the forearm.
-    if (!hand) return
-    way.copy(p.place(end, last)).sub(p.place(lower, next)).normalize()
-    // Its own rest is along the arm hanging down, whichever way that points now.
-    rests.copy(p.facing(lower, jointTurn))
-    turned.copy(hand).multiply(rests.invert())
-    p.turn(lower, jointTurn.setFromAxisAngle(way, .5*twistOf(turned, way)))
-    p.face(end, hand)
   }
 
   function followWrist({ side, names: [upper], long }) {

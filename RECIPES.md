@@ -3323,6 +3323,46 @@ glass.quaternion.copy(live.grips.left.turn)
   If there is no room or the target is too far, place the object at the reached grip. The host still
   keeps the object itself clear of clothes, furniture and the other hand.
 
+#### Follow a host's own pose
+
+![Seven people stand, crouch, sit, drive, cycle, lie and swim](examples/follow-pose.jpg)
+
+[follow-pose.js](src/follow-pose.js) puts a person in the pose of a figure the host already animates, in any position.
+The host says where the hips, wrists and ankles are and how each part is turned. Every joint between is worked out
+here with the person's own lengths. Use `livePose` above for somebody the host describes by what they do.
+
+```js
+import { followPose, newTargets } from './src/follow-pose.js'
+const { root } = human({ skeleton: 'humanoid', meshes: 'merged' })
+const live = followPose(root, { stands: { hips: .93, ankles: .08 } }) // how high those are when the host's figure stands
+const targets = newTargets()                       // one for each person, changed in every frame
+targets.hips.at.set(0, .45, 0)                     // between the hip joints
+targets.feet.left.at.set(.1, .08, .5)
+targets.hands.left.at.set(.15, .58, .28)
+live.pose(targets)                                 // after the right side too
+```
+
+Everything is in the person's own frame: metres and radians, +Z ahead, +X to their left, the floor at 0. Turns are
+quaternions. A turn that changes nothing is a part as it is when standing, with the arm, hand and fingers straight down.
+
+| In `targets` | |
+| --- | --- |
+| `hips` | `at` between the hip joints and its `turn`. `follow` 1 lets the pelvis tilt with the trunk, for a host whose hips stay level when it bends or lies down |
+| `trunk`, `head` | Which way each faces. The spine and the neck share the difference |
+| `feet.*` | `at` the ankle, `turn` of the sole and `knee`, which way it points. `free` 1 for a foot that stands on nothing: it keeps the bend of the host's knee instead of its place |
+| `hands.*` | `at` the wrist, `turn` and `elbow`, which way it points. `curls` holds `[knuckle, middle joint]` for the index, middle, ring and little finger and the thumb, 0 straight. `null` leaves the fingers as made |
+| `hands.*.free` | 1 for an empty hand and 0 for one that holds or touches something, which stays exactly where it is |
+
+- Taller and shorter people than the host's figure stand with their soles on the floor and as straight legs, and keep
+  their hips on the same seat. Crouching mixes the two.
+- An empty hand keeps out of the thighs, trunk and clothes, at most 5 cm from where it was put. Over its own raised
+  thigh it lies flat on the cloth. Change `free` over a fifth of a second when a hand takes something.
+- Nothing is eased here. The host's own figure decides how fast anything moves.
+- A skirt is not hung. Call `skirtHanger` from [skirt.js](src/skirt.js) once before the first pose and its `hang()`
+  after one that moved the legs. It costs more than the rest, so somebody far off can do with fewer.
+- One frame took 0.3 ms in Node on a four-core machine, and the setup 5–40 ms.
+- `reset()` gives the person back as made.
+
 ### Resting poses
 
 With **stand** set to `seat` a person can also rest on a table, cross the legs and use a stool's ring.
@@ -4272,7 +4312,8 @@ into the gait. `solveFeet` is the same calculation without easing or memory.
 - A planted foot follows its tread exactly while the root rises. Only switching
   `enabled` and losing or finding support ease, over `ease` seconds.
 - A continuous slope up to about 35° tilts the sole. Across a stair edge the sole
-  stays level on the tread that carries most of the foot.
+  stays level on the tread that carries most of the foot. With `edge: 'ankle'` it is the tread under
+  the ankle, for a host whose gait has already chosen where each foot goes.
 - Ground more than 0.5 m above or below the root, times scale, gives no support.
 - Foot size, slope limits and the 2 cm of spare leg reach are `options`. See
   `footDefaults` for names and values.

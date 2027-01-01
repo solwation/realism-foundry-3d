@@ -103,6 +103,7 @@ The original projects retain their own terms.
 | figure-parcel.js, tights.js | Issue 219. New Foundry work: a finished person as plain data, and the finish of tights (issue 186) moved out of people.js so that a page needs no generator to put it back. No external source material. |
 | live-grip.js and changing hand targets | Issue 275. Original Foundry work for the bartender in solwation/untappdbolaget#5245. Measurements come from the generated hand, tested against synthetic cylinders and cones. No host model or external asset. |
 | live-pose.js | Issue 232. New Foundry work, moved from the bar in solwation/untappdbolaget by the same owner, where it was written for these people. No external source material. |
+| follow-pose.js, arm.js | Issue 312. New Foundry work for hosts that animate a figure of their own. arm.js holds what live-pose.js already had. The list of what a host has to say comes from solwation/lunden-3d-apartment by the same owner. No external source material. |
 | rain.js | Issue 269. New Foundry work. No external source material. |
 | pinch.js | Issue 287. New Foundry work. No external source material. |
 | own-body.js | Issue 247. New Foundry work. No external source material. |
