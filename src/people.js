@@ -58,7 +58,7 @@ export const humanRanges = {
   figure: [0, 1, 1],      // 0 woman, 1 man
   age: [25, 90, 30],     // whole years
   weight: [-1, 1, 0], muscle: [-1, 1, 0],
-  headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
+  neck: [-1, 1, 0], headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
   eyeOpening: [-1, 1, 0], noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], noseBridge: [-1, 1, 0], noseTip: [-1, 1, 0],
   ears: [-1, 1, 0], brows: [-1, 1, 0], browHeight: [-1, 1, 0],
   grey: [0, 1, 0], tightsSheerness: [0, 1, .45],
@@ -90,7 +90,7 @@ export const childRanges = {
   height: [1, 1.6, null],
   age: [4, 14, 9],       // whole years
   weight: [-1, 1, 0],
-  headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
+  neck: [-1, 1, 0], headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
   eyeOpening: [-1, 1, 0], noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], noseBridge: [-1, 1, 0], noseTip: [-1, 1, 0],
   ears: [-1, 1, 0], brows: [-1, 1, 0], browHeight: [-1, 1, 0],
   seed: [0, 65535, 1], pores: [0, 1, .2], freckles: [0, 1, 0], moles: [0, 12, 1], blotches: [0, 1, .2],
@@ -574,29 +574,33 @@ function standOn(p, name, scale, fitted) {
 // so it stays at exactly the requested height, including after a head edit.
 // For children, follow Snyder 1977 head-to-stature ratios across 4–14 years
 // (including the 5–8% smaller head at 12 and 14) with the same 20% height rule.
-function stature({ points, joints }, look, { height, figure, age }, low, crown, number, isChild = false) {
+// A longer neck stretches from the collar, which lies lower in front, to the chin. The trunk and legs give way to it, so the
+// height stays. NECK is how much either way for an average adult, in metres. By eye.
+const NECK = .025
+function stature({ points, joints }, look, { height, figure, age, neck: longer }, low, crown, number, isChild = false) {
   const neck = joints[number('neck')][1], axis = joints[number('head')][2]
-  const chin = look.eyeY - .12
+  // Vertex 1126 is the midline chin on the shared hm08 skin surface (matching people.test.js).
+  const chin = look.eyeY - .12, tip = points[3*1126 + 1]
   let ratio
   if (isChild) {
-    // Vertex 1126 is the midline chin on the shared hm08 skin surface (matching people.test.js).
-    const currentHeadShare = (crown - points[3*1126 + 1])/(crown - low)
+    const currentHeadShare = (crown - tip)/(crown - low)
     const targetHeadShare = 1/childHeadsTall[age - 4]
     ratio = (targetHeadShare/currentHeadShare)*(.2 + .8*childHeight(age)/height)
   } else {
     ratio = .2 + .8*mixed(1.61, 1.75, figure)/height
   }
-  const lift = (crown - chin)*(1 - ratio)
+  const lift = (crown - chin)*(1 - ratio), stretch = longer*NECK*(crown - low)/1.68, neckZ = joints[number('neck')][2]
   const legA = isChild ? low + .12*(neck - low) : .14, legB = isChild ? low + .55*(neck - low) : .67
   const trunkA = isChild ? low + .72*(neck - low) : 1, trunkB = isChild ? neck - .05 : neck - .07
   function adjust(p, i) {
     const y = p[i+1]
     // Spread the difference through legs and trunk. Keep the feet still
     // and translate the whole hand together so its grip doesn't stretch.
-    const body = lift*(.65*ease(y, legA, legB) + .35*ease(y, trunkA, trunkB))
+    const up = .65*ease(y, legA, legB) + .35*ease(y, trunkA, trunkB), body = lift*up
+    const drop = stretch*up*(1 - ease(y + .25*(p[i+2] - neckZ), neck - .015, tip + .02))
     const head = ease(y, neck - .04, chin)
     p[i] *= 1 + head*(ratio - 1)
-    p[i+1] += mixed(body, (crown - y)*(1 - ratio), head) - low
+    p[i+1] += mixed(body, (crown - y)*(1 - ratio), head) - drop - low
     p[i+2] += head*(p[i+2] - axis)*(ratio - 1)
   }
   for (let i = 0; i < points.length; i += 3) adjust(points, i)

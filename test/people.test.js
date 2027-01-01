@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { beardStyles, hairStyles, human, humanRanges, skinTones } from '../src/people.js'
+import { beardStyles, child, hairStyles, human, humanRanges, skinTones } from '../src/people.js'
 import { hit } from '../src/hats.js'
 import { eyeShape, lipMarks } from '../src/face-detail.js'
 import { exampleBody } from '../ci/example-body.js'
@@ -741,4 +741,24 @@ test('shaving just the moustache preserves the full beard, grey strands and live
     assert.notDeepEqual(lip(full.skin), lip(clean))
     assert.deepEqual(lip(bare.skin), lip(clean))
   }
+})
+
+test('the neck grows or shrinks between the collar and the chin, and the height stays', () => {
+  for (const [make, options, least] of [[human, {}, .018], [human, { figure: 0, height: 1.5, top: 'button-up' }, .015], [human, { detail: 'low', weight: 1 }, .018], [child, { age: 4 }, .009], [child, { age: 14, detail: 'low' }, .014]]) {
+    const of = neck => {
+      const { root } = make({ hair: 'none', ...options, neck }), get = name => root.getObjectByName(name).geometry.attributes.position, skin = get('Skin'), shirt = get('Shirt')
+      let rim = -Infinity, back = -Infinity
+      for (let i = 0; i < shirt.count; i++) if (Math.abs(shirt.getX(i)) < .02*root.scale.x) shirt.getZ(i) > .02 ? rim = Math.max(rim, shirt.getY(i)) : back = Math.max(back, shirt.getY(i))
+      return { box: boxOf(root), mouth: boxOf(root.getObjectByName('Mouth')), eyes: boxOf(root.getObjectByName('Eyes')), feet: boxOf(root).min.y, rim, back, skin }
+    }
+    const [short, usual, long] = [-1, 0, 1].map(of), what = JSON.stringify(options)
+    for (const one of [short, long]) {
+      assert.ok(Math.abs(one.box.max.y - usual.box.max.y) < 1e-5 && Math.abs(one.feet - usual.feet) < 1e-4, 'the height ' + what)
+      for (const part of ['mouth', 'eyes']) assert.ok(one[part].min.distanceTo(usual[part].min) < 1e-5, 'the face moves ' + what)
+    }
+    assert.ok(usual.rim - long.rim > least && short.rim - usual.rim > least, `the collar ${what} ${short.rim} ${usual.rim} ${long.rim}`)
+    // The collar follows the shoulders in one piece.
+    for (const one of [short, long]) assert.ok(Math.abs(one.rim - one.back - usual.rim + usual.back) < .007, `the collar is drawn out ${what} ${one.rim - one.back} ${usual.rim - usual.back}`)
+  }
+  assert.throws(() => human({ neck: 1.1 }), /neck/)
 })
