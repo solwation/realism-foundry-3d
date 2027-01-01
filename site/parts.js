@@ -1,6 +1,7 @@
 import { Color, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
 import { rackMotion } from '../src/bar-tools.js'
 import { umbrellaMotion } from '../src/belongings.js'
+import { poseCycle } from '../src/cycle-parts.js'
 import { openSecretary } from '../src/secretary.js'
 import { openWardrobe } from '../src/wardrobe.js'
 
@@ -35,11 +36,21 @@ export function movingParts(kind, options, root) {
 
   if (kind === 'fridge') hinged('Door', 'Door', 'rotateY', 1.15)
   if (kind === 'escooter') hinged('Hatch', 'Service hatch', 'rotateY', 2, states, options.hatch)
-  if (kind === 'escooter' || kind === 'bicycle' && options.stand !== 'wheel-rack') hinged('Steering', 'Handlebar', 'rotateY', .45, ['straight', 'turned'])
-  if (kind === 'bicycle' && options.stand !== 'wheel-rack') {
-    // Two whole turns of the wheel for one of the cranks, close to its gear, so that both end where they began.
-    part('Crank', 'Turn the pedals', 0, all(turning('Crank', 'rotateZ', -TAU), turning('RearWheel', 'rotateZ', -2 * TAU),
-      ...['PedalLeft', 'PedalRight'].map(name => turning(name, 'rotateZ', TAU))), { once: 2.4 })
+  if (kind === 'bicycle' || kind === 'escooter') {
+    const rack = kind === 'bicycle' && options.stand === 'wheel-rack'
+    const leg = find('Stand')
+    let stand = leg?.userData.start
+    // Ground contact depends on both controls. They may reset in either order.
+    const place = () => { if (stand !== undefined) poseCycle(root, { stand }) }
+    if (!rack) part('Steering', 'Handlebar', 0, all(turning('Steering', 'rotateY', .45), place), { states: ['straight', 'turned'] })
+    if (kind === 'bicycle' && !rack) {
+      // Two whole turns of the wheel for one of the cranks, close to its gear, so that both end where they began.
+      part('Crank', 'Turn the pedals', 0, all(turning('Crank', 'rotateZ', -TAU), turning('RearWheel', 'rotateZ', -2 * TAU),
+        ...['PedalLeft', 'PedalRight'].map(name => turning(name, 'rotateZ', TAU)),
+        // A stand movement may have grounded the tyre partway through this turn.
+        v => { if (v === 0) place() }), { once: 2.4 })
+    }
+    if (stand !== undefined) part('Stand', 'Kickstand', stand, v => { stand = v; place() }, { states: ['folded', 'down'] })
   }
   if (kind === 'secretary') {
     part('Flap', 'Flap', turned('Flap', Math.PI / 2), flap => openSecretary(root, { flap }))

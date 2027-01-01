@@ -83,6 +83,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     demo('Ride', turn('RearWheel', 'rotateZ', roll), turn('FrontWheel', 'rotateZ', roll), turn('Steering', 'rotateY', t => .15 * sin(t)))
     demo('Service hatch', ...swing(/^Hatch$/))
   }
+  if (kind === 'bicycle' || kind === 'escooter') demo('Kickstand', ...swing(/^Stand$/))
   if (kind === 'secretary') demo('Open flap and door', ...swing())
   if (kind === 'wardrobe') demo('Open doors', ...swing())
   if (kind === 'taps') demo('Tap levers', ...swing(/./, .4))

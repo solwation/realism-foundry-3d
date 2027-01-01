@@ -27,9 +27,9 @@ import { taps } from '../src/taps.js'
 import { wardrobe } from '../src/wardrobe.js'
 
 const models = [
-  ['fridge', fridge, {}, ['Door']], ['escooter', escooter, {}, ['Hatch', 'Steering']], ['escooter', escooter, { hatch: 1 }, ['Hatch', 'Steering']],
+  ['fridge', fridge, {}, ['Door']], ['escooter', escooter, {}, ['Hatch', 'Steering', 'Stand']], ['escooter', escooter, { hatch: 1 }, ['Hatch', 'Steering', 'Stand']],
   ['secretary', secretary, {}, ['Flap', 'Door']], ['secretary', secretary, { flap: 1, door: 0 }, ['Flap', 'Door']],
-  ['bicycle', bicycle, {}, ['Steering', 'Crank']], ['bicycle', bicycle, { stand: 'wheel-rack' }, []],
+  ['bicycle', bicycle, {}, ['Steering', 'Crank', 'Stand']], ['bicycle', bicycle, { stand: 'wheel-rack' }, ['Stand']],
   ['taps', taps, {}, ['Lever-1', 'Lever-2', 'Lever-3']], ['shaker', shaker, {}, ['Cap']],
   ...Object.entries({ beer: 'Cap', champagne: 'Foil', can: 'Tab', dash: 'Dasher', malt: 'Stopper' }).map(([shape, name]) => ['bottle', bottle, { shape }, [name]]),
   ['corkscrew', corkscrew, {}, ['Left', 'Worm']], ['corkscrew', corkscrew, { shaft: 'rack', drive: .4 }, ['Worm']],
@@ -129,4 +129,57 @@ test('whatever can be used from outside on a saved model can be clicked', async 
     }
   }
   assert.ok(clicked > 20)
+})
+
+test('only visible cycle stands get a click target and a matching action', () => {
+  for (const [kind, make] of Object.entries({ bicycle, escooter })) {
+    for (const detail of ['high', 'low', 'far']) for (const stand of ['folded', 'down', 'none', ...kind === 'bicycle' ? ['wheel-rack'] : []]) {
+      const options = { detail, stand }, model = make(options)
+      const leg = movingParts(kind, options, model.root).find(part => part.name === 'Stand')
+      const demo = animations(kind, options, model).find(action => action.parts?.includes('Stand'))
+      const visible = stand === 'down' || (detail !== 'far' && stand !== 'none')
+      assert.equal(!!leg, visible)
+      assert.equal(!!demo, visible)
+      if (!visible) continue
+      assert.equal(leg.nodes[0], model.nodes.Stand)
+      assert.equal(leg.rest, +(stand === 'down'))
+      assert.deepEqual(leg.states, ['folded', 'down'])
+    }
+  }
+})
+
+test('handlebar and stand reset independently of order on generated and saved cycles', async () => {
+  for (const [kind, make, file] of [['bicycle', bicycle, 'bicycle'], ['bicycle', bicycle, 'bicycle-basket'], ['escooter', escooter, 'escooter']]) {
+    const bytes = readFileSync(new URL('../examples/' + file + '.glb', import.meta.url))
+    const { root } = make({ stand: 'down', steer: 1, detail: 'low' })
+    for (const model of [root, await saved(Uint8Array.from(bytes).buffer)]) {
+      const start = pose(model), parts = movingParts(kind, {}, model)
+      const bar = parts.find(p => p.name === 'Steering'), leg = parts.find(p => p.name === 'Stand')
+      assert.equal(leg.rest, model.getObjectByName('Stand').userData.start)
+      for (const order of [[bar, leg], [leg, bar]]) {
+        leg.set(1 - leg.rest)
+        bar.set(1)
+        const moved = pose(model)
+        for (const p of order) p.set(p.rest)
+        assert.ok(off(pose(model), start) < 1e-6, file + ' reset')
+        bar.set(1)
+        leg.set(1 - leg.rest)
+        assert.ok(off(pose(model), moved) < 1e-6, file + ' order')
+        leg.set(.6)
+        for (const p of order) p.set(p.rest)
+        assert.ok(off(pose(model), start) < 1e-6, file + ' interrupted')
+      }
+    }
+  }
+})
+
+test('resetting the pedals last restores tyre contact after a stand movement', () => {
+  const options = { detail: 'low', stand: 'folded', steer: 1 }
+  const { root } = bicycle(options), start = pose(root)
+  const [bar, crank, leg] = movingParts('bicycle', options, root)
+  bar.set(1)
+  crank.set(.05)
+  leg.set(.4)
+  for (const part of [bar, leg, crank]) part.set(part.rest)
+  assert.ok(off(pose(root), start) < 1e-6)
 })
