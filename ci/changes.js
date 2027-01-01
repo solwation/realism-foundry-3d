@@ -1,5 +1,6 @@
 // Opens the studio with a made-up history and reads versions, badges, the filter and both changelogs.
 import assert from 'node:assert/strict'
+import { DEFAULT_PAGE_SIZE as pageSize } from '../site/library.js'
 import { catalog } from './cases.js'
 
 const day = n => `2026-01-${String(n).padStart(2, '0')}`
@@ -35,7 +36,7 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   await page.reload()
   await page.waitForFunction(count => document.querySelectorAll('#saved button').length === count, names('jug').length)
   await page.click('#clear')
-  assert.equal(await cards.count(), catalog.saved.length)
+  assert.equal(await cards.count(), Math.min(catalog.saved.length, pageSize))
 
   // Foundry's own list, with the keyboard.
   await page.focus('#version')

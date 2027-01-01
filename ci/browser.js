@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { DEFAULT_PAGE_SIZE as pageSize } from '../site/library.js'
 import { catalog, choicesOf, studioPart } from './cases.js'
 import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
@@ -157,13 +158,15 @@ async function check(browser, base, view) {
     await page.locator('#saved button').first().waitFor()
     await page.waitForFunction(() => document.getElementById('stage').getAttribute('aria-busy') === 'false')
     assert.equal(initialGlbs.length, 0, 'library browse must make zero .glb requests before selection')
-    assert.equal(await page.locator('#saved button').count(), catalog.saved.length)
+    assert.equal(await page.locator('#saved button').count(), Math.min(catalog.saved.length, pageSize))
     const showBrowse = async () => {
       if (await page.locator('#back-to-library').isVisible()) await page.click('#back-to-library')
     }
     const pick = async name => {
       await showBrowse()
-      await page.getByRole('button', { name, exact: true }).click()
+      const card = page.getByRole('button', { name, exact: true })
+      while (!await card.count() && await page.locator('#page-next:visible:enabled').count()) await page.click('#page-next')
+      await card.click()
       await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
     }
     await pick('Brass clock')
@@ -363,7 +366,7 @@ async function check(browser, base, view) {
     // On a phone this has to show the list by itself, although a model was open before.
     await page.locator('#search').waitFor()
     const listed = () => page.locator('#saved button:visible').allTextContents()
-    const everything = catalog.saved.map(entry => entry.name)
+    const everything = catalog.saved.slice(0, pageSize).map(entry => entry.name)
     await page.fill('#search', 'WALNUT')
     assert.equal((await listed())[0], 'Walnut clock')
     assert(await page.isVisible('#clear'))
@@ -429,7 +432,8 @@ async function check(browser, base, view) {
     for (const [i, { name }] of catalog.saved.entries()) {
       step = 'saved ' + name
       await showBrowse()
-      await page.locator('#saved button').nth(i).click()
+      if (i && i % pageSize === 0) await page.click('#page-next')
+      await page.locator('#saved button').nth(i % pageSize).click()
       await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
       assert.equal(await page.locator('#title').textContent(), name)
       await visible(catalog.saved[i].kind === 'bell')
