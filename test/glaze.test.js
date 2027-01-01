@@ -48,3 +48,11 @@ test('ceramic maps stay off unrelated surfaces and independent copies do not sha
   assert.notEqual(a.map, b.map)
   assert.deepEqual(a.map.image.data, b.map.image.data)
 })
+
+test('glaze collects above the dry foot on the outside of straight and curved cups', () => {
+  for (const bowl of [0, 1]) {
+    const body = samples(mug({ bowl }).root.getObjectByName('Body'))
+    assert.ok(body.some(p => p.height > .0004 && p.height < .005 && p.roughness < .1))
+    assert.ok(body.filter(p => p.height === 0).every(p => p.roughness > .7))
+  }
+})

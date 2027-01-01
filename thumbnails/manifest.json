@@ -67,11 +67,11 @@
     },
     "examples/cappuccino-rosetta.glb": {
       "thumbnail": "thumbnails/cappuccino-rosetta.webp",
-      "hash": "c663e476f4d0fd4d31db4e2f25e1e2cb"
+      "hash": "467c4b3afe1c6963e629d69b645ed579"
     },
     "examples/cappuccino.glb": {
       "thumbnail": "thumbnails/cappuccino.webp",
-      "hash": "fa60a32883cc3cf884af5c99902de912"
+      "hash": "9a45018d608f1aaa2db40c88e771e4cf"
     },
     "examples/ceiling.glb": {
       "thumbnail": "thumbnails/ceiling.webp",
@@ -219,7 +219,7 @@
     },
     "examples/mug.glb": {
       "thumbnail": "thumbnails/mug.webp",
-      "hash": "6786d48eb1d3714ca863fc0b9b343f20"
+      "hash": "ad4c32be6424e200de6da9126b1778bc"
     },
     "examples/older-man.glb": {
       "thumbnail": "thumbnails/older-man.webp",
@@ -267,7 +267,7 @@
     },
     "examples/spoon.glb": {
       "thumbnail": "thumbnails/spoon.webp",
-      "hash": "a7f5252983440e512ec89b65dd63c71d"
+      "hash": "653b4f56bb991911ed77a4f2f117ed57"
     },
     "examples/stein.glb": {
       "thumbnail": "thumbnails/stein.webp",
@@ -291,7 +291,7 @@
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
-      "hash": "06ef1f340a4cbfe7991e9c4ec6b8c698"
+      "hash": "a9d5e926b442a469268af42d2b803802"
     },
     "examples/walnut.glb": {
       "thumbnail": "thumbnails/walnut.webp",

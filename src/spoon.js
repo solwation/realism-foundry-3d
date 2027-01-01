@@ -17,7 +17,7 @@ export function spoon(options = {}) {
   }
   if (!Number.isInteger(segments)) throw RangeError('Integer segments required')
   // Laid out for a length of 1. The bowl is an egg, wider toward its tip.
-  const bowl = .335, half = .118, deep = .05, thick = .0072
+  const bowl = .335, half = .118, deep = bar ? .05 : .061, thick = .0072
   // The long spoon keeps a small bowl, independent of the shaft length.
   const scale = bar ? .027 / bowl : length, end = bar ? .37 : 1
   const width = s => {
@@ -34,7 +34,9 @@ export function spoon(options = {}) {
     const t = Math.min(1, 2 * s / bowl - 1), dish = deep * 2 * (1 - Math.sqrt(1 - .75 * (t * t + (1 - t * t) * u * u)))
     const arch = deep + (.068 - deep) * smooth(s, .27, .5) - .068 * smooth(s, .48, 1.05) - .003 * u * u * Math.min(1, width(s) / .03)
     const k = smooth(s, .24, .37)
-    return dish + k * (arch - dish)
+    // A swaged ridge fades out before the rounded end touches the saucer.
+    const rib = bar ? 0 : .005 * smooth(s, .34, .48) * (1 - smooth(s, .88, .97)) * Math.exp(-14 * u * u)
+    return dish + k * (arch - dish) + rib
   }
   const around = Math.max(12, Math.round(segments / 2)) * 2, rows = Math.max(32, segments * 2)
   const at = (s, a) => {
@@ -42,7 +44,7 @@ export function spoon(options = {}) {
     const radius = Math.min(1, 2 * s / bowl - 1)
     const lip = bar ? 1 - .5 * Math.sqrt(radius * radius + (1 - radius * radius) * u * u) : 1
     const t = lip * thick * (s < bowl ? 1 : 1 + .5 * smooth(s, bowl, .5)) * Math.min(1, w / .02)
-    return [w * u, middle(s, u) + t / 2 * Math.sign(n) * Math.abs(n) ** .5, s - .5]
+    return [w * u, middle(s, u) + t / 2 * Math.sign(n) * Math.abs(n) ** (bar ? .5 : .68), s - .5]
   }
   // Rows closer together at both ends, where it turns.
   const row = i => end * (1 - Math.cos(Math.PI * i / rows)) / 2
@@ -56,7 +58,15 @@ export function spoon(options = {}) {
     const d = a1.map((n, k) => n - a0[k]), f = b1.map((n, k) => n - b0[k])
     return [place, [f[1] * d[2] - f[2] * d[1], f[2] * d[0] - f[0] * d[2], f[0] * d[1] - f[1] * d[0]].map(n => -n), uv]
   })
-  const metal = material(finish, bar && finish === 'steel' && segments > 24 ? { resolution: 128 } : {})
+  const metal = material(finish, finish === 'steel' && segments > 24
+    ? { resolution: 128, polish: bar ? 'brushed' : 'polished' } : {})
+  if (!bar && finish === 'steel') {
+    if (metal.map) steelUV(shape, 'length')
+    else {
+      metal.color.setHex(0xcacac9)
+      metal.roughness = .145
+    }
+  }
   metal.name = 'Spoon ' + finish
   const mesh = new Mesh(shape, metal), root = new Group()
   mesh.name = 'Spoon body'

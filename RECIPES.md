@@ -618,13 +618,17 @@ npm run make -- mug cappuccino.glb '{"height":0.06,"radius":0.048,"bowl":1,"wall
 | wall | 0.004 | 0.002–0.008 | Thickness across the wall |
 | floor | 0.004 | 0.002–0.015 | Height of the cavity floor |
 | handle | 0.026 | 0.014–0.029 | Radius of the handle's half circle |
-| tube | 0.007 | 0.003–0.009 | Radius of the handle's cross-section |
+| tube | 0.007 | 0.003–0.009 | Half the radial thickness at the grip |
 | attachment | 0.0495 | 0.025–0.12 | Height of the middle of the handle |
 | glaze, interior | creamware | any finish | Outside with handle, and cavity |
 | segments | 96 | 24–256 | Steps around the body. Use a multiple of four for exact width. |
 
 The handle's centre lies 2 mm outside the rim, so the mug reaches
 radius + 0.002 + handle + tube from its axis: 75 mm at the defaults.
+The grip tapers into two pads that follow the cup wall. Its half-width
+along Z is up to 1.34 times `tube`. Slender grips through 4 mm keep a
+round middle for the fingers. At 40 segments or fewer the handle uses
+32 bends instead of 40.
 Some sizes depend on each other. The handle with its blend has to end below the
 rim and above the base, and the tube may be at most half the handle radius.
 Other combinations stop with an error that says what to change. Below 87 mm in
@@ -645,7 +649,8 @@ becomes one smooth curve. These sizes give everyday cups. Volumes are to 6 mm be
 On mugs, saucers and snack bowls, `porcelain`, `creamware` and `celadon`
 have a fired glaze. Light them with a room environment. The wall reflects
 at about 0.12 roughness. The glaze thins at the rim (0.20), pools in the
-inside turn (0.08) and leaves a dry foot (0.80). The stein has the same
+inside turn (0.08) and leaves a dry foot (0.80). On cups it also gathers
+just above the foot and around the two handle joints. The stein has the same
 gloss over its grey and cobalt body. These are artistic estimates. Tiny
 colour and roughness maps and slight changes to the normals travel in the
 GLB. No shader or live effect is needed. The maps use the second UV set
@@ -718,7 +723,10 @@ scene.add(root)
 
 ### Spoon
 
-The teaspoon has a hollow bowl, even thickness and round edges. It lies on
+The teaspoon has a dished bowl, rounded edges and a shallow rib that
+fades before the handle tip. Steel reflects the room. Above 24 segments
+it uses the shaker’s polished steel maps. Smaller meshes keep the same
+base colour and nominal roughness without maps. It lies on
 Y=0 on the bottom of its bowl and the tip of its handle, bowl toward -Z and handle
 toward +Z. The bowl is 0.24 of the length wide. The bar style keeps an
 18 mm wide bowl at all lengths, with a thinner lip and a twisted shaft.

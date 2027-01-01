@@ -5,6 +5,7 @@ import { Box3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mug } from '../src/mug.js'
 import { saucer } from '../src/saucer.js'
+import { pixelRows } from '../ci/pixels.js'
 import { spoon } from '../src/spoon.js'
 
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b)
@@ -68,6 +69,27 @@ for (const [name, cup, plate, length, [x, y, pitch, roll]] of [
 
 test('spoon refuses bad options, and the saved one reloads', async () => {
   for (const bad of [{ length: .08 }, { length: '0.1' }, { segments: 20.5 }, { finish: 'foil' }]) assert.throws(() => spoon(bad), RangeError)
-  const bytes = readFileSync(new URL('../examples/spoon.glb', import.meta.url)), { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+  const bytes = readFileSync(new URL('../examples/spoon.glb', import.meta.url)), { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
   near(new Box3().setFromObject(scene, true).getSize(new Vector3()).z, .125)
+})
+
+test('the teaspoon takes polished steel, with no textures on the phone mesh', () => {
+  const part = options => spoon(options).root.getObjectByName('Spoon body')
+  const fine = part({}), light = part({ segments: 20 })
+  assert.ok(fine.material.map && fine.material.roughnessMap)
+  assert.equal(fine.material.metalnessMap, fine.material.roughnessMap)
+  assert.equal(light.material.map, null)
+  assert.ok(light.material.roughness < .2)
+  assert.equal(light.material.color.getHex(), fine.material.color.getHex())
+  assert.equal(part({ finish: 'brass' }).material.map, null)
+})
+
+test('the 125 mm teaspoon has a deep bowl and a raised central rib', () => {
+  const points = vertices(spoon().root)
+  const slice = z => points.filter(p => Math.abs(p.z - z) < .001)
+  const top = points => Math.max(...points.map(p => p.y))
+  const bowl = slice(-.041), stem = slice(.022)
+  const centre = points => top(points.filter(p => Math.abs(p.x) < .0002))
+  assert.ok(top(bowl) - centre(bowl) > .0065)
+  assert.ok(centre(stem) - top(stem.filter(p => Math.abs(p.x) > .0018)) > .00045)
 })

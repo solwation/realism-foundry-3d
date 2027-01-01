@@ -187,3 +187,19 @@ test('saved cappuccino cup reloads at its exact size', async () => {
   near(max.y, .06)
   near(min.y, 0)
 })
+
+test('the pulled handle broadens across the grip without moving its inner or outer edge', () => {
+  for (const options of [{ segments: 32 }, cappuccino, { handle: .029, tube: .004 }]) {
+    const { tube = .007, radius = .04, handle = .026, attachment = .0495 } = options
+    const handlePoints = points(mug(options).root, 'Handle')
+    const centre = radius + .002 + handle
+    const grip = handlePoints.filter(p => Math.abs(p.y - attachment) < 1e-6)
+    near(Math.min(...grip.map(p => p.x)), centre - tube)
+    near(Math.max(...grip.map(p => p.x)), centre + tube)
+    const span = Math.max(...grip.map(p => p.z))
+    if (tube > .004) assert.ok(span > tube * 1.12)
+    else near(span, tube)
+    const neck = handlePoints.filter(p => Math.abs(p.x - radius - .002) < 1e-6 && p.y > attachment)
+    assert.ok(neck.length && Math.max(...neck.map(p => p.z)) < span * .9)
+  }
+})
