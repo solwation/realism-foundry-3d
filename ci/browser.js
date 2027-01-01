@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEFAULT_PAGE_SIZE as pageSize } from '../site/library.js'
 import { catalog, choicesOf, studioPart } from './cases.js'
+import { readPages } from './library-pages.js'
+import { DEFAULT_PAGE_SIZE } from '../site/library.js'
 import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
 import { checkChanges } from './changes.js'
@@ -158,7 +159,10 @@ async function check(browser, base, view) {
     await page.locator('#saved button').first().waitFor()
     await page.waitForFunction(() => document.getElementById('stage').getAttribute('aria-busy') === 'false')
     assert.equal(initialGlbs.length, 0, 'library browse must make zero .glb requests before selection')
-    assert.equal(await page.locator('#saved button').count(), Math.min(catalog.saved.length, pageSize))
+    const everything = catalog.saved.map(entry => entry.name)
+    const allCards = () => readPages(page, everything.length)
+    assert.deepEqual(await allCards(), everything, 'every page follows the catalog order')
+    assert.equal(initialGlbs.length, 0, 'paging must not load a model')
     const showBrowse = async () => {
       if (await page.locator('#back-to-library').isVisible()) await page.click('#back-to-library')
     }
@@ -366,7 +370,6 @@ async function check(browser, base, view) {
     // On a phone this has to show the list by itself, although a model was open before.
     await page.locator('#search').waitFor()
     const listed = () => page.locator('#saved button:visible').allTextContents()
-    const everything = catalog.saved.slice(0, pageSize).map(entry => entry.name)
     await page.fill('#search', 'WALNUT')
     assert.equal((await listed())[0], 'Walnut clock')
     assert(await page.isVisible('#clear'))
@@ -375,7 +378,7 @@ async function check(browser, base, view) {
     assert.deepEqual(await listed(), [])
     assert.match(await page.textContent('#matches'), /No models match/)
     await page.click('#clear')
-    assert.deepEqual(await listed(), everything, 'clearing restores the catalog order')
+    assert.deepEqual(await allCards(), everything, 'clearing restores the catalog order')
     assert(await page.isHidden('#clear'))
     await page.fill('#search', 'beagle')
     await page.keyboard.press('Tab')
@@ -406,7 +409,7 @@ async function check(browser, base, view) {
     await page.click('#clear')
     await page.selectOption('#sort', 'best')
     assert.equal(new URL(page.url()).search, '')
-    assert.deepEqual(await listed(), everything)
+    assert.deepEqual(await allCards(), everything)
     await page.click('#tag-filter summary')
     await page.selectOption('#category', 'Kitchen')
     await page.selectOption('#subcategory', 'Coffee equipment')
@@ -432,8 +435,11 @@ async function check(browser, base, view) {
     for (const [i, { name }] of catalog.saved.entries()) {
       step = 'saved ' + name
       await showBrowse()
-      if (i && i % pageSize === 0) await page.click('#page-next')
-      await page.locator('#saved button').nth(i % pageSize).click()
+      const slot = i % DEFAULT_PAGE_SIZE
+      if (i && !slot) await page.click('#page-next')
+      const card = page.locator('#saved button').nth(slot)
+      assert.equal(await card.textContent(), name)
+      await card.click()
       await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
       assert.equal(await page.locator('#title').textContent(), name)
       await visible(catalog.saved[i].kind === 'bell')

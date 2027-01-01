@@ -1,6 +1,7 @@
 // Opens the studio with a made-up history and reads versions, badges, the filter and both changelogs.
 import assert from 'node:assert/strict'
-import { DEFAULT_PAGE_SIZE as pageSize } from '../site/library.js'
+import { readPages } from './library-pages.js'
+import { DEFAULT_PAGE_SIZE } from '../site/library.js'
 import { catalog } from './cases.js'
 
 const day = n => `2026-01-${String(n).padStart(2, '0')}`
@@ -23,20 +24,25 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   await page.goto(base + '/#library')
   await page.locator('[data-change]').first().waitFor()
   assert.equal(await page.textContent('#version'), 'v9.0.13')
-  const badges = await cards.evaluateAll(list => Object.fromEntries(list.filter(b => b.querySelector('[data-change]')).map(b => [b.textContent, b.querySelector('[data-change]').dataset.change + '/' + b.ariaLabel + '/' + b.getAttribute('aria-description')])))
+  const badges = await readPages(page, catalog.saved.length, cards => cards.evaluateAll(list =>
+    list.filter(b => b.querySelector('[data-change]')).map(b => [
+      b.textContent, b.querySelector('[data-change]').dataset.change + '/' + b.ariaLabel + '/' + b.getAttribute('aria-description')
+    ])
+  ))
   const expected = (kind, label) => names(kind).map(name => [name, `${label}/${name}/${label}`])
-  assert.deepEqual(Object.entries(badges).sort(), [...expected('bell', 'New'), ...expected('clock', 'Additions'), ...expected('jug', 'Changed')].sort())
+  assert.deepEqual(badges.sort(), [...expected('bell', 'New'), ...expected('clock', 'Additions'), ...expected('jug', 'Changed')].sort())
   await shoot(page, 'changes-library')
 
   for (const [value, kinds] of [['any', ['bell', 'clock', 'jug']], ['new', ['bell']], ['added', ['clock']], ['changed', ['jug']]]) {
     await page.selectOption('#recent', value)
-    assert.deepEqual((await cards.allTextContents()).sort(), kinds.flatMap(names).sort(), value)
+    const matches = kinds.flatMap(names)
+    assert.deepEqual((await readPages(page, matches.length)).sort(), matches.sort(), value)
   }
   assert.match(page.url(), /recent=changed/)
   await page.reload()
-  await page.waitForFunction(count => document.querySelectorAll('#saved button').length === count, names('jug').length)
+  await page.waitForFunction(count => document.querySelectorAll('#saved button').length === count, Math.min(names('jug').length, DEFAULT_PAGE_SIZE))
   await page.click('#clear')
-  assert.equal(await cards.count(), Math.min(catalog.saved.length, pageSize))
+  assert.deepEqual(await readPages(page, catalog.saved.length), catalog.saved.map(entry => entry.name))
 
   // Foundry's own list, with the keyboard.
   await page.focus('#version')
