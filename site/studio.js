@@ -769,7 +769,7 @@ function fields() {
           $('option-top').focus()
         }
         enable()
-        generate((kind === 'pony' && ['build', 'size', 'pose'].includes(key)) || (kind === 'mussel' && key === 'pose') || (['fish', 'bird'].includes(kind) && ['species', 'pose'].includes(key)) || (kind === 'duck' && ['bird', 'pose'].includes(key)) || natural || newStyle || (['waterfront', 'blasterGear', 'sandToys'].includes(kind) && key === 'item') || (kind === 'blaster' && key === 'style') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass')
+        generate((kind === 'pony' && ['build', 'size', 'pose'].includes(key)) || (kind === 'mussel' && key === 'pose') || (kind === 'shark' && key === 'form') || (['fish', 'bird'].includes(kind) && ['species', 'pose'].includes(key)) || (kind === 'duck' && ['bird', 'pose'].includes(key)) || natural || newStyle || (['waterfront', 'blasterGear', 'sandToys', 'belongings'].includes(kind) && key === 'item') || (kind === 'blaster' && key === 'style') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass')
       }
     } else {
       const k = p.integer ? 1 : 1000
