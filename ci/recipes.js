@@ -1,5 +1,5 @@
 // node --test ci/recipes.js
-// PART=2/3 runs the second of three equal parts, for CI. Without it everything runs.
+// PART=2/6 runs the second of six equal parts, for CI. Without it everything runs.
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
