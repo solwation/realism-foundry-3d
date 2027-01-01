@@ -72,6 +72,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
       ...hand('Hour', 43200), ...hand('Minute', 3600), ...(seconds ? hand('Second', 60) : []))
   }
   if (kind === 'palm' && sway) demo('Draught · 3×', t => sway(t ?? 0, t === null ? 0 : 3))
+  if (kind === 'chest') demo('Drawers', ...swing(/./, .3))
   if (kind === 'fridge') demo('Open door', ...swing())
   if (kind === 'bicycle' && options.stand !== 'wheel-rack') {
     const wheel = t => -tau * t, crank = t => wheel(t) * .448

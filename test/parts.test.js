@@ -13,6 +13,7 @@ import { belongings } from '../src/belongings.js'
 import { bicycle } from '../src/bicycle.js'
 import { bottle } from '../src/bottle.js'
 import { chalkboard } from '../src/chalkboard.js'
+import { chest } from '../src/chest.js'
 import { escooter } from '../src/escooter.js'
 import { espresso } from '../src/espresso.js'
 import { gramophone } from '../src/gramophone.js'
@@ -27,6 +28,7 @@ import { taps } from '../src/taps.js'
 import { wardrobe } from '../src/wardrobe.js'
 
 const models = [
+  ['chest', chest, { open: .5 }, ['Drawer1', 'Drawer2']],
   ['fridge', fridge, {}, ['Door']], ['escooter', escooter, {}, ['Hatch', 'Steering', 'Stand']], ['escooter', escooter, { hatch: 1 }, ['Hatch', 'Steering', 'Stand']],
   ['secretary', secretary, {}, ['Flap', 'Door']], ['secretary', secretary, { flap: 1, door: 0 }, ['Flap', 'Door']],
   ['bicycle', bicycle, {}, ['Steering', 'Crank', 'Stand']], ['bicycle', bicycle, { stand: 'wheel-rack' }, ['Stand']],
@@ -75,6 +77,34 @@ test('every part goes to its other end by itself and back to where it was made, 
         set(rest)
         assert.ok(off(pose(model), start) < 1e-5, name + ' comes back ' + what)
       }
+    }
+  }
+})
+
+test('the three saved chests slide each drawer independently from the opening in the file', async () => {
+  installCanvas()
+  const catalog = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url)))
+  for (const [file, count] of [['bedside-chest', 2], ['tv-bench', 6], ['seven-drawers', 7]]) {
+    const path = 'examples/' + file + '.glb', { options } = catalog.saved.find(item => item.path === path)
+    const bytes = readFileSync(new URL('../' + path, import.meta.url))
+    for (const root of [chest(options).root, await saved(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))]) {
+      const start = pose(root), parts = movingParts('chest', {}, root)
+      assert.deepEqual(parts.map(p => p.label), Array.from({ length: count }, (_, i) => 'Drawer ' + (i + 1)))
+      const demo = animations('chest', options, { root }).find(action => action.name === 'Drawers')
+      assert.deepEqual(demo.parts, parts.map(p => p.name))
+      for (const [i, part] of parts.entries()) {
+        assert.equal(part.rest, i === 0 && file === 'bedside-chest' ? .5 : 0)
+        part.set(1)
+        for (const [j, { nodes: [node] }] of parts.entries()) assert.equal(node.position.z, j <= i ? node.userData.travel : 0)
+      }
+      parts[0].set(0)
+      assert.equal(parts.at(-1).nodes[0].position.z, parts.at(-1).nodes[0].userData.travel)
+      demo.reset()
+      assert.deepEqual(pose(root), start)
+      demo.sample(2)
+      assert.ok(parts.every(p => p.nodes[0].position.z > 0))
+      demo.reset()
+      assert.deepEqual(pose(root), start)
     }
   }
 })

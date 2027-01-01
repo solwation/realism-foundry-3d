@@ -2,6 +2,7 @@ import { Color, Quaternion, Raycaster, Triangle, Vector2, Vector3 } from 'three'
 import { bodyDrag } from './body-drag.js'
 import { rackMotion } from '../src/bar-tools.js'
 import { umbrellaMotion } from '../src/belongings.js'
+import { slideDrawer } from '../src/chest.js'
 import { onGround, poseCycle } from '../src/cycle-parts.js'
 import { openSecretary } from '../src/secretary.js'
 import { openWardrobe } from '../src/wardrobe.js'
@@ -38,6 +39,14 @@ export function movingParts(kind, options, root) {
   const turned = (name, angle) => 2 * Math.acos(Math.min(1, Math.abs(find(name)?.quaternion.w ?? 1))) / angle
   const numbered = (prefix, each) => matching(new RegExp(`^${prefix}-\\d+$`)).forEach(node => each(node, `${prefix} ${node.name.split('-').pop()}`))
 
+  if (kind === 'chest') for (const { name, position, userData } of matching(/^Drawer\d+$/)) {
+    if (!userData.travel) continue
+    const number = Number(name.slice(6)), z = position.z, rest = z / userData.travel
+    part(name, 'Drawer ' + number, rest, v => {
+      if (v === rest) position.z = z
+      else slideDrawer(root, number - 1, v)
+    })
+  }
   if (kind === 'fridge') hinged('Door', 'Door', 'rotateY', 1.15)
   if (kind === 'escooter') hinged('Hatch', 'Service hatch', 'rotateY', 2, states, options.hatch)
   if (kind === 'bicycle' || kind === 'escooter') {
@@ -370,8 +379,8 @@ export function partControls({ canvas, camera, panel, draw, before, awaken, bloc
   }
 
   function tell(part) {
-    const { label, states, goal, left, between, rest } = part
-    part.button.textContent = part.once ? label : `${label}: ${between && goal === rest ? between : left && goal > 0 && goal < 1 ? Math.round(100 * goal) + '% ' + states[1] : states[+(goal > .5)]}`
+    const { label, states, goal, between, rest } = part
+    part.button.textContent = part.once ? label : `${label}: ${between && goal === rest ? between : goal > 0 && goal < 1 ? Math.round(100 * goal) + '% ' + states[1] : states[+(goal > .5)]}`
   }
   function place(part, share) { part.share = share; part.set(share) }
   function step(now) {
