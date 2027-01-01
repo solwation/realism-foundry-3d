@@ -4444,6 +4444,7 @@ what it does and what it sounds like.
 | `afloat` | 0 on land, 1 in the water with the feet hanging |
 | `paddle`, `kick` | Where the feet are in their stroke, in radians, and how wide they push |
 | `travel` | How far the duck has walked, in metres. Move `root` forward by the same distance and the feet stay where they stand. |
+| `stepping` | How much of the walk shows, 0–1. Take it down to 0 to bring both feet under a duck that stops. |
 | `sit` | 1 rests the belly on the ground |
 | `lift`, `pitch`, `roll` | The whole body, in metres and radians. Positive pitch lowers the bill. |
 | `upend` | 1 stands on its head in the water |

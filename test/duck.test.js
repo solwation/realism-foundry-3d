@@ -111,3 +111,13 @@ test('ducks refuse what they do not know', () => {
   assert.throws(() => setPose({ jump: 1 }), /Unknown movement/); assert.throws(() => setPose({ look: NaN }), /Expected a number/)
   near(duck({ size: 1.3, ...light }).withers, .26, 1e-9)
 })
+
+test('a duck that stops brings its feet under itself without a jump, and blinks', () => {
+  const { joints, setPose, root } = duck({ detail: 'light' }), foot = () => { root.updateMatrixWorld(true); return joints.FootLeft.getWorldPosition(new Vector3()) }
+  setPose({ travel: .05, stepping: 0 }); const stopped = foot()
+  setPose({}); assert.ok(stopped.distanceTo(foot()) < 1e-6)
+  let last = null
+  for (let i = 0; i <= 40; i++) { setPose({ travel: .05, stepping: i/40 }); const at = foot(); if (last) assert.ok(last.distanceTo(at) < .004); last = at }
+  const eyes = Array.from({ length: 600 }, (_, i) => duckMoves.stand.at(i/60).eyes)
+  assert.ok(Math.min(...eyes) < .2 && eyes.filter(e => e === 1).length > 540)
+})

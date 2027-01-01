@@ -24,7 +24,7 @@ function aim(u, v, u2, v2) {
 }
 
 /** What a pose can hold, at rest. Angles in radians, lengths in metres, the rest from 0 to 1 unless RECIPES.md says otherwise. */
-export const resting = { afloat: 0, sit: 0, travel: 0, paddle: 0, kick: 0, lift: 0, pitch: 0, roll: 0, upend: 0, forward: 0, reach: 0, dip: 0, tuck: 0, preen: 0, side: 1, look: 0, nod: 0, tilt: 0, wings: 0, flap: 0, tip: 0, sweep: 0, legs: 0, fan: 0, wag: 0, eyes: 1, bill: 0, breath: 0 }
+export const resting = { afloat: 0, sit: 0, travel: 0, stepping: 1, paddle: 0, kick: 0, lift: 0, pitch: 0, roll: 0, upend: 0, forward: 0, reach: 0, dip: 0, tuck: 0, preen: 0, side: 1, look: 0, nod: 0, tilt: 0, wings: 0, flap: 0, tip: 0, sweep: 0, legs: 0, fan: 0, wag: 0, eyes: 1, bill: 0, breath: 0 }
 
 /** Turns [about X, about Y, about Z] of Neck1, Neck2, Neck3 and Head in each way to hold the neck. */
 export const necks = {
@@ -47,7 +47,7 @@ export function duckBones(bird, pose = {}) {
     turned[name] = parent ? times(turned[parent], q) : q
     placed[name] = parent ? plus(placed[parent], apply(turned[parent], at)) : at
   }
-  const walk = p.travel*cm/(stride*k), step = walk*2*PI, going = p.travel ? 1 - p.afloat : 0, s = p.side < 0 ? -1 : 1
+  const walk = p.travel*cm/(stride*k), step = walk*2*PI, going = p.travel ? (1 - p.afloat)*p.stepping : 0, s = p.side < 0 ? -1 : 1
   const low = p.sit*(b.wings ? 7*k : 3.1), up = ease(p.upend)
   const waddle = .085*going*sin(step), body = turns(p.pitch + 1.42*up - .05*p.sit + .03*going*cos(2*step), .07*going*cos(step), p.roll + waddle)
   set('Hips', body, [-.7*k*going*sin(step), p.lift*cm - low - p.afloat*draught*k - up*1.5*k + .35*k*going*cos(2*step) + .15*k*p.breath, 0])
@@ -74,7 +74,7 @@ export function duckBones(bird, pose = {}) {
     // The leg: where the foot is, then the knee and heel between.
     const phase = walk + (n ? .5 : 0), c = ((phase % 1) + 1) % 1, duty = .62, L = stride*k*duty, toe = rest['Foot' + side], hip = rest['Thigh' + side], heel = rest['Shin' + side]
     const swing = c < duty ? 0 : (c - duty)/(1 - duty), z = c < duty ? L*(.5 - c/duty) : L*(-.5 + ease(swing)), up2 = 2.6*k*sin(PI*swing)
-    let foot = plus(toe, going ? [-m*.9*k, up2, z] : [-m*1.3*k*p.sit, .3*k*p.sit, -3.4*k*p.sit]), flat = turns(going*(c < duty ? .25*ease(c/duty, .75, 1) : .55*sin(PI*Math.min(1, swing*1.15))*(1 - swing)), m*.16)
+    let foot = plus(toe, [-m*.9*k*going, up2*going, z*going].map((v, a) => v + [-m*1.3, .3, -3.4][a]*k*p.sit*(1 - going))), flat = turns(going*(c < duty ? .25*ease(c/duty, .75, 1) : .55*sin(PI*Math.min(1, swing*1.15))*(1 - swing)), m*.16)
     // In the water the feet hang below the body and push in turn. In the air they trail under the tail.
     const stroke = p.paddle + (n ? PI : 0), push = cos(stroke), water = p.afloat*(1 - p.legs)
     const inWater = plus(placed['Hips'], apply(body, [m*3.4*k, -9.6*k + 1.3*k*sin(stroke)*p.kick, -2.2*k + 3.4*k*push*p.kick])), inAir = plus(placed['Hips'], apply(body, [m*2.6*k, -4.4*k, -12.5*k]))
@@ -90,15 +90,17 @@ export function duckBones(bird, pose = {}) {
 }
 export { jointNames, parentOf }
 
+/** Open eyes with a quick blink now and then. */
+const blink = t => { const c = ((t % 4.3) + 4.3) % 4.3, d = ((t % 11.7) + 11.7) % 11.7; return Math.min(1, Math.abs(c - .09)/.09, Math.abs(d - 7)/.09) }
 const wave = (t, every) => sin(2*PI*t/every), pulse = (t, a, b, soft) => ease(t, a, a + soft)*(1 - ease(t, b - soft, b))
 /** One wing beat: down fast with the wing flat, up with the tip folded. */
 const beat = (t, rate, big = 1) => { const a = 2*PI*rate*t; return { flap: big*(.12 + .62*sin(a)), tip: big*.55*sin(a - 1.1), sweep: .35*big*Math.max(0, cos(a)) } }
 const flight = t => ({ wings: 1, legs: 1, forward: 1, pitch: -.04, fan: .35, ...beat(t, 5.2), lift: .012*sin(2*PI*5.2*t + PI) })
 /** What a duck does, as poses over time. `long` is in seconds, and the moves without it go on for ever. A host decides where the bird is. */
 export const moves = {
-  stand: { at: t => ({ look: .5*ease(sin(t*.7), .2, .8) - .4*ease(-sin(t*.7), .3, .9), nod: .05*sin(t*1.9), breath: sin(t*1.7), wag: .18*sin(t*16)*ease(sin(t*.55), .93, 1) }) },
-  walk: { at: (t, { speed = .32 } = {}) => ({ travel: speed*t + 1e-6 }) },
-  swim: { at: (t, { speed = .5 } = {}) => ({ afloat: 1, kick: clamp(speed*1.6, .25), paddle: t*(3.4 + 5*speed), forward: .08, pitch: .012*sin(t*(6.8 + 10*speed)), roll: .018*sin(t*(3.4 + 5*speed)), nod: .03*sin(t*(6.8 + 10*speed)), lift: .004*sin(t*2.1) }) },
+  stand: { at: t => ({ eyes: blink(t), look: .5*ease(sin(t*.7), .2, .8) - .4*ease(-sin(t*.7), .3, .9), nod: .05*sin(t*1.9), breath: sin(t*1.7), wag: .18*sin(t*16)*ease(sin(t*.55), .93, 1) }) },
+  walk: { at: (t, { speed = .32 } = {}) => ({ eyes: blink(t), travel: speed*t + 1e-6 }) },
+  swim: { at: (t, { speed = .5 } = {}) => ({ eyes: blink(t), afloat: 1, kick: clamp(speed*1.6, .25), paddle: t*(3.4 + 5*speed), forward: .08, pitch: .012*sin(t*(6.8 + 10*speed)), roll: .018*sin(t*(3.4 + 5*speed)), nod: .03*sin(t*(6.8 + 10*speed)), lift: .004*sin(t*2.1) }) },
   dabble: { long: 5, at: t => { const d = pulse(t, .2, 4.6, .6); return { afloat: 1, dip: d, pitch: .2*d, kick: .35, paddle: t*4, bill: d*(.5 + .5*sin(t*26))*.55, look: .12*d*wave(t, 1.3), nod: .07*d*sin(t*13), eyes: 1, wag: .25*d*wave(t, .6) } } },
   upend: { long: 6, at: t => { const d = pulse(t, .2, 5.7, .9); return { afloat: 1, upend: d, dip: .45*d, forward: .45*d, kick: .5, paddle: t*9, bill: d*(.5 + .5*sin(t*20))*.4, look: .2*d*wave(t, 1.7), roll: .05*d*wave(t, 1.1), wag: .3*d*wave(t, .5) } } },
   preen: { long: 7, at: (t, { afloat = 0 } = {}) => { const d = pulse(t, .1, 6.7, .8); return { afloat, preen: d, side: 1, nod: .16*d*sin(t*15)*(.5 + .5*sin(t*2.2)), look: .25*d*wave(t, 3.1), bill: d*(.5 + .5*sin(t*30))*.3, eyes: 1 - .45*d, breath: sin(t*1.7), wag: .2*pulse(t, 6, 7, .2)*sin(t*40) } } },
