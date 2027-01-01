@@ -149,6 +149,30 @@ test('an ankle crossed over the other uncrosses on the way up', () => {
   near(over(), live.feet.left.x - live.feet.right.x, .002)
 })
 
+test('a standing sole stays on the floor when its neighbour rests on a rail (#330)', () => {
+  for (const figure of [0, 1]) {
+    const live = person({ figure }), { mesh } = live
+    const { skinIndex, skinWeight } = mesh.geometry.attributes
+    for (const side of ['left', 'right']) {
+      const pose = poseOf(live, { risen: 1, afoot: 1 }), sign = side === 'left' ? 1 : -1
+      Object.assign(pose.feet[side], { x: .14*sign, z: .06, flex: 1 })
+      const shoe = new Set([side + 'Foot', side + 'Toes'])
+      for (const lift of [0, .15, 0]) {
+        Object.assign(pose.feet[other(side)], { x: -.12*sign, z: lift ? .18 : 0, lift })
+        show(live, pose)
+        let sole = Infinity
+        for (let i = 0; i < skinIndex.count; i++) for (let k = 0; k < 4; k++) {
+          if (skinWeight.getComponent(i, k) > .5 && shoe.has(mesh.skeleton.bones[skinIndex.getComponent(i, k)].name)) {
+            sole = Math.min(sole, mesh.getVertexPosition(i, v()).y)
+          }
+        }
+        near(sole, 0, .0005, 'standing sole')
+        near(at(live, other(side) + 'Foot').y, live.shoe.sole + lift, .0005, 'other ankle')
+      }
+    }
+  }
+})
+
 test('adults and children sit with both feet on the floor and rise to their own height', () => {
   for (const live of [person({ figure: 1 }), person({ figure: 0, bottom: 'skirt' }), person({}, { make: child })]) {
     const pose = poseOf(live), sole = live.poser.rest.get('leftFoot').y, stands = live.poser.rest.get('leftUpperLeg').y

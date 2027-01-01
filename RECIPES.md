@@ -3268,6 +3268,8 @@ Everything is in the person's own frame: metres and radians, +Z ahead, +X to the
 | `hands.*` free | `rests` 0 beside them to 1 where it is asked to be; then `lap` 1 on its own thigh, or `at`, `along` and `facing`: the middle of the palm, where the fingers point and where the palm faces. `swing` of a hanging arm. `pinch` takes something small between thumb and index finger: −1 is a hand as it was, 0 one open round it and 1 one closed on what is `thickness` (2–12 mm) thick. From 0 `at` is where the fingertips meet, so bring that to a bowl and to `mouthAt`; on the way there from −1 it goes over from the middle of the palm |
 | `smile`, `speech`, `blink`, `browLift` | 0–1, and `browLift` from −0.4, with a [live face](#live-face) |
 
+- In a wider stance the hips settle just far enough for both legs to reach their targets, up to 2 cm at 1.75 m tall.
+  This happens in `poseTrunk`, before `mouthAt`. A pulled ankle does not lower the hips.
 - `seatedPose` takes about as long as the person does to make. It returns plain data, so call it in the
   same worker and post it along. `seatedPoseSteps` does it in steps.
 - `seat.ring` `{ y, radius }` puts the feet on a stool's ring. `seat.clear` `{ x, z, radius }` keeps them beside a table's foot.
