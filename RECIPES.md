@@ -4395,7 +4395,12 @@ with the alpha ranks in `CODE`. For a moving promenade use a prefix of
 A hanging drum shade with a pattern cut right through it and a metal foil inside. Light
 from the bulb shows in the cuts and the lining glows. The origin is the middle of the
 ceiling cup and the lamp hangs below Y=0. Drop is from the ceiling to the top of the
-shade. The defaults are teal with copper inside, 44 cm wide and 33 cm high.
+shade. The defaults are teal with copper inside, 44 cm wide at the foot and 33 cm high.
+`taper` is the width at the top as a share of the foot (default 0.9, 1 is straight).
+
+At `high` the cuts go through both surfaces, so the lit foil and the room show in them
+(about 25,700 triangles). At `low`, for phones, a soft picture shows them (about 2,500),
+and the cloth has an emissive picture of the light in the cuts.
 
 ```sh
 node tools/make.js lampshade out/shade.glb '{"diameter":0.6,"height":0.36,"colour":"black","lining":"brass"}'
@@ -4403,7 +4408,7 @@ node tools/make.js lampshade out/shade.glb '{"diameter":0.6,"height":0.36,"colou
 
 Select the lampshade sync module. `lampshade(options)` returns `root`, `shade` and `light`
 with the position of the bulb and the colour the lining throws back. Turn the lamp off with
-glow 0, or change `emissiveIntensity` on the Lining and Bulb materials.
+glow 0, or change `emissiveIntensity` on the Lining, Bulb and, at low detail, Cloth materials.
 
 ## Spotlights
 

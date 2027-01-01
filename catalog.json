@@ -201,6 +201,7 @@
       "parameters":{
         "diameter":{"min":0.25,"max":0.8,"default":0.44},
         "height":{"min":0.2,"max":0.6,"default":0.33},
+        "taper":{"unit":"ratio","min":0.6,"max":1,"default":0.9},
         "drop":{"min":0.1,"max":2,"default":0.5},
         "colour":{"enum":["teal","black","white"],"default":"teal"},
         "lining":{"enum":["copper","brass","white"],"default":"copper"},
