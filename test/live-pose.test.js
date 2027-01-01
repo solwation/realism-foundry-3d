@@ -426,3 +426,75 @@ test('a hand clears a separately drawn blazer before and after GLB export', asyn
     }
   }
 })
+
+test('pull a free wrist with the hand following the forearm, then release it', () => {
+  for (const [make, detail, height] of [[human, 'low', 1.04], [child, 'high', .87]]) {
+    const { root } = make({ detail, skeleton: 'humanoid', jacket: 'blazer', top: 'button-up' })
+    const live = livePose(root), pose = poseOf(live)
+    const wrist = side => at(live, side + 'Hand')
+    const start = wrist('left')
+    const angle = (side, a, b, c) => {
+      const joint = at(live, side + b)
+      return joint.clone().sub(at(live, side + a)).angleTo(at(live, side + c).sub(joint))
+    }
+    const check = side => {
+      assert.ok(angle(side, 'LowerArm', 'Hand', 'MiddleProximal') < .45)
+      assert.ok(angle(side, 'UpperArm', 'LowerArm', 'Hand') < 2.5)
+      assert.ok(deepest(live, side) < .006, side + ' in jacket')
+    }
+    show(live, pose)
+    const hanging = wrist('left')
+    const near = v(.32, height + .14, .26), far = v(-1.5, height + .4, .65)
+    const shoulder = at(live, 'rightUpperArm')
+    pose.hands.left.wrist = near.clone()
+    pose.hands.right.wrist = far.clone()
+    show(live, pose)
+    assert.ok(wrist('left').distanceTo(near) < .001)
+    const raised = at(live, 'rightUpperArm')
+    assert.ok(raised.distanceTo(shoulder) > .005)
+    assert.ok(angle('right', 'UpperArm', 'LowerArm', 'Hand') < .04)
+    assert.ok(wrist('right').sub(raised).angleTo(far.clone().sub(raised)) < .001)
+    for (const side of ['left', 'right']) check(side)
+    assert.ok(near.equals(pose.hands.left.wrist) && far.equals(pose.hands.right.wrist))
+    for (const side of ['left', 'right']) {
+      const sign = side === 'left' ? 1 : -1
+      pose.hands[side].wrist.set(.09 * sign, height, .02)
+      show(live, pose)
+      check(side)
+      pose.hands[side].wrist.copy(live.poser.rest.get(side + 'UpperArm'))
+      show(live, pose)
+      check(side)
+      pose.hands[side].wrist = null
+    }
+    show(live, pose)
+    assert.ok(wrist('left').distanceTo(hanging) < 1e-6)
+    live.reset()
+    assert.ok(wrist('left').distanceTo(start) < 1e-6)
+  }
+})
+
+test('a grip takes priority over a dragged wrist until let go', () => {
+  const live = guest('left'), pose = poseOf(live), hand = pose.hands.left
+  const wrist = () => at(live, 'leftHand')
+  for (const grasp of [null, .25, 1]) {
+    Object.assign(hand, { grasp, wrist: null })
+    show(live, pose)
+    const holding = wrist()
+    hand.wrist = v(.44, 1.15, .12)
+    show(live, pose)
+    assert.ok(holding.distanceTo(wrist()) < 1e-6)
+  }
+  hand.grasp = 0
+  hand.gesture = 'point'
+  show(live, pose)
+  assert.ok(wrist().distanceTo(hand.wrist) < .001)
+  const tip = at(live, 'leftMiddleDistal')
+  hand.gesture = 'open'
+  show(live, pose)
+  assert.ok(at(live, 'leftMiddleDistal').distanceTo(tip) > .02)
+  hand.gesture = 'unknown'
+  assert.throws(() => live.pose(pose), /gesture/)
+  hand.gesture = null
+  hand.wrist.z = Infinity
+  assert.throws(() => live.pose(pose), /wrist/)
+})

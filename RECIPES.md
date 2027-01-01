@@ -3222,6 +3222,7 @@ Everything is in the person's own frame: metres and radians, +Z ahead, +X to the
 | `trunk`, `head` | Which way each faces, as quaternions. Neck, head and eyes share the difference |
 | `feet.left`, `feet.right` | `x`, `z` of the ankle; `yaw`; `pitch` with the toes down; `flex` 0–1, how far the toes bend back; `lift` |
 | `hands.*` around something | `at` and `turn` of the grip, +Y up along what is held; `open` 0–1; `elbow`, which way it points |
+| `hands.*.wrist` | To pull an empty hand, give the wrist a `Vector3` in metres in the figure's coordinates. The hand follows the forearm. Set it back to `null` to use the free hand controls below |
 | `hands.*` free | `rests` 0 beside them to 1 where it is asked to be; then `lap` 1 on its own thigh, or `at`, `along` and `facing`: the middle of the palm, where the fingers point and where the palm faces. `swing` of a hanging arm. `pinch` takes something small between thumb and index finger: −1 is a hand as it was, 0 one open round it and 1 one closed on what is `thickness` (2–12 mm) thick. From 0 `at` is where the fingertips meet, so bring that to a bowl and to `mouthAt`; on the way there from −1 it goes over from the middle of the palm |
 | `smile`, `speech`, `blink`, `browLift` | 0–1, and `browLift` from −0.4, with a [live face](#live-face) |
 
@@ -3230,6 +3231,11 @@ Everything is in the person's own frame: metres and radians, +Z ahead, +X to the
 - `seat.ring` `{ y, radius }` puts the feet on a stool's ring. `seat.clear` `{ x, z, radius }` keeps them beside a table's foot.
 - To drink, call `poseTrunk(pose)`, bring the glass to `mouthAt(point)` and call `poseLimbs(pose)`.
 - The hand turns a little round a glass to meet the forearm. Pass `round: false` for a handle.
+- Update `pose.hands.left.wrist` or `pose.hands.right.wrist` as you drag. The elbow bends and
+  the shoulder follows a long reach. The wrist can stop short of the target at full stretch,
+  near the shoulder or to clear the body and clothes. Read the actual position from the
+  `leftHand` or `rightHand` bone after posing. You can still set `gesture`. A grip takes
+  precedence, so set `grasp` to 0 first if the hand is holding something.
 - On its way down from a table or a thigh, an empty hand goes up and out round the clothes. Move `rests` from 1 to 0 over about a second.
 - An empty hand never goes into the person's own hips, thighs, trunk or clothes, wherever `at` is. It goes round them, out to its own side,
   so it can be some way from `at` then. On its own thigh it rests on the cloth. [own-body.js](src/own-body.js) holds that.
