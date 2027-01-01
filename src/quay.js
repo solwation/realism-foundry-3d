@@ -112,6 +112,13 @@ export function paintWaterfront(random) { return drain(waterfrontSteps(random)) 
 
 /** The same picture for a host that spreads the work over several frames. It yields wherever `spent()` is true. */
 export function* waterfrontSteps(random = dice(4798), spent = never) {
+  return yield* drawWaterfront(random, spent)
+}
+
+function* drawWaterfront(random, spent, frontage) {
+  // For a close view, keep the same outlines and window ranks before
+  // rasterisation. No second town layout or additional random draws.
+  let building
   /** The unlit night (linear), what glows on it, what each texel is, and the
    * rank of the light on it (0: none). */
   const dark = new Float32Array(W * H * 3)
@@ -125,6 +132,7 @@ export function* waterfrontSteps(random = dice(4798), spent = never) {
 
   /** An outline, in metres from the left edge and above the water: covers what is behind it, lights included. */
   function shape(points, albedo, is) {
+    if (building) building.walls.push({ points, albedo })
     const xs = points.map(p => p[0] * PX), ys = points.map(p => row(p[1]))
     const bottom = Math.min(SHORE, Math.ceil(Math.max(...ys)))
     for (let y = Math.max(0, Math.floor(Math.min(...ys))); y < bottom; y++) {
@@ -151,6 +159,9 @@ export function* waterfrontSteps(random = dice(4798), spent = never) {
 
   /** Light on whole texels, where the wall still shows. */
   function light(x0, y0, w, tall, color, at) {
+    if (building) building.panes.push({
+      left: x0 / PX, bottom: (SHORE - y0 - tall) / PY, width: w / PX, height: tall / PY, color, at,
+    })
     const left = Math.round(x0), top = Math.round(y0)
     for (let y = Math.max(0, top); y < Math.min(SHORE, top + tall); y++) {
       for (let x = Math.max(0, left); x < Math.min(W, left + w); x++) {
@@ -228,6 +239,7 @@ export function* waterfrontSteps(random = dice(4798), spent = never) {
 
   /** One house from its left wall; `far` hazes it. Returns its width. */
   function house(kind, x, foot, floors, far) {
+    if (frontage && !far) building = { walls: [], panes: [] }
     const hazed = (c) => blend(c, HAZE, far)
     const plaster = hazed(pick(kind === 'office' || kind === 'tower' ? STONE : PLASTER))
     const roof = hazed(pick(ROOFS))
@@ -304,6 +316,11 @@ export function* waterfrontSteps(random = dice(4798), spent = never) {
         light(middle * PX - cols / 2, row(foot + .007) - rows, cols, rows, tone, at)
         streak(middle, STRETCH * (foot + .02), .03, .06, .02, dim(tone, .22), at)
       }
+    }
+    if (building) {
+      // The painting keeps the cropped buildings that run off the ends.
+      if (x >= .008 && x + w <= WINDOW_SPAN.width - .008) frontage.houses.push(building)
+      building = null
     }
     return w
   }
@@ -459,7 +476,7 @@ export const STROLLERS = (() => {
 
 // Fixed dry-weather silhouettes from quay-life, on the paving in the painting.
 // The app still decides whether and how to animate people in its own view.
-function promenade(data, day, low) {
+function promenade(data, day, low, frontage) {
   const way = WINDOW_SPAN.width + 2 * PERSON.beyond
   const coats = [0x29304a, 0x9b2518, 0x272422, 0xa57e40, 0x275547, 0x29427c]
   for (const who of STROLLERS.slice(0, Math.round((low ? PROMENADE_LIMIT.low : PROMENADE_LIMIT.high) * (day ? 1 : .6)))) {
@@ -468,6 +485,7 @@ function promenade(data, day, low) {
       const centre = Math.round((who.from * way - PERSON.beyond - i * .01) * PX)
       const height = Math.round(PERSON.height * PY * who.size / (1 + i * .07))
       const coat = coats[Math.floor(((who.coat + .45 * i) % 1) * 6)]
+      if (frontage) frontage.walkers.push({ x: centre / PX, height: height / PY, coat })
       for (let y = 0; y < height; y++) {
         const c = y < height * .37 ? 0x242225 : y < height * .82 ? coat : 0x856353
         const at = ((H - SHORE + Math.round(QUAY * PY) + y) * W + centre) * 4
@@ -482,8 +500,9 @@ const linear = Float32Array.from({ length: 256 }, (_, i) =>
 
 // Bake the host's window-view pass into ordinary glTF pixels. Never use
 // ranks as transparency. Keep the original bottom row first for the unflipped DataTexture and its UVs.
-export function quayMap(day, low) {
-  const { data } = paintWaterfront()
+export function quayMap(day, low, frontage) {
+  const { data, lamps } = drain(drawWaterfront(dice(4798), never, frontage))
+  if (frontage) frontage.lamps = lamps
   const lit = litThreshold({ daylight: Number(day), late: 0 })
   const scale = low ? 2 : 1, pixels = new Uint8Array(W * H * 4 / scale ** 2)
   const skyLow = [.62,.7,.78], skyHigh = [.42,.56,.76]
@@ -511,7 +530,7 @@ export function quayMap(day, low) {
       }
     }
   }
-  promenade(data, day, low)
+  promenade(data, day, low, frontage)
   for (let y = 0, dest = 0; y < H; y += scale) for (let x = 0; x < W; x += scale) {
     const src = (y * W + x) * 4
     for (let k = src; k < src + 3; k++) pixels[dest++] = low

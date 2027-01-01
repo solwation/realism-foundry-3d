@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { Box3, Vector3 } from 'three'
+import { Box3, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { boatElevationGlsl, FERRY, STORM, swell, waterfront, waterfrontMotion } from '../src/waterfront.js'
 import { CODE, PAINTING, PROMENADE_LIMIT, STROLLERS, WATERLINE, WINDOW_SPAN, litThreshold, paintWaterfront, waterfrontSteps } from '../src/quay.js'
@@ -69,6 +69,22 @@ test('the quay retains warm pools of light at dusk and reduced resolution on mob
   const get = (light,detail) => {
     const {root} = waterfront({item:'quay',light,detail})
     check(root)
+    const houses = root.getObjectByName('Quayside')
+    if (detail === 'low') {
+      assert.equal(houses,undefined)
+      assert.equal(triangles(root),12)
+    } else {
+      const size = new Box3().setFromObject(houses,true).getSize(new Vector3())
+      assert.ok(size.z > .08)
+      for (const [name,sign] of [['Warm windows',1],['Cool windows',-1]]) {
+        const windows = houses.getObjectByName(name)
+        if (light === 'day') assert.equal(windows,undefined)
+        else {
+          const {r,b} = windows.material.emissive
+          assert.ok((r-b)*sign > 0 && windows.material.emissiveIntensity > 0)
+        }
+      }
+    }
     return root.getObjectByName('Quay').material.emissiveMap.image
   }
   const night = get('evening','high'), day = get('day','high')
@@ -148,6 +164,39 @@ test('the harbour always uses the distance boats within the original mobile budg
     assert.ok(triangles(root.getObjectByName('Mooring-0')) <= 172)
     assert.equal(root.getObjectByName('Jib'),undefined)
   }
+})
+
+test('both ferry sides have space behind the saloon glass in close views', () => {
+  const {root} = waterfront()
+  const ship = root.getObjectByName('Ferry')
+  root.updateMatrixWorld()
+  for (const side of [-1,1]) {
+    const origin = ship.localToWorld(new Vector3(-.201,.048,.08*side))
+    const [pane,inside] = new Raycaster(origin,new Vector3(0,0,-side)).intersectObject(root,true)
+    assert.equal(pane.object.name,'Saloon glazing')
+    assert.ok(pane.object.material.transparent)
+    assert.equal(inside.object.name,'CabinLights')
+    assert.ok(inside.distance-pane.distance > .008)
+  }
+  assert.ok(triangles(waterfront({detail:'low'}).root) <= 828)
+})
+
+test('crosscut panels keep the three sail corners on the rig', () => {
+  const {root} = waterfront({item:'sailboat'})
+  const x = .12*.079
+  for (const [name,corners] of [
+    ['Mainsail',[[x-.0016,.041],[-.72*.079,.041],[x-.0016,.176]]],
+    ['Jib',[[.068,.022],[.016,.036],[x+.003,.176]]]
+  ]) {
+    const {position,color} = root.getObjectByName(name).geometry.attributes
+    for (const [u,v] of corners) {
+      const point = new Vector3(u,v,0)
+      assert.ok(position.array.some((_,i) => i%3 === 0 &&
+        new Vector3().fromBufferAttribute(position,i/3).distanceTo(point) < 1e-6))
+    }
+    assert.ok(Math.max(...color.array)-Math.min(...color.array) > .4)
+  }
+  assert.ok(triangles(root) <= 3000)
 })
 
 test('the sheer rises at both ends and the sails have draft without changing hull length', () => {

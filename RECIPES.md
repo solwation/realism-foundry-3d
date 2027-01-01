@@ -4268,15 +4268,23 @@ windows and reflections. Day and evening are baked states. Colour, size and
 motion affect the main vessel in a harbour.
 
 For close views, high detail adds sheer and a boot stripe to both hulls,
-framed windows, benches and railings to the ferry, and a cockpit, tiller,
-standing rigging and two set sails to the sailboat. The harbour always uses
-the distant profiles without rails, stays or sails. Low detail also halves
-both quay texture dimensions and cuts moorings from eight to four.
+raised plating, a hollow funnel, doors, vents, lifeboats and lifebuoys to
+the ferry. Glazing sits in front of two shaded saloons with seats. The
+sailboat has a cockpit, tiller, standing rigging and two filled sails with
+crosscut seams. Inspect the standalone quay from about 1 m for stepped
+facades, window reveals and pools of warm and cool light. Allow 99 mm
+total depth centred on Z=0 for this view. The distant skyline, end houses
+and reflections remain painted.
+
+The harbour always uses the 12 mm deep painted quay and distant profiles
+without rails, stays or sails. Low detail keeps this flat quay, halves
+both texture dimensions and cuts harbour moorings from eight to four.
 
 | Item | High triangles | Low triangles |
 | --- | ---: | ---: |
-| Ferry | 7,200 | 828 |
+| Ferry | 12,900 | 828 |
 | Sailboat | 3,000 | 172 |
+| Quay at dusk | 11,588 | 12 |
 | Harbour including quay | 2,216 | 1,528 |
 
 Sync `waterfront`. The app supplies absolute seconds and an optional wind
