@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, DataTexture, DoubleSide, Group, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, RepeatWrapping, Vector3, Vector4 } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, DataTexture, DoubleSide, Group, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, RepeatWrapping, Vector3, Vector4 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mesher, rounded, turnedMetal, wire } from './metalwork.js'
 
@@ -330,6 +330,22 @@ export function cycleModel(name, parts, pivots, material) {
     nodes[name].add(mesh)
   }
   return { root, nodes, turn: pose => poseCycle(root, pose) }
+}
+
+/** Lowers or raises a model as it is posed so that its lowest point is on the ground. Leaning, and with the wheel turned, a tyre meets it elsewhere. */
+export function onGround(root) {
+  root.position.y = 0
+  root.updateMatrixWorld(true)
+  const box = new Box3(), at = new Vector3()
+  let low = Infinity
+  root.traverse(mesh => {
+    // Far off the spokes are a picture on a square, with clear corners.
+    if (!mesh.isMesh || /Spokes$/.test(mesh.name)) return
+    const { geometry, matrixWorld } = mesh, { position } = geometry.attributes
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    if (box.copy(geometry.boundingBox).applyMatrix4(matrixWorld).min.y < low) for (let i = 0; i < position.count; i++) low = Math.min(low, at.fromBufferAttribute(position, i).applyMatrix4(matrixWorld).y)
+  })
+  if (Math.abs(low) > 1e-6) root.position.y = -low
 }
 
 /** Turns the named nodes of a built or reloaded model. The pedals stay level. */

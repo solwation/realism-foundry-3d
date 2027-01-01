@@ -1418,7 +1418,7 @@ npm run make -- escooter scooter.glb '{"colour":"purple","stem":"black","stand":
 
 | Option | Default | Allowed | |
 | --- | --- | --- | --- |
-| height | 1.1 m | 0.95–1.2 | Ground to grips |
+| grips | 1.1 m | 0.95–1.2 | Ground to grips |
 | colour | teal | a name or `#rrggbb` | Names are in the catalog |
 | stem | painted | painted, black, silver | Stem, neck and fork. The deck keeps the colour |
 | lights | off | off, on, none | |

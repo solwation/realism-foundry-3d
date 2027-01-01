@@ -16,7 +16,7 @@ const { parameters } = catalog.recipes.escooter
 
 test('every height and detail stands on the ground and is the size of a rental scooter', () => {
   for (const detail of parameters.detail.enum) for (const height of [.95, 1.1, 1.2]) for (const stand of parameters.stand.enum) {
-    const { root, places } = escooter({ detail, height, stand }), { min, max } = box(root), what = [detail, height, stand].join(' ')
+    const { root, places } = escooter({ detail, grips: height, stand }), { min, max } = box(root), what = [detail, height, stand].join(' ')
     assert.ok(Math.abs(min.y) < .006, what + ' touches the ground at ' + min.y)
     assert.ok(max.x - min.x > 1.14 && max.x - min.x < 1.19, what + ' is ' + (max.x - min.x) + ' long')
     near(places.hands.right[1], height, .003); near(places.hands.left[2], -places.hands.right[2], 1e-9)
@@ -97,7 +97,7 @@ test('the display is a surface of its own with upright pictures of the speed', (
 
 test('options are checked, and the catalog has the same ones', () => {
   assert.deepEqual(parameters.colour.enum, Object.keys(escooterColours))
-  for (const options of [{ height: .8 }, { hatch: 2 }, { steer: -2 }, { stem: 'pink' }, { colour: 'teel' }, { lights: true }, { wheels: 2 }]) assert.throws(() => escooter(options), RangeError, JSON.stringify(options))
+  for (const options of [{ grips: .8 }, { hatch: 2 }, { steer: -2 }, { stem: 'pink' }, { colour: 'teel' }, { lights: true }, { wheels: 2 }]) assert.throws(() => escooter(options), RangeError, JSON.stringify(options))
   for (const [key, p] of Object.entries(parameters)) for (const value of p.enum ?? [p.min, p.max]) escooter({ detail: 'far', [key]: value })
   assert.equal(escooter({ colour: '#123456' }).root.getObjectByName('Frame-Paint').material.color.getHex(), 0x123456)
   // Without a light it is gone, and only a lit one shines.
@@ -117,4 +117,15 @@ test('the saved scooter reloads with its parts', async () => {
   const [ride, hatch] = animations('escooter', {}, { root: scene })
   ride.sample(.1); assert.ok(Math.abs(scene.getObjectByName('RearWheel').rotation.z) > .5); ride.reset()
   hatch.sample(2); near(2*Math.acos(scene.getObjectByName('Hatch').quaternion.w), 2, 1e-3); hatch.reset(); near(scene.getObjectByName('Hatch').rotation.y, 0, 1e-6)
+})
+
+test('it stands on the ground at every detail, on its stand and at full lock', () => {
+  const low = mesh => { const { position } = mesh.geometry.attributes, v = new Vector3(); let y = Infinity; for (let i = 0; i < position.count; i++) y = Math.min(y, v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).y); return y }
+  for (const detail of ['high', 'low', 'far']) for (const o of [{}, { stand: 'down' }, { steer: 1 }, { steer: -1, stand: 'down' }]) {
+    const { root } = escooter({ detail, ...o }), lows = {}
+    root.updateMatrixWorld(true)
+    root.traverse(mesh => { if (mesh.isMesh && !/Spokes$/.test(mesh.name)) lows[mesh.parent.name] = Math.min(lows[mesh.parent.name] ?? Infinity, low(mesh)) })
+    near(Math.min(...Object.values(lows)), 0, 1e-6)
+    if (!o.steer) for (const name of ['RearWheel', 'FrontWheel', ...o.stand ? ['Frame'] : []]) near(lows[name], 0, .0005)
+  }
 })

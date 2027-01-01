@@ -1,5 +1,5 @@
 import { Matrix4, DataTexture, LinearFilter, SRGBColorSpace, Vector3 } from 'three'
-import { along, curve, cycleGeometries, cycleLayers, cycleMaterials, cycleModel, cycleOptions, cyclePieces, lathe, rubber, shift } from './cycle-parts.js'
+import { along, curve, cycleGeometries, cycleLayers, cycleMaterials, cycleModel, cycleOptions, cyclePieces, lathe, onGround, rubber, shift } from './cycle-parts.js'
 
 // A rental e-scooter of no particular make. Metres, forward +X, up +Y and the rider's right on +Z.
 // The origin is on the ground halfway between the wheels, as for the bicycle.
@@ -10,8 +10,8 @@ import { along, curve, cycleGeometries, cycleLayers, cycleMaterials, cycleModel,
 const { PI, cos, hypot, max, sin } = Math, deg = PI/180
 export const escooterColours = { teal: 0x16a88f, green: 0x3f9a3b, lime: 0xa9cf38, yellow: 0xe2b322, orange: 0xd9631e, red: 0xa8231c, pink: 0xd9698f, purple: 0x5b3f8c, blue: 0x2767ad, white: 0xe4e5e2, grey: 0x777d82, black: 0x1a1b1d }
 const choices = { stem: ['painted', 'black', 'silver'], lights: ['off', 'on', 'none'], display: ['on', 'off'], stand: ['folded', 'down', 'none'], detail: ['high', 'low', 'far'] }
-const limits = { height: [.95, 1.2], hatch: [0, 1], steer: [-1, 1] }
-const defaults = { height: 1.1, colour: 'teal', stem: 'painted', lights: 'off', display: 'on', stand: 'folded', hatch: 0, steer: 0, detail: 'high' }
+const limits = { grips: [.95, 1.2], hatch: [0, 1], steer: [-1, 1] }
+const defaults = { grips: 1.1, colour: 'teal', stem: 'painted', lights: 'off', display: 'on', stand: 'folded', hatch: 0, steer: 0, detail: 'high' }
 const rules = { defaults, choices, limits, colours: escooterColours }
 
 const R = .122, TYRE = .056, HEAD = 80*deg, RAKE = .03, BASE = .9, LEAN = 9*deg, GUARD = .139, DECK = .152, OPEN = 115*deg
@@ -24,12 +24,12 @@ const on = (s, a = 0, z = 0) => foot.map((v, i) => v + u[i]*s + n[i]*a + (i === 
 const frame = (x, y, z, at) => new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)).setPosition(...at)
 const RIGHT = [0, 0, 1], LEFT = [0, 0, -1], UP = [0, 1, 0], AHEAD = [1, 0, 0]
 
-function layout({ height }) {
-  const top = (height - .012 - foot[1])/u[1], clamp = on(top), look = 32*deg
+function layout({ grips }) {
+  const top = (grips - .012 - foot[1])/u[1], clamp = on(top), look = 32*deg
   // Half a handlebar, a little swept back.
   const half = [[.004, .012, 0], [.004, .012, .06], [-.002, .014, .15], [-.03, .012, .25]], bar = s => half.map(([x, y, z]) => shift(clamp, [x, y, s*z]))
   const eye = frame(RIGHT, [cos(look), sin(look), 0], [-sin(look), cos(look), 0], shift(clamp, [.012, .04, 0]))
-  return { top, clamp, bar, eye, hatch: (.79*height - foot[1])/u[1] }
+  return { top, clamp, bar, eye, hatch: (.79*grips - foot[1])/u[1] }
 }
 const HATCH = [.056, .15], FACE = .05, hinge = l => on(l.hatch, FACE, -HATCH[0]/2)
 
@@ -73,7 +73,7 @@ function pieces(o, l) {
     const segs = pick(56, 14, 9), half = TYRE/2, middle = R - half, seat = R - TYRE + .006
     if (!high) {
       const wide = half*.96
-      kit.add('rubber', lathe(low ? [[seat, -wide*.8], [R - .008, -wide*.8], [R, 0], [R - .008, wide*.8], [seat, wide*.8]] : [[seat, -wide*.8], [R, 0], [seat, wide*.8]], segs).translate(...at))
+      kit.add('rubber', lathe(low ? [[seat, -wide*.8], [R - .008, -wide*.8], [R, 0], [R - .008, wide*.8], [seat, wide*.8]] : [[seat, -wide*.8], [R, 0], [seat, wide*.8]], segs).rotateZ(-PI/2).translate(...at))
       both(s => { const g = lathe([[seat + .002, s*wide*.55], [0, s*.03]].slice(0, 2)[s > 0 ? 'slice' : 'toReversed'](), low ? 8 : 6); kit.add('dark', half2(g).translate(...at)) })
       return
     }
@@ -174,7 +174,7 @@ function pieces(o, l) {
   }
   if (o.stand !== 'none' && !(far && o.stand === 'folded')) {
     kit.on('Frame')
-    const down = o.stand === 'down', at = [-.02, .088, -.062], tip = down ? [.02, .2*Math.tan(LEAN) + .004, -.2] : [-.215, .076, -.072]
+    const down = o.stand === 'down', at = [-.02, .088, -.062], tip = down ? [.02, .2*Math.tan(LEAN) + pick(.0081, .0037, .0037), -.2] : [-.215, .076, -.072]
     if (high) { kit.block('dark', [.06, .03, .006], [[0, 0], [0, .012]], frame(AHEAD, LEFT, UP, [-.02, .074, -.058]), 4); kit.spin('steel', [[0, -.02], [.006, -.02, .001], [.006, .02, .001], [0, .02]], 14, at, AHEAD) }
     kit.tube('zinc', [at, along(at, tip, .5), tip], pick([.0085, .0075, .007], .0075, .0075), pick(12, 3, 3))
     if (high) kit.tube('rubber', [along(at, tip, .92), shift(tip, [0, .002, 0])], .0105, 12, { caps: true })
@@ -226,6 +226,7 @@ export function escooter(options = {}) {
   turn({ steer: o.steer*scooterLock })
   hatch(o.hatch)
   root.rotation.x = -places.lean
+  onGround(root)
   root.userData = { places, pivots }
   return { root, nodes, turn, hatch, places, pivots }
 }

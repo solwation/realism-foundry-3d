@@ -401,7 +401,7 @@
       "origin":"on the ground halfway between the wheels on Y=0, forward along +X, the rider's right at +Z",
       "example":{"colour":"orange","stem":"black","lights":"on","stand":"down","hatch":0.7,"steer":-0.3},
       "parameters":{
-        "height":{"min":0.95,"max":1.2,"default":1.1},
+        "grips":{"min":0.95,"max":1.2,"default":1.1},
         "colour":{"type":"colour","enum":["teal","green","lime","yellow","orange","red","pink","purple","blue","white","grey","black"],"default":"teal"},
         "stem":{"enum":["painted","black","silver"],"default":"painted"},
         "lights":{"enum":["off","on","none"],"default":"off"},

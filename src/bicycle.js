@@ -1,5 +1,5 @@
 import { bar, mesher } from './metalwork.js'
-import { along, curve, cycleGeometries, cycleLayers, cycleMaterials, cycleModel, cycleOptions, cyclePieces, lathe, shift, wheel } from './cycle-parts.js'
+import { along, curve, cycleGeometries, cycleLayers, cycleMaterials, cycleModel, cycleOptions, cyclePieces, lathe, onGround, shift, wheel } from './cycle-parts.js'
 
 // A city bicycle. Metres, forward +X, up +Y and the rider's right, with the chain, on +Z.
 // The origin is on the ground halfway between the wheels.
@@ -124,7 +124,7 @@ function pieces(o, l) {
   }
   if (o.stand !== 'none' && !(far && o.stand !== 'down')) {
     kit.on('Frame')
-    const down = o.stand === 'down', hinge = [crank[0] - .065, .272, -.047], tip = down ? [crank[0] - .03, .205*Math.tan(LEAN) + .0015, -.205] : [crank[0] - .345, .225, -.078]
+    const down = o.stand === 'down', hinge = [crank[0] - .065, .272, -.047], tip = down ? [crank[0] - .03, .205*Math.tan(LEAN) + pick(.0029, .0033, .0018), -.205] : [crank[0] - .345, .225, -.078]
     if (!far) kit.box('dark', [.05, .03, .016], [hinge[0], hinge[1] + .004, -.04])
     kit.tube('zinc', [hinge, along(hinge, tip, .5), tip], pick([.0085, .0075, .0065], .0075, .0075), pick(10, 4, 3))
     if (!far) kit.tube('rubber', [along(hinge, tip, .93), shift(tip, [0, .004, 0])], .0105, pick(10, 4, 3), { caps: true })
@@ -345,6 +345,7 @@ export function bicycle(options = {}) {
   const { o, parts, pivots, places } = plan(options), { root, nodes, turn } = cycleModel('Bicycle', parts, pivots, materialsOf(o))
   turn({ crank: -2*PI*o.crank, steer: o.steer*fullLock })
   root.rotation.x = -places.lean
+  onGround(root)
   root.userData = { places, pivots }
   return { root, nodes, turn, places, pivots }
 }
