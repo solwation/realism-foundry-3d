@@ -33,7 +33,7 @@ export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
       ? new T.Vector3(.45, .32, 1)
       : sideView
         ? new T.Vector3(-.78, .3, .68)
-        : kind === 'belongings' && !flat && ['coat', 'scarf'].includes(params.item)
+        : kind === 'belongings' && !flat && ['coat', 'scarf', 'blazer'].includes(params.item)
           ? new T.Vector3(1, .19, .5)
           : lying
             ? new T.Vector3(-.67, .76, .31)

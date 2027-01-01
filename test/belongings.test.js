@@ -132,6 +132,47 @@ test('adult cuts fit a standing person and retain the millimetre weave', () => {
   }
 })
 
+/** How deep (m) a point lies inside a back whose top has its middle at 0, `t` thick, leaning by `lean` degrees. */
+function inside(t, lean, x, y) {
+  const half = t / 2, r = Math.min(half, .042), a = lean * Math.PI / 180, near = x - (half - r), far = half - r + x, up = y + r
+  const front = near > 0 && up > 0 && Math.atan2(up, near) > a ? Math.hypot(near, up) : near * Math.cos(a) + up * Math.sin(a)
+  const rear = far < 0 && up > 0 ? Math.hypot(far, up) : -far
+  return Math.min(-y, r - front, r - rear)
+}
+test('a blazer lies on the back of a seat, thick or thin, and never in it', () => {
+  for (const detail of details) for (const t of [.03, .06, .13, .264, .3]) for (const lean of [0, 8, 20]) for (const behind of [0, .1, .2]) {
+    const { root, pivot } = belongings({ item: 'blazer', detail, backThickness: t, backLean: lean, behind }), name = [detail, t, lean, behind].join()
+    const p = new Vector3(), corners = [new Vector3(), new Vector3(), new Vector3()]
+    let deepest = -1, closest = 1, front = 0, lowest = 0, through = 0
+    for (const { geometry: { attributes: { position }, index }, matrixWorld } of meshesOf(root)) {
+      const at = (i, to) => to.fromBufferAttribute(position, i).applyMatrix4(matrixWorld).sub(pivot.position)
+      for (let i = 0; i < position.count; i++) {
+        at(i, p)
+        const deep = inside(t, lean, p.x, p.y)
+        deepest = Math.max(deepest, deep)
+        closest = Math.min(closest, -deep)
+        front = Math.max(front, Math.abs(p.z))
+        lowest = Math.min(lowest, p.y)
+      }
+      // Nor does the cloth between them cut across an edge of the top, where it is seen.
+      for (let i = 0; i < index.count; i += 3) {
+        corners.forEach((c, k) => at(index.getX(i + k), c))
+        const deep = corners.map(c => inside(t, lean, c.x, c.y))
+        if (Math.max(...deep) > -.008) continue
+        p.copy(corners[0]).add(corners[1]).add(corners[2]).divideScalar(3)
+        through = Math.max(through, inside(t, lean, p.x, p.y))
+      }
+    }
+    assert.ok(deepest < .0002 && closest < .002 && through < .0002, name + ' ' + [deepest, closest, through])
+    assert.ok(front > .26 && front < .31 && lowest < -.3, name + ' ' + [front, lowest])
+  }
+  for (const wrong of [{ backThickness: .02 }, { backLean: 30 }, { behind: -.1 }]) assert.throws(() => belongings({ item: 'blazer', ...wrong }), RangeError)
+  for (const detail of details) {
+    const parts = meshesOf(belongings({ item: 'blazer', detail }).root), triangles = parts.reduce((sum, m) => sum + m.geometry.index.count / 3, 0)
+    assert.ok(parts.length === 1 && triangles < (detail === 'low' ? 1500 : 11000), detail + triangles)
+  }
+})
+
 test('low detail suits a full coat rack', () => {
   const cost = options => {
     const parts = meshesOf(belongings(options).root)

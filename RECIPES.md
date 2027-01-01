@@ -4758,6 +4758,7 @@ with +Y up. The nominal dimensions below precede the uniform `size` multiplier.
 npm run make -- belongings overcoat.glb '{"item":"coat","fit":"adult"}'
 npm run make -- belongings scarf.glb '{"item":"scarf","fit":"adult","detail":"low"}'
 npm run make -- belongings folded.glb '{"item":"coat","hanging":"no","colour":"navy"}'
+npm run make -- belongings jacket.glb '{"item":"blazer","colour":"navy","backThickness":0.035,"backLean":5,"behind":0.1}'
 npm run make -- belongings hook.glb '{"item":"umbrella","material":"matte","detail":"low"}'
 npm run make -- belongings mobile.glb '{"item":"phone","face":"up","lenses":3,"lit":"yes"}'
 npm run make -- belongings card.glb '{"item":"menu","text":"Meny\nRäksmörgås 95 kr\nKaffe 30 kr"}'
@@ -4769,6 +4770,7 @@ npm run make -- belongings card.glb '{"item":"menu","text":"Meny\nRäksmörgås 
 | umbrella | Hook under the crook, 692.5 mm from grip to tip. Set `hanging` to `no` to lay it down. |
 | coat | Hangs by the loop in its collar, front toward +X, 456 mm long and 341 mm across the sleeves. Set `hanging` to `no` to lay it on a seat with the skirt folded under and the sleeves crossed. |
 | scarf | Hangs over the hook with the shorter end behind, 362 mm long with its fringe. Set `hanging` to `no` for a scarf folded in four. |
+| blazer | An adult’s tailored jacket, laid over the back of a seat with its back panel and sleeves down the front, toward +X. The grip is on the middle of the back’s top. At `size: 1` give the back’s `backThickness` in metres and how many degrees its front leans (`backLean`); the edges of the top are rounded by 42 mm, or half a thinner back. `behind` lays more of the jacket over the far side, for a chair. |
 | phone | 150 × 72 × 8 mm case, camera bump above the back. Defaults to face down. |
 | menu, napkin, bowl | Stand the double-sided card in its 112 mm block, lay the 122 mm folded linen flat or use the 120 mm hollow stoneware bowl. Add food separately. |
 

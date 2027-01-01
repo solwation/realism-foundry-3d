@@ -11,471 +11,475 @@
   "entries": {
     "examples/alpine.glb": {
       "thumbnail": "thumbnails/alpine.webp",
-      "hash": "4f8a0bd3b0b841e22489772e3b01963c"
+      "hash": "ff831486f605cc9371f3bd18eaf186a2"
     },
     "examples/armchair.glb": {
       "thumbnail": "thumbnails/armchair.webp",
-      "hash": "760da7b29c4cddb958056a5571ba6abd"
+      "hash": "cb9eea2e4c5f110eb291bcaa88b88d52"
     },
     "examples/balloons.glb": {
       "thumbnail": "thumbnails/balloons.webp",
-      "hash": "3b9a4f5918d451046c24b9180870447a"
+      "hash": "cf332db0bcf03d9e93a45aafe998f20e"
     },
     "examples/banquette.glb": {
       "thumbnail": "thumbnails/banquette.webp",
-      "hash": "1e5b5778ab12adc092e02a6397c527f3"
+      "hash": "7f44df2f3d52e2afba3827097cd36c28"
     },
     "examples/bar-spoon.glb": {
       "thumbnail": "thumbnails/bar-spoon.webp",
-      "hash": "ffdba878a50c67e309676a2dd35a4ec8"
+      "hash": "140e2ece4f535e566b164a4adab09c30"
     },
     "examples/beagle.glb": {
       "thumbnail": "thumbnails/beagle.webp",
-      "hash": "193447c1155b08d787cfc6490d2a1e73"
+      "hash": "6713f7533bc69ad9589c3beadc0fbeaa"
     },
     "examples/bean.glb": {
       "thumbnail": "thumbnails/bean.webp",
-      "hash": "bef9e80ccbe58a9c35a224ca02ff201a"
+      "hash": "d6223314473f3a8702e90b024de4c060"
     },
     "examples/bedside-chest.glb": {
       "thumbnail": "thumbnails/bedside-chest.webp",
-      "hash": "edbac40bce6c9213f8929c326406bd43"
+      "hash": "0eb9ea17c5bb050b07dfa7b1244434f7"
     },
     "examples/beer-mug.glb": {
       "thumbnail": "thumbnails/beer-mug.webp",
-      "hash": "0bee76ff8d928bf664b8c433dce1d4aa"
+      "hash": "17f08fd0986f57b9347221913e24a787"
     },
     "examples/beer.glb": {
       "thumbnail": "thumbnails/beer.webp",
-      "hash": "632a0fa4919a4bedc3c6c3f9c2f5cb70"
+      "hash": "353f37fa61f9d9900db2c81cf3582f7b"
     },
     "examples/bell.glb": {
       "thumbnail": "thumbnails/bell.webp",
-      "hash": "488b58ae9a68f4ea4bbccc7f698ec65a"
+      "hash": "087d3a11c80466d2186ee0a007776fd6"
     },
     "examples/belongings.glb": {
       "thumbnail": "thumbnails/belongings.webp",
-      "hash": "c9c3d2e4ebb6f7bedc99270fab25d71f"
+      "hash": "b7f6446fe949289969106fd01c666984"
     },
     "examples/bicycle-basket.glb": {
       "thumbnail": "thumbnails/bicycle-basket.webp",
-      "hash": "90c445fe1949a5bd04159d2f369f14d1"
+      "hash": "4c0c3bb21786677d7fd9557f318a1823"
     },
     "examples/bicycle.glb": {
       "thumbnail": "thumbnails/bicycle.webp",
-      "hash": "723aea599e4fe5ca68f1653afb897aca"
+      "hash": "05d230ed0bbfbf5b2ac9256311ee7c77"
     },
     "examples/blaster-drum.glb": {
       "thumbnail": "thumbnails/blaster-drum.webp",
-      "hash": "97fb906071e7425d169f49c58ba66a89"
+      "hash": "b5f99f3029db2d85aecb1b9a42516eea"
     },
     "examples/blaster-long.glb": {
       "thumbnail": "thumbnails/blaster-long.webp",
-      "hash": "06117b41572a2566a4c250c5b4904fed"
+      "hash": "8fec712f30c13fded5cdb28b88e3982d"
     },
     "examples/blaster-pistol.glb": {
       "thumbnail": "thumbnails/blaster-pistol.webp",
-      "hash": "3bd9408ab5c5e656f498ddb92f69281a"
+      "hash": "209d464b0d935f42778711f508c8d4b6"
     },
     "examples/blazer.glb": {
       "thumbnail": "thumbnails/blazer.webp",
-      "hash": "cf1312af219c7361e8470048854e2ce4"
+      "hash": "8d006a52c5502b02c1c43bc86e033f66"
     },
     "examples/board.glb": {
       "thumbnail": "thumbnails/board.webp",
-      "hash": "5d842bfdf8fd0ca02c05d1bc5e93faef"
+      "hash": "3b77ecfade582e2ad93e21e39dd5abeb"
     },
     "examples/bookcase.glb": {
       "thumbnail": "thumbnails/bookcase.webp",
-      "hash": "7534abba550d876f07545be7927bca00"
+      "hash": "e1d8bb65bf5ea41d5a22e15eb02868f7"
     },
     "examples/bottle.glb": {
       "thumbnail": "thumbnails/bottle.webp",
-      "hash": "73224e9b91daab01be922fa7e990edf1"
+      "hash": "d6be4a1fe34561bb8435edddd4807a83"
     },
     "examples/butterfly.glb": {
       "thumbnail": "thumbnails/butterfly.webp",
-      "hash": "10256dfcb1c3b38e640465e1e85590e7"
+      "hash": "9784d2862de84083d0546d6fbcde3de4"
     },
     "examples/cabinet.glb": {
       "thumbnail": "thumbnails/cabinet.webp",
-      "hash": "cfe6ca4fc0fb0523bd4e2084563063a4"
+      "hash": "cf84e61c419195e62f16b6da5ec12641"
     },
     "examples/cappuccino-rosetta.glb": {
       "thumbnail": "thumbnails/cappuccino-rosetta.webp",
-      "hash": "bcdf121a4935556ec6a71a5c903b7e3c"
+      "hash": "f38b5e9518024f473514f217986bdb56"
     },
     "examples/cappuccino.glb": {
       "thumbnail": "thumbnails/cappuccino.webp",
-      "hash": "42cc7559391e5a64c6c1be6a0d133ece"
+      "hash": "7b1daf4744fa71aa76481ed5a16a1bf8"
     },
     "examples/ceiling.glb": {
       "thumbnail": "thumbnails/ceiling.webp",
-      "hash": "dd960fc12c71909111e5213d89d33206"
+      "hash": "1f3b75292df9ac80ae301293daec5101"
     },
     "examples/chalkboard.glb": {
       "thumbnail": "thumbnails/chalkboard.webp",
-      "hash": "da340fc87b4e419776677f771bbe4185"
+      "hash": "d9acd23e7b4df22fe2436eb48f396001"
     },
     "examples/checked-shirt.glb": {
       "thumbnail": "thumbnails/checked-shirt.webp",
-      "hash": "ffbe1c2599cab973e0648fddee5e2b1f"
+      "hash": "5c08d57ac878f39545f83569c569008b"
     },
     "examples/child.glb": {
       "thumbnail": "thumbnails/child.webp",
-      "hash": "5a16a650bd0a813c0dbbbec7867080df"
+      "hash": "89ccbe3a7ac5d856083fd98c2a25c21d"
     },
     "examples/clock.glb": {
       "thumbnail": "thumbnails/clock.webp",
-      "hash": "b7f174bc816b807958404218d5af5546"
+      "hash": "ad442b0850dacd1f68b9e3874f358cac"
     },
     "examples/coaster.glb": {
       "thumbnail": "thumbnails/coaster.webp",
-      "hash": "81fafb8c8ec03a6bd7716c76986527a4"
+      "hash": "6c21685e5ccead7aa00f956baad6dded"
     },
     "examples/corkscrew-rack.glb": {
       "thumbnail": "thumbnails/corkscrew-rack.webp",
-      "hash": "b7969c6dfeb4c408fe01e97d733d0822"
+      "hash": "2a245556ec1649bfd6dd830f5d99ad94"
     },
     "examples/corkscrew.glb": {
       "thumbnail": "thumbnails/corkscrew.webp",
-      "hash": "2ef0111637ecf78207d72578eda8e794"
+      "hash": "997948867321a0e1889f614a1029dd7b"
     },
     "examples/counter-front.glb": {
       "thumbnail": "thumbnails/counter-front.webp",
-      "hash": "c9de5cf178b4f887af27f4b8dd8d0932"
+      "hash": "5f18ba8c178cb285bce8d3c87dbac3ca"
     },
     "examples/counter-top.glb": {
       "thumbnail": "thumbnails/counter-top.webp",
-      "hash": "241145723382f4d78522fc8d7a5487c4"
+      "hash": "928c0e52701498eab2e7012de94e0f7d"
     },
     "examples/coupe.glb": {
       "thumbnail": "thumbnails/coupe.webp",
-      "hash": "c0ed5bb5f7dec8d49e6833f08e6de753"
+      "hash": "3085e84c6df3caf30af15571df5ebfcb"
     },
     "examples/crayfish.glb": {
       "thumbnail": "thumbnails/crayfish.webp",
-      "hash": "5a51d512e09b679cd71b341005ced8ce"
+      "hash": "4187297b7782ef31c1549dcf40919401"
     },
     "examples/crisps.glb": {
       "thumbnail": "thumbnails/crisps.webp",
-      "hash": "0f8bc318020dfa6f0f2f928a22790b27"
+      "hash": "b96114cb8fac7d9189815283910b715a"
     },
     "examples/dart-bandolier.glb": {
       "thumbnail": "thumbnails/dart-bandolier.webp",
-      "hash": "9df39e3a6a48ca32bcce2995f705c6cb"
+      "hash": "8d651e9b7adca0800b96c0555818f7d1"
     },
     "examples/dash.glb": {
       "thumbnail": "thumbnails/dash.webp",
-      "hash": "43cf41dbcae822b0025f79cb060cb2fa"
+      "hash": "c09205d04dc9d74068e15a456413ab3b"
     },
     "examples/desk-chair.glb": {
       "thumbnail": "thumbnails/desk-chair.webp",
-      "hash": "db4f7731d70d97741e0bc7731e830f16"
+      "hash": "d9d1dce24334e5b114537afa7b607318"
     },
     "examples/desk.glb": {
       "thumbnail": "thumbnails/desk.webp",
-      "hash": "98c3bc3d2f9b414b956abd2d2aa80a0c"
+      "hash": "a6dd3cd4dba7a83fd57c3852e970c08a"
     },
     "examples/display-cabinet.glb": {
       "thumbnail": "thumbnails/display-cabinet.webp",
-      "hash": "306141b793abb35eb41039a47f9b7a64"
+      "hash": "8934115332a735a008dd814d9638fd9a"
     },
     "examples/drawer-sideboard.glb": {
       "thumbnail": "thumbnails/drawer-sideboard.webp",
-      "hash": "3069bc7f02a2907c99b3c8b87053eb45"
+      "hash": "9572a857f97f427dc8953ae2a23a3e94"
     },
     "examples/duckling.glb": {
       "thumbnail": "thumbnails/duckling.webp",
-      "hash": "e63378833afab330ce924379cf9cdce8"
+      "hash": "807fed4f42aa751ef4b270001fa16197"
     },
     "examples/escooter.glb": {
       "thumbnail": "thumbnails/escooter.webp",
-      "hash": "f20dcc1a0f2eed580d4ad7dd46f76c75"
+      "hash": "32169510b856e62927e00569cbf81f34"
     },
     "examples/espresso.glb": {
       "thumbnail": "thumbnails/espresso.webp",
-      "hash": "0ef917f1d1da138732cdcd619bdb3aa2"
+      "hash": "9304d04f4dc3d194898fb9d3537c8da0"
     },
     "examples/ferry.glb": {
       "thumbnail": "thumbnails/ferry.webp",
-      "hash": "c3a4d5cafcf3d09cfdcf786c2b8ca0d9"
+      "hash": "9a9ca85890299cf55dc95ec05a1ec1f4"
     },
     "examples/foam-dart.glb": {
       "thumbnail": "thumbnails/foam-dart.webp",
-      "hash": "3b3b6004025a47ea28dac6920f668a06"
+      "hash": "d6d7e90ed4ff4facab23e289177506dd"
     },
     "examples/fridge.glb": {
       "thumbnail": "thumbnails/fridge.webp",
-      "hash": "b26efdf10bc8795741e8cfd147b1a640"
+      "hash": "c4b1619ca0014e2bf2e8a80cd9c1f9c7"
     },
     "examples/glass-shelf.glb": {
       "thumbnail": "thumbnails/glass-shelf.webp",
-      "hash": "6a2e62b9003c469bdeb0aa4ca57451bd"
+      "hash": "0d196ab107bbe448a800af01784e47c5"
     },
     "examples/goblet.glb": {
       "thumbnail": "thumbnails/goblet.webp",
-      "hash": "736398d8e4021e4d2b863974bb50586d"
+      "hash": "100a8df34c7aef743e2464298d82aed4"
     },
     "examples/gramophone.glb": {
       "thumbnail": "thumbnails/gramophone.webp",
-      "hash": "75b38df426b67a577a0c53e3e6e07483"
+      "hash": "642fea95c04f71ee5a740c422c51dfa1"
     },
     "examples/grinder.glb": {
       "thumbnail": "thumbnails/grinder.webp",
-      "hash": "1ba282fb974b2ec08da26e995b9ccb21"
+      "hash": "1fb03811c2a062a92436ea85153c2d3b"
     },
     "examples/gull.glb": {
       "thumbnail": "thumbnails/gull.webp",
-      "hash": "feeaf1b1a895a866f1978259dcf52817"
+      "hash": "8da1550f22052005658449df1624760b"
     },
     "examples/harbour.glb": {
       "thumbnail": "thumbnails/harbour.webp",
-      "hash": "b37d88090772449a6c69e2c5fbdfc870"
+      "hash": "ea5fae1d63372241f2a32c4284b0b119"
     },
     "examples/herringbone.glb": {
       "thumbnail": "thumbnails/herringbone.webp",
-      "hash": "2511ee1fad2a3f5b685458770134353e"
+      "hash": "754a1e64744cec902c6cc3511ebad309"
     },
     "examples/irish-coffee.glb": {
       "thumbnail": "thumbnails/irish-coffee.webp",
-      "hash": "e94aa4bb7bc30b8f80d7828fa7b55408"
+      "hash": "c884a81342636872847c0e693a54a7d5"
     },
     "examples/irish.glb": {
       "thumbnail": "thumbnails/irish.webp",
-      "hash": "96216c93c5bbc8091d448f826a43ab03"
+      "hash": "c85c0d7bbf9d06fdb80c47f19dfad5c8"
     },
     "examples/jigger.glb": {
       "thumbnail": "thumbnails/jigger.webp",
-      "hash": "b475e31085e63abc0b6d2d9e9e238879"
+      "hash": "1f3cdf5e62663379bbc53331331ae949"
     },
     "examples/jug.glb": {
       "thumbnail": "thumbnails/jug.webp",
-      "hash": "24eda7614f6a6f07454406c88f5a970c"
+      "hash": "0d8b3601cb7dcd4b74638a6abf49226f"
     },
     "examples/kitten.glb": {
       "thumbnail": "thumbnails/kitten.webp",
-      "hash": "f0681c4e20c3c01837828118af351121"
+      "hash": "7b1b78ae26e4f110ad27f4d370099119"
     },
     "examples/lace-curtain.glb": {
       "thumbnail": "thumbnails/lace-curtain.webp",
-      "hash": "4905c6fb77665d05ebaf7af3190a4a11"
+      "hash": "cd4fb79ee63c0ec575fdd1e052131d9a"
+    },
+    "examples/laid-jacket.glb": {
+      "thumbnail": "thumbnails/laid-jacket.webp",
+      "hash": "030a49d524e959630ed977a6dc9a4f91"
     },
     "examples/lamp.glb": {
       "thumbnail": "thumbnails/lamp.webp",
-      "hash": "e559909b2a177000fc699c5d9057e242"
+      "hash": "618f7d38bbb7cb696986591a6ff0148f"
     },
     "examples/lampshade.glb": {
       "thumbnail": "thumbnails/lampshade.webp",
-      "hash": "2eb41f57e138876752d25fc2af34141d"
+      "hash": "dddf3ecb71528659abc1a72e34fd4e05"
     },
     "examples/light-sabre.glb": {
       "thumbnail": "thumbnails/light-sabre.webp",
-      "hash": "634de387ac62ab27f2af3e6122219607"
+      "hash": "c5e286bd7ccd013e5198d4363395fa4d"
     },
     "examples/loft-bed-furnished.glb": {
       "thumbnail": "thumbnails/loft-bed-furnished.webp",
-      "hash": "d8ee284369a6772cc89af9875e7c6c11"
+      "hash": "e00a55c0846de57ca5eea91bce066b55"
     },
     "examples/loft-bed.glb": {
       "thumbnail": "thumbnails/loft-bed.webp",
-      "hash": "95699825ac540119f7c6f4a7b790d4fa"
+      "hash": "d1d5b34834a920da08fb8faa1dbb411c"
     },
     "examples/long-drink.glb": {
       "thumbnail": "thumbnails/long-drink.webp",
-      "hash": "ab6cfe32e4400cba1e14b48acae6022b"
+      "hash": "67deda11535b8b6af5b74b16168b0a7d"
     },
     "examples/lounge-table.glb": {
       "thumbnail": "thumbnails/lounge-table.webp",
-      "hash": "718e34edde769269d44d557b16655e37"
+      "hash": "d449784a3102954978851415f72ffdcc"
     },
     "examples/magpie.glb": {
       "thumbnail": "thumbnails/magpie.webp",
-      "hash": "a9651f539912dba10237f33d663d68a2"
+      "hash": "f0f2a74ccd2ff7104883a2eb77cdec9a"
     },
     "examples/mallard-drake.glb": {
       "thumbnail": "thumbnails/mallard-drake.webp",
-      "hash": "53156132a9106cb8de9157290403e521"
+      "hash": "5c1baa5ea9dd0f076e8985578d5ec276"
     },
     "examples/mallard-flying.glb": {
       "thumbnail": "thumbnails/mallard-flying.webp",
-      "hash": "63c2373fc13059e186a235477feedd91"
+      "hash": "b85e68886af43daebce8c585493fea27"
     },
     "examples/mallard-hen.glb": {
       "thumbnail": "thumbnails/mallard-hen.webp",
-      "hash": "59b7e4a5286a9157f7048cfbb92680cf"
+      "hash": "78002df5238578898dcf722c19934b3b"
     },
     "examples/marble.glb": {
       "thumbnail": "thumbnails/marble.webp",
-      "hash": "51829eddcf6018e0ad8e2f86aa802252"
+      "hash": "b7626531ac7bcd903edba42cc01575f8"
     },
     "examples/maypole.glb": {
       "thumbnail": "thumbnails/maypole.webp",
-      "hash": "8ea0750759f0cd1b6ea684e9908b8878"
+      "hash": "eee37ca811be61a914302c52370a7d4f"
     },
     "examples/mixing.glb": {
       "thumbnail": "thumbnails/mixing.webp",
-      "hash": "e52f5fd4131dedf20d47997201ebbaad"
+      "hash": "ff906f4347c8f03ce0970e6cd5e63cf8"
     },
     "examples/mug.glb": {
       "thumbnail": "thumbnails/mug.webp",
-      "hash": "1af18e90d408808a10c188c3c7e7feec"
+      "hash": "6818db46b35b2824029af39ae7a40a4b"
     },
     "examples/mussel.glb": {
       "thumbnail": "thumbnails/mussel.webp",
-      "hash": "1ee74393de247bb3e4ff07e4127d433b"
+      "hash": "59aeda0d4f33065c48a0e55ff29b18fb"
     },
     "examples/older-man.glb": {
       "thumbnail": "thumbnails/older-man.webp",
-      "hash": "08a4be6c2946c0195ccc1eac328bc3ae"
+      "hash": "7a7dfb38e8f544c51f0d85f5cc80913d"
     },
     "examples/open-sideboard.glb": {
       "thumbnail": "thumbnails/open-sideboard.webp",
-      "hash": "634ab4d051742853b7c8ab61ad4d583f"
+      "hash": "3e48bb333430c7ff5d7eafd47621172a"
     },
     "examples/palm.glb": {
       "thumbnail": "thumbnails/palm.webp",
-      "hash": "6822ac78c494be5dd631ad542427aa45"
+      "hash": "607479a25d5651062d48c58efbd56cda"
     },
     "examples/perch.glb": {
       "thumbnail": "thumbnails/perch.webp",
-      "hash": "519521f0769c2dcb869d991befc53350"
+      "hash": "233bac76d7d5cd8bffae4d2ffb3d278e"
     },
     "examples/pony.glb": {
       "thumbnail": "thumbnails/pony.webp",
-      "hash": "8b8826cf5b41fb28516bb776ffd50f4a"
+      "hash": "c99e249c37f17558f74ae76ab6386a8a"
     },
     "examples/pretzels.glb": {
       "thumbnail": "thumbnails/pretzels.webp",
-      "hash": "d74b04ab9ebc43c430be448ef1b7b2fb"
+      "hash": "0b791ee18a7d8e005204e85ed0f29e85"
     },
     "examples/saucer.glb": {
       "thumbnail": "thumbnails/saucer.webp",
-      "hash": "58983e45c5a45800e4cafb2890e91e81"
+      "hash": "5c5c250ab8bb4297709cb3c456d5262e"
     },
     "examples/scoop.glb": {
       "thumbnail": "thumbnails/scoop.webp",
-      "hash": "5d9746f70486a9d84e390222820aa8b5"
+      "hash": "eba2c9adfb022e45eb85d0f56be8a6a7"
     },
     "examples/secretary-computer.glb": {
       "thumbnail": "thumbnails/secretary-computer.webp",
-      "hash": "6227a1cf29a98739614037f3bc2ae3d7"
+      "hash": "03479fd943cf5d9aabdce3a4f97f2b90"
     },
     "examples/secretary.glb": {
       "thumbnail": "thumbnails/secretary.webp",
-      "hash": "54a3ee0143189e55d7209f23c1fc3f13"
+      "hash": "4ec3807f940bbd8e71baab883e9b60ab"
     },
     "examples/seven-drawers.glb": {
       "thumbnail": "thumbnails/seven-drawers.webp",
-      "hash": "2a26110b49b1755ec1d7ceee97cc576c"
+      "hash": "c8c3b78db748d873da361e71c6f7a714"
     },
     "examples/shaker.glb": {
       "thumbnail": "thumbnails/shaker.webp",
-      "hash": "159687ad07e2a126460399dbc888b1e8"
+      "hash": "586c27cc372687adea107ed664ac7173"
     },
     "examples/shark.glb": {
       "thumbnail": "thumbnails/shark.webp",
-      "hash": "8d3ff55fd6c91e50243614e36a38c56b"
+      "hash": "8e0e1b658e606d833c1d053364c73e21"
     },
     "examples/shelf-bottle.glb": {
       "thumbnail": "thumbnails/shelf-bottle.webp",
-      "hash": "98e21c78f503688bd84938936e379730"
+      "hash": "894cd762477c527f640dfdb1070e72c0"
     },
     "examples/sideboard.glb": {
       "thumbnail": "thumbnails/sideboard.webp",
-      "hash": "ca28b42e9cbee18b03ab1d607f2ec770"
+      "hash": "fc82771f414e45322f5708e65b9f52d4"
     },
     "examples/sleeping-maine-coon.glb": {
       "thumbnail": "thumbnails/sleeping-maine-coon.webp",
-      "hash": "1ee54973e527ee1ece60e8d4071eec52"
+      "hash": "f2de082c160402053a543962a964f70d"
     },
     "examples/sleeping-spitz.glb": {
       "thumbnail": "thumbnails/sleeping-spitz.webp",
-      "hash": "1c430bb300900bd73528af3dab4c01ae"
+      "hash": "e549bd1f1fca2e2a4799f8a73b16f237"
     },
     "examples/sofa.glb": {
       "thumbnail": "thumbnails/sofa.webp",
-      "hash": "85e08921f85f9a948ab6e3a3f722efd2"
+      "hash": "79bde03ff796083780233e3cf145e970"
     },
     "examples/spoon.glb": {
       "thumbnail": "thumbnails/spoon.webp",
-      "hash": "6bec942635d36557d0e6b8b345ef4109"
+      "hash": "f2204f3b670f7b9cf93b792efe7622f2"
     },
     "examples/spotlights.glb": {
       "thumbnail": "thumbnails/spotlights.webp",
-      "hash": "e1ee0553f8bf93c8763088df9986a59b"
+      "hash": "70d443f33bf78ac12f4fcb66f38f64e7"
     },
     "examples/squirrel.glb": {
       "thumbnail": "thumbnails/squirrel.webp",
-      "hash": "54f332a457209af006613c626188c80f"
+      "hash": "b00d1d78f5e92cc9f5e097b02e97e8d5"
     },
     "examples/stein.glb": {
       "thumbnail": "thumbnails/stein.webp",
-      "hash": "9a1960c1f0d0c4e66f68ac35f66cdad1"
+      "hash": "38b1dbbc940f4381eee81b0869b07f88"
     },
     "examples/stool.glb": {
       "thumbnail": "thumbnails/stool.webp",
-      "hash": "d89a3ce7011fcac54f71c44d3ee47ef1"
+      "hash": "8aa72f02d05615506159a89926fe8c6d"
     },
     "examples/strainer.glb": {
       "thumbnail": "thumbnails/strainer.webp",
-      "hash": "2e796f09933459cc6c6bee6f3c103409"
+      "hash": "83d74be60564ce47fbf02b677bfe809a"
     },
     "examples/tabby-cat.glb": {
       "thumbnail": "thumbnails/tabby-cat.webp",
-      "hash": "0fe86810b7350d0e20e2ec24185abaad"
+      "hash": "a82c00988ff8cab6bc936e4d2baa7e37"
     },
     "examples/taps.glb": {
       "thumbnail": "thumbnails/taps.webp",
-      "hash": "2607360b068977933429bf073cda29d2"
+      "hash": "e5b5c327d471ad358db1f672194d69d1"
     },
     "examples/tool-mat.glb": {
       "thumbnail": "thumbnails/tool-mat.webp",
-      "hash": "ec960450e0da8b66380dff5ef567a4c7"
+      "hash": "1503e96f2d2261f6df8ad5a52ab34317"
     },
     "examples/toy-goggles.glb": {
       "thumbnail": "thumbnails/toy-goggles.webp",
-      "hash": "17fd1ba53e4c9e579a55cf80cb030bcc"
+      "hash": "0d135380c66965099563f8e1d1006a82"
     },
     "examples/triangular-bottle.glb": {
       "thumbnail": "thumbnails/triangular-bottle.webp",
-      "hash": "699ceaa3e4dbedf81ae3fd358ee4b719"
+      "hash": "6ff72ad0fb384d996e4dedeba9a978e3"
     },
     "examples/trout.glb": {
       "thumbnail": "thumbnails/trout.webp",
-      "hash": "c6e420114de2427fc98935c98daa9919"
+      "hash": "2e22c6bd3afed4e7572bc8c1e80b8846"
     },
     "examples/tv-bench.glb": {
       "thumbnail": "thumbnails/tv-bench.webp",
-      "hash": "685bc4a7e0ff5f7dc45c64749d79ddcb"
+      "hash": "d7e21c3f0fff42cb1f56d639c4c83c19"
     },
     "examples/waistcoat.glb": {
       "thumbnail": "thumbnails/waistcoat.webp",
-      "hash": "78e8a29023404b28c906428cf5dca1b0"
+      "hash": "6d16962120997b0d071da898227280f9"
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
-      "hash": "8f98b47ee6d7452bdf4ee5fb64d777f4"
+      "hash": "7a780a8de122edd8179e17068baf856b"
     },
     "examples/walnut.glb": {
       "thumbnail": "thumbnails/walnut.webp",
-      "hash": "8fa103d5aa39b6d340bc52f72a256dd6"
+      "hash": "cf84a0d9ad5b6a5528c7599599b8adfd"
     },
     "examples/wardrobe.glb": {
       "thumbnail": "thumbnails/wardrobe.webp",
-      "hash": "f00a54b9a93c04bbeb677b21edc69bc5"
+      "hash": "d5cbb0e1f6621b2a67ed5c136d952f7a"
     },
     "examples/whisky.glb": {
       "thumbnail": "thumbnails/whisky.webp",
-      "hash": "c958716494e92c2a4252675c174c8adb"
+      "hash": "ec434cb3fae6859da1670e3e98552cab"
     },
     "examples/woman.glb": {
       "thumbnail": "thumbnails/woman.webp",
-      "hash": "c15fde3c3298dac906513ab2b096a992"
+      "hash": "20ecac2423fed279fb5a3674aaf66cf9"
     },
     "examples/wreath.glb": {
       "thumbnail": "thumbnails/wreath.webp",
-      "hash": "d203f43a46fb844dfd0c2e2ac3528831"
+      "hash": "3823772b663b99067dd2598930789b90"
     }
   }
 }

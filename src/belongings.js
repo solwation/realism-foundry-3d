@@ -2,6 +2,7 @@ import { Box3, BufferGeometry, CatmullRomCurve3, Color, DataTexture, DoubleSide,
   CylinderGeometry, Group, InstancedMesh, Mesh, Object3D, MeshPhysicalMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector3 } from 'three'
 import { chalkStrokes, chalkText, flatten } from './chalk-hand.js'
 import { Form } from './patches.js'
+import { laidJacketCut } from './laid-jacket.js'
 import { coatCut, cutFrame, scarfCut } from './outerwear.js'
 import { hideDetail, lacquerDetail, linenDetail, textile } from './finishes.ts'
 import { clothPanel } from './cloth.js'
@@ -711,7 +712,7 @@ function display(simple, screen) {
 }
 
 const palette = { wine: WINE, navy: 0x1e2c44, linen: 0xf4f1e8, sky: 0x7fb3d5, ochre: 0xf7dc6f }
-const original = { umbrella: 0x15171c, handbag: 0x783c28, scarf: WINE, coat: 0x2c3e50,
+const original = { umbrella: 0x15171c, handbag: 0x783c28, scarf: WINE, coat: 0x2c3e50, blazer: 0x26304a,
   phone: 0x2b2e33, menu: 0x5a3520, bowl: 0x2f4a4c, napkin: CREAM }
 
 function pattern(item, accent, simple, lenses) {
@@ -769,11 +770,15 @@ function finish({ shape, looks }, material, text) {
   return new Mesh(geometry, materials.length === 1 ? materials[0] : materials)
 }
 
-/** The coat or scarf in the grip's own frame. */
+/** Cloth with its nap or weave, and how large that is. */
+const cloths = { coat: ['pile', 1], scarf: ['knit', .4], blazer: ['twill', 1] }
+
+/** The coat, scarf or blazer in the grip's own frame. */
 function garment(pivot, item, accent, material, { size, ...way }) {
   const dye = by => shade(accent, by)
   const { parts, ends } = item === 'coat'
     ? coatCut({ cloth: dye(.75), under: dye(.6), lining: shade(0x281e19, 1.5), button: 0x1c1613, label: shade(CREAM, .6) }, way)
+    : item === 'blazer' ? laidJacketCut({ cloth: dye(1), under: dye(.82), lining: shade(0x281e19, 1.5), button: 0x1c1613 }, way)
     : scarfCut({ cloth: dye(1.05), stripe: dye(.6).lerp(new Color(CREAM), .55) }, way)
   // Only hanging cloth is free to swing, from the point that holds it.
   const swing = way.hanging && ends.map(end => clothPanel(pivot, 'ribbon', new Vector3(), { tip: new Vector3(...end).applyMatrix4(cutFrame).divideScalar(1000) }))
@@ -787,9 +792,10 @@ function garment(pivot, item, accent, material, { size, ...way }) {
       mesh.material = new MeshPhysicalMaterial({ name, roughness, vertexColors: true, side: DoubleSide,
         specularIntensity: .4, sheen: .2, sheenColor: new Color(accent).lerp(new Color(0xffffff), .12), sheenRoughness: .6 })
       // Weave it from the hem on a seat, where the cloth goes round the far fold.
-      if (!way.hanging) geometry.rotateZ(Math.PI)
-      textile(mesh, item === 'coat' ? 'pile' : 'knit', size * (item === 'coat' ? 1 : .4))
-      if (!way.hanging) geometry.rotateZ(Math.PI)
+      const turned = !way.hanging && item !== 'blazer', [weave, scale] = cloths[item]
+      if (turned) geometry.rotateZ(Math.PI)
+      textile(mesh, weave, size * scale)
+      if (turned) geometry.rotateZ(Math.PI)
     }
     geometry.applyMatrix4(cutFrame)
     if (swing) sway.forEach(([end, weight], i) => swing[end - 1](mesh, i, weight))
@@ -799,13 +805,14 @@ function garment(pivot, item, accent, material, { size, ...way }) {
 
 export function belongings({
   item = 'handbag', colour = 'original', material = 'natural', size = 1, detail = 'high',
-  hanging = 'yes', fit = 'original', face = 'down', lenses = 2, text = menuText, lit = 'no'
+  hanging = 'yes', fit = 'original', backThickness = .13, backLean = 8, behind = 0, face = 'down', lenses = 2, text = menuText, lit = 'no'
 } = {}, { screen = null } = {}) {
   if (!Object.hasOwn(original, item) || !(colour === 'original' || Object.hasOwn(palette, colour)) ||
       !['natural','matte','polished'].includes(material) || !['high','low'].includes(detail) ||
       !['original','adult'].includes(fit) ||
       typeof text !== 'string' || text.length > 200 || !['yes','no'].includes(lit) ||
       !['yes','no'].includes(hanging) || !['up','down'].includes(face) || ![2,3].includes(lenses) ||
+      ![[backThickness, .03, .3], [backLean, 0, 20], [behind, 0, .2]].every(([v, least, most]) => Number.isFinite(v) && v >= least && v <= most) ||
       !Number.isFinite(size) || size < .65 || size > 1.35 || screen && !screen.isTexture) throw RangeError('Check belongings options')
   const simple = detail === 'low'
   const accent = palette[colour] ?? original[item]
@@ -814,9 +821,10 @@ export function belongings({
   pivot.name = 'Grip'
   root.add(pivot)
   pivot.scale.setScalar(size)
-  const cloth = item === 'coat' || item === 'scarf'
+  const cloth = Object.hasOwn(cloths, item)
   const mesh = cloth ? null : finish(pattern(item, accent, simple, lenses), material, text)
-  if (cloth) garment(pivot, item, accent, material, { size, simple, adult: fit === 'adult', hanging: hanging === 'yes' })
+  if (cloth) garment(pivot, item, accent, material, { size, simple, adult: fit === 'adult', hanging: hanging === 'yes' && item !== 'blazer',
+    thick: 1000 * backThickness, lean: backLean, behind: 1000 * behind })
   else {
     mesh.name = item
     pivot.add(mesh)
@@ -833,7 +841,7 @@ export function belongings({
     if (hanging === 'no') pivot.rotation.x = Math.PI / 2
   }
   if (item === 'handbag') mesh.position.y = -.244
-  if (cloth && hanging === 'yes') pivot.rotation.z = -Math.PI / 2
+  if (cloth && (hanging === 'yes' || item === 'blazer')) pivot.rotation.z = -Math.PI / 2
   const box = new Box3().setFromObject(root, true)
   box.getCenter(pivot.position).negate()
   pivot.position.y = -box.min.y
