@@ -11,7 +11,7 @@ import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
 import { checkChanges } from './changes.js'
 import { inspect } from './glb.js'
-import { listen, preview, root } from './preview.js'
+import { listen, preview, revealNavigation, root } from './preview.js'
 
 const [wanted = 'both', shots = 'out/browser'] = process.argv.slice(2)
 const views = {
@@ -152,6 +152,62 @@ async function check(browser, base, view) {
       }), ['sticky', 0, true, true], 'one solid bar reaches the top edge, and its text stands below the clock')
       await app.close()
     }
+    const phone = view === 'phone'
+    const home = await page.context().newPage()
+    await home.setViewportSize(phone ? { width: 393, height: 659 } : { width: 1440, height: 900 })
+    await home.goto(base)
+    await home.locator('#saved button').first().waitFor()
+    assert.equal(await home.locator('#customize:visible,#download:visible,#stage:visible').count(), 0)
+    const whole = await home.evaluate(() => {
+      const area = document.querySelector('#scroll-panel').getBoundingClientRect()
+      return [...document.querySelectorAll('#saved button')].filter(button => {
+        const card = button.getBoundingClientRect()
+        return card.top >= area.top && card.bottom <= area.bottom && card.left >= area.left && card.right <= area.right
+      }).length
+    })
+    assert.ok(whole >= (phone ? 4 : 15), whole + ' complete cards')
+    const thumb = home.locator('.card-thumb img').first()
+    await thumb.evaluate(img => img.decode())
+    assert.ok(await thumb.evaluate(img => img.height <= img.parentElement.clientHeight && img.width <= img.parentElement.clientWidth))
+    if (phone) {
+      assert.ok((await home.locator('header').boundingBox()).height <= 56)
+      assert.ok(await home.isHidden('footer'))
+      await home.locator('#scroll-panel').evaluate(panel => { panel.scrollTop = 500 })
+      await home.locator('body.header-away').waitFor()
+      await home.locator('#scroll-panel').evaluate(panel => { panel.scrollTop = 0 })
+      await home.locator('body:not(.header-away)').waitFor()
+      await revealNavigation(home)
+      for (const file of ['LICENSE.txt', 'three-LICENSE.txt', 'catalog.json']) {
+        const link = home.locator(`#navigation a[href^="./${file}"]`)
+        await link.waitFor()
+        const url = new URL(await link.getAttribute('href'), home.url())
+        assert.equal(url.pathname, '/' + file)
+        assert.ok((await fetch(url)).ok)
+      }
+    }
+    for (const colorScheme of ['light', 'dark']) {
+      await home.emulateMedia({ colorScheme })
+      const minimum = await home.evaluate(() => {
+        const style = getComputedStyle(document.documentElement)
+        function luminance(token) {
+          const hex = style.getPropertyValue('--' + token).trim().slice(1)
+          const rgb = (hex.length === 3 ? [...hex].map(v => v + v) : hex.match(/../g)).map(channel => {
+            const c = parseInt(channel, 16) / 255
+            return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4
+          })
+          return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722
+        }
+        function contrast(fg, bg) {
+          const a = luminance(fg), b = luminance(bg)
+          return (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+        }
+        return Math.min(...['text', 'text-muted', 'accent', 'copper'].flatMap(fg =>
+          ['surface', 'bg', 'surface-subtle', 'surface-selected'].map(bg => contrast(fg, bg))),
+          ...['accent', 'accent-hover', 'copper'].map(bg => contrast('on-accent', bg)))
+      })
+      assert.ok(minimum >= 4.5, colorScheme + ' contrast ' + minimum)
+    }
+    await home.close()
     const initialGlbs = []
     const trackGlb = req => { if (new URL(req.url()).pathname.endsWith('.glb')) initialGlbs.push(req.url()) }
     page.on('request', trackGlb)
@@ -365,6 +421,7 @@ async function check(browser, base, view) {
       console.log(view, 'sharing passed')
       return false
     }
+    await revealNavigation(page)
     await page.click('.sections a[href="#library"]')
     step = 'filtered library'
     // On a phone this has to show the list by itself, although a model was open before.
@@ -451,13 +508,14 @@ async function check(browser, base, view) {
     await page.keyboard.press('Enter')
     await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, grinder.name)
     assert.equal(await page.locator('#title').textContent(), grinder.name)
-    for (const selector of ['footer', '#customize', '#download']) {
+    for (const selector of ['#customize', '#download', ...(view === 'phone' ? [] : ['footer'])]) {
       assert(await page.locator(selector).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1))
     }
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')])
     assert.deepEqual(readFileSync(await file.path()), readFileSync(join(root, grinder.path)))
     await page.click('#customize')
     assert.equal(await page.inputValue('#kind'), grinder.kind)
+    await revealNavigation(page)
     await page.click('.sections a[href="#library"]')
     await page.waitForSelector('#customize:enabled', { state: 'attached' })
     await showBrowse()
@@ -491,6 +549,7 @@ async function check(browser, base, view) {
   }
 
   step = 'tools'
+  await revealNavigation(page)
   await page.click('.sections a[href="#tools"]')
   const offered = await page.locator('#kind option').evaluateAll(all => all.map(o => o.value))
   assert.deepEqual([...offered].sort(), Object.keys(catalog.recipes).sort(), 'studio and catalog list the same recipes')

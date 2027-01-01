@@ -1,3 +1,4 @@
+import { revealNavigation } from './preview.js'
 // Opens the studio with a made-up history and reads versions, badges, the filter and both changelogs.
 import assert from 'node:assert/strict'
 import { readPages } from './library-pages.js'
@@ -47,6 +48,7 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   assert.deepEqual(await readPages(page, catalog.saved.length), catalog.saved.map(entry => entry.name))
 
   // Foundry's own list, with the keyboard.
+  await revealNavigation(page)
   await page.focus('#version')
   await page.keyboard.press('Enter')
   await dialog.waitFor()
@@ -59,7 +61,7 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   assert.equal(await dialog.locator('ol > li').count(), releases.length)
   assert.ok(!await dialog.locator('.older').isVisible())
   await page.keyboard.press('Escape')
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'version')
+  assert.equal(await page.evaluate(() => document.activeElement.id), await page.isVisible('#menu-button') ? 'menu-button' : 'version')
 
   await cards.filter({ hasText: names('clock')[0] }).first().click()
   await page.locator('#model-version').waitFor()
@@ -73,6 +75,7 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   await shoot(page, 'changes-model')
   await dialog.locator('.close-btn').click()
   // A version may not cover the model below it. On a phone the name stands beside the tools.
+  await revealNavigation(page)
   await page.click('.sections a[href="#tools"]')
   await page.locator('#model-version').waitFor()
   await page.waitForFunction(() => !document.getElementById('download').disabled)
@@ -85,6 +88,7 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   await local.route(/changelog\.json/, route => route.fulfill({ json: [] }))
   await local.goto(base + '/#library')
   await local.locator('#saved button').first().waitFor()
+  await revealNavigation(local)
   await local.click('#version')
   await local.waitForFunction(() => /without release history/.test(document.getElementById('status').textContent))
   assert.ok(!await local.locator('#recent').isVisible() && !await local.locator('#model-version').isVisible() && !await local.locator('#changelog').isVisible())

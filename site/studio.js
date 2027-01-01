@@ -296,6 +296,34 @@ $('toggle-panel').onclick = () => {
   resize()
 }
 
+// Keep a single set of links, with the same keyboard order at every width.
+const compactHeader = matchMedia('(max-width: 850px), (max-height: 460px)')
+const navigation = $('navigation')
+const foot = document.querySelector('footer')
+const links = [...foot.querySelectorAll('a')]
+function arrangeHeader() {
+  if (navigation.matches(':popover-open')) navigation.hidePopover()
+  navigation.popover = compactHeader.matches ? 'auto' : null
+  const destination = compactHeader.matches ? $('menu-links') : foot
+  destination.append(...links)
+  document.body.classList.remove('header-away')
+}
+arrangeHeader()
+compactHeader.addEventListener('change', arrangeHeader)
+navigation.addEventListener('click', event => {
+  if (event.target.closest('a') && navigation.matches(':popover-open')) navigation.hidePopover()
+})
+let previousScroll = 0
+$('scroll-panel').addEventListener('scroll', event => {
+  const top = event.target.scrollTop
+  if (compactHeader.matches && page === 'library' && !navigation.matches(':popover-open')) {
+    if (top < 12 || top < previousScroll) document.body.classList.remove('header-away')
+    else if (top > 56 && top > previousScroll) document.body.classList.add('header-away')
+  }
+  previousScroll = top
+})
+document.querySelector('.topbar').addEventListener('focusin', () => document.body.classList.remove('header-away'))
+
 // Mobile portrait browse vs detail mode
 const mobilePortraitMQ = matchMedia('(max-width: 740px) and (min-height: 461px)')
 let mobileView = 'browse', savedScrollTop = 0
@@ -1232,7 +1260,7 @@ async function start() {
     selected = entry
     active = entry
     updatePressed()
-    $('browse-prompt').hidden = true
+    document.body.classList.remove('library-home', 'header-away')
     $('load-error').hidden = true
     $('link-error').hidden = true
     $('share').disabled = $('download').disabled = $('customize').disabled = $('edit').disabled = true
@@ -1281,7 +1309,7 @@ async function start() {
     $('recipe-panel').hidden = page === 'library'
     if (dialog.open) dialog.close()
     $('edit').hidden = page !== 'viewer'
-    $('browse-prompt').hidden = true
+    document.body.classList.remove('library-home', 'header-away')
     $('load-error').hidden = true
     $('link-error').hidden = true
     closeHelp()
@@ -1320,7 +1348,7 @@ async function start() {
         $('title').textContent = ''
         $('source').textContent = ''
         $('stage-category').hidden = $('model-version').hidden = true
-        $('browse-prompt').hidden = false
+        document.body.classList.add('library-home')
         $('stage').ariaBusy = 'false'
         return
       }
@@ -1403,8 +1431,18 @@ async function start() {
   })
   $('version').onclick = async () => {
     await loaded
-    if (releases.length) changes.foundry()
-    else setStatus('This is a local build without release history.', true)
+    if (releases.length) {
+      if (navigation.matches(':popover-open')) {
+        navigation.hidePopover()
+        $('menu-button').focus()
+      }
+      changes.foundry()
+    } else {
+      const note = 'This is a local build without release history.'
+      $('build-note').textContent = note
+      $('build-note').hidden = false
+      setStatus(note, true)
+    }
   }
   watchUpdates(previous, () => {
     if (photoSkin || draft.photo || $('photos').open) return 'Huden från dina foton följer inte med.'

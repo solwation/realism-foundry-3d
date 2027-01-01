@@ -30,3 +30,11 @@ export function listen(page, note) {
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning' && !/GPU stall|GL Driver Message/.test(m.text())) note(m.text()) })
   page.on('response', r => { if (r.status() >= 400) note(r.status() + ' ' + r.url()) })
 }
+
+export async function revealNavigation(page) {
+  const button = page.locator('#menu-button')
+  if (await button.isVisible() && !await page.isVisible('#navigation:popover-open')) {
+    await button.focus()
+    await button.press('Enter')
+  }
+}

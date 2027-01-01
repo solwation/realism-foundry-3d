@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { inspect } from './glb.js'
-import { listen } from './preview.js'
+import { listen, revealNavigation } from './preview.js'
 
 const recipe = page => page.locator('#recipe').textContent().then(JSON.parse)
 async function exported(page) {
@@ -135,6 +135,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   await next.close()
 
   await page.bringToFront()
+  await revealNavigation(page)
   await page.click('.sections a[href="#tools"]')
   await page.selectOption('#kind', 'espresso')
   const wide = page.url()

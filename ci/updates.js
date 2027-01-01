@@ -110,7 +110,7 @@ async function check(browser, base, mode) {
   // The start page has no model to save, and can still update.
   deployed = root
   await page.goto(site + '?case=start')
-  await page.waitForFunction(() => document.getElementById('stage').ariaBusy === 'false' && !document.getElementById('browse-prompt').hidden)
+  await page.waitForFunction(() => document.getElementById('stage').ariaBusy === 'false' && document.body.classList.contains('library-home'))
   await notice()
   await page.click('#update-now')
   await updated(false)

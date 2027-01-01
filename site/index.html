@@ -14,15 +14,22 @@
     <img src="./icon.png" width="32" height="32" alt="">
     <strong>Realism Foundry 3D</strong>
   </a>
-  <button id="version" type="button" class="version" aria-haspopup="dialog" title="What is new">{{release}}</button>
-  <nav class="sections" aria-label="Studio">
-    <a href="#library">Model library</a>
-    <a href="#tools">Tools</a>
-  </nav>
-  <nav class="resources" aria-label="Resources">
-    <a href="https://github.com/solwation/realism-foundry-3d/blob/main/AGENTS.md">Agent guide ↗</a>
-    <a href="https://github.com/solwation/realism-foundry-3d">GitHub ↗</a>
-  </nav>
+  <button id="menu-button" type="button" popovertarget="navigation" aria-label="Menu">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <div id="navigation">
+    <button id="version" type="button" class="version" aria-haspopup="dialog" title="What is new">{{release}}</button>
+    <nav class="sections" aria-label="Studio">
+      <a href="#library">Model library</a>
+      <a href="#tools">Tools</a>
+    </nav>
+    <nav class="resources" aria-label="Resources">
+      <a href="https://github.com/solwation/realism-foundry-3d/blob/main/AGENTS.md">Agent guide ↗</a>
+      <a href="https://github.com/solwation/realism-foundry-3d">GitHub ↗</a>
+    </nav>
+    <nav id="menu-links" aria-label="Catalog and licenses"></nav>
+    <p id="build-note" role="status" hidden></p>
+  </div>
 </header>
 
 <main>
@@ -105,13 +112,6 @@
       </div>
     </section>
 
-    <div id="browse-prompt" hidden>
-      <div class="prompt-card">
-        <small>REALISM FOUNDRY 3D</small>
-        <h1>Model library</h1>
-        <p>Choose a model from the library to load its interactive 3D preview.</p>
-      </div>
-    </div>
     <div id="load-error" role="alert" hidden>
       <h1>Could not load model</h1>
       <p></p>
@@ -386,7 +386,8 @@
 </dialog>
 
 <footer>
-  <span>Realism Foundry 3D &nbsp;·&nbsp; <a href="./LICENSE.txt">MIT</a></span>
+  <span>Realism Foundry 3D</span>
+  <a href="./LICENSE.txt">MIT license</a>
   <a href="./catalog.json">JSON catalog</a>
   <a href="./three-LICENSE.txt">Three.js license</a>
 </footer>
