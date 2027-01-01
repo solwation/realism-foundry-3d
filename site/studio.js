@@ -412,7 +412,7 @@ function enable() {
       input.disabled = (params.ring ?? 'none') === 'none' && (params.bracelet ?? 'none') === 'none' && (params.watch ?? 'none') === 'none'
       continue
     }
-    if (kind === 'human' && key === 'headphones' && input) {
+    if ((kind === 'human' || kind === 'child') && key === 'headphones' && input) {
       const over = input.querySelector('option[value="over-ear"]')
       if (over) over.disabled = (params.hat ?? 'none') !== 'none'
     }

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { DoubleSide, Raycaster, Triangle, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { gazeRange, hairStyles, human, humanFace, humanRanges } from '../src/people.js'
+import { child, gazeRange, hairStyles, human, humanFace, humanRanges } from '../src/people.js'
 import { frameColours, glassesShapes, headphoneColours, headphoneShapes } from '../src/headgear.js'
 import { humanActions } from '../src/human-actions.js'
 import { pixelRows } from '../ci/pixels.js'
@@ -212,6 +212,21 @@ test('both follow the head through the four actions and the turn of a posed head
   check('turned')
 })
 
+function checkBandHair(root, detail, what) {
+  const hair = part(root, 'Hair'), neck = part(root, 'neck').getWorldPosition(new Vector3())
+  const hp = part(root, 'Headphones')
+  hair.material.side = DoubleSide
+  const { position, normal } = hp.geometry.attributes
+  let inside = 0, seen = 0
+  for (let i = 0; i < position.count; i += detail === 'low' ? 1 : 6) {
+    const p = new Vector3().fromBufferAttribute(position, i), n = new Vector3().fromBufferAttribute(normal, i)
+    if (p.z > neck.z || n.z > -.5) continue
+    seen++
+    if (new Raycaster(p.addScaledVector(n, .0005), n.negate(), 0, .012).intersectObject(hair).length) inside++
+  }
+  assert.ok(seen > 15 && inside/seen < .05, 'hair inside band ' + inside + '/' + seen + ' ' + what)
+}
+
 test('headphones round the neck clear the collar, chin and hair, fit with hats and follow upperChest', () => {
   const skinSurfs = ['Skin', 'Chest', 'Shoulders'], clothSurfs = ['Shirt', 'Tailoring', 'SportsTop']
   const worldTris = (root, names) => {
@@ -272,19 +287,7 @@ test('headphones round the neck clear the collar, chin and hair, fit with hats a
     }
     assert.ok(chinDist > 25, 'too close to chin: ' + chinDist + ' ' + what)
     // Hair does not poke forward through the inside of the band.
-    const locks = part(root, 'Hair')
-    if (locks && ['loose', 'waves', 'low-tail', 'plait'].includes(options.hair)) {
-      locks.material.side = DoubleSide
-      const { normal } = hp.geometry.attributes
-      let shown = 0, seen = 0
-      for (let i = 0; i < pos.count; i += options.detail === 'low' ? 1 : 6) {
-        const p = new Vector3().fromBufferAttribute(pos, i), n = new Vector3().fromBufferAttribute(normal, i)
-        if (p.z > neck.z/1000 || n.z > -.5) continue
-        seen++
-        shown += new Raycaster(p.addScaledVector(n, 5e-4), n.clone().negate(), 0, .012).intersectObject(locks).length > 0
-      }
-      assert.ok(seen > 15 && shown/seen < .05, 'hair inside neck band ' + shown + '/' + seen + ' ' + what)
-    }
+    if (['loose', 'waves', 'low-tail', 'plait'].includes(options.hair)) checkBandHair(root, options.detail, what)
   }
   // High vs low triangle budget and outward normals.
   const [high, low] = ['high', 'low'].map(detail => human({ headphones: 'neck', hair: 'none', detail }).root)
@@ -335,4 +338,59 @@ test('a GLB keeps the glasses, the see-through lenses and the headphones', async
 test('the catalog offers the same choices as the generator', () => {
   const { parameters: p } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes.human
   assert.deepEqual([p.glasses.enum, p.glassesColour.enum, p.headphones.enum, p.headphonesColour.enum], [glassesShapes, Object.keys(frameColours), headphoneShapes, Object.keys(headphoneColours)])
+})
+
+test('children use the same headphone options and reserve the crown for one band or hat', () => {
+  const { child: kids, human: adults } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes
+  for (const key of ['headphones', 'headphonesColour', 'hat']) assert.deepEqual(kids.parameters[key], adults.parameters[key])
+  for (const hat of kids.parameters.hat.enum.slice(1)) assert.throws(() => child({ hat, headphones: 'over-ear' }), /Choose headphones or a hat/)
+  assert.equal(part(child().root, 'Headphones'), undefined)
+})
+
+test('child headphones fit ears or collars and stay attached through actions and GLB export', async () => {
+  installCanvas()
+  const looks = [
+    { age: 4, height: 1, weight: -1, hair: 'loose', glasses: 'round', top: 'button-up' },
+    { age: 9, hair: 'bob', glasses: 'square', top: 'hoodie' },
+    { age: 14, height: 1.6, weight: 1, hair: 'waves', glasses: 'aviator', top: 'button-up', jacket: 'blazer' }
+  ]
+  for (const look of looks) for (const detail of ['high', 'low']) for (const headphones of ['over-ear', 'neck']) {
+    const over = headphones === 'over-ear', what = [look.age, detail, headphones].join(' ')
+    const { root } = child({ ...look, detail, headphones, headphonesColour: 'red', skeleton: 'humanoid', hat: over ? 'none' : 'felt' })
+    const hp = part(root, 'Headphones'), points = local(root, 'Headphones'), skin = triangles(root, 'Skin', -300)
+    const gaps = points.map(p => outside(skin, p)), lenses = triangles(root, 'Lenses')
+    assert.ok(points.every(p => p.toArray().every(Number.isFinite) && Math.abs(outside(lenses, p)) > 2), what)
+    if (over) {
+      assert.ok(Math.min(...gaps) > -2.5, 'foam ' + what)
+      for (const side of [-1, 1]) {
+        const pads = points.filter((p, i) => p.x*side > 0 && p.y < 40 && Math.abs(gaps[i]) < 1.2)
+        assert.ok(pads.length > 20, 'pad contact ' + what)
+      }
+    } else {
+      const collar = ['Shirt', 'Tailoring'].flatMap(name => triangles(root, name, -300))
+      const cloth = points.map(p => Math.abs(outside(collar, p)))
+      assert.ok(Math.min(...gaps) > -.2, 'neck ' + what)
+      assert.ok(Math.min(...cloth) > .15 && Math.min(...cloth) < 2, 'collar ' + Math.min(...cloth) + ' ' + what)
+      // Loose ends fall behind the padding without splaying out over the shoulders.
+      const width = Math.max(...local(root, 'Hair').map(p => Math.abs(p.x)))
+      assert.ok(width < 110, 'hair width ' + width + ' ' + what)
+      checkBandHair(root, detail, what)
+    }
+    const bone = part(root, over ? 'head' : 'upperChest')
+    const at = i => bone.worldToLocal(hp.getVertexPosition(i, new Vector3()).applyMatrix4(hp.matrixWorld))
+    const sample = [0, Math.floor(points.length/3), points.length - 1], rest = sample.map(at)
+    for (const action of humanActions(root, { seat: look.age === 4 ? .28 : look.age === 9 ? .36 : .44 })) {
+      action.sample(action.duration * (action.name === 'Sit' ? 1 : .25))
+      root.updateMatrixWorld(true)
+      sample.forEach((i, j) => assert.ok(at(i).distanceTo(rest[j]) < 1e-5, action.name + ' ' + what))
+      action.reset()
+    }
+    if (look.age !== 9) continue
+    const bytes = await new GLTFExporter().parseAsync(root, { binary: true })
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
+    const loaded = part(scene, 'Headphones')
+    assert.ok(loaded.isSkinnedMesh)
+    assert.equal(loaded.skeleton.bones[loaded.geometry.attributes.skinIndex.getX(0)].name, bone.name)
+    assert.deepEqual(loaded.geometry.attributes.position.array, hp.geometry.attributes.position.array)
+  }
 })

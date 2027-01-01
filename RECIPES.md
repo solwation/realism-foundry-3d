@@ -301,6 +301,12 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
   shoe with its heel, upper and ankle opening scaled to the child's height. Both
   styles take a named colour or `#rrggbb` in `shoes`, a relative `shoeSize` from
   0.92 to 1.08 and `shoeDetail` (`high` or `low`). Whole-figure `low` uses low-detail shoes.
+- **Headphones** are off by default (`headphones: "none"`). Choose `"over-ear"` to fit
+  the cups around the ears and the band over the hair. Remove any hat first.
+  Choose `"neck"` to rest the cups on the chest and keep the hat. Both work with
+  glasses. Set `headphonesColour` to `black` (default), `white`, `silver`, `navy` or
+  `red`. The [shared headphones](#glasses-headphones-and-jewellery) follow the head
+  or upper chest through the same poses as the adult pair.
 - **Poses, actions & live face:** `stand` (`flat`, `ramp`, `step`, `seat` with `seat`
   in `0.26–0.60` m, default `0.36` m), `hold` (`none`, `left`, `right`, `both`,
   `left-mug`, `right-mug` — no alcohol), `skeleton: 'humanoid'`, `animation: 'walk'`,
@@ -308,6 +314,8 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
   `humanFace(root)`, `detail: 'low'`, and `meshes: 'merged'`.
 
 ```sh
+node tools/make.js child listener.glb '{"age":4,"headphones":"over-ear","headphonesColour":"red","glasses":"round"}'
+node tools/make.js child traveller.glb '{"age":14,"headphones":"neck","headphonesColour":"white","hat":"felt","top":"button-up"}'
 node tools/make.js child child.glb '{"age":8,"skin":"light","seed":7,"freckles":0.3,"hair":"tousled","hairColour":"auburn","shirt":"red","pattern":"stripes","trousers":"denim","shoes":"navy","smile":0.4}'
 ```
 
