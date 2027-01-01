@@ -16,10 +16,10 @@ const near = (a, b, by, why) => assert.ok(Math.abs(a - b) < by, `${why ?? ''} ${
 const low = { detail: 'low', meshes: 'merged', skeleton: 'humanoid', expressions: 'live' }, seat = { height: .47 }
 const made = new Map()
 /** One person for each recipe, posed anew by every test. */
-function person(options, { legs, make = human, ...live } = {}) {
-  const key = JSON.stringify([options, legs, make.name])
+function person(options, { legs, lap, make = human, ...live } = {}) {
+  const key = JSON.stringify([options, legs, lap, make.name])
   if (!made.has(key)) {
-    const { root } = make({ ...low, ...options }), on = { height: make === child ? .3 : seat.height, legs }; 
+    const { root } = make({ ...low, ...options }), on = { height: make === child ? .3 : seat.height, legs, lap }
     made.set(key, { root, on, sits: seatedPose(root, on) })
   }
   const one = made.get(key), { root, on, sits } = one
@@ -262,6 +262,34 @@ function deepest(live, free, sleeve = false) {
   return deep
 }
 
+// How far along the thigh, from hip to knee, a hand lies, and how near the cloth it is.
+function rested(live, free) {
+  const hip = at(live, free + 'UpperLeg'), thigh = at(live, free + 'LowerLeg').sub(hip), cloth = [], hand = []
+  for (const mesh of live.mesh.parent.children) {
+    if (!mesh.isSkinnedMesh) continue
+    const { position, skinIndex } = mesh.geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      const { name } = mesh.skeleton.bones[skinIndex.getX(i)], own = name.startsWith(free) && /Hand|Index|Middle|Ring|Little/.test(name)
+      if (own || /Leg$|^Skirt/.test(name)) (own ? hand : cloth).push(mesh.getVertexPosition(i, v()).applyMatrix4(mesh.matrixWorld))
+    }
+  }
+  return { share: at(live, free + 'MiddleProximal').sub(hip).dot(thigh)/thigh.lengthSq(), off: Math.min(...hand.map(p => Math.min(...cloth.map(q => q.distanceTo(p))))) }
+}
+for (const [side, options, legs] of [['left', { figure: 1, jacket: 'blazer', top: 'button-up' }], ['right', { figure: 0, jacket: 'blazer', top: 'button-up' }], ['left', { figure: 1, jacket: 'blazer', top: 'button-up' }, 'right-ankle'], ['right', { figure: 0, jacket: 'blazer', top: 'button-up' }, 'left-ankle'], ['left', { figure: 1, height: 1.95, jacket: 'blazer' }, 'right-ankle'], ['left', { figure: 0, bottom: 'skirt' }, 'right-ankle'], ['left', { figure: 0, bottom: 'skirt' }]]) {
+  test(`a hand rests as far along the thigh as the host says ${JSON.stringify(options)} ${legs ?? ''}`, () => {
+    const free = other(side), [near, own] = [options.bottom ? .4 : legs ? .2 : .28, undefined].map(lap => {
+      const live = person({ hold: side, grip: .033, ...options }, { legs, lap }), pose = poseOf(live)
+      Object.assign(pose.hands[free], { rests: 1, lap: 1 })
+      show(live, pose)
+      const { share, off } = rested(live, free)
+      assert.ok(off < (options.bottom ? .012 : .008), `${lap}: ${off} m off the cloth`)
+      if (!options.bottom) assert.ok(deepest(live, free) < .006, `${lap}: ${deepest(live, free)} m in the clothes`)
+      return share
+    })
+    assert.ok(near < own - .03, `${near} of the thigh, not ${own}`)
+  })
+}
+
 for (const [side, options] of [['left', { figure: 1, jacket: 'blazer', top: 'button-up' }], ['right', { figure: 0, jacket: 'blazer', bottom: 'skirt' }], ['left', { figure: 1, height: 1.5, weight: 1 }], ['right', { figure: 1, height: 2.05, weight: -1, jacket: 'blazer' }]]) {
   test(`an empty hand keeps clear of the clothes from table or lap to walking away ${JSON.stringify(options)}`, () => {
     const free = other(side), s = free === 'left' ? 1 : -1
@@ -345,6 +373,8 @@ test('reset gives back the person as made, and what cannot be posed is refused',
   assert.throws(() => livePose(human({ ...low, stand: 'seat' }).root), TypeError)
   assert.throws(() => livePose(root, { seat }), TypeError)
   assert.throws(() => seatedPose(root, { height: 2 }), RangeError)
+  for (const at of [{ lap: .2 }, { lap: .7 }, { lap: NaN }, { lap: null }, { lap: .1, legs: 'left-ankle' }, { lap: .4, legs: 'left-knee' }]) assert.throws(() => seatedPose(root, { ...seat, ...at }), RangeError)
+  assert.throws(() => seatedPose(human({ ...low, bottom: 'skirt' }).root, { ...seat, lap: .3 }), RangeError)
 })
 
 // Sample the skin after all joint weights, also between vertices. A coarse edge

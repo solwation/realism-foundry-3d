@@ -3318,7 +3318,7 @@ where people sit at tables, drink and come and go. Make the person standing:
 
 ```js
 const { root } = human({ skeleton: 'humanoid', meshes: 'merged', expressions: 'live', hold: 'left', grip: .033 })
-const seat = { height: .47 }                       // also legs, as human has them
+const seat = { height: .47 }                       // also legs, as human has them, and lap
 const live = livePose(root, { seat, sits: seatedPose(root, seat) })
 const pose = newPose()                             // one for each person, changed in every frame
 Object.assign(pose.feet.left, live.feet.left)      // where their feet are as made
@@ -3349,6 +3349,10 @@ Everything is in the person's own frame: metres and radians, +Z ahead, +X to the
   This happens in `poseTrunk`, before `mouthAt`. A pulled ankle does not lower the hips.
 - `seatedPose` takes about as long as the person does to make. It returns plain data, so call it in the
   same worker and post it along. `seatedPoseSteps` does it in steps.
+- `seat.lap` says how far along the thigh, from hip to knee, a free hand lies with `lap` 1. Left out it is .52. Give
+  less when the forearm would meet the edge of a low table: down to .28, or .2 with crossed ankles and .4 in a skirt.
+  Nearer the hip the hand would go into a coat or the gathers, so that is refused, as is any `lap` with crossed knees.
+  Pass the same seat to `seatedPose` and `livePose`.
 - `seat.ring` `{ y, radius }` puts the feet on a stool's ring. `seat.clear` `{ x, z, radius }` keeps them beside a table's foot.
 - To drink, call `poseTrunk(pose)`, bring the glass to `mouthAt(point)` and call `poseLimbs(pose)`.
 - The hand turns a little round a glass to meet the forearm. Pass `round: false` for a handle.
