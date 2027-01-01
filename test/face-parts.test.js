@@ -15,8 +15,9 @@ const people = [
   [human, {}], [human, { figure: 0, height: 1.55, hair: 'bob', glasses: 'round' }], [human, { age: 70, beard: 'full', jaw: .6, weight: .5 }],
   [human, { hat: 'felt', beard: 'short' }], [child, { age: 4 }], [child, { age: 13, glasses: 'round' }]
 ]
-// What lies where in the face of an adult, in millimetres from between the eyes, on the figure's own left.
-const spots = { Chin: [0, -88], MouthCorner: [27, -69], Brow: [33, 22], Blink: [31, 0] }
+// What lies where in the face of an adult, in millimetres from between the eyes, on the figure's own left. The chin a hair's
+// breadth beside the middle: right on the line where the two halves of a face meet, a ray can slip between them in Three.js 0.170.
+const spots = { Chin: [.1, -88], MouthCorner: [27, -69], Brow: [33, 22], Blink: [31, 0] }
 
 function look(root, turn = 0, far = .62) {
   root.updateMatrixWorld(true)
