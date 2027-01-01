@@ -128,6 +128,8 @@ export function spotlights({ length = .8, spots = 4, metal = 'black', pose = 'mi
     aimSpot(root, i, { turn, tilt })
   }
   mount.join()
+  // Three.js 0.170 leaves the last normals of a turned shape as short as its last step.
+  root.traverse(({ geometry }) => geometry?.normalizeNormals())
   root.userData.light = { colour: colours[colour], glow, angle: 36 }
   return { root, aim: (index, way) => aimSpot(root, index, way), beams: () => spotBeams(root), light: root.userData.light }
 }
