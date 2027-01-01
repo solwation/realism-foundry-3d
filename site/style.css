@@ -1359,6 +1359,7 @@ dialog p { margin: 10px 0; }
   .stage-tools { order: 2; margin-left: auto; position: relative; }
   /* Leave the head clear in the short preview above the editor. */
   body:not(.viewer) .stage-tools #face { position: absolute; right: 0; top: calc(100% + 6px); }
+  body:not(.viewer) #parts .with-finger { display: none; }
   .caption { order: 3; flex: 1 0 100%; }
   /* Without the library button the name stands beside the tools, clear of the model. */
   #back-to-library[hidden] + .caption { order: 1; flex: 1 1 0; }

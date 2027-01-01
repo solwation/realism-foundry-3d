@@ -122,12 +122,12 @@ controls.zoomSpeed = .65
 const player = playback($('stage'), () => {
   if (['human', 'child', 'dog', 'waterfront'].includes(kind)) lightPreview.update()
   draw()
-}, controls, () => parts.reset())
+}, controls, () => parts.reset(), () => awaken())
 // A click on the model stops what plays, so that the part starts from its own place.
 const parts = partControls({ canvas, camera, panel: $('animations'),
   draw: () => { if (kind === 'human' || kind === 'child') lightPreview.update(); draw() },
   blocked: () => space || exportsPending || contextLost,
-  before: () => { if (!$('stop').disabled) player.stop() } })
+  before: () => { if (!$('stop').disabled) player.stop() }, awaken })
 const adviseSegments = segmentPanel(() => ({ catalog, kind, params, root, make: factories[kind], camera, height: canvas.height }))
 
 function draw() {
@@ -171,6 +171,7 @@ function frame(bounds) {
   const eyes = partBox(root, 'Eyes')
   $('face').hidden = !eyes
   $('face').setAttribute('aria-pressed', String(close))
+  parts.close(!!eyes && close)
   if (eyes && close) {
     eyes.getCenter(controls.target)
     controls.target.add(new T.Vector3(0, -.02, -.07))
@@ -226,6 +227,7 @@ function mount(model, reset = true) {
   parts.clear()
   player.load(kind, params, model, motion.matches)
   parts.load(kind, params, model, motion.matches)
+  if (parts.asleep()) player.sleep()
   mounted = model
   const old = root
   if (old) scene.remove(old)
@@ -365,8 +367,7 @@ function showVersion() {
 
 function controlsHint() {
   if (!standing(kind, params)) return hint
-  const edit = $('edit').hidden ? 'Customize' : 'Edit'
-  return 'Drag to orbit · ' + (root.getObjectByName('hips')?.isBone ? 'Drag hands, feet or head' : edit + ' to drag hands, feet or head')
+  return 'Drag to orbit · ' + (root.getObjectByName('hips')?.isBone ? 'Drag hands, feet or head' : 'Load to drag hands, feet or head')
 }
 const hint = 'Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -378,6 +379,7 @@ motion.addEventListener('change', () => {
   if (kind === 'winter' && !active) generate(false)
   else if (mounted && (kind === 'lamp' || kind === 'winter' || kind === 'newYear' || kind === 'human' || kind === 'child' || kind === 'espresso')) {
     player.load(kind, params, mounted, motion.matches)
+    if (parts.asleep()) player.sleep()
   }
 })
 
@@ -406,23 +408,38 @@ function adjust(input, use, around = false) {
   }
 }
 
+/** Builds the recipe, or what `shown` makes of it for the preview. A download then builds the recipe itself. */
+function make(shown) {
+  const options = kind === 'human' && photoSkin ? { ...params, skinMap: photoSkin } : params, preview = shown(options)
+  const made = factories[kind](preview, kind === 'winter' ? { reducedMotion: motion.matches } : undefined)
+  if (preview !== options) made.fileOptions = { ...options }
+  made.live?.({ detail: innerWidth < 700 ? 'light' : 'full' })(2, { tilt: [0, 0] })
+  return made
+}
+
+/** Changes the person on screen for the same one with a skeleton and a live face. */
+function awaken() {
+  let made
+  try { made = make(options => ({ ...options, skeleton: 'humanoid', expressions: 'live' })) } catch (e) { if (e instanceof RangeError) return false; throw e }
+  player.stop()
+  mount(made, false)
+  setStatus(controlsHint(), false)
+  return true
+}
+
 function generate(reset = true, update = true) {
   stopWaiting()
   player.stop()
   let made
   try {
     params = settings(catalog, kind, params)
-    const options = kind === 'human' && photoSkin ? { ...params, skinMap: photoSkin } : params
-    const preview = previewOptions(kind, options)
-    made = factories[kind](preview, kind === 'winter' ? { reducedMotion: motion.matches } : undefined)
-    if (preview !== options) made.fileOptions = { ...options }
+    made = make(options => previewOptions(kind, options))
   } catch (e) {
     if (!(e instanceof RangeError)) throw e
     invalid = true
     setStatus(e.message, true)
     return
   }
-  made.live?.({ detail: innerWidth < 700 ? 'light' : 'full' })(2, { tilt: [0, 0] })
   active = null
   mount(made, reset)
   setStatus(kind === 'winter' && motion.matches ? hint + ' · Reduced motion turns lights off' : controlsHint(), false)

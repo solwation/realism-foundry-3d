@@ -3518,10 +3518,26 @@ Lifting the other foot puts the first one back. Drag the head sideways to turn i
 up or down to nod, or drag across the crown to tilt. **Escape** cancels a drag.
 **Reset view** and starting an action restore the original pose.
 
-Use **Edit** or **Customize** on a saved statue first. Studio makes a temporary
+Press **Load** on a saved statue first. Studio makes a temporary
 humanoid skeleton when the recipe has none. Downloads and links still use the
 original recipe and pose. Seated people and those standing on a step or ramp keep
 their chosen stance and do not have these drag handles.
+
+Press **Face** and drag the face itself. This works on every person, seated ones too:
+
+| Drag | Changes |
+| --- | --- |
+| Chin down | Opens the mouth |
+| Corner of the mouth up | Smiles |
+| Corner of the mouth inward | Puckers the lips |
+| Eyebrow up or down | Raises or lowers the brows |
+| Eye down | Closes the lids |
+| Eye sideways | Moves the gaze |
+
+The expressions add up. A click on an eye blinks. The buttons below the model do the
+same without dragging. A statue is changed for a figure with `expressions: 'live'` at
+the first drag, which takes about half a second. Hosts set the same expressions with
+`humanFace(root)`.
 
 Hosts can use `live.pull(pose)` on a standing figure. Start from `newPose()`,
 update the wrists, ankles and head as above, and pass all the targets each frame.

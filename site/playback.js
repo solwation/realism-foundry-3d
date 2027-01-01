@@ -197,18 +197,26 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
 }
 
 // A single loop follows the mounted object across library, tools and shared links.
-export function playback(stage, draw, controls, before = () => {}) {
+// A figure that is `asleep` has nothing to play until `awaken` has changed it for one that can move.
+export function playback(stage, draw, controls, before = () => {}, awaken = () => {}) {
   const panel = stage.querySelector('#animations'), select = panel.querySelector('select')
   const play = panel.querySelector('#play'), stopButton = panel.querySelector('#stop')
   const description = panel.querySelector('#animation-source')
   const shift = new Vector3()
   // `held` is the time at which an action that plays once came to rest. Its last pose stays without redrawing.
-  let list = [], playing, frame, start, last, held, cloth, pausedHidden = false, hiddenAt = 0
+  let list = [], asleep = false, playing, frame, start, last, held, cloth, pausedHidden = false, hiddenAt = 0
   function state() {
     stage.dataset.playing = String(frame != null)
     stopButton.disabled = !playing
-    panel.hidden = !list.length
+    panel.hidden = !list.length && !asleep
+    select.disabled = asleep
     if (panel.hidden) return
+    if (asleep) {
+      play.textContent = 'Load'
+      play.title = 'Load what this person can do'
+      description.textContent = ''
+      return
+    }
     select.selectedIndex = playing ? list.indexOf(playing) + 1 : 0
     play.textContent = playing ? 'Replay' : 'Play'
     play.title = play.textContent + ' ' + (playing ?? list[0]).name
@@ -309,12 +317,13 @@ export function playback(stage, draw, controls, before = () => {}) {
     frame = requestAnimationFrame(step)
     state()
   }
-  play.onclick = () => startAction(select.selectedIndex || 1)
+  play.onclick = () => asleep ? awaken() : startAction(select.selectedIndex || 1)
   stopButton.onclick = stop
   select.onchange = () => startAction(select.selectedIndex)
   function clear() {
     stop()
     list = []
+    asleep = false
     cloth = null
     select.replaceChildren()
     description.textContent = ''
@@ -337,5 +346,10 @@ export function playback(stage, draw, controls, before = () => {}) {
     }
     state()
   }
-  return { load, clear, stop, pan, resetPan }
+  function sleep() {
+    asleep = !list.length
+    if (asleep) select.append(new Option('None', ''))
+    state()
+  }
+  return { sleep, load, clear, stop, pan, resetPan }
 }

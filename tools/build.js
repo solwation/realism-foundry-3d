@@ -20,6 +20,7 @@ for (const name of ['studio.js','studio-light.js','framing.js','library.js','sea
 copy('site/playback.js')
 copy('site/parts.js')
 copy('site/body-drag.js')
+copy('site/face-parts.js')
 for (const entry of catalog.saved) {
   copy(entry.path)
   const thumb = thumbnailPathFor(entry)

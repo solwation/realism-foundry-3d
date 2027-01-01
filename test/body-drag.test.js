@@ -77,6 +77,11 @@ for (const [kind, make] of Object.entries({ human, child })) for (const detail o
     assert.deepEqual(pose(root), start)
     restore()
     assert.deepEqual(pose(root), moved)
+    // The same figure with a live face takes the pose over.
+    const live = { ...options, expressions: 'live' }, awake = make(live).root, second = bodyDrag(kind, live, awake)
+    assert.equal(second.targets(), undefined)
+    second.pose(body.targets())
+    for (const name of ['leftHand', 'rightHand', 'rightFoot', 'head']) assert.ok(awake.getObjectByName(name).getWorldPosition(new Vector3()).distanceTo(at(name)) < 1e-4, name)
     body.reset()
     action.sample(.2)
     assert.notDeepEqual(pose(root), start)
@@ -85,7 +90,7 @@ for (const [kind, make] of Object.entries({ human, child })) for (const detail o
   })
 }
 
-test('the preview leaves seat, ramp and step recipes unchanged and waits for Edit on a statue', () => {
+test('the preview leaves seat, ramp and step recipes unchanged and waits for Load on a statue', () => {
   for (const stand of ['seat', 'ramp', 'step']) {
     const recipe = { stand }
     assert.equal(previewOptions('human', recipe), recipe)

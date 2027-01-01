@@ -48,7 +48,7 @@ export function bodyDrag(kind, options, root) {
       best = score
       chosen = handle
     }
-    if (chosen) return { drag: press => drag(chosen, camera, box, press) }
+    if (chosen) return { drag: press => drag(chosen, camera, box, press), head: chosen.joint === head, far: best }
   }
 
   function drag({ side, joint }, camera, { width, height, top }, press) {
@@ -86,6 +86,9 @@ export function bodyDrag(kind, options, root) {
 
   return {
     hit,
+    /** Where everything has been pulled. The same figure built anew takes it over with `pose`. */
+    targets: () => live && targets,
+    pose: apply,
     reset() {
       if (!live) return
       const before = targets
