@@ -108,3 +108,33 @@ test('silk retains a separate weave, including a valid tangent at the closed pol
   }
   assert.equal(lamp({ style: 'table', detail: 'low' }).root.getObjectByName('Shade').material.normalMap, null)
 })
+
+test('the flame is blue and thin at its foot, with a hotter core and the wick inside it', () => {
+  const { root, flame } = lamp({ style: 'votive' }), { emissiveMap: map } = flame.material, [core] = flame.children
+  const texel = (y, k) => map.image.data[4 * y + k]
+  assert.ok(texel(0, 2) > 2 * texel(0, 0), 'blue foot')
+  assert.ok(texel(7, 0) > 2 * texel(7, 2), 'orange tip')
+  assert.ok(texel(0, 3) < texel(3, 3) && texel(7, 3) < texel(3, 3), 'solid only in the middle')
+  assert.equal(core.name, 'Core')
+  assert.ok(core.material.transparent && core.material.emissiveIntensity > flame.material.emissiveIntensity)
+  assert.ok(bounds(flame).containsBox(bounds(core)))
+  assert.ok(bounds(root.getObjectByName('Wick')).max.y > flame.position.y + .004)
+  // Phones draw one opaque flame, in the same colours.
+  const phone = lamp({ style: 'votive', detail: 'low' }).flame
+  assert.ok(!phone.children.length && !phone.material.transparent && !phone.material.map)
+  near(lamp({ style: 'votive', glow: .5 }).flame.children[0].material.emissiveIntensity, 3.5)
+})
+
+test('the bars of the sconce and the votive sit in the glass all the way', () => {
+  for (const [style, metal, count] of [['sconce', 'Sconce', 10], ['votive', 'Holder', 20]]) for (const detail of ['low', 'high']) {
+    const { position } = lamp({ style, detail }).root.getObjectByName(metal).geometry.attributes
+    // The bars come last, 24 corners each. The first faces +Z.
+    const first = position.count - 24 * count, inner = [-1, 1].map(end => {
+      let best = [0, 9]
+      for (let i = first; i < first + 24; i++) { const middle = style === 'sconce' ? 0 : .048; if (Math.sign(position.getY(i) - middle) === end && position.getZ(i) < best[1]) best = [position.getY(i), position.getZ(i)] }
+      return best
+    })
+    for (const [, r] of inner) assert.ok(r < (style === 'sconce' ? .0585 : .0396), `${style} ${detail} ${r}`)
+    if (style === 'sconce') assert.ok(inner[0][1] < .054 && inner[1][1] < .058, `${inner}`)
+  }
+})

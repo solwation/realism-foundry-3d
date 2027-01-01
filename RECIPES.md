@@ -851,8 +851,13 @@ For a swinging lamp use the world position of `Opal` as its light centre.
 
 Use an environment to reflect in the metal. Check at about 1 m for the
 electric lamps and 0.25 m for the candle. For phones choose `detail: 'low'`
-(876–1,656 triangles). The default `high` uses 1,524–3,336 triangles.
-The fixtures have three meshes each, four with a burning flame.
+(876–1,656 triangles). The default `high` uses 2,868–4,344 triangles.
+The fixtures have three meshes each, and a burning candle one more for its
+flame, or two at `high`, where a hotter core burns in a soft veil.
+
+At `high` the glass is brightest where you look straight through it, with the
+bulb faintly behind it, and the flame fades at its outline. A small shader
+change does that, so a GLB keeps the painted brightness and colours alone.
 
 ### Tap tower
 

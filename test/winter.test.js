@@ -208,8 +208,12 @@ test('the wax has a recessed pool, its flame core fades, and bridge paint surviv
     assert.ok(p.getY(5) - p.getY(9) > .001)
     const flame = root.getObjectByName('Flame 1'), core = flame.getObjectByName('Core 1')
     assert.ok(core.material.emissiveIntensity > flame.material.emissiveIntensity)
+    // The flame lights the wax below it, and only there.
+    const { uv } = wax.geometry.attributes, glow = Array.from({ length: uv.count }, (_, i) => uv.getY(i))
+    assert.ok(wax.material.emissive.getHex() && Math.max(...glow) > .5 && Math.min(...glow) === 0)
     twinkle(1, true)
     assert.equal(core.material.emissive.getHex(), 0)
+    assert.equal(wax.material.emissive.getHex(), 0)
     twinkle(1, false)
     const bytes = await new GLTFExporter().parseAsync(root, { binary: true })
     const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
