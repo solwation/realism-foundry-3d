@@ -460,7 +460,7 @@ test('a skeleton changes nothing until a bone turns, and then everything follows
 })
 
 test('a seated figure rests on the seat with its soles on the floor or hanging', () => {
-  for (const [options, floor] of [[{}, true], [{ detail: 'low' }, true], [{ figure: 0, height: 1.45, weight: 1 }, null], [{ height: 2.1, seat: .38 }, true], [{ height: 2.1, weight: -1 }, true], [{ height: 1.6, seat: .8 }, false]]) {
+  for (const [options, floor] of [[{}, true], [{ detail: 'low' }, true], [{ figure: 0, height: 1.45, weight: 1 }, null], [{ height: 2.1, seat: .38 }, true], [{ height: 2.1, weight: -1 }, true], [{ height: 2.1, weight: -1, muscle: 1 }, true], [{ height: 2.1, weight: -.9 }, true], [{ height: 1.6, seat: .8 }, false]]) {
     const { root } = human({ ...options, stand: 'seat' }), seat = options.seat ?? .45, name = JSON.stringify(options)
     const lap = placesOf(root.getObjectByName('Trousers')).filter(p => p.z < .22)
     near(Math.min(...lap.map(p => p.y)), seat - .012, 4e-3)
