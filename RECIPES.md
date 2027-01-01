@@ -1938,6 +1938,9 @@ update(seconds, { level: .8 })
   The view fades with tint and haze, and follows `mix`. Reflections and the
   light bent through ice still come from the environment. The background
   itself stays in place. Draw opaque scenery first when supplying your own glass.
+  For coloured pours, a light behind the glass shows through more strongly
+  near the sides, where it crosses less liquid. The reflection in a broad
+  base follows the mix and fill. The wet highlight on ice follows the tilt.
 - Coloured and cloudy liquids draw before clear materials. Use WebGLRenderer.
   WebGPURenderer does not run the live shader.
 - Export a fresh `drink()`, not one that is live.
@@ -1947,10 +1950,26 @@ update(seconds, { level: .8 })
   but can hide the ice and bubbles. Opaque cups and fully hazy drinks keep opaque fills.
 - In a plain GLTFLoader scene the view through one transmissive surface can miss another.
   A 1 × 256 opacity map fades the glass wall over the liquid and keeps the original
-  glass at the lip and foot. Ice has rounded, transmissive faces around a textured frost core. Each block adds one draw call for its core and
+  glass at the lip. The handle uses the same fade at the join. A 1 × 128
+  map approximates light returning through the base. The saved colour stays
+  fixed when the lighting changes. Viewers supporting `KHR_materials_sheen`
+  also show a soft highlight along the sides. Ice has rounded, transmissive
+  faces around a textured core. Each block adds one draw call for its core and
   shares the geometry and 64 × 64 texture with the others. The bubbles are fixed inside.
   The still model estimates the ice displacement and light path. Expect softer highlights,
   fainter bubbles and less bending through the ice than with `live()`.
+
+Measured on Node 24 with Three r188. Times are median milliseconds to
+construct the recipe in 11 runs on one development machine, excluding export.
+Each pair gives 32 and 64 segments. Triangle counts include the glass and
+static details. The live shader has no extra geometry for the waterline.
+
+| Saved recipe | Triangles | GLB bytes | Build ms |
+| --- | ---: | ---: | ---: |
+| Beer | 9,032 / 23,740 | 298,316 / 855,616 | 16.6 / 30.5 |
+| Whisky on ice | 5,960 / 14,864 | 147,056 / 326,808 | 7.1 / 15.7 |
+| Long drink with lime | 9,808 / 24,204 | 279,156 / 651,632 | 9.8 / 19.2 |
+| Irish coffee | 8,288 / 20,384 | 238,448 / 630,328 | 6.1 / 18.8 |
 
 `sloshing()`, `headLeft(seconds, coarse)` and `dewed(seconds)` give the motion and the ageing
 as numbers for your own model. `CUPS` holds the options of the four cups for

@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Euler, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Vector2, Vector3, Vector4 } from 'three'
-import { DEPTH, DEW_TILE, FOAM_TILE, INDEX, PLACE_GLSL, VERTEX_GLSL, absorption, chance, clamp, coffeeTextures, dewTextures, foamTextures, glowOf, iceTexture, lacingTexture, mix, place, smooth, traceGlsl, wallAt, wallTable, wallTexture } from './drink-look.js'
+import { DEPTH, DEW_TILE, FOAM_TILE, INDEX, PLACE_GLSL, VERTEX_GLSL, absorption, baseLight, chance, clamp, coffeeTextures, dewTextures, foamTextures, glowOf, iceTexture, lacingTexture, mix, place, smooth, traceGlsl, wallAt, wallTable, wallTexture } from './drink-look.js'
 import { dewed, headLeft, sloshing } from './drink-motion.js'
 import { bean } from './espresso.js'
 import { GLASS_SHAPES, fillHeight, glassHandle, innerRadius, outerRadius, pourGlassFor, rimOf, vesselGeometry, vesselSegments } from './glass.ts'
@@ -92,7 +92,7 @@ function tangentAt(normal, along, other) {
 
 /** A turned sheet from rows of `part`s ([up, out, over] as in `place`, or a function of the angle), smooth over its seam. */
 function sheet(cavity, state, rows, { uv, grain, shade, columns = cavity.columns } = {}) {
-  const count = rows.length * (columns + 1), at = [], part = new Float32Array(3 * count), position = new Float32Array(3 * count), uvs = uv && new Float32Array(2 * count), colour = shade && new Float32Array(4 * count), index = []
+  const channels = cavity.cup ? 4 : 3, count = rows.length * (columns + 1), at = [], part = new Float32Array(3 * count), position = new Float32Array(3 * count), uvs = uv && new Float32Array(2 * count), colour = shade && new Float32Array(channels * count), index = []
   rows.forEach((row, j) => {
     for (let i = 0; i <= columns; i++) {
       const k = j * (columns + 1) + i, angle = TAU * (i % columns) / columns + cavity.phase, way = [sin(angle), cos(angle)]
@@ -101,7 +101,7 @@ function sheet(cavity, state, rows, { uv, grain, shade, columns = cavity.columns
       part.set(p, 3 * k)
       position.set(spot, 3 * k)
       if (uvs) uvs.set(uv(p, i / columns, spot, way), 2 * k)
-      if (colour) colour.set(shade(p, spot), 4 * k)
+      if (colour) colour.set(shade(p, spot), channels * k)
       if (j && i) index.push(k - columns - 2, k - columns - 1, k, k - columns - 2, k, k - 1)
     }
   })
@@ -125,7 +125,7 @@ function sheet(cavity, state, rows, { uv, grain, shade, columns = cavity.columns
   }
   return { position, normal, tangent, part, uv: uvs, color: colour, index }
 }
-function join(sheets) {
+function join(sheets, channels = 4) {
   const geometry = new BufferGeometry(), index = []
   let from = 0
   for (const s of sheets) {
@@ -137,7 +137,7 @@ function join(sheets) {
     }
     from += s.position.length / 3
   }
-  for (const [name, size] of [['position', 3], ['normal', 3], ['tangent', 4], ['uv', 2], ['color', 4], ['part', 3]]) {
+  for (const [name, size] of [['position', 3], ['normal', 3], ['tangent', 4], ['uv', 2], ['color', channels], ['part', 3]]) {
     if (!sheets[0][name]) continue
     const all = new Float32Array(sheets.reduce((n, s) => n + s[name].length, 0))
     sheets.reduce((n, s) => (all.set(s[name], n), n + s[name].length), 0)
@@ -450,29 +450,30 @@ export function drink(options = {}) {
   for (const y of heights.slice(1)) steps.push((y - floor) / (level + climb - floor))
   // Estimate the light path in the still model. From above it ends at the floor or
   // the wall. From the side it shortens near the floor and where floating ice displaces liquid.
-  const take = absorption(tint), span = level - floor
+  const take = absorption(tint), span = level - floor, open = clear ? clarity(new Vector3(...body.toArray()), haze) : 0
   const shade = ([up, out], [, y]) => {
     if (clear) {
       const width = min(2 * radius(y), span * 3)
-      const displaced = ice ? .49 * smooth(y, level - iceSize * 1.25, level - iceSize * .78) : 0
-      const depth = up === 1 ? min(span, 2 * R * sqrt(1 - out * out)) : width * (.55 + .45 * smooth(up, 0, .24)) * (1 - displaced)
-      return [...take.map(k => Math.exp(-k * depth * .91)), 1]
+      const displaced = ice ? .21 * smooth(y, level - iceSize * 1.8, level) : 0
+      const depth = up === 1 ? min(span, 2 * R * sqrt(1 - out * out)) : width * (.72 + .28 * smooth(up, 0, .52)) * (1 - displaced)
+      return take.map(k => Math.exp(-k * depth * .91))
     }
     // Opaque drinks and cups keep their surface colour.
     const k = up >= 1 ? mix(1.05, .9, out < .9 ? 1 : 0) : (.74 + .3 * smooth(up, 0, .9)) * (.8 + .2 * smooth(1 - up, 0, .06))
-    return [clamp(body.r * k), clamp(body.g * k), clamp(body.b * k), 1]
+    return [clamp(body.r * k), clamp(body.g * k), clamp(body.b * k), ...cavity.cup ? [1] : []]
   }
   const rings = bare ? [1, .985, .965, .94, .9, .82, .65, .4, .15, 0] : [1, .7, .35, 0]
   const hull = join([
     sheet(cavity, state, [[0, 0, 0], ...radius(floor) > .001 ? [[0, .5, 0]] : [], [0, 1, 0]], { shade }),
     sheet(cavity, state, [...steps, .99999].map(v => [v, 1, climb]), { shade }),
     sheet(cavity, state, rings.map(q => [1, q, climb * Math.exp(-(1 - q) * R / near)]), { shade })
-  ])
+  ], cavity.cup ? 4 : 3)
   const liquid = new Mesh(hull, clear ? new MeshPhysicalMaterial({
     name: 'Liquid', vertexColors: true, roughness: .04, ior: INDEX,
-    transmission: (1 - haze) * (ice ? .68 : .56),
+    transmission: mix((1 - haze) * (ice ? .78 : .72), .98, open),
+    sheen: (1 - open) * .85, sheenColor: body.clone().lerp(new Color(0xffffff), .15), sheenRoughness: .36,
     // Scattered light, with a little of the room reflected back even in dark coffee.
-    emissive: body.clone().multiplyScalar(.034 * glowOf(tint, { fizz, haze })).addScalar(.022 * (1 - haze)),
+    emissive: body.clone().multiplyScalar(.008 * glowOf(tint, { fizz, haze }) * (1 - open)).addScalar(.009 * (1 - haze)),
     thickness: min(R * .28, span), attenuationDistance: DEPTH, attenuationColor: body
   }) : new MeshStandardMaterial({ name: 'Liquid', vertexColors: true, roughness: .08 }))
   liquid.name = 'Liquid'
@@ -552,11 +553,11 @@ export function drink(options = {}) {
   // Ice floats, and slides together when the glass leans.
   const laid = ice ? iceSpots(ice, iceSize, cavity, level + thick) : null, blocks = []
   if (laid) {
-    const coat = new MeshPhysicalMaterial({ name: 'Ice', color: 0xf3fbff, transmission: .9, thickness: iceSize * .85, roughness: .055, ior: 1.31 })
+    const coat = new MeshPhysicalMaterial({ name: 'Ice', color: body.clone().lerp(new Color(0xf3fbff), .68), transparent: true, opacity: .48, transmission: .94, thickness: iceSize * .85, roughness: .055, ior: 1.31 })
     // A transmissive surface can see the opaque pass in Three. Give the trapped air
     // and cracks a shared, solid core just inside the clear, rounded faces.
-    const cloud = iceTexture(), cold = new MeshStandardMaterial({
-      name: 'Ice core', color: 0xf3fbff, map: cloud, emissive: 0xeffbff, emissiveMap: cloud, metalness: .48, roughness: .11
+    const cloud = iceTexture(body), cold = new MeshStandardMaterial({
+      name: 'Ice core', color: 0xf3fbff, map: cloud, emissive: 0x87919b, emissiveMap: cloud, roughness: .19
     })
     const core = join(iceBlock(iceSize * .91, light ? 5 : 8, 41, true))
     core.deleteAttribute('color')
@@ -616,12 +617,25 @@ export function drink(options = {}) {
   // Plain glTF viewers can miss the second of two transmissive surfaces.
   // Fade the overlapping wall while keeping full glass at the lip and foot.
   const vesselWall = shown && clear ? shown.getObjectByName('Vessel') : null
-  const originalUV = vesselWall?.geometry.attributes.uv
+  const handle = vesselWall && shown.getObjectByName('Handle')
+  const originalUV = vesselWall?.geometry.attributes.uv, handleUV = handle?.geometry.attributes.uv
   if (vesselWall) {
     const { position } = vesselWall.geometry.attributes, uv = originalUV.clone()
     for (let i = 0; i < uv.count; i++) uv.setY(i, position.getY(i) / cavity.lip)
     vesselWall.geometry.setAttribute('uv', uv)
-    vesselWall.material = material('glass', { map: wallTexture(cavity, level), transparent: true, depthWrite: false })
+    vesselWall.material = material('glass', { map: wallTexture(cavity, level), transparent: true, depthWrite: false,
+      emissiveMap: baseLight(cavity), emissive: body.clone().lerp(new Color(0xffffff), .16) })
+    if (handle) {
+      // The join overlaps liquid seen through the wall. Sample the wall's
+      // faded strip here, returning to full glass away from the join.
+      const { position } = handle.geometry.attributes, uv = handleUV.clone()
+      for (let i = 0; i < uv.count; i++) {
+        const y = position.getY(i), gap = position.getX(i) - outerRadius(cavity.shape, y / cavity.k) * cavity.k
+        uv.setY(i, mix(mix(level, rim, .53) / cavity.lip, 1, smooth(gap, 0, 4 * cavity.k)))
+      }
+      handle.geometry.setAttribute('uv', uv)
+      handle.material = vesselWall.material
+    }
   }
   if (frost) root.add(dew = chill(frost))
 
@@ -713,15 +727,28 @@ export function drink(options = {}) {
     vec3 drinkIn = normalize(vDrinkEye), drinkN = normalize(vDrinkOut), drinkWay = refract(drinkIn, drinkN, ${(1 / 1.345).toFixed(5)});
     vec3 drinkOn = vDrinkAt - drinkN * 3e-5;
     float drinkBack = pow(1. - clamp(-dot(drinkIn, drinkN), 0., 1.), 5.);
-    vec3 drinkSeen = drinkLight(drinkOn, dot(drinkWay, drinkWay) > .1 ? drinkWay : drinkIn) * (1. - (vDrinkPart.x > .9999 ? .02 + .98 * drinkBack : .3 * drinkBack));
+    vec3 sky = drinkRoom(vec3(0., 1., 0.), 1.), behind;
+    vec3 drinkSeen = drinkLight(drinkOn, dot(drinkWay, drinkWay) > .1 ? drinkWay : drinkIn, sky, behind) * (1. - (vDrinkPart.x > .9999 ? .02 + .98 * drinkBack : .3 * drinkBack));
+    #ifndef DRINK_CUP
+      // The short chord at a grazing angle lets more backlight through.
+      if (vDrinkPart.x < .9999) {
+        float chord = clamp(-dot(drinkIn, drinkN), 0., 1.);
+        // The curved foot spreads the transition from wall to floor.
+        // Reuse the same broad rear light as the scattered component.
+        float radius = drinkWall(vDrinkAt.y), path = 2. * radius * chord;
+        float foot = 1. - smoothstep(.16, .56, (vDrinkAt.y - drinkSpan.x) / max(radius, .001));
+        drinkSeen = mix(drinkSeen, behind * exp(-drinkTake * path), mix(.5 - .32 * chord * chord, .94, foot));
+        drinkSeen *= 1. - .32 * chord * chord;
+      }
+    #endif
     // A nitro surge is pale and creamy, and clears from the bottom up.
     if (drinkSurge > 0.) {
       float drinkUp = (vDrinkAt.y - drinkSpan.x) / max(1e-5, drinkSurface.x - drinkSpan.x);
-      drinkSeen = mix(drinkSeen, mix(drinkTint, drinkFoam, .4) * .8 * drinkAdapt(drinkRoom(vec3(0., 1., 0.), 1.)), .85 * smoothstep(0., .4, drinkUp - 1.4 * (1. - drinkSurge) + .4));
+      drinkSeen = mix(drinkSeen, mix(drinkTint, drinkFoam, .4) * .8 * drinkAdapt(sky), .85 * smoothstep(0., .4, drinkUp - 1.4 * (1. - drinkSurge) + .4));
     }
     #ifdef DRINK_FIZZ
       vec2 drinkNear = vDrinkPart.x < .9999 ? drinkBubble(vDrinkAt) : vec2(0.);
-      ${liquidCoat.transparent ? 'diffuseColor.a = mix(diffuseColor.a, 1., drinkNear.x);\n      ' : ''}drinkSeen = mix(drinkSeen, drinkSeen * .55 + max(drinkRoom(vec3(0., 1., 0.), 1.), .8 * drinkAdapt(drinkRoom(vec3(0., 1., 0.), 1.))) * (.25 + .9 * drinkNear.y * drinkNear.y), .95 * drinkNear.x);
+      ${liquidCoat.transparent ? 'diffuseColor.a = mix(diffuseColor.a, 1., drinkNear.x);\n      ' : ''}drinkSeen = mix(drinkSeen, drinkSeen * .55 + max(sky, .8 * drinkAdapt(sky)) * (.25 + .9 * drinkNear.y * drinkNear.y), .95 * drinkNear.x);
     #endif
     totalEmissiveRadiance += drinkSeen * (1. - drinkHaze.x);
   }`])
@@ -758,6 +785,7 @@ export function drink(options = {}) {
       for (const { mesh } of blocks) root.add(mesh)
     }
     const batch = batchIce && blocks.length ? joinIce(blocks) : null
+    const iceCoats = []
     previousBatch = batch
     if (batch) root.add(batch.mesh)
     if (blocks.length) {
@@ -769,6 +797,7 @@ export function drink(options = {}) {
       for (const b of blocks) b.inner.visible = false
       draws.forEach((mesh, i) => {
         const own = i ? coat.clone() : coat, turn = { value: i }
+        iceCoats.push(own)
         moving(mesh, own, batch ? 'iceBatch' : 'ice', shader => {
           Object.assign(shader.uniforms, { drinkRoot: back, drinkSelf: turn })
           shader.vertexShader = 'uniform mat4 drinkRoot;\nvarying vec3 vDrinkAt, vDrinkEye, vDrinkOut, vDrinkPart;\nvarying mat3 vDrinkView;\n' + swap(shader.vertexShader, ['#include <project_vertex>', '#include <project_vertex>' + frame])
@@ -779,7 +808,8 @@ export function drink(options = {}) {
     at.x = 0.; at.y = max(at.y, 1e-5);
     float cloud = drinkCloud(drinkSelf, q, s, at), back = pow(1. - clamp(-dot(iceIn, iceN), 0., 1.), 5.);
     vec3 out_ = q + s * at.y, face = sign(s) * step(max(abs(out_).yzx, abs(out_).zxy), abs(out_)), leave = drinkSpin(drinkIceTurn[drinkSelf], drinkEdge(out_, face)), p = vDrinkAt + iceWay * at.y;
-    vec3 light = drinkRoom(vec3(0., 1., 0.), 1.) * cloud * .85;
+    vec3 sky = drinkRoom(vec3(0., 1., 0.), 1.), behind;
+    vec3 light = sky * cloud * .85;
     if (p.y > drinkSurface.x + dot(drinkSurface.yz, p.xz)) {
       vec3 on = refract(iceWay, -leave, 1.31);
       if (dot(on, on) < .1) {
@@ -789,8 +819,13 @@ export function drink(options = {}) {
         p += iceWay * max(at.y, 0.);
         on = p.y > drinkSurface.x + dot(drinkSurface.yz, p.xz) ? iceWay : vec3(0.);
       }
-      light += (1. - cloud) * (dot(on, on) > .1 ? drinkRoom(on, .03) : drinkLight(p, iceWay));
-    } else light += (1. - cloud) * drinkLight(p, iceWay);
+      light += (1. - cloud) * (dot(on, on) > .1 ? drinkRoom(on, .03) : drinkLight(p, iceWay, sky, behind));
+    } else light += (1. - cloud) * drinkLight(p, iceWay, sky, behind);
+    // A wet bevel follows the tilted surface even as the cube drops.
+    float height = vDrinkAt.y - drinkSurface.x - dot(drinkSurface.yz, vDrinkAt.xz);
+    float wet = 1. - smoothstep(.0001, .00085, abs(height));
+    light = mix(light, sky * exp(-drinkTake * .012), .09);
+    light += wet * (.14 + .26 * back) * sky;
     totalEmissiveRadiance += light * (1. - .018 - .98 * back);
   }`])
           if (batch) {
@@ -817,8 +852,10 @@ vec3 drinkRotate(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) 
     if (vesselWall) {
       vesselWall.geometry.setAttribute('uv', originalUV)
       vesselWall.material = material('glass')
-      const handle = shown.getObjectByName('Handle')
-      if (handle) handle.material = vesselWall.material
+      if (handle) {
+        handle.geometry.setAttribute('uv', handleUV)
+        handle.material = vesselWall.material
+      }
     }
     if (streams) streams.visible = false
     root.getObjectByName('Lacing')?.removeFromParent()
@@ -847,6 +884,27 @@ vec3 drinkRotate(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) 
     // the liquid nor its live wall needs a scene transmission texture.
     const walls = vesselWall ? [vesselWall, shown.getObjectByName('Handle')].filter(Boolean) : []
     const wallCoat = vesselWall?.material
+    // The base reflects a little of the liquid back into the room.
+    // Use the current mix and level so an empty glass loses its tint.
+    if (wallCoat && radius(floor) > floor) {
+      wallCoat.onBeforeCompile = shader => {
+        Object.assign(shader.uniforms, uniforms, { drinkWidth: { value: radius(rim) } })
+        shader.vertexShader = 'varying vec2 foot;\n' + swap(shader.vertexShader, ['#include <begin_vertex>', '#include <begin_vertex>\nfoot = vec2(position.y, length(position.xz));'])
+        shader.fragmentShader = 'varying vec2 foot;\nuniform float drinkWidth;\nuniform vec3 drinkTint, drinkSurface;\nuniform vec4 drinkSpan;\n' + swap(shader.fragmentShader,
+          ['#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+  // Where the glass touches liquid there is no second glass-air
+  // reflection. Keep it at the rim, under the floor and on the handle.
+  float side = smoothstep(.7, 1.2, foot.x / drinkSpan.x) * (1. - smoothstep(.94, 1., foot.x / drinkSpan.y));
+  side *= 1. - smoothstep(1.13, 1.29, foot.y / max(.001, drinkWidth));
+  material.specularF90 = mix(1., .12, side);`],
+          ['#include <opaque_fragment>', `
+  float height = foot.x / drinkSpan.x;
+  float full = smoothstep(0., .012, drinkSurface.x - drinkSpan.x);
+  float reflection = smoothstep(0., .55, height) * (1. - smoothstep(.6, 1.35, height));
+  outgoingLight += .35 * reflection * full * drinkTint;
+  #include <opaque_fragment>`])
+      }
+    }
     let clearWall
     function transparency() {
       const strength = cavity.cup ? 0 : clarity(uniforms.drinkTint.value, uniforms.drinkHaze.value.x)
@@ -865,6 +923,14 @@ vec3 drinkRotate(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) 
           }
         }
         for (const wall of walls) wall.material = open ? clearWall : wallCoat
+      }
+      // In clear spirits the scenery shows through ice as well.
+      for (const coat of iceCoats) {
+        if (coat.transparent !== open) {
+          coat.transparent = open
+          coat.needsUpdate = true
+        }
+        coat.opacity = 1 - .47 * strength
       }
       liquidCoat.opacity = 1 - .84 * strength
       // Dissolved gas adds points, not a milky veil.

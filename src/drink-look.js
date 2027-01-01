@@ -209,22 +209,38 @@ export function wallTexture({ floor, rim, lip }, level) {
   const size = 256, data = new Uint8Array(4 * size).fill(255)
   for (let i = 0; i < size; i++) {
     const y = lip * (i + .5) / size
-    const liquid = smooth(y, .55 * floor, floor) * (1 - smooth(y, mix(level, rim, .25), lip))
+    const liquid = smooth(y, .68 * floor, 1.23 * floor) * (1 - smooth(y, mix(level, rim, .25), lip))
     data[4 * i + 3] = round(255 * (1 - .9 * liquid))
   }
   return texture('glass wall', 1, size, data, { colour: true, repeat: false })
 }
 
+/** A soft return from the liquid in a heavy foot, fading towards the table. */
+export function baseLight({ floor, lip, radius }) {
+  const size = 128, data = new Uint8Array(4 * size)
+  const broad = smooth(radius(floor) / floor, .35, 1)
+  for (let i = 0; i < size; i++) {
+    const h = lip * (i + .5) / size / floor
+    const light = broad * (.72 * exp(-((h - .87) ** 2) * 4) + .51 * exp(-((h - .17) ** 2) * 105))
+    const v = round(255 * light)
+    data.set([v, v, v, 255], 4 * i)
+  }
+  return texture('base light', 1, size, data, { repeat: false })
+}
+
 /** Static cross-section of drinkCloud, shared by all faces. Fine cracks catch light around the last water to freeze. */
-export function iceTexture() {
+export function iceTexture(tint = new Color()) {
+  const through = new Color(), clear = new Color(0xf3fbff)
   const size = 64, data = new Uint8Array(4 * size * size)
   for (let i = 0; i < size * size; i++) {
     const x = 2 * (i % size + .5) / size - 1, y = 2 * (floor(i / size) + .5) / size - 1
     const d = hypot(x, y), vein = .75 + .25 * sin(x * 11 + 4 * sin(y * 5)) * cos(3 * y)
     const crack = abs(.6 * x + .35 * y + .12 * sin(x * 6) - .25)
     const cloudy = exp(-d * d * 5) * vein + .48 * (1 - smooth(crack, 0, .045)) * (1 - smooth(d, .5, 1))
-    const v = round(255 * clamp(.23 + cloudy + .54 * smooth(max(abs(x), abs(y)), .8, 1)))
-    data.set([v, v, v, 255], i * 4)
+    const edge = smooth(max(abs(x), abs(y)), .72, 1)
+    const v = clamp(.13 + .045 * sin(x * 8 + sin(y * 6)) + .44 * cloudy + .29 * edge)
+    through.copy(tint).lerp(clear, clamp(.18 + cloudy + .6 * edge)).multiplyScalar(v).convertLinearToSRGB()
+    data.set([round(255 * through.r), round(255 * through.g), round(255 * through.b), 255], i * 4)
   }
   return texture('ice', size, size, data, { colour: true, repeat: false })
 }
@@ -397,9 +413,9 @@ vec2 drinkBlock(int i, vec3 p, vec3 r, out vec3 q, out vec3 s) {
 float drinkCloud(int i, vec3 q, vec3 s, vec2 at) {
   vec3 a = q + s * at.x, b = q + s * at.y, m = .5 * (a + b);
   float near = length(m), run = length(b - a) * .5, seed = float(i) * 3.7;
-  float vein = .75 + .25 * sin(m.x * 11. + 4. * sin(m.y * 5. + seed)) * cos(m.z * 9. + 3. * m.y), core = exp(-near * near * 5.) * run * .5 * vein;
+  float vein = .75 + .25 * sin(m.x * 11. + 4. * sin(m.y * 5. + seed)) * cos(m.z * 9. + 3. * m.y), core = exp(-near * near * 5.) * run * .28 * vein;
   float crack = abs(dot(m, normalize(vec3(.6, .35 + .2 * sin(seed), -.7))) + .12 * sin(m.x * 6. + seed) - .25);
-  return clamp(core + .3 * (1. - smoothstep(0., .035, crack)) * smoothstep(1., .3, near), 0., .8);
+  return clamp(core + .3 * (1. - smoothstep(0., .035, crack)) * (1. - smoothstep(.3, 1., near)), 0., .8);
 }
 #ifdef DRINK_FIZZ
 // Streams of bubbles along the wall, each at its own speed: how much of one is here, and how near its edge.
@@ -423,11 +439,11 @@ vec3 drinkLit(vec3 at, float run) {
   vec3 loss = drinkTake + drinkGlow;
   return exp(-drinkTake * (drinkShine.y + .75 * inside)) * (1.5 - .75 * inside / R) * drinkGlow / loss * (1. - exp(-loss * run));
 }
-vec3 drinkLight(vec3 p, vec3 r) {
-  vec3 seen = vec3(0.), pass = vec3(1.), sky = drinkRoom(vec3(0., 1., 0.), 1.);
+vec3 drinkLight(vec3 p, vec3 r, vec3 sky, out vec3 rear) {
+  vec3 seen = vec3(0.), pass = vec3(1.);
   // The light that falls on the drink from all round.
-  vec3 glow = .45 * sky + .55 * drinkRoom(normalize(vec3(r.x, .1, r.z)), .6);
-  glow = drinkAdapt(glow);
+  rear = drinkRoom(normalize(vec3(r.x, .1, r.z)), .6);
+  vec3 glow = drinkAdapt(.45 * sky + .55 * rear);
   int skip = -1;
   for (int step_ = 0; step_ < ${light ? 3 : 7}; step_++) {
     vec3 n; int leaves;
@@ -487,7 +503,11 @@ vec3 drinkLight(vec3 p, vec3 r) {
     // Beyond the floor lies the thick base of the glass, denser than the drink: it lets all light in. One sees the table
     // through it, and a little of the light above that the foot sends back.
     if (leaves == 2) return seen + pass * exp(-drinkTake * .012) * mix(drinkRoom(normalize(vec3(r.x, -2., r.z)), .5), drinkRoom(reflect(r, n), .5), .15);
-    if (dot(on, on) > .1) return seen + pass * drinkRoom(on, .02);
+    if (dot(on, on) > .1) {
+      // Blur the join between reflected table and the view through the wall.
+      float bevel = 1. - smoothstep(0., .009, p.y - drinkSpan.x);
+      return seen + pass * drinkRoom(on, mix(.065, .52, bevel));
+    }
     r = reflect(r, n);
     p += r * 2e-5;
   }

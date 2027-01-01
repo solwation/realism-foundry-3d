@@ -247,6 +247,28 @@ test('the live shader takes over frost and bubbles', () => {
   assert.ok(!frost.visible && !root.getObjectByName('Bubbles').visible)
 })
 
+test('a saved glass shares the fading wall with its handle and reflects the pour near its foot', () => {
+  for (const glass of ['beerMug', 'irish']) {
+    const { root, live } = drink({ glass, colour: '#f4e8d0' })
+    const wall = root.getObjectByName('Vessel'), handle = root.getObjectByName('Handle')
+    assert.equal(wall.material, handle.material)
+    const { map, emissive, emissiveMap } = wall.material
+    assert.ok(emissive.toArray().every(n => n >= 0 && n <= 1))
+    const { uv } = handle.geometry.attributes, alpha = []
+    for (let i = 0; i < uv.count; i++) {
+      const row = Math.min(map.image.height - 1, Math.floor(uv.getY(i) * map.image.height))
+      alpha.push(map.image.data[4 * row + 3])
+    }
+    assert.ok(Math.min(...alpha) < 150 && Math.max(...alpha) === 255)
+    const light = emissiveMap.image.data.filter((_, i) => i % 4 === 0)
+    if (glass === 'beerMug') assert.ok(Math.max(...light) > 160 && light.at(-1) === 0)
+    else assert.equal(Math.max(...light), 0)
+    live()(0)
+    assert.equal(handle.material, wall.material)
+    assert.notEqual(handle.geometry.attributes.uv, uv)
+  }
+})
+
 test('drink refuses bad options, and the saved ones reload', async () => {
   for (const bad of [{ glass: 'bucket' }, { glass: 'toString' }, { top: 'jam' }, { garnish: 'umbrella' }, { colour: 'red' }, { colour: '#12345' }, { colour: 2 ** 24 }, { foamColour: null }, { ice: 1.5 }, { ice: 6 }, { fill: 0 }, { haze: 2 }, { segments: 30.5 }, { segments: 8 }, { height: '0.1' }, { vessel: 'half' }, { straw: 1 }]) assert.throws(() => drink(bad), RangeError, JSON.stringify(bad))
   const saved = catalog.saved.filter(s => s.kind === 'drink')
@@ -266,7 +288,9 @@ test('drink refuses bad options, and the saved ones reload', async () => {
         const cube = scene.getObjectByName('Ice-' + i)
         assert.ok(cube.material.transmission > .8 && cube.material.thickness > 0)
         near(cube.material.ior, 1.31)
-        assert.ok(cube.children[0].material.map)
+        const ice = cube.children[0].material
+        assert.ok(ice.map && ice.metalness === 0)
+        assert.ok(cube.material.transparent && cube.material.opacity < 1)
         closed(cube)
       }
     }
@@ -405,6 +429,11 @@ for (const detail of ['full', 'light']) {
       const cubes = meshes.filter(m => m.material.name === 'Ice')
       assert.equal(cubes.length, batchIce ? 1 : 4)
       const { uniforms } = program(cubes[0])
+      assert.ok(cubes.every(m => m.material.transparent && m.material.opacity < 1))
+      update(.25, { mix: { colour: '#a8500a', share: 1 } })
+      assert.ok(cubes.every(m => !m.material.transparent && m.material.opacity === 1))
+      update(.5)
+      assert.ok(cubes.every(m => m.material.transparent))
       const indices = cubes[0].geometry.index.count
       update(1, { ice: 0, level: 0, garnish: 0 })
       assert.ok(cubes.every(m => !m.visible))

@@ -273,6 +273,21 @@ async function drink({ T, gpu, drawn, difference }) {
     rows.push([`foot of a surge ${detail}`, Math.abs(line(half, level * .12) - line(still, level * .12)), .02])
     rows.push([`top of a surge ${detail}, paler by`, .1 / Math.max(1e-6, line(half, level * .85) - line(still, level * .85)), 1])
     rows.push([`bubbles of a rush ${detail}`, .005 / Math.max(1e-6, difference(still, rush)), 1])
+    // With only ambient light the short side path is paler. A lamp
+    // directly behind the glass must still brighten its centre.
+    for (const [glass, colour] of [['beerMug', '#e4a826'], ['tumbler', '#a8500a']]) {
+      const pour = drink({ glass, colour, vessel: 'hidden', top: 'none', fizz: 0 })
+      pour.live({ detail })(0)
+      const pixel = .0006, y = (pour.level + pour.inside.floor) * .5
+      pour.root.position.y = -y
+      const rear = new T.DirectionalLight(0xffffff, 3)
+      rear.position.set(0, 0, -1)
+      const ambient = gpu([pour.root, lamp], pixel), lit = gpu([pour.root, lamp, rear], pixel)
+      const green = (data, x) => data[(lines / 2 * columns + columns / 2 + Math.floor(x / pixel)) * 4 + 1]
+      const middle = green(ambient, 0), edge = green(ambient, pour.inside.radius(y) * .92)
+      rows.push([`${glass} paler edge ${detail}`, middle / edge, .99])
+      rows.push([`${glass} backlight ${detail}`, middle / green(lit, 0), .99])
+    }
     // Count only traces on the wall. A dry pour must leave none, then the
     // traces should grow even below the material's usual alpha cutoff.
     const film = root.getObjectByName('Lacing')
