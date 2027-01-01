@@ -1,0 +1,69 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Vector3 } from 'three'
+import { rims } from '../src/clothes.js'
+import { hit } from '../src/hats.js'
+import { child, human } from '../src/people.js'
+
+const part = (root, name) => root.getObjectByName(name)
+const points = mesh => Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld))
+const triangles = mesh => { const p = points(mesh); return Array.from(mesh.geometry.index.array).flatMap(i => p[i].toArray()) }
+const people = [
+  [human, {}], [human, { figure: 0, weight: 1, age: 80 }], [human, { figure: 0, weight: -1 }], [human, { figure: 1, weight: 1, muscle: 1 }], [human, { height: 1.45 }], [human, { stand: 'seat' }], [human, { figure: 0, stand: 'seat', weight: 1 }],
+  [child, { age: 4 }], [child, { age: 9, weight: 1 }], [child, { age: 14, stand: 'seat' }]
+]
+
+/** The share of the skin's vertices that stands out through the cloth, seen along the normal of the skin. */
+function through(skin, cloth, size) {
+  const { normal } = skin.geometry.attributes, p = points(skin), used = [...new Set(skin.geometry.index.array)], solid = triangles(cloth), turn = new Vector3()
+  let out = 0
+  for (const i of used) {
+    // The normals of a posed figure are those of the rest pose, so they only serve the standing ones.
+    turn.fromBufferAttribute(normal, i)
+    // The inside of an arm rests against the side of the shirt.
+    if (skin.name === 'Arms' && turn.x*p[i].x < 0) continue
+    const back = hit(solid, p[i], turn.clone().negate())
+    // Cloth just inside the skin, and none outside it.
+    if (back < 12*size && back > .5*size && hit(solid, p[i], turn) > 30*size) out++
+  }
+  return out/used.length
+}
+
+test('a tank top and shorts are cut from the whole garments with closed edges, and the skin stays inside them', () => {
+  for (const [make, body] of people) for (const detail of ['high', 'low']) {
+    const options = { ...body, detail, hair: 'none', skeleton: 'humanoid' }, what = JSON.stringify(options), { root } = make({ ...options, top: 'tank-top', bottom: 'shorts' }), whole = make(options).root
+    root.updateMatrixWorld(true)
+    for (const name of ['Arms', 'Shoulders', 'Legs']) assert.ok(part(root, name) && !part(whole, name), name + what)
+    for (const name of ['Shirt', 'Trousers', 'Bindings', ...detail === 'high' ? ['Seams'] : []]) {
+      const { index, attributes: { position, normal, skinIndex, skinWeight } } = part(root, name).geometry
+      assert.ok(index.count > 60 && Math.max(...index.array) < position.count, name + what)
+      for (let i = 0; i < position.count; i++) {
+        assert.ok([position.getX(i), position.getY(i), position.getZ(i)].every(Number.isFinite), name + what)
+        assert.ok(Math.abs(new Vector3().fromBufferAttribute(normal, i).length() - 1) < 1e-3, `normal ${i} of ${name} ${what}`)
+        assert.equal(skinWeight.array.slice(4*i, 4*i + 4).reduce((a, b) => a + b), 255, name + what)
+        assert.ok(skinIndex.getX(i) < part(root, name).skeleton.bones.length)
+      }
+    }
+    // A shirt has a neck, two armholes and a hem. Shorts have a waist and two legs.
+    assert.equal(rims(part(root, 'Shirt').geometry.index.array).length, 4, 'shirt ' + what)
+    assert.equal(rims(part(root, 'Trousers').geometry.index.array).length, 3, 'shorts ' + what)
+    const knee = name => part(root, name).skeleton.boneInverses[part(root, name).skeleton.bones.findIndex(b => b.name === 'leftLowerLeg')].clone().invert().elements[13]
+    const rest = part(root, 'Trousers').geometry.attributes.position, lowest = Math.min(...Array.from({ length: rest.count }, (_, i) => rest.getY(i)))
+    assert.ok(lowest > knee('Trousers') + .02, 'the shorts end above the knee ' + what)
+    if (body.stand) continue
+    const size = .001*(make === human ? (body.height ?? 1.75)/1.75 : .7)
+    for (const [skin, cloth] of [['Shoulders', 'Shirt'], ['Arms', 'Shirt'], ['Legs', 'Trousers']]) assert.ok(through(part(root, skin), part(root, cloth), size) < .03, `${skin} through ${cloth} ${through(part(root, skin), part(root, cloth), size)} ${what}`)
+  }
+})
+
+test('a tank top and shorts combine with patterns, jackets and other garments', () => {
+  const names = (make, options) => make({ hair: 'none', detail: 'low', ...options }).root.children.map(c => c.name)
+  // Under a jacket it looks like any T-shirt.
+  assert.deepEqual(names(human, { top: 'tank-top', jacket: 'zip' }), names(human, { jacket: 'zip' }))
+  for (const pattern of ['stripes', 'checks', 'marl', 'two-tone']) assert.equal(part(human({ top: 'tank-top', pattern }).root, 'Shirt').material.map.name, pattern)
+  assert.ok(!names(human, { top: 'tank-top', tie: 'long' }).includes('Tie') && !names(human, { top: 'tank-top', braces: 'leather' }).includes('Braces'))
+  assert.ok(names(human, { top: 'tank-top', watch: 'left-classic' }).includes('Watch'))
+  for (const options of [{ top: 'tank-top', bottom: 'dress', figure: 0 }, { top: 'tank-top', bottom: 'skirt', figure: 0 }, { top: 'tank-top', scarf: 'loop' }, { bottom: 'shorts', shirt: 'none' }, { bottom: 'shorts', tucked: 'yes' }, { bottom: 'shorts', shoeStyle: 'classic' }, { top: 'tank-top', bottom: 'shorts', meshes: 'merged', skeleton: 'humanoid' }])
+    for (const detail of ['high', 'low']) human({ ...options, detail }).root.traverse(mesh => mesh.geometry && assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite), JSON.stringify(options) + mesh.name))
+  assert.ok(names(human, { bottom: 'shorts', trousers: 'none' }).includes('Briefs'))
+})

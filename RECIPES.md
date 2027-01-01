@@ -290,9 +290,9 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
 - **Always fully dressed:** `shirt`, `trousers`, `shoes`, and `skirt` do not accept
   `'none'`. Skirts and dresses include opaque knit leggings underneath — no underwear
   and no bare body surface under clothes.
-- **Clothes & accessories:** `top` (`t-shirt`, `long-sleeve`, `button-up`, `hoodie`), `sleeves` (`rolled`,
+- **Clothes & accessories:** `top` (`t-shirt`, `tank-top`, `long-sleeve`, `button-up`, `hoodie`), `sleeves` (`rolled`,
   `elbow`, `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, with `jacketColour` and
-  `jacketPattern`), `bottom` (`trousers`, `skirt`, `dress`), trainers (`shoes`,
+  `jacketPattern`), `bottom` (`trousers`, `shorts`, `skirt`, `dress`), trainers (`shoes`,
   `shoeSize`, `shoeDetail`), hair, skin tones, glasses, and hats use the same option
   names as `human`, including all 18 named cloth colours and custom `#rrggbb` hex
   colours on cloth options (`shirt`, `trousers`, `skirt`, `shoes`, `jacketColour`,
@@ -2437,7 +2437,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   to keep the cut and leave out the `Seams` mesh.
   Over trousers the shirt's lower edge follows the thighs. It rides up on a lifted leg
   and lies on the lap of a seated person.
-- **bottom** defaults to `trousers`. Choose `skirt` for a skirt to just above the knee or
+- **bottom** defaults to `trousers`. Choose `shorts` for the same cut ending above the knee, in the colour
+  of **trousers**, `skirt` for a skirt to just above the knee or
   `dress` for a dress of the same length. **skirt** gives the skirt its colour and
   **skirtPattern** its pattern. A dress is one garment, so it takes its colour, cut and
   pattern from **shirt**, **top** and **pattern**, and `"shirt":"none"` is refused with it.
@@ -2454,7 +2455,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   fingernail. It follows the fingertip through a grip, without extending past it.
   The polish shares the skin material. Both options keep the merged figure at one
   opaque draw call.
-- **top** defaults to `t-shirt`. Choose `long-sleeve` for the same T-shirt with sleeves to a plain hem
+- **top** defaults to `t-shirt`. Choose `tank-top` for bare arms and a scoop neck (under a jacket it looks
+  like a T-shirt), `long-sleeve` for the same T-shirt with sleeves to a plain hem
   at the wrist, `polo` for short sleeves with ribbed bands and
   three buttons, `button-up` for rolled sleeves and seven buttons to the hem, `roll-neck` for a
   knitted jumper with long sleeves and a turned-down collar, `hoodie` for a hood lying on the back,
@@ -2465,7 +2467,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   showing the waistband, belt loops and button. Automatically enabled when wearing `braces`.
 - **braces** defaults to `none`. Choose `leather` for Bavarian-style leather suspenders with a
   front chest bar, brass buckles and trouser waistband clips over a tucked shirt. **bracesColour**
-  is `brown` (default), `tan`, `black` or `oxblood`.
+  is `brown` (default), `tan`, `black` or `oxblood`. They are left out on a tank top.
 - **jacket** defaults to `none`. Choose `blazer`, open over any top, or `zip`, closed up to the chest.
   **jacketColour** uses the clothing palette and **jacketPattern** the patterns of a shirt.
   On a blazer, **lapelColour** defaults to `jacket` to match its cloth. Choose a colour for
@@ -2475,9 +2477,10 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   default `white`) adds a breast welt pocket and silk pocket square on a `blazer`, and **lapelFlower**
   (`none`, `red`, `white`, `ochre`, `purple`) adds a boutonniere in the left lapel.
   Without a shirt it is left out. See [Jackets, roll-neck and long sleeves](#jackets-roll-neck-and-long-sleeves).
-- **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on `t-shirt`, `long-sleeve`, `polo`,
+- **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on `t-shirt`, `tank-top`, `long-sleeve`, `polo`,
   `button-up`, `roll-neck` or `hoodie`. The second yarn comes from **shirt**. The folded collar, placket, hood,
-  pocket and hem stay solid. `two-tone` gives the sleeves the second yarn, with the seam at the shoulder.
+  pocket and hem stay solid. `two-tone` gives the sleeves the second yarn, with the seam at the shoulder,
+  and a tank top edges in it.
 - **hat** defaults to `none`. For felt, choose `felt` with a feather or `tuft` with a brush.
   Choose `santa` for red cloth with a cream fur brim and pompom. Its fixed colours ignore
   **hatColour**. **hatSize** scales the droop and pompom while the band still fits the head.
@@ -3410,7 +3413,7 @@ way in under its edges, so they cannot come through when an arm bends. An elbow 
 
 Both jackets work with trousers, skirt and dress, on both `human` and `child`. A scarf lies over the jacket
 or roll-neck and a tie sits under an open blazer or tucked inside a closed zip jacket. A tie is omitted on
-a `t-shirt`, `long-sleeve`, `roll-neck`, `hoodie` or `christmas-jumper`. A hood lies outside a jacket,
+a `t-shirt`, `tank-top`, `long-sleeve`, `roll-neck`, `hoodie` or `christmas-jumper`. A hood lies outside a jacket,
 which then has no collar of its own if it is a zip jacket, and loose hair goes down inside it. A long sleeve or jacket leaves out `watch` and `bracelet`,
 which it would cover. When a figure sits, up to 4.5 % of the lowest 9 cm of the jacket lies more than 3 mm
 inside the fold of the lap.

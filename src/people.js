@@ -1,5 +1,6 @@
 import { textile, textileTangents } from './finishes.ts'
 import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
+import { cropTop, cropTrousers } from './cropped.js'
 import { bindEdges, bindTo, coverNeck, dressHuman, lineHems, neckOf, sewSkirt, shortenWrists, tuckShirt, tuckWaist, dropHidden } from './clothes.js'
 import { jacketCuts, lapelFlowerColours, pocketSquareStyles } from './jackets.js'
 import { bracesColours, bracesStyles, trouserTuck, tuckShirtIntoTrousers } from './outfits.js'
@@ -645,7 +646,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil', 'santa', 'knit'],
-    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'long-sleeve', 'button-up', 'hoodie'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'tank-top', 'long-sleeve', 'button-up', 'hoodie'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
     bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
@@ -702,7 +703,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], rest: ['none', 'left', 'right', 'both'], legs: Object.keys(crossings), feet: ['floor', 'ring'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil', 'santa', 'knit'],
-    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'long-sleeve', 'polo', 'button-up', 'roll-neck', 'hoodie', 'christmas-jumper'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pocketSquare: pocketSquareStyles, lapelFlower: ['none', ...Object.keys(lapelFlowerColours)], tucked: ['no', 'yes'], braces: bracesStyles, bracesColour: Object.keys(bracesColours), pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'tank-top', 'long-sleeve', 'polo', 'button-up', 'roll-neck', 'hoodie', 'christmas-jumper'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pocketSquare: pocketSquareStyles, lapelFlower: ['none', ...Object.keys(lapelFlowerColours)], tucked: ['no', 'yes'], braces: bracesStyles, bracesColour: Object.keys(bracesColours), pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
     bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], nailLength: ['short', 'long'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
@@ -712,10 +713,11 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   // A tie needs a collar and a scarf a shirt under it. Without them they are left out, as the studio shows.
-  if (o.shirt === 'none' || o.top === 't-shirt' || o.top === 'long-sleeve' || o.top === 'roll-neck' || o.top === 'hoodie' || o.top === 'christmas-jumper') o.tie = 'none'
+  if (o.shirt === 'none' || o.top === 't-shirt' || o.top === 'tank-top' || o.top === 'long-sleeve' || o.top === 'roll-neck' || o.top === 'hoodie' || o.top === 'christmas-jumper') o.tie = 'none'
   if (o.shirt === 'none') o.jacket = 'none'
   if (o.jacket !== 'blazer') o.pocketSquare = o.lapelFlower = 'none'
-  if (o.shirt === 'none' || o.bottom !== 'trousers' || o.trousers === 'none') { o.tucked = 'no'; o.braces = 'none' }
+  if (o.shirt === 'none' || !['trousers', 'shorts'].includes(o.bottom) || o.trousers === 'none') { o.tucked = 'no'; o.braces = 'none' }
+  if (o.top === 'tank-top') o.braces = 'none'
   if (o.braces !== 'none') o.tucked = 'yes'
   // A long sleeve covers the wrist, and what is worn there.
   if (o.jacket !== 'none' || o.shirt !== 'none' && (o.top === 'long-sleeve' || o.top === 'roll-neck' || o.top === 'hoodie' || o.top === 'christmas-jumper' || o.top === 'button-up' && o.sleeves === 'long')) o.watch = o.bracelet = 'none'
@@ -749,15 +751,17 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const glass = held && vessel(held)
   const plan = o.stand === 'seat' ? restPlan(o, holds[o.hold], glass ? glass.at - glass.from : undefined) : undefined
 
-  const dress = o.bottom === 'dress', skirted = o.bottom !== 'trousers'
+  const dress = o.bottom === 'dress', skirted = o.bottom === 'skirt' || o.bottom === 'dress'
   const shirt = o.shirt !== 'none', trousers = isChild ? true : !skirted && o.trousers !== 'none', shoes = o.shoes !== 'none'
   const classic = shoes && o.shoeStyle === 'classic'
+  // Under a jacket a tank top is a T-shirt. Nothing else of it shows.
+  const shorts = trousers && o.bottom === 'shorts', tank = shirt && o.top === 'tank-top' && o.jacket === 'none', sewn = { ...o, top: o.top === 'tank-top' ? 't-shirt' : o.top, tank, shorts }
   const chest = !shirt && o.figure >= bareChestFrom
   const worn = isChild
-    ? { skin: true, shirt: true, trousers: true, feet: true }
+    ? { skin: true, shirt: true, trousers: true, feet: true, shoulders: tank, arms: tank, legs: shorts }
     : { skin: true, shirt, trousers, shoes: classic, soles: classic, chest,
-      sportsTop: !shirt && !chest, shoulders: !shirt && !chest, arms: !shirt, midriff: !shirt, tuck: !shirt && trousers,
-      briefs: !trousers, legs: !trousers, ankles: !trousers && classic, feet: !classic }
+      sportsTop: !shirt && !chest, shoulders: tank || !shirt && !chest, arms: tank || !shirt, midriff: !shirt, tuck: !shirt && trousers,
+      briefs: !trousers, legs: !trousers || shorts, ankles: (!trousers || shorts) && classic, feet: !classic }
   const { parts: cuts, bones: list, carried } = yield* readBody(spent), parts = cuts.filter(p => worn[p.name])
   yield* layFace(spent)
   if (spent()) yield
@@ -766,7 +770,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const body = yield* mixBody(o, spent, isChild), { points } = body, skin = parts[0], look = yield* face(body, o, skin, spent)
   const number = name => list.findIndex(b => b[0] === name)
   if (spent()) yield
-  if (!trousers) legDetail(points, parts, body.joints, number, o)
+  if (!trousers || shorts) legDetail(points, parts, body.joints, number, o)
   let low = Infinity, crown = -Infinity
   for (const { first, count } of parts) for (let i = 3*first+1; i < 3*(first+count); i += 3) {
     low = Math.min(low, points[i]); crown = Math.max(crown, points[i])
@@ -818,8 +822,8 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
         for (const i of positions) normals.set(n, i)
       }
     }
-    if (!shirt) yield* join('skin', 'arms', 'chest', 'shoulders', 'midriff', 'tuck')
-    if (!trousers) yield* join('legs', classic ? 'ankles' : 'feet')
+    if (!shirt || tank) yield* join('skin', 'arms', 'chest', 'shoulders', 'midriff', 'tuck')
+    if (!trousers || shorts) yield* join('legs', classic ? 'ankles' : 'feet')
     return normals
   }
   if (spent()) yield
@@ -900,13 +904,13 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const legs = parts.find(p => p.name === 'trousers'), { shapes: [stored], marks } = load()
   const hang = legs && Float32Array.from({ length: legs.count }, (_, i) => stored[3*(marks + legs.first + i) + 1]*1000)
   const tuckedTrousers = !isChild && shirt && trousers && o.tucked === 'yes'
-  const follow = yield* bindEdges(root, mesh, o, hang, skirted, spent, tuckedTrousers)
+  const follow = yield* bindEdges(root, mesh, sewn, hang, skirted, spent, tuckedTrousers)
   if (spent()) yield
   const tuck = skirt || (tuckedTrousers ? trouserTuck(root.getObjectByName('Trousers'), o.height/1.75) : undefined)
   if (shirt) {
     const place = name => new Vector3(...joints[number(name)]), arms = ['right', 'left'].map(side => ({ elbow: place(side + 'LowerArm'), wrist: place(side + 'Hand'), bones: [number(side + 'UpperArm'), number(side + 'LowerArm')] }))
     const coarse = lowDetail && trianglesFor('Shirt', root.getObjectByName('Shirt').geometry.index.count)
-    yield* dressHuman(root, o, mesh, { rest: faceSurface().at, follow, tuck, arms, coarse: coarse || undefined, ...blazer, jacketDye: new Color(clothHex(o.jacketColour)), pocketSquareDye: new Color(clothHex(o.pocketSquareColour)) }, spent)
+    yield* dressHuman(root, sewn, mesh, { rest: faceSurface().at, follow, tuck, arms, coarse: coarse || undefined, ...blazer, jacketDye: new Color(clothHex(o.jacketColour)), pocketSquareDye: new Color(clothHex(o.pocketSquareColour)) }, spent)
   }
   if (spent()) yield
   if (skirt) {
@@ -1041,13 +1045,15 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     reduceDetail(piece, covered ? 'CoveredTrousers' : piece.name)
     if (covered) tuckWaist(piece, .017*o.height/1.75)
   }
+  if (tank) yield* cropTop(root, mesh, { ...o, dye: new Color(outer) }, spent)
+  if (shorts) yield* cropTrousers(root, mesh, { ...o, knee: joints[number('leftLowerLeg')][1] }, spent)
   if (o.headphones === 'neck') yield* dressNeckPhones(root, mesh, o, { joints, number, headScale, skinIndex }, spent)
   yield* dressJewellery(root, mesh, o, { joints, number, headScale, ears: earRims, skinIndex, skinTies: i => ties(skin.first + split.of[i]), watchHex }, spent)
   if (spent()) yield
   if (skirt && shirt) tuckShirt(root.getObjectByName('Shirt'), skirt, o.pattern === 'two-tone' ? 'plain' : o.pattern)
   else if (tuckedTrousers && shirt) tuckShirtIntoTrousers(root.getObjectByName('Shirt'), tuck, o.top === 'christmas-jumper' || o.pattern === 'two-tone' ? 'plain' : o.pattern)
   if (shirt) {
-    if (rigs[o.skeleton]) coverNeck(root.getObjectByName('Skin'), faceSurface().at, shirtNeck().ring, o.top)
+    if (rigs[o.skeleton] && !tank) coverNeck(root.getObjectByName('Skin'), faceSurface().at, shirtNeck().ring, o.top)
     for (const name of ['Shirt', 'Bindings', 'Tailoring']) if (root.getObjectByName(name)) dropHidden(root.getObjectByName(name), true)
   }
   if (!trousers) lineHems(root.getObjectByName('Briefs'))

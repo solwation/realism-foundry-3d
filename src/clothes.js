@@ -20,7 +20,7 @@ export const vertices = mesh => {
 // A tile repeats in metres. Mipmaps average the fibres at a distance.
 const repeat = pattern => pattern === 'marl' ? .08 : pattern === 'stripes' ? .038 : .06
 const lightness = base => .3*base.r + .55*base.g + .15*base.b
-const secondYarn = base => lightness(base) > .2 ? base.clone().multiplyScalar(.42) : base.clone().lerp(new Color(.8, .78, .7), .7)
+export const secondYarn = base => lightness(base) > .2 ? base.clone().multiplyScalar(.42) : base.clone().lerp(new Color(.8, .78, .7), .7)
 function fabric(mesh, sleeves, pattern, laid) {
   const base = mesh.material.color, light = lightness(base), alt = secondYarn(base)
   const marl = pattern === 'marl', size = marl ? 128 : 64, period = repeat(pattern)
@@ -136,7 +136,7 @@ function* trim(mesh, name, material, bind, draw, follow) {
 }
 
 // Paired edges cancel. What remains is the rim of each opening.
-function rims(index) {
+export function rims(index) {
   const edges = new Map(), rings = []
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
     const a = index[i+k], b = index[i+(k+1)%3]
@@ -157,7 +157,7 @@ function rims(index) {
   return rings
 }
 
-function openings(index, points) {
+export function openings(index, points) {
   const rings = rims(index).map(ring => ring.map(i => points[i]))
   const [neck, a, b, hem] = rings.sort((a, b) => mean(b).y - mean(a).y)
   return { neck, sleeves: mean(a).x < mean(b).x ? [a, b] : [b, a], hem }
@@ -273,7 +273,7 @@ function* roll(part, sleeve, skin, dye, mm, low, spent, up) {
 
 // Follow the surface from a free edge to the fitted rows. Walking over
 // triangles keeps a sleeve from picking up weights on the nearby chest.
-function* hang(root, piece, points, edge, kind, bone, depth, spent, extra = 0) {
+export function* hang(root, piece, points, edge, kind, bone, depth, spent, extra = 0) {
   const centre = mean(edge.map(i => points[i]))
   const joint = kind === 'hem' ? 'hips' : (centre.x < 0 ? 'right' : 'left') + bone
   const mark = clothPanel(root, kind, centre, { joint })
@@ -334,7 +334,7 @@ function drapeShirt(shirt, mm) {
 }
 
 /** The vertices of a short sleeve from its rim to just under the armpit, and how far up that is. */
-function upSleeve(index, points, ring, mm) {
+export function upSleeve(index, points, ring, mm) {
   const at = new Map(points.map((p, i) => [p, i])), next = points.map(() => []), rim = mean(ring).y, low = Math.min(...ring.map(p => p.y)) - 20*mm
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) next[index[i + k]].push(index[i + (k + 1)%3], index[i + (k + 2)%3])
   let reach = 133, seen
@@ -740,10 +740,36 @@ function* sewTrousers(part, piece, cast, size, jeans, hem, spent) {
 
 const roundNecked = top => top === 't-shirt' || top === 'long-sleeve'
 
+/** A turned and stitched edge along the rim of a piece of cloth. */
+export function* bindRim(part, ties, piece, points, ring, { dye, detail, width }, each, spent) {
+  const { normal, skinIndex, skinWeight } = piece.geometry.attributes
+  const length = ring.length, run = [0]
+  for (const [k, i] of ring.entries()) run.push(run[k] + points[i].distanceTo(points[ring[(k+1)%length]]))
+  const stitches = Math.round(run[length]/.0035)
+  for (let k = 0; k <= length; k++) {
+    if (spent()) yield
+    const i = ring[k%length], p = points[i]
+    const out = new Vector3().fromBufferAttribute(normal, i)
+    const along = points[ring[(k+1)%length]].clone().sub(points[ring[(k+length-1)%length]])
+    const inside = new Vector3().crossVectors(out, along).normalize()
+    // Fraction of binding width, height above surface in mm, dye factor.
+    const profile = detail === 'low' ? [[0, 0, .76], [1, 1.8, .91]] : [[0, 0, .52], [0, 1.5, .76], [.2, 2, 1], [.85, 1.8, .91], [1, -.4, .55]]
+    for (const [j, [v, lift, tone]] of profile.entries()) {
+      const a = ties.length, b = a - profile.length
+      part.position.push(...p.clone().addScaledVector(out, lift/1000).addScaledVector(inside, v*width).toArray())
+      part.colours.push(...dye.clone().multiplyScalar(tone).toArray())
+      part.uv.push(run[k]*stitches/run[length], v)
+      each?.(a, p)
+      ties.push([skinIndex?.array.subarray(i*4, i*4+4), skinWeight?.array.subarray(i*4, i*4+4)])
+      if (k && j) part.index.push(b-1, a-1, a, b-1, a, b)
+    }
+  }
+}
+
 // Fold back each raw opening onto the garment along its local tangent plane.
 // Use a single draw for all turned edges. The duplicated last column closes
 // the stitch repeat without changing the source cut or splitting its weights.
-export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, trousers, trouserDetail, detail }, stored, tucked, spent, tuckedTrousers = false) {
+export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, trousers, trouserDetail, detail, tank, shorts }, stored, tucked, spent, tuckedTrousers = false) {
   const size = height/1.75, thread = [], cuffs = [], swing = []
   const legs = root.getObjectByName('Trousers'), shirt = root.getObjectByName('Shirt')
   const cover = shirt && !tuckedTrousers ? Math.min(...vertices(shirt).map(p => p.y)) : Infinity
@@ -756,7 +782,6 @@ export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, 
     const piece = root.getObjectByName(name)
     if (!piece) continue
     if (spent()) yield
-    const { normal, skinIndex, skinWeight } = piece.geometry.attributes
     const points = vertices(piece)
     const rings = rims(piece.geometry.index.array)
     // Polo and button-up collars, ribbed cuffs and rolls already enclose
@@ -769,6 +794,8 @@ export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, 
       const centre = mean(ring.map(i => points[i]))
       // A short sleeve under a jacket is not drawn.
       if (jacket !== 'none' && name === 'Shirt' && ring !== bottom && centre.y < highest) continue
+      // What is cut off later gets its edges then.
+      if (name === 'Shirt' && tank && ring !== bottom || name === 'Trousers' && shorts && centre.y < highest) continue
       let paint
       if (name === 'Shirt' && ring === bottom) {
         front = paint = yield* hang(root, piece, points, ring, 'hem', null, .18*size, spent)
@@ -783,28 +810,7 @@ export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, 
       // At room distance the trousers end just above the shirt's hem.
       if (name === 'Trousers' && shirt && !tuckedTrousers && detail === 'low' && centre.y === highest) continue
       const dye = name === 'Shirt' && pattern === 'two-tone' && ring !== bottom && centre.y < highest ? secondYarn(piece.material.color) : piece.material.color
-      const length = ring.length, run = [0]
-      for (const [k, i] of ring.entries()) run.push(run[k] + points[i].distanceTo(points[ring[(k+1)%length]]))
-      const stitches = Math.round(run[length]/.0035)
-      const width = name === 'SportsTop' || name === 'Briefs' ? .006 : .011
-      for (let k = 0; k <= length; k++) {
-        if (spent()) yield
-        const i = ring[k%length], p = points[i]
-        const out = new Vector3().fromBufferAttribute(normal, i)
-        const along = points[ring[(k+1)%length]].clone().sub(points[ring[(k+length-1)%length]])
-        const inside = new Vector3().crossVectors(out, along).normalize()
-        // Fraction of binding width, height above surface in mm, dye factor.
-        const profile = detail === 'low' ? [[0, 0, .76], [1, 1.8, .91]] : [[0, 0, .52], [0, 1.5, .76], [.2, 2, 1], [.85, 1.8, .91], [1, -.4, .55]]
-        for (const [j, [v, lift, tone]] of profile.entries()) {
-          const a = ties.length, b = a - profile.length
-          part.position.push(...p.clone().addScaledVector(out, lift/1000).addScaledVector(inside, v*width).toArray())
-          part.colours.push(...dye.clone().multiplyScalar(tone).toArray())
-          part.uv.push(run[k]*stitches/run[length], v)
-          if (paint) thread.push([paint, a, p])
-          ties.push([skinIndex?.array.subarray(i*4, i*4+4), skinWeight?.array.subarray(i*4, i*4+4)])
-          if (k && j) part.index.push(b-1, a-1, a, b-1, a, b)
-        }
-      }
+      yield* bindRim(part, ties, piece, points, ring, { dye, detail, width: name === 'SportsTop' || name === 'Briefs' ? .006 : .011 }, paint && ((a, p) => thread.push([paint, a, p])), spent)
     }
   }
   // Twin-needle topstitch, with a dark entry point and the glint of thread.
