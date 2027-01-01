@@ -428,8 +428,11 @@ export function* growHairSteps(name, { skin, shirt, age, figure, detail = 'high'
       }
       const sway = v => fall.plait ? 3.5*sin(PI*15*v/2) : (fall.wave?.[0] ?? 0)*ease(v, .1, .5)*sin(TAU*(fall.wave?.[1] ?? 0)*v + 1)
       settle(line, j => 3 + ring(j/rows, 0)[1])
+      // Keep the decorative strands and their core together when dressing the neck.
+      sheet.tail = Array.from({ length: rows + 1 }, () => [])
       const tail = (u, v, size, tone) => {
         const j = Math.round(v*rows), along = unit(sub(line[min(rows, j + 1)], line[max(0, j - 1)])), off = unit(sub(line[j], [chest[0], mix(line[j][1], chest[1], .35), chest[2]]))
+        sheet.tail[j].push(sheet.tones.length)
         const side = unit(cross(along, off)), out = cross(side, along), a = TAU*u, [w, t, shade] = ring(v, a)
         const p = line[j].map((q, k) => q + side[k]*(w*size*sin(a) + sway(v)) + out[k]*t*size*cos(a))
         return [...(p[1] < -80 ? clear(p, 1.5) : p), shade*tone]

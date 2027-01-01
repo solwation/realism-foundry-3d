@@ -1004,7 +1004,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   if (spent()) yield
   const skinIndex = lowDetail ? trianglesFor('Skin', root.getObjectByName('Skin').geometry.index.count) : undefined
   if (o.glasses !== 'none' || o.headphones === 'over-ear') yield* dressEars(root, mesh, o, { ...look, eyeY, eyeZ, scale: headScale, ears: earRims(), index: skinIndex }, spent)
-  if (shirt && (o.tie !== 'none' || o.scarf !== 'none')) yield* dressNeck(root, mesh, o, { tie: new Color(clothHex(o.tieColour)), scarf: new Color(clothHex(o.scarfColour)) }, follow, spent)
+  if (shirt && (o.tie !== 'none' || o.scarf !== 'none')) yield* dressNeck(root, mesh, o, { tie: new Color(clothHex(o.tieColour)), scarf: new Color(clothHex(o.scarfColour)) }, follow, spent, hair?.tail)
   if (lowDetail) for (const piece of root.children) if (piece.name !== 'Skin') {
     if (spent()) yield
     const covered = shirt && !tuckedTrousers && piece.name === 'Trousers'

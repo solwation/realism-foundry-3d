@@ -192,15 +192,37 @@ function* loopedScarf({ neck, front, wall, low }, cloth, spent) {
 }
 
 /** Long hair lies over the scarf instead of through it. */
-function* overScarf(hair, mm, { axis, at, deep, tall }, spent) {
+function* overScarf(hair, mm, { axis, at, deep, tall }, spent, tail) {
   const { position } = hair.geometry.attributes
-  for (let i = 0; i < position.count; i++) {
-    if (!(i & 63) && spent()) yield
+  // Loose strands slide radially. For a tied strand return the required
+  // backward travel instead, so that its whole cross-section can move.
+  const fit = (i, tied) => {
     const x = position.getX(i)/mm, y = position.getY(i)/mm, z = position.getZ(i)/mm - axis.z, r = hypot(x, z), [c, h] = at(atan2(x, z)), up = y - h
-    if (up > 110 || up < -170 || r < c - deep - 14) continue
+    if (up > 110 || up < -170 || (!tied && r < c - deep - 14)) return 0
     const inside = abs(up) < tall*1.1 ? sqrt(max(0, 1 - (up/tall/1.1)**2)) : 0, bulge = max(inside, 1 - (up > 0 ? ease(up, 10, 110) : ease(-up, 10, 170)))
     const least = c + (deep + 5)*(2*bulge - 1)
-    if (r < least) position.setXYZ(i, x*least/r*mm, y*mm, (axis.z + z*least/r)*mm)
+    if (r >= least) return 0
+    if (tied) return z + sqrt(least*least - x*x)
+    position.setXYZ(i, x*least/r*mm, y*mm, (axis.z + z*least/r)*mm)
+  }
+  const first = tail?.[0][0], last = tail?.at(-1).at(-1)
+  for (let i = 0; i < position.count; i++) {
+    if (!(i & 63) && spent()) yield
+    if (!tail || i < first || i > last) fit(i, false)
+  }
+  // The tail hangs down the back. Translate each ring by the distance
+  // its innermost point needs to travel, keeping the ring round.
+  let shift = 0, lastY = 0, length = 0
+  if (tail) for (const ring of tail) {
+    if (spent()) yield
+    const y = position.getY(ring[0])
+    // Keep the root in the hair band and bend away over the first 50 mm.
+    if (lastY) length += abs(y - lastY)
+    const bend = ease(length, 0, 50*mm)
+    // Below the loop the tail falls past the collar before returning to the back.
+    shift = max(shift - .15*abs(y - lastY), ...ring.map(i => fit(i, true)*mm*bend))
+    lastY = y
+    if (shift) for (const i of ring) position.setZ(i, position.getZ(i) - shift)
   }
   position.needsUpdate = true
 }
@@ -209,7 +231,7 @@ function* overScarf(hair, mm, { axis, at, deep, tall }, spent) {
 const lying = front => (x, y, otherwise = -Infinity) => { const z = front(x, y); return Number.isFinite(z) ? z : otherwise }
 
 /** Puts a tie and a scarf on a dressed person from people.js before it takes its pose. dyes holds their two colours. */
-export function* dressNeck(root, mesh, o, dyes, follow, spent) {
+export function* dressNeck(root, mesh, o, dyes, follow, spent, tail) {
   const mm = o.height/1750, low = o.detail === 'low', shirt = root.getObjectByName('Shirt'), collar = root.getObjectByName('Tailoring')
   const scaled = piece => vertices(piece).map(p => p.divideScalar(mm)), points = scaled(shirt), index = [...shirt.geometry.index.array]
   const neck = neckOf(index, points), throat = neck.filter(p => p.z > 0).reduce((a, b) => abs(b.x) < abs(a.x) ? b : a)
@@ -250,6 +272,6 @@ export function* dressNeck(root, mesh, o, dyes, follow, spent) {
     }
     const loop = yield* loopedScarf({ neck, front: lying(frontAt(drawn, worn, 125)), wall, low }, cloth, spent), hair = root.getObjectByName('Hair')
     yield* put('Scarf', cloth, woven('wool ' + o.scarfPattern, dyes.scarf, 72, (u, v) => [wool[o.scarfPattern](u, v), .84 + .16*abs(sin(PI*12*u)) - .05*cos(tau*18*v)]), { name: 'wool', roughness: .95 })
-    if (hair) yield* overScarf(hair, mm, loop, spent)
+    if (hair) yield* overScarf(hair, mm, loop, spent, tail)
   }
 }

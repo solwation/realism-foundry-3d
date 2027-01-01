@@ -75,6 +75,31 @@ test('a scarf goes round the neck on the shoulders, and long hair lies over it',
   assert.ok(after.every((p, i) => p.distanceTo(before[i]) < 75))
 })
 
+test('tails and plaits retain their depth over a scarf and clear the collar', () => {
+  // Intersect the actual triangle edges with a horizontal plane, even on the coarse mesh.
+  function section(root, y) {
+    const points = placed(root, 'Hair'), { index } = part(root, 'Hair').geometry, slice = []
+    for (let i = 0; i < index.count; i += 3) for (let k = 0; k < 3; k++) {
+      const a = points[index.getX(i + k)], b = points[index.getX(i + (k + 1)%3)]
+      if ((a.y < y) !== (b.y < y)) slice.push(a.clone().lerp(b, (y - a.y)/(b.y - a.y)))
+    }
+    const z = slice.map(p => p.z)
+    return { slice, depth: Math.max(...z) - Math.min(...z) }
+  }
+  for (const detail of ['low', 'high']) for (const hair of ['low-tail', 'plait', 'high-tail']) {
+    const options = { height: 1.75, figure: 0, jacket: 'blazer', hair, detail }
+    const plain = human(options).root, { root } = human({ ...options, scarf: 'loop' })
+    const cloth = drawn(root, 'Scarf', 'Jacket', 'Tailoring'), inward = new Vector3(0, 0, 1)
+    // Rear edge of the collar, lower loop, middle of the scarf.
+    for (const y of [1475, 1480, 1520]) {
+      const before = section(plain, y), after = section(root, y), what = hair + ' ' + detail + ' at ' + y
+      assert.ok(before.depth > 10 && after.depth >= .8*before.depth, what + ': ' + after.depth + ' of ' + before.depth)
+      const gap = Math.min(...after.slice.map(p => hit(cloth, new Vector3(p.x, y, -400), inward) - 400 - p.z))
+      assert.ok(gap > 0, what + ' clearance ' + gap)
+    }
+  }
+})
+
 test('without them a person is the same, and with them only long hair moves', () => {
   const plain = human({ ...base, hair: 'bob' }).root, colours = human({ ...base, hair: 'bob', tieColour: 'red', tiePattern: 'dots', scarfColour: 'green', scarfPattern: 'checks' }).root, worn = human({ ...base, hair: 'bob', tie: 'bow', scarf: 'loop' }).root
   assert.deepEqual(colours.children.map(m => m.name), plain.children.map(m => m.name))
