@@ -83,3 +83,35 @@ test('cut hems and their bindings leave no joint in a slot that rounds to zero w
     }
   }
 })
+
+/** The edges of the bare skin that only one triangle uses, once vertices closer than a tenth of a millimetre are one. */
+function openEdges(root) {
+  const at = new Map(), all = [], edges = new Map(), step = 1e-4
+  const id = p => {
+    const c = p.toArray().map(x => Math.round(x/step))
+    for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) { const i = at.get([c[0] + x, c[1] + y, c[2] + z].join()); if (i !== undefined && all[i].distanceTo(p) < step) return i }
+    at.set(c.join(), all.length)
+    return all.push(p) - 1
+  }
+  for (const name of ['Skin', 'Shoulders', 'Arms']) {
+    const mesh = part(root, name), ids = points(mesh).map(id), { array } = mesh.geometry.index
+    for (let i = 0; i < array.length; i += 3) for (let k = 0; k < 3; k++) {
+      const [a, b] = [ids[array[i + k]], ids[array[i + (k + 1)%3]]].sort((a, b) => a - b), key = a + ' ' + b
+      if (a !== b) edges.set(key, [(edges.get(key)?.[0] ?? 0) + 1, all[a].clone().lerp(all[b], .5)])
+    }
+  }
+  return [...edges.values()].filter(([n]) => n === 1).map(([, middle]) => middle)
+}
+
+test('the skin is whole beside and just under a tank top, also as the arms move', () => {
+  for (const [make, body] of [[human, {}], [human, { figure: 0 }], [human, { weight: 1, muscle: 1 }], [child, { age: 5 }], [child, { age: 13 }]]) for (const detail of ['high', 'medium', 'low']) {
+    const { root } = make({ ...body, detail, top: 'tank-top', hair: 'none', skeleton: 'humanoid' }), what = JSON.stringify({ ...body, detail })
+    root.updateMatrixWorld(true)
+    const shirt = part(root, 'Shirt'), cloth = points(shirt), low = Math.min(...cloth.map(p => p.y)) + .1, rim = rims(shirt.geometry.index.array).flat().map(i => cloth[i]).filter(p => p.y > low), still = openEdges(root)
+    const near = Math.min(...still.map(p => Math.min(...rim.map(r => r.distanceTo(p)))))
+    assert.ok(near > (make === human ? .03 : .018), `an open edge lies ${near} m from an opening ${what}`)
+    for (const side of ['left', 'right']) part(root, side + 'UpperArm').rotation.set(-.6, 0, side === 'left' ? -1.2 : 1.2)
+    root.updateMatrixWorld(true)
+    assert.equal(openEdges(root).length, still.length, 'the skin opens as the arms rise ' + what)
+  }
+})

@@ -851,10 +851,11 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
   // Under a jacket a tank top is a T-shirt. Nothing else of it shows.
   const shorts = trousers && o.bottom === 'shorts', tank = shirt && o.top === 'tank-top' && o.jacket === 'none', sewn = { ...outfit, top: o.top === 'tank-top' ? 't-shirt' : o.top, tank, shorts, loose: o.bottom === 'wide' }
   const chest = !shirt && o.figure >= bareChestFrom
+  // The skin of a tank top is the whole chest, so that it has no edge at the armholes. What lies deep under the cloth is left out at the end.
   const worn = isChild
-    ? { skin: true, shirt: true, trousers: true, feet: true, shoulders: tank, arms: tank, legs: shorts }
-    : { skin: true, shirt, trousers, shoes: classic, soles: classic, chest,
-      sportsTop: !shirt && !chest, shoulders: tank || !shirt && !chest, arms: tank || !shirt, midriff: !shirt, tuck: !shirt && trousers,
+    ? { skin: true, shirt: true, trousers: true, feet: true, chest: tank, arms: tank, legs: shorts }
+    : { skin: true, shirt, trousers, shoes: classic, soles: classic, chest: chest || tank,
+      sportsTop: !shirt && !chest, shoulders: !shirt && !chest, arms: tank || !shirt, midriff: !shirt, tuck: !shirt && trousers,
       briefs: !trousers, legs: !trousers || shorts, ankles: (!trousers || shorts) && classic, feet: !classic }
   const { parts: cuts, bones: list, carried } = yield* readBody(spent), parts = cuts.filter(p => worn[p.name])
   yield* layFace(spent)
@@ -947,7 +948,16 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
   if (hanging && bones) skirtBones(bones, hanging)
   if (spent()) yield
   const hem = shirt && trousers ? yield* hemTies(spent) : undefined
-  const neck = shirt && bones ? yield* neckTies(spent) : undefined
+  let neck = shirt && bones ? yield* neckTies(spent) : undefined
+  if (neck && tank) {
+    // The skin by the neck follows the cloth. Bare skin that it is sewn to has to follow with it, or a slit opens as an arm moves.
+    const sewn = new Map([...neck].map(([i, tie]) => [points.subarray(3*i, 3*i + 3).join(), tie]))
+    neck = new Map(neck)
+    for (const { name, first, count } of parts) if (name === 'chest' || name === 'arms') for (let i = first; i < first + count; i++) {
+      const tie = sewn.get(points.subarray(3*i, 3*i + 3).join())
+      if (tie) neck.set(i, tie)
+    }
+  }
   const ties = i => hem?.get(i) ?? neck?.get(i) ?? [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
 
   const root = new Group()
@@ -1005,7 +1015,7 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
     if (instep && o.shoeStyle === 'boots') continue
     const surface = (points, normals) => ({ position: pick(points.subarray(3*first, 3*(first + count))), normal: pick(normals.subarray(3*first, 3*(first + count))) })
     const moved = live && name === 'skin' && Object.fromEntries(yield* mapped(faces, face => [face.name, surface(face.points, face.normals)], spent))
-    yield* mesh(instep ? 'Instep' : name[0].toUpperCase() + name.slice(1), { ...surface(points, normals), moved,
+    yield* mesh(instep ? 'Instep' : tank && name === 'chest' ? 'Shoulders' : name[0].toUpperCase() + name.slice(1), { ...surface(points, normals), moved,
       colours: name === 'chest' ? tint : undefined,
       index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: painted(pick(Float32Array.from(look.colours, v => v*skinLayout.gain))), uv: split.uv } }, cloth[name] ?? bare, i => (instep ? footwear.instep(first + i) : undefined) ?? ties(first + (split ? split.of[i] : i)))
   }
