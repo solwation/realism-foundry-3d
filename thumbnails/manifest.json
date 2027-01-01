@@ -39,7 +39,7 @@
     },
     "examples/bedside-chest.glb": {
       "thumbnail": "thumbnails/bedside-chest.webp",
-      "hash": "76edf3eb24914766c8f89bc4ee2c719c"
+      "hash": "4d0dfd6604490b8072f45496566eea08"
     },
     "examples/beer-mug.glb": {
       "thumbnail": "thumbnails/beer-mug.webp",
@@ -269,6 +269,10 @@
       "thumbnail": "thumbnails/secretary.webp",
       "hash": "9eb89206dae08d1b06e32465c145164b"
     },
+    "examples/seven-drawers.glb": {
+      "thumbnail": "thumbnails/seven-drawers.webp",
+      "hash": "94c465006ccb3b674f09170a11c0c1e7"
+    },
     "examples/shaker.glb": {
       "thumbnail": "thumbnails/shaker.webp",
       "hash": "0026ba27c9332e0f4d31cc7f885cf9ad"
@@ -316,6 +320,10 @@
     "examples/triangular-bottle.glb": {
       "thumbnail": "thumbnails/triangular-bottle.webp",
       "hash": "5c4ab2028d1eb91fb7c34c0afa5a595b"
+    },
+    "examples/tv-bench.glb": {
+      "thumbnail": "thumbnails/tv-bench.webp",
+      "hash": "a6b514a02d0f8ae0ac6dd8eed747740f"
     },
     "examples/waistcoat.glb": {
       "thumbnail": "thumbnails/waistcoat.webp",

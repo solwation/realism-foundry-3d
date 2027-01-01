@@ -4486,21 +4486,61 @@ spot in the coordinates of `root`, for the host's own lights. On a loaded model 
 
 ## Chest of drawers
 
-A chest without handles. A recessed gap above each front is the grip. The origin is on
-the floor under the middle of the chest and the drawers open toward +Z. Step is how
-much taller each front is than the one above, and open slides the top drawer out.
-The defaults are a white bedside chest, 35 × 40 × 49 cm.
+The default is a white bedside chest, 35 × 40 × 49 cm. The origin is on
+the floor at the centre of the closed footprint. Drawers open toward +Z.
+Inspect from about 1–3 m. Sizes below are width × depth × height in metres.
 
 ```sh
 node tools/make.js chest out/chest.glb '{"width":0.8,"depth":0.48,"height":1.2,"drawers":5,"step":1.1,"colour":"blackBrown"}'
+node tools/make.js chest out/bench.glb '{"width":1.8,"depth":0.42,"height":0.74,"rows":"3,3","heights":"0.256,0.376","base":"legs","grip":"none","front":"oak","contents":"both"}'
+node tools/make.js chest out/tall.glb '{"width":0.8,"depth":0.47,"height":1.22,"rows":"2,2,1,1,1","step":1,"colour":"charcoal","grip":"slot"}'
 ```
 
-Fronts lower than 8 cm are refused, so a low chest takes fewer drawers.
+- By default `drawers` gives the number of single fronts and `step` is the
+  height ratio of successive fronts going down. A nonempty `rows` replaces
+  `drawers`. Enter one count per row from the top, separated by commas.
+  Use up to seven rows with one to four equal bays per row. Each needs
+  15 cm of width including sides. Fronts need at least 8 cm of height.
+- A nonempty `heights` replaces `step`. Enter each visible front height in
+  metres, separated by commas. Their sum must equal the height left after
+  subtracting the base, exposed top and gaps in the table below. The TV
+  bench's 260 and 380 mm rows each allow for 4 mm between fronts.
+- `base` selects a plinth or 100 mm legs with supports under the bottom
+  divisions. `colour` sets the case. `front` matches it by default or takes
+  a separate colour or `oak`. The latter cuts every front from a different
+  place on the shared veneer, with horizontal grain and a satin coat.
+- Optional `contents` travel with the drawer. `games` fills the bottom left,
+  `throws` the bottom right. With `both` and a single bottom drawer the
+  throws go one drawer higher. At least two drawers are required for both.
+  The saved bench includes both. Use `none` for empty drawers. The games
+  have blank labels. The boxes and folded textiles are original procedural
+  props covered by the repository licence.
 
-Select the chest sync module. `chest(options)` returns `root`, `drawers`, `slide(index, 0.7)`,
-`top` and `footprint`. Each drawer is its own node, `Drawer1` from the top, with `travel`
-in metres and `space`, the room inside in the chest's coordinates with the drawer shut.
-Parent the contents to the node, and they follow it. Both are also extras in a saved GLB.
+| Grip | Plinth | Exposed top | Gap per row |
+| --- | ---: | ---: | ---: |
+| gap above chamfer | 69 mm | 15 mm (16 mm on legs) | 32 mm |
+| slot through front | 90 mm | 20 mm | 8 mm |
+| none, overlay front | 69 mm | 0 mm | 4 mm |
+
+Select the `chest` sync module. It brings the veneer and its TypeScript
+finish dependency. `chest(options)` returns `root`, `drawers`, `slide(index,
+amount)`, `top` and `footprint`. The top has `x` and `z` intervals and a
+single `y`. It stops behind overlay fronts. The footprint has `x0`, `x1`,
+`z0` and `z1`. Both are also on `Chest.userData` in newly exported files.
+
+Drawers run left to right from the top row down. `open` sets the first
+drawer. `slide(0, 0.7)` sets it to 70% extension. Each entry has a named node
+(`Drawer1` first), `front`, `travel` in metres and `space`, the clear x, y and
+z intervals in closed chest coordinates. Attach custom contents to the node.
+Travel and space are also in the node's GLB extras. After GLTFLoader,
+`slideDrawer(gltf.scene, 3, 1)` from the same module fully opens the bench's
+bottom left drawer. It moves 262.5 mm. The dark chest's drawers move 300 mm.
+
+| Saved layout | High triangles | Low triangles |
+| --- | ---: | ---: |
+| Bedside chest | 536 | 248 |
+| TV bench with games and throws | 4,800 | 1,056 |
+| Seven drawers | 3,168 | 992 |
 
 ## Curtain
 
