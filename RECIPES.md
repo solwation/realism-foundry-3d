@@ -1393,6 +1393,47 @@ sum on the CPU. Options that change the shape need a fleet each. Lit lamps add t
 `bicycleRack({ detail })` is the wheel holder alone, with its geometry, for a row of them.
 Parking, riding, sound and sharing stay in the host.
 
+### E-scooter
+
+A rental scooter of no particular make, with ten-inch wheels. It has the bicycle's axes,
+origin and shared parts. Select the `escooter` module.
+
+```sh
+npm run make -- escooter scooter.glb '{"colour":"purple","stem":"black","stand":"down"}'
+```
+
+| Option | Default | Allowed | |
+| --- | --- | --- | --- |
+| height | 1.1 m | 0.95–1.2 | Ground to grips |
+| colour | teal | a name or `#rrggbb` | Names are in the catalog |
+| stem | painted | painted, black, silver | Stem, neck and fork. The deck keeps the colour |
+| lights | off | off, on, none | |
+| display | on | on, off | On is a surface of its own with a picture |
+| stand | folded | folded, down, none | Down leans the scooter 9° to the left |
+| hatch | 0 | 0–1 | The service hatch on the stem, from closed to open |
+| steer | 0 | −1 to 1 | 50° to the right or left |
+| detail | high | high, low, far | About 25,000, 620 and 260 triangles |
+
+```js
+import { escooter, openHatch, poseCycle, scooterScreen } from './src/realism-foundry-3d/escooter.js'
+const { root, places } = escooter({ colour: 'teal' })
+poseCycle(root, { wheel: -distance/places.wheelRadius, steer: .1 })
+openHatch(root, .5)
+const { material } = root.getObjectByName('Steering-Display')
+material.emissiveMap.dispose()
+material.emissiveMap = scooterScreen({ speed: 18, charge: .6 })
+```
+
+`RearWheel`, `FrontWheel`, `Steering` and `Hatch` are nodes, also in a saved file. Any
+texture fits the display: its top is away from the rider. Change it only when the number
+changes. `places` holds the deck's standing room, hands, display, hatch, bell, wheels,
+steering axis, footprint and lean.
+
+`escooterFleet({ detail: 'low' })` is the same as `bicycleFleet` and is one draw, since
+the colour is in the geometry. Use one fleet for each colour. With `display: 'on'` it
+has one more layer. Its hatches stay closed, so swap in an `escooter` for the one that is
+being serviced.
+
 ### Loft bed
 
 Select the `loftBed` sync module. The [clear desk](examples/loft-bed.glb)

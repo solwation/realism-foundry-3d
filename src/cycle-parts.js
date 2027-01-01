@@ -17,7 +17,7 @@ const unit = a => { const l = hypot(...a) || 1; return a.map(v => v/l) }
 const finishes = {
   steel: [0xc3c7ca, .3, 1], chrome: [0xdcdfe2, .14, 1], alloy: [0xb4b7ba, .42, 1], dark: [0x2a2b2d, .45, .85], chain: [0x8d8a84, .38, 1], pins: [0x55524d, .5, 1],
   zinc: [0xa9aeb1, .55, .9], rubber: [0x1b1b1c, .88, 0], wall: [0x232324, .7, 0], stripe: [0xb9bcb9, .35, 0], plastic: [0x1d1e20, .5, 0], black: [0x131416, .28, 0], grip: [0x202021, .8, 0],
-  leather: [0x1e1c1b, .52, 0], tan: [0x8a5330, .55, 0], cable: [0x161718, .45, 0], red: [0xa3120f, .2, 0], amber: [0xd9780f, .25, 0], clear: [0xe9ece9, .15, 0], tape: [0x1f2021, .95, 0], screen: [0x0d1512, .12, 0]
+  leather: [0x1e1c1b, .52, 0], tan: [0x8a5330, .55, 0], cable: [0x161718, .45, 0], red: [0xa3120f, .2, 0], amber: [0xd9780f, .25, 0], clear: [0xe9ece9, .15, 0], tape: [0x1f2021, .95, 0], screen: [0x0d1512, .12, 0], enamel: [0xffffff, .32, .05], board: [0x1d5a3c, .5, 0]
 }
 const names = Object.keys(finishes)
 export const cycleFinishes = names
@@ -83,39 +83,43 @@ function spokeMap(hub, rim, reach) {
 }
 
 /** The materials of one vehicle. Paint is the host's to tint. `lit` is for lamps that are on. */
-export function cycleMaterials(colour, { high = true, wheel } = {}) {
+export function cycleMaterials(colour, { high = true, wheel, display } = {}) {
   const made = {}
   const make = {
     paint: () => high ? new MeshPhysicalMaterial({ name: 'Paint', color: colour, roughness: .38, clearcoat: .8, clearcoatRoughness: .12, side: DoubleSide }) : new MeshStandardMaterial({ name: 'Paint', color: colour, roughness: .3, metalness: .05, side: DoubleSide }),
     trim: () => new MeshStandardMaterial({ name: 'Trim', vertexColors: true, roughness: 1, metalness: 1, roughnessMap: finishMap(), metalnessMap: finishMap(), side: DoubleSide }),
     tyre: () => new MeshStandardMaterial({ name: 'Tyre', color: finishes.rubber[0], roughness: .88, normalMap: treadMap() }),
     spokes: () => new MeshStandardMaterial({ name: 'Spokes', color: finishes.steel[0], roughness: .35, metalness: .8, map: spokeMap(wheel.flange, wheel.rim, wheel.reach), transparent: true, depthWrite: false, side: DoubleSide }),
+    display: () => { const map = display(); return new MeshStandardMaterial({ name: 'Display', color: 0x000000, emissive: 0xffffff, emissiveMap: map, roughness: .12 }) },
     lit: () => new MeshStandardMaterial({ name: 'LampLight', color: 0xfff3dc, emissive: 0xffe6bd, emissiveIntensity: 2.4, roughness: .3 }),
-    litRed: () => new MeshStandardMaterial({ name: 'TailLight', color: 0xff2a1c, emissive: 0xff1a10, emissiveIntensity: 1.8, roughness: .3 })
+    litRed: () => new MeshStandardMaterial({ name: 'TailLight', color: 0xd01510, emissive: 0xff0a04, emissiveIntensity: 1.1, roughness: .3 })
   }
   return name => made[name] ??= make[name]()
 }
-const layers = ['paint', 'trim', 'tyre', 'spokes', 'lit', 'litRed']
+const layers = ['paint', 'trim', 'tyre', 'spokes', 'display', 'lit', 'litRed']
 
 /** Points of a smooth line through `points`. */
 export const curve = (points, n, closed = false) => new CatmullRomCurve3(points.map(p => new Vector3(...p)), closed, 'centripetal').getPoints(n).map(p => p.toArray())
 
 /**
  * Collects pieces for the parts of a vehicle. `on(part)` chooses where the next ones go. A finish is 'paint', one
- * of cycleFinishes, or the name of a layer with its own material.
+ * of cycleFinishes, or the name of a layer with its own material. With `body`, a colour, the paint goes in with the
+ * other finishes, which saves a draw.
  */
-export function cyclePieces() {
+export function cyclePieces({ body } = {}) {
   const parts = {}
   let now
   const add = (finish, g) => {
+    const own = finish === 'paint' && body !== undefined
+    if (own) finish = 'enamel'
     const layer = layers.includes(finish) ? finish : 'trim', list = (now[layer] ??= [])
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', layer === 'tyre' && 'tangent'].includes(k)) g.deleteAttribute(k)
     const n = g.attributes.position.count
     if (layer === 'trim') {
-      const c = new Color(finishes[finish][0]).toArray(), at = (names.indexOf(finish) + .5)/names.length
+      const c = new Color(own ? body : finishes[finish][0]).toArray(), at = (names.indexOf(finish) + .5)/names.length
       g.setAttribute('color', new BufferAttribute(Float32Array.from({ length: 3*n }, (_, i) => c[i % 3]), 3))
       g.setAttribute('uv', new BufferAttribute(Float32Array.from({ length: 2*n }, (_, i) => i % 2 ? .5 : at), 2))
-    } else if (!['tyre', 'spokes'].includes(layer)) g.deleteAttribute('uv')
+    } else if (!['tyre', 'spokes', 'display'].includes(layer)) g.deleteAttribute('uv')
     list.push(g)
     return g
   }
@@ -187,9 +191,64 @@ export function cyclePieces() {
         m.index.push(a, b, c, a, c, d)
       })
       return add(finish, m.geometry())
+    },
+    /**
+     * A block with rounded corners. `frame` puts its own axes in the vehicle. `rows` are [inset, height] of bands from one end to the
+     * other, or [inset, height, 1] where the next band goes on smoothly, and may go back down inside. `n` is the steps of a corner.
+     */
+    block(finish, [w, h, r], rows, frame, n = 1, ends = [true, true]) {
+      const m = mesher(), put = (p, q) => m.put(new Vector3(...p).applyMatrix4(frame).toArray(), new Vector3(...q).transformDirection(frame).toArray())
+      const line = inset => [0, 1, 2, 3].flatMap(k => Array.from({ length: n + 1 }, (_, i) => {
+        const a = TAU/4*(k + i/n), q = max(0, r - inset), sx = k === 0 || k === 3 ? 1 : -1, sy = k < 2 ? 1 : -1
+        return [sx*(w/2 - inset - q) + q*cos(a), sy*(h/2 - inset - q) + q*sin(a), cos(a), sin(a)]
+      }))
+      const slope = i => { const a = rows[i], b = rows[i + 1]; return unit([b[1] - a[1], b[0] - a[0]]) }, count = 4*(n + 1)
+      for (const [k, s] of [[0, -1], [rows.length - 1, 1]]) if (ends[s > 0 ? 1 : 0]) {
+        const ring = line(rows[k][0]).map(([x, y]) => put([x, y, rows[k][1]], [0, 0, s]))
+        for (let i = 1; i < count - 1; i++) m.index.push(ring[0], ...(s > 0 ? [ring[i], ring[i + 1]] : [ring[i + 1], ring[i]]))
+      }
+      for (let i = 0; i < rows.length - 1; i++) {
+        const normal = k => unit([0, 1].map(j => slope(i)[j] + (rows[k][2] && k > 0 && k < rows.length - 1 ? slope(k === i ? i - 1 : i + 1)[j] : 0)))
+        const [a, b] = [i, i + 1].map(k => { const [o, z] = normal(k); return line(rows[k][0]).map(([x, y, u, v]) => put([x, y, rows[k][1]], [u*o, v*o, z])) })
+        for (let j = 0; j < count; j++) { const k = (j + 1) % count; m.index.push(a[j], a[k], b[k], a[j], b[k], b[j]) }
+      }
+      return add(finish, m.geometry())
     }
   }
   return kit
+}
+
+/** A tyre close up. The crown carries the tread. The walls are plain, with a reflecting stripe unless `stripe` is false. */
+export function rubber(kit, at, { radius, tyre, segs, stripe = true }) {
+  const half = tyre/2, middle = radius - half
+  const round = (from, to, n) => Array.from({ length: n + 1 }, (_, i) => { const a = from + (to - from)*i/n; return [middle + half*cos(a), half*sin(a)] })
+  const crown = mesher(), row = round(-1.25, 1.25, 10), turns = Math.round(50*TAU*radius)
+  let last
+  for (let k = 0; k <= segs; k++) {
+    const a = TAU*(k % segs)/segs, now = row.map(([r, z]) => crown.put([r*cos(a), r*sin(a), z], [(r - middle)*cos(a), (r - middle)*sin(a), z]))
+    if (last) crown.strip(now, last)
+    last = now
+  }
+  const g = crown.geometry(), uv = g.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, turns*Math.floor(i/row.length)/segs, (i % row.length)/(row.length - 1))
+  // Files with a normal map need tangents: along u round the wheel, with the sign that makes v the other axis.
+  const { position: p, normal: n } = g.attributes, next = row.length, tangent = new Float32Array(4*p.count)
+  for (let i = 0; i < p.count; i++) {
+    const a = TAU*Math.floor(i/next)/segs, t = [-sin(a), cos(a), 0], j = i % next === next - 1 ? i - 1 : i, v = cross([n.getX(i), n.getY(i), n.getZ(i)], t)
+    tangent.set([...t, v[0]*(p.getX(j + 1) - p.getX(j)) + v[1]*(p.getY(j + 1) - p.getY(j)) + v[2]*(p.getZ(j + 1) - p.getZ(j)) < 0 ? -1 : 1], 4*i)
+  }
+  g.setAttribute('tangent', new BufferAttribute(tangent, 4))
+  kit.add('tyre', g.translate(...at))
+  for (const s of [-1, 1]) for (const [finish, a, b, n] of [['wall', 1.25, 1.62, 2], [stripe ? 'stripe' : 'wall', 1.62, 1.86, 1], ['wall', 1.86, 2.5, 3]]) {
+    const wall = mesher(), line = round(s*a, s*b, n)
+    let before
+    for (let k = 0; k <= segs; k++) {
+      const t = TAU*(k % segs)/segs, now = line.map(([r, z]) => wall.put([r*cos(t), r*sin(t), z], [(r - middle)*cos(t), (r - middle)*sin(t), z]))
+      if (before) s > 0 ? wall.strip(now, before) : wall.strip(before, now)
+      before = now
+    }
+    kit.add(finish, wall.geometry().translate(...at))
+  }
 }
 
 /**
@@ -201,35 +260,7 @@ export function wheel(kit, at, { radius = .35, tyre = .04, rim = 'alloy', hub = 
   const sizes = { flange: .024, rim: seat - .008, reach: seat + .012 }
   const ring = (finish, corners) => kit.spin(finish, corners, segs, at)
   if (high) {
-    // The crown carries the tread. The walls are plain, with a reflecting stripe.
-    const round = (from, to, n) => Array.from({ length: n + 1 }, (_, i) => { const a = from + (to - from)*i/n; return [middle + half*cos(a), half*sin(a)] })
-    const crown = mesher(), row = round(-1.25, 1.25, 10), turns = 110
-    let last
-    for (let k = 0; k <= segs; k++) {
-      const a = TAU*(k % segs)/segs, now = row.map(([r, z]) => crown.put([r*cos(a), r*sin(a), z], [(r - middle)*cos(a), (r - middle)*sin(a), z]))
-      if (last) crown.strip(now, last)
-      last = now
-    }
-    const g = crown.geometry(), uv = g.attributes.uv
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, turns*Math.floor(i/row.length)/segs, (i % row.length)/(row.length - 1))
-    // Files with a normal map need tangents: along u round the wheel, with the sign that makes v the other axis.
-    const { position: p, normal: n } = g.attributes, next = row.length, tangent = new Float32Array(4*p.count)
-    for (let i = 0; i < p.count; i++) {
-      const a = TAU*Math.floor(i/next)/segs, t = [-sin(a), cos(a), 0], j = i % next === next - 1 ? i - 1 : i, v = cross([n.getX(i), n.getY(i), n.getZ(i)], t)
-      tangent.set([...t, v[0]*(p.getX(j + 1) - p.getX(j)) + v[1]*(p.getY(j + 1) - p.getY(j)) + v[2]*(p.getZ(j + 1) - p.getZ(j)) < 0 ? -1 : 1], 4*i)
-    }
-    g.setAttribute('tangent', new BufferAttribute(tangent, 4))
-    kit.add('tyre', g.translate(...at))
-    for (const s of [-1, 1]) for (const [finish, a, b, n] of [['wall', 1.25, 1.62, 2], ['stripe', 1.62, 1.86, 1], ['wall', 1.86, 2.5, 3]]) {
-      const wall = mesher(), line = round(s*a, s*b, n)
-      let before
-      for (let k = 0; k <= segs; k++) {
-        const t = TAU*(k % segs)/segs, now = line.map(([r, z]) => wall.put([r*cos(t), r*sin(t), z], [(r - middle)*cos(t), (r - middle)*sin(t), z]))
-        if (before) s > 0 ? wall.strip(now, before) : wall.strip(before, now)
-        before = now
-      }
-      kit.add(finish, wall.geometry().translate(...at))
-    }
+    rubber(kit, at, { radius, tyre, segs })
     ring(rim, [[seat + .006, -.0125], [seat - .004, -.0125, .002], [seat - .018, -.006, .003], [seat - .018, .006, .003], [seat - .004, .0125, .002], [seat + .006, .0125]])
     const wires = mesher()
     for (const s of [-1, 1]) for (const [[r, a], [q, b]] of lacing(18, hub[0], seat - .016, s*.25)) {
@@ -269,21 +300,22 @@ export function lathe(profile, segs) {
 }
 
 // Part numbers in the merged mesh. A steered part also turns with the handlebar.
-const numbers = { Frame: [0, 0], Steering: [0, 1], RearWheel: [1, 0], FrontWheel: [2, 1], Crank: [3, 0], PedalLeft: [4, 0], PedalRight: [5, 0] }
+const numbers = { Frame: [0, 0], Steering: [0, 1], RearWheel: [1, 0], FrontWheel: [2, 1], Crank: [3, 0], PedalLeft: [4, 0], PedalRight: [5, 0], Hatch: [0, 1] }
 
 /**
  * Nodes with the pieces of a kit. `pivots` holds the centres [x, y] of rear, front, crank, left and right pedal at rest, and
- * steer: { at: [x, y], axis: [x, y] }. Returns root and turn({ wheel, crank, steer }) in radians about +Z, +Z and the steering axis.
+ * steer: { at: [x, y], axis: [x, y] }, and hatch [x, y, z] where a lid on the stem has its hinge. Returns root and turn({ wheel, crank, steer }) in radians about +Z, +Z and the steering axis.
  */
 export function cycleModel(name, parts, pivots, material) {
   const root = new Group(), nodes = {}, tilt = Math.atan2(-pivots.steer.axis[0], pivots.steer.axis[1])
   root.name = name
-  const node = (name, parent, x, y, turn = 0) => { const g = new Group(); g.name = name; g.position.set(x, y, 0); g.rotation.z = turn; parent.add(g); return nodes[name] = g }
+  const node = (name, parent, x, y, turn = 0, z = 0) => { const g = new Group(); g.name = name; g.position.set(x, y, z); g.rotation.z = turn; parent.add(g); return nodes[name] = g }
   node('Frame', root, 0, 0)
   node('SteeringAxis', root, ...pivots.steer.at, tilt)
   node('Steering', nodes.SteeringAxis, 0, 0)
-  const spot = new Vector3(pivots.front[0] - pivots.steer.at[0], pivots.front[1] - pivots.steer.at[1], 0).applyAxisAngle(new Vector3(0, 0, 1), -tilt)
-  node('FrontWheel', nodes.Steering, spot.x, spot.y)
+  const spot = ([x, y]) => new Vector3(x - pivots.steer.at[0], y - pivots.steer.at[1], 0).applyAxisAngle(new Vector3(0, 0, 1), -tilt), hub = spot(pivots.front), hinge = pivots.hatch && spot(pivots.hatch)
+  node('FrontWheel', nodes.Steering, hub.x, hub.y)
+  if (hinge) node('Hatch', nodes.Steering, hinge.x, hinge.y, 0, pivots.hatch[2])
   node('RearWheel', root, ...pivots.rear)
   if (pivots.crank) {
     node('Crank', root, ...pivots.crank)
@@ -321,6 +353,19 @@ export function cycleGeometries(parts) {
     if (list.length) out[layer] = mergeGeometries(list)
   }
   return out
+}
+
+/** Those geometries with their materials, one draw each. */
+export const cycleLayers = (parts, material) => Object.entries(cycleGeometries(parts)).map(([name, geometry]) => ({ name, geometry, material: material(name) }))
+
+/** Fills in the defaults. Each option has to be one of its choices, inside its limits, or for `colour` a name or #rrggbb. */
+export function cycleOptions(options, { defaults, choices, limits, colours }) {
+  for (const [key, value] of Object.entries(options)) {
+    if (!Object.hasOwn(defaults, key)) throw RangeError('Unknown option ' + key)
+    const ok = key === 'colour' ? Object.hasOwn(colours, value) || /^#[0-9a-f]{6}$/i.test(value) : limits[key] ? Number.isFinite(value) && value >= limits[key][0] && value <= limits[key][1] : choices[key].includes(value)
+    if (!ok) throw RangeError('Check ' + key)
+  }
+  return { ...defaults, ...options }
 }
 
 /** Where a vertex at `p` goes, given its cyclePart and the three angles. The shader below does the same. */

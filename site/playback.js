@@ -75,6 +75,11 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     demo('Ride', turn('RearWheel', 'rotateZ', wheel), turn('FrontWheel', 'rotateZ', wheel), turn('Crank', 'rotateZ', crank),
       ...['PedalLeft', 'PedalRight'].map(name => turn(name, 'rotateZ', t => -crank(t))), turn('Steering', 'rotateY', t => .12 * sin(t)))
   }
+  if (kind === 'escooter') {
+    const roll = t => -2 * tau * t
+    demo('Ride', turn('RearWheel', 'rotateZ', roll), turn('FrontWheel', 'rotateZ', roll), turn('Steering', 'rotateY', t => .15 * sin(t)))
+    demo('Service hatch', turn('Hatch', 'rotateY', t => 2 * cycle(t) * (options.hatch ? -options.hatch : 1)))
+  }
   if (kind === 'secretary') {
     // From the pose it has, so a saved open flap closes and opens again.
     const turned = name => { const r = find(name)?.rotation; return r ? Math.abs(name === 'Flap' ? r.x / (Math.PI / 2) : r.y / (Math.PI / 1.8)) : 0 }

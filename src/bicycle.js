@@ -1,5 +1,5 @@
 import { bar, mesher } from './metalwork.js'
-import { along, curve, cycleGeometries, cycleMaterials, cycleModel, cyclePieces, lathe, shift, wheel } from './cycle-parts.js'
+import { along, curve, cycleGeometries, cycleLayers, cycleMaterials, cycleModel, cycleOptions, cyclePieces, lathe, shift, wheel } from './cycle-parts.js'
 
 // A city bicycle. Metres, forward +X, up +Y and the rider's right, with the chain, on +Z.
 // The origin is on the ground halfway between the wheels.
@@ -33,14 +33,8 @@ function layout({ frame, size, post, bars, rack, basket, stand }) {
   return { frame, size, u, n, w, base, rear, front, crank, on, up, head, clamp, saddle, bar, swing, hand, basket, rack, stand }
 }
 
-function check(options) {
-  for (const [key, value] of Object.entries(options)) {
-    if (key === 'colour') { if (!Object.hasOwn(bicycleColours, value) && !/^#[0-9a-f]{6}$/i.test(value)) throw RangeError('Check colour') }
-    else if (limits[key]) { if (!Number.isFinite(value) || value < limits[key][0] || value > limits[key][1]) throw RangeError('Check ' + key) }
-    else if (!choices[key]?.includes(value)) throw RangeError('Check ' + key)
-  }
-}
 const defaults = { frame: 'diamond', size: .53, post: .13, bars: 'swept', colour: 'green', fittings: 'silver', leather: 'black', mudguards: 'painted', rack: 'rack', basket: 'none', chainguard: 'guard', lights: 'off', stand: 'folded', steer: 0, crank: 0, detail: 'high' }
+const rules = { defaults, choices, limits, colours: bicycleColours }
 
 function pieces(o, l) {
   const kit = cyclePieces(), high = o.detail === 'high', low = o.detail === 'low', far = o.detail === 'far', pick = (a, b, c) => high ? a : low ? b : c
@@ -324,7 +318,7 @@ function wheelRack(kit, x, detail) {
 
 /** The wheel holder alone, for a host's own row of bicycles. Its origin is the point where the front wheel meets the ground. */
 export function bicycleRack({ detail = 'high' } = {}) {
-  check({ detail })
+  cycleOptions({ detail }, rules)
   const kit = cyclePieces().on('Frame')
   wheelRack(kit, 0, detail)
   const pivots = { rear: [0, 0], front: [0, 0], steer: { at: [0, 0], axis: [0, 1] } }
@@ -332,10 +326,7 @@ export function bicycleRack({ detail = 'high' } = {}) {
 }
 
 function plan(options) {
-  for (const key of Object.keys(options)) if (!Object.hasOwn(defaults, key)) throw RangeError('Unknown option ' + key)
-  const o = { ...defaults, ...options }
-  check(o)
-  const l = layout(o), made = pieces(o, l), xy = p => [p[0], p[1]], lean = o.stand === 'down' ? LEAN : 0
+  const o = cycleOptions(options, rules), l = layout(o), made = pieces(o, l), xy = p => [p[0], p[1]], lean = o.stand === 'down' ? LEAN : 0
   const pivots = { rear: xy(l.rear), front: xy(l.front), crank: xy(l.crank), left: xy(l.swing(PI/2)), right: xy(l.swing(-PI/2)), steer: { at: xy(l.on(0)), axis: xy(l.u) } }
   const places = {
     saddle: l.saddle, hands: { left: l.hand(-1), right: l.hand(1) }, feet: { left: [...pivots.left, -.143], right: [...pivots.right, .143] }, crank: { at: [...pivots.crank, 0], arm: CRANK },
@@ -363,7 +354,7 @@ export function bicycle(options = {}) {
  * all with the same matrices, tint the paint, and use turnCycle and cycleTurns to let each one roll, pedal and steer.
  */
 export function bicycleFleet(options = {}) {
-  const { o, parts, pivots, places } = plan({ detail: 'low', ...options }), material = materialsOf(o), geometries = cycleGeometries(parts)
-  return { layers: Object.entries(geometries).map(([name, geometry]) => ({ name, geometry, material: material(name) })), pivots, places }
+  const { o, parts, pivots, places } = plan({ detail: 'low', ...options }), material = materialsOf(o)
+  return { layers: cycleLayers(parts, material), pivots, places }
 }
 export { cyclePoint, cycleTurns, poseCycle, turnCycle } from './cycle-parts.js'

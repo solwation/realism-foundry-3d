@@ -391,11 +391,12 @@ async function tights({ T, gpu, against }) {
 
 // A white card behind the glass and black surroundings isolate the dark edge
 // from bright reflections. Compare the same physical material without the return.
-// The parts of a bicycle that turn in the shader, beside the same geometry turned on the CPU.
+// The parts of a bicycle and a scooter that turn in the shader, beside the same geometry turned on the CPU.
 async function cycle({ T, gpu, difference, drawn }) {
   const { bicycleFleet, cyclePoint, cycleTurns, turnCycle } = await import('/src/bicycle.js')
-  const rows = [], { layers, pivots } = bicycleFleet({ basket: 'basket' }), now = { wheel: -1.1, crank: -2.3, steer: .6 }
-  for (const { name, geometry } of layers) {
+  const { escooterFleet } = await import('/src/escooter.js'), rows = [], now = { wheel: -1.1, crank: -2.3, steer: .6 }, fleets = { bicycle: bicycleFleet({ basket: 'basket' }), 'e-scooter': escooterFleet() }
+  for (const [vehicle, { layers, pivots }] of Object.entries(fleets)) for (const { name: layer, geometry } of layers) {
+    const name = vehicle + ' ' + layer
     const make = (own, instanced) => {
       const material = new T.MeshNormalMaterial({ side: T.DoubleSide })
       if (own) return new T.Mesh(own, material)
@@ -404,7 +405,7 @@ async function cycle({ T, gpu, difference, drawn }) {
       return mesh
     }
     const turned = geometry.clone(), { position: p, normal: n, cyclePart: c } = turned.attributes, zero = { ...pivots }
-    for (const key of Object.keys(pivots)) zero[key] = key === 'steer' ? { at: [0, 0], axis: pivots.steer.axis } : [0, 0]
+    for (const key of Object.keys(pivots)) zero[key] = key === 'steer' ? { at: [0, 0], axis: pivots.steer.axis } : [0, 0, 0]
     for (let i = 0; i < p.count; i++) {
       const part = [c.getX(i), c.getY(i)]
       p.setXYZ(i, ...cyclePoint([p.getX(i), p.getY(i), p.getZ(i)], part, pivots, now))

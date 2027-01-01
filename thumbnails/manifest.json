@@ -59,11 +59,11 @@
     },
     "examples/bicycle-basket.glb": {
       "thumbnail": "thumbnails/bicycle-basket.webp",
-      "hash": "04070d22d50a74c04a6f56bf1a3b06f6"
+      "hash": "db97b337302bac9ab96a74fd649421ae"
     },
     "examples/bicycle.glb": {
       "thumbnail": "thumbnails/bicycle.webp",
-      "hash": "9eda3b236e13c42ca7d7a2eaaf626a11"
+      "hash": "4d273a78ef0cb8329987bb9605f5ceb2"
     },
     "examples/blazer.glb": {
       "thumbnail": "thumbnails/blazer.webp",
@@ -140,6 +140,10 @@
     "examples/dash.glb": {
       "thumbnail": "thumbnails/dash.webp",
       "hash": "20323c3f8e3c41a0d7ce187de8617aec"
+    },
+    "examples/escooter.glb": {
+      "thumbnail": "thumbnails/escooter.webp",
+      "hash": "d27af56d97257d7962e674d07bdc273b"
     },
     "examples/espresso.glb": {
       "thumbnail": "thumbnails/espresso.webp",
