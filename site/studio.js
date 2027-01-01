@@ -18,6 +18,9 @@ import { curtain } from './src/curtain.js'
 import { lampshade } from './src/lampshade.js'
 import { spotlights } from './src/spotlights.js'
 import { chest } from './src/chest.js'
+import { bookcase } from './src/bookcase.js'
+import { desk } from './src/desk.js'
+import { deskChair } from './src/desk-chair.js'
 import { wardrobe } from './src/wardrobe.js'
 import { bicycle } from './src/bicycle.js'
 import { escooter } from './src/escooter.js'
@@ -55,7 +58,7 @@ import { changelogDialog, historyOf, recentReleases, recentState, states } from 
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('#stage canvas'), status = $('status')
-const factories = {clock,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {clock,bookcase,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null
 let catalog, kind, params, root, active, renderer, close = false, photoSkin = null, contextLost = false
 const camera = new T.PerspectiveCamera(36, 1, .001, 80)

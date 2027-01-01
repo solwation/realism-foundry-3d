@@ -4608,6 +4608,36 @@ bottom left drawer. It moves 262.5 mm. The dark chest's drawers move 300 mm.
 | TV bench with games and throws | 4,800 | 1,056 |
 | Seven drawers | 3,168 | 992 |
 
+## Bookcase, desk and desk chair
+
+Three pieces for a room of one's own. Inspect from about 1–3 m.
+
+```sh
+node tools/make.js bookcase out/shelves.glb '{"width":0.8,"height":1.2,"shelves":4,"backs":"all","colour":"oak"}'
+node tools/make.js desk out/desk.glb '{"width":1.6,"depth":0.8,"colour":"oak","legs":"black"}'
+node tools/make.js deskChair out/chair.glb '{"seatHeight":0.5,"colour":"black","base":"white","cushion":"orange"}'
+```
+
+- `bookcase` is open, between two ladder frames, 62 × 24 × 165 cm with five shelves.
+  `backs` closes the top and bottom bays (`ends`), every bay or none. Shelves need
+  15 cm between them. `bookcase(options)` returns `root`, `footprint` and `shelves`,
+  from the floor up. Each has `y`, the free `x` and `z` intervals and `room`, the
+  height above it. The top one has no limit.
+- `desk` is a board on four round legs, 120 × 60 × 74 cm, with nothing on it.
+  `desk(options)` returns `root`, `top` and `footprint`.
+- `deskChair` is one bent shell with a hole low in the back, on five arms with
+  castors, 67 × 67 × 90 cm. `seatHeight` goes from 45 to 56 cm. Turn the returned
+  `seat` group to swivel it. `cushion` is a thin
+  felt pad or `none`. `seats[0].seat` is where one sits. The chair faces +Z.
+
+| Piece | High triangles | Low triangles |
+| --- | ---: | ---: |
+| Bookcase | 2,336 | 672 |
+| Desk | 3,180 | 1,164 |
+| Desk chair | 17,052 | 3,284 |
+
+Select the `bookcase`, `desk` or `deskChair` sync module.
+
 ## Curtain
 
 A pair of see-through lace curtains gathered on a round rod. The origin is on the

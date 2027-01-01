@@ -376,6 +376,43 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "bookcase": {
+      "origin":"centre of footprint on Y=0, open toward +Z",
+      "example":{"width":0.8,"height":1.2,"shelves":4,"backs":"all","colour":"oak","detail":"low"},
+      "parameters":{
+        "width":{"min":0.35,"max":1.2,"default":0.62},
+        "depth":{"min":0.18,"max":0.45,"default":0.24},
+        "height":{"min":0.6,"max":2.4,"minWith":{"shelves":3},"default":1.65},
+        "shelves":{"integer":true,"min":2,"max":8,"default":5},
+        "backs":{"enum":["ends","all","none"],"default":"ends"},
+        "colour":{"enum":["blackBrown","white","oak"],"default":"blackBrown"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
+    "desk": {
+      "origin":"centre of footprint on Y=0",
+      "example":{"width":1.6,"depth":0.8,"colour":"oak","legs":"black","detail":"low"},
+      "parameters":{
+        "width":{"min":0.6,"max":2,"default":1.2},
+        "depth":{"min":0.4,"max":1,"default":0.6},
+        "height":{"min":0.5,"max":1.1,"default":0.74},
+        "thickness":{"min":0.018,"max":0.06,"default":0.034},
+        "colour":{"enum":["white","blackBrown","oak"],"default":"white"},
+        "legs":{"enum":["white","black","grey"],"default":"white"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
+    "deskChair": {
+      "origin":"middle of the base on Y=0, faces +Z",
+      "example":{"seatHeight":0.5,"colour":"black","base":"white","cushion":"orange","detail":"low"},
+      "parameters":{
+        "seatHeight":{"min":0.45,"max":0.56,"default":0.45},
+        "colour":{"enum":["white","black","grey"],"default":"white"},
+        "base":{"enum":["match","white","black","grey"],"default":"match","sameAsDefault":"white"},
+        "cushion":{"enum":["none","lightGrey","darkGrey","orange","lilac"],"default":"lightGrey"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "chest": {
       "origin":"centre of footprint on Y=0, drawers open toward +Z",
       "example":{"width":0.8,"depth":0.48,"height":1.2,"drawers":5,"step":1.1,"colour":"blackBrown","open":0.6,"detail":"low"},
@@ -997,6 +1034,9 @@
     {"name":"Evening harbour","path":"examples/harbour.glb","kind":"waterfront","aliases":["harbor","boats"],"options":{"item":"harbour","motion":"passing","size":1.75}},
     {"name":"Leather handbag","path":"examples/belongings.glb","kind":"belongings","tags":["brass"],"aliases":["purse","bag"],"options":{}},
     {"name":"Open wardrobe","path":"examples/wardrobe.glb","kind":"wardrobe","tags":["storage"],"aliases":["closet","clothes","hangers","wire baskets"],"options":{"left":0.92,"right":0.96}},
+    {"name":"Ladder bookcase","path":"examples/bookcase.glb","kind":"bookcase","tags":["storage"],"aliases":["shelf","shelves","shelving","bookshelf"],"options":{}},
+    {"name":"Plain desk","path":"examples/desk.glb","kind":"desk","tags":["storage"],"aliases":["table","writing desk","work table"],"options":{}},
+    {"name":"Shell desk chair","path":"examples/desk-chair.glb","kind":"deskChair","tags":["seating"],"aliases":["swivel chair","office chair","castors"],"options":{}},
     {"name":"Bedside chest","path":"examples/bedside-chest.glb","kind":"chest","tags":["storage"],"aliases":["nightstand","bedside table","dresser","drawers"],"options":{"open":0.5}},
     {"name":"Oak TV bench","path":"examples/tv-bench.glb","kind":"chest","tags":["storage"],"aliases":["media console","television stand"],"options":{"width":1.8,"depth":0.42,"height":0.74,"rows":"3,3","heights":"0.256,0.376","base":"legs","grip":"none","front":"oak","contents":"both"}},
     {"name":"Seven drawers","path":"examples/seven-drawers.glb","kind":"chest","tags":["storage"],"aliases":["tall dresser"],"options":{"width":0.8,"depth":0.47,"height":1.22,"rows":"2,2,1,1,1","step":1,"colour":"charcoal","grip":"slot"}},

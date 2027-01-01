@@ -73,6 +73,10 @@
       "thumbnail": "thumbnails/board.webp",
       "hash": "57e08a41f4c216d514da25417f5d24f3"
     },
+    "examples/bookcase.glb": {
+      "thumbnail": "thumbnails/bookcase.webp",
+      "hash": "31121aac3833b597096aaeb0c99b84dd"
+    },
     "examples/bottle.glb": {
       "thumbnail": "thumbnails/bottle.webp",
       "hash": "2bddb35ed0a093236fe599f6bb356149"
@@ -140,6 +144,14 @@
     "examples/dash.glb": {
       "thumbnail": "thumbnails/dash.webp",
       "hash": "20323c3f8e3c41a0d7ce187de8617aec"
+    },
+    "examples/desk-chair.glb": {
+      "thumbnail": "thumbnails/desk-chair.webp",
+      "hash": "28726b6bdb3a56369e82f4a6b5888b50"
+    },
+    "examples/desk.glb": {
+      "thumbnail": "thumbnails/desk.webp",
+      "hash": "3bceb968253178ea748d3d231cb0d29f"
     },
     "examples/escooter.glb": {
       "thumbnail": "thumbnails/escooter.webp",
@@ -331,7 +343,7 @@
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
-      "hash": "a0b3d626980b74e6a30b58c32f904047"
+      "hash": "ecd55379d41b3e9736d8ff8c5f24a670"
     },
     "examples/walnut.glb": {
       "thumbnail": "thumbnails/walnut.webp",
