@@ -552,14 +552,15 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       } })
       ride('Eye' + side, 'Head', wet, P, Nn, I, C)
       for (const [joint, up] of [['UpperLid', 1], ['LowerLid', -1]]) {
-        const P = [], C = [], I = [], across = far ? 4 : light ? 8 : 16, reach = 66*Math.PI/180
+        const P = [], C = [], I = [], across = far ? 4 : light ? 8 : 16, reach = 66*Math.PI/180, soft = thin < 1
         const near = survey(s*eye[0], ...place([0, up*R*1.3, R*.5]).slice(1), 'head'), fur = paint({ ...near, socket: 1 })
-        const deep = [[-.02, 1.0], [-.02, 1.045], [.03, 1.1], [.12, 1.115], [.3, 1.115], [.7, 1.11], [1.3, 1.1]].filter((_, j) => !far || j % 2 === 0)
+        // A thin lid goes on far enough to cover the eye when it is shut, and its edge is dark.
+        const deep = [[-.02, 1.0], [-.02, 1.045], [.03, 1.1], [.12, 1.115], [.3, 1.115], ...(soft && !far ? [[.5, 1.115]] : []), [.7, 1.11], ...(soft && !far ? [[1.02, 1.11]] : []), [1.3, 1.1]].filter((_, j) => !far || j % 2 === 0)
         deep.forEach(([back, r], j) => { for (let i = 0; i <= across; i++) {
-          const a = (i/across*2 - 1)*reach, e = (i/across*2 - 1), rimAt = (up > 0 ? above*Math.sqrt(1 - e*e)*(1 - .18*e) + .02 : beneath*Math.sqrt(1 - e*e)) + .02*e*up, t = up*(rimAt + back), q = R*(1 + (r - 1)*thin + (up > 0 ? .012 : 0) - (thin < 1 ? .07*ease(back, .3, .9) : 0))
+          const a = (i/across*2 - 1)*reach, e = (i/across*2 - 1), rimAt = (up > 0 ? above*Math.sqrt(1 - e*e)*(1 - .18*e) + .02 : beneath*Math.sqrt(1 - e*e)) + .02*e*up, t = up*(rimAt + back), q = R*(1 + (r - 1)*thin + (up > 0 ? soft ? .022 : .012 : 0) - (soft ? .07*ease(back, 1.05, 1.3) : 0))
           P.push(place([Math.sin(a)*q, Math.cos(a)*Math.sin(t)*q + tilt*Math.sin(a)*q, Math.cos(a)*Math.cos(t)*q]))
-          const k = liner[far ? 2*j : j]
-          C.push(fur.map((v, m) => clamp(mix(v, rim[m], k))))
+          const k = liner[far ? 2*j : j] ?? 0
+          C.push(fur.map((v, m) => clamp(mix(v*(soft ? .86 : 1), rim[m]*(soft && back < .1 ? .4 : 1), k))))
           if (j && i) { const m = across + 1, b1 = j*m + i, a1 = b1 - m; I.push(...((s > 0) === (up > 0) ? [a1 - 1, a1, b1, a1 - 1, b1, b1 - 1] : [a1 - 1, b1, a1, a1 - 1, b1 - 1, b1])) }
         } })
         ride(joint + side, joint + side, lidMaterial, P, null, I, C)

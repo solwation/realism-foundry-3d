@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { AnimationMixer, Box3, Vector3 } from 'three'
+import { AnimationMixer, Box3, DoubleSide, Raycaster, Vector3 } from 'three'
 import { installCanvas } from '../tools/node-canvas.js'
 import { inspect } from '../ci/glb.js'
 import { animations } from '../site/playback.js'
@@ -191,4 +191,26 @@ test('cats refuse what they do not know and take every coat', () => {
   for (const bad of [{ breed: 'beagle' }, { age: 'old' }, { coat: 'plaid' }, { eyes: 'red' }, { pose: 'flying' }, { motions: 'walk' }, { size: 2 }, { bogus: 1 }]) assert.throws(() => cat(bad), RangeError, JSON.stringify(bad))
   assert.throws(() => cat(light).setPose({ fly: 1 }), RangeError)
   for (const coat of Object.keys(coats)) cat({ coat, ...light })
+})
+
+test('closed lids cover the whole eye, and open ones leave it free', () => {
+  const ray = new Raycaster()
+  for (const breed of Object.keys(breeds)) for (const detail of ['full', 'light']) {
+    const made = cat({ breed, detail }), eye = made.root.getObjectByName('EyeLeft'), lids = ['UpperLidLeft', 'LowerLidLeft'].flatMap(n => made.joints[n].children.filter(m => m.isMesh))
+    const seen = eyes => {
+      made.setPose({ eyes }); made.root.updateMatrixWorld(true)
+      const { position, normal } = eye.geometry.attributes, at = new Vector3(), out = new Vector3()
+      let bare = 0
+      // The pupil and the iris with its dark ring, ten of the eye's fourteen rings. The rest lies in the socket.
+      for (let i = 0; i < position.count*10/14; i++) {
+        at.fromBufferAttribute(position, i).applyMatrix4(eye.matrixWorld); out.fromBufferAttribute(normal, i).transformDirection(eye.matrixWorld)
+        ray.set(at.clone().addScaledVector(out, .00002), out); ray.far = .01
+        if (!ray.intersectObjects(lids, false).length) bare++
+      }
+      return bare
+    }
+    for (const m of lids) m.material.side = DoubleSide
+    assert.equal(seen(0), 0, `${breed} ${detail} shows through its lids`)
+    assert.ok(seen(1) > eye.geometry.attributes.position.count*.25, `${breed} ${detail} squints`)
+  }
 })

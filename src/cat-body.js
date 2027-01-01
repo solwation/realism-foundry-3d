@@ -110,6 +110,6 @@ export function partsOf(b, thicker = 1) {
     return [['Head', 1 - a], ['Ear', a*(1 - e)], ['EarTip', a*e]]
   } })
   const earAt = up => placed(o, pitch, [1.95*A + up*E*(.16 + L), y(2.35) + up*E, zc(2.9)])
-  return { parts, frame: { o, pitch, eye, R, yaw, jaw: jawAt, open, eyeAt: placed(o, pitch, eye), ear: earAt(.3), earTip: earAt(2.3), lids: [.7, .34], claws, zz, jawLocal: hinge, whisker: tip(7.9), mouth: { upper: y(-1.32), lower: y(-1.6), zz: z => tip(z*.465) }, on: p => placed(o, pitch, p),
+  return { parts, frame: { o, pitch, eye, R, yaw, jaw: jawAt, open, eyeAt: placed(o, pitch, eye), ear: earAt(.3), earTip: earAt(2.3), lids: [.77, .39], claws, zz, jawLocal: hinge, whisker: tip(7.9), mouth: { upper: y(-1.32), lower: y(-1.6), zz: z => tip(z*.465) }, on: p => placed(o, pitch, p),
     size: { S: .62*H, W: .62*W, N: .5*W, D: .9*H, E }, neck: collar } }
 }
