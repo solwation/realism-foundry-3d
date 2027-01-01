@@ -241,9 +241,25 @@
       "thumbnail": "thumbnails/harbour.webp",
       "hash": "daddf0272ce3c3d3a924e1dae51755bc"
     },
+    "examples/hedgehog-ball.glb": {
+      "thumbnail": "thumbnails/hedgehog-ball.webp",
+      "hash": "0816c50424c2c3dff33bc5dee6ac721d"
+    },
+    "examples/hedgehog-juvenile.glb": {
+      "thumbnail": "thumbnails/hedgehog-juvenile.webp",
+      "hash": "e2d5f012b419834f4579954456e70750"
+    },
+    "examples/hedgehog-nestling.glb": {
+      "thumbnail": "thumbnails/hedgehog-nestling.webp",
+      "hash": "2f77f2797d1f971f485e9ed968d9b259"
+    },
+    "examples/hedgehog-newborn.glb": {
+      "thumbnail": "thumbnails/hedgehog-newborn.webp",
+      "hash": "cb22bb96c90dcd40710ba21dd0c4e280"
+    },
     "examples/hedgehog.glb": {
       "thumbnail": "thumbnails/hedgehog.webp",
-      "hash": "ac3d5ca360f2519aa5c73561de3b7ca1"
+      "hash": "d407c76e15fd5d9034e429885a7efe64"
     },
     "examples/herringbone.glb": {
       "thumbnail": "thumbnails/herringbone.webp",

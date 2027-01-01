@@ -149,7 +149,7 @@ test('the list of animations moves the same parts as a click, from where they st
 // What goes by itself, or cannot be reached from outside. People, dogs, cats and ducks only move by themselves.
 const ofItself = {
   earthworm: [/^(Wriggle|Crawl|Burrow)$/],
-  hedgehog: [/^(walk|run|sniff|listen|eat|freeze|curl|ball|uncurl)$/],
+  hedgehog: [/^(walk|run|sniff|listen|eat|freeze|curl|ball|uncurl|rest|squirm)$/],
   pony: [/^walk$/],
   butterfly: [/^Flap$/],
   shark: [/^Swim$/, /^Bite$/],

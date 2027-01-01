@@ -5333,32 +5333,53 @@ the same cuts with fewer folds and simpler hardware.
 
 ## European hedgehog
 
-Sync `hedgehog` and import `hedgehog` from `hedgehog.js`. The saved example is
-`examples/hedgehog.glb`. The origin is on the ground, with the nose toward +Z.
-The estimated nose-to-rump length including the tips of the quills is 22 cm.
+Sync `hedgehog` and import `hedgehog` from `hedgehog.js`. The origin is on the ground, with
+the nose toward +Z. Saved examples are `examples/hedgehog.glb`, `hedgehog-ball.glb`,
+`hedgehog-juvenile.glb`, `hedgehog-nestling.glb` and `hedgehog-newborn.glb`.
 
 ```js
-const { root, seek, mouth } = hedgehog({ detail: 'light', pose: 'sniff' })
+const { root, seek, mouth, speed } = hedgehog({ detail: 'light', pose: 'sniff' })
 seek('eat', .25)
 const pickup = mouth.getWorldPosition(new THREE.Vector3())
 ```
 
-All nine clips are on the same 13-bone skeleton. The first is selected by
-`pose` (default `walk`). Use the clips or call `seek(action, fraction)` with
-a value from 0 to 1. Move the root along the lawn in the host for `walk`
-and `run`. Loop `sniff` for the ground and `listen` for a raised nose.
-Use `freeze`, play `curl` once, hold `ball`, then play `uncurl` once.
-One relative morph raises the swept quills as the head and feet tuck in.
+| Option | Choices |
+| --- | --- |
+| `age` | `newborn`, `nestling`, `juvenile`, `autumn`, `adult` (default) |
+| `condition` | `slim` in spring, `normal` (default), `round` before winter. Only for an adult |
+| `pose` | The clip that comes first, `walk` by default. Only for ages that walk |
+| `detail` | `full` (default), `light` |
 
-For `eat`, place the end of the worm at the pickup point, about 4 mm
-above the ground. Attach it to the `Mouth` bone at a quarter of the
-2.4-second clip, then draw it in as the head rises and the jaw closes.
-The host owns the worm and its disappearance.
+| Age | Length | What it looks like |
+| --- | ---: | --- |
+| `newborn` | 7 cm | Pink and bare, with pale spines only. Eyes and ears closed |
+| `nestling`, 2 weeks | 12 cm | Brown skin and first down, dark spines among the pale ones, eyes half open |
+| `juvenile`, 4–6 weeks | 17 cm | Large head, eyes and ears, short nose, still some pale spines |
+| `autumn`, first autumn | 22 cm | A small adult |
+| `adult` | 27 cm | With its spines. 13 cm high and 15 cm wide |
 
-| Detail | Quills | Triangles | Draws | Walk GLB bytes |
+Ages that walk have ten clips: `walk`, `run`, `sniff`, `listen`, `eat`, `freeze`, `curl`, `ball`,
+`uncurl` and `rest`. Play `curl` once, hold `ball`, then play `uncurl` once. In `freeze` it is
+frightened, with a hunched back and raised spines. A newborn and a nestling have `rest` and
+`squirm`. Use the clips or call `seek(action, fraction)` with a value from 0 to 1.
+
+Move the root along the lawn in the host. The paws do not slide when it moves at `speed.walk`
+or `speed.run`, 0.072 and 0.338 m/s for an adult, times the rate of the clip.
+
+For `eat`, place the end of the worm at the pickup point, about 5 mm above the ground. Attach
+it to the `Mouth` bone at a quarter of the 2.4-second clip, then draw it in as the head rises
+and the jaw closes. The host owns the worm and its disappearance.
+
+| Adult | Spines | Triangles | Draws | GLB bytes |
 | --- | ---: | ---: | ---: | ---: |
-| full (default) | 1,930 | 22,817 | 2 | 1,635,956 |
-| light | 490 | 6,625 | 1 | 618,332 |
+| full | 3,900 | 65,310 | 2 | 4,453,368 |
+| light | 1,500 | 12,812 | 1 | 1,090,392 |
 
-Both use vertex colours without maps. Full has a separate glossy nose.
-Light uses a small pale highlight in the same mesh.
+One continuous skin lies on the same 13 bones at every age, and one relative morph closes the
+mantle into a ball. Vertex colours, without maps. In full the eyes and nose are a mesh of their
+own, so that they shine.
+
+Lengths, the spines' length and bands, the parting on the crown and the changes by age follow the
+sources in issue #347, read as search summaries. Estimates are the proportions of the young,
+the shade of a nestling's skin, the darker fur round the eye and nose, and the gaits. A real
+adult has 5,000 to 7,000 spines, so each of these is a little thicker.

@@ -853,11 +853,13 @@
       }
     },
     "hedgehog": {
-      "origin":"Feet on Y=0, nose toward +Z. About 22 cm long.",
+      "origin":"Feet on Y=0, nose toward +Z. An adult is about 27 cm long with its spines, a newborn 7 cm.",
       "example":{"pose":"sniff"},
       "parameters":{
+        "age":{"enum":["newborn","nestling","juvenile","autumn","adult"],"default":"adult"},
+        "condition":{"enum":["slim","normal","round"],"default":"normal","when":{"age":["adult"]}},
         "detail":{"enum":["full","light"],"default":"full"},
-        "pose":{"enum":["walk","run","sniff","listen","eat","freeze","curl","ball","uncurl"],"default":"walk"}
+        "pose":{"enum":["walk","run","sniff","listen","eat","freeze","curl","ball","uncurl","rest"],"default":"walk","when":{"age":["adult","autumn","juvenile"]}}
       }
     },
     "bird": {
@@ -1230,6 +1232,10 @@
     {"name":"River mussel","path":"examples/mussel.glb","kind":"mussel","options":{"pose":"ajar"}},
     {"name":"Peacock butterfly","path":"examples/butterfly.glb","kind":"butterfly","options":{"pose":"flap"}},
     {"name":"European hedgehog","path":"examples/hedgehog.glb","kind":"hedgehog","options":{"pose":"walk"}},
+    {"name":"Curled-up hedgehog","path":"examples/hedgehog-ball.glb","kind":"hedgehog","aliases":["ball"],"options":{"pose":"ball"}},
+    {"name":"Young hedgehog","path":"examples/hedgehog-juvenile.glb","kind":"hedgehog","aliases":["hoglet","juvenile"],"options":{"age":"juvenile","pose":"listen"}},
+    {"name":"Hedgehog nestling","path":"examples/hedgehog-nestling.glb","kind":"hedgehog","aliases":["hoglet","baby"],"options":{"age":"nestling"}},
+    {"name":"Newborn hedgehog","path":"examples/hedgehog-newborn.glb","kind":"hedgehog","aliases":["hoglet","baby"],"options":{"age":"newborn"}},
     {"name":"Earthworm","path":"examples/earthworm.glb","kind":"earthworm","aliases":["worm"],"options":{}},
     {"name":"Sandpit spade","path":"examples/sand-spade.glb","kind":"sandToys","aliases":["shovel","trowel","toy"],"options":{}},
     {"name":"Sandpit rake","path":"examples/sand-rake.glb","kind":"sandToys","aliases":["toy"],"options":{"item":"rake","colour":"blue"}},

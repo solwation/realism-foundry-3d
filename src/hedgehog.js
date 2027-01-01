@@ -1,297 +1,301 @@
-import * as T from 'three'
+import { AnimationClip, Bone, BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, NumberKeyframeTrack, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, SphereGeometry, Vector3, VectorKeyframeTrack } from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { ball, cone, place, skinSteps, solid } from './implicit.js'
+import { drain } from './steps.js'
+import { random } from './fur.js'
+import { ages, bodyOf, conditions } from './hedgehog-body.js'
+import { colours, furOf, mantleOf, painter, spineColours, spinesOf, whiskersOf } from './hedgehog-coat.js'
 
-// Millimetres in the pattern. +Z points toward the nose.
-const { sin, cos, PI, max, min, sqrt } = Math
-const tau = PI * 2
-const v = (x, y, z) => new T.Vector3(x, y, z)
-const durations = {
-  walk: 0.76,
-  run: 0.38,
-  sniff: 1.6,
-  listen: 2,
-  eat: 2.4,
-  freeze: 1,
-  curl: 1.25,
-  ball: 1,
-  uncurl: 1.45,
-}
-const smooth = (value) => {
-  const t = min(1, max(0, value))
-  return t * t * (3 - 2 * t)
-}
+const { sin, cos, PI, max, min, abs } = Math, tau = 2*PI
+const durations = { walk: .76, run: .38, sniff: 1.6, listen: 2, eat: 2.4, freeze: 1, curl: 1.25, ball: 1, uncurl: 1.45, rest: 3, squirm: 2.4 }
+const walking = Object.keys(durations).filter(name => name !== 'squirm'), lying = ['rest', 'squirm']
+const smooth = x => { const t = min(1, max(0, x)); return t*t*(3 - 2*t) }, mix = (a, b, t) => a + (b - a)*t
+const levels = { full: { spines: 3900, thick: .072, fur: 5000, hair: .03, whiskers: 9 }, light: { spines: 1500, thick: .19, fur: 700, hair: .12, whiskers: 0 } }
 
-export function hedgehog({ detail = 'full', pose = 'walk' } = {}) {
-  if (!['light', 'full'].includes(detail) || !Object.hasOwn(durations, pose)) throw Error('Unknown hedgehog option')
-  const light = detail === 'light',
-    root = new T.Group(),
-    bones = [],
-    pivots = []
+/** A European hedgehog, from newborn to adult. Feet on Y=0, nose toward +Z, in metres. */
+export function hedgehog({ age = 'adult', condition = 'normal', detail = 'full', pose = 'walk' } = {}) {
+  for (const [name, value, known] of [['age', age, ages], ['condition', condition, conditions], ['detail', detail, levels], ['pose', pose, durations]]) if (!Object.hasOwn(known, value) || name === 'pose' && value === 'squirm') throw RangeError(`Unknown hedgehog ${name}: ${value}`)
+  const light = detail === 'light', level = levels[detail], b = bodyOf(age, condition, light), { head, limbs, mid } = b, unit = .01*b.size, next = random(347)
+  const actions = b.walks ? walking : lying, start = b.walks ? pose : 'rest'
+  const root = new Group()
   root.name = 'European hedgehog'
-  function joint(name, parent, x, y, z) {
-    const bone = new T.Bone(),
-      at = v(x, y, z)
+
+  // Bones, with their pivots in centimetres.
+  const bones = [], pivots = [], at = {}
+  const joint = (name, parent, p) => {
+    const bone = new Bone(), up = at[parent]
     bone.name = name
-    bone.position
-      .copy(at)
-      .sub(pivots[parent] ?? v())
-      .multiplyScalar(0.001)
-    ;(bones[parent] ?? root).add(bone)
-    pivots.push(at)
-    return bones.push(bone) - 1
+    bone.position.set(...p.map((v, i) => (v - (up === undefined ? 0 : pivots[up][i]))*unit));
+    (bones[up] ?? root).add(bone)
+    pivots.push(p)
+    at[name] = bones.push(bone) - 1
   }
-  const body = joint('Body', -1, 0, 58, -14),
-    back = joint('Mantle', body, 0, 58, -14)
-  const head = joint('Head', body, 0, 57, 48),
-    jaw = joint('Jaw', head, 0, 34, 81)
-  const mouth = joint('Mouth', head, 0, 25, 102)
-  const positions = [],
-    colours = [],
-    indices = [],
-    skin = [],
-    weights = [],
-    rise = []
-  const supports = []
-  const tint = new T.Color()
-  function vertex(j, p, color, gain = 1, delta = v()) {
-    if (j === back && (p.y < 34 || p.y + delta.y < 34)) supports.push([p.y - 58, delta.y])
-    positions.push(...p.toArray().map((x) => x * 0.001))
-    colours.push(...tint.set(color).multiplyScalar(gain).toArray())
-    skin.push(j, 0, 0, 0)
-    weights.push(1, 0, 0, 0)
-    rise.push(...delta.toArray().map((x) => x * 0.001))
-    return positions.length / 3 - 1
-  }
-  function oval(j, color, x, y, z, a, b, c, tilt = 0, n = light ? 7 : 12, shade = false) {
-    const g = new T.SphereGeometry(1, n, Math.ceil(n * 0.65)),
-      start = positions.length / 3
-    for (let i = 0; i < g.attributes.position.count; i++) {
-      const p = v().fromBufferAttribute(g.attributes.position, i)
-      const tone = shade && p.y < -0.46 ? 0xb89872 : color
-      const gain = shade ? 0.78 + 0.22 * sin(i * 163) + 0.17 * p.y : 1
-      if (j === head && z === 87) {
-        p.x *= 1 - 0.38 * p.z
-        p.y *= 1 - 0.3 * p.z
-      }
-      p.multiply(v(a, b, c))
-        .applyAxisAngle(v(1, 0, 0), tilt)
-        .add(v(x, y, z))
-      vertex(j, p, tone, gain)
-    }
-    for (const i of g.index.array) indices.push(start + i)
-    g.dispose()
-  }
-  oval(back, 0x58402f, 0, 58, -14, 51, 43, 80, 0, light ? 16 : 30, true)
-  oval(head, 0xc29974, 0, 54, 64, 34, 32, 34, 0, light ? 12 : 20, true)
-  oval(head, 0xcca47c, 0, 42, 87, 20, 16, 27, 0.39)
-  oval(jaw, 0x684433, 0, 30, 92, 11, 4, 13, 0.24)
-  if (light) {
-    oval(head, 0x181416, 0, 34, 109, 7, 5.6, 5.3)
-    oval(head, 0xc0ad9a, -2, 37.8, 112, 1.3, 0.7, 0.9, 0, 5)
-  } else {
-    const nose = new T.Mesh(
-      new T.SphereGeometry(1, 14, 10),
-      new T.MeshStandardMaterial({ color: 0x151214, roughness: 0.2 }),
-    )
-    nose.name = 'Nose'
-    nose.position.set(0, -0.023, 0.061)
-    nose.scale.set(0.007, 0.0056, 0.0053)
-    bones[head].add(nose)
-  }
-  // Short guard hairs sweep back along the cheeks, breaking the edge against the mantle.
-  const hairs = light ? 150 : 620
-  for (let i = 0; i < hairs; i++) {
-    const y = (1.8 * (i + 0.5)) / hairs - 0.85,
-      angle = i * 2.399963,
-      r = sqrt(1 - y * y)
-    const normal = v(r * sin(angle), y, r * cos(angle))
-    if (normal.z > 0.6) continue
-    const base = normal
-      .clone()
-      .multiply(v(33.9, 31.9, 33.9))
-      .add(pivots[head])
-      .add(v(0, -3, 16))
-    const offset = v(normal.y, -normal.x, 0)
-      .normalize()
-      .multiplyScalar(light ? 1.9 : 1)
-    const tone = 0.9 + 0.18 * sin(37 * i)
-    const a = vertex(head, base.clone().sub(offset), 0xa6754b, tone)
-    vertex(head, base.clone().add(offset), 0xb98b62, tone)
-    vertex(head, base.addScaledVector(normal, 2 + sin(49 * i)).add(v(0, -1, -5)), 0xe7d2b2, tone)
-    indices.push(a, a + 1, a + 2)
-  }
+  joint('Body', null, [0, mid, -1])
+  joint('Mantle', 'Body', [0, mid, -1])
+  joint('Head', 'Body', head.o)
+  joint('Jaw', 'Head', head.hinge)
+  joint('Mouth', 'Head', head.mouth)
   const legs = []
-  for (const sign of [-1, 1]) {
-    const side = sign > 0 ? 'Left' : 'Right'
-    oval(head, 0x815635, sign * 27, 71, 65, 8, 13, 9, -0.35)
-    oval(head, 0x50342b, sign * 29, 72, 69, 6, 9, 6, -0.35)
-    oval(head, 0x614231, sign * 21, 54, 86, 8, 8, 7)
-    oval(head, 0x171314, sign * 23, 55, 89, 5, 5, 5)
-    oval(head, 0xffedd9, sign * 25, 57, 92.6, 1, 1, 1, 0, 5)
-    for (const front of [true, false]) {
-      const x = sign * (front ? 22 : 26),
-        z = front ? 32 : -53
-      const leg = joint(side + (front ? 'Fore' : 'Hind'), body, x, 34, z)
-      const foot = joint(side + (front ? 'Paw' : 'Heel'), leg, x, 7, z)
-      legs.push({ leg, foot, front, sign })
-      oval(leg, 0x664a37, x, 24, z, 9, 19, 10)
-      oval(foot, 0x372721, x, 5, z + 4, 7, 5, 12, 0, 8)
-      for (let k = -1; k <= 1; k++) oval(foot, 0x57392b, x + 4 * k, 3, z + 14 - Math.abs(k), 2.2, 2, 5, 0, 5)
-    }
+  for (const sign of [-1, 1]) for (const name of ['Fore', 'Hind']) {
+    const side = sign > 0 ? 'Left' : 'Right', l = limbs[name], mirror = ([x, y, z]) => [sign*x, y, z], foot = side + (l.front ? 'Paw' : 'Heel')
+    joint(side + name, 'Body', mirror(l.top))
+    joint(foot, side + name, mirror(l.ankle))
+    legs.push({ leg: at[side + name], foot: at[foot], front: l.front, sign })
   }
-  // Even area on a sphere, perturbed to break up rows. Each cream band follows
-  // its shaft as the mantle closes underneath and the swept tips stand up.
-  const count = light ? 490 : 1930
+
+  const skin = drain(skinSteps(b.parts, { centre: [0, 5, 1], size: 32, levels: 9 })), { position, normal, index, lists } = skin, count = lists.length, wide = bones.length
+  const mantle = mantleOf(b), where = Array.from({ length: count }, (_, i) => mantle(position[3*i], position[3*i + 1], position[3*i + 2]))
+  where.of = mantle
+  // Bones and regions from the parts that a vertex lies on, evened out along the skin.
+  const names = { Fore: ['RightFore', 'LeftFore'], ForeFoot: ['RightPaw', 'LeftPaw'], Hind: ['RightHind', 'LeftHind'], HindFoot: ['RightHeel', 'LeftHeel'] }, regions = []
+  let rows = new Float32Array(count*wide)
   for (let i = 0; i < count; i++) {
-    const t = (i + 0.5) / count,
-      phi = i * 2.39996323 + 0.12 * sin(31 * i)
-    const point = (y) => v(cos(phi) * sqrt(1 - y * y), y, sin(phi) * sqrt(1 - y * y))
-    const d = point(1 - 1.6 * t),
-      ball = point(1 - 2 * t)
-    const base = d.clone().multiply(v(50, 42, 79)),
-      closed = ball.clone().multiply(v(50, 42, 79))
-    const length = 13 + 3 * sin(i * 93),
-      lean = v(d.x * 0.48, d.y * 0.35, d.z * 0.48 - 0.8).normalize()
-    const axis = v()
-        .crossVectors(lean, v(0, 1, 0))
-        .normalize(),
-      other = v().crossVectors(lean, axis)
-    const rotation = new T.Quaternion().setFromUnitVectors(lean, ball)
-    const tone = 0.77 + 0.22 * sin(37 * i),
-      r = light ? 3.9 : 2.3
-    const start = positions.length / 3
-    for (const u of [0, 0.62, 1]) {
-      const end = u === 1
-      for (let k = 0; k < (end ? 1 : 3); k++) {
-        const a = (k * tau) / 3,
-          radius = end ? 0 : r * (1 - u * 0.68)
-        const offset = axis
-          .clone()
-          .multiplyScalar(radius * cos(a))
-          .addScaledVector(other, radius * sin(a))
-        const p = base.clone().addScaledVector(lean, u * length)
-        const delta = closed
-          .clone()
-          .addScaledVector(ball, u * length)
-          .sub(p)
-          .add(offset.clone().applyQuaternion(rotation))
-          .sub(offset)
-        vertex(back, p.add(offset).add(pivots[back]), end ? 0x3c271c : u ? 0xf9dfaa : 0x402c21, tone, delta)
-      }
-    }
-    for (let k = 0; k < 3; k++) {
-      const a = start + k,
-        b = start + ((k + 1) % 3)
-      indices.push(a, b, b + 3, a, b + 3, a + 3, a + 3, b + 3, start + 6)
+    const [x, y, z] = position.subarray(3*i, 3*i + 3), near = lists[i].map(p => [b.parts[p], b.parts[p].d(abs(x), y, z)]), least = min(...near.filter(([p]) => !p.cut).map(([, d]) => d))
+    regions.push((near.find(([p, d]) => p.cut && abs(d) < .03) ?? near.filter(([p]) => !p.cut).reduce((a, c) => c[1] < a[1] ? c : a))[0].region)
+    for (const [{ bone, cut }, d] of near) if (!cut) {
+      const name = bone === 'Body' && where[i].t < 1 ? 'Mantle' : names[bone]?.[x < 0 ? 0 : 1] ?? bone
+      rows[i*wide + at[name]] += Math.exp((least - d)/(bone === 'Jaw' ? .12 : .35))
     }
   }
-  const g = new T.BufferGeometry()
-  g.setIndex(indices)
-  g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  g.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
-  g.setAttribute('skinIndex', new T.Uint16BufferAttribute(skin, 4))
-  g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
-  g.computeVertexNormals()
-  // Unused sphere pole duplicates have no incident faces.
-  const normals = g.attributes.normal
-  for (let i = 0; i < normals.count; i++)
-    if (!normals.getX(i) && !normals.getY(i) && !normals.getZ(i)) normals.setXYZ(i, 0, 1, 0)
-  g.morphTargetsRelative = true
-  g.morphAttributes.position = [new T.Float32BufferAttribute(rise, 3)]
-  const mesh = new T.SkinnedMesh(
-    g,
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: T.DoubleSide }),
-  )
+  // The mantle slides over the crown, so the spines there follow only part of each nod.
+  where.forEach(({ t }, i) => { if (t < 1) { const row = i*wide, slack = .6*smooth((1 - t)*6)*rows[row + at.Head]; rows[row + at.Head] -= slack; rows[row + at.Mantle] += slack } })
+  const even = () => { for (let i = 0; i < rows.length; i += wide) { let t = 0; for (let j = 0; j < wide; j++) t += rows[i + j]; for (let j = 0; j < wide; j++) rows[i + j] /= t } }
+  even()
+  for (let pass = 0; pass < (light ? 2 : 5); pass++) {
+    const now = rows.map(v => 2*v)
+    for (let i = 0; i < index.length; i++) { const a = index[i]*wide, c = index[i % 3 < 2 ? i + 1 : i - 2]*wide; for (let j = 0; j < wide; j++) now[a + j] += rows[c + j] }
+    rows = now
+    even()
+  }
+  const joints = new Uint8Array(4*count), weights = new Uint8Array(4*count)
+  for (let i = 0; i < count; i++) {
+    const best = [...rows.subarray(i*wide, (i + 1)*wide)].map((w, j) => [w, j]).sort((p, q) => q[0] - p[0]).slice(0, 4), total = best.reduce((t, [w]) => t + w, 0)
+    let left = 255
+    best.forEach(([w, j], k) => { const v = Math.round(w/total*255); weights[4*i + k] = v; left -= v; joints[4*i + k] = v ? j : 0 })
+    weights[4*i] += left
+  }
+
+  // The ball that the mantle closes into. Its seam looks forward and down.
+  const R = 5.75*b.fat**.8, tilt = -.62, centre = [0, mid, -1]
+  const ballAt = ({ t, phi }) => {
+    // Evenly spread, so that the back stays as dense as it was.
+    const a = Math.acos(max(-.9995, 1 - 2*min(1, t)**1.75)), x = sin(a)*sin(phi), y = cos(a), z = sin(a)*cos(phi)
+    return [x*R*1.05, mid + (y*cos(tilt) - z*sin(tilt))*R*.93, -1 + (y*sin(tilt) + z*cos(tilt))*R*1.06]
+  }
+  ballAt.centre = centre
+
+  // The mesh: skin, spines, fur and whiskers. Each vertex tells where it lies now and on the ball.
+  const P = [], N = [], C = [], J = [], K = [], I = [], onBall = [], ballN = [], paint = painter(b)
+  const unitOf = v => { const l = Math.hypot(...v) || 1; return v.map(x => x/l) }
+  const vertex = (p, n, c, from, q = null, m = n) => {
+    P.push(...p); N.push(...unitOf(n)); C.push(...c); onBall.push(q); ballN.push(m)
+    for (let k = 0; k < 4; k++) { J.push(joints[4*from + k]); K.push(weights[4*from + k]) }
+    return onBall.length - 1
+  }
+  const light3 = v => v.map(x => min(1, x))
+  for (let i = 0; i < count; i++) {
+    const p = [...position.subarray(3*i, 3*i + 3)], n = [...normal.subarray(3*i, 3*i + 3)], w = where[i], q = w.t < 1 && regions[i] !== 'ear' ? ballAt(w) : null
+    const m = q && new Vector3(...q).sub(new Vector3(...centre)).normalize().toArray()
+    vertex(p, n, light3(paint(...p, regions[i], w.t)), i, q, m ?? n)
+  }
+  for (const i of index) I.push(i)
+  const plus = (p, ...more) => p.map((v, i) => more.reduce((t, [d, k]) => t + d[i]*k, v))
+  const cross = (a, c) => { const v = [a[1]*c[2] - a[2]*c[1], a[2]*c[0] - a[0]*c[2], a[0]*c[1] - a[1]*c[0]], l = Math.hypot(...v) || 1; return v.map(x => x/l) }
+  for (const s of spinesOf(b, skin, regions, where, next, Math.round(level.spines*b.spines), ballAt, light ? .38 : .75)) {
+    const states = Object.fromEntries(Object.entries(s.states).map(([name, { at, n, d }]) => { const side = cross(d, n), up = cross(side, d); return [name, { at, d, side, up }] }))
+    const tint = spineColours(s, 1 - b.old, light), r = level.thick*(s.white && !b.old && !light ? 1.5 : 1), from = index[s.face]
+    const make = (u, k, width, colour) => {
+      const [p, q] = ['lying', 'ball'].map(name => { const { at, d, side, up } = states[name]; return [plus(at, [d, u*s.length], [side, k*width], [up, k ? 0 : width]), plus([0, 0, 0], [side, k*.75], [up, k ? .66 : 1])] })
+      return vertex(p[0], p[1], light3(colour), from, q[0], q[1])
+    }
+    const a = make(-.06, 0, 0, tint[0])
+    if (light) {
+      const [l, m, n] = [-1, 0, 1].map(k => make(.5, k, r, tint[1])), tip = make(1, 0, 0, tint[2])
+      I.push(a, m, l, a, n, m, l, m, tip, m, n, tip)
+      continue
+    }
+    const [l, m, n] = [-1, 0, 1].map(k => make(.42, k, r, tint[1])), [x, y, z] = [-1, 0, 1].map(k => make(s.band, k, r*.82, tint[2])), tip = make(1, 0, 0, tint[3])
+    I.push(a, m, l, a, n, m, l, m, y, l, y, x, m, n, z, m, z, y, x, y, tip, y, z, tip)
+  }
+  const strand = (from, p, d, n, length, width, low, high) => {
+    const side = cross(d, n), a = vertex(plus(p, [side, -width]), n, light3(low), from), c = vertex(plus(p, [side, width]), n, light3(low), from), e = vertex(plus(p, [d, length], [n, -length*length*.06]), n, light3(high), from)
+    I.push(a, c, e)
+  }
+  for (const h of furOf(b, skin, regions, where, paint, next, Math.round(level.fur))) strand(index[h.face], h.at, h.d, h.n, h.length, level.hair*(h.length > .6 ? 1.25 : .8), h.colour.map(v => v*h.tone*.72), h.colour.map(v => v*h.tone*1.3))
+  const nearest = p => { let best = 0, least = Infinity; for (let i = 0; i < count; i++) { const d = (position[3*i] - p[0])**2 + (position[3*i + 1] - p[1])**2 + (position[3*i + 2] - p[2])**2; if (d < least) { least = d; best = i } } return best }
+  if (b.fur) for (const w of whiskersOf(b, next, level.whiskers)) { const i = nearest(w.at); strand(i, [...position.subarray(3*i, 3*i + 3)], w.d, [0, 1, 0], w.length, .01, colours.dark, colours.dark) }
+  // Eyes and nose shine. In light they lie in the same mesh.
+  const shiny = []
+  if (b.open) for (const sign of [1, -1]) {
+    const g = new SphereGeometry(head.R*.97, light ? 8 : 20, light ? 6 : 14)
+    g.translate(sign*head.eye[0], head.eye[1], head.eye[2])
+    shiny.push(g)
+  }
+  if (!light) shiny.push(noseOf(head))
+  const wet = shiny.length > 0 && mergeGeometries(shiny.map(g => { g.deleteAttribute('uv'); return g }))
+  shiny.forEach(g => g.dispose())
+  if (light && wet) {
+    const from = nearest(head.world([0, 1, 1])), { position: p, normal: n } = wet.attributes, first = onBall.length
+    for (let i = 0; i < p.count; i++) vertex([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], n.getY(i) > .6 && n.getZ(i) > .2 ? [.55, .55, .55] : [.006, .004, .004], from)
+    for (const i of wet.index.array) I.push(first + i)
+  }
+  const total = onBall.length, geometry = new BufferGeometry(), metres = list => Float32Array.from(list, v => v*unit)
+  geometry.setAttribute('position', new BufferAttribute(metres(P), 3))
+  geometry.setAttribute('normal', new BufferAttribute(Float32Array.from(N), 3))
+  geometry.setAttribute('color', new BufferAttribute(Uint16Array.from(C, v => Math.round(65535*max(0, v))), 3, true))
+  geometry.setAttribute('skinIndex', new BufferAttribute(Uint8Array.from(J), 4))
+  geometry.setAttribute('skinWeight', new BufferAttribute(Uint8Array.from(K), 4, true))
+  geometry.setIndex(new BufferAttribute(total > 65535 ? Uint32Array.from(I) : Uint16Array.from(I), 1))
+  geometry.morphTargetsRelative = true
+  geometry.morphAttributes.position = [new BufferAttribute(new Float32Array(3*total), 3)]
+  geometry.morphAttributes.normal = [new BufferAttribute(new Float32Array(3*total), 3)]
+  geometry.morphAttributes.position[0].name = 'Curl'
+  const mesh = new SkinnedMesh(geometry, new MeshStandardMaterial({ name: 'Spines and fur', vertexColors: true, roughness: .78, side: DoubleSide }))
   mesh.name = 'Hedgehog'
   root.add(mesh)
+  if (!light) {
+    const shine = new Mesh(wet.translate(...head.o.map(v => -v)).scale(unit, unit, unit), new MeshStandardMaterial({ name: 'Wet', color: b.old > .5 ? 0x0d0a0a : b.old ? 0x2a1a18 : 0xc4786e, roughness: .16 }))
+    shine.name = 'Nose'
+    bones[at.Head].add(shine)
+  }
   root.updateMatrixWorld(true)
-  mesh.bind(new T.Skeleton(bones))
+  mesh.bind(new Skeleton(bones))
   mesh.frustumCulled = false
 
-  function frame(action, t) {
-    const run = action === 'run',
-      walk = run || action === 'walk',
-      eating = action === 'eat'
-    const curl =
-      action === 'ball'
-        ? 1
-        : action === 'curl'
-          ? smooth((t - 0.18) / 0.72)
-          : action === 'uncurl'
-            ? 1 - smooth((t - 0.1) / 0.8)
-            : 0
-    const down = eating ? smooth(t * 5) * (1 - smooth((t - 0.33) * 4)) : 0
-    const phase = tau * t,
-      listen = action === 'listen'
-    const tilt = eating
-      ? 0.472 * down - 0.15 * sin(PI * t) * (1 - down)
-      : action === 'sniff'
-        ? 0.45 + 0.035 * cos(phase * 4)
-        : listen
-          ? -0.32 - 0.07 * cos(phase)
-          : 0
-    const lift = walk ? (run ? 6 : 1.6) * (1 - cos(phase * 2)) : 0
-    // The paw rolls off the ground as the lower rim of spines comes underneath.
-    let support = 58 - 23 * curl - 27 * (1 - cos(1.1 * curl))
-    if (curl) for (const [y, dy] of supports) support = max(support, -(y + dy * curl) * (1 + 0.18 * curl))
-    bones[body].position.y = (support + lift) * 0.001
-    bones[back].scale.set(1 + 0.02 * curl, 1 + 0.18 * curl, 1 - 0.34 * curl)
+  // How far the head dips until the mouth is 4 mm above the lawn.
+  const lower = 1.1*(b.walks ? 1 : 0), arm = [head.mouth[1] - head.o[1], head.mouth[2] - head.o[2]], dip = (() => { let low = 0, high = 1.5; for (let i = 0; i < 20; i++) { const a = (low + high)/2; if (head.o[1] - lower + arm[0]*cos(a) - arm[1]*sin(a) > .4/b.size) low = a; else high = a } return low })()
+  const gaits = { walk: { reach: 1.7, duty: .62, up: .75, bob: .12 }, run: { reach: 2.7, duty: .42, up: 1.1, bob: .4 } }
+  const clear = mid - 4.3, low = [], point = new Vector3(), moved = new Vector3(), matrix = new Matrix4()
+  function setPose(action, t) {
+    const gait = gaits[action], phase = tau*t, rest = action === 'rest', squirm = action === 'squirm', eating = action === 'eat', sniff = action === 'sniff', listen = action === 'listen'
+    const curl = action === 'ball' ? 1 : action === 'curl' ? smooth((t - .14)/.76) : action === 'uncurl' ? 1 - smooth((t - .1)/.8) : 0
+    const down = eating ? smooth(t*5)*(1 - smooth((t - .33)*4)) : 0, breath = .5 - .5*cos(phase*(rest ? 1 : 2))
+    const crouch = lower*(eating ? max(.35, down) : sniff ? .8 : rest ? 1.05 : curl ? 1.2*curl : 0), bob = gait ? gait.bob*(1 - cos(2*phase)) : 0, sink = bob - min(crouch, max(0, clear + .9))
+    const body = bones[at.Body]
+    body.position.y = (mid + sink)*unit
+    bones[at.Mantle].scale.setScalar(1 + .012*breath*(rest || squirm || listen ? 1 : 0))
     mesh.morphTargetInfluences[0] = curl
-    bones[head].position.set(0, -0.001 - 0.008 * curl + 0.011 * sin(PI * curl), 0.062 - 0.053 * curl)
-    bones[head].rotation.set(
-      tilt + 1.6 * curl,
-      listen ? 0.4 * sin(phase) : action === 'sniff' ? 0.12 * sin(phase) : 0,
-      0,
-    )
-    bones[head].scale.setScalar(1 - 0.55 * curl)
-    bones[jaw].rotation.x = eating ? 0.28 * sin(phase * 4) ** 2 : 0
+    const nod = eating ? dip*down - .16*sin(PI*t)*(1 - down) + .05*(1 - down)*sin(4*phase)*smooth((t - .6)*5)*smooth((1 - t)*8) : sniff ? dip*.72 + .05*cos(4*phase) : listen ? -.34 - .07*cos(phase) : rest ? .2 + .02*breath : squirm ? -.12 + .14*sin(2*phase) : gait ? .05*sin(2*phase) : 0
+    // The head goes in first, and the mantle closes over it.
+    const h = bones[at.Head], tucked = smooth(curl*1.6)
+    h.position.set(0, mix(head.o[1] - mid, -.3, tucked)*unit, mix(head.o[2] + 1, 2.1, tucked)*unit)
+    h.rotation.set(mix(nod, 2, tucked), (listen ? .4*sin(phase) : sniff ? .16*sin(phase) : squirm ? .3*sin(phase) : gait ? .05*sin(phase) : 0)*(1 - tucked), 0)
+    h.scale.setScalar(1 - .42*tucked)
+    bones[at.Jaw].rotation.x = eating ? .3*sin(4*phase)**2*smooth(t*12)*smooth((1 - t)*8) : squirm ? .16*max(0, sin(2*phase))**2 : 0
     for (const { leg, foot, front, sign } of legs) {
-      const ph = phase + (sign > 0 ? 0 : PI) + (front ? 0 : run ? PI : PI * 0.5)
-      const stride = walk ? sin(ph) * (run ? 0.6 : 0.36) : 0
-      const up = walk ? max(0, cos(ph)) ** 2 * (run ? 12 : 8) : 0
-      const angle = stride + (front ? 1 : -1) * curl * 1.1
-      bones[leg].rotation.x = angle
-      bones[foot].rotation.x = -angle
-      bones[leg].position.y = -0.024 + 0.023 * curl + 0.001 * (up - lift - 27 * (1 - cos(stride)))
-      bones[leg].position.z = (pivots[leg].z + 14) * 0.001 * (1 - 0.5 * curl)
+      const [px, py, pz] = pivots[leg], [, ay, az] = pivots[foot], side = (sign > 0 ? 0 : .5) + (front ? 0 : action === 'run' ? .5 : .25)
+      let z = az, y = ay - sink
+      if (gait) {
+        const s = ((t + side) % 1 + 1) % 1, { duty, reach, up } = gait
+        if (s < duty) z += reach*(1 - 2*s/duty)
+        else { const a = (s - duty)/(1 - duty); z += reach*(2*smooth(a) - 1); y += up*sin(PI*a)**1.2 }
+      }
+      if (squirm) { z += .55*sin(phase*2 + side*tau); y += .35*max(0, cos(phase*2 + side*tau)) }
+      if (rest) z += front ? .5 : 1
+      const oy = ay - py, oz = az - pz, ty = y - py, tz = z - pz, turn = Math.atan2(-tz, -ty) - Math.atan2(-oz, -oy), a = turn
+      const c = cos(a), s = sin(a), slideY = ty - (oy*c - oz*s), slideZ = tz - (oy*s + oz*c), tuck = (front ? .9 : -1)*curl
+      bones[leg].rotation.x = a*(1 - curl) + tuck
+      bones[foot].rotation.x = -a*(1 - curl) + tuck*.3
+      bones[leg].position.set(px*(1 - .35*curl)*unit, mix(py + slideY - mid, -1, curl)*unit, mix(pz + slideZ + 1, (pz + 1)*.5, curl)*unit)
     }
   }
+  // The world matrix of every bone against its bind pose, in the frame of the root.
+  const own = bones.map(() => new Matrix4()), skinned = bones.map(() => new Matrix4()), inverses = mesh.skeleton.boneInverses
+  function settle() {
+    bones.forEach((bone, i) => { bone.updateMatrix(); own[i].copy(bone.matrix); const up = bones.indexOf(bone.parent); if (up >= 0) own[i].premultiply(own[up]); skinned[i].multiplyMatrices(own[i], inverses[i]) })
+  }
+  const blended = i => { const e = matrix.elements; e.fill(0); for (let k = 0; k < 4; k++) { const w = K[4*i + k]/255; if (w) { const m = skinned[J[4*i + k]].elements; for (let q = 0; q < 16; q++) e[q] += m[q]*w } } return matrix }
+  const { position: now } = geometry.attributes, [curlBy] = geometry.morphAttributes.position, curlN = geometry.morphAttributes.normal[0]
+  // Where each vertex must lie before the bones of the ball move it. What is not mantle stays inside.
+  setPose('ball', 0)
+  settle()
+  const heart = new Vector3(...centre).multiplyScalar(unit), lift = bones[at.Body].position.y - mid*unit, inside = .7*R*unit
+  for (let i = 0; i < total; i++) {
+    point.fromBufferAttribute(now, i)
+    blended(i)
+    if (onBall[i]) moved.set(...onBall[i]).multiplyScalar(unit)
+    else {
+      moved.copy(point).applyMatrix4(matrix).y -= lift
+      moved.sub(heart)
+      const far = moved.length()
+      if (far > inside) moved.multiplyScalar(inside/far)
+      moved.add(heart)
+    }
+    moved.y += lift
+    matrix.invert()
+    moved.applyMatrix4(matrix).sub(point)
+    curlBy.setXYZ(i, moved.x, moved.y, moved.z)
+    if (onBall[i]) { moved.set(...ballN[i]).transformDirection(matrix); curlN.setXYZ(i, moved.x - N[3*i], moved.y - N[3*i + 1], moved.z - N[3*i + 2]) }
+  }
+  const heightOf = i => {
+    const c = mesh.morphTargetInfluences[0]
+    point.fromBufferAttribute(now, i)
+    if (c) { point.x += curlBy.getX(i)*c; point.y += curlBy.getY(i)*c; point.z += curlBy.getZ(i)*c }
+    let y = 0
+    for (let k = 0; k < 4; k++) { const w = K[4*i + k]; if (w) { const e = skinned[J[4*i + k]].elements; y += w/255*(e[1]*point.x + e[5]*point.y + e[9]*point.z + e[13]) } }
+    return y
+  }
+  // Only the vertices that come lowest in some pose decide how high the body stands.
+  const near = Array.from({ length: total }, (_, i) => i).filter(i => P[3*i + 1] < 3.2 - b.drop*.5 || P[3*i + 2] > head.o[2] + 3), everyone = Array.from({ length: total }, (_, i) => i), chosen = new Set()
+  for (const action of actions) for (let s = 0; s <= (action === 'uncurl' || action === 'ball' ? 0 : action === 'curl' ? 20 : 8); s++) {
+    setPose(action, s/(action === 'curl' ? 20 : 8))
+    settle()
+    const list = action === 'curl' ? everyone : near, heights = list.map(heightOf), least = heights.reduce((a, v) => min(a, v), Infinity)
+    list.forEach((i, k) => { if (heights[k] < least + .00025*b.size) chosen.add(i) })
+  }
+  low.push(...chosen)
+  // The nose is a mesh of its own on the head. Its outermost points all round stand for it.
+  const tips = new Set(), snout = light ? null : bones[at.Head].getObjectByName('Nose').geometry.attributes.position
+  if (snout) for (let k = 0; k < 24; k++) { let far = -Infinity, best = 0; for (let i = 0; i < snout.count; i++) { const d = snout.getY(i)*sin(k*tau/24) + snout.getZ(i)*cos(k*tau/24); if (d > far) { far = d; best = i } } tips.add(best) }
+  const nosed = [...tips].map(i => new Vector3().fromBufferAttribute(snout, i))
+  function frame(action, t) {
+    setPose(action, t)
+    settle()
+    bones[at.Body].position.y -= min(...low.map(heightOf), ...nosed.map(p => moved.copy(p).applyMatrix4(own[at.Head]).y))
+  }
+
   // Bake the same absolute pose function used for direct, seekable playback.
   function clip(action) {
-    const times = [],
-      tracks = []
-    // Each clip resets the same channels so switching out of a ball restores the feet.
-    const add = (node, key, Track = T.VectorKeyframeTrack) => tracks.push({ node, key, Track, values: [] })
-    const rotate = (i) => add(bones[i], 'quaternion', T.QuaternionKeyframeTrack)
-    add(bones[body], 'position')
-    add(bones[back], 'scale')
-    add(bones[head], 'position')
-    add(bones[head], 'scale')
-    rotate(head)
-    rotate(jaw)
-    for (const { leg, foot } of legs) {
-      add(bones[leg], 'position')
-      rotate(leg)
-      rotate(foot)
-    }
-    add(mesh, 'morphTargetInfluences', T.NumberKeyframeTrack)
+    const times = [], tracks = [], add = (node, key, Track = VectorKeyframeTrack) => tracks.push({ node, key, Track, values: [] }), rotate = i => add(bones[i], 'quaternion', QuaternionKeyframeTrack)
+    add(bones[at.Body], 'position')
+    add(bones[at.Mantle], 'scale')
+    add(bones[at.Head], 'position')
+    add(bones[at.Head], 'scale')
+    rotate(at.Head)
+    rotate(at.Jaw)
+    for (const { leg, foot } of legs) { add(bones[leg], 'position'); rotate(leg); rotate(foot) }
+    add(mesh, 'morphTargetInfluences', NumberKeyframeTrack)
     for (let i = 0; i <= 32; i++) {
-      times.push((durations[action] * i) / 32)
-      frame(action, i / 32)
+      times.push(durations[action]*i/32)
+      frame(action, i/32)
       for (const { node, key, values } of tracks) values.push(...(node === mesh ? node[key] : node[key].toArray()))
     }
-    return new T.AnimationClip(
-      action,
-      durations[action],
-      tracks.map(({ node, key, Track, values }) => new Track(node.name + '.' + key, times, values)),
-    )
+    return new AnimationClip(action, durations[action], tracks.map(({ node, key, Track, values }) => new Track(node.name + '.' + key, times, values)))
   }
-  root.animations = [pose, ...Object.keys(durations).filter((name) => name !== pose)].map(clip)
+  root.animations = [start, ...actions.filter(name => name !== start)].map(clip)
   function seek(action, t) {
-    if (!Object.hasOwn(durations, action) || !Number.isFinite(t) || t < 0 || t > 1)
-      throw Error('Unknown hedgehog frame')
+    if (!actions.includes(action) || !Number.isFinite(t) || t < 0 || t > 1) throw Error('Unknown hedgehog frame')
     frame(action, t)
     root.updateMatrixWorld(true)
   }
-  seek(pose, 0)
-  return { root, mesh, seek, mouth: bones[mouth] }
+  seek(start, 0)
+  // How fast the ground passes, in metres per second, when the feet do not slide.
+  const speed = b.walks ? Object.fromEntries(Object.entries(gaits).map(([name, { reach, duty }]) => [name, 2*reach*unit/(duty*durations[name])])) : { walk: 0, run: 0 }
+  return { root, mesh, seek, mouth: bones[at.Mouth], speed, clips: root.animations }
+}
+
+/** The bare, wet tip of the nose with its two nostrils and the groove between them. */
+function noseOf({ nose, H, o, pitch }) {
+  const [, y, z] = nose.at, parts = [
+    { d: ball([0, y, z], [.47*H, .4*H, .4*H]), k: .05, cell: .12*H },
+    { d: ball([.24*H, y - .02*H, z + .1*H], [.25*H, .27*H, .3*H]), k: .12*H, cell: .12*H },
+    { d: cone([.22*H, y - .02*H, z + .5*H], [.46*H, y - .1*H, z + .22*H], .085*H, .06*H), k: .05*H, cell: .05*H, cut: true },
+    { d: cone([0, y + .1*H, z + .5*H], [0, y - .45*H, z + .42*H], .05*H, .05*H), k: .06*H, cell: .06*H, cut: true }
+  ].map(p => ({ ...p, d: place(o, pitch, p.d) }))
+  const { position, normal, index } = drain(skinSteps(parts, { centre: [0, o[1] + y, o[2] + z], size: 2*H, levels: 6 })), g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(Float32Array.from(position), 3))
+  g.setAttribute('normal', new BufferAttribute(normal, 3))
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(position.length/3*2), 2))
+  g.setIndex(index)
+  return g
 }
