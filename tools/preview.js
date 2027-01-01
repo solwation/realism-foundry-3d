@@ -4,7 +4,7 @@ import {extname} from 'node:path'
 import './build.js'
 
 const port=Number(process.env.PORT ?? 4187)
-const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.json':'application/json','.glb':'model/gltf-binary','.png':'image/png','.webp':'image/webp','.txt':'text/plain'}
+const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.json':'application/json','.webmanifest':'application/manifest+json','.glb':'model/gltf-binary','.png':'image/png','.webp':'image/webp','.txt':'text/plain'}
 createServer(async(req,res)=>{
   const [pathname]=req.url.split('?')
   const path=pathname==='/'?'/index.html':pathname

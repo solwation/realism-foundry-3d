@@ -172,7 +172,7 @@ async function check(browser, base, mode) {
   console.log(mode, before.id, after.id, 'updates passed')
 }
 try {
-  for (const dir of ['tools','site','src']) cpSync(join(root,dir), join(fixture,dir), {recursive:true})
+  for (const dir of ['tools','site','src','icons']) cpSync(join(root,dir), join(fixture,dir), {recursive:true})
   for (const dir of ['examples','thumbnails','node_modules']) symlinkSync(join(root,dir), join(fixture,dir), 'junction')
   for (const file of ['package.json','catalog.json','LICENSE','icon.png']) cpSync(join(root,file), join(fixture,file))
   appendFileSync(join(fixture,'src/materials.js'), "\ndocument.documentElement.dataset.materials='new'\n")
