@@ -80,7 +80,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   await editor.locator('#option-diameter').evaluate(input => {
     for (const mm of [402, 299, 251]) {
       input.value = mm
-      input.dispatchEvent(new Event('input'))
+      for (const type of ['input', 'change']) input.dispatchEvent(new Event(type))
     }
     input.dispatchEvent(new Event('change'))
   })
@@ -113,7 +113,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   assert.equal(await next.isChecked('#second-hand'), false)
   await next.selectOption('#kind', 'mug')
   const valid = next.url()
-  await next.locator('#option-attachment').evaluate(input => { input.value = 120; input.dispatchEvent(new Event('input')) })
+  await next.locator('#option-attachment').evaluate(input => { input.value = 120; for (const type of ['input', 'change']) input.dispatchEvent(new Event(type)) })
   assert.equal(next.url(), valid)
   assert.match(await next.locator('#status').textContent(), /rim/)
   await next.goto(original.url + 'x')
@@ -127,7 +127,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   await page.bringToFront()
   await page.click('.sections a[href="#tools"]')
   await page.selectOption('#kind', 'espresso')
-  await page.locator('#option-width').evaluate(input => { input.value = 280; input.dispatchEvent(new Event('input')) })
+  await page.locator('#option-width').evaluate(input => { input.value = 280; for (const type of ['input', 'change']) input.dispatchEvent(new Event(type)) })
   assert.equal(await page.inputValue('#option-groups'), '1')
   // Sharing during a demo must still reproduce the rest pose and recipe.
   const link = page.url()
