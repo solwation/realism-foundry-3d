@@ -88,7 +88,7 @@ test('child rejects adult traits, underwear, bare garments and out-of-range inpu
     { complexion: 'weathered' }, { hair: 'balding' },
     { shirt: 'none' }, { trousers: 'none' }, { shoes: 'none' }, { top: 'polo' },
     { shoeStyle: 'classic' }, { shoeStyle: 'plain' }, { shoeStyle: 'heels' }, { shoeEU: 38 }, { heelRise: 0.03 },
-    { tie: 'long' }, { scarf: 'loop' }, { earrings: 'studs' }, { headphones: 'buds' }, { headphonesColour: 'invalid' },
+    { tie: 'long' }, { scarf: 'loop' }, { earrings: 'invalid' }, { headphones: 'buds' }, { headphonesColour: 'invalid' },
     { age: 3 }, { age: 15 }, { age: 8.5 }, { height: 0.95 }, { height: 1.65 }, { height: NaN },
     { seat: 0.20 }, { seat: 0.70 }, { hold: 'beer' }, { bogus: 1 }
   ]

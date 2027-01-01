@@ -307,6 +307,13 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
   glasses. Set `headphonesColour` to `black` (default), `white`, `silver`, `navy` or
   `red`. The [shared headphones](#glasses-headphones-and-jewellery) follow the head
   or upper chest through the same poses as the adult pair.
+- **Jewellery and watches** use the [shared styles](#glasses-headphones-and-jewellery)
+  and default to off. Try `earrings: 'drops'`, `necklace: 'pearls'`, `ring: 'left-ring'`,
+  `bracelet: 'left-braided'`, `watch: 'left-sport'`, `watchStrap: 'red'`,
+  `watchDial: 'white'` and `metal: 'silver'`. Long sleeves and jackets hide both
+  wrist pieces. Over-ear headphones cover the lobes, so the child model omits
+  earrings under the cups. Headphones around the neck sit over the necklace
+  and leave earrings visible. The ring uses a thinner band to fit between fingers.
 - **Poses, actions & live face:** `stand` (`flat`, `ramp`, `step`, `seat` with `seat`
   in `0.26–0.60` m, default `0.36` m), `hold` (`none`, `left`, `right`, `both`,
   `left-mug`, `right-mug` — no alcohol), `skeleton: 'humanoid'`, `animation: 'walk'`,

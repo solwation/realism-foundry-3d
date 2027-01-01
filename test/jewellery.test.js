@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Box3, Color, Triangle, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { human, humanRanges } from '../src/people.js'
+import { child, human, humanRanges } from '../src/people.js'
 import { figurePart } from '../src/merged-figure.js'
 import { braceletStyles, earringShapes, metalColours, necklaceShapes, ringPlaces, watchStyles } from '../src/jewellery.js'
 import { hit } from '../src/hats.js'
@@ -222,8 +222,63 @@ test('every jewellery mesh faces outward and low detail is under half of high', 
   }
 })
 
-test('every piece follows its bone through Idle, Walk, Run, Sit and grips', () => {
-  const { root } = human({
+test('child jewellery fits lobes, fingers and exposed wrists as the child grows', () => {
+  for (const [age, weight, detail] of [[4, -1, 'high'], [9, 0, 'low'], [14, 1, 'high']]) {
+    const look = { age, detail, weight, ears: weight }
+    for (const piece of [{ earrings: 'hoops' }, { ring: 'left-ring' }, { bracelet: 'right-cuff', watch: 'right-sport' }]) {
+      const { root } = child({ ...look, ...piece })
+      for (const name of piece.watch ? ['Jewellery', 'Watch'] : ['Jewellery']) {
+        const { min } = gapsOf(root, name, ['Skin', 'Sleeves'])
+        assert.ok(min > -.15 && min < 3, JSON.stringify({ age, piece, name, min }))
+      }
+    }
+  }
+})
+
+test('child pearls rest against the shirt across both shoulders', () => {
+  for (const [age, detail, stride, neck = 0] of [[4, 'low', 6*4], [12, 'high', 11*7], [12, 'high', 11*7, 1], [14, 'high', 11*7, -1]]) {
+    const { root } = child({ age, detail, neck, necklace: 'pearls' })
+    const pos = part(root, 'Pearls').geometry.attributes.position, cloth = worldTris(root, ['Shirt'])
+    // The first and last vertices of each sphere are opposite poles.
+    for (let i = 0; i < pos.count; i += stride) {
+      const a = new Vector3().fromBufferAttribute(pos, i), b = new Vector3().fromBufferAttribute(pos, i + stride - 1)
+      const radius = a.distanceTo(b)*500, centre = a.lerp(b, .5).multiplyScalar(1000)
+      const gap = Math.abs(outside(cloth, centre)) - radius
+      assert.ok(gap > .1 && gap < 2, JSON.stringify({ age, neck, centre, gap }))
+    }
+  }
+})
+
+test('child headphones cover earrings at the ear and clear necklaces on the chest', () => {
+  const { root } = child({ headphones: 'over-ear', earrings: 'drops' })
+  assert.ok(part(root, 'Headphones') && !part(root, 'Jewellery') && !part(root, 'Pearls'))
+  for (const look of [
+    { age: 4, weight: -1, necklace: 'pearls', detail: 'high' },
+    { age: 9, top: 'button-up', necklace: 'pendant', detail: 'low' }
+  ]) {
+    const { root } = child({ ...look, headphones: 'neck' })
+    const name = look.necklace === 'pearls' ? 'Pearls' : 'Jewellery'
+    assert.ok(gapsOf(root, name, ['Headphones']).min > .1)
+    assert.ok(gapsOf(root, name, ['Skin']).min > 0)
+    const cloth = worldTris(root, ['Shirt', 'Tailoring']), pos = part(root, name).geometry.attributes.position
+    let gap = Infinity
+    for (let i = 0; i < pos.count; i++) gap = Math.min(gap, Math.abs(outside(cloth, new Vector3().fromBufferAttribute(pos, i).multiplyScalar(1000))))
+    assert.ok(gap > .15 && gap < 5, 'necklace cloth gap ' + gap)
+  }
+})
+
+test('child wrist pieces are omitted under long sleeves and jackets while the ring stays on', () => {
+  const opts = { watch: 'left-square', bracelet: 'right-band', ring: 'left-ring', detail: 'low' }
+  for (const look of [{ top: 'long-sleeve' }, { top: 'button-up', sleeves: 'long' }, { top: 'hoodie' }, { jacket: 'zip' }, { jacket: 'blazer' }]) {
+    const { root } = child({ ...opts, ...look })
+    assert.ok(!part(root, 'Watch'))
+    assert.equal(part(root, 'Jewellery').geometry.index.count/3, 96)
+  }
+  for (const sleeves of ['rolled', 'elbow']) assert.ok(part(child({ ...opts, top: 'button-up', sleeves }).root, 'Watch'))
+})
+
+for (const make of [human, child]) test(make.name + ' jewellery follows its bones through Idle, Walk, Run, Sit and grips', () => {
+  const { root } = make({
     earrings: 'drops', necklace: 'pendant', ring: 'left-ring', bracelet: 'left-band', watch: 'right-classic',
     skeleton: 'humanoid', hair: 'short'
   })
@@ -265,7 +320,7 @@ test('every piece follows its bone through Idle, Walk, Run, Sit and grips', () =
   }
 
   // Grip pose: ring follows curled left-ring finger and watch/bracelet follow the raised left forearm.
-  const held = human({ hold: 'left-mug', ring: 'left-ring', bracelet: 'left-band', watch: 'left-classic', skeleton: 'humanoid', hair: 'none' }).root
+  const held = make({ hold: 'left-mug', ring: 'left-ring', bracelet: 'left-band', watch: 'left-classic', skeleton: 'humanoid', hair: 'none' }).root
   held.updateMatrixWorld(true)
   const jMesh = part(held, 'Jewellery'), jPos = jMesh.geometry.attributes.position, jSi = jMesh.geometry.attributes.skinIndex
   const ringBone = part(held, 'leftRingProximal'), ringWorld = ringBone.getWorldPosition(new Vector3())
@@ -297,9 +352,9 @@ test('figures without jewellery are byte-identical, invalid options throw, and m
   }
 })
 
-test('a GLB round-trip keeps jewellery, pearls and watch skinned with their materials', async () => {
+for (const make of [human, child]) test(make.name + ' GLB keeps jewellery, pearls and watch skinned with their materials', async () => {
   installCanvas()
-  const { root } = human({
+  const { root } = make({
     earrings: 'drops', necklace: 'pendant', ring: 'left-ring', bracelet: 'left-braided', watch: 'left-classic',
     metal: 'silver', headphones: 'neck', hat: 'felt', skeleton: 'humanoid', detail: 'low'
   })
@@ -330,6 +385,11 @@ test('one mesh for the whole figure keeps every worn piece where the separate pa
 
 test('the catalog lists the same jewellery choices as the generator', () => {
   const { parameters: p } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes.human
+  const kids = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes.child.parameters
+  for (const key of ['earrings', 'necklace', 'ring', 'bracelet', 'watch', 'watchStrap', 'watchDial', 'metal']) {
+    assert.deepEqual(kids[key], p[key])
+    assert.throws(() => child({ [key]: 'invalid' }), RangeError)
+  }
   assert.deepEqual(p.earrings.enum, earringShapes)
   assert.deepEqual(p.necklace.enum, necklaceShapes)
   assert.deepEqual(p.ring.enum, ringPlaces)

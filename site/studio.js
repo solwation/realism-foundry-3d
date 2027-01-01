@@ -410,7 +410,7 @@ function enable() {
       input.disabled = false
       continue
     }
-    if (kind === 'human' && key === 'metal') {
+    if ((kind === 'human' || kind === 'child') && key === 'metal') {
       input.disabled = (params.ring ?? 'none') === 'none' && (params.bracelet ?? 'none') === 'none' && (params.watch ?? 'none') === 'none'
       continue
     }
