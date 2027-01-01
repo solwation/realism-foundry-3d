@@ -105,8 +105,13 @@ test('things lie on the bottom of a drawer', () => {
   }
 })
 
+test('sliding doors leave out what only hinged doors have', () => {
+  const made = options => { const found = []; cabinet({ detail: 'low', ...options }).root.traverse(o => o.isMesh && found.push([...o.geometry.attributes.position.array])); return found }, plain = made({})
+  for (const options of [{ base: 'legs' }, { look: 'shadow' }, { shares: '1,2,1' }, { hinges: 'lrl' }]) assert.deepEqual(made(options), plain)
+})
+
 test('a cabinet refuses what it cannot build', () => {
-  for (const options of [{ width: 5 }, { depth: .1 }, { height: 3 }, { plinth: 0 }, { doors: 'steel' }, { doors: 'wood,' }, { doors: 'wood', width: 2 }, { doors: 'wood,glass,wood', width: 1.2 }, { shelves: 1.5 }, { shelves: 5, height: .8 }, { opening: 'push' }, { look: 'cover' }, { doors: 'open' }, { ...sideboard, hinges: 'lx' }, { ...sideboard, hinges: 'l' }, { ...sideboard, shares: '1,9,1' }, { ...sideboard, shares: '1,2' }, { base: 'legs' }, { bare: 4 }, { ...sideboard, width: 3 }, { colour: 'toString' }, { detail: 'medium' }]) assert.throws(() => cabinet(options), RangeError, JSON.stringify(options))
+  for (const options of [{ width: 5 }, { depth: .1 }, { height: 3 }, { plinth: 0 }, { doors: 'steel' }, { doors: 'wood,' }, { doors: 'wood', width: 2 }, { doors: 'wood,glass,wood', width: 1.2 }, { shelves: 1.5 }, { shelves: 5, height: .8 }, { opening: 'push' }, { look: 'bold' }, { base: 'wheels' }, { doors: 'open' }, { ...sideboard, hinges: 'lx' }, { ...sideboard, hinges: 'l' }, { ...sideboard, shares: '1,9,1' }, { ...sideboard, shares: '1,2' }, { bare: 4 }, { ...sideboard, width: 3 }, { colour: 'toString' }, { detail: 'medium' }]) assert.throws(() => cabinet(options), RangeError, JSON.stringify(options))
   const { root } = cabinet({ detail: 'low' })
   assert.throws(() => openPart(root, 'Drawer1', 1), RangeError)
   for (const [i, amount] of [[6, 0], [-1, 0], [.5, 0], [0, 2]]) assert.throws(() => slideDoor(root, i, amount), RangeError)
