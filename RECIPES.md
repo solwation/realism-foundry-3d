@@ -2582,6 +2582,7 @@ npm run make -- human party.glb '{"hat":"foil","hatColour":"red","partyPattern":
 npm run make -- human checked-shirt.glb '{"height":1.75,"age":34,"figure":0,"hair":"chignon","skin":"tan","shirt":"navy","trousers":"charcoal","top":"button-up","pattern":"checks"}'
 npm run make -- human sportswear.glb '{"figure":0,"shirt":"none","trousers":"none","shoes":"none","skeleton":"humanoid"}'
 npm run make -- human jeans.glb '{"figure":1,"shirt":"none","trousers":"denim"}'
+npm run make -- human apron.glb '{"top":"button-up","shirt":"white","tucked":"yes","apron":"#223338","skeleton":"humanoid"}'
 npm run make -- human skirt.glb '{"figure":0,"height":1.68,"shirt":"white","bottom":"skirt","skirt":"red","skirtPattern":"checks","skeleton":"humanoid","animation":"walk"}'
 npm run make -- human dress.glb '{"figure":0,"shirt":"blue","top":"polo","bottom":"dress","stand":"seat"}'
 npm run make -- human evening.glb '{"figure":0,"bottom":"dress","shirt":"wine","tights":"#171a32","tightsSheerness":0.25,"nails":"#aa0b34","nailLength":"long","shoeStyle":"heels","stand":"seat","legs":"left-knee"}'
@@ -2672,6 +2673,18 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   The lipstick covers the lips in its own colour on every skin and keeps their furrows. Mascara
   makes the lashes black, longer and thicker. The liner ends in a short wing. All of it follows
   blinking, smiling and speech. For example, try `{"lipstick":"red","eyeMakeup":"mascara-liner","blush":"light"}`.
+- **apron** takes a clothing colour or `#rrggbb`. It defaults to `none`.
+  It needs a shirt and no jacket. The canvas bib has brass rivets and the
+  waist ties form a bow behind. **apronLength** is `full` to the knee or
+  `short` to mid-thigh. **apronStraps** is `leather` or `cloth` in the
+  apron colour. **apronBack** is `crossed` or `neck` for one neck loop.
+  The first value in each pair is the default.
+  In a host, pass `human({ ...options, apronMap: { data, width, height } })`
+  to print your own image across the bib. Use RGBA bytes in sRGB, top row
+  first, with transparent margins to leave the canvas visible. The bib is
+  about 0.26 m across the top and 0.30 m high on a 1.75 m adult. The image
+  goes into the generated material and exported file. Keep private images
+  and their exports local.
 - **tights** and **nails** each take `none` (the default), a named clothing colour or
   `#rrggbb`. With a skirt or dress, tights follow the surface from waist to toes,
   including the part of the foot seen in an open shoe. **tightsSheerness** runs

@@ -286,7 +286,7 @@ export function contacts(root, skeleton) {
       give: (figurePart(root, 'Trousers') ? .035 : .02) + soft + slack,
       slack: slack*size,
       soft,
-      skirted: !!(figurePart(root, 'Coattails') ?? figurePart(root, 'Skirt')),
+      skirted: !!(figurePart(root, 'Coattails') ?? figurePart(root, 'ApronSkirt') ?? figurePart(root, 'Skirt')),
       * gap(from) {
         // The other leg stands still while this one looks for its place.
         const yours = legs[1](), now = [yours[0].position[0], yours[0].position.at(-1), yours[0].position.at(-2)].join()
@@ -490,7 +490,7 @@ export function contacts(root, skeleton) {
     })
     // Legs that cross or slope down to a ring rest on the front of the seat, not on what hangs beyond it.
     const lowest = over => Math.min(...points().filter(q => !over || Math.hypot(q[0], q[2] - SEAT.z) < SEAT.radius).map(q => q[1]))
-    const coat = figurePart(root, 'Coattails'), skirt = coat ?? figurePart(root, 'Skirt'), hands = ['left', 'right'].filter(side => !held.includes(side)), { crossing, board, ring } = plan ?? {}
+    const coat = figurePart(root, 'Coattails'), skirt = coat ?? figurePart(root, 'ApronSkirt') ?? figurePart(root, 'Skirt'), hands = ['left', 'right'].filter(side => !held.includes(side)), { crossing, board, ring } = plan ?? {}
     const arms = {}, shoes = ring && Object.fromEntries(['left', 'right'].map(side => [side, limb(worn(), RegExp('^' + side + '(Foot|Toes)'))]))
     let top, cloth, solids, panelHeight
     const known = new Map()
