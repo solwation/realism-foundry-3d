@@ -2,6 +2,7 @@ import { Box3, MathUtils, Matrix4, Quaternion, Vector3, Skeleton } from 'three'
 import { contacts, restPlan } from './body-contact.js'
 import { gazeRange, humanFace } from './human-face.js'
 import { figurePart } from './merged-figure.js'
+import { ownBody } from './own-body.js'
 import { handFrame, neutral, seatRange } from './skeleton.js'
 import { skirtHanger } from './skirt.js'
 import { drain, never } from './steps.js'
@@ -159,7 +160,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
   if (!sits !== !seat) throw TypeError('A seat needs what seatedPose gave for it, and that needs the seat')
   const { skin, bones, size, held } = measured(root, height), mesh = root.getObjectByName('Figure') ?? skin
   // Posed on bones of their own, in the figure's frame, and then copied.
-  const moved = bones.filter(({ name }) => !/^Skirt|Eye$/.test(name)), p = neutral(moved), own = p.bones, hips = own.get('hips'), stood = hips.position.clone()
+  const moved = bones.filter(({ name }) => !/^Skirt|Eye$/.test(name)), p = neutral(moved), joints = p.bones, hips = joints.get('hips'), stood = hips.position.clone()
   const started = { hips: bones[0].position.clone(), turns: moved.map(bone => bone.quaternion.clone()) }
   const digits = side => moved.filter(({ name }) => name.startsWith(side) && finger.test(name)).map(({ name }) => name)
   const curled = (side, by) => {
@@ -180,12 +181,14 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     return [side, { ...all, flat, face, hangs: curled(side, hanging.curl), turned: facingOf(along, palm, q()).invert() }]
   }))
 
+  const body = ownBody(p, mesh, size, sides.filter(side => !held.includes(side)))
+
   /** How far the skin of a flat hand is out of its palm from its wrist. */
   function palmDepth(side, flat, wrist, palm) {
     const { geometry, skeleton } = mesh, { position, skinIndex } = geometry.attributes, point = v(), name = side + 'Hand'
-    for (const [name, turn] of flat) own.get(name).quaternion.copy(turn)
-    own.get(name).updateWorldMatrix(true, true)
-    const on = skeleton.bones.map(bone => bone.name === name || flat.has(bone.name) ? own.get(bone.name) : null)
+    for (const [name, turn] of flat) joints.get(name).quaternion.copy(turn)
+    joints.get(name).updateWorldMatrix(true, true)
+    const on = skeleton.bones.map(bone => bone.name === name || flat.has(bone.name) ? joints.get(bone.name) : null)
     let depth = 0
     for (let i = 0; i < position.count; i++) {
       const bone = on[skinIndex.getX(i)]
@@ -212,16 +215,17 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
   let sat = null
   if (sits) {
     hips.position.fromArray(sits.hips)
-    for (const [name, turn] of Object.entries(sits.turns)) own.get(name).quaternion.fromArray(turn)
+    for (const [name, turn] of Object.entries(sits.turns)) joints.get(name).quaternion.fromArray(turn)
     hips.updateMatrixWorld(true)
     const by = of => Object.fromEntries(sides.map(side => [side, of(side)]))
     sat = {
-      turns: new Map([...own].map(([name, bone]) => [name, bone.quaternion.clone()])), up: p.place('leftUpperLeg').y,
+      turns: new Map([...joints].map(([name, bone]) => [name, bone.quaternion.clone()])), up: p.place('leftUpperLeg').y,
       feet: by(side => p.place(side + 'Foot')), soles: by(side => p.facing(side + 'Foot').clone()), knees: by(side => p.place(side + 'LowerLeg').sub(p.place(side + 'UpperLeg'))),
       // Each hand from its own thigh.
-      wrists: by(side => p.place(side + 'Hand').applyMatrix4(own.get(side + 'UpperLeg').matrixWorld.clone().invert())),
-      hands: by(side => p.facing(side + 'UpperLeg').invert().multiply(own.get(side + 'Hand').getWorldQuaternion(q())))
+      wrists: by(side => p.place(side + 'Hand').applyMatrix4(joints.get(side + 'UpperLeg').matrixWorld.clone().invert())),
+      hands: by(side => p.facing(side + 'UpperLeg').invert().multiply(joints.get(side + 'Hand').getWorldQuaternion(q())))
     }
+    body.seated()
     // Short legs hang from a hard seat. Here the cushion gives and the shoes stand.
     if (!seat.ring) {
       const off = Math.min(sat.feet.left.y, sat.feet.right.y) - shoe.sole, crossed = (seat.legs ?? 'apart') !== 'apart'
@@ -229,11 +233,12 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
       for (const side of sides) sat.feet[side].y = crossed ? sat.feet[side].y - off : shoe.sole
     }
     seatFeet(sat.feet, seat, shoe, size)
-    for (const bone of own.values()) bone.quaternion.identity()
+    for (const bone of joints.values()) bone.quaternion.identity()
     hips.position.copy(stood)
     hips.updateMatrixWorld(true)
   }
 
+  let seated = 0
   const face = humanFace(root), skirt = skirtHanger(root, skin.skeleton)
   const legs = moved.filter(({ name }) => /(Upper|Lower)Leg$/.test(name)), hung = legs.map(() => new Quaternion(0, 0, 0, 0))
   const place = v(), way = v(), wrist = v(), pole = v(), up = v(), arm = v(), wanted = q(), turned = q(), third = q(), none = q(), rests = q(), palm = q(), turn = q()
@@ -247,12 +252,13 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
 
   /** Hips, trunk, neck, head and eyes. A glass on its way to the lips needs them first: see mouthAt. */
   function poseTrunk(motion) {
-    const { risen, bob, eased, trunk, head } = motion, seated = sat ? 1 - smooth(risen) : 0
-    for (const bone of own.values()) bone.quaternion.identity()
-    if (seated) for (const name of ['hips', 'spine', 'chest', 'upperChest', 'neck']) own.get(name).quaternion.slerp(sat.turns.get(name), seated)
+    const { risen, bob, eased, trunk, head } = motion
+    seated = sat ? 1 - smooth(risen) : 0
+    for (const bone of joints.values()) bone.quaternion.identity()
+    if (seated) for (const name of ['hips', 'spine', 'chest', 'upperChest', 'neck']) joints.get(name).quaternion.slerp(sat.turns.get(name), seated)
     // A little over the leg they stand on, the other hip lower.
     hips.quaternion.multiply(turned.setFromAxisAngle(Z, -.045*eased))
-    own.get('spine').quaternion.multiply(turned.setFromAxisAngle(Z, .045*eased))
+    joints.get('spine').quaternion.multiply(turned.setFromAxisAngle(Z, .045*eased))
     hips.position.copy(stood)
     hips.updateMatrixWorld(true)
     place.copy(p.place('leftUpperLeg')).lerp(p.place('rightUpperLeg'), .5)
@@ -321,7 +327,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
       hold(a, target, by*(1 - smooth(1.5*open)))
     }
     layArm(a, wrist, palm, pole)
-    for (const [name, turn] of a.closed) own.get(name).quaternion.copy(turn).slerp(a.opened.get(name), open)
+    for (const [name, turn] of a.closed) joints.get(name).quaternion.copy(turn).slerp(a.opened.get(name), open)
   }
 
   /** A free hand: beside them, or flat on or reaching for something, or on their own thigh. */
@@ -329,14 +335,14 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     // Plumb, however they lean.
     p.face(names[0], turned.setFromAxisAngle(X, .05 - swing).multiply(wanted.setFromAxisAngle(Z, out*hanging.out)))
     p.turn(names[1], turned.setFromAxisAngle(X, -hanging.elbow - .6*Math.max(0, swing)))
-    for (const [name, turn] of hangs) own.get(name).quaternion.copy(turn)
-    if (!amount) return
-    const hung = names.map(name => own.get(name).quaternion.clone())
+    for (const [name, turn] of hangs) joints.get(name).quaternion.copy(turn)
+    if (!amount) return keepOut(side, names, 1)
+    const hung = names.map(name => joints.get(name).quaternion.clone())
     facingOf(along, facing, palm).multiply(toHand)
     wrist.copy(face).applyQuaternion(palm).negate().add(at)
     const on = sat ? lap : 0
     if (on) {
-      place.copy(sat.wrists[side]).applyMatrix4(own.get(side + 'UpperLeg').matrixWorld)
+      place.copy(sat.wrists[side]).applyMatrix4(joints.get(side + 'UpperLeg').matrixWorld)
       wrist.lerp(place, on)
       palm.slerp(turn.copy(p.facing(side + 'UpperLeg')).multiply(sat.hands[side]), on)
     }
@@ -350,13 +356,24 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
       pole.normalize().lerp(bend, away)
     }
     layArm(arms[side], wrist, palm, pole)
-    if (beside) names.forEach((name, i) => own.get(name).quaternion.slerp(hung[i], beside))
+    if (beside) names.forEach((name, i) => joints.get(name).quaternion.slerp(hung[i], beside))
     for (const [name, turn] of hangs) {
-      const bone = own.get(name).quaternion.copy(flat.get(name) ?? none)
+      const bone = joints.get(name).quaternion.copy(flat.get(name) ?? none)
       if (on) bone.slerp(sat.turns.get(name), on)
       bone.slerp(turn, smooth((away - clear.turns)/(1 - clear.turns)))
     }
-    own.get(names[0]).updateMatrixWorld(true)
+    joints.get(names[0]).updateMatrixWorld(true)
+    keepOut(side, names, 1 - on*smooth(5*amount - 4))
+  }
+
+  /** Moves an empty hand out of their own hips and thighs by `share` of what that takes, as it is turned. */
+  function keepOut(side, [upper, lower, end], share) {
+    if (!share || !body.wayOut(side, wrist, seated)) return
+    palm.copy(p.facing(end))
+    const at = p.place(end)
+    pole.copy(p.place(lower)).sub(p.place(upper).lerp(at, .5))
+    p.reach(upper, lower, end, at.addScaledVector(wrist, share), pole)
+    p.face(end, palm)
   }
 
   function poseLegs({ afoot, feet }) {
@@ -384,7 +401,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     for (const side of held) poseHeld(arms[side], motion.hands[side])
     for (const side of sides) if (!held.includes(side)) poseFree(arms[side], motion.hands[side])
     face?.set({ smile: clamp(motion.smile, 0, 1), speech: clamp(motion.speech, 0, 1), blink: clamp(motion.blink, 0, 1) })
-    for (const bone of moved) bone.quaternion.copy(own.get(bone.name).quaternion)
+    for (const bone of moved) bone.quaternion.copy(joints.get(bone.name).quaternion)
     bones[0].position.copy(hips.position)
     // A skirt hangs from the hips by where the legs are, and costs more than all the rest: not again while they are still.
     if (!skirt || legs.every((bone, i) => bone.quaternion.angleTo(hung[i]) < .002)) return
@@ -400,7 +417,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     /** Both at once. */
     pose(motion) { poseTrunk(motion); poseLimbs(motion) },
     /** The lower lip's edge after poseTrunk, in the figure's frame. Move the glass there, then call poseLimbs. */
-    mouthAt: into => own.get('head').localToWorld(into.copy(mouth)),
+    mouthAt: into => joints.get('head').localToWorld(into.copy(mouth)),
     /** For a host's own head: its lower lip from the head's joint. Its eyes are fixed in it, so the neck takes all of a gaze. */
     useMouth(at) { mouth.copy(at); eyes = 0 },
     /** As they were made. */

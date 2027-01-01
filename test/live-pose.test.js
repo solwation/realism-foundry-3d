@@ -178,7 +178,7 @@ test('feet stand on a stool’s ring', () => {
   for (const side of ['left', 'right']) near(at(live, side + 'Foot').y - live.shoe.sole, .15, .01)
 })
 
-// How deep the free hand is in the body or its clothes: along the normal of what is nearest.
+// How deep the free hand is in the body or its clothes: along the normal of what is nearest. Beside a hem is not inside it.
 function deepest(live, free) {
   const { mesh } = live, { bones, boneInverses } = mesh.skeleton, { position, normal, skinIndex } = mesh.geometry.attributes, cell = .03, cells = new Map(), p = v(), n = v(), turn = new Matrix4()
   const key = (x, y, z) => [x, y, z].map(c => Math.floor(c/cell)).join(), hand = RegExp(`^${free}(Hand|Index|Middle|Ring|Little|Thumb)`), arms = /(Shoulder|Arm|Hand|Index|Middle|Ring|Little|Thumb)|head|neck|Eye/
@@ -188,7 +188,10 @@ function deepest(live, free) {
     if (!own && arms.test(name)) continue
     mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld)
     if (own) { touching.push(p.clone()); continue }
-    n.fromBufferAttribute(normal, i).transformDirection(turn.multiplyMatrices(bones[at].matrixWorld, boneInverses[at]))
+    n.fromBufferAttribute(normal, i)
+    // The lining of a coat faces in.
+    if (!/Leg$/.test(name) && n.x*position.getX(i) + n.z*position.getZ(i) < 0) continue
+    n.transformDirection(turn.multiplyMatrices(bones[at].matrixWorld, boneInverses[at]))
     const of = key(p.x, p.y, p.z)
     if (!cells.has(of)) cells.set(of, [])
     cells.get(of).push([p.clone(), n.clone()])
@@ -198,7 +201,7 @@ function deepest(live, free) {
     let best = cell, gap = 0
     for (const x of [-cell, 0, cell]) for (const y of [-cell, 0, cell]) for (const z of [-cell, 0, cell]) for (const [b, n] of cells.get(key(q.x + x, q.y + y, q.z + z)) ?? []) {
       const far = b.distanceTo(q)
-      if (far < best) { best = far; gap = p.subVectors(q, b).dot(n) }
+      if (far < best) { best = far; gap = p.subVectors(q, b).dot(n); if (gap > -.7*far) gap = Math.max(gap, 0) }
     }
     deep = Math.max(deep, -gap)
   }
@@ -227,6 +230,37 @@ for (const [side, options] of [['left', { figure: 1, jacket: 'blazer', top: 'but
         if (before) assert.ok(now.distanceTo(before) < .16, `it jumps ${now.distanceTo(before)} m at ${k}`)
         before = now
       }
+    }
+  })
+}
+
+for (const [side, options, make] of [['left', { figure: 1, jacket: 'blazer', top: 'button-up' }], ['right', { figure: 0, bottom: 'dress' }], ['right', { figure: 1, height: 2.05, weight: -1 }], ['left', { figure: 0, height: 1.55, weight: 1, jacket: 'blazer', bottom: 'skirt' }], ['left', {}, child]]) {
+  test(`an empty hand asked to go through its own body goes round it ${make?.name ?? 'human'} ${JSON.stringify(options)}`, () => {
+    const live = person({ hold: side, grip: .033, ...options }, { make }), free = other(side), s = free === 'left' ? 1 : -1, pose = poseOf(live), hand = pose.hands[free], tall = live.poser.rest.get('head').y/1.55
+    const sits = (show(live, pose), at(live, 'leftUpperLeg').y)
+    // Over the thigh and down through it, in front of the chest and into it, and by the hip and into that.
+    const ways = [[0, v(.09*s, sits + .25, .2), v(.09*s, sits + .06*tall, .2)], [0, v(.05*s, sits + .3, .4), v(.05*s, sits + .25, .08)], [1, v(.35*s, .85*tall, .05), v(.1*s, .85*tall, .03)], [1, v(.1*s, 1.15*tall, .35), v(.07*s, 1.15*tall, .08)]]
+    for (const [risen, from, to] of ways) {
+      let before = null
+      for (let k = 0; k <= 20; k++) {
+        Object.assign(pose, { risen, afoot: risen })
+        Object.assign(hand, { rests: 1, swing: 0, along: v(-.3*s, -.1, 1).normalize(), facing: v(-.3*s, -1, 0).normalize() })
+        hand.at.copy(from).lerp(to, k/20)
+        show(live, pose)
+        assert.ok(deepest(live, free) < .006, `${risen} ${to.toArray()} ${k}: ${deepest(live, free)}`)
+        const now = at(live, free + 'Hand')
+        if (before) assert.ok(now.distanceTo(before) < .08, `it jumps ${now.distanceTo(before)} m`)
+        before = now
+      }
+    }
+    // Beside them on a seat, and swinging as they turn.
+    hand.rests = 0
+    for (const [risen, yaw, swing] of [[0, 0, 0], [0, .3*s, 0], [1, .3, .3], [1, -.3, .3], [1, .3, -.3], [1, -.3, -.3]]) {
+      Object.assign(pose, { risen, afoot: risen, trunk: about(up, yaw) })
+      hand.swing = swing
+      for (const of of ['left', 'right']) pose.feet[of].z = live.feet[of].z - (of === free ? 1 : -1)*.5*swing*tall
+      show(live, pose)
+      assert.ok(deepest(live, free) < .006, `hanging ${risen} ${yaw} ${swing}: ${deepest(live, free)}`)
     }
   })
 }
