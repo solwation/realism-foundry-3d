@@ -301,3 +301,51 @@ test('a coat shares its hip seam and follows the lap on adult and child, live an
     }
   }
 })
+
+// #258: sample the back half of each cross-section in the frame of the hips.
+// Where both layers meet a ray, the skirt must be the inner one.
+function checkBlazer(root, when) {
+  root.updateMatrixWorld(true)
+  const hip = side => part(root, side + 'UpperLeg').getWorldPosition(new Vector3())
+  const centre = hip('left').lerp(hip('right'), .5), turn = part(root, 'hips').getWorldQuaternion(new Quaternion()).invert()
+  const layers = ['Jacket', 'Skirt'].map(name => {
+    const mesh = part(root, name), points = placed(mesh).map(p => p.sub(centre).applyQuaternion(turn))
+    return faces(mesh).map(f => f.map(i => points[i]))
+  })
+  const ray = new Ray(), hit = new Vector3()
+  let samples = 0, least = Infinity
+  for (let y = -30; y <= 80; y += 5) {
+    ray.origin.set(0, y/1000, 0)
+    const rings = layers.map(faces => faces.filter(f => f.some(p => p.y <= ray.origin.y) && f.some(p => p.y >= ray.origin.y)))
+    for (let angle = -90; angle <= 90; angle += 3) {
+      const a = angle*Math.PI/180
+      ray.direction.set(Math.sin(a), 0, -Math.cos(a))
+      const [jacket, skirt] = rings.map(ring => {
+        let outer = 0
+        for (const [a, b, c] of ring) if (ray.intersectTriangle(a, b, c, false, hit)) outer = Math.max(outer, hit.dot(ray.direction))
+        return outer
+      })
+      if (jacket && skirt) { samples++; least = Math.min(least, jacket - skirt) }
+    }
+  }
+  assert.ok(samples > 800, when + ' covers the hips')
+  assert.ok(least > 0, when + ' clearance in mm: ' + least*1000)
+}
+
+test('the blazer covers the skirt at the back and hips when sitting and moving, live and from GLB', async () => {
+  installCanvas()
+  for (const detail of ['low', 'high']) {
+    const { root } = child({ age: 9, hair: 'bob', shirt: 'white', trousers: 'navy', bottom: 'skirt', skirt: 'sand', shoes: 'wine',
+      detail, stand: 'seat', jacketColour: 'dark-green', jacket: 'blazer', skeleton: 'humanoid' })
+    checkBlazer(root, detail + ' seated')
+    const data = await new GLTFExporter().parseAsync(root, { binary: true })
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(data, '')
+    checkBlazer(scene, detail + ' seated GLB')
+    const moving = child({ age: 9, detail, jacket: 'blazer', bottom: 'skirt', skeleton: 'humanoid' }).root
+    for (const action of humanActions(moving)) {
+      action.sample(action.duration*.75)
+      checkBlazer(moving, detail + ' ' + action.name)
+      action.reset()
+    }
+  }
+})

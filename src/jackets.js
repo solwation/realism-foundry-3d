@@ -215,7 +215,7 @@ export function* waistcoat(cut, { index, points, front, dye, low, mm }, spent) {
 }
 
 /** The jacket itself: the surface of the shirt moved out, cut open in front, with its edges turned in. */
-export function* jacketShell(cut, { index: whole, points: drawn, normals: facing, front, sleeves, out, low, mm }, spent) {
+export function* jacketShell(cut, { index: whole, points: drawn, normals: facing, front, sleeves, out, overSkirt, low, mm }, spent) {
   // A coarse triangle can reach across the opening or its end. Cut the front there first.
   let index = whole
   const points = drawn.slice(), normals = facing.slice()
@@ -246,7 +246,19 @@ export function* jacketShell(cut, { index: whole, points: drawn, normals: facing
     }
     index = next
   }
-  const made = new Map(), lift = points.map((p, i) => p.clone().addScaledVector(normals[i], out*mm))
+  // The skirt spans the hips while the shirt follows the body into the seat.
+  // Widen each ring horizontally to keep the hem level. Taper to the waist and open fronts.
+  // Coarse panels need more room where their straight edges cut across the curve.
+  const made = new Map(), lift = points.map((p, i) => {
+    const q = p.clone().addScaledVector(normals[i], out*mm)
+    if (overSkirt && p.y < front.low + 180*mm) {
+      const room = (low ? 17 : 6)*mm*ease(p.y - front.low, 180*mm, 75*mm)*ease(p.z, 95*mm, 0)
+      const scale = 1 + room/(hypot(q.x, q.z) || 1)
+      q.x *= scale
+      q.z *= scale
+    }
+    return q
+  })
   if (front.seam) {
     for (const [i, p] of points.entries()) if (abs(p.y - front.seam) < 1e-7) lift[i].y = front.seam
     const above = []
