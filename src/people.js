@@ -26,7 +26,7 @@ import { earlier, guess, planeAt } from './body-pack.js'
 import { humanData } from './human-data.js'
 import { addTargets, expressions, targetNames } from './human-face.js'
 import { footDefaults, solveFeet } from './foot-contact.js'
-import { along, beardAt, beardStyles, growHairSteps, hairStyles, jitter, lipLow, noise, strandTexture } from './hair.js'
+import { along, beardAt, beardStyles, growHairSteps, hairStyles, jitter, lipLow, noise, strandFinish, strandTexture } from './hair.js'
 import { buildBones, crossings, gripRange, headingOf, holdUpSteps, placeFoot, poser, restRanges, seatRange } from './skeleton.js'
 import { byteGain, gainByte, savedSkin, savedSkinSteps, skinLayout, skinMap, skinMapSteps, skinNames, skinPlace, skinRanges } from './skin-map.js'
 import { eyeball, eyeShape, irisTexture, lashes, lidAt, lidLines, lidShade, lift, liftLines, lipAt, lipLine, lipMarks, lipSides, openLids, shut, shutLines, squint, squintLines, tears } from './face-detail.js'
@@ -1029,7 +1029,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const strands = yield* bristles([{ points, normals }, ...faces], roots, skin.first, o, ratio, spent)
   if (spent()) yield
   const strandSize = lowDetail ? 3 : 5
-  const growth = { roughness: .56, map: strandTexture(), alphaTest: .4, side: DoubleSide }, base = new Color(hairColours[o.hairColour]), silver = new Color(0xc4beb4), band = new Color(outer)
+  const gloss = !lowDetail && strandFinish(), growth = { roughness: .56, ...gloss && { roughness: 1, roughnessMap: gloss, metalness: 1, metalnessMap: gloss }, map: strandTexture(), alphaTest: .4, side: DoubleSide }, base = new Color(hairColours[o.hairColour]), silver = new Color(0xc4beb4), band = new Color(outer)
   // The texture's streaks darken the hair, so its colour is lifted to match. Bristles turn grey one by one.
   const dyed = function* (tones, only) { return (yield* mapped(tones, (tone, i) => {
     if (only && i >= only[0] && i < only[1]) return [band.r, band.g, band.b]

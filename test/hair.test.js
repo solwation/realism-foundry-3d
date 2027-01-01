@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DoubleSide, Raycaster, Vector3 } from 'three'
-import { growHair, hairStyles, strandTexture } from '../src/hair.js'
+import { growHair, hairStyles, strandFinish, strandTexture } from '../src/hair.js'
 import { child, human } from '../src/people.js'
 
 // A head of any origin: here an egg 180 mm deep round a point 78 mm behind the eyes, on a pair of shoulders.
@@ -93,4 +93,45 @@ test('long hair lies outside a jacket and its collar, behind and over the should
     }
     assert.ok(seen > 20 && under/seen < .03, `${under} of ${seen} under the jacket ${what}`)
   }
+})
+
+test('the locks of wavy hair cover the layer inside all the way down the nape', () => {
+  // That layer once came through the locks and made an arch at the back.
+  for (const name of ['waves', 'loose']) {
+    const { position, index, tones } = growHair(name, { ...head, detail: 'high' }), group = Array.from(tones.keys())
+    const find = i => { while (group[i] !== i) i = group[i] = group[group[i]]; return i }
+    for (let i = 0; i < index.length; i += 3) for (const k of [1, 2]) group[find(index[i+k])] = find(index[i])
+    const point = i => position.slice(3*i, 3*i + 3), wide = new Map()
+    for (let i = 0; i < tones.length; i++) { const [x, y] = point(i); if (y > -60) continue; const g = find(i), w = wide.get(g) ?? [x, x]; wide.set(g, [Math.min(w[0], x), Math.max(w[1], x)]) }
+    const inside = [...wide].sort(([, a], [, b]) => b[1] - b[0] - a[1] + a[0])[0][0]
+    let shown = 0, seen = 0
+    for (let x = -36; x <= 36; x += 6) for (let y = -105; y <= -20; y += 7) {
+      // What someone behind sees first here.
+      let far = Infinity, first
+      for (let i = 0; i < index.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map(k => index[i+k]), [ax, ay, bx, by, cx, cy] = [a, b, c].flatMap(v => [position[3*v], position[3*v+1]])
+        const area = (bx - ax)*(cy - ay) - (by - ay)*(cx - ax), v = ((x - ax)*(cy - ay) - (y - ay)*(cx - ax))/area, w = ((bx - ax)*(y - ay) - (by - ay)*(x - ax))/area
+        if (!(v >= 0 && w >= 0 && v + w <= 1)) continue
+        const z = (1 - v - w)*position[3*a+2] + v*position[3*b+2] + w*position[3*c+2]
+        if (z < far) { far = z; first = find(a) }
+      }
+      if (first !== undefined) { seen++; shown += first === inside }
+    }
+    assert(seen > 100 && shown/seen < .12, `${name} ${shown} of ${seen}`)
+  }
+})
+
+test('the layer inside long hair is darker and uses the matt rows of the strands', () => {
+  const { data, width } = strandFinish().image, hair = growHair('loose', { ...head, detail: 'high' })
+  assert.equal(strandFinish(), strandFinish())
+  const at = (x, y) => [...data.subarray(4*(y*width + x), 4*(y*width + x) + 3)], rough = []
+  for (let x = 0; x < width; x++) { assert(at(x, 3)[2] === 255 && at(x, 3)[1] > 230); assert.equal(at(x, 128)[2], 0); rough.push(at(x, 128)[1]) }
+  assert(Math.max(...rough) - Math.min(...rough) > 60, 'an even shine')
+  const along = Array.from({ length: 200 }, (_, j) => at(40, 30 + j)[1])
+  assert(Math.max(...along) - Math.min(...along) > 30, 'an even shine along a strand')
+  const inside = [], outside = []
+  for (let i = 0; i < hair.tones.length; i++) if (hair.position[3*i+1] < -60) (hair.uv[2*i+1] < .045 ? inside : outside).push(hair.tones[i])
+  const mean = list => list.reduce((a, b) => a + b, 0)/list.length
+  assert(inside.length > 100 && mean(inside) < .6*mean(outside), mean(inside) + ' ' + mean(outside))
+  assert(growHair('loose', { ...head, detail: 'low' }).uv.every((v, i) => i%2 === 0 || v > .045))
 })
