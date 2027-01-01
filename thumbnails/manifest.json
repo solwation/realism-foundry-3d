@@ -11,7 +11,7 @@
   "entries": {
     "examples/alpine.glb": {
       "thumbnail": "thumbnails/alpine.webp",
-      "hash": "0b198221c1bdec9c18e45bd0b9af5eaf"
+      "hash": "81f32cd4d7878e38e0ad6c56675cbfb8"
     },
     "examples/armchair.glb": {
       "thumbnail": "thumbnails/armchair.webp",
@@ -55,7 +55,7 @@
     },
     "examples/blazer.glb": {
       "thumbnail": "thumbnails/blazer.webp",
-      "hash": "9b9d23029d02d8b37adcaaab3d94deb7"
+      "hash": "0c900f8f95c2859bf631f109e473020c"
     },
     "examples/board.glb": {
       "thumbnail": "thumbnails/board.webp",
@@ -83,11 +83,11 @@
     },
     "examples/checked-shirt.glb": {
       "thumbnail": "thumbnails/checked-shirt.webp",
-      "hash": "4efad44ab880d2929a8a9a0f5aacd59d"
+      "hash": "c20fc7f6c18615dec0de2a8607d6fe00"
     },
     "examples/child.glb": {
       "thumbnail": "thumbnails/child.webp",
-      "hash": "5534a3cad1745d4877ea299cde17e326"
+      "hash": "f831d8739f43977a2544a0bfec7a2579"
     },
     "examples/clock.glb": {
       "thumbnail": "thumbnails/clock.webp",
@@ -219,7 +219,7 @@
     },
     "examples/older-man.glb": {
       "thumbnail": "thumbnails/older-man.webp",
-      "hash": "4b8307e3c1dda442c523873166b7519a"
+      "hash": "0b91a3c423582c0d8938ac87fcb88dce"
     },
     "examples/palm.glb": {
       "thumbnail": "thumbnails/palm.webp",
@@ -287,7 +287,7 @@
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
-      "hash": "e0ceb7f4e619d42ff4d5e14b1022ec5b"
+      "hash": "06ef1f340a4cbfe7991e9c4ec6b8c698"
     },
     "examples/walnut.glb": {
       "thumbnail": "thumbnails/walnut.webp",
@@ -303,7 +303,7 @@
     },
     "examples/woman.glb": {
       "thumbnail": "thumbnails/woman.webp",
-      "hash": "578eecfbffc0efb22c1edc2550f4bac3"
+      "hash": "c0fcb082e77a10a589b283d32a49bafe"
     },
     "examples/wreath.glb": {
       "thumbnail": "thumbnails/wreath.webp",

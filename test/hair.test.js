@@ -41,3 +41,22 @@ test('one grid gives every length the same mesh', () => {
   }
   assert.ok(grow(1.3).position.length > long.position.length, 'without it longer hair gets more rows')
 })
+
+test('locks grow out of the hairline in front, or fall past it', () => {
+  // The first patch is the body of the hair and its last row lies on the hairline. A wide gap to the locks shows as a smooth band.
+  const widest = { short: 4.5, cropped: 4.5, 'side-parting': 3.8, loose: 3.8, waves: 3.8, 'combed-back': 3, 'half-up': 3, chignon: 3, 'high-tail': 3, 'low-tail': 3 }
+  for (const [name, most] of Object.entries(widest)) for (const seed of [0, 5]) {
+    const { position, scalp } = growHair(name, { ...head, seed }), at = i => position.slice(3*i, 3*i + 3)
+    const body = 89*22, line = Array.from({ length: 89 }, (_, i) => at(body - 89 + i)).filter(([x, , z]) => z > -60 && Math.abs(x) < 42)
+    const locks = scalp.flatMap((s, i) => i >= body && !s && position[3*i + 2] > -90 ? [at(i)] : [])
+    const gap = line.reduce((sum, p) => sum + Math.min(...locks.map(q => Math.hypot(...p.map((v, k) => v - q[k])))), 0)/line.length
+    assert(line.length > 8 && gap < most, `${name} ${seed} ends ${gap.toFixed(1)} mm from the hairline`)
+  }
+})
+
+test('a seed gives the hairline its own shape, and 0 is the same for everyone', () => {
+  const line = seed => growHair('short', { ...head, detail: 'low', seed }).position.slice(0, 49*14*3)
+  assert.deepEqual(line(0), growHair('short', { ...head, detail: 'low' }).position.slice(0, 49*14*3))
+  const [a, b] = [line(3), line(4)], most = Math.max(...a.map((v, i) => Math.abs(v - b[i])))
+  assert(most > 1 && most < 16, 'the lines differ by ' + most)
+})
