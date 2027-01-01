@@ -1337,8 +1337,8 @@ async function start() {
     frame()
     camera.position.fromArray(previous.offset).multiplyScalar(controls.maxDistance).add(controls.target)
     controls.update()
-    $('scroll-panel').scrollTop = previous.scroll
   }
+  if (previous && visit === 1) $('scroll-panel').scrollTop = previous.scroll
   // The history waits until the first model is up. The studio works without it.
   const loaded = fetch(asset('./changelog.json'), { priority: 'low' }).then(reply => reply.ok ? reply.json() : []).catch(() => []).then(list => {
     releases = list
@@ -1361,13 +1361,17 @@ async function start() {
     else setStatus('This is a local build without release history.', true)
   }
   watchUpdates(previous, () => {
-    if (photoSkin || draft.photo) return 'Väntar medan du använder en fotobaserad hud.'
-    if (exportsPending) return 'Vänta på exporten.'
-    if (invalid || $('download').disabled) return 'Välj en giltig modell först.'
-  }, () => ({
-    page, hash: link ? new URL(link).hash : '#library', close, scroll: $('scroll-panel').scrollTop,
-    offset: camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance).toArray()
-  }))
+    if (photoSkin || draft.photo || $('photos').open) return 'Huden från dina foton följer inte med.'
+    if (exportsPending) return 'Nedladdningen avbryts om du uppdaterar nu.'
+    return invalid || $('stage').ariaBusy === 'true'
+  }, () => {
+    buildNow()
+    const hash = link ? new URL(link).hash : kind === 'human' && photoSkin ? modelHash(catalog, kind, params) : location.hash || '#library'
+    return {
+      page, hash, close, scroll: $('scroll-panel').scrollTop,
+      offset: camera.position.clone().sub(controls.target).divideScalar(controls.maxDistance).toArray()
+    }
+  })
   new ResizeObserver(resize).observe(canvas)
 }
 await start()

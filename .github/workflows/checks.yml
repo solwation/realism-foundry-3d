@@ -73,6 +73,10 @@ jobs:
         env:
           VIEW: ${{ matrix.view }}
           PART: ${{ matrix.part }}
+      - if: matrix.kind == 'browser' && matrix.part == 'library'
+        run: node ci/updates.js "$VIEW"
+        env:
+          VIEW: ${{ matrix.view }}
       - if: ${{ !cancelled() && matrix.kind == 'browser' }}
         uses: actions/upload-artifact@v4
         with:

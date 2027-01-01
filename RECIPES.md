@@ -196,13 +196,17 @@ downloaded GLB if you need to preserve the exact file across releases.
 
 The studio checks the deployed site every two minutes. Choose **Nu** (Now)
 to update, or **Senare** (Later) to keep working without another prompt for
-that build. A visible tab waits for five minutes without input and gives
-15 seconds’ notice. Any interaction cancels the countdown. A hidden tab
-can update after two minutes. Browser background limits can delay the check.
+that build. **Nu** always works, also while something plays or a file is made.
+A visible tab waits for five minutes without input and gives 15 seconds’
+notice. Any interaction cancels the countdown. A hidden tab can update after
+two minutes. Browser background limits can delay the check, so a page that
+comes back after two minutes or more checks and updates at once, unless you have
+already pressed or typed something.
 
-An update waits for camera gestures, open dialogs, playback and exports to
-finish. A local photo skin, even in a Tools draft, keeps the tab on its current
-version. No photos or textures are stored for the update. A compatible model,
+By itself the page waits for camera gestures, exports and a value that is not
+valid yet. It also waits for a local photo skin, even in a Tools draft. No photos
+or textures are stored for the update, so **Nu** keeps the person but not that
+skin, and the prompt says so. Playback stops. A compatible model,
 editor and camera resume after the reload. “Studion är uppdaterad” confirms
 that the requested build loaded. A normal refresh keeps the usual link behavior.
 

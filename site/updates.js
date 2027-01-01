@@ -35,16 +35,28 @@ function confirmUpdate() {
   setTimeout(() => { $('updated').textContent = '' }, 6000)
 }
 
+/** How long a visible page is left alone before it updates by itself, and how long a hidden one (ms). */
+const IDLE = 300000, AWAY = 120000
+
+/** `blocked` tells what an update would lose: a text for the prompt, or true. */
 export function watchUpdates(state, blocked, snapshot) {
   const prompt = $('update'), message = $('update-message'), now = $('update-now')
   // An old HTML response must never start another reload for the same build.
   const attempted = state?.id
-  if (attempted === build && !$('download').disabled) confirmUpdate()
-  let pending, later, checking, loading, warning, last = Date.now()
+  if (attempted === build && $('link-error').hidden) confirmUpdate()
+  let pending, later, checking, loading, warning, asked, last = Date.now()
+  // When the user left the page, and when they came back to it after a while.
+  let away = document.hidden ? last : null, back = null
   const pointers = new Set()
   function activity() {
+    // Waking a computer or its screen does not always hide the page first.
+    if (!pending && !document.hidden && Date.now() - last >= IDLE) returned()
     last = Date.now()
     warning = null
+  }
+  function returned() {
+    back = Date.now()
+    check()
   }
   for (const event of ['pointermove', 'wheel', 'input', 'keydown', 'scroll', 'focus', 'visibilitychange']) {
     window.addEventListener(event, activity, { capture: true, passive: true })
@@ -56,14 +68,11 @@ export function watchUpdates(state, blocked, snapshot) {
   for (const event of ['pointerup', 'pointercancel']) {
     window.addEventListener(event, e => { pointers.delete(e.pointerId); activity() }, true)
   }
+  // Whoever has started to do something is not interrupted. Moving the pointer on the way in does not count.
+  for (const event of ['pointerdown', 'wheel', 'input', 'keydown']) window.addEventListener(event, () => { back = null }, { capture: true, passive: true })
 
-  function busy() {
-    if (pointers.size || document.querySelector('dialog[open]')) return 'Avsluta det du gör först.'
-    // An action that has played to its end still holds its pose, although nothing is drawn.
-    if (!$('stop').disabled) return 'Pausa uppspelningen först.'
-    if ($('stage').dataset.playing === 'true') return 'Vänta tills tyget stannat.'
-    return blocked()
-  }
+  // What keeps the page from updating by itself. It never holds back the button.
+  const busy = () => pointers.size > 0 || blocked()
 
   async function check() {
     if (checking || loading || !navigator.onLine) return
@@ -84,19 +93,24 @@ export function watchUpdates(state, blocked, snapshot) {
   }
 
   async function refresh(explicit) {
-    if (!pending || loading || busy()) return
+    if (explicit && pending) {
+      asked = true
+      message.textContent = 'Uppdaterar studion…'
+    }
+    if (!pending || loading || (!asked && busy())) return
     loading = true
-    const id = pending, started = last, url = new URL(location.href)
+    const id = pending, started = last, arrived = back, url = new URL(location.href)
     url.searchParams.set('studioBuild', id)
     try {
       // Pages may still be serving an earlier document or catalogue.
       const html = await (await fresh(url)).text()
       if (!html.includes('data-build="' + id + '"')) throw Error('Stale page')
       const catalog = await (await fresh(asset('./catalog.json', id))).json()
-      if (busy() || (!explicit && last !== started)) return
+      if (!asked && (busy() || (arrived ? back !== arrived : last !== started))) return
       const view = snapshot()
       url.hash = view.hash
-      readModel(catalog, url.hash)
+      // By itself the page never gives up a model that the new version cannot open.
+      if (!asked && url.hash.startsWith('#model=')) readModel(catalog, url.hash)
       history.replaceState({ update: { ...view, id } }, '', url)
       pending = null
       location.reload()
@@ -104,32 +118,40 @@ export function watchUpdates(state, blocked, snapshot) {
       activity()
       pending = null
       prompt.hidden = true
-      if (explicit) {
+      if (asked) {
         $('updated').textContent = 'Kunde inte uppdatera. Försök igen senare.'
         setTimeout(() => { $('updated').textContent = '' }, 6000)
       }
-    } finally { loading = false }
+    } finally { loading = asked = false }
   }
 
   function tick() {
     if (!pending || loading) return
-    const reason = busy()
-    const idle = Date.now() - last >= (document.hidden ? 120000 : 300000)
-    if (!idle || reason) warning = null
+    const wait = busy()
+    if (back && !wait && Date.now() - back < 15000) return refresh(false)
+    const idle = Date.now() - last >= (document.hidden ? AWAY : IDLE)
+    if (!idle || wait) warning = null
     else if (document.hidden || (warning && Date.now() >= warning)) return refresh(false)
     else warning ??= Date.now() + 15000
     if (pointers.size) return
     prompt.hidden = document.hidden || (later === pending && !warning)
-    now.disabled = !!reason
     const text = warning ? 'Uppdaterar snart. Rör musen eller tryck för att vänta.' :
-      reason ? 'Ny version. ' + reason : 'Ny version av studion'
+      typeof wait === 'string' ? 'Ny version. ' + wait : 'Ny version av studion'
     if (message.textContent !== text) message.textContent = text
   }
 
   now.onclick = () => refresh(true)
   $('update-later').onclick = () => { later = pending; activity(); tick() }
   window.addEventListener('online', check)
-  document.addEventListener('visibilitychange', check)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      // A touch that leaves the page may never be reported as lifted.
+      pointers.clear()
+      away = Date.now()
+      back = null
+    } else if (away && Date.now() - away >= AWAY) return returned()
+    check()
+  })
   setInterval(check, 120000)
   setInterval(tick, 1000)
 }

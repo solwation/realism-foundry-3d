@@ -55,9 +55,9 @@ async function check(browser, base, mode) {
     await advance(121000)
     await prompt.waitFor()
   }
-  async function updated() {
+  async function updated(model = true) {
     await page.locator('html[data-build="' + after.id + '"][data-materials="new"]').waitFor()
-    await ready()
+    if (model) await ready()
     await toast.waitFor()
     assert.equal(await toast.textContent(), 'Studion är uppdaterad')
     assert(!page.url().includes('studioBuild'))
@@ -103,15 +103,58 @@ async function check(browser, base, mode) {
   await notice()
   await page.locator('#stage canvas').press('Space+ArrowRight')
   await advance(1010)
-  assert(await page.isDisabled('#update-now'))
-  assert.match(await page.textContent('#update-message'), /tyget/)
-  await advance(3000)
-  await advance(1010)
-  assert(await page.isEnabled('#update-now'))
+  await page.click('#update-now')
+  await updated()
+  assert.equal(reloads, 2)
+
+  // The start page has no model to save, and can still update.
+  deployed = root
+  await page.goto(site + '?case=start')
+  await page.waitForFunction(() => document.getElementById('stage').ariaBusy === 'false' && !document.getElementById('browse-prompt').hidden)
+  await notice()
+  await page.click('#update-now')
+  await updated(false)
+  assert.equal(reloads, 3)
 
   deployed = root
   const clock = catalog.saved.find(e => e.name === 'Walnut clock')
   const saved = site + modelHash(catalog, clock.kind, clock.options, clock)
+  // The button works while something plays.
+  await page.goto(site + '?case=playing' + new URL(saved).hash)
+  await ready()
+  await page.click('#play')
+  await notice()
+  assert.equal(await page.getAttribute('#stage', 'data-playing'), 'true')
+  await shoot('playing')
+  await page.click('#update-now')
+  await updated()
+  assert.equal(await page.textContent('#title'), 'Walnut clock')
+  assert.equal(reloads, 4)
+
+  // A page that comes back after a while updates at once. The browser had put it to sleep, so it did not know.
+  const leave = hidden => page.evaluate(hidden => {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    if (hidden === false && window.busyHands) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }))
+  }, hidden)
+  for (const hands of [true, false]) {
+    deployed = root
+    await page.goto(site + '?case=return' + hands + new URL(saved).hash)
+    await ready()
+    await page.evaluate(hands => { window.busyHands = hands }, hands)
+    deployed = fixture
+    fail = true
+    await leave(true)
+    await advance(hands ? 130000 : 86400000)
+    fail = false
+    await leave(false)
+    // Whoever is already doing something gets the prompt instead.
+    if (hands) await prompt.waitFor()
+    else await updated()
+    assert.equal(reloads, hands ? 4 : 5)
+  }
+
+  deployed = root
   await page.goto(site + '?case=idle' + new URL(saved).hash)
   await ready()
   await notice()
@@ -120,14 +163,18 @@ async function check(browser, base, mode) {
   assert(await prompt.isHidden())
   await page.click('#play')
   assert.equal(await page.getAttribute('#stage', 'data-playing'), 'true')
+  // Without anyone there the page updates even if something plays, and says so first.
   await advance(310000)
-  assert.equal(reloads, 1)
+  await prompt.waitFor()
+  await page.keyboard.press('Shift')
+  await advance(16000)
+  assert.equal(reloads, 5)
   await page.click('#stop')
   await page.evaluate(() => {
     document.getElementById('photos').showModal()
   })
   await advance(330000)
-  assert.equal(reloads, 1)
+  assert.equal(reloads, 5)
   await page.evaluate(() => document.getElementById('photos').close())
   let done
   hold = new Promise(resolve => { done = resolve })
@@ -136,7 +183,7 @@ async function check(browser, base, mode) {
   assert(await page.isDisabled('#animation'))
   assert(await page.isDisabled('#play'))
   await advance(330000)
-  assert.equal(reloads, 1)
+  assert.equal(reloads, 5)
   done()
   await downloading
   await advance(310000)
@@ -144,13 +191,13 @@ async function check(browser, base, mode) {
   await shoot('warning')
   await page.keyboard.press('Escape')
   await advance(16000)
-  assert.equal(reloads, 1)
+  assert.equal(reloads, 5)
   await advance(310000)
   await prompt.waitFor()
   await advance(16000)
   await updated()
   assert.equal(await page.textContent('#title'), 'Walnut clock')
-  assert.equal(reloads, 2)
+  assert.equal(reloads, 6)
 
   // A stale document cannot confirm the update or cause a reload loop.
   deployed = root
@@ -167,7 +214,7 @@ async function check(browser, base, mode) {
   assert.equal(await toast.textContent(), '')
   await advance(600000)
   assert(await prompt.isHidden())
-  assert.equal(reloads, 3)
+  assert.equal(reloads, 7)
   assert.deepEqual(errors, [])
   console.log(mode, before.id, after.id, 'updates passed')
 }
