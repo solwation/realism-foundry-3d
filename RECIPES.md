@@ -290,7 +290,7 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
 - **Always fully dressed:** `shirt`, `trousers`, `shoes`, and `skirt` do not accept
   `'none'`. Skirts and dresses include opaque knit leggings underneath — no underwear
   and no bare body surface under clothes.
-- **Clothes & accessories:** `top` (`t-shirt`, `long-sleeve`, `button-up`), `sleeves` (`rolled`,
+- **Clothes & accessories:** `top` (`t-shirt`, `long-sleeve`, `button-up`, `hoodie`), `sleeves` (`rolled`,
   `elbow`, `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, with `jacketColour` and
   `jacketPattern`), `bottom` (`trousers`, `skirt`, `dress`), trainers (`shoes`,
   `shoeSize`, `shoeDetail`), hair, skin tones, glasses, and hats use the same option
@@ -2457,7 +2457,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **top** defaults to `t-shirt`. Choose `long-sleeve` for the same T-shirt with sleeves to a plain hem
   at the wrist, `polo` for short sleeves with ribbed bands and
   three buttons, `button-up` for rolled sleeves and seven buttons to the hem, `roll-neck` for a
-  knitted jumper with long sleeves and a turned-down collar, or `christmas-jumper` for a Fair Isle
+  knitted jumper with long sleeves and a turned-down collar, `hoodie` for a hood lying on the back,
+  two cords, a front pocket and ribbed cuffs and hem, or `christmas-jumper` for a Fair Isle
   knitted jumper with reindeer, pine trees, snowflakes, a ribbed crew-neck collar, cuffs and hem.
 - **sleeves** defaults to `rolled`, a good way down the forearm. Choose `elbow` to roll them up to just below the elbow, or `long` for a button-up with cuffs (works with or without a jacket).
 - **tucked** defaults to `no`. Choose `yes` to tuck the shirt cleanly into the trouser waistband,
@@ -2475,7 +2476,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   (`none`, `red`, `white`, `ochre`, `purple`) adds a boutonniere in the left lapel.
   Without a shirt it is left out. See [Jackets, roll-neck and long sleeves](#jackets-roll-neck-and-long-sleeves).
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on `t-shirt`, `long-sleeve`, `polo`,
-  `button-up` or `roll-neck`. The second yarn comes from **shirt**. The folded collar and placket stay solid.
+  `button-up`, `roll-neck` or `hoodie`. The second yarn comes from **shirt**. The folded collar, placket, hood,
+  pocket and hem stay solid.
 - **hat** defaults to `none`. For felt, choose `felt` with a feather or `tuft` with a brush.
   Choose `santa` for red cloth with a cream fur brim and pompom. Its fixed colours ignore
   **hatColour**. **hatSize** scales the droop and pompom while the band still fits the head.
@@ -3360,7 +3362,8 @@ way in under its edges, so they cannot come through when an arm bends. An elbow 
 
 Both jackets work with trousers, skirt and dress, on both `human` and `child`. A scarf lies over the jacket
 or roll-neck and a tie sits under an open blazer or tucked inside a closed zip jacket. A tie is omitted on
-a `t-shirt`, `long-sleeve`, `roll-neck` or `christmas-jumper`. A long sleeve or jacket leaves out `watch` and `bracelet`,
+a `t-shirt`, `long-sleeve`, `roll-neck`, `hoodie` or `christmas-jumper`. A hood lies outside a jacket,
+which then has no collar of its own if it is a zip jacket, and loose hair goes down inside it. A long sleeve or jacket leaves out `watch` and `bracelet`,
 which it would cover. When a figure sits, up to 4.5 % of the lowest 9 cm of the jacket lies more than 3 mm
 inside the fold of the lap.
 

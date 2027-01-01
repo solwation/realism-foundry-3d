@@ -220,6 +220,16 @@ function fringeAt(cut, u, v, line) {
   return [mix(.62 - .35*u, .5 - 1.5*u, v), mix(.42, line + .06 + .20*u, v), 2 + 5*sin(PI*min(1, .75*v + .1))]
 }
 
+/** Triangles of a shirt, in millimetres with the eyes at 0, moved out to where a tail lies on the hood. `top` is the highest place of the shirt. */
+function overHood(shirt, top) {
+  const all = shirt.flat(), ring = all.filter(p => p[1] > top - 30), middle = (min(...ring.map(p => p[2])) + max(...ring.map(p => p[2])))/2
+  const rim = max(...ring.map(p => abs(p[0])))
+  return shirt.map(t => t.map(([x, y, z]) => {
+    const a = abs(Math.atan2(x, z - middle)), roll = ease(a, .4, 1.5)*(1 - ease(hypot(x, z - middle) - rim, 25, 55)), bag = ease(a, 1.5, 2.1)*(1 - ease(top - y, 125, 175))*(1 - ease(abs(x), 75, 110))
+    return [x, y + 50*roll, z - 64*bag]
+  }))
+}
+
 /**
  * The hair of one head. skin and shirt are lists of triangles in local millimetres.
  * length scales how far it hangs and stands off the head, from about .5 to 1.3.
@@ -230,7 +240,7 @@ function fringeAt(cut, u, v, line) {
 export function growHair(name, head) { return drain(growHairSteps(name, head)) }
 
 /** The same hair in steps. It yields wherever `spent()` is true. */
-export function* growHairSteps(name, { skin, shirt, age, figure, seed = 0, detail = 'high', length = 1, grid = length }, spent = never) {
+export function* growHairSteps(name, { skin, shirt, hood, age, figure, seed = 0, detail = 'high', length = 1, grid = length }, spent = never) {
   const cut = hairStyles[name]
   if (!cut) return null
   const style = length === 1 ? cut : { ...cut, top: cut.top*length, front: cut.front*length, sides: cut.sides*length, fall: cut.fall && { ...cut.fall, length: cut.fall.length*length } }
@@ -372,8 +382,8 @@ export function* growHairSteps(name, { skin, shirt, age, figure, seed = 0, detai
   }
   if (fall) {
     // What hangs is walked down strand by strand. Each step keeps its length and never enters the clothes.
-    const low = shirt.flat(), chest = [0, max(...low.filter(p => abs(p[0]) > 90).map(p => p[1])) - 130, low.reduce((s, p) => s + p[2], 0)/low.length]
-    const under = [...shirt, ...skin.filter(t => t.every(p => p[1] < -128 && p[1] > -260 && abs(p[0]) < 90))].filter(t => t.every(p => abs(p[0]) < 205 && p[1] > -620))
+    const low = shirt.flat(), cover = hood && !hangs ? overHood(shirt, hood) : shirt, chest = [0, max(...low.filter(p => abs(p[0]) > 90).map(p => p[1])) - 130, low.reduce((s, p) => s + p[2], 0)/low.length]
+    const under = [...cover, ...skin.filter(t => t.every(p => p[1] < -128 && p[1] > -260 && abs(p[0]) < 90))].filter(t => t.every(p => abs(p[0]) < 205 && p[1] > -620))
     const reach = yield* radii(under, chest, true, spent)
     const clear = (p, gap) => { const d = sub(p, chest), r = hypot(...d), least = reach(d); return least && r < least + gap ? add(chest, d, (least + gap)/r) : p }
     // Hair that meets the shoulder slides back off it.
@@ -392,7 +402,9 @@ export function* growHairSteps(name, { skin, shirt, age, figure, seed = 0, detai
     if (hangs) {
       const ROOT = .5, FREE = 1.3, from = fall.from, long = u => {
         const side = min(u, 1 - u)*2
-        return fall.length*mix(fall.front ?? 1, 1, ease(side, .1, .6))
+        const own = fall.length*mix(fall.front ?? 1, 1, ease(side, .1, .6))
+        // Loose hair goes down inside a hood that lies on the back.
+        return hood ? min(own, lock(from + u*(TAU - 2*from), FREE, 0)[1] - hood + 42) : own
       }
       const hang = (u, v, far, share) => {
         const a = from + u*(TAU - 2*from), over = 108*(FREE - ROOT), gone = (long(u)*share + over)*v, down = gone - over

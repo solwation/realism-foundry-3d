@@ -645,7 +645,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil', 'santa'],
-    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'long-sleeve', 'button-up'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pattern: ['plain', 'stripes', 'checks', 'marl'],
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'long-sleeve', 'button-up', 'hoodie'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pattern: ['plain', 'stripes', 'checks', 'marl'],
     bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
@@ -702,7 +702,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], rest: ['none', 'left', 'right', 'both'], legs: Object.keys(crossings), feet: ['floor', 'ring'], shoeStyle: shoeStyles, shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil', 'santa'],
-    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'long-sleeve', 'polo', 'button-up', 'roll-neck', 'christmas-jumper'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pocketSquare: pocketSquareStyles, lapelFlower: ['none', ...Object.keys(lapelFlowerColours)], tucked: ['no', 'yes'], braces: bracesStyles, bracesColour: Object.keys(bracesColours), pattern: ['plain', 'stripes', 'checks', 'marl'],
+    partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'long-sleeve', 'polo', 'button-up', 'roll-neck', 'hoodie', 'christmas-jumper'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pocketSquare: pocketSquareStyles, lapelFlower: ['none', ...Object.keys(lapelFlowerColours)], tucked: ['no', 'yes'], braces: bracesStyles, bracesColour: Object.keys(bracesColours), pattern: ['plain', 'stripes', 'checks', 'marl'],
     bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], nailLength: ['short', 'long'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
@@ -712,13 +712,13 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
   // A tie needs a collar and a scarf a shirt under it. Without them they are left out, as the studio shows.
-  if (o.shirt === 'none' || o.top === 't-shirt' || o.top === 'long-sleeve' || o.top === 'roll-neck' || o.top === 'christmas-jumper') o.tie = 'none'
+  if (o.shirt === 'none' || o.top === 't-shirt' || o.top === 'long-sleeve' || o.top === 'roll-neck' || o.top === 'hoodie' || o.top === 'christmas-jumper') o.tie = 'none'
   if (o.shirt === 'none') o.jacket = 'none'
   if (o.jacket !== 'blazer') o.pocketSquare = o.lapelFlower = 'none'
   if (o.shirt === 'none' || o.bottom !== 'trousers' || o.trousers === 'none') { o.tucked = 'no'; o.braces = 'none' }
   if (o.braces !== 'none') o.tucked = 'yes'
   // A long sleeve covers the wrist, and what is worn there.
-  if (o.jacket !== 'none' || o.shirt !== 'none' && (o.top === 'long-sleeve' || o.top === 'roll-neck' || o.top === 'christmas-jumper' || o.top === 'button-up' && o.sleeves === 'long')) o.watch = o.bracelet = 'none'
+  if (o.jacket !== 'none' || o.shirt !== 'none' && (o.top === 'long-sleeve' || o.top === 'roll-neck' || o.top === 'hoodie' || o.top === 'christmas-jumper' || o.top === 'button-up' && o.sleeves === 'long')) o.watch = o.bracelet = 'none'
   if (o.shirt === 'none') o.scarf = 'none'
   if (o.headphones === 'over-ear' && o.hat !== 'none') throw RangeError('The band of the headphones needs the crown of the head. Choose headphones or a hat')
   if (photo && (!(photo.width > 0 && photo.height > 0) || photo.data?.length !== photo.width*photo.height*4)) throw RangeError('Expected a skin map as { data, width, height } in RGBA')
@@ -780,7 +780,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const torso = parts.find(p => p.name === (shirt ? 'shirt' : chest ? 'chest' : 'sportsTop'))
   const tint = chest && chestDetail(points, torso)
   if (spent()) yield
-  const hair = yield* growHairSteps(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), age: isChild ? 25 : o.age, figure: isChild ? .5 : o.figure, seed: o.seed, detail: lowDetail ? 'room' : o.hairDetail }, spent)
+  const hair = yield* growHairSteps(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), hood: shirt && o.top === 'hoodie' ? Math.max(...near(torso).flat().map(p => p[1])) : undefined, age: isChild ? 25 : o.age, figure: isChild ? .5 : o.figure, seed: o.seed, detail: lowDetail ? 'room' : o.hairDetail }, spent)
   if (spent()) yield
   if (hair) {
     // Bake before splitting the UV seam. The same soft contact survives a GLB round trip.
@@ -1055,7 +1055,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   if (spent()) yield
   const fabrics = {
     Shirt: o.top === 'button-up' ? 'plain' : 'knit', Trousers: isChild && skirted ? 'knit' : 'twill', Briefs: 'knit', SportsTop: 'knit',
-    Sleeves: ['long-sleeve', 'roll-neck', 'christmas-jumper'].includes(o.top) ? 'knit' : 'plain', Tailoring: ['polo', 'roll-neck', 'christmas-jumper'].includes(o.top) ? 'knit' : 'plain', Waistcoat: 'twill', Jacket: o.jacket === 'blazer' ? 'twill' : 'plain', Skirt: !dress ? 'twill' : o.top === 'button-up' ? 'plain' : 'knit',
+    Sleeves: ['long-sleeve', 'roll-neck', 'hoodie', 'christmas-jumper'].includes(o.top) ? 'knit' : 'plain', Tailoring: ['polo', 'roll-neck', 'hoodie', 'christmas-jumper'].includes(o.top) ? 'knit' : 'plain', Waistcoat: 'twill', Jacket: o.jacket === 'blazer' ? 'twill' : 'plain', Skirt: !dress ? 'twill' : o.top === 'button-up' ? 'plain' : 'knit',
   }
   if (o.hatDetail === 'high' && ['felt', 'tuft', 'santa'].includes(o.hat)) fabrics.Hat = 'pile'
   if (o.shoeDetail === 'high' && o.shoeStyle === 'trainers') fabrics.Shoes = 'plain'

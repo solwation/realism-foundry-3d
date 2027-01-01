@@ -100,6 +100,37 @@ test('knitted christmas jumper has fair isle texture, ribbed collar, hem and lon
   assert.ok(part(human({ ...base, top: 'christmas-jumper', shirt: 'navy', jacket: 'blazer' }).root, 'Jacket'))
 })
 
+test('a hoodie has a hood on the back, cords and a pocket outside the shirt at all body limits, and hair goes inside it', () => {
+  const people = [...limits.map(body => [human, { ...base, ...body }]), ...[{ age: 4 }, { age: 9, weight: 1 }, { age: 14, weight: -1 }].map(body => [child, { ...base, ...body }])]
+  for (const [make, body] of people) for (const detail of ['high', 'low']) {
+    const options = { ...body, detail, top: 'hoodie' }, what = JSON.stringify(options), { root } = make(options), mm = (part(root, 'Skin').geometry.boundingBox ?? (part(root, 'Skin').geometry.computeBoundingBox(), part(root, 'Skin').geometry.boundingBox)).max.y/1750
+    const trim = placed(root, 'Tailoring'), cloth = triangles(root, 'Shirt'), shirt = placed(root, 'Shirt'), rim = Math.max(...shirt.map(p => p.y)), hem = Math.min(...shirt.map(p => p.y))
+    assert.ok(trim.every(p => p.toArray().every(Number.isFinite)), what)
+    const { normal } = part(root, 'Tailoring').geometry.attributes
+    for (let i = 0; i < normal.count; i++) assert.ok(Math.abs(new Vector3().fromBufferAttribute(normal, i).length() - 1) < 1e-4, `normal ${i} ${what}`)
+    // Shot from straight ahead or behind, nothing of the hood or pocket lies inside the shirt.
+    const inside = (p, way) => { const d = hit(cloth, p.clone().addScaledVector(way, .5), way.clone().negate()); return d < 1 ? .5 - d : -1 }
+    // What rests on a shoulder is seen from above.
+    const depth = (p, way) => Math.min(inside(p, way), inside(p, new Vector3(0, 1, 0)))
+    const bag = trim.filter(p => p.y < rim - 40*mm && p.y > hem + 300*mm && p.z < 0), pocket = trim.filter(p => p.z > 0 && p.y > hem + 60*mm && p.y < hem + 200*mm && Math.abs(p.x) < 60*mm)
+    assert.ok(bag.length > 20 && pocket.length > 8, `${bag.length} ${pocket.length} ${what}`)
+    for (const [points, way] of [[bag, new Vector3(0, 0, -1)], [pocket, new Vector3(0, 0, 1)]]) for (const p of points) assert.ok(depth(p, way) < 2e-3, `${1000*depth(p, way)} mm inside the shirt at ${p.toArray()} ${what}`)
+    assert.ok(Math.min(...bag.map(p => p.z)) < Math.min(...shirt.filter(p => p.y > rim - 60*mm && Math.abs(p.x) < 40*mm).map(p => p.z)) - 30*mm, 'the hood stands out behind ' + what)
+  }
+  // Loose hair ends in the hood. A tail hangs outside it.
+  for (const detail of ['high', 'low']) for (const hair of ['loose', 'waves', 'half-up', 'bob']) {
+    const { root } = human({ figure: 0, hair, detail, top: 'hoodie' }), rim = Math.max(...placed(root, 'Shirt').map(p => p.y)), low = Math.min(...placed(root, 'Hair').map(p => p.y))
+    assert.ok(low > rim - .11, `${hair} hangs ${rim - low} below the rim`)
+  }
+  const tail = placed(human({ figure: 0, hair: 'plait', top: 'hoodie' }).root, 'Hair'), plain = placed(human({ figure: 0, hair: 'plait', top: 'roll-neck' }).root, 'Hair')
+  assert.ok(Math.min(...tail.map(p => p.z)) < Math.min(...plain.map(p => p.z)) - .02)
+  // The hood leaves out a tie, a watch and a zip jacket's collar.
+  const worn = o => human({ hair: 'none', top: 'hoodie', ...o }).root
+  assert.ok(!part(worn({ tie: 'long' }), 'Tie') && !part(worn({ watch: 'left-classic' }), 'Watch'))
+  const high = top => Math.max(...placed(human({ hair: 'none', top, jacket: 'zip' }).root, 'Jacket').map(p => p.y))
+  assert.ok(high('hoodie') < high('t-shirt') - .02)
+})
+
 test('tie and scarf work cleanly with blazer, zip jacket, roll-neck and christmas jumper', () => {
   // Tie is omitted with roll-neck and christmas-jumper, just as with t-shirt.
   for (const top of ['t-shirt', 'roll-neck', 'christmas-jumper']) {

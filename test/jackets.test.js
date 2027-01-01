@@ -85,7 +85,7 @@ test('a jacket goes with crossed legs and a hand on a table', () => {
 })
 
 test('a long sleeve is one whole cloth from the shoulder to the cuff at any bend, with no arm drawn under it', () => {
-  for (const options of [{ jacket: 'blazer' }, { jacket: 'zip', top: 't-shirt' }, { sleeves: 'long' }, { top: 'roll-neck' }, { top: 'long-sleeve' }]) for (const detail of ['high', 'low']) {
+  for (const options of [{ jacket: 'blazer' }, { jacket: 'zip', top: 't-shirt' }, { sleeves: 'long' }, { top: 'roll-neck' }, { top: 'long-sleeve' }, { top: 'hoodie' }]) for (const detail of ['high', 'low']) {
     const { root } = human({ ...base, ...options, detail }), what = JSON.stringify({ ...options, detail }), sleeves = part(root, options.jacket ? 'Jacket' : 'Sleeves')
     const { position, skinIndex, skinWeight } = sleeves.geometry.attributes, elbow = part(root, 'leftLowerArm').getWorldPosition(new Vector3())
     // Skin starts again inside the cuff, or at low detail at least below what bends.
@@ -148,7 +148,7 @@ function bared(root) {
 }
 
 test('a raised arm lifts no skin through the cloth round the neck, and every body leaves out the same skin', () => {
-  for (const top of ['t-shirt', 'long-sleeve', 'button-up', 'roll-neck', 'christmas-jumper']) for (const detail of ['high', 'low']) {
+  for (const top of ['t-shirt', 'long-sleeve', 'hoodie', 'button-up', 'roll-neck', 'christmas-jumper']) for (const detail of ['high', 'low']) {
     let index
     for (const body of bodies.slice(0, 3)) {
       const { root } = human({ ...base, ...body, top, detail }), what = JSON.stringify({ ...body, top, detail }), arm = part(root, 'leftUpperArm'), own = part(root, 'Skin').geometry.index.array
@@ -235,7 +235,7 @@ test('the sleeve of a long-sleeved T-shirt narrows over the upper arm, and nothi
 })
 
 test('a turned forearm and a bent hand bring no skin through a long sleeve, and every body leaves out the same skin', () => {
-  for (const look of [{ jacket: 'blazer' }, { top: 't-shirt', jacket: 'zip' }, { top: 'roll-neck' }, { top: 'christmas-jumper' }, { top: 'long-sleeve' }, { sleeves: 'long' }]) for (const detail of ['high', 'low']) {
+  for (const look of [{ jacket: 'blazer' }, { top: 't-shirt', jacket: 'zip' }, { top: 'roll-neck' }, { top: 'christmas-jumper' }, { top: 'long-sleeve' }, { top: 'hoodie' }, { top: 'hoodie', jacket: 'zip' }, { sleeves: 'long' }]) for (const detail of ['high', 'low']) {
     let index
     for (const body of bodies) {
       const { root } = human({ ...base, ...look, ...body, detail }), what = JSON.stringify({ ...look, ...body, detail }), skin = part(root, 'Skin')
