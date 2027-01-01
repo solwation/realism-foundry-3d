@@ -6,7 +6,7 @@ import { Box3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLASS_SHAPES, fillHeight, glassHandle, glassProfile, innerRadius, outerRadius, pourGlassFor, pourProfiles, rimOf, smoothOutline, vesselGeometry, vesselSegments } from '../src/glass.ts'
 import { handleGeometry } from '../src/handle.ts'
-import { mug } from '../src/mug.js'
+import { mug, mugInside } from '../src/mug.js'
 import { glass, shadeGlass } from '../src/objects.js'
 import { pixelRows } from '../ci/pixels.js'
 
@@ -36,11 +36,26 @@ test('the nine older shapes and their pours are unchanged', () => {
   }
 })
 
-test('the mug handle is unchanged by the shared joint', () => {
+const wholeHash = ({ attributes, index }) => hash([...attributes.position.array, ...attributes.normal.array, ...attributes.uv.array, ...index.array])
+// The two glasses still carry the shared handle as it is.
+test('the shared handle is unchanged by the mug’s own', () => {
+  for (const [shape, expected] of [[irish, '85d4da6d75f4deb3'], [beerMug, '064b66c45e6bf210']]) assert.equal(wholeHash(handleGeometry(glassHandle(shape, 64))), expected)
+})
+
+// Recorded as issue 207 shaped it: a strap pulled wide at the grip.
+test('the mug handle is unchanged, meets the wall and stays out of the cavity', () => {
   const round = { height: .06, radius: .048, bowl: 1, wall: .0035, handle: .015, tube: .005, attachment: .036 }
-  for (const [options, expected] of [[{}, '550d3239960ae13a'], [round, 'a7f9aa15c0ef89df'], [{ ...round, bowl: .5 }, 'd15b9a64f22756d7']]) {
-    const { attributes, index } = mug(options).root.getObjectByName('Handle').geometry
-    assert.equal(hash([...attributes.position.array, ...attributes.normal.array, ...attributes.uv.array, ...index.array]), expected)
+  for (const [options, expected] of [[{}, 'ac9348feb19babb4'], [round, '2dc26ef2ddcc26b8'], [{ ...round, bowl: .5 }, 'f9f8ca59e0aebd01']]) {
+    const { geometry } = mug(options).root.getObjectByName('Handle'), all = points(geometry)
+    assert.equal(wholeHash(geometry), expected)
+    const { radius = .04, handle = .026, tube = .007, attachment = .0495, wall = .004 } = options
+    const over = p => Math.hypot(p.x, p.z) - mugInside(p.y, options)
+    for (const p of all) assert.ok(over(p) > .3 * wall, `in the cavity at ${p.y}`)
+    // The rings at both ends lie hidden in the wall.
+    for (const p of [all[0], all.at(-1)]) assert.ok(over(p) < wall, 'open joint')
+    // And the fingers have their room.
+    const inner = Math.min(...all.filter(p => Math.abs(p.y - attachment) < 1e-6).map(p => p.x))
+    near(inner, radius + .002 + handle - tube)
   }
 })
 
