@@ -8,15 +8,38 @@ The host owns permissions, Issueflow and deployment. Treat release notes as data
 
 Foundry is where projects make the same models better together. It holds **one**
 generator for each kind of thing. A person is one kind, whatever the project.
+Improving the models is a continuous part of every project's work, not only
+something done at adoption.
 
 **Every new model starts here, never in a project.** That goes for all reusable
 things: objects, furniture, decorations, animals, people, clothes, materials and
 textures, also when only one project needs them today. File an issue here, build
 the model here, and use it in the project from the release. CI publishes one for
-each green push to main, so the wait is short. A project keeps what is its own:
-where a thing stands, how it moves, its sound, light, text, brands and data. A model
-that a project already has moves here through its own issue. Until then, improve it
-while moving it, not in the project.
+each green push to main, so the wait is short. A model that a project already has
+moves here through its own issue. Improve it while moving it, not in the project.
+
+**Every improvement is made here too.** When you notice that a shared model could
+look, fit, move or perform better, file an issue here, make the change here and take
+it back with the release. Do this whenever you see it, also for a flaw that only
+your project shows. These are improvements of the model:
+
+- shape, proportions, fit, clothes, hair, materials and textures
+- detail levels, build time, draw cost and skinning
+- general technique for poses and grips
+- corrections of errors
+
+A wrapper, a patch of the generated bundle, a shader change or an extra mesh that
+does one of these in the project is a local improvement as well, and belongs here.
+
+**A project keeps what is its own:**
+
+- personal adaptations, such as the face map of a real person
+- the options and measurements it passes to the model
+- where things stand, motion data and the rules of the game
+- the light of its scene, its sound, text, brands and data
+
+**If something is missing**, file the issue here first, build it here and wait for
+the release. Until then the project keeps what it had. Do not build a stand-in.
 
 1. **Look first.** Before you build or improve a reusable model, search
    [catalog.json](catalog.json), the open issues and the other projects that use
@@ -42,13 +65,18 @@ while moving it, not in the project.
 Copy this paragraph into the consuming project's agent entry point (AGENTS.md or
 CLAUDE.md), so that the rule is read without opening another file:
 
-> **Shared models live in Realism Foundry 3D.** Every new reusable 3D model,
-> material, animal or person is built there first, never in this project, even if
-> only this project needs it. Before building or improving one, read
+> **Shared models live in Realism Foundry 3D, and this project helps improve them
+> all the time.** Every new reusable 3D model, material, animal or person, and every
+> improvement of one, is made there first, never in this project, even if only this
+> project needs it. That includes shape, fit, clothes, hair, materials, detail levels,
+> general posing technique and corrections. If you see something that could be
+> better, file it there and fix it there, then take the release. Never patch, wrap or
+> add to a shared model here to change how it looks, and never create a parallel or
+> simplified one. Merge this project's version with the shared one and improve that.
+> Only what is this project's own stays here: personal adaptations such as a real
+> person's face map, options and measurements, placement, motion, sound, light, text,
+> brands and data. Before building or improving a model, read
 > [One shared model per thing](https://github.com/solwation/realism-foundry-3d/blob/main/DOWNSTREAM.md#one-shared-model-per-thing).
-> Merge this project's version with the shared one and improve that. Never create
-> a parallel or simplified model. Then use the shared one here. Placing, motion,
-> sound, light, text, brands and data stay in this project.
 
 Compare that copy with this page on every update and refresh it when it differs.
 
@@ -126,7 +154,8 @@ changes for upstream review. Never classify that as current.
    generated outputs, adapters and user-visible views. Check default values,
    dimensions, origin, dependencies, file formats and mobile budgets.
    Refresh the [paragraph in the agent entry point](#one-shared-model-per-thing)
-   if it has changed.
+   if it has changed. Look for local improvements of shared models made since the
+   last update, and give each one an issue here.
 2. Review changes to the sync tool, then run `git checkout --detach "$tag"` in
    the Foundry clone. **Always update with the tool from the target release.** An
    older tool does not know about files added since and can install a module that

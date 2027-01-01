@@ -33,13 +33,15 @@ export function changedLine({ release, models, modules }) {
 
 /** Files a project installs or that shape what it installs. */
 const SHIPPED = ['src', 'tools', 'catalog.json', 'examples', 'LICENSE']
+/** And the instructions that projects follow: told in the notes, but no reason for a release of their own. */
+const TOLD = [...SHIPPED, 'DOWNSTREAM.md']
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
   const tags = git('tag', '-l', 'v*', '--merged', 'HEAD', '--sort=v:refname').split('\n').filter(Boolean), tag = tags.at(-1)
   if (!tag || git('diff', '--name-only', tag, 'HEAD', '--', ...SHIPPED)) {
     const version = nextVersion(tag?.slice(1), JSON.parse(readFileSync('package.json', 'utf8')).version)
-    const [, , notes, versions] = process.argv, commits = git('log', '--no-merges', '--format=%B%x00', tag ? tag + '..HEAD' : 'HEAD', '--', ...SHIPPED).split('\0').filter(text => text.trim())
+    const [, , notes, versions] = process.argv, commits = git('log', '--no-merges', '--format=%B%x00', tag ? tag + '..HEAD' : 'HEAD', '--', ...TOLD).split('\0').filter(text => text.trim())
     const refs = [...tags, 'HEAD'], names = text => text.split('\n').map(path => path.replace(/^src\//, ''))
     const changes = refs.map((ref, i) => [ref === 'HEAD' ? version : ref.slice(1),
       names(i ? git('diff', '--name-only', '--no-renames', refs[i - 1], ref, '--', 'src', 'LICENSE') : git('ls-tree', '-r', '--name-only', ref, 'src', 'LICENSE'))])
