@@ -605,3 +605,37 @@ test('turn a head from the trunk without adding up three extreme turns', () => {
     live.reset()
   }
 })
+
+for (const side of ['left', 'right']) test('a fitted grip rests on the open palm and returns without changing its fit on the ' + side, () => {
+  const live = guest(side), pose = poseOf(live), hand = pose.hands[side], sign = side === 'left' ? 1 : -1
+  const bones = ['Hand', 'ThumbDistal', 'IndexDistal', 'LittleDistal', 'Grip']
+  const sample = () => bones.map(name => at(live, side + name))
+  show(live, pose)
+  const closed = sample(), start = hand.at.clone()
+  const palm = v(.18*sign, .76, .32), path = []
+  // The host carries the open hand over the surface before setting it down.
+  Object.assign(hand, { fitted: true, rests: 1, facing: v(0, -1, 0), along: v(0, 0, 1) })
+  const mesh = live.mesh, { skinIndex, skinWeight } = mesh.geometry.attributes, skin = []
+  for (let i = 0; i < skinIndex.count; i++) {
+    const name = mesh.skeleton.bones[skinIndex.getX(i)].name
+    if (skinWeight.getX(i) > .5 && name.startsWith(side) && /Hand|Thumb|Index|Middle|Ring|Little/.test(name)) skin.push(i)
+  }
+  const frame = i => {
+    hand.grasp = 1 - i/100
+    const t = Math.max(0, i/50 - 1)
+    hand.at.lerpVectors(start, palm, t)
+    show(live, pose)
+    return sample()
+  }
+  for (let i = 0; i <= 100; i++) {
+    const points = frame(i), previous = i ? path[i - 1] : closed
+    points.forEach((point, k) => assert.ok(point.distanceTo(previous[k]) < (i ? .02 : 1e-6), bones[k] + ' at ' + i))
+    const low = Math.min(...skin.map(k => mesh.getVertexPosition(k, v()).applyMatrix4(mesh.matrixWorld).y))
+    assert.ok(low > palm.y - .001, 'fingers at ' + i + ': ' + low)
+    if (i === 100) near(low, palm.y, .001, 'fingers on the table')
+    path.push(points)
+  }
+  for (let i = 100; i >= 0; i--) frame(i).forEach((point, k) => near(point.distanceTo(path[i][k]), 0, 1e-6))
+  Object.assign(pose.hands[other(side)], { fitted: true, grasp: 1 })
+  assert.throws(() => show(live, pose), /fitted grip/)
+})

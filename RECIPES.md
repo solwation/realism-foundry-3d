@@ -3329,6 +3329,17 @@ glass.quaternion.copy(live.grips.left.turn)
   If there is no room or the target is too far, place the object at the reached grip. The host still
   keeps the object itself clear of clothes, furniture and the other hand.
 
+For an object fitted when the person was made, set `hand.fitted = true` before animating
+`grasp`. This uses the original fit throughout the movement, including for a shaped glass.
+It ignores `radius` and `taper` and requires a grip on that side. With `grasp` left at
+`null` the original behaviour is unchanged.
+
+To rest that hand on a table, start at `grasp = 1` and open at the object by going to .5.
+Set `rests = 1`, `facing.set(0, -1, 0)` and `along.set(0, 0, 1)` for a palm down with fingers
+pointing forward. As `grasp` falls from .5 to 0, move `at` clear of the object and down to
+the surface. At 0 this point supports the palm. Reverse the path to take the object again.
+The host supplies the path and keeps the object still while the hand is away.
+
 #### Follow a host's own pose
 
 ![Seven people stand, crouch, sit, drive, cycle, lie and swim](examples/follow-pose.jpg)

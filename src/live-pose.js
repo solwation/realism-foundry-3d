@@ -65,7 +65,7 @@ export function ankleHeight({ sole, heel, ball, toe }, pitch, flex) {
 }
 
 const foot = () => ({ ankle: null, x: 0, z: 0, yaw: 0, pitch: 0, flex: 0, lift: 0 })
-const hand = () => ({ at: v(), wrist: null, turn: q(), open: 0, grasp: null, radius: .035, taper: 0, gesture: null, round: null, elbow: v(0, -1, 0), rests: 0, lap: 0, along: v(0, -1, 0), facing: v(0, 0, -1), swing: 0, pinch: -1, thickness: .006 })
+const hand = () => ({ at: v(), wrist: null, turn: q(), open: 0, grasp: null, fitted: false, radius: .035, taper: 0, gesture: null, round: null, elbow: v(0, -1, 0), rests: 0, lap: 0, along: v(0, -1, 0), facing: v(0, 0, -1), swing: 0, pinch: -1, thickness: .006 })
 /** What livePose takes. Keep one for each person and change it every frame. RECIPES.md says what each number does. */
 export const newPose = () => ({
   risen: 0, bob: 0, eased: 0, afoot: 0, trunk: q(), head: q(), feet: { left: foot(), right: foot() }, hands: { left: hand(), right: hand() },
@@ -239,6 +239,10 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     if (target.grasp == null) return a.fixed
     if (!Number.isFinite(target.grasp) || target.grasp < 0 || target.grasp > 1) throw RangeError('Expected grasp from 0 to 1')
     if (!target.grasp) return null
+    if (target.fitted) {
+      if (!a.fixed) throw RangeError('This hand has no fitted grip')
+      return a.fixed
+    }
     a.moving.fit(target.radius, target.taper)
     return a.moving
   }
@@ -351,8 +355,9 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
       hold(grip, target, by*(1 - smooth(1.5*open)))
     }
     layArm(a, wrist, palm, pole)
-    if (grip === a.moving) grip.apply(Math.max(open, 1 - smooth(2*target.grasp - 1)))
-    else for (const [name, turn] of grip.closed) joints.get(name).quaternion.copy(turn).slerp(grip.opened.get(name), open)
+    const opening = target.grasp == null ? open : Math.max(open, 1 - smooth(2*target.grasp - 1))
+    if (grip === a.moving) grip.apply(opening)
+    else for (const [name, turn] of grip.closed) joints.get(name).quaternion.copy(turn).slerp(grip.opened.get(name), opening)
   }
 
   const pinches = {}, meet = v()
