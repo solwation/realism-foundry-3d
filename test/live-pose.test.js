@@ -222,6 +222,33 @@ test('a hand lies on its own thigh, as that thigh goes up, and comes down onto i
   }
 })
 
+test('every finger lies flat in a hand on a table, each its own way, and the hand is down on it', () => {
+  for (const figure of [0, 1]) for (const side of ['left', 'right']) {
+    const live = person({ figure }), pose = poseOf(live), s = side === 'left' ? 1 : -1, ways = []
+    Object.assign(pose.hands[side], { rests: 1, at: v(.16*s, .76, .36), along: v(0, 0, 1), facing: v(0, -1, 0) })
+    show(live, pose)
+    for (const digit of ['Index', 'Middle', 'Ring', 'Little']) {
+      const [a, b, c] = ['Proximal', 'Intermediate', 'Distal'].map(joint => at(live, side + digit + joint))
+      for (const [from, to] of [[a, b], [b, c]]) {
+        const down = -Math.asin(to.clone().sub(from).normalize().y)*180/Math.PI
+        assert.ok(down > 0 && down < 20, `${side} ${digit} points ${down}° down`)
+      }
+      const way = c.sub(a)
+      ways.push(Math.atan2(s*way.x, way.z))
+    }
+    // From the index finger out to the little one, on the hand's outer side.
+    for (let i = 1; i < ways.length; i++) assert.ok(ways[i] > ways[i - 1], ways.join())
+    // The palm, every finger and the thumb come down together.
+    const lows = new Map(), { position, skinIndex } = live.mesh.geometry.attributes, bones = live.mesh.skeleton.bones
+    for (let i = 0; i < position.count; i++) {
+      const part = RegExp(`^${side}(Hand|Thumb|Index|Middle|Ring|Little)`).exec(bones[skinIndex.getX(i)].name)?.[1]
+      if (part) lows.set(part, Math.min(lows.get(part) ?? Infinity, live.mesh.getVertexPosition(i, v()).applyMatrix4(live.mesh.matrixWorld).y))
+    }
+    assert.equal(lows.size, 6)
+    for (const [part, low] of lows) assert.ok(low > .759 && low < .767, `${part} is ${low - .76} m off the table`)
+  }
+})
+
 test('feet stand on a stool’s ring', () => {
   const live = person({ figure: 1 }, { seat: { ring: { y: .15, radius: .2 } } })
   show(live, poseOf(live))
