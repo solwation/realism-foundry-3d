@@ -2862,6 +2862,49 @@ fits the hand to one fixed size for every figure, including seated poses.
 The 90 mm tall mug uses `{ radius: .04, handle: .029, tube: .004, attachment: .0495 }`.
 Changing its dimensions would require fitting the hand again.
 
+##### Pose a person from a few targets
+
+![Two people with a glass rest a hand on a table, drink, get up, stand and walk](examples/live-pose.jpg)
+
+[live-pose.js](src/live-pose.js) poses a person in every frame from what the host decides: how far they have
+risen from their seat, how they lean and look, where a glass and a free hand are and where the feet stand. It works
+out every joint from that. Use it where the recorded [actions](src/human-actions.js) do not fit, such as in a room
+where people sit at tables, drink and come and go. Make the person standing:
+
+```js
+const { root } = human({ skeleton: 'humanoid', meshes: 'merged', expressions: 'live', hold: 'left', grip: .033 })
+const seat = { height: .47 }                       // also legs, as human has them
+const live = livePose(root, { seat, sits: seatedPose(root, seat) })
+const pose = newPose()                             // one for each person, changed in every frame
+Object.assign(pose.feet.left, live.feet.left)      // where their feet are as made
+Object.assign(pose.feet.right, live.feet.right)
+pose.hands.left.at.set(.1, .95, .35)               // the middle of the grip
+Object.assign(pose.hands.right, { rests: 1, lap: 1 })
+live.pose(pose)
+```
+
+Everything is in the person's own frame: metres and radians, +Z ahead, +X to their left, the floor at 0.
+
+| In `pose` | |
+| --- | --- |
+| `risen`, `bob`, `eased` | 0 on the seat to 1 standing; metres up or down; −1 to 1, the weight on the right or left leg |
+| `afoot` | 0 with the feet as they are when seated to 1 where `feet` says |
+| `trunk`, `head` | Which way each faces, as quaternions. Neck, head and eyes share the difference |
+| `feet.left`, `feet.right` | `x`, `z` of the ankle; `yaw`; `pitch` with the toes down; `flex` 0–1, how far the toes bend back; `lift` |
+| `hands.*` around something | `at` and `turn` of the grip, +Y up along what is held; `open` 0–1; `elbow`, which way it points |
+| `hands.*` free | `rests` 0 beside them to 1 where it is asked to be; then `lap` 1 on its own thigh, or `at`, `along` and `facing`: the middle of the palm, where the fingers point and where the palm faces. `swing` of a hanging arm |
+| `smile`, `speech`, `blink` | 0–1, with a [live face](#live-face) |
+
+- `seatedPose` takes about as long as the person does to make. It returns plain data, so call it in the
+  same worker and post it along. `seatedPoseSteps` does it in steps.
+- `seat.ring` `{ y, radius }` puts the feet on a stool's ring. `seat.clear` `{ x, z, radius }` keeps them beside a table's foot.
+- To drink, call `poseTrunk(pose)`, bring the glass to `mouthAt(point)` and call `poseLimbs(pose)`.
+- The hand turns a little round a glass to meet the forearm. Pass `round: false` for a handle.
+- On its way down from a table or a thigh, an empty hand goes up and out round the clothes. Move `rests` from 1 to 0 over about a second.
+- A host with a head of its own gives the place of its lower lip from the head's joint with `useMouth(point)`.
+- `reset()` gives the person back as made. `withinGaze`, `twistOf`, `ankleHeight` and `seatFeet` are exported for the host's own motion.
+- One frame took 0.1 ms in Node on a four-core machine, and 0.6 ms with a skirt while the legs move.
+
 ### Resting poses
 
 With **stand** set to `seat` a person can also rest on a table, cross the legs and use a stool's ring.

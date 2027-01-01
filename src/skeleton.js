@@ -56,6 +56,18 @@ export function poser(bones) {
   return { bones, rest, place, facing, face, turn, bend, aim, move, reach }
 }
 
+/** A poser on copies of these bones, unturned and in the figure's own frame, however the host turns or scales it. Turns are copied back from there. */
+export function neutral(bones) {
+  const copy = new Map()
+  for (const bone of bones) {
+    const joint = bone.clone(false)
+    joint.quaternion.identity()
+    copy.set(joint.name, joint)
+    if (bone.parent.isBone) copy.get(bone.parent.name).add(joint)
+  }
+  return poser(copy)
+}
+
 /** The thigh, the shin and the foot, with the sole along heading and tilted by pitch. */
 export function placeFoot(p, side, ankle, { heading, pitch = 0, knee }) {
   const ahead = v(Math.sin(heading), 0, Math.cos(heading))

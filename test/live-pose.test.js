@@ -1,0 +1,258 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Matrix4, Quaternion, Vector3 } from 'three'
+import { packFigure, unpackFigure } from '../src/figure-parcel.js'
+import { gazeRange } from '../src/human-face.js'
+import { ankleHeight, livePose, newPose, seatedPose, seatFeet, twistOf, withinGaze } from '../src/live-pose.js'
+import { child, human } from '../src/people.js'
+
+const v = (x, y, z) => new Vector3(x, y, z), up = v(0, 1, 0), about = (axis, angle) => new Quaternion().setFromAxisAngle(axis, angle)
+const near = (a, b, by, why) => assert.ok(Math.abs(a - b) < by, `${why ?? ''} ${a} is not ${b}`)
+const low = { detail: 'low', meshes: 'merged', skeleton: 'humanoid', expressions: 'live' }, seat = { height: .47 }
+const made = new Map()
+/** One person for each recipe, posed anew by every test. */
+function person(options, { legs, make = human, ...live } = {}) {
+  const key = JSON.stringify([options, legs, make.name])
+  if (!made.has(key)) {
+    const { root } = make({ ...low, ...options }), on = { height: make === child ? .3 : seat.height, legs }; 
+    made.set(key, { root, on, sits: seatedPose(root, on) })
+  }
+  const one = made.get(key), { root, on, sits } = one
+  one.live?.reset()
+  return one.live = livePose(root, { seat: { ...on, ...live.seat }, sits, ...live.round === false && { round: false } })
+}
+const at = (live, name) => live.root.getObjectByName(name).getWorldPosition(v())
+const facing = (live, name) => live.root.getObjectByName(name).getWorldQuaternion(new Quaternion())
+/** Seated with a glass before their chest, the palm toward its own side. */
+function poseOf(live, change = {}) {
+  const pose = Object.assign(newPose(), change)
+  for (const side of ['left', 'right']) Object.assign(pose.feet[side], live.feet[side])
+  for (const side of live.held) {
+    const s = side === 'left' ? 1 : -1, hand = pose.hands[side]
+    hand.at.set(.08*s, .95, .32); hand.turn.copy(about(up, s > 0 ? -.4 : Math.PI + .4)); hand.elbow.set(.3*s, -1, -.2)
+  }
+  return pose
+}
+const show = (live, pose) => { live.pose(pose); live.root.updateMatrixWorld(true) }
+const guest = side => person({ figure: side === 'left' ? 0 : 1, hold: side, grip: .033, jacket: 'blazer', top: 'button-up' })
+const other = side => side === 'left' ? 'right' : 'left'
+
+test('a gaze stays where the eyes reach, and keeps its way', () => {
+  assert.deepEqual(withinGaze(.05, -.05), [.05, -.05])
+  for (const [side, high] of [[2, 0], [0, 2], [-1, -1], [.3, .2]]) {
+    const [x, y] = withinGaze(side, high)
+    assert.ok(Math.hypot(x/gazeRange.side, y/(y > 0 ? gazeRange.up : gazeRange.down)) < 1)
+    near(Math.atan2(y, x), Math.atan2(high, side), 1e-9)
+  }
+})
+
+test('the part of a turn about one axis', () => {
+  const lean = about(v(1, 0, 0), .4)
+  near(twistOf(about(up, .7), up), .7, 1e-9)
+  near(twistOf(lean, up), 0, 1e-9)
+  near(twistOf(lean.clone().multiply(about(up, -.7)), up), -.7, 1e-9)
+})
+
+test('both shoes go aside from a table’s foot, side by side, and crossed ones stay crossed', () => {
+  const shoe = { sole: .09, heel: .05, ball: .14, toe: .2 }, radius = .2
+  for (const x of [-.1, .05, .15]) {
+    const feet = { left: v(.15, .09, .43), right: v(-.15, .09, .43) }, crossed = { left: v(-.12, .1, .5), right: v(0, .09, .4) }
+    seatFeet(feet, { clear: { x, z: .5, radius } }, shoe)
+    for (const foot of [feet.left, feet.right]) assert.ok(Math.abs(foot.x - x) > radius)
+    assert.ok(feet.left.x - feet.right.x > .1)
+    seatFeet(crossed, { clear: { x, z: .5, radius }, legs: 'left-ankle' }, shoe)
+    for (const foot of [crossed.left, crossed.right]) assert.ok(Math.abs(foot.x - x) > radius)
+    near(crossed.right.x - crossed.left.x, .12, 1e-9)
+  }
+})
+
+test('a shoe turned either way stands on the floor', () => {
+  const shoe = { sole: .09, heel: .05, ball: .14, toe: .2 }
+  for (const pitch of [-.5, 0, .4, .9]) for (const flex of [0, 1]) {
+    const high = ankleHeight(shoe, pitch, flex), down = z => high - shoe.sole*Math.cos(pitch) - z*Math.sin(pitch)
+    near(Math.min(down(-shoe.heel), down(shoe.ball), down(shoe.ball) - (shoe.toe - shoe.ball)*Math.sin(pitch*(1 - flex))), 0, 1e-9)
+  }
+})
+
+for (const side of ['left', 'right']) {
+  test(`the ${side} hand is round the glass wherever it is within reach, and opens`, () => {
+    const live = guest(side)
+    for (const [x, y, z] of [[0, 0, 0], [.1, -.12, .05], [-.05, .2, -.12]]) for (const risen of [0, 1]) {
+      const pose = poseOf(live, { risen, afoot: risen }), target = pose.hands[side]
+      target.at.add(v(x, y + .3*risen, z))
+      show(live, pose)
+      assert.ok(at(live, side + 'Grip').distanceTo(target.at) < .002)
+      assert.ok(up.clone().applyQuaternion(facing(live, side + 'Grip')).angleTo(up.clone().applyQuaternion(target.turn)) < .01)
+    }
+    const pose = poseOf(live), bent = () => 2*Math.acos(Math.abs(live.root.getObjectByName(side + 'IndexIntermediate').quaternion.w))
+    show(live, pose)
+    const closed = bent()
+    pose.hands[side].open = 1
+    show(live, pose)
+    assert.ok(closed > .2 && bent() < .1, `${closed} ${bent()}`)
+  })
+
+  test(`the free hand lies flat where it is asked to beside a glass in the ${side} one, and hangs when it is not`, () => {
+    const live = guest(side), free = other(side), s = free === 'left' ? 1 : -1, top = .78, pose = poseOf(live)
+    const heights = () => { const { position, skinIndex } = live.mesh.geometry.attributes, all = [], own = RegExp(`^${free}(Hand|Index|Middle|Ring|Little)`); for (let i = 0; i < position.count; i++) if (own.test(live.mesh.skeleton.bones[skinIndex.getX(i)].name)) all.push(live.mesh.getVertexPosition(i, v()).applyMatrix4(live.mesh.matrixWorld).y); return all }
+    Object.assign(pose.hands[free], { rests: 1, at: v(.1*s, top, .33), along: v(-.5*s, -.2, .8).normalize(), facing: v(0, -1, 0) })
+    show(live, pose)
+    const skin = heights()
+    near(Math.min(...skin), top, .012)
+    assert.ok(Math.max(...skin) < top + .09)
+    pose.hands[free].rests = 0
+    show(live, Object.assign(pose, { risen: 1, afoot: 1 }))
+    assert.ok(at(live, free + 'UpperArm').y - at(live, free + 'Hand').y > .4)
+  })
+}
+
+test('the trunk leans after a glass the arm does not reach', () => {
+  const live = guest('left'), pose = poseOf(live)
+  show(live, pose)
+  const upright = at(live, 'neck').z
+  pose.hands.left.at.set(.08, .85, .75)
+  show(live, pose)
+  assert.ok(at(live, 'neck').z > upright + .02)
+})
+
+test('neck, head and eyes share a look, and a host’s own head takes all of it', () => {
+  const live = person({ figure: 1 }), pose = poseOf(live, { head: about(up, .6) }), yaw = name => { const to = v(0, 0, 1).applyQuaternion(facing(live, name)); return Math.atan2(to.x, to.z) }
+  const eye = live.root.getObjectByName('leftEye')
+  show(live, pose)
+  assert.ok(yaw('neck') > .15 && yaw('neck') < yaw('head') && yaw('head') < .6 && yaw('head') > .45)
+  assert.ok(Math.abs(twistOf(eye.quaternion, up)) > .05)
+  live.useMouth(v(0, .02, .1))
+  show(live, pose)
+  near(yaw('head'), .6, 1e-6)
+})
+
+test('the lips are known before the glass is, so it can be brought there', () => {
+  const live = guest('right'), pose = poseOf(live, { risen: 1, afoot: 1, head: about(v(1, 0, 0), -.3) })
+  live.poseTrunk(pose)
+  const lips = live.mouthAt(v()), head = live.poser.place('head')
+  assert.ok(lips.z > head.z + .05 && Math.abs(lips.x - head.x) < .01, `${lips.toArray()} ${head.toArray()}`)
+  live.poseLimbs(pose)
+  live.root.updateMatrixWorld(true)
+  assert.ok(at(live, 'head').distanceTo(head) < 1e-6)
+})
+
+test('an ankle crossed over the other uncrosses on the way up', () => {
+  const live = person({ figure: 0, hold: 'right', grip: .033 }, { legs: 'left-ankle' }), pose = poseOf(live), over = () => at(live, 'leftFoot').x - at(live, 'rightFoot').x
+  show(live, pose)
+  assert.ok(over() < 0)
+  show(live, Object.assign(pose, { risen: 1, afoot: 1 }))
+  near(over(), live.feet.left.x - live.feet.right.x, .002)
+})
+
+test('adults and children sit with both feet on the floor and rise to their own height', () => {
+  for (const live of [person({ figure: 1 }), person({ figure: 0, bottom: 'skirt' }), person({}, { make: child })]) {
+    const pose = poseOf(live), sole = live.poser.rest.get('leftFoot').y, stands = live.poser.rest.get('leftUpperLeg').y
+    show(live, pose)
+    const sits = at(live, 'leftUpperLeg').y
+    assert.ok(sits < stands - .1)
+    for (const side of ['left', 'right']) near(at(live, side + 'Foot').y, sole, .01, 'seated')
+    show(live, Object.assign(pose, { risen: 1, afoot: 1 }))
+    near(at(live, 'leftUpperLeg').y, stands, .002)
+    for (const side of ['left', 'right']) near(at(live, side + 'Foot').y, sole, .002, 'standing')
+  }
+})
+
+test('a hand lies on its own thigh, as that thigh goes up, and comes down onto it from a table', () => {
+  for (const options of [{ figure: 1 }, { figure: 0, bottom: 'skirt' }]) {
+    const live = person({ ...options, hold: 'left', grip: .033 }), pose = poseOf(live), hand = Object.assign(pose.hands.right, { rests: 1, at: v(-.12, .76, .36), along: v(0, 0, 1), facing: v(0, -1, 0) })
+    show(live, pose)
+    const table = at(live, 'rightHand').y
+    assert.ok(table > .76)
+    hand.lap = 1
+    show(live, pose)
+    const from = () => at(live, 'rightHand').sub(at(live, 'rightUpperLeg')), lap = from()
+    assert.ok(at(live, 'rightHand').y < table - .05 && lap.z > .1)
+    show(live, Object.assign(pose, { risen: .2 }))
+    near(from().length(), lap.length(), .02)
+  }
+})
+
+test('feet stand on a stool’s ring', () => {
+  const live = person({ figure: 1 }, { seat: { ring: { y: .15, radius: .2 } } })
+  show(live, poseOf(live))
+  for (const side of ['left', 'right']) near(at(live, side + 'Foot').y - live.shoe.sole, .15, .01)
+})
+
+// How deep the free hand is in the body or its clothes: along the normal of what is nearest.
+function deepest(live, free) {
+  const { mesh } = live, { bones, boneInverses } = mesh.skeleton, { position, normal, skinIndex } = mesh.geometry.attributes, cell = .03, cells = new Map(), p = v(), n = v(), turn = new Matrix4()
+  const key = (x, y, z) => [x, y, z].map(c => Math.floor(c/cell)).join(), hand = RegExp(`^${free}(Hand|Index|Middle|Ring|Little|Thumb)`), arms = /(Shoulder|Arm|Hand|Index|Middle|Ring|Little|Thumb)|head|neck|Eye/
+  const touching = []
+  for (let i = 0; i < position.count; i++) {
+    const at = skinIndex.getX(i), { name } = bones[at], own = hand.test(name)
+    if (!own && arms.test(name)) continue
+    mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld)
+    if (own) { touching.push(p.clone()); continue }
+    n.fromBufferAttribute(normal, i).transformDirection(turn.multiplyMatrices(bones[at].matrixWorld, boneInverses[at]))
+    const of = key(p.x, p.y, p.z)
+    if (!cells.has(of)) cells.set(of, [])
+    cells.get(of).push([p.clone(), n.clone()])
+  }
+  let deep = 0
+  for (const q of touching) {
+    let best = cell, gap = 0
+    for (const x of [-cell, 0, cell]) for (const y of [-cell, 0, cell]) for (const z of [-cell, 0, cell]) for (const [b, n] of cells.get(key(q.x + x, q.y + y, q.z + z)) ?? []) {
+      const far = b.distanceTo(q)
+      if (far < best) { best = far; gap = p.subVectors(q, b).dot(n) }
+    }
+    deep = Math.max(deep, -gap)
+  }
+  return deep
+}
+
+for (const [side, options] of [['left', { figure: 1, jacket: 'blazer', top: 'button-up' }], ['right', { figure: 0, jacket: 'blazer', bottom: 'skirt' }], ['left', { figure: 1, height: 1.5, weight: 1 }], ['right', { figure: 1, height: 2.05, weight: -1, jacket: 'blazer' }]]) {
+  test(`an empty hand keeps clear of the clothes from table or lap to walking away ${JSON.stringify(options)}`, () => {
+    const free = other(side), s = free === 'left' ? 1 : -1
+    for (const lap of [false, true]) {
+      const live = person({ hold: side, grip: .033, ...options }), pose = poseOf(live), hand = pose.hands[free], arm = free + 'UpperArm'
+      Object.assign(hand, lap ? { lap: 1 } : { at: v(.12*s, .76, .36), along: v(-.5*s, -.2, .8).normalize(), facing: v(0, -1, 0) })
+      let before = null
+      for (let k = 0; k <= 40; k++) {
+        const go = k/16
+        Object.assign(pose, { risen: Math.min(1, Math.max(0, 1.25*go - .25)), afoot: Math.min(1, Math.max(0, 1.5*go - .3)) })
+        hand.rests = 1 - Math.min(1, 1.6*go)
+        // And then the first steps.
+        const walks = Math.max(0, k - 16)/24
+        hand.swing = .4*Math.sin(2*Math.PI*walks)
+        for (const of of ['left', 'right']) pose.feet[of].z = live.feet[of].z + (of === free ? -1 : 1)*.2*Math.sin(2*Math.PI*walks)
+        show(live, pose)
+        // Resting, it lies on the cloth. From there on it is clear of it.
+        if (go > .1) assert.ok(deepest(live, free) < .006, `${lap ? 'lap' : 'table'} ${k}: ${deepest(live, free)}`)
+        const now = at(live, free + 'Hand').sub(at(live, arm))
+        if (before) assert.ok(now.distanceTo(before) < .16, `it jumps ${now.distanceTo(before)} m at ${k}`)
+        before = now
+      }
+    }
+  })
+}
+
+test('a person from a worker is posed the same, wherever the host puts them', () => {
+  const { root } = human({ ...low, figure: 0, bottom: 'skirt', hold: 'right', grip: .033 }), sits = structuredClone(seatedPose(root, seat)), parcel = packFigure(root)
+  const twin = unpackFigure(structuredClone(parcel, { transfer: [parcel.buffer] }))
+  twin.position.set(2, .5, -1); twin.rotation.y = 1.2; twin.scale.setScalar(1.1)
+  const [a, b] = [root, twin].map(figure => livePose(figure, { seat, sits })), pose = poseOf(a, { smile: .5, blink: .2 })
+  show(a, pose); show(b, pose)
+  twin.updateMatrixWorld(true)
+  for (let i = 0; i < a.mesh.geometry.attributes.position.count; i += 97) {
+    const here = a.mesh.getVertexPosition(i, v()).applyMatrix4(a.mesh.matrixWorld), there = twin.worldToLocal(b.mesh.getVertexPosition(i, v()).applyMatrix4(b.mesh.matrixWorld))
+    assert.ok(here.distanceTo(there) < 1e-5)
+  }
+})
+
+test('reset gives back the person as made, and what cannot be posed is refused', () => {
+  const { root } = human({ ...low, figure: 1 }), bones = root.getObjectByName('Figure').skeleton.bones, was = bones.map(b => [...b.position.toArray(), ...b.quaternion.toArray()])
+  const live = livePose(root)
+  show(live, poseOf(live, { trunk: about(v(1, 0, 0), .3), smile: 1 }))
+  assert.notDeepEqual(bones.map(b => [...b.position.toArray(), ...b.quaternion.toArray()]), was)
+  live.reset()
+  bones.forEach((b, i) => [...b.position.toArray(), ...b.quaternion.toArray()].forEach((x, k) => near(x, was[i][k], 1e-9, b.name)))
+  assert.throws(() => livePose(human({ detail: 'low' }).root), TypeError)
+  assert.throws(() => livePose(human({ ...low, stand: 'seat' }).root), TypeError)
+  assert.throws(() => livePose(root, { seat }), TypeError)
+  assert.throws(() => seatedPose(root, { height: 2 }), RangeError)
+})
