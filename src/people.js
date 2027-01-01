@@ -1010,7 +1010,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const dyed = function* (tones, only) { return (yield* mapped(tones, (tone, i) => {
     if (only && i >= only[0] && i < only[1]) return [band.r, band.g, band.b]
     const strand = Math.floor(i/strandSize), colour = only === null ? facialHair[strands.regions[strand]] : base
-    const c = colour.clone().lerp(silver, only === null ? jitter(strand, 91) < o.grey ? .9 : .25*o.grey : o.grey**1.4)
+    const c = colour.clone().lerp(silver, only === null ? jitter(strands.dyeOrder?.[strand] ?? strand, 91) < o.grey ? .9 : .25*o.grey : o.grey**1.4)
     c.multiplyScalar(tone*(only === null ? 1.15 : 1.35))
     // Below strand width the scalp shows through, even on an opaque alpha-tested mesh.
     if (only !== null && hair.scalp[i]) c.lerp(bare.color, hair.scalp[i])
@@ -1333,6 +1333,11 @@ function raisedRoot(patches, x, y) {
 // The first of the faces decides where they grow. The others, a live face with each expression, only carry them along.
 function* bristles(faces, index, offset, o, ratio, spent) {
   const { at, eyeX, seam } = faceSurface(), beard = beardStyles[o.beard], out = { position: [], normal: [], tones: [], index: [], roots: [], regions: [], moved: faces.slice(1).map(() => ({ position: [] })) }, cells = { beard: [], brow: [] }
+  // Sample the original cut before shaving. Omitting its lip triangles
+  // earlier would move the remaining roots and reassign their grey hairs.
+  const pattern = beard?.pattern ?? beard
+  if (beard?.pattern) out.dyeOrder = []
+  let skipped = 0
   const patches = [], rise = 4*o.browHeight
   const [{ points }] = faces, placeOn = points => i => [points[3*i], points[3*i+1], points[3*i+2]].map(v => v*1000/ratio), place = placeOn(points)
   for (let t = 0; t < index.length; t += 3) {
@@ -1344,7 +1349,7 @@ function* bristles(faces, index, offset, o, ratio, spent) {
     const brow = Math.max(...ids.map(i => browAt(at[i - offset], eyeX, browsOf(o))))
     if (brow > .02) cells.brow.push([ids, area])
     if (beard?.length) {
-      const cover = Math.max(...ids.map(i => { const p = at[i - offset]; return Math.max(...beardAt(beard, Math.abs(p[0])/(2*eyeX), (p[1] - seam)/(2*eyeX), p[2])) }))
+      const cover = Math.max(...ids.map(i => { const p = at[i - offset]; return Math.max(...beardAt(pattern, Math.abs(p[0])/(2*eyeX), (p[1] - seam)/(2*eyeX), p[2])) }))
       if (cover > .04) cells.beard.push([ids, area])
     }
   }
@@ -1362,6 +1367,8 @@ function* bristles(faces, index, offset, o, ratio, spent) {
       const blend = of => ids.reduce((s, i, k) => add(s, of(i), w[k]), [0, 0, 0]), home = blend(i => at[i - offset])
       const hair = shape(home, n)
       if (!hair) continue
+      if (hair.region === 'moustache' && !beard.lip) { skipped++; continue }
+      out.dyeOrder?.push(out.roots.length + skipped)
       if (rise && list === cells.brow) {
         const moved = raisedRoot(patches, home[0], home[1] + rise)
         if (moved) [ids, w] = moved
@@ -1386,7 +1393,7 @@ function* bristles(faces, index, offset, o, ratio, spent) {
   }
   const across = p => Math.sign(p[0]) || 1
   if (beard?.length) yield* grow(cells.beard, beard.stands ? 4.4 : 4, 50, (p, n) => {
-    const d = Math.abs(p[0])/(2*eyeX), [cheek, lip] = beardAt(beard, d, (p[1] - seam)/(2*eyeX), p[2]), cover = Math.max(cheek, lip)
+    const d = Math.abs(p[0])/(2*eyeX), [cheek, lip] = beardAt(pattern, d, (p[1] - seam)/(2*eyeX), p[2]), cover = Math.max(cheek, lip)
     if (cover < .12 + .75*jitter(n, 61)) return null
     const side = ease(d, .5, 1.05), moustache = lip > cheek, uneven = .7 + .6*jitter(n, 62), lean = .5*(jitter(n, 63) - .5), tone = .72 + .5*jitter(n, 64)
     if (moustache) return { region: 'moustache', flow: [across(p)*(.25 + 1.7*d) + lean, -1, .1], long: Math.min(Math.min(beard.length, 8)*uneven*mixed(.75, 1.15, ease(d, .1, .4)), Math.max(1.5, ((p[1] - seam)/(2*eyeX) - along(lipLow, d))*2*eyeX + 1)), wide: .56, lift: .9, curl: .5, tone }

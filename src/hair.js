@@ -495,6 +495,8 @@ export function* growHairSteps(name, { skin, shirt, hood, age, figure, seed = 0,
   return sheet
 }
 
+const fullBeard = { cheeks: 1, chin: 1, lip: 1, length: 13, paint: .95, stands: 1 }
+
 /** Beards by how much of each part of the face they cover, and how long the hair is in millimetres. */
 export const beardStyles = {
   none: null,
@@ -502,7 +504,8 @@ export const beardStyles = {
   moustache: { cheeks: 0, chin: 0, lip: 1, length: 7, paint: .8 },
   goatee: { cheeks: 0, chin: 1, lip: 1, length: 9, paint: .8 },
   short: { cheeks: 1, chin: 1, lip: 1, length: 6, paint: .82 },
-  full: { cheeks: 1, chin: 1, lip: 1, length: 13, paint: .95, stands: 1 }
+  full: fullBeard,
+  'full-no-moustache': { ...fullBeard, lip: 0, pattern: fullBeard }
 }
 export const along = (knots, x) => {
   if (x <= knots[0][0]) return knots[0][1]

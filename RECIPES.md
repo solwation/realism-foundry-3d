@@ -2538,7 +2538,9 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   more than about three metres: the iris is drawn on the cornea, the lashes are a line
   painted on the lids, and the eyes take 396 triangles in the same mesh instead of 1,788 in two.
 - **hair** is one of 21 cuts, or `none`. **beard** is `stubble`, `moustache`, `goatee`,
-  `short`, `full` or `none`. **hairColour** also colours the brows, beard and moustache by default.
+  `short`, `full`, `full-no-moustache` or `none` (default). Choose `full-no-moustache`
+  for the same cheeks, jaw and chin as `full` with a bare upper lip.
+  **hairColour** also colours the brows, beard and moustache by default.
   Set **eyebrowColour**, **beardColour** or **moustacheColour** to any hair colour
   independently, or use `followHair` to link that area back to the hair. These choices
   also colour stubble. **grey** from 0 to 1 turns the strands grey hair by hair.

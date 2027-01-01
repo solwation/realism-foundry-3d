@@ -710,3 +710,35 @@ test('facial hair dyes only the chosen strands and their skin shading, even on a
   }
   for (const key of parts) assert.throws(() => human({ [key]: 'toString' }), RangeError)
 })
+
+test('shaving just the moustache preserves the full beard, grey strands and live expressions', () => {
+  for (const detail of ['high', 'low']) {
+    const make = (beard, moustacheColour = 'black') => {
+      const { root } = human({ detail, hair: 'none', beard, beardColour: 'auburn', moustacheColour,
+        grey: .4, skeleton: 'humanoid', expressions: 'live' })
+      return { hair: root.getObjectByName('Bristles').geometry, skin: root.getObjectByName('Skin').material.map.image }
+    }
+    const full = make('full'), marked = make('full', 'white')
+    const bare = make('full-no-moustache'), dyed = make('full-no-moustache', 'white')
+    // Changing only moustache dye identifies exactly the vertices to remove.
+    const keep = full.hair.attributes.color.array.map((v, i) => Number(v === marked.hair.attributes.color.array[i]))
+    assert.ok(keep.includes(0) && keep.includes(1))
+    for (const key of ['position', 'color']) {
+      const expected = full.hair.attributes[key].array.filter((_, i) => keep[i])
+      assert.deepEqual(bare.hair.attributes[key].array, expected, detail + ' ' + key)
+      assert.deepEqual(dyed.hair.attributes[key].array, expected, detail + ' ' + key)
+    }
+    full.hair.morphAttributes.position.forEach((shape, n) => {
+      assert.deepEqual(bare.hair.morphAttributes.position[n].array, shape.array.filter((_, i) => keep[i]))
+    })
+    assert.deepEqual(bare.skin.data, dyed.skin.data)
+    const clean = make('none').skin
+    // A patch above the lip, about 57 mm below the eyes on the base map.
+    const lip = ({ data, width, height }) => {
+      const start = 4*(Math.floor(78/250*height)*width + width/2)
+      return data.slice(start, start + 24)
+    }
+    assert.notDeepEqual(lip(full.skin), lip(clean))
+    assert.deepEqual(lip(bare.skin), lip(clean))
+  }
+})
