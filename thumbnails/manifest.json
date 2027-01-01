@@ -345,6 +345,10 @@
       "thumbnail": "thumbnails/shelf-bottle.webp",
       "hash": "c250a1c909e4dac212d88d9354863ffb"
     },
+    "examples/sideboard.glb": {
+      "thumbnail": "thumbnails/sideboard.webp",
+      "hash": "ba10c316732fc5f79fc1d2977294f24f"
+    },
     "examples/sleeping-maine-coon.glb": {
       "thumbnail": "thumbnails/sleeping-maine-coon.webp",
       "hash": "869b9cafbdbb8850e28536568acb57a3"

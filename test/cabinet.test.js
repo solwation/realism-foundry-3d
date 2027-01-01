@@ -54,8 +54,28 @@ test('only glazed doors can be seen through', () => {
   assert.deepEqual([0, 1, 2].map(through), ['Wood', 'Glass', 'Wood'])
 })
 
+const sideboard = { width: 1.6, depth: .4, height: .8, plinth: .19, doors: 'wood,glass,wood', shelves: 1, bare: 2, opening: 'hinge', base: 'legs' }
+test('a sideboard stands on legs, and its doors swing clear of each other', () => {
+  for (const detail of ['low', 'high']) for (const options of [{}, { base: 'plinth' }, { width: .6, doors: 'wood' }]) {
+    const { root, doors, shelves } = cabinet({ ...sideboard, detail, bare: options.doors ? 0 : 2, ...options }), box = new Box3().setFromObject(root, true)
+    near(box.min.y, 0); near(box.max.y, .8); near(box.max.z - box.min.z, .4); near(box.max.x - box.min.x, options.width ?? 1.6)
+    // Air under the body on legs, seen from the front between them.
+    assert.equal(hits(root, [0, .1, 1], [0, 0, -1], 2).length > 0, options.base === 'plinth')
+    if (!options.doors) assert.deepEqual(shelves.map(s => s.section), [0, 0, 1, 2, 2])
+    for (const i of doors.keys()) slideDoor(root, i, 1)
+    for (const { x, y, z } of shelves) {
+      const found = hits(root, [(x[0] + x[1])/2, y + .1, 1], [0, 0, -1], 2)
+      assert.ok(found[0].point.z < z[0] + .001, 'the way in is free')
+    }
+    const open = doors.map(door => new Box3().setFromObject(door, true))
+    for (const [i, a] of open.entries()) for (const b of open.slice(i + 1)) assert.ok(!a.intersectsBox(b))
+    for (const i of doors.keys()) slideDoor(root, i, 0)
+    near(new Box3().setFromObject(root, true).max.z, .2)
+  }
+})
+
 test('a cabinet refuses what it cannot build', () => {
-  for (const options of [{ width: 5 }, { depth: .1 }, { height: 3 }, { plinth: 0 }, { doors: 'steel' }, { doors: 'wood,' }, { doors: 'wood', width: 2 }, { doors: 'wood,glass,wood', width: 1.2 }, { shelves: 1.5 }, { shelves: 5, height: .8 }, { colour: 'toString' }, { detail: 'medium' }]) assert.throws(() => cabinet(options), RangeError, JSON.stringify(options))
+  for (const options of [{ width: 5 }, { depth: .1 }, { height: 3 }, { plinth: 0 }, { doors: 'steel' }, { doors: 'wood,' }, { doors: 'wood', width: 2 }, { doors: 'wood,glass,wood', width: 1.2 }, { shelves: 1.5 }, { shelves: 5, height: .8 }, { opening: 'push' }, { base: 'legs' }, { bare: 4 }, { ...sideboard, width: 3 }, { colour: 'toString' }, { detail: 'medium' }]) assert.throws(() => cabinet(options), RangeError, JSON.stringify(options))
   const { root } = cabinet({ detail: 'low' })
   for (const [i, amount] of [[6, 0], [-1, 0], [.5, 0], [0, 2]]) assert.throws(() => slideDoor(root, i, amount), RangeError)
 })

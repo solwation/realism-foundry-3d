@@ -49,9 +49,10 @@ export function movingParts(kind, options, root) {
     })
   }
   if (kind === 'cabinet') for (const { name, position, userData } of matching(/^Door\d+$/)) {
-    const number = Number(name.slice(4)), x = position.x, rest = (x - userData.closed) / userData.travel
+    const { closed, travel, swing } = userData, number = Number(name.slice(4)), x = position.x
+    const rest = swing ? turned(name, Math.abs(swing)) : (x - closed) / travel
     part(name, 'Door ' + number, rest, v => {
-      if (v === rest) position.x = x
+      if (!swing && v === rest) position.x = x
       else slideDoor(root, number - 1, v)
     })
   }

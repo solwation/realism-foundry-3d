@@ -31,6 +31,7 @@ import { wardrobe } from '../src/wardrobe.js'
 const models = [
   ['chest', chest, { open: .5 }, ['Drawer1', 'Drawer2']],
   ['cabinet', cabinet, {}, ['Door1', 'Door2', 'Door3', 'Door4', 'Door5', 'Door6']],
+  ['cabinet', cabinet, { width: 1.6, doors: 'wood,glass,wood', opening: 'hinge', base: 'legs' }, ['Door1', 'Door2', 'Door3']],
   ['fridge', fridge, {}, ['Door']], ['escooter', escooter, {}, ['Hatch', 'Steering', 'Stand']], ['escooter', escooter, { hatch: 1 }, ['Hatch', 'Steering', 'Stand']],
   ['secretary', secretary, {}, ['Flap', 'Door']], ['secretary', secretary, { flap: 1, door: 0 }, ['Flap', 'Door']],
   ['bicycle', bicycle, {}, ['Steering', 'Crank', 'Stand']], ['bicycle', bicycle, { stand: 'wheel-rack' }, ['Stand']],

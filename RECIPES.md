@@ -4993,13 +4993,15 @@ node tools/make.js deskChair out/chair.glb '{"seatHeight":0.5,"colour":"black","
 
 Select the `bookcase`, `desk` or `deskChair` sync module.
 
-## Sliding-door cabinet
+## Cabinet and sideboard
 
-A low cabinet in one to four sections, each behind a pair of sliding doors.
+A low cabinet in one to four sections, each behind a pair of sliding doors or one
+hinged door.
 Inspect from about 1–3 m.
 
 ```sh
 node tools/make.js cabinet out/cabinet.glb '{"width":1.6,"height":0.8,"doors":"glass,wood","shelves":1,"colour":"darkOak"}'
+node tools/make.js cabinet out/sideboard.glb '{"width":1.6,"depth":0.4,"height":0.8,"plinth":0.19,"doors":"wood,wood,wood","shelves":1,"bare":2,"opening":"hinge","base":"legs"}'
 ```
 
 The default is 245.1 × 37 × 120 cm in oak. `doors` names the sections from the
@@ -5014,7 +5016,13 @@ runs in front. `slideDoor(gltf.scene, 0, 1)` slides the first all the way
 behind or in front of its neighbour. Open one of a pair at a time. Two open
 doors only change places.
 
-High detail is 3,844 triangles in ten meshes, and low detail is 1,156.
+`opening: "hinge"` gives flush doors without grips in one body of boards. A section
+is then 30 to 70 cm wide. The last door of several hangs on the right, and the
+others on the left. `slideDoor` opens these too. `base: "legs"` stands it on four
+round legs and needs hinged doors. `plinth` is then the height of the legs.
+`bare` is the number of a section without shelves, or 0.
+
+The default in high detail is 3,844 triangles in ten meshes, and low detail is 1,156.
 Select the `cabinet` sync module.
 
 ## Curtain

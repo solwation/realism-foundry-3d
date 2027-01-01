@@ -398,7 +398,10 @@
         "height":{"min":0.6,"max":2.2,"minWith":{"shelves":1},"default":1.2},
         "doors":{"type":"text","max":23,"default":"wood,glass,wood","samples":["wood,wood,wood","glass,wood,glass"]},
         "shelves":{"integer":true,"min":0,"max":5,"default":2},
-        "plinth":{"min":0.04,"max":0.2,"default":0.095},
+        "plinth":{"min":0.04,"max":0.3,"default":0.095},
+        "opening":{"enum":["slide","hinge"],"default":"slide"},
+        "base":{"enum":["plinth","legs"],"default":"plinth"},
+        "bare":{"integer":true,"min":0,"max":4,"default":0},
         "colour":{"enum":["oak","darkOak","white"],"default":"oak"},
         "detail":{"enum":["low","high"],"default":"high"}
       }
@@ -1155,7 +1158,8 @@
     {"name":"Leather handbag","path":"examples/belongings.glb","kind":"belongings","tags":["brass"],"aliases":["purse","bag"],"options":{}},
     {"name":"Open wardrobe","path":"examples/wardrobe.glb","kind":"wardrobe","tags":["storage"],"aliases":["closet","clothes","hangers","wire baskets"],"options":{"left":0.92,"right":0.96}},
     {"name":"Ladder bookcase","path":"examples/bookcase.glb","kind":"bookcase","tags":["storage"],"aliases":["shelf","shelves","shelving","bookshelf"],"options":{}},
-    {"name":"Sliding-door cabinet","path":"examples/cabinet.glb","kind":"cabinet","tags":["storage"],"aliases":["sideboard","credenza","glass cabinet","display cabinet","oak"],"options":{}},
+    {"name":"Sliding-door cabinet","path":"examples/cabinet.glb","kind":"cabinet","tags":["storage"],"aliases":["credenza","glass cabinet","display cabinet","oak"],"options":{}},
+    {"name":"Oak sideboard","path":"examples/sideboard.glb","kind":"cabinet","tags":["storage"],"aliases":["buffet","credenza","dresser","legs"],"options":{"width":1.6,"depth":0.4,"height":0.8,"plinth":0.19,"doors":"wood,wood,wood","shelves":1,"bare":2,"opening":"hinge","base":"legs"}},
     {"name":"Plain desk","path":"examples/desk.glb","kind":"desk","tags":["storage"],"aliases":["table","writing desk","work table"],"options":{}},
     {"name":"Shell desk chair","path":"examples/desk-chair.glb","kind":"deskChair","tags":["seating"],"aliases":["swivel chair","office chair","castors"],"options":{}},
     {"name":"Bedside chest","path":"examples/bedside-chest.glb","kind":"chest","tags":["storage"],"aliases":["nightstand","bedside table","dresser","drawers"],"options":{"open":0.5}},
