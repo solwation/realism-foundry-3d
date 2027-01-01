@@ -196,9 +196,9 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
     : curve([[HEM, 104 * w], [HEM + 12, 122 * w], [HEM + 40, 131 * w], [-250, 128 * w], [-140 * h, 133 * w], [-50, TIP]], y)
   // Gravity draws the folds down from the shoulders. They open towards the hem.
   // On a seat the cloth only creases a little.
-  const furrow = (x, y, k, at) => ease(-y, 80, 420) * (max(0, .5 + .5 * cos(k * x * w / side(y) + at + .5 * sin(y / 90))) ** 1.6 - .38)
+  const furrow = (x, y, k, at) => ease(-y / h, 60, 310) * (max(0, .5 + .5 * cos(k * x * w / side(y) + at + .5 * sin(y / 90))) ** 1.6 - .38)
   const folds = (x, y, behind) => !hanging ? 3 * sin(x / 23 + y / 47) + 2.4 * sin(y / 29 - x / 61)
-    : behind ? 19 * furrow(x, y, 11, 1.1) : 19 * furrow(x, y, x > 0 ? 10.5 : 11.5, x > 0 ? .5 : 2.4)
+    : behind ? 19 * furrow(x, y, 11, 1.1) : 20 * furrow(x, y, x > 0 ? 10.5 : 11.5, x > 0 ? .5 : 2.4) * ease(abs(x), 5, 44)
   const fill = (x, y) => {
     const deep = min(1, max(0, (top(abs(x)) - y) / (hanging ? 46 : 26))), s = min(1, abs(x) / side(y))
     return [sqrt(1 - (1 - deep) ** 2), max(0, 1 - s ** (hanging ? 2.6 : 7)) ** .5, min(1, 4 * (1 - s))]
@@ -208,15 +208,15 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
   const front = (x, y) => {
     const [down, round, free] = fill(x, y)
     if (!hanging) return floor(x, y) + down * (round * 46 + free * folds(x, y) * ease(y, HEM + 10, HEM + 60))
-    return down * (round * curve([[HEM, 50], [-300 * h, 43], [-140 * h, 41], [-20 * h, 32]], y) + free * (folds(x, y) + 3 * sin((abs(x) + .7 * y) / 16) * ease(abs(x), 40, 80) * ease(y, -230, -130)))
+    return down * (round * curve([[HEM, 52], [-300 * h, 43], [-140 * h, 41], [-20 * h, 32]], y) + free * (folds(x, y) + 3 * sin((abs(x) + .7 * y) / 16) * ease(abs(x), 40, 80) * ease(y, -230, -130)))
   }
   const back = (x, y) => {
     const [down, round, free] = fill(x, y)
     // The neckline curves back behind the collar.
-    return hanging ? -13 * (1 - down) * max(0, 1 - (x / NECK) ** 2) - down * (round * curve([[HEM, 50], [-300 * h, 38], [-60 * h, 30], [-20 * h, 24]], y) + free * folds(x, y, true)) : floor(x, y) - 1 - 3 * down * round
+    return hanging ? -13 * (1 - down) * max(0, 1 - (x / NECK) ** 2) - down * (round * curve([[HEM, 51], [-300 * h, 38], [-60 * h, 30], [-20 * h, 24]], y) + free * folds(x, y, true)) : floor(x, y) - 1 - 3 * down * round
   }
-  // The right-hand front laps over the other. Below the last button they part.
-  const inner = (s, y) => s * curve([[HEM, hanging ? 15 : -9], [-330 * h, -8], [BREAK, -9], [-62 * h, 27 * w], [-20 * h, NECK]], y)
+  // Carry the overlap down to the hem, easing the free corner out past the last button.
+  const inner = (s, y) => s * curve([[HEM, hanging ? -6 : -9], [-330 * h, -8], [BREAK, -9], [-62 * h, 27 * w], [-20 * h, NECK]], y)
   const lap = (s, x) => (s > 0 ? 3.5 : -2.5) * (1 - ease(s * x, 10, 55))
   const hem = x => HEM + (hanging ? 3 * sin(x / 31 + 1) : 0)
 
@@ -242,11 +242,11 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
     return [row[i][0] - by * (b[2] - a[2]) / l, row[i][1] + up, row[i][2] + by * (b[0] - a[0]) / l]
   }
   // Less light reaches the folds and the sides behind the sleeves.
-  const shade = ([x, y, z]) => .92 + .014 * folds(x, y, z < 0) - (hanging ? .2 * ease(abs(x), side(y) - 26, side(y)) * ease(y, -430 * h, -300 * h) : 0)
+  const shade = ([x, y, z]) => .92 + .023 * folds(x, y, z < 0) - (hanging ? .2 * ease(abs(x), side(y) - 26, side(y)) * ease(y, -430 * h, -300 * h) : 0)
   rows.push(rows.at(-1).map((_, i) => inward(rows.at(-1), i, 3.4 * turned)), rows.at(-1).map((_, i) => inward(rows.at(-1), i, 4.6 * turned, 24 * turned)))
   wool.patch(cloth, cols + 4, rows.length - 1, (u, v) => {
     const j = Math.round(v * (rows.length - 1)), i = Math.round(u * (cols + 4)) - 2, I = min(cols, max(0, i)), row = rows[j]
-    if (i === I) return [...row[i], j < down.length ? shade(row[i]) : j === down.length ? .7 : .45]
+    if (i === I) return [...row[i], j < down.length ? shade(row[i]) * (hanging && i === cols ? .8 : 1) : j === down.length ? .7 : .45]
     // The facing turned in behind each front edge. A few flat triangles would show it.
     if (simple && !hanging) return [...row[I], .75]
     if (i === -1 || i === cols + 1) return [...inward(row, I, hanging ? 3.4 : 1), .55]
@@ -268,7 +268,7 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
   // Sleeves, empty and creased at the elbow. Laid down they cross over the front.
   for (const s of [-1, 1]) {
     const sleeve = hanging
-      ? [[90, -57, 0, 12, 12], [108, -76, 1, 19, 24], [122, -99, 2, 23, 31], [133, -136, 4, 25, 34], [142, -210, 9, 25, 33], [146, -302, 18, 23, 29], [141, -394, 26, 22, 26]]
+      ? [[85, -55, 0, 11, 12], [108, -75, 1, 20, 23], [122, -99, 2, 24, 31], [131, -136, 4, 26, 34], [138, -210, 9, 27, 33], [144, -302, 18, 25, 29], [134, -394 + 4 * s, 26, 23, 26]]
       : [[96, -58, 8, 14, 9], [120, -82, 10, 25, 14], [133, -128, 9, 32, 15], [135, -190, 15, 34, 14], [122, -248, 32, 33, 14], [78, -290 - 9 * s, 51, 30, 12], [24, -316 - 14 * s, 54, 27, 10]]
     const path = sleeve.map(([x, y, z, a, b]) => [x * w, y * h, z, a * w, b])
     const rings = adult && hanging ? n(44, 13) : n(26, 9), sides = n(18, 8), at = steps(rings), all = at.map(t => along(path, t)), points = all.map(([x, y, z]) => [s * x, y, z])

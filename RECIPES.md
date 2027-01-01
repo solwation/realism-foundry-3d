@@ -4161,13 +4161,14 @@ npm run make -- belongings overcoat.glb '{"item":"coat","fit":"adult"}'
 npm run make -- belongings scarf.glb '{"item":"scarf","fit":"adult","detail":"low"}'
 npm run make -- belongings folded.glb '{"item":"coat","hanging":"no","colour":"navy"}'
 npm run make -- belongings hook.glb '{"item":"umbrella","material":"matte","detail":"low"}'
-npm run make -- belongings mobile.glb '{"item":"phone","face":"up","lenses":3}'
+npm run make -- belongings mobile.glb '{"item":"phone","face":"up","lenses":3,"lit":"yes"}'
+npm run make -- belongings card.glb '{"item":"menu","text":"Meny\nRäksmörgås 95 kr\nKaffe 30 kr"}'
 ```
 
 | Item | Placement at size 1 |
 | --- | --- |
 | handbag | Set the base down or suspend from the handle at 244 mm. |
-| umbrella | Hook under the crook, 640 mm from grip to tip. Set `hanging` to `no` to lay it down. |
+| umbrella | Hook under the crook, 692.5 mm from grip to tip. Set `hanging` to `no` to lay it down. |
 | coat | Hangs by the loop in its collar, front toward +X, 456 mm long and 341 mm across the sleeves. Set `hanging` to `no` to lay it on a seat with the skirt folded under and the sleeves crossed. |
 | scarf | Hangs over the hook with the shorter end behind, 362 mm long with its fringe. Set `hanging` to `no` for a scarf folded in four. |
 | phone | 150 × 72 × 8 mm case, camera bump above the back. Defaults to face down. |
@@ -4202,8 +4203,17 @@ root.position.copy(hookPosition).sub(pivot.position.clone().applyQuaternion(root
 const mobile = belongings({ item: 'phone', face: 'up' }, { screen: portraitTexture })
 ```
 
-The optional Three.js texture is supplied by the caller. It covers the emissive
-`Screen` mesh with the top toward the camera island. The CLI leaves it dark.
+The menu accepts up to 200 characters of `text`. At high detail, the first
+line is the heading. Each following line sets one row on both sides of the
+paper. A final number separated by a space goes into the price column,
+optionally followed by kr or €. Keep to about six short rows for legibility.
+The shared chalk lettering uses Latin capitals, digits and common signs,
+skipping unsupported characters. Low detail uses plain marks.
+
+The phone defaults to a dark screen. Set `lit` to `"yes"` for a generated
+display with a fixed time. The caller's optional Three.js texture takes
+precedence. It covers the emissive `Screen` mesh with the top toward the
+camera island.
 Use only cleared imagery for exports. Natural material uses vertex shading
 with rough wool and linen, smoother leather, glazed stoneware and satin.
 At full detail, 128 px tiles add grain to the hide and walnut stand and
@@ -4211,6 +4221,23 @@ a weave to the folded linen. The phone has a clear coat on the screen.
 Matte and polished override the body roughness and retain the colour map.
 Low detail skips these tiles and fittings and reduces tessellation, fringe
 count or small print for a phone viewport.
+
+Costs at size 1 with original colours and fit, hanging where applicable,
+before and after issue 211. Each pair reads high / low. Times are local
+medians over 32 generator calls on Node 24 with Three.js r188, excluding
+binary export. GLB sizes include generated maps.
+
+| Item | Triangles before → after | GLB bytes before → after | Build ms before → after |
+| --- | ---: | ---: | ---: |
+| Umbrella | 1,976 / 564 → 4,960 / 564 | 56,180 / 18,152 → 134,540 / 18,152 | 3.22 / 1.30 → 4.34 / 1.11 |
+| Menu | 108 / 84 → 900 / 84 | 34,632 / 7,964 → 67,168 / 7,964 | 0.38 / 0.32 → 9.07 / 0.36 |
+| Phone face down | 3,834 / 378 → 6,796 / 378 | 112,400 / 14,268 → 212,900 / 14,268 | 2.80 / 0.40 → 6.82 / 0.54 |
+| Coat | 7,956 / 1,459 unchanged | 322,688 / 44,728 → 322,684 / 44,728 | 30.84 / 6.47 → 29.21 / 5.51 |
+
+Face up with the optional lit display, the phone uses 216,124 / 15,932 bytes
+at the same triangle counts and took 13.37 / 1.86 ms to build. The coat
+closes below its buttons and hangs from the same collar loop. Recentering
+its new folds shifts the grip horizontally by less than 2 mm at size 1.
 
 A hanging coat or scarf swings when it moves. Sync `belongings` also brings
 `cloth.js`. Call `clothMotion(root)` once and `update(seconds)` after each move, as

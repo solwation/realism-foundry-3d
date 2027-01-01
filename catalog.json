@@ -339,6 +339,8 @@
         "hanging":{"enum":["yes","no"],"default":"yes","when":{"item":["umbrella","coat","scarf"]}},
         "fit":{"enum":["original","adult"],"default":"original","when":{"item":["coat","scarf"]}},
         "face":{"enum":["down","up"],"default":"down","when":{"item":["phone"]}},
+        "text":{"type":"text","max":200,"default":"Menu\nTomato soup 65\nGarden salad 85\nGrilled trout 145\nRoast chicken 125\nApple tart 55\nCoffee 30","samples":["","Meny\nRäksmörgås 95\nKaffe 30"],"when":{"item":["menu"],"detail":["high"]}},
+        "lit":{"enum":["no","yes"],"default":"no","when":{"item":["phone"]}},
         "lenses":{"enum":[2,3],"default":2,"when":{"item":["phone"]}},
         "detail":{"enum":["high","low"],"default":"high"}
       }

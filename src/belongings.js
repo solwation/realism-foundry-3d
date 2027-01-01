@@ -1,5 +1,6 @@
-import { Box3, BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Float32BufferAttribute,
+import { Box3, BufferGeometry, CatmullRomCurve3, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Float32BufferAttribute,
   Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector3 } from 'three'
+import { chalkStrokes, chalkText, flatten } from './chalk-hand.js'
 import { Form } from './patches.js'
 import { coatCut, cutFrame, scarfCut } from './outerwear.js'
 import { hideDetail, lacquerDetail, linenDetail, textile } from './finishes.ts'
@@ -8,7 +9,7 @@ import { clothPanel } from './cloth.js'
 // UntappdBolaget patterns cut in mm. Smooth coincident poles within a patch
 // without rounding the menu's square edges.
 const tau = 2 * Math.PI, WELD = 1e-6
-const UMBRELLA = { length: 640, crook: 27, end: 8, furled: 25, shaft: 6, neck: 34 }
+const UMBRELLA = { length: 640, crook: 27, end: 8, shaft: 6, neck: 34 }
 class Pattern extends Form {
   grids = []
   get count() { return this.position.length / 3 }
@@ -46,7 +47,8 @@ class Pattern extends Form {
   geometry() {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(this.position, 3))
-    geometry.setAttribute('color', new Float32BufferAttribute(this.colours, 3))
+    // Bright fabric highlights must remain valid glTF vertex colours.
+    geometry.setAttribute('color', new Float32BufferAttribute(this.colours.map(c => Math.min(1, c)), 3))
     geometry.setIndex(this.index)
     this.normals(geometry)
     return geometry
@@ -196,27 +198,161 @@ function phone({ accent }, lenses, simple) {
       return [at[0] + (r ? x * (half[0] - inset) : 0), at[1] + y * tall, at[2] + (r ? z * (half[1] - inset) : 0), y < 0.5 ? 0.6 : 1]
     })
   }
-  const bevel = simple ? 0 : .35
-  slab(cover, [0, 0, 0], [length / 2 - bevel, width / 2 - bevel], height, simple ? 16 : 64, 9)
-  slab(shade(0x2a2c33, 1), [length / 2 - 22, height, -width / 2 + 21], [15, 14], 1.6, simple ? 8 : 16, 5)
+  // On the full case leave the centre of the bottom rail open. The
+  // socket flares into this rectangular opening and turns inwards.
+  function shell() {
+    const rail = [[0, 1.4], [.25, .6], [.75, .3], [1.25, 0], [6.75, 0], [7.25, .3], [7.75, .6], [8, 1.4]]
+    const outline = inset => {
+      const row = [[-75 + inset, -24.8]]
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2
+        for (let j = 0; j <= 10; j++) {
+          const t = a + j * Math.PI / 20
+          row.push([(i === 0 || i === 3 ? -64 : 64) - (11 - inset) * Math.cos(t), (i < 2 ? -25.3 : 25.3) - (10.5 - inset) * Math.sin(t)])
+        }
+      }
+      row.push([-75 + inset, 24.8])
+      return row
+    }
+    const rows = rail.map(([y, inset]) => outline(inset).map(([x, z]) => [x, y, z]))
+    const cols = rows[0].length - 1
+    for (const [from, to, tint] of [[0, 2, 0x11151c], [5, 7, cover], [2, 5, 0x858d9a]]) {
+      const plate = from === 0 || to === 7, steps = to - from + (plate ? 1 : 0)
+      const points = rows.slice(from, to + 1)
+      if (from === 0) points.unshift([[0, 0, 0]])
+      if (to === 7) points.push([[0, 8, 0]])
+      // Split the bevel from the flat metal at the openings.
+      const railSteps = plate ? steps : 1
+      shape.patch(tint, cols, railSteps, (u, v) => {
+        const row = points[Math.round(railSteps * v) + (plate ? 0 : 1)]
+        return row[Math.round(cols * u)] ?? row[0]
+      })
+      // Bridge the bottom rail above and below the openings.
+      for (let k = 0; k < steps; k++) {
+        if (!plate) {
+          if (k === 1) continue
+          shape.patch(tint, cols, 1, (u, v) => points[k + v][Math.round(cols * u)])
+        }
+        shape.patch(tint, 1, 1, (u, v) => points[k + v][(1 - u) * cols] ?? points[k + v][0])
+      }
+      if (to === 7) lookOf(looks, shape.count, 'satin')
+    }
+    // Cut one oblong socket and ten round speaker holes into adjacent
+    // rectangles. Two coplanar rings keep the bevel off the flat rail.
+    const opening = (centre, half, radius, straight, depth, cols) => {
+      shape.patch(0x858d9a, cols, 3, (u, v) => {
+        const a = tau * u, c = Math.cos(a), s = Math.sin(a)
+        if (!v) {
+          const scale = Math.max(Math.abs(c), Math.abs(s))
+          return [-75, 4 + 2.75 * s / scale, centre + half * c / scale]
+        }
+        const r = radius + (1 - v) * .51
+        return [v === 1 ? -74.8 : -75, 4 + r * s, centre + Math.sign(c) * straight + r * c]
+      })
+      shape.patch(0x080a11, cols, 2, (u, v) => {
+        const c = Math.cos(tau * u)
+        return [v ? depth : -74.8, 4 + (v === 1 ? 0 : radius * Math.sin(tau * u)), centre + (v === 1 ? 0 : Math.sign(c) * straight + radius * c)]
+      })
+    }
+    opening(0, 8, 1.55, 3.15, -70, 32)
+    slab(0x636468, [-72, 3.75, 0], [1.9, 3.2], .5, 12, 4)
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) opening(s * (9.68 + 3.36 * i), 1.68, .64, 0, -73, 16)
+  }
   const centres = lenses === 3 ? [[-6,-6], [6,0], [-6,6]] : [[-6,-5], [6,5]]
-  if (!simple) {
-    lookOf(looks, shape.count, 'satin')
-    slab(0x838991, [0, .6, 0], [75, 35.8], 6.7, 64, 9)
-    for (const [x, z] of centres) slab(0x959699, [53 + x, 9.6, -15 + z], [4.6, 4.6], .65, 32, 2)
-    for (const x of [12, 31]) slab(0x999ca4, [x, 3, 35.5], [7, .5], 2, 20, 4)
-    slab(0x999ca4, [23, 3, -35.5], [9, .5], 2, 20, 4)
-    lookOf(looks, shape.count, 'alloy')
+  if (simple) {
+    slab(cover, [0, 0, 0], [length / 2, width / 2], height, 16, 9)
+    slab(0x2a2c33, [53, 8, -15], [15, 14], 1.6, 8, 5)
+    for (const [x, z] of centres) slab(0x070b14, [53 + x, 9.6, -15 + z], [4.6, 4.6], .8, 6, 2)
+    lookOf(looks, shape.count, 'leather')
+    return { shape, looks }
   }
-  for (const [x, z] of centres) {
-    const radius = simple ? 4.6 : 3.95
-    slab(0x070b14, [53 + x, 9.6, -15 + z], [radius, radius], simple ? .8 : .74, simple ? 6 : 32, 2)
-    if (!simple) slab(0x243b51, [53 + x, 10.32, -15 + z], [2.4, 2.4], .08, 24, 2)
+
+  slab(shade(accent, 1.4), [53, 7.95, -15], [15, 14], 1.3, 32, 5)
+  slab(0x363840, [60, 9.24, -23], [2.65, 2.65], .08, 24, 2)
+  slab(0xe4cfa8, [60, 9.32, -23], [2.35, 2.35], .08, 24, 2)
+  slab(0xffedc3, [60, 9.4, -23], [1.7, 1.7], .04, 20, 2)
+  slab(0x11151c, [63, 9.25, -5], [.8, .8], .04, 12, 2)
+  shell()
+  for (const x of [12, 31]) slab(0x999ca4, [x, 3, 35.5], [7, .5], 2, 20, 4)
+  slab(0x999ca4, [23, 3, -35.5], [9, .5], 2, 20, 4)
+  const optics = (tint, rings) => {
+    for (const [x, z] of centres) shape.patch(tint, 32, rings.length - 1, (u, v) => {
+      const [r, y, light = 1] = rings[Math.round(v * (rings.length - 1))]
+      return [53 + x + r * Math.cos(tau * u), y, -15 + z + r * Math.sin(tau * u), light]
+    })
   }
-  lookOf(looks, shape.count, simple ? 'leather' : 'lens')
+  optics(0x85909b, [[5.15, 9.2], [5, 9.5], [5, 10.1], [4.8, 10.4], [4.45, 10.4], [4.3, 10.2], [4.3, 9.25]])
+  lookOf(looks, shape.count, 'alloy')
+  // Recess the objective and aperture below the clear protective window.
+  optics(0x0e111c, [[4.32, 10.14], [3.2, 10.14], [3, 9.85], [2.7, 9.95], [2.55, 9.6]])
+  optics(0x233d55, [[2.55, 9.6], [2.42, 9.74], [2.1, 9.96, .45], [1.35, 10.03, .17], [1.18, 9.94, .025], [0, 9.94, .01]])
+  lookOf(looks, shape.count, 'lens')
+  optics(0xcce3ff, [[4.42, 10.25], [4.24, 10.4], [0, 10.4]])
+  lookOf(looks, shape.count, 'glass')
   return { shape, looks }
 }
 const CREAM = 0xf0e6d0, WINE = 0x7a1d22, INK = 0x4a3a30, GOLD = 0xb98a3e
+
+const menuText = 'Menu\nTomato soup 65\nGarden salad 85\nGrilled trout 145\nRoast chicken 125\nApple tart 55\nCoffee 30'
+
+// Reuse the board's pen paths for crisp printed ink and the illuminated clock.
+// Draw from the bottom left, as in the UVs. No system font or canvas required.
+function print(width, height, paper, write) {
+  const pixels = new Uint8Array(width * height * 4)
+  const put = (x, y, colour) => {
+    const i = 4 * (y * width + x)
+    pixels[i] = colour >> 16
+    pixels[i + 1] = colour >> 8
+    pixels[i + 2] = colour
+    pixels[i + 3] = 255
+  }
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) put(x, y, paper(x, y))
+  const line = (x, y, end, top, radius, ink) => {
+    const steps = Math.ceil(Math.hypot(end - x, top - y)) || 1
+    for (let i = 0; i <= steps; i++) {
+      const a = x + (end - x) * i / steps, b = y + (top - y) * i / steps
+      for (let v = Math.max(0, Math.ceil(b - radius)); v <= b + radius && v < height; v++) {
+        for (let u = Math.max(0, Math.ceil(a - radius)); u <= a + radius && u < width; u++) {
+          if ((u - a) ** 2 + (v - b) ** 2 <= radius ** 2) put(u, v, ink)
+        }
+      }
+    }
+  }
+  const label = (text, x, y, unit, room, align, ink) => {
+    const { strokes, width } = chalkStrokes(chalkText(text))
+    const size = Math.min(unit, room / (width || 1))
+    x -= align * width * size
+    for (const letter of strokes) for (const part of letter) {
+      const path = flatten(part)
+      for (let i = 1; i < path.length; i++) {
+        const [a, b] = path[i - 1], [c, d] = path[i]
+        line(x + size * a, y + size * b, x + size * c, y + size * d, Math.max(.8, size * .39), ink)
+      }
+    }
+  }
+  write(label, line)
+  const map = new DataTexture(pixels, width, height)
+  map.colorSpace = SRGBColorSpace
+  map.magFilter = LinearFilter
+  map.minFilter = LinearMipmapLinearFilter
+  map.generateMipmaps = map.needsUpdate = true
+  return map
+}
+
+function card(text) {
+  return print(512, 720, () => CREAM, (label, line) => {
+    const [title, ...rows] = text.trim().split('\n')
+    label(title, 256, 485, 8, 356, .5, WINE)
+    line(74, 457, 438, 457, 1.7, GOLD)
+    const pitch = Math.min(64, 360 / rows.length)
+    rows.forEach((row, i) => {
+      const price = row.trim().match(/\s+(\d+(?:[.,]\d+)?(?:\s*(?:kr|€))?)$/i)
+      const y = 448 - (i + .75) * pitch, unit = Math.min(4.4, pitch / 11)
+      label(price ? row.trim().slice(0, price.index) : row, 74, y, unit, price ? 270 : 364, 0, INK)
+      if (price) label(price[1], 438, y, unit, 80, 1, WINE)
+    })
+  })
+}
 
 /** A table menu in its stand (mm): a card held upright in a walnut block, printed alike on both faces. */
 function menu(shape, accent, simple, looks) {
@@ -228,18 +364,41 @@ function menu(shape, accent, simple, looks) {
     faces.forEach((face, i) => shape.patch(tint, 1, 1, (u, v) => {
       const [fx, fy, fz] = face(2 * u - 1, 2 * v - 1)
       const up = y + h / 2 + fy * h / 2
-      return [x + fx * w / 2, up, z + fz * d / 2 - lean * up, [1, 1, 0.85, 0.85, 1.1, 0.5][i]]
+      return [x + fx * w / 2, up, z + fz * d / 2 - lean * up, [1, 1, 0.85, 0.85, simple ? 1.1 : 1, 0.5][i]]
     }))
   }
   box(accent, 112, 18, 34, 0, 0, 0)
   if (!simple) lookOf(looks, shape.count, 'grain')
-  box(CREAM, 98, 138, 2, 0, 14, 0)
+  if (simple) box(CREAM, 98, 138, 2, 0, 14, 0)
+  else {
+    // Paper between the two bevelled jaws of a slotted block.
+    for (const s of [-1, 1]) shape.patch(accent, 1, 3, (u, v) => {
+      const [y, z] = [[18, 12], [20, 10], [20, 2], [18, 1]][Math.round(v * 3)]
+      return [(u - .5) * 112 * s, y, z * s, .86 + .15 * v]
+    })
+    lookOf(looks, shape.count, 'grain')
+    box(0xffffff, 98, 138, 2, 0, 14, 0)
+    lookOf(looks, shape.count - 16, 'paper')
+    lookOf(looks, shape.count, 'edge')
+  }
   for (const s of [-1, 1]) {
     const line = (tint, w, h, x, y) => shape.patch(tint, 1, 1, (u, v) =>
       [s * (x + (u - 0.5) * w), y + (v - 0.5) * h, s * 1.5])
     // The house's frame and bow tie, a heading and lines of small print.
     for (const y of [24, 146]) line(GOLD, 84, 1.6, 0, y)
     for (const x of [-42, 42]) line(GOLD, 1.6, 122, x, 85)
+    if (!simple) {
+      // Gather the two wings behind a rounded knot.
+      for (const t of [-1, 1]) shape.patch(WINE, 14, 5, (u, v) => {
+        const a = tau * u, crease = Math.cos(3 * a) * (1 - v)
+        return [s * t * (1 + 12 * v), 131 + (2 + 5 * v) * Math.sin(a), s * (3 + 1.5 * Math.cos(a) + .5 * crease), .83 + .25 * crease]
+      })
+      shape.patch(WINE, 12, 6, (u, v) => {
+        const round = 1 - .13 * Math.abs(2 * v - 1) ** 4
+        return [5 * v - 2.5, 131 + 3.2 * round * Math.sin(tau * u), s * (3.4 + 2.3 * round * Math.cos(tau * u)), 1.2]
+      })
+      continue
+    }
     for (const t of [-1, 1]) shape.patch(WINE, 1, 1, (u, v) => [s * (t * 13 * u), 131 + (2 * v - 1) * (1.6 + 5.4 * u), s * 1.6])
     line(INK, 44, 4, 0, 114)
     for (let i = 0; i < 7; i += simple ? 2 : 1) {
@@ -282,39 +441,78 @@ function napkin(shape, accent, simple) {
   }
 }
 function umbrellaShape(outfit, simple) {
-  const { length, crook, end, furled, shaft, neck } = UMBRELLA
+  const { length, crook, end, shaft, neck } = UMBRELLA
   const shape = new Pattern(), looks = []
   const cloth = new Color(outfit.accent)
-  const folds = 6, rows = simple ? 7 : 12, top = -88, low = 46 - length
-  shape.patch(cloth, simple ? 18 : 36, rows, (u, v) => {
-    // Rolled round the shaft: widest near the ribs' tips, its folds wound a little round, a strap drawn in.
-    const swell = Math.sin(Math.PI * Math.min(1, 0.16 + 0.84 * v) ** 0.62) ** 0.7
-    const strap = 1 - 0.2 * Math.exp(-(((v - 0.3) / 0.05) ** 2))
-    const r = (shaft + 1 + (furled - shaft - 1) * swell) * strap * (1 + 0.13 * Math.cos(tau * (folds * u) + 2.2 * v))
-    const a = tau * u + 1.1 * v
-    return [r * Math.cos(a), top + (low - top) * v, r * Math.sin(a), 0.72 + 0.28 * Math.cos(tau * folds * u + 2.2 * v)]
+  // Rings measured down the shaft. Turn the cloth in at each end. The
+  // free selvages spiral sharply below the rib tips and flatten at the tie.
+  const rings = simple ? [[0, 7], [9, 18], [68, 25], [136, 21], [165, 21], [211, 24], [464, 12], [506, 3]]
+    : [[0, 6], [3, 10], [10, 14], [18, 16], [27, 18], [41, 20], [58, 22], [83, 24],
+      [108, 24], [129, 22], [141, 20], [144, 20], [160, 20], [163, 20], [178, 22],
+      [204, 24], [241, 23], [278, 22], [324, 21], [366, 19], [408, 17], [452, 14], [486, 10], [499, 8], [505, 7], [506, 3]]
+  const folds = 6, top = -88, low = 46 - length
+  const turn = d => 1.65 * (1 - Math.exp(-d / 68)) + .0018 * d
+  const cols = folds * (simple ? 3 : 10)
+  shape.patch(cloth, cols, rings.length - 1, (u, v) => {
+    const [d, radius] = rings[Math.round(v * (rings.length - 1))]
+    const a = tau * u + turn(d), i = Math.round(u * cols) % 10
+    const fold = simple ? Math.cos(tau * folds * u) : [-1, -.6, 0, .35, .59, .78, .92, 1, .9, -.88][i]
+    const open = Math.min(1, d / 18, Math.abs(d - 152) / 34, (506 - d) / 45)
+    const r = radius * (1 + .16 * fold * open)
+    return [r * Math.cos(a), top - d, r * Math.sin(a), .86 + .38 * fold * open]
   })
+  // Preserve the measured width and depth at the grip for existing mounts.
+  for (const [axis, half] of [[0, simple ? 27.59962 : 27.51347], [2, simple ? 26.08854 : 26.37807]]) {
+    let edge = 0
+    for (let i = axis; i < shape.position.length; i += 3) edge = Math.max(edge, Math.abs(shape.position[i]))
+    for (let i = axis; i < shape.position.length; i += 3) shape.position[i] *= half / (1000 * edge)
+  }
+  if (!simple) {
+    // The tongue overlaps the strap on the front, just under the stud.
+    shape.patch(shade(outfit.accent, 1.55), 44, 5, (u, v) => {
+      const [y, radius] = [[-9, 18], [-9, 21], [-8, 21.6], [8, 21.6], [9, 21], [9, 18]][Math.round(v * 5)]
+      const a = .66 + (tau + .8) * u, r = radius + 1.1 * u
+      return [r * Math.cos(a), top - 152 + y, r * Math.sin(a), .8 + .26 * u]
+    })
+  }
   lookOf(looks, shape.count, 'satin')
-  shape.stroke(0x8f9298, [[0, top + 4, 0], [0, (top + low) / 2, 0], [0, low, 0]], shaft * 0.7, 0, 1, 6)
+  shape.stroke(0x8f9298, [[0, top + 4, 0], [0, (top + low) / 2, 0], [0, low, 0]], shaft * .7, 0, 1, 6)
   shape.stroke(0x9a9da3, [[0, low + 4, 0], [0, 8 - length, 0], [0, -length, 0]], 4, 0, 2, 6)
   if (!simple) {
-    shape.patch(shade(outfit.accent, 1.9), 40, 4, (u, v) => {
-      const r = 24.7 + .7 * Math.sin(Math.PI * v)
-      return [r * Math.cos(tau * u), top + .3 * (low - top) + 18 * (v - .5), r * Math.sin(tau * u)]
+    shape.patch(0xb7a990, 16, 4, (u, v) => {
+      const [r, out] = [[4, 21], [4, 23], [3.5, 23.8], [2.4, 24], [0, 24.2]][Math.round(4 * v)]
+      const x = r * Math.cos(tau * u)
+      return [out * .4 + x * .9165, top - 152 + r * Math.sin(tau * u), out * .9165 - x * .4]
     })
-    lookOf(looks, shape.count, 'satin')
     shape.patch(0x82858a, 20, 3, (u, v) => {
       const r = [4, 6, 6, 4][Math.round(3 * v)]
       return [r * Math.cos(tau * u), -length + v * 15, r * Math.sin(tau * u)]
     })
+    shape.patch(0x82858a, 20, 1, (u, v) => [4 * v * Math.cos(tau * u), -length, 4 * v * Math.sin(tau * u)])
     lookOf(looks, shape.count, 'alloy')
   }
-  const wood = 0x5a3218
+  const wood = simple ? 0x5a3218 : 0x784226
+  if (!simple) for (let i = 0; i < folds; i++) {
+    const a = tau * (i + .8) / folds
+    shape.patch(wood, 9, 5, (u, v) => {
+      const [d, r] = [[-10, 0], [-9, 2.4], [-7, 3], [0, 3], [6, 2.6], [12, 1.5]][Math.round(v * 5)]
+      const x = 11 + .16 * d + r * Math.cos(tau * u), z = r * Math.sin(tau * u)
+      return [x * Math.cos(a) - z * Math.sin(a), top - d, x * Math.sin(a) + z * Math.cos(a)]
+    })
+  }
   const bow = Array.from({ length: 7 }, (_, i) => {
     const a = Math.PI * (1 - i / 6)
     return [crook * (1 + Math.cos(a)), neck + crook * Math.sin(a), 0]
   })
   shape.stroke(wood, [[0, top - 4, 0], [0, -20, 0], [0, 10, 0], ...bow, [2 * crook, neck - end, 0]], 8.5, 0, simple ? 2 : 3, simple ? 6 : 10)
+  if (!simple) {
+    // Match the exact last ring of the curved path, including its rotated frame.
+    const start = shape.count - 11
+    shape.patch(wood, 10, 1, (u, v) => {
+      const i = 3 * (start + Math.round(10 * u))
+      return v ? shape.position.slice(i, i + 3).map(p => 1000 * p) : [2 * crook, neck - end, 0]
+    })
+  }
   lookOf(looks, shape.count, 'leather')
   return { shape, looks }
 }
@@ -325,6 +523,19 @@ function roundRect(w, h, r) {
   s.lineTo(-x, h / 2); s.absarc(-x, y, r, Math.PI / 2, Math.PI, false);
   s.lineTo(-w / 2, -y); s.absarc(-x, -y, r, Math.PI, Math.PI * 1.5, false);
   return s;
+}
+
+// A neutral example of a lit portrait display, with a fixed time.
+function lockScreen(simple) {
+  const scale = simple ? 1 : 3
+  return print(90 * scale, 192 * scale, (x, y) => {
+    const t = y / (192 * scale), wave = Math.sin(.042 * x / scale + 4 * t)
+    const light = Math.round(68 * (1 - t))
+    return t < .32 + .13 * wave ? 0x182444 + light * 0x0102 : 0x23356e + light * 0x020201
+  }, (label, line) => {
+    label('19:42', 45 * scale, 135 * scale, 2.5 * scale, 70 * scale, .5, 0xffffff)
+    line(32 * scale, 6 * scale, 58 * scale, 6 * scale, scale, 0xffffff)
+  })
 }
 
 // Lunden's bezel and rounded screen in the bar's face-down phone frame.
@@ -362,7 +573,7 @@ function pattern(item, accent, simple, lenses) {
 }
 
 function surface(name, material, maps) {
-  const roughness = { hide: .46, weave: .84, grain: .4, brass: .23, lens: .06, alloy: .24, leather: .46, trim: .62, wool: .91, satin: .31, stoneware: .25, linen: .84, walnut: .6 }[name]
+  const roughness = { edge: .9, paper: .9, hide: .46, weave: .84, grain: .4, brass: .23, lens: .06, alloy: .24, leather: .46, trim: .62, wool: .91, satin: .31, stoneware: .25, linen: .84, walnut: .6 }[name]
   const relief = material === 'natural' ? maps?.roughnessMap : null
   return new MeshStandardMaterial({ name, vertexColors: true, side: DoubleSide,
     metalness: name === 'brass' || name === 'alloy' ? .9 : 0,
@@ -370,7 +581,7 @@ function surface(name, material, maps) {
     map: maps?.map ?? null, roughnessMap: relief ?? null, metalnessMap: relief ?? null })
 }
 
-function finish({ shape, looks }, material) {
+function finish({ shape, looks }, material, text) {
   const geometry = shape.geometry()
   const names = [...new Set(looks)]
   const detail = { hide: hideDetail, grain: lacquerDetail, weave: linenDetail }
@@ -383,7 +594,16 @@ function finish({ shape, looks }, material) {
     }
     geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   }
-  const materials = names.map(name => surface(name, material, detail[name]?.(128)))
+  const materials = names.map(name => {
+    if (name === 'glass') return new MeshPhysicalMaterial({ name, vertexColors: true, transparent: true, opacity: .115, roughness: .035, depthWrite: false, side: DoubleSide })
+    if (name !== 'paper') return surface(name, material, detail[name]?.(128))
+    const { uv } = geometry.attributes
+    for (const [i, look] of looks.entries()) if (look === 'paper') {
+      const [x, y, z] = shape.position.slice(i * 3, i * 3 + 3)
+      uv.setXY(i, .5 + Math.sign(z) * x / .098, (y - .014) / .138)
+    }
+    return surface(name, material, { map: card(text) })
+  })
   // Each patch has a single finish. Split at the original cloth changes.
   for (let start = 0, end; start < shape.index.length; start = end) {
     const name = looks[shape.index[start]]
@@ -424,11 +644,12 @@ function garment(pivot, item, accent, material, { size, ...way }) {
 
 export function belongings({
   item = 'handbag', colour = 'original', material = 'natural', size = 1, detail = 'high',
-  hanging = 'yes', fit = 'original', face = 'down', lenses = 2
+  hanging = 'yes', fit = 'original', face = 'down', lenses = 2, text = menuText, lit = 'no'
 } = {}, { screen = null } = {}) {
   if (!Object.hasOwn(original, item) || !(colour === 'original' || Object.hasOwn(palette, colour)) ||
       !['natural','matte','polished'].includes(material) || !['high','low'].includes(detail) ||
       !['original','adult'].includes(fit) ||
+      typeof text !== 'string' || text.length > 200 || !['yes','no'].includes(lit) ||
       !['yes','no'].includes(hanging) || !['up','down'].includes(face) || ![2,3].includes(lenses) ||
       !Number.isFinite(size) || size < .65 || size > 1.35 || screen && !screen.isTexture) throw RangeError('Check belongings options')
   const simple = detail === 'low'
@@ -439,14 +660,14 @@ export function belongings({
   root.add(pivot)
   pivot.scale.setScalar(size)
   const cloth = item === 'coat' || item === 'scarf'
-  const mesh = cloth ? null : finish(pattern(item, accent, simple, lenses), material)
+  const mesh = cloth ? null : finish(pattern(item, accent, simple, lenses), material, text)
   if (cloth) garment(pivot, item, accent, material, { size, simple, adult: fit === 'adult', hanging: hanging === 'yes' })
   else {
     mesh.name = item
     pivot.add(mesh)
   }
   if (item === 'phone') {
-    mesh.add(display(simple, screen))
+    mesh.add(display(simple, screen ?? (lit === 'yes' ? lockScreen(simple) : null)))
     if (face === 'up') {
       pivot.rotation.x = Math.PI
       pivot.rotation.z = -Math.atan2(.0024, .137)

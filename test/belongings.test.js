@@ -47,7 +47,7 @@ test('attachments stay above the hanging folds and the table supports the bowl',
 
 test('the phone can show a supplied portrait texture without changing it', () => {
   const screen = new Texture()
-  const { root } = belongings({ item:'phone', face:'up', lenses:3 }, { screen })
+  const { root } = belongings({ item:'phone', face:'up', lit:'yes', lenses:3 }, { screen })
   const panel = root.getObjectByName('Screen')
   assert.equal(panel.material.emissiveMap, screen)
   assert.ok(new Vector3().fromBufferAttribute(panel.geometry.attributes.normal, 0).transformDirection(panel.matrixWorld).y > .99)
@@ -218,4 +218,61 @@ test('hanging cloth swings from its hook and comes back, live and exported', asy
   }
   // Folded on a seat it lies still.
   for (const fit of fits) for (const item of garments) assert.equal(clothMotion(belongings({ item, fit, hanging: 'no' }).root), null)
+})
+
+test('the front overlap closes below the last button before a ray reaches the lining', () => {
+  for (const fit of fits) for (const detail of details) {
+    const { root, pivot } = belongings({ item:'coat', fit, detail })
+    for (let drop = .395; drop <= .442; drop += .004) for (const offset of [-.004, 0, .004]) {
+      const start = pivot.position.clone().add(new Vector3(1, -drop * (fit === 'adult' ? 1.85 : 1), offset))
+      const [hit] = new Raycaster(start, new Vector3(-1, 0, 0)).intersectObject(root)
+      assert.ok(hit.point.x > pivot.position.x + .02, [fit, detail, drop, offset].join())
+    }
+  }
+})
+
+test('camera glass stands clear of the lens and the socket recesses into the rail', () => {
+  for (const lenses of [2,3]) {
+    const { root, pivot } = belongings({ item:'phone', lenses })
+    const start = new Vector3(.047, 1, lenses === 2 ? -.020 : -.021)
+    const [glass, lens] = new Raycaster(start, new Vector3(0,-1,0)).intersectObject(root)
+    const cover = glass.object.material[glass.face.materialIndex]
+    assert.ok(cover.transparent && cover.opacity < .2)
+    assert.equal(lens.object.material[lens.face.materialIndex].name, 'lens')
+    assert.ok(glass.point.y > lens.point.y)
+    const edge = z => new Raycaster(new Vector3(-1, pivot.position.y + .005, z), new Vector3(1,0,0))
+      .intersectObject(root)[0].point.x
+    assert.ok(Math.abs(edge(0) - edge(.006) - .005) < 1e-6)
+  }
+})
+
+test('menu lettering and an optional lit screen survive GLB export', async () => {
+  installCanvas()
+  const menu = text => belongings({ item:'menu', text }).root
+  const pixels = root => root.getObjectByName('menu').material.find(m => m.name === 'paper').map.image.data
+  const printed = menu('MENY\nSoppa 85 kr')
+  assert.deepEqual(pixels(menu()), pixels(menu(catalog.recipes.belongings.parameters.text.default)))
+  const pixelsOther = pixels(menu('MENY\nSoppa 95 kr'))
+  assert.ok(pixels(printed).some((c,i) => c !== pixelsOther[i]), 'price changes the ink')
+  const phone = belongings({ item:'phone', lit:'yes', face:'up' }).root
+  for (const root of [printed, phone]) {
+    const bytes = await new GLTFExporter().parseAsync(root, { binary:true })
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
+    let found = false
+    scene.traverse(m => {
+      if (m.material?.name === 'paper' && m.material.map || m.name === 'Screen' && m.material.emissiveMap) found = true
+    })
+    assert.ok(found)
+  }
+  assert.throws(() => menu('x'.repeat(201)), RangeError)
+  assert.throws(() => belongings({ item:'phone', lit:true }), RangeError)
+})
+
+test('default mobile props stay within their original triangle budgets', () => {
+  for (const [item, max] of Object.entries({ umbrella:564, menu:84, phone:378, coat:1459 })) {
+    const { root } = belongings({ item, detail:'low' })
+    let tris = 0
+    root.traverse(m => { if (m.isMesh) tris += m.geometry.index.count / 3 })
+    assert.ok(tris <= max, item)
+  }
 })
