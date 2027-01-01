@@ -2391,8 +2391,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   more arched, the forehead rounder, the jaw and chin taper, the cheeks and lips are
   fuller, the nose is finer and the neck slimmer. At 1 the face is the stored man's.
 - **headWidth**, **headLength**, **jaw**, **eyeSize**, **eyeOpening**, **noseSize**, **noseWidth**,
-  **noseBridge**, **noseTip**, **ears** and **brows** vary the face from −1 to 1. 0 is the middle for
-  that figure.
+  **noseBridge**, **noseTip**, **ears**, **brows** and **browHeight** vary the face from −1 to 1.
+  0 is the middle for that figure.
+  - **brows** changes thickness. **browHeight** moves the hairs and the shade beneath them
+    up or down by up to 4 mm on the base face, scaled with the head. For example,
+    `{"brows":0.5,"browHeight":-0.5}` gives fuller, lower brows on an adult or a child.
   - **eyeOpening** slides the lids over an eye that keeps its size. At 0 they rest 27% of
     the way from the original opening toward the narrow end. The endpoints stay the same.
     At 1 the lids are 28% farther apart than in the base shape. At −1 they move up to

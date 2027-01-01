@@ -434,7 +434,7 @@ function fitGroups() {
 
 function groupNameFor(recipeKind, key, p) {
   if (recipeKind === 'human' || recipeKind === 'child') {
-    if (['headWidth','headLength','jaw','eyeSize','eyeOpening','noseSize','noseWidth','noseBridge','noseTip','ears','brows'].includes(key)) return 'Facial proportions'
+    if (['headWidth','headLength','jaw','eyeSize','eyeOpening','noseSize','noseWidth','noseBridge','noseTip','ears','brows','browHeight'].includes(key)) return 'Facial proportions'
     if (['smile','speech','blink','pucker','expressions'].includes(key)) return 'Expressions'
     if (['skeleton','animation','stand','seat','legs','feet','ringHeight','ringRadius','rest','surface','surfaceEdge','surfaceTurn','hold','grip','meshes','detail'].includes(key)) return 'Pose & Rig'
     if (['shirt','top','pattern','sleeves','tucked','braces','bracesColour','jacket','jacketColour','jacketPattern','lapelColour','waistcoat','pocketSquare','pocketSquareColour','lapelFlower','collar','tie','tieColour','tiePattern','tieAccent','scarf','scarfColour','scarfPattern','bottom','trousers','trouserDetail','skirt','skirtPattern','tights','tightsSheerness','nails','nailLength','shoes','shoeStyle','shoeEU','shoeSize','heelRise','shoeDetail','hat','hatColour','glasses','headphones','ring','bracelet','watch','watchStrap','watchDial','metal'].includes(key)) return 'Clothing & Accessories'

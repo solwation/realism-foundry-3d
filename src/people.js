@@ -58,7 +58,7 @@ export const humanRanges = {
   weight: [-1, 1, 0], muscle: [-1, 1, 0],
   headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
   eyeOpening: [-1, 1, 0], noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], noseBridge: [-1, 1, 0], noseTip: [-1, 1, 0],
-  ears: [-1, 1, 0], brows: [-1, 1, 0],
+  ears: [-1, 1, 0], brows: [-1, 1, 0], browHeight: [-1, 1, 0],
   grey: [0, 1, 0], tightsSheerness: [0, 1, .45],
   seed: [0, 65535, 1], pores: [0, 1, .5], freckles: [0, 1, 0], moles: [0, 12, 2], blotches: [0, 1, .4],
   shoeSize: [.92, 1.08, 1], heelRise: [.018, .042, .036], hatSize: [.85, 1.15, 1],
@@ -90,7 +90,7 @@ export const childRanges = {
   weight: [-1, 1, 0],
   headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
   eyeOpening: [-1, 1, 0], noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], noseBridge: [-1, 1, 0], noseTip: [-1, 1, 0],
-  ears: [-1, 1, 0], brows: [-1, 1, 0],
+  ears: [-1, 1, 0], brows: [-1, 1, 0], browHeight: [-1, 1, 0],
   seed: [0, 65535, 1], pores: [0, 1, .2], freckles: [0, 1, 0], moles: [0, 12, 1], blotches: [0, 1, .2],
   shoeSize: [.92, 1.08, 1], hatSize: [.85, 1.15, 1],
   seat: childSeatRange, grip: gripRange, // metres
@@ -1219,10 +1219,11 @@ function* complexionOf({ detail, complexion, seed, age, pores, freckles, moles, 
 }
 
 // How much of the skin at a place of the base shape is brow, from 0 to 1.
-function browAt([x, y, z], eyeX, full) {
+function browAt([x, y, z], eyeX, full, rise = 0) {
   const t = (Math.abs(x) - eyeX + 16)/40
   if (t < -.1 || t > 1.05 || z < -40) return 0
-  const centre = 14.5 + 5*Math.sin(clamp(t)*Math.PI) - 4*t, half = 3.5*(1 + .45*full)*(1 - .72*clamp(t)**2)
+  const centre = 14.5 + 5*Math.sin(clamp(t)*Math.PI) - 4*t + rise
+  const half = 3.5*(1 + .45*full)*(1 - .72*clamp(t)**2)
   return ease(half + .8 - Math.abs(y - centre), 0, 1.8)*ease(t, -.06, .14)*(1 - .5*ease(t, .7, 1))
 }
 
@@ -1251,7 +1252,7 @@ function* skinTexture(o, map, facialHair, spent) {
     const near = onFace(right) && onFace(above) && onFace(corner)
     for (let n = 0; n < 3; n++) p[n] = !near ? under[at+n]
       : (under[at+n]*(1-u) + under[right+n]*u)*(1-v) + (under[above+n]*(1-u) + under[corner+n]*u)*v
-    let cover = .6*browAt(p, eyeX, brows), ratio = ratios.eyebrow
+    let cover = .6*browAt(p, eyeX, brows, 4*o.browHeight), ratio = ratios.eyebrow
     if (beard) {
       const [cheek, lip] = beardAt(beard, Math.abs(p[0])/(2*eyeX), (p[1] - seam)/(2*eyeX), p[2]), grown = Math.max(cheek, lip)*ease(p[1], -127, -114) // The neck uses the lower rim, so the paint ends above it.
       // Cut hairs are dark points, each about half a millimetre.
@@ -1310,14 +1311,33 @@ function* skinTexture(o, map, facialHair, spent) {
   return maps
 }
 
+// A narrow brow can pass between all three corners of a room-detail triangle.
+// Keep the original roots and find the frontmost skin under each shifted point.
+// These weights then follow the same triangle through every live expression.
+function raisedRoot(patches, x, y) {
+  let nearest = -Infinity, hit
+  for (const [ids, a, b, c] of patches) {
+    const det = (b[0]-a[0])*(c[1]-a[1]) - (c[0]-a[0])*(b[1]-a[1])
+    if (det <= 1e-9) continue
+    const v = ((x-a[0])*(c[1]-a[1]) - (y-a[1])*(c[0]-a[0]))/det
+    const w = ((b[0]-a[0])*(y-a[1]) - (b[1]-a[1])*(x-a[0]))/det
+    if (v < 0 || w < 0 || v + w > 1) continue
+    const z = a[2]*(1-v-w) + b[2]*v + c[2]*w
+    if (z > nearest) { nearest = z; hit = [ids, [1-v-w, v, w]] }
+  }
+  return hit
+}
+
 // Beard, moustache and brows, hair by hair. Each is rooted in the skin, lies the way it grows and ends in a point.
 // The first of the faces decides where they grow. The others, a live face with each expression, only carry them along.
 function* bristles(faces, index, offset, o, ratio, spent) {
   const { at, eyeX, seam } = faceSurface(), beard = beardStyles[o.beard], out = { position: [], normal: [], tones: [], index: [], roots: [], regions: [], moved: faces.slice(1).map(() => ({ position: [] })) }, cells = { beard: [], brow: [] }
+  const patches = [], rise = 4*o.browHeight
   const [{ points }] = faces, placeOn = points => i => [points[3*i], points[3*i+1], points[3*i+2]].map(v => v*1000/ratio), place = placeOn(points)
   for (let t = 0; t < index.length; t += 3) {
     if (!(t % 192) && spent()) yield
     const ids = [index[t], index[t+1], index[t+2]], home = [0, 1, 2].map(k => ids.reduce((s, i) => s + at[i - offset][k], 0)/3)
+    if (rise && home[1] > 0 && home[1] < 42 && home[2] > -50) patches.push([ids, ...ids.map(i => at[i - offset])])
     if (home[1] < -135 || home[1] > 32 || home[2] < -92) continue
     const [a, b, c] = ids.map(place), n = cross(sub(b, a), sub(c, a)), area = Math.hypot(...n)/2
     const brow = Math.max(...ids.map(i => browAt(at[i - offset], eyeX, browsOf(o))))
@@ -1333,13 +1353,18 @@ function* bristles(faces, index, offset, o, ratio, spent) {
     const group = room ? (list === cells.brow ? 3 : beard.stands ? 16 : 12) : 1
     every *= group
     let left = 0, n = 0
-    for (const [ids, area] of list) for (left += area/every; left > 0; left--, n++) {
+    for (const [cell, area] of list) for (left += area/every; left > 0; left--, n++) {
       if (!(n & 15) && spent()) yield
       let u = jitter(n, salt), v = jitter(n, salt + 1)
       if (u + v > 1) { u = 1 - u; v = 1 - v }
-      const w = [1 - u - v, u, v], blend = of => ids.reduce((s, i, k) => add(s, of(i), w[k]), [0, 0, 0]), home = blend(i => at[i - offset])
+      let ids = cell, w = [1 - u - v, u, v]
+      const blend = of => ids.reduce((s, i, k) => add(s, of(i), w[k]), [0, 0, 0]), home = blend(i => at[i - offset])
       const hair = shape(home, n)
       if (!hair) continue
+      if (rise && list === cells.brow) {
+        const moved = raisedRoot(patches, home[0], home[1] + rise)
+        if (moved) [ids, w] = moved
+      }
       const { flow, long, wide, lift, curl, tone } = hair, first = out.tones.length
       // Bowed out from the root and in again toward the tip.
       const blade = room ? [[0, 0, 1], [1, .32, 0]] : [[0, 0, 1], [.5, .62, .8], [1, 1 - curl, 0]]
