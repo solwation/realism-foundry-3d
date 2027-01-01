@@ -744,6 +744,23 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "mussel": {
+      "origin":"lowest point Y=0, hinge at negative X",
+      "example":{"pose":"ajar"},
+      "parameters":{
+        "pose":{"enum":["shut","ajar"],"default":"shut"},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
+    "butterfly": {
+      "origin":"lowest point Y=0, head toward +Z",
+      "example":{"pose":"flap"},
+      "parameters":{
+        "species":{"enum":["peacock","brimstone","tortoiseshell"],"default":"peacock"},
+        "pose":{"enum":["open","closed","flap"],"default":"open"},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "bird": {
       "origin":"lowest point at Y=0, bill toward +Z, X across the wings",
       "example":{"species":"magpie","pose":"perch"},
@@ -1079,6 +1096,8 @@
     {"name":"Waistcoat","path":"examples/waistcoat.glb","kind":"human","aliases":["man","person","vest","waiter","shirtsleeves"],"options":{"height":1.8,"age":38,"skin":"light","hair":"side-parting","hairColour":"chestnut","top":"button-up","shirt":"white","sleeves":"long","tucked":"yes","tie":"bow","tieColour":"wine","waistcoat":"navy","waistcoatBack":"charcoal","waistcoatLapels":"yes","trousers":"black","shoes":"black","shoeStyle":"leather"}},
     {"name":"Grey shark","path":"examples/shark.glb","kind":"shark","options":{"jaw":"open"}},
     {"name":"Bay pony","path":"examples/pony.glb","kind":"pony","options":{"pose":"walk","blanket":"blue"}},
+    {"name":"River mussel","path":"examples/mussel.glb","kind":"mussel","options":{"pose":"ajar"}},
+    {"name":"Peacock butterfly","path":"examples/butterfly.glb","kind":"butterfly","options":{"pose":"flap"}},
     {"name":"River perch","path":"examples/perch.glb","kind":"fish","options":{}},
     {"name":"Hanging trout","path":"examples/trout.glb","kind":"fish","options":{"species":"trout","pose":"hang"}},
     {"name":"Gliding gull","path":"examples/gull.glb","kind":"bird","options":{}},

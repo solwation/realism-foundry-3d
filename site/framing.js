@@ -39,6 +39,7 @@ export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
             : flat
               ? new T.Vector3(-.22, .84, .63)
               : new T.Vector3(-.32, kind === 'loungeTable' || kind === 'sofa' ? .34 : .19, 1)
+  if (kind === 'butterfly') view.set(...(params.pose === 'closed' ? [1, .32, .22] : [-.16, 1, .43]))
   // A ceiling is seen from the floor.
   if (kind === 'cofferedCeiling') view.set(-.31, -1, .69)
   const position = target.clone().add(view.multiplyScalar(d))

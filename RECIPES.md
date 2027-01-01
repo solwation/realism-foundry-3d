@@ -4159,6 +4159,37 @@ to a cache outside the repository. Improve the shared surface there, the face in
 `people.js`, bones and poses in [skeleton.js](src/skeleton.js), hairstyles and beards in [hair.js](src/hair.js) and random skins in
 `skin-map.js`. A new cut is one row in `hairStyles`. Never add a second figure beside this one.
 
+## Butterflies and river mussels
+
+```sh
+npm run make -- butterfly wings.glb '{"species":"peacock","pose":"flap"}'
+npm run make -- mussel shell.glb '{"pose":"ajar","detail":"light"}'
+```
+
+The butterfly and mussel sync modules each return root and mesh. Both start
+at Y = 0. Each uses one opaque draw, vertex colours and no textures. The
+sizes below are estimates for close views. Scale the root for game visibility.
+
+| Recipe | Size in mm | Full triangles | Light triangles |
+| --- | ---: | ---: | ---: |
+| Peacock butterfly | 60 span | 536 | 274 |
+| Brimstone | 56 span | 368 | 202 |
+| Small tortoiseshell | 50 span | 760 | 370 |
+| Mussel shut | 75 long | 1,472 | 168 |
+| Mussel ajar | 75 before opening | 3,008 | 400 |
+
+Butterfly faces +Z. Choose peacock (default), brimstone or tortoiseshell
+for species and open (default), closed or flap for pose. Call fold with
+0 for open through 1 for closed. The two relative morph weights are
+cos(angle) − 1 and sin(angle), with angle in radians equal to 1.5 times
+the fold amount. The flap recipe includes the looping Flap clip.
+
+Mussel has its hinge at the negative X end. Choose shut (default) or ajar.
+The upper valve opens 0.38 radians and the lower stays put. For a bed use
+one InstancedMesh per pose with the returned mesh.geometry and mesh.material.
+Use light for groups and full (default) up close. The full saved butterfly
+and ajar mussel take 138 kB and 326 kB respectively.
+
 ## Pony
 
 ```sh

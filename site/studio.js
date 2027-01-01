@@ -46,6 +46,8 @@ import { partBox } from './src/merged-figure.js'
 import { fish } from './src/fish.js'
 import { shark } from './src/shark.js'
 import { pony } from './src/pony.js'
+import { mussel } from './src/mussel.js'
+import { butterfly } from './src/butterfly.js'
 import { bird } from './src/bird.js'
 import { duck } from './src/duck.js'
 import { squirrel } from './src/squirrel.js'
@@ -66,7 +68,7 @@ import { changelogDialog, historyOf, recentReleases, recentState, states } from 
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('#stage canvas'), status = $('status')
-const factories = {clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,bird,squirrel,dog,cat,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,bird,squirrel,dog,cat,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null
 let catalog, kind, params, root, active, renderer, close = false, photoSkin = null, contextLost = false
 const camera = new T.PerspectiveCamera(36, 1, .001, 80)
@@ -78,6 +80,7 @@ const animatedKinds = new Set([
 ])
 function hasAnimation(entry) {
   if (entry.kind === 'human' || entry.kind === 'child') return entry.options?.skeleton === 'humanoid'
+  if (entry.kind === 'butterfly') return entry.options?.pose === 'flap'
   if (entry.kind === 'shark' || entry.kind === 'pony') return true
   if (entry.kind === 'fish') return entry.options?.pose !== 'hang'
   if (entry.kind === 'waterfront') return entry.options?.item !== 'quay'
