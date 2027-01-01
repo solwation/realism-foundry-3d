@@ -14,6 +14,7 @@ import { spoon } from '../src/spoon.js'
 import { stool, banquette, loungeTable } from '../src/furniture.js'
 import { loftBed } from '../src/loft-bed.js'
 import { sofa } from '../src/sofa.js'
+import { wardrobe } from '../src/wardrobe.js'
 import { secretary } from '../src/secretary.js'
 import { belongings } from '../src/belongings.js'
 import { oktoberfest } from '../src/oktoberfest.js'
@@ -36,7 +37,7 @@ import { dog } from '../src/dog.js'
 
 installCanvas()
 const [kind, path, json = '{}'] = process.argv.slice(2)
-const factory = {clock, board, glass, human, child, shaker, jigger, bottle, mug, saucer, fridge, glassShelf, lamp, taps, espresso, grinder, jug, bean, spoon, strainer, scoop, corkscrew, coaster, toolMat, stool, banquette, loungeTable, sofa, secretary, loftBed, belongings, winter, summer, gramophone, bell, chalkboard, snacks, palm, dog, drink, oktoberfest, waterfront, newYear, slab, counterFront, cofferedCeiling }
+const factory = {clock, board, glass, human, child, shaker, jigger, bottle, mug, saucer, fridge, glassShelf, lamp, taps, espresso, grinder, jug, bean, spoon, strainer, scoop, corkscrew, coaster, toolMat, stool, banquette, loungeTable, sofa, secretary, wardrobe, loftBed, belongings, winter, summer, gramophone, bell, chalkboard, snacks, palm, dog, drink, oktoberfest, waterfront, newYear, slab, counterFront, cofferedCeiling }
 if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
   throw Error('Usage: npm run make -- ' + Object.keys(factory).join('|') + ' output.glb [JSON options]')
 }

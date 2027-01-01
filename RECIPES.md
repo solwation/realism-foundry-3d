@@ -3721,3 +3721,31 @@ Read the painting bottom row first. The lamp heights are measured above
 `WATERLINE` in `WINDOW_SPAN` metres. Use `litThreshold({ late, daylight })`
 with the alpha ranks in `CODE`. For a moving promenade use a prefix of
 `STROLLERS` up to `PROMENADE_LIMIT[detail]` on the paving at `QUAY`.
+
+## Wardrobe
+
+The origin is on the floor, centred under the closed cabinet. The front faces +Z.
+The default case measures 0.8 × 1.81 × 0.57 metres (width × height × depth).
+Allow another 26 mm for the knobs and half a cabinet width in front for the doors.
+Dimensions describe an illustrative freestanding wardrobe seen from 1–3 m.
+The lacquer is satin, the rail metallic and the cloth matte.
+Choose white, moss or ink for the board. Empty removes the loose contents but keeps
+the shelves, four wire baskets and rail. The baskets are fixed.
+
+```sh
+node tools/make.js wardrobe out/closet.glb '{"board":"moss","left":1,"right":0.65}'
+```
+
+Select the wardrobe sync module. Call `wardrobe({ left: 1 })` from
+`wardrobe.js` and use the returned `open({ right: 0.5 })` to move one door.
+Each fraction runs from closed (0) to 99 degrees (1). After loading a GLB use
+`openWardrobe(scene, { left: 0, right: 0 })`. Read the local rail endpoints
+and radius from `Wardrobe.userData.rail`.
+
+For a separate rail, `onHanger('shirt', 0x608498, 0.75, 'low')` from
+`hangers.js` returns indexed geometry for a double-sided vertex-colour material.
+The hook rests on a 24 mm diameter rod along X through the origin. Allow 65 mm
+between parallel hangers. The cuts are shirt, tee, jacket, coat, dress, skirt
+and trousers. Supply an sRGB integer, a scale from 0.55 to 1.1 and low or high
+detail. The default scale is 1 and detail is high. The low setting keeps
+the same cuts with fewer folds and simpler hardware.

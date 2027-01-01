@@ -293,6 +293,10 @@
       "thumbnail": "thumbnails/walnut.webp",
       "hash": "812eb227b3e64fdffa9d30a7a774bd4a"
     },
+    "examples/wardrobe.glb": {
+      "thumbnail": "thumbnails/wardrobe.webp",
+      "hash": "f7ed9f41ce4b901453d495b4ec822090"
+    },
     "examples/whisky.glb": {
       "thumbnail": "thumbnails/whisky.webp",
       "hash": "ba82b77a3c170bcda914ce01083784f1"

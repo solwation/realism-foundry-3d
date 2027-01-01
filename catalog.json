@@ -328,6 +328,20 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "wardrobe": {
+      "origin":"centre of footprint on Y=0, hinged doors facing +Z, rail along X",
+      "example":{"width":1,"board":"moss","left":1,"right":0.65,"detail":"low"},
+      "parameters":{
+        "width":{"min":0.8,"max":1.2,"default":0.8},
+        "height":{"min":1.81,"max":2.3,"default":1.81},
+        "depth":{"min":0.56,"max":0.7,"default":0.57},
+        "board":{"enum":["white","moss","ink"],"default":"white"},
+        "left":{"unit":"ratio","min":0,"max":1,"default":0},
+        "right":{"unit":"ratio","min":0,"max":1,"default":0},
+        "contents":{"enum":["full","empty"],"default":"full"},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "secretary": {
       "origin":"centre of the cabinet's footprint on Y=0, front toward +Z, the open flap reaching further along +Z",
       "example":{"width":1.3,"board":"walnut","flap":1,"door":0.6,"computer":"desktop","power":"off","detail":"low"},
@@ -836,6 +850,7 @@
     {"name":"Archipelago ferry","path":"examples/ferry.glb","kind":"waterfront","aliases":["boat","ship"],"options":{}},
     {"name":"Evening harbour","path":"examples/harbour.glb","kind":"waterfront","aliases":["harbor","boats"],"options":{"item":"harbour","motion":"passing","size":1.75}},
     {"name":"Leather handbag","path":"examples/belongings.glb","kind":"belongings","tags":["brass"],"aliases":["purse","bag"],"options":{}},
+    {"name":"Open wardrobe","path":"examples/wardrobe.glb","kind":"wardrobe","tags":["storage"],"aliases":["closet","clothes","hangers","wire baskets"],"options":{"left":0.92,"right":0.96}},
     {"name":"Writing cabinet","path":"examples/secretary.glb","kind":"secretary","tags":["storage"],"aliases":["secretary","desk","bureau"],"options":{}},
     {"name":"Computer cabinet","path":"examples/secretary-computer.glb","kind":"secretary","tags":["storage"],"aliases":["secretary","desk","home office"],"options":{"flap":1,"door":0.85,"computer":"desktop"}},
     {"name":"Loft bed","path":"examples/loft-bed.glb","kind":"loftBed","aliases":["bunk bed"],"options":{}},
