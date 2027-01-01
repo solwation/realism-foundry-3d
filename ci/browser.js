@@ -42,7 +42,7 @@ async function check(browser, base, view) {
     context.drawImage(from, 0, 0, 96, 96)
     const { data } = context.getImageData(0, 0, 96, 96)
     let model = 0, shadow = 0
-    const tones = new Set()
+    const tones = new Set(), columns = new Set()
     for (let i = 0; i < data.length; i += 4) {
       if (i > data.length * .6 && data[i + 3] > 4 && data[i + 3] < 60) shadow++
       if (!data[i + 3]) continue
@@ -50,15 +50,17 @@ async function check(browser, base, view) {
       // Count thin antialiased edges in the footprint, but require several
       // tones from the model itself. The floor is at most half opaque.
       model++
+      columns.add(i / 4 % 96)
       // A small white chest spans only 20 of 256 levels, so tell apart every four.
       if (data[i + 3] > 128) tones.add(data[i] >> 2)
     }
-    return { share: model / 9216, tones: tones.size, shadow }
+    return { share: model / 9216, tones: tones.size, shadow, wide: columns.size / 96 }
   })
   async function visible(checkShadow = false) {
     const seen = await look()
     if (checkShadow && seen.shadow < 8) note('no soft shadow below the model')
-    if (seen.share < .003 || seen.tones < 3) note(`nothing recognizable on screen (${seen.share.toFixed(4)} of the pixels, ${seen.tones} tones)`)
+    // A thin string of lights covers few points, but reaches over much of the picture.
+    if (seen.share < .003 && seen.wide < .15 || seen.tones < 3) note(`nothing recognizable on screen (${seen.share.toFixed(4)} of the pixels, ${seen.wide.toFixed(2)} of the width, ${seen.tones} tones)`)
   }
   async function download() {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')])
