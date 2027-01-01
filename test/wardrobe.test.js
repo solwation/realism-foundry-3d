@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3 } from 'three'
+import { Box3, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { onHanger } from '../src/hangers.js'
 import { wardrobe, openWardrobe } from '../src/wardrobe.js'
@@ -57,6 +57,34 @@ test('each cut sits on a 24 mm rail and fits between adjacent hangers', () => {
       assert.ok(min.z > -.26 && max.z < .26)
       for (const attr of Object.values(g.attributes)) assert.ok(attr.array.every(Number.isFinite))
       assert.equal(g.attributes.color.count, g.attributes.position.count)
+    }
+  }
+})
+
+test('no wooden arm shows through a shoulder', () => {
+  const wood = new Color(0xb48353), steel = new Color(0xa2a19d), ray = new Raycaster()
+  for (const [kind, size, detail] of [['shirt', 1, 'high'], ['shirt', .55, 'low'], ['tee', .68, 'low'], ['dress', 1, 'high'],
+    ['dress', .64, 'low'], ['jacket', .6, 'low'], ['jacket', 1.1, 'low'], ['coat', 1, 'low'], ['coat', 1, 'high']]) {
+    const { attributes: { position, color }, index } = onHanger(kind, 0x3366cc, size, detail), cloth = [], arms = []
+    const is = (i, c) => Math.abs(color.getX(i) - c.r) + Math.abs(color.getY(i) - c.g) + Math.abs(color.getZ(i) - c.b) < 1e-4
+    for (let i = 0; i < index.count; i += 3) {
+      const face = [0, 1, 2].map(k => index.getX(i + k))
+      if (!is(face[0], steel)) (is(face[0], wood) ? arms : cloth).push(...face)
+    }
+    assert.equal(arms.length, 72)
+    const shell = new Mesh(new BufferGeometry().setAttribute('position', position).setIndex(cloth), new MeshBasicMaterial({ side: DoubleSide }))
+    // An open coat shows the middle of its hanger.
+    const open = kind === 'coat' || kind === 'jacket' ? .055 : 0
+    for (let i = 0; i < arms.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => new Vector3().fromBufferAttribute(position, arms[i + k]))
+      for (let u = 0; u <= 6; u++) for (let v = 0; v <= 6 - u; v++) {
+        const at = a.clone().multiplyScalar(6 - u - v).addScaledVector(b, u).addScaledVector(c, v).divideScalar(6)
+        if (Math.abs(at.z) < open) continue
+        for (const way of [[1, 0, 0], [-1, 0, 0], [0, 1, 0]]) {
+          ray.set(at, new Vector3(...way))
+          assert.ok(ray.intersectObject(shell).length, [kind, size, detail, ...at.toArray(), way].join(' '))
+        }
+      }
     }
   }
 })

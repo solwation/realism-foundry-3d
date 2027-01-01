@@ -44,16 +44,18 @@ export function onHanger(kind, colour, size = 1, detail = 'high') {
   }
   const span = .22 * Math.min(1, .35 + .65 * size), len = lengths[kind] * size
   const outer = kind === 'jacket' || kind === 'coat'
-  const drop = outer ? .148 * len : .046
+  const drop = .046
   const bar = -.05 - drop, metal = 0xa2a19d, wood = 0xb48353
   // Hook, neck, sloping arms and the trouser bar. The inside of the hook rests on the rod.
   put(new T.TorusGeometry(.015, .003, 6, 18, 1.5 * PI).rotateY(PI / 2), metal)
-  put(new T.CylinderGeometry(.003, .003, .035, 8).translate(0, -.0325, 0), metal)
-  for (const s of [-1, 1]) {
-    const reach = span * (outer ? .79 : kind === 'dress' ? .69 : .89)
-    put(new T.BoxGeometry(.016, .012, Math.hypot(reach, drop))
-      .rotateX(s * Math.atan2(drop, reach)).translate(0, -.05 - drop / 2, s * reach / 2), wood)
-  }
+  const neck = outer ? .045 : .035
+  put(new T.CylinderGeometry(.003, .003, neck, 8).translate(0, -.015 - neck / 2, 0), metal)
+  // Under a shoulder seam the arms are slim, lie below the cloth and end short of the sleeve.
+  // A trouser or skirt hanger shows its full width.
+  const [reach, fall, top, thick, high] = kind === 'skirt' || kind === 'trousers' ? [.89, drop, .05, .016, .012]
+    : outer ? [.68, .14 * len, .06, .008, .009] : [kind === 'dress' ? .58 : .72, drop, .05, .01, .01]
+  for (const s of [-1, 1]) put(new T.BoxGeometry(thick, high, Math.hypot(span * reach, fall))
+    .rotateX(s * Math.atan2(fall, span * reach)).translate(0, -top - fall / 2, s * span * reach / 2), wood)
   if (kind === 'skirt' || kind === 'trousers')
     put(new T.CylinderGeometry(.005, .005, 1.8 * span, 8).rotateX(PI / 2).translate(0, bar, 0), wood)
   const cloth = (rows, tone = tint) => put(drape(rows, low), tone)
