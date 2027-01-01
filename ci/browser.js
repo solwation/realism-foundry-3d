@@ -48,7 +48,8 @@ async function check(browser, base, view) {
       // Count thin antialiased edges in the footprint, but require several
       // tones from the model itself. The floor is at most half opaque.
       model++
-      if (data[i + 3] > 128) tones.add(data[i] >> 3)
+      // A small white chest spans only 20 of 256 levels, so tell apart every four.
+      if (data[i + 3] > 128) tones.add(data[i] >> 2)
     }
     return { share: model / 9216, tones: tones.size, shadow }
   })
