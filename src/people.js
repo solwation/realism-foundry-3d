@@ -655,7 +655,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
   for (const key of ['shirt', 'trousers', 'shoes', 'skirt', 'hatColour', 'jacketColour']) {
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeStyle: ['trainers', 'leather', 'boots'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: hatShapes,
+  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeStyle: ['trainers', 'leather', 'boots', 'sandals'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: hatShapes,
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'tank-top', 'long-sleeve', 'button-up', 'hoodie'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
     bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'],
     headphones: headphoneShapes, headphonesColour: Object.keys(headphoneColours) })) {
@@ -701,7 +701,7 @@ export function* humanSteps({ skinMap: photo, held, ...options } = {}, spent = n
     if (!Number.isInteger(o.shoeEU) || o.shoeEU < 36 || o.shoeEU > 46)
       throw RangeError('Expected shoeEU 36–46 or 0 for relative sizing')
     if (o.shoes === 'none' || o.shoeStyle === 'classic')
-      throw RangeError('shoeEU requires shoes in leather, plain, trainers or heels')
+      throw RangeError('shoeEU requires a fitted shoe style')
   }
   for (const [key, table] of Object.entries({ skin: skinTones, hairColour: hairColours, eyes: eyeColours, hair: hairStyles, beard: beardStyles, stand: stands, hold: holds, skeleton: rigs })) {
     if (typeof o[key] !== 'string' || !Object.hasOwn(table, o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
@@ -818,7 +818,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const skirt = skirted && hanging
   const joints = body.joints.map(([x, y, z]) => [x*scale, y*scale, z*scale])
   if (spent()) yield
-  const lastScale = o.shoeStyle === 'boots' || isChild && o.shoeStyle === 'leather' ? o.height/1.75 : 1
+  const lastScale = o.shoeStyle === 'boots' || o.shoeStyle === 'sandals' || isChild && o.shoeStyle === 'leather' ? o.height/1.75 : 1
   const footwear = shoes && !classic && (yield* fitShoes(o, clothHex(o.shoes), points, parts, scale, joints, number, spent, lastScale))
   if (spent()) yield
   if (classic) lastClassic(points, parts)
@@ -917,7 +917,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
     const moved = live && name === 'skin' && Object.fromEntries(yield* mapped(faces, face => [face.name, surface(face.points, face.normals)], spent))
     yield* mesh(instep ? 'Instep' : name[0].toUpperCase() + name.slice(1), { ...surface(points, normals), moved,
       colours: name === 'chest' ? tint : undefined,
-      index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? bare, i => ties(first + (split ? split.of[i] : i)))
+      index: split ? split.index : Array.from(instep ? footwear.visible : index, i => i - first), ...split && { colours: pick(Float32Array.from(look.colours, v => v*skinLayout.gain)), uv: split.uv } }, cloth[name] ?? bare, i => (instep ? footwear.instep(first + i) : undefined) ?? ties(first + (split ? split.of[i] : i)))
   }
   if (footwear) yield* footwear.draw(mesh)
   // Where each trouser vertex lies on the stored shape, in millimetres, so every build ties its hems to the bones alike.

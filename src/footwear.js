@@ -233,7 +233,9 @@ const PUMP = {
   round: [[0.7, 2.1], [1, 2.3]],
   sole: { welt: 1.2, top: [[0, 4], [1, 5]], under: [[0, 0], [1, 0]] },
 }
-const LASTS = { leather: LEATHER, plain: PLAIN_SHOE, trainers: TRAINER, heels: PUMP, boots: TRAINER }
+// Lunden's 18 mm sandal sole on the same last, with room behind the exposed heel.
+const SANDAL = { ...TRAINER, sole: { ...TRAINER.sole, top: [[0, 18], [1, 18]] } }
+const LASTS = { leather: LEATHER, plain: PLAIN_SHOE, trainers: TRAINER, heels: PUMP, boots: TRAINER, sandals: SANDAL }
 
 /** The rings along the shoe and the corners round one, by tier; a pump has two more where the foot comes out. */
 const GRID = {
@@ -252,7 +254,8 @@ const WAIST = 0.42
 /** A shoe of `kind` on this foot: its surfaces as functions of how far along it is, and how to lay it. */
 function shoeOn(shape, wear, simple) {
   const last = LASTS[wear.kind], raised = shape.raised, tier = simple ? 'phone' : 'desktop'
-  const back = shape.heel - (raised ? 1 : -2), length = shape.toe - shape.heel + last.longer, wide = shape.wide + last.wider
+  const sandal = wear.kind === 'sandals'
+  const back = shape.heel - (sandal ? 7 : raised ? 1 : -2), length = shape.toe - shape.heel + last.longer, wide = shape.wide + last.wider
   const rows = raised ? PUMP_ROWS[tier] : GRID[tier].rows, cols = GRID[tier].cols
   // Its middle line is the ball's; the foot's own middle is its vertices', which crowd the toes.
   const ball = shape.points.filter(([at]) => at > 0.6 && at < 0.85).map(p => p[1])
@@ -346,6 +349,8 @@ function shoeOn(shape, wear, simple) {
       const [off, up, shade] = bands[Math.round(2 * v)]
       return [...edge(u, off, up), shade]
     })
+    if (sandal) form.patch(wear.sole, 1, rows.length - 1, (u, v) =>
+      [...edge(u ? 1 - v/2 : v/2, bands[0][0], soleTop), .85])
     // Continue the welt underneath the shoe, matching both edges even where the toe curls up.
     form.patch(wear.sole, 1, rows.length - 1, (u, v) =>
       [...edge(u ? v/2 : 1 - v/2, bands[2][0], soleUnder), 0.65])
@@ -426,6 +431,11 @@ function shoeOn(shape, wear, simple) {
     // Coarse panels need the full 6 mm of clearance even on short lasts.
     const clear = simple ? 6 / wear.lastScale : 3.5
     shape.ids.forEach((i, k) => {
+      if (sandal) {
+        const [share, side, up] = shape.points[k], s = shareOf(share)
+        place(position, i, k, runAt(s), side, up + (soleTop(s) - 1)*(1 - smoothstep(up, 20, 85)))
+        return
+      }
       const [share, side, up] = shape.points[k], base = insole(shareOf(share)), over = up - base, s = Math.min(0.97, Math.max(0.03, shareOf(share) - leaning(shareOf(share), over)))
       const from = side - middle(s), way = Math.sign(from) || 1
       // (Low in the shoe no wider than its waist, or the side of the foot cuts across that.)
@@ -483,12 +493,63 @@ function boot(ankle, knee, shin) {
   return { draw, tuck, shin, ankle }
 }
 
+// Cut the actual fitted foot across the instep and ball, and around the ankle.
+// Intersections of adjacent tangent lines give a snug polygon outside the skin,
+// including at phone detail. Distances are mm on a 1.75 m body.
+function straps(form, tint, simple, shape, points, first, index, scale, ankle) {
+  const local = i => {
+    const x = points[3*i]*scale - shape.middle[0], z = points[3*i+2]*scale - shape.middle[1]
+    return [x*shape.across[0] + z*shape.across[1], points[3*i+1]*scale, x*shape.along[0] + z*shape.along[1]]
+  }
+  const foot = []
+  for (const i of shape.ids) foot[i] = local(i + first)
+  function section(axis, d) {
+    const slice = []
+    for (let i = 0; i < index.length; i += 3) for (let j = 0; j < 3; j++) {
+      const a = foot[index[i+j] - first], b = foot[index[i+(j+1)%3] - first]
+      if (!a || a[axis] > d || b[axis] <= d) continue
+      const t = (d - a[axis])/(b[axis] - a[axis])
+      slice.push([a[0] + t*(b[0] - a[0]), a[3-axis] + t*(b[3-axis] - a[3-axis])])
+    }
+    return slice
+  }
+  function band(around, centre) {
+    const n = (simple ? 7 : 12)*(around ? 2 : 1), step = around ? 2*Math.PI/n : Math.PI/(n-1)
+    const cut = [-8, 8].map(offset => {
+      const d = centre + offset, slice = section(around ? 1 : 2, d)
+      const lines = Array.from({ length: n }, (_, j) => {
+        const a = (around ? -j : j)*step, x = Math.cos(a), y = Math.sin(a)
+        return [x, y, Math.max(...slice.map(([u, v]) => x*u + y*v))]
+      })
+      return (i, lift) => {
+        const [a, b, c] = lines[(i+n-1)%n], [e, f, g] = lines[i%n]
+        const det = a*f - b*e, end = !around && (i === 0 || i === n)
+        const side = end ? i ? -c-lift : g+lift : ((c+lift)*f - (g+lift)*b)/det
+        const h = end ? 15 : ((g+lift)*a - (c+lift)*e)/det
+        const run = around ? h : d
+        return [shape.middle[0] + shape.along[0]*run + shape.across[0]*side, around ? d : h,
+          shape.middle[1] + shape.along[1]*run + shape.across[1]*side]
+      }
+    })
+    // Leave 2 mm for flexion under a 3.5 mm strap. Both open ends
+    // penetrate the footbed by 3 mm.
+    const profile = [[0, 2, .6], [0, 5.5, 1], [1, 5.5, 1], [1, 2, .6], [0, 2, .6]]
+    form.patch(tint, n, 4, (u, v) => {
+      const [edge, lift, shade] = profile[4*v]
+      return [...cut[edge](Math.round(u*n), lift), shade]
+    })
+  }
+  for (const share of [.575, .765]) band(false, shape.heel + share*(shape.toe - shape.heel))
+  band(true, ankle[1] + 20)
+}
+
 const finishes = {
   boots: { sole: 0x2a2523, laces: 0x483633, gloss: .15, roughness: .47 },
   leather: { sole: 0x261d1b, laces: 0x20150f, cap: true, gloss: 0.6, roughness: 0.32 },
   plain: { sole: 0x342c28, strap: true, gloss: 0, roughness: 0.6 },
   trainers: { sole: 0xe9e5da, laces: 0xf6f3ea, trim: 0xd9d5ca, gloss: 0, roughness: 0.72 },
-  heels: { sole: 0x20151a, gloss: 0.6, roughness: 0.24 }
+  heels: { sole: 0x20151a, gloss: 0.6, roughness: 0.24 },
+  sandals: { sole: 0xa98d68, roughness: .48 }
 }
 export const shoeStyles = ['classic', ...Object.keys(finishes)]
 
@@ -503,6 +564,7 @@ export function* fitShoes(o, upper, points, parts, scale, joints, number, spent,
   const shapes = readFeet(s)
   const sides = ['left', 'right'], ankles = sides.map(side => joints[number(side + 'Foot')].map(v => v*mm))
   const wear = { kind: o.shoeStyle, upper, lastScale, ...finishes[o.shoeStyle] }, simple = o.shoeDetail === 'low'
+  const sandals = wear.kind === 'sandals'
   const boots = wear.kind === 'boots' && sides.map((side, f) => {
     const shin = number(side + 'LowerLeg')
     return boot(ankles[f], joints[shin].map(v => v*mm), shin)
@@ -521,7 +583,7 @@ export function* fitShoes(o, upper, points, parts, scale, joints, number, spent,
   for (const [f, shape] of shapes.entries()) {
     const shoe = shoeOn(shape, wear, simple)
     if (spent()) yield
-    const rim = shoe.layUpper(shoes, wear.gloss)
+    const rim = !sandals && shoe.layUpper(shoes, wear.gloss)
     if (boots) boots[f].draw(shoes, upper, rim, simple)
     if (spent()) yield
     shoe.layDetails(shoes)
@@ -532,7 +594,7 @@ export function* fitShoes(o, upper, points, parts, scale, joints, number, spent,
     shoe.tuckFoot(s.position)
     // Keep the shared edge with the shin exact. Only the foot turns about its ball.
     shape.ids.forEach((i, k) => {
-      if (shoe.hides(shape.points[k])) hidden.add(i + first)
+      if (!sandals && shoe.hides(shape.points[k])) hidden.add(i + first)
       const j = 3*(i + first), y = points[j+1]*scale
       const keep = smoothstep(y/scale, .065, .102)
       for (let a = 0; a < 3; a++) {
@@ -540,6 +602,7 @@ export function* fitShoes(o, upper, points, parts, scale, joints, number, spent,
         points[j+a] = ((1-keep)*s.position[3*i+a] + keep*above)/scale
       }
     })
+    if (sandals) straps(shoes, upper, simple, shape, points, first, index, scale*1000, ankles[f])
     const side = sides[f], ankle = joints[number(side + 'Foot')], toes = joints[number(side + 'Toes')]
     ankle[1] += rise
     const ball = shape.raised?.ball ?? shape.heel + BALL*(shape.toe - shape.heel)
@@ -553,20 +616,38 @@ export function* fitShoes(o, upper, points, parts, scale, joints, number, spent,
     const tri = [index[i], index[i+1], index[i+2]]
     if (!tri.every(v => hidden.has(v))) visible.push(...tri)
   }
+  // The exposed foot and the straps flex together with the sole.
+  function weights(x, height, z) {
+    const f = Number(x < 0), shape = shapes[f]
+    const d = (x-shape.middle[0])*shape.along[0] + (z-shape.middle[1])*shape.along[1]
+    const along = (d-shape.heel)/(shape.toe-shape.heel)
+    if (sandals) {
+      // The ankle band follows the shin. Let go before the instep strap
+      // so its two ends stay planted in the sole during toe-off.
+      const shin = MathUtils.clamp((height - 45)/85, 0, 1)
+      const w = Math.round(210*shin*(1-smoothstep(along, .48, .55)))
+      if (w) return [[number(sides[f] + 'LowerLeg'), number(sides[f] + 'Foot'), 0, 0], [w, 255-w, 0, 0]]
+    }
+    if (boots) {
+      const { shin, ankle } = boots[f]
+      const w = Math.round(255*smoothstep(height - ankle[1], 25, 82))
+      if (w) return [[shin, w === 255 ? 0 : number(sides[f] + 'Foot'), 0, 0], [w, 255-w, 0, 0]]
+    }
+    const toe = Math.round(255*smoothstep(along, .62, .82))
+    const foot = number(sides[f] + 'Foot'), toes = number(sides[f] + 'Toes')
+    return [[toe === 255 ? 0 : foot, toe ? toes : 0, 0, 0], [255 - toe, toe, 0, 0]]
+  }
+  const bind = (position, i, by) => weights(position[3*i]*by, position[3*i+1]*by, position[3*i+2]*by)
+  // Keep the original tied vertices where the foot joins the leg.
+  const legs = sandals && parts.find(p => p.name === 'legs')
+  let join = .113
+  if (legs) for (let i = legs.first; i < legs.first + legs.count; i++) join = Math.min(join, points[3*i+1]*scale)
+  function instep(i) {
+    if (sandals && points[3*i+1]*scale < join) return bind(points, i, scale*1000)
+  }
   function* draw(mesh) {
     for (const [name, form, material, roughness] of [['Shoes', shoes, wear.kind, wear.roughness], ['Soles', soles, 'rubber', .8]]) {
-      yield* mesh(name, form, { name: material, roughness, side: DoubleSide }, i => {
-        const x = form.position[3*i]*1000, z = form.position[3*i+2]*1000, f = Number(x < 0), shape = shapes[f]
-        if (boots) {
-          const { shin, ankle } = boots[f]
-          const w = Math.round(255*smoothstep(form.position[3*i+1]*1000 - ankle[1], 25, 82))
-          if (w) return [[shin, w === 255 ? 0 : number(sides[f] + 'Foot'), 0, 0], [w, 255-w, 0, 0]]
-        }
-        const d = (x-shape.middle[0])*shape.along[0] + (z-shape.middle[1])*shape.along[1]
-        const toe = Math.round(255*smoothstep((d-shape.heel)/(shape.toe-shape.heel), .62, .82))
-        const foot = number(sides[f] + 'Foot'), toes = number(sides[f] + 'Toes')
-        return [[toe === 255 ? 0 : foot, toe ? toes : 0, 0, 0], [255 - toe, toe, 0, 0]]
-      }, lastScale)
+      yield* mesh(name, form, { name: material, roughness, side: DoubleSide }, i => bind(form.position, i, 1000), lastScale)
     }
   }
   const tuck = boots ? root => {
@@ -576,5 +657,5 @@ export function* fitShoes(o, upper, points, parts, scale, joints, number, spent,
       piece.geometry.computeVertexNormals()
     }
   } : undefined
-  return { visible, draw, tuck }
+  return { visible, draw, tuck, instep }
 }
