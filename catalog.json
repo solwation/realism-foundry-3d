@@ -328,6 +328,21 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "secretary": {
+      "origin":"centre of the cabinet's footprint on Y=0, front toward +Z, the open flap reaching further along +Z",
+      "example":{"width":1.3,"board":"walnut","flap":1,"door":0.6,"computer":"desktop","power":"off","detail":"low"},
+      "parameters":{
+        "width":{"min":1.1,"max":1.5,"default":1.1},
+        "height":{"min":1.35,"max":1.6,"default":1.4},
+        "depth":{"min":0.4,"max":0.6,"default":0.45},
+        "board":{"enum":["sonoma","oak","walnut","white","black"],"default":"sonoma"},
+        "flap":{"unit":"ratio","min":0,"max":1,"default":0},
+        "door":{"unit":"ratio","min":0,"max":1,"default":0},
+        "computer":{"enum":["none","desktop"],"default":"none"},
+        "power":{"enum":["on","off"],"default":"on","when":{"computer":["desktop"]}},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "loftBed": {
       "origin":"centre of footprint on Y=0, X along mattress, open front toward +Z",
       "example":{"mattress":0.1,"computer":"laptop","bedding":"unmade","duvetCover":"indigoStripe","pillowcase":"pineCheck","detail":"low"},
@@ -765,6 +780,7 @@
     "crayfish":{"label":"Crayfish party","group":"Season"},
     "seating":{"label":"Seating","group":"Use"},
     "lighting":{"label":"Lighting","group":"Use"},
+    "storage":{"label":"Storage","group":"Use"},
     "flooring":{"label":"Flooring","group":"Use"}
   },
   "saved":[
@@ -817,6 +833,8 @@
     {"name":"Archipelago ferry","path":"examples/ferry.glb","kind":"waterfront","aliases":["boat","ship"],"options":{}},
     {"name":"Evening harbour","path":"examples/harbour.glb","kind":"waterfront","aliases":["harbor","boats"],"options":{"item":"harbour","motion":"passing","size":1.75}},
     {"name":"Leather handbag","path":"examples/belongings.glb","kind":"belongings","tags":["brass"],"aliases":["purse","bag"],"options":{}},
+    {"name":"Writing cabinet","path":"examples/secretary.glb","kind":"secretary","tags":["storage"],"aliases":["secretary","desk","bureau"],"options":{}},
+    {"name":"Computer cabinet","path":"examples/secretary-computer.glb","kind":"secretary","tags":["storage"],"aliases":["secretary","desk","home office"],"options":{"flap":1,"door":0.85,"computer":"desktop"}},
     {"name":"Loft bed","path":"examples/loft-bed.glb","kind":"loftBed","aliases":["bunk bed"],"options":{}},
     {"name":"Furnished loft bed","path":"examples/loft-bed-furnished.glb","kind":"loftBed","aliases":["bunk bed","desk"],"options":{"computer":"desktop","lamp":"table","books":"stack","headphones":"stand","bedding":"unmade"}},
     {"name":"Lidded stein","path":"examples/stein.glb","kind":"oktoberfest","tags":["ceramic","beer","oktoberfest"],"aliases":["tankard"],"options":{}},

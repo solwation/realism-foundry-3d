@@ -1187,6 +1187,41 @@ is what people walk into: `solid` backs and arms, and seats that can be stood on
 A host with its own cloth passes `sofa(options, { cloth, wood })`. Then the weave is
 left out and the host's materials are used as they are.
 
+### Writing cabinet
+
+A secretary: a flap that folds down to a desk, a door, four open compartments and
+steel legs. It can hold a computer with a wide and an upright screen. Select the
+`secretary` module.
+
+```sh
+npm run make -- secretary cabinet.glb '{"board":"walnut"}'
+npm run make -- secretary office.glb '{"computer":"desktop","flap":1,"door":1}'
+```
+
+| Option | Default | Allowed | |
+| --- | --- | --- | --- |
+| width, height, depth | 1.1, 1.4, 0.45 m | 1.1–1.5, 1.35–1.6, 0.4–0.6 | Without the grips, which reach 28 mm out |
+| board | sonoma | sonoma, oak, walnut, white, black | |
+| flap, door | 0 | 0–1 | From closed to open |
+| computer | none | none, desktop | Screens, keyboard, mouse, tower, speakers, amplifier, headphones |
+| power | on | on, off | Screens and lights |
+| detail | high | high, low | |
+
+Empty it is 2,908 triangles in 12 meshes. With the computer it is 16,442 in 47, or
+5,114 at low detail.
+
+```js
+import { openSecretary, secretary } from './src/realism-foundry-3d/secretary.js'
+const { root } = secretary({ computer: 'desktop' })
+openSecretary(root, { flap: .5 })
+```
+
+`openSecretary` turns the flap with its folding arms, and the door. It works on a
+loaded GLB too. Behind closed fronts a host can hide `Station` and `Computer`.
+`root.userData.surfaces` is where things can lie. The desk is there only while the
+flap is fully open. `root.userData.footprint` is the closed cabinet. A host with its
+own wood passes `secretary(options, { wood })`.
+
 ### Loft bed
 
 Select the `loftBed` sync module. The [clear desk](examples/loft-bed.glb)

@@ -237,6 +237,14 @@
       "thumbnail": "thumbnails/scoop.webp",
       "hash": "5bee937d6fbb13b8ba6c223c7d25406b"
     },
+    "examples/secretary-computer.glb": {
+      "thumbnail": "thumbnails/secretary-computer.webp",
+      "hash": "6ef654415c3dbe575b98be4dcc83024e"
+    },
+    "examples/secretary.glb": {
+      "thumbnail": "thumbnails/secretary.webp",
+      "hash": "9eb89206dae08d1b06e32465c145164b"
+    },
     "examples/shaker.glb": {
       "thumbnail": "thumbnails/shaker.webp",
       "hash": "0026ba27c9332e0f4d31cc7f885cf9ad"

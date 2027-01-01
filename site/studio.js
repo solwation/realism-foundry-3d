@@ -14,6 +14,7 @@ import { spoon } from './src/spoon.js'
 import { stool, banquette, loungeTable } from './src/furniture.js'
 import { loftBed } from './src/loft-bed.js'
 import { sofa } from './src/sofa.js'
+import { secretary } from './src/secretary.js'
 import { belongings } from './src/belongings.js'
 import { oktoberfest } from './src/oktoberfest.js'
 import { waterfront } from './src/waterfront.js'
@@ -44,7 +45,7 @@ import { library as browser, readView, sorts, writeView } from './search.js'
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('#stage canvas'), status = $('status')
-const factories = {clock,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {clock,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,dog,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let catalog, kind, params, root, active, renderer, close = false, photoSkin = null, contextLost = false
 const camera = new T.PerspectiveCamera(36, 1, .001, 80)
 const scene = new T.Scene(), controls = new OrbitControls(camera, canvas)
