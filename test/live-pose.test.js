@@ -179,9 +179,9 @@ test('feet stand on a stool’s ring', () => {
 })
 
 // How deep the free hand is in the body or its clothes: along the normal of what is nearest. Beside a hem is not inside it.
-function deepest(live, free) {
+function deepest(live, free, sleeve = false) {
   const { mesh } = live, { bones, boneInverses } = mesh.skeleton, { position, normal, skinIndex } = mesh.geometry.attributes, cell = .03, cells = new Map(), p = v(), n = v(), turn = new Matrix4()
-  const key = (x, y, z) => [x, y, z].map(c => Math.floor(c/cell)).join(), hand = RegExp(`^${free}(Hand|Index|Middle|Ring|Little|Thumb)`), arms = /(Shoulder|Arm|Hand|Index|Middle|Ring|Little|Thumb)|head|neck|Eye/
+  const key = (x, y, z) => [x, y, z].map(c => Math.floor(c/cell)).join(), hand = RegExp(`^${free}(${sleeve ? 'LowerArm|' : ''}Hand|Index|Middle|Ring|Little|Thumb)`), arms = /(Shoulder|Arm|Hand|Index|Middle|Ring|Little|Thumb)|head|neck|Eye/
   const touching = []
   for (let i = 0; i < position.count; i++) {
     const at = skinIndex.getX(i), { name } = bones[at], own = hand.test(name)
@@ -289,4 +289,109 @@ test('reset gives back the person as made, and what cannot be posed is refused',
   assert.throws(() => livePose(human({ ...low, stand: 'seat' }).root), TypeError)
   assert.throws(() => livePose(root, { seat }), TypeError)
   assert.throws(() => seatedPose(root, { height: 2 }), RangeError)
+})
+
+// Sample the skin after all joint weights, also between vertices. A coarse edge
+// can pass through a narrow handle while both ends are outside it.
+function contact(live, side, target, closed) {
+  const { mesh } = live, { geometry, skeleton } = mesh, { skinIndex } = geometry.attributes
+  const fingers = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'], least = fingers.map(() => Infinity)
+  const points = new Map(), back = target.turn.clone().invert(), sample = v()
+  const gap = p => Math.hypot(p.x, p.z) - target.radius - target.taper*p.y
+  let clear = Infinity
+  for (let i = 0; i < skinIndex.count; i++) {
+    const name = skeleton.bones[skinIndex.getX(i)].name
+    if (!name.startsWith(side)) continue
+    const finger = fingers.findIndex(d => name.startsWith(side + d))
+    if (finger < 0 && name !== side + 'Hand') continue
+    const point = mesh.getVertexPosition(i, v()).applyMatrix4(mesh.matrixWorld).sub(target.at).applyQuaternion(back)
+    points.set(i, { point, finger })
+    clear = Math.min(clear, gap(point))
+    if (finger >= 0) least[finger] = Math.min(least[finger], gap(point))
+  }
+  const index = geometry.index.array
+  for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
+    const a = points.get(index[i+k]), b = points.get(index[i+(k+1)%3])
+    if (!a || !b) continue
+    for (let n = 1; n < 8; n++) {
+      const d = gap(sample.lerpVectors(a.point, b.point, n/8))
+      clear = Math.min(clear, d)
+      if (a.finger >= 0 && a.finger === b.finger) least[a.finger] = Math.min(least[a.finger], d)
+    }
+  }
+  assert.ok(clear >= 0, side + ' crossed the wall by ' + -clear)
+  if (closed) for (const [i, d] of least.entries()) assert.ok(d < .002, side + fingers[i] + ' off wall ' + d)
+}
+
+for (const detail of ['low', 'high']) test('one hand takes a handle while the other changes glasses at ' + detail + ' detail', () => {
+  const live = livePose(human({ ...low, detail, hold: 'left' }).root), pose = poseOf(live)
+  for (const [side, s] of [['left', 1], ['right', -1]]) {
+    const hand = pose.hands[side]
+    hand.at.set(.115*s, 1.22, .34)
+    hand.turn.setFromAxisAngle(v(1, 0, 0), s*.22)
+    hand.elbow.set(.3*s, -1, -.2)
+  }
+  for (const [left, right, taper] of [[.02, .06, 0], [.042, .022, .16], [.06, .033, -.12], [.01, .042, 0]]) {
+    Object.assign(pose.hands.left, { radius: left, taper, round: left !== .01 })
+    Object.assign(pose.hands.right, { radius: right })
+    for (const amount of [.5, .75, 1]) {
+      pose.hands.left.grasp = pose.hands.right.grasp = amount
+      show(live, pose)
+      for (const side of ['left', 'right']) {
+        const hand = pose.hands[side]
+        assert.ok(live.grips[side].at.distanceTo(hand.at) < .00001)
+        contact(live, side, hand, amount === 1)
+      }
+    }
+  }
+})
+
+test('the wrist and fingertips return the same way, the index points and an impossible size fails', () => {
+  const live = livePose(human(low).root), pose = poseOf(live), hand = pose.hands.left
+  hand.at.set(.115, 1.22, .34)
+  const path = [], tip = () => at(live, 'leftIndexDistal')
+  for (let i = 0; i <= 100; i++) {
+    hand.grasp = i/100
+    show(live, pose)
+    if (i) assert.ok(tip().distanceTo(path[i-1]) < .02)
+    path.push(tip())
+  }
+  for (let i = 100; i >= 0; i--) {
+    hand.grasp = i/100
+    show(live, pose)
+    assert.ok(tip().distanceTo(path[i]) < 1e-6)
+  }
+  hand.rests = 1
+  hand.facing.set(-1, 0, 0)
+  hand.along.set(0, 0, 1)
+  const reach = gesture => {
+    hand.gesture = gesture
+    show(live, pose)
+    return at(live, 'leftMiddleDistal').z
+  }
+  const open = reach('open'), relaxed = reach('relaxed'), pointing = reach('point')
+  assert.ok(open > relaxed && relaxed > pointing && tip().z > pointing + .035)
+  hand.grasp = 1
+  for (const radius of [NaN, .009, .061]) {
+    hand.radius = radius
+    assert.throws(() => live.pose(pose), RangeError)
+  }
+  hand.radius = .035
+  hand.taper = .21
+  assert.throws(() => live.pose(pose), RangeError)
+})
+
+test('both sleeves clear a blazer even with elbows aimed inward', () => {
+  const live = livePose(human({ ...low, jacket: 'blazer', top: 'button-up' }).root), pose = poseOf(live)
+  for (const [side, s] of [['left', 1], ['right', -1]]) {
+    const hand = pose.hands[side]
+    hand.grasp = 1
+    hand.at.set(.11*s, 1.22, .34)
+    hand.elbow.set(-s*.42, -1, -.15)
+  }
+  show(live, pose)
+  for (const side of ['left', 'right']) {
+    assert.ok(live.grips[side].at.distanceTo(pose.hands[side].at) < .00001)
+    assert.ok(deepest(live, side, true) < .001)
+  }
 })

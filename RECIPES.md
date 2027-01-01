@@ -3174,6 +3174,35 @@ Everything is in the person's own frame: metres and radians, +Z ahead, +X to the
 - `reset()` gives the person back as made. `withinGaze`, `twistOf`, `ankleHeight` and `seatFeet` are exported for the host's own motion.
 - One frame took 0.1 ms in Node on a four-core machine, and 0.6 ms with a skirt while the legs move.
 
+#### Picking things up and putting them down
+
+Set `grasp` on either hand, including one made empty. Leave it at `null` to keep that hand's original
+behaviour. `live.held` and the model's Grip nodes still describe the recipe. For a changing grip, use
+`live.grips.left` or `live.grips.right` after posing.
+
+```js
+const { left, right } = pose.hands
+left.at.set(.115, 1.22, .34)
+right.at.set(-.115, 1.22, .34)
+Object.assign(left, { grasp: 1, radius: .042, taper: .16 })  // a glass wider at the top
+Object.assign(right, { grasp: 1, radius: .01, round: false }) // a thin handle
+live.pose(pose)
+glass.position.copy(live.grips.left.at)  // glass centred at grip height in the person's frame
+glass.quaternion.copy(live.grips.left.turn)
+```
+
+- Animate `grasp` from 0 (free) to 0.5 (open at the object) to 1 (closed), then back to let go.
+  The free hand can reach with its palm open, relax or point. Set `gesture` to `'open'`, `'relaxed'` or
+  `'point'`. Leave it at `null` to follow the arm. Set `open` to 0 for a full grip.
+- Give each hand its own radius in metres, 0.010–0.060, default 0.035. At height `y` from the grip
+  along the object's +Y, the radius is `radius + taper*y`. Taper defaults to 0 and runs from −0.2
+  to 0.2. Use a straight wall for a thin handle. Out-of-range values throw a RangeError when used.
+  The hand can turn around that axis unless `round` is false. Use the reached turn for a handle.
+- The [fit](src/live-grip.js) measures the weighted skin and its edges. It reuses the same working
+  space and keeps the last fit until radius or taper changes. The elbow moves out of the clothes first.
+  If there is no room or the target is too far, place the object at the reached grip. The host still
+  keeps the object itself clear of clothes, furniture and the other hand.
+
 ### Resting poses
 
 With **stand** set to `seat` a person can also rest on a table, cross the legs and use a stool's ring.

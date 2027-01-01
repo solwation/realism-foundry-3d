@@ -87,6 +87,7 @@ The original projects retain their own terms.
 | Boots in footwear.js | Issue 264. Lunden's avatar.js and config.js at efb837d5d informed the flared shaft, rolled cuff and dark soles over the shared trainer from issue 41. New shaping, lining, leg fit and skin weights in Foundry. Dimensions are design estimates. No external textures or profiles of people. |
 | merged-figure.js | Issue 155. New Foundry work. Lunden’s avatar.js at 07516cb24 draws its players as one mesh with vertex colours and picks the roughness in its shader. That code was compared and none of it was used. Here a shared picture holds both, so the result is a plain glTF material. No additional source material. |
 | figure-parcel.js, tights.js | Issue 219. New Foundry work: a finished person as plain data, and the finish of tights (issue 186) moved out of people.js so that a page needs no generator to put it back. No external source material. |
+| live-grip.js and changing hand targets | Issue 275. Original Foundry work for the bartender in solwation/untappdbolaget#5245. Measurements come from the generated hand, tested against synthetic cylinders and cones. No host model or external asset. |
 | live-pose.js | Issue 232. New Foundry work, moved from the bar in solwation/untappdbolaget by the same owner, where it was written for these people. No external source material. |
 | rain.js | Issue 269. New Foundry work. No external source material. |
 | own-body.js | Issue 247. New Foundry work. No external source material. |
