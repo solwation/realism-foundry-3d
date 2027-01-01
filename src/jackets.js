@@ -384,13 +384,13 @@ export function* ribs(cut, { front, neck, collared, low, mm }, spent) {
 export function* fastenings(cut, { kind, shell, points, front, low, mm }, spent) {
   const z = reach(shell, points, ['x', 'y', 'z'], front.centre.z), dark = new Color(0x2a211b), rim = new Color(0x3d3027)
   if (kind === 'zip') {
-    const top = front.close + 2*mm, rows = low ? 12 : round((top - front.low)/(3*mm))
+    const top = front.close + 2*mm, rows = low ? 20 : round((top - front.low)/(3*mm))
     let last
     for (let j = 0; j <= rows; j++) {
       if (!(j % 16) && spent()) yield
       const h = mix(top, front.low + 3*mm, j/rows), metal = new Color(low ? 0x77756f : j % 2 ? 0xa5a29a : 0x4a4844), tape = new Color(0x2b2b2d)
       const row = [[-6, .4, tape], [-2.4, 2.2, tape], [-2, 3.4, metal], [2, 3.4, metal], [2.4, 2.2, tape], [6, .4, tape]].filter((_, i) => !low || i === 0 || i === 2 || i === 3 || i === 5)
-        .map(([x, lift, tone]) => { const ahead = max(z(0, h), z(x*mm, h)); return cut.add(new Vector3(x*mm, h, ahead + lift*mm), tone, new Vector3(0, h, ahead - 6*mm)) })
+        .map(([x, lift, tone]) => { const ahead = max(z(0, h), z(x*mm, h)); return cut.add(new Vector3(x*mm, h, ahead + (low ? lift + 1.6 : lift)*mm), tone, new Vector3(0, h, ahead - 6*mm)) })
       if (last) cut.join(last, row, false)
       last = row
     }

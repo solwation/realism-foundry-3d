@@ -1,6 +1,6 @@
 import { textile, textileTangents } from './finishes.ts'
 import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
-import { bindEdges, bindTo, dressHuman, lineHems, sewSkirt, tuckShirt, tuckWaist, dropHidden } from './clothes.js'
+import { bindEdges, bindTo, coverNeck, dressHuman, lineHems, neckOf, sewSkirt, tuckShirt, tuckWaist, dropHidden } from './clothes.js'
 import { jacketCuts, lapelFlowerColours, pocketSquareStyles } from './jackets.js'
 import { bracesColours, bracesStyles, trouserTuck, tuckShirtIntoTrousers } from './outfits.js'
 import { clearArms, cutSkirt, skirtBones, skirtCuts, skirtHanger } from './skirt.js'
@@ -161,15 +161,38 @@ function* hemTies(spent) {
     const p = at(i), t = (1 - ease(p.y - low, .06, .14))*(p.z < 0 ? ease(Math.abs(p.x), 0, .06) : 1)
     if (!t) continue
     if (spent()) yield
-    const share = new Map()
-    for (const [[bones, weights], part] of [[own(i), 1 - t], [below(p), t]]) bones.forEach((b, k) => { if (weights[k]) share.set(b, (share.get(b) ?? 0) + weights[k]*part) })
-    const most = [...share].sort((a, b) => b[1] - a[1]).slice(0, 4), total = most.reduce((sum, [, w]) => sum + w, 0)
-    while (most.length < 4) most.push([0, 0])
-    const weights = most.map(([, w]) => Math.round(w/total*255))
-    weights[0] += 255 - weights.reduce((sum, w) => sum + w, 0)
-    out.set(i, [most.map(([b], k) => weights[k] ? b : 0), weights])
+    out.set(i, blendTies(own(i), below(p), t))
   }
   return hemmed = out
+}
+
+// The ties of one place, `t` of the way to those of another, as four weights.
+function blendTies(from, to, t) {
+  const share = new Map()
+  for (const [[bones, weights], part] of [[from, 1 - t], [to, t]]) bones.forEach((b, k) => { if (weights[k]) share.set(b, (share.get(b) ?? 0) + weights[k]*part) })
+  const most = [...share].sort((a, b) => b[1] - a[1]).slice(0, 4), total = most.reduce((sum, [, w]) => sum + w, 0)
+  while (most.length < 4) most.push([0, 0])
+  const weights = most.map(([, w]) => Math.round(w/total*255))
+  weights[0] += 255 - weights.reduce((sum, w) => sum + w, 0)
+  return [most.map(([b], k) => weights[k] ? b : 0), weights]
+}
+
+// The skin at the rim of the neck of a shirt moves with the cloth, so that a raised shoulder does not lift it out
+// over the rim. 32 mm away it has its own ties. Measured once, on the stored shape.
+let collared
+function* neckTies(spent) {
+  if (collared) return collared
+  const { parts, carried } = load(), { at, ring } = shirtNeck(), { first, count } = parts.find(p => p.name === 'shirt'), skin = parts[0], rest = faceSurface().at, out = new Map()
+  const own = i => [carried.subarray(8*i, 8*i + 4), carried.subarray(8*i + 4, 8*i + 8)], array = k => ({ array: Uint8Array.from(at.flatMap((_, i) => [...own(first + i)[k]])) })
+  const cloth = bindTo({ geometry: { attributes: { skinIndex: array(0), skinWeight: array(1) } } }, at)
+  for (let i = 0; i < skin.count; i++) {
+    if (!(i % 64) && spent()) yield
+    const p = new Vector3(...rest[i])
+    if (Math.abs(p.y - ring[0].y) > 150) continue
+    const t = 1 - ease(Math.sqrt(Math.min(...ring.map(q => q.distanceToSquared(p)))), 12, 32)
+    if (t) out.set(skin.first + i, blendTies(own(skin.first + i), cloth(p), t))
+  }
+  return collared = out
 }
 
 // Two sexes by two ages by three weights, then the muscle of each sex.
@@ -811,7 +834,8 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   if (skirt && bones) skirtBones(bones, skirt)
   if (spent()) yield
   const hem = shirt && trousers ? yield* hemTies(spent) : undefined
-  const ties = i => hem?.get(i) ?? [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
+  const neck = shirt && bones ? yield* neckTies(spent) : undefined
+  const ties = i => hem?.get(i) ?? neck?.get(i) ?? [[...carried.subarray(8*i, 8*i + 4)], [...carried.subarray(8*i + 4, 8*i + 8)]]
 
   const root = new Group()
   root.name = isChild ? 'Child' : 'Human'
@@ -991,7 +1015,10 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   if (spent()) yield
   if (skirt && shirt) tuckShirt(root.getObjectByName('Shirt'), skirt, o.pattern)
   else if (tuckedTrousers && shirt) tuckShirtIntoTrousers(root.getObjectByName('Shirt'), tuck, o.top === 'christmas-jumper' ? 'plain' : o.pattern)
-  if (shirt) for (const name of ['Shirt', 'Bindings']) dropHidden(root.getObjectByName(name), true)
+  if (shirt) {
+    if (rigs[o.skeleton]) coverNeck(root.getObjectByName('Skin'), faceSurface().at, shirtNeck().ring, o.top)
+    for (const name of ['Shirt', 'Bindings', 'Tailoring']) if (root.getObjectByName(name)) dropHidden(root.getObjectByName(name), true)
+  }
   if (!trousers) lineHems(root.getObjectByName('Briefs'))
   if (worn.sportsTop) lineHems(root.getObjectByName('SportsTop'))
   if (spent()) yield
@@ -1154,6 +1181,15 @@ function* layFace(spent) {
     })
   }
   return laid ??= { at, uv: Float32Array.from(uv), index: drawn, of, under, N, eyeX: rest[0]*1000, seam: (rest[10] - eyes[0])*1000 }
+}
+
+// The shirt on the base shape and the rim of its neck, in millimetres round the eyes like the skin in faceSurface.
+let rimmed
+function shirtNeck() {
+  if (rimmed) return rimmed
+  const { shapes: [rest], marks, parts } = load(), { first, count, index } = parts.find(p => p.name === 'shirt'), eyes = new Vector3(0, rest[1], rest[2])
+  const at = Array.from({ length: count }, (_, i) => new Vector3().fromArray(rest, 3*(marks + first + i)).sub(eyes).multiplyScalar(1000))
+  return rimmed = { at, ring: neckOf(Array.from(index, i => i - first), at) }
 }
 
 // The vertices of both ears that stand out from the head.

@@ -128,3 +128,74 @@ test('at low detail a jacket is light and joins the one mesh, and a GLB keeps it
   const data = await new GLTFExporter().parseAsync(root, { binary: true }), { scene } = await new GLTFLoader().register(pixelRows).parseAsync(data, '')
   assert.deepEqual(part(scene, 'Jacket').geometry.attributes.position.array, part(root, 'Jacket').geometry.attributes.position.array)
 })
+
+// The skin round the neck, in square centimetres, that stands out through the cloth.
+function bared(root) {
+  const skin = part(root, 'Skin'), rest = skin.geometry.attributes.position, at = placed(skin), middle = part(root, 'neck').getWorldPosition(new Vector3()).y, side = new Vector3()
+  const cloth = ['Shirt', 'Tailoring', 'Bindings', 'Sleeves'].filter(name => part(root, name)).flatMap(name => { const mesh = part(root, name), p = placed(mesh); return faces(mesh).filter(f => f.some(i => p[i].y > middle - .4 && Math.abs(p[i].x) < .35)).flatMap(f => f.flatMap(i => p[i].toArray())) })
+  let sum = 0
+  for (const face of faces(skin)) {
+    if (!face.every(i => rest.getY(i) < middle + .04 && rest.getY(i) > middle - .26 && Math.abs(rest.getX(i)) < .23)) continue
+    const [a, b, c] = face.map(i => at[i]), way = b.clone().sub(a).cross(side.copy(c).sub(a)), area = way.length()/2
+    if (!area) continue
+    const place = a.clone().add(b).add(c).divideScalar(3)
+    way.normalize()
+    if (hit(cloth, place, way.clone().negate()) < .02 && !(hit(cloth, place, way) < .08)) sum += area
+  }
+  return sum*1e4
+}
+
+test('a raised arm lifts no skin through the cloth round the neck, and every body leaves out the same skin', () => {
+  for (const top of ['t-shirt', 'button-up', 'roll-neck', 'christmas-jumper']) for (const detail of ['high', 'low']) {
+    let index
+    for (const body of bodies.slice(0, 3)) {
+      const { root } = human({ ...base, ...body, top, detail }), what = JSON.stringify({ ...body, top, detail }), arm = part(root, 'leftUpperArm'), own = part(root, 'Skin').geometry.index.array
+      index ??= own
+      assert.deepEqual(own, index)
+      const before = bared(root)
+      for (const [ahead, out] of [[60, 0], [0, 60]]) {
+        arm.rotation.set(-ahead*Math.PI/180, 0, out*Math.PI/180)
+        root.updateMatrixWorld(true)
+        const more = bared(root) - before
+        assert.ok(more < 4, `${more.toFixed(1)} cm² of skin through the cloth, ${ahead}° ahead and ${out}° out ${what}`)
+      }
+    }
+  }
+})
+
+test('a rolled sleeve stays whole at any bend', () => {
+  for (const body of bodies) for (const detail of ['high', 'low']) {
+    const { root } = human({ ...base, ...body, detail }), what = JSON.stringify({ ...body, detail }), roll = part(root, 'Sleeves'), sides = faces(roll)
+    const bend = (elbow, arm) => { part(root, 'leftLowerArm').rotation.x = -elbow*Math.PI/180; part(root, 'leftUpperArm').rotation.x = -arm*Math.PI/180; root.updateMatrixWorld(true) }
+    const rest = placed(roll), { skinIndex, skinWeight } = roll.geometry.attributes, before = roll.skeleton.bones.map(bone => bone.matrixWorld.clone().invert())
+    const normal = (at, [a, b, c]) => at[b].clone().sub(at[a]).cross(at[c].clone().sub(at[a]))
+    // The bone that carries most of each vertex.
+    const carrier = i => skinIndex.getComponent(i, [0, 1, 2, 3].reduce((a, b) => skinWeight.getComponent(i, b) > skinWeight.getComponent(i, a) ? b : a))
+    for (const [elbow, arm] of [[90, 0], [135, 50], [150, 60]]) {
+      bend(elbow, arm)
+      const at = placed(roll), moved = roll.skeleton.bones.map((bone, i) => bone.matrixWorld.clone().multiply(before[i]))
+      let turned = 0, all = 0
+      for (const face of sides) {
+        if (rest[face[0]].x < 0) continue
+        // Where the cloth tears it turns inside out, seen from every bone that carries it.
+        const now = normal(at, face), size = now.length(), old = normal(rest, face)
+        all += size
+        if (face.every(i => old.clone().transformDirection(moved[carrier(i)]).dot(now) < 0)) turned += size
+      }
+      assert.ok(turned < .055*all, `${(100*turned/all).toFixed(1)} % of the roll inside out at ${elbow} ${what}`)
+    }
+  }
+})
+
+test('the collar of a shirt stays inside a zip jacket', () => {
+  for (const body of bodies) for (const top of ['button-up', 'polo']) for (const pose of [{}, { stand: 'seat', rest: 'left', surface: .72 }]) for (const detail of ['high', 'low']) {
+    const options = { ...base, ...body, ...pose, top, jacket: 'zip', detail }
+    let root
+    try { root = human(options).root } catch (error) { if (error instanceof RangeError && pose.rest) continue; throw error }
+    const collar = part(root, 'Tailoring'), at = placed(collar), jacket = part(root, 'Jacket'), p = placed(jacket), cloth = faces(jacket).flatMap(f => f.flatMap(i => p[i].toArray()))
+    // Going in from the collar to the middle of the neck, no jacket comes first. At the back its own stand may.
+    const neck = part(root, 'neck').getWorldPosition(new Vector3())
+    const out = [...new Set(collar.geometry.index.array)].filter(i => at[i].z > neck.z && hit(cloth, at[i], neck.clone().setY(at[i].y).sub(at[i]).normalize()) < .03)
+    assert.ok(out.length < 3, `${out.length} corners of the collar outside the jacket ${JSON.stringify(options)}`)
+  }
+})
