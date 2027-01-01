@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Matrix4, Quaternion, Vector3 } from 'three'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { installCanvas } from '../tools/node-canvas.js'
+import { pixelRows } from '../ci/pixels.js'
 import { packFigure, unpackFigure } from '../src/figure-parcel.js'
 import { gazeRange } from '../src/human-face.js'
 import { ankleHeight, livePose, newPose, seatedPose, seatFeet, twistOf, withinGaze } from '../src/live-pose.js'
@@ -180,21 +184,25 @@ test('feet stand on a stool’s ring', () => {
 
 // How deep the free hand is in the body or its clothes: along the normal of what is nearest. Beside a hem is not inside it.
 function deepest(live, free, sleeve = false) {
-  const { mesh } = live, { bones, boneInverses } = mesh.skeleton, { position, normal, skinIndex } = mesh.geometry.attributes, cell = .03, cells = new Map(), p = v(), n = v(), turn = new Matrix4()
+  const cell = .03, cells = new Map(), p = v(), n = v(), turn = new Matrix4()
   const key = (x, y, z) => [x, y, z].map(c => Math.floor(c/cell)).join(), hand = RegExp(`^${free}(${sleeve ? 'LowerArm|' : ''}Hand|Index|Middle|Ring|Little|Thumb)`), arms = /(Shoulder|Arm|Hand|Index|Middle|Ring|Little|Thumb)|head|neck|Eye/
   const touching = []
-  for (let i = 0; i < position.count; i++) {
-    const at = skinIndex.getX(i), { name } = bones[at], own = hand.test(name)
-    if (!own && arms.test(name)) continue
-    mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld)
-    if (own) { touching.push(p.clone()); continue }
-    n.fromBufferAttribute(normal, i)
-    // The lining of a coat faces in.
-    if (!/Leg$/.test(name) && n.x*position.getX(i) + n.z*position.getZ(i) < 0) continue
-    n.transformDirection(turn.multiplyMatrices(bones[at].matrixWorld, boneInverses[at]))
-    const of = key(p.x, p.y, p.z)
-    if (!cells.has(of)) cells.set(of, [])
-    cells.get(of).push([p.clone(), n.clone()])
+  for (const mesh of live.mesh.parent.children) {
+    if (!mesh.isSkinnedMesh) continue
+    const { bones, boneInverses } = mesh.skeleton, { position, normal, skinIndex } = mesh.geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      const at = skinIndex.getX(i), { name } = bones[at], own = hand.test(name)
+      if (!own && arms.test(name)) continue
+      mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld)
+      if (own) { touching.push(p.clone()); continue }
+      n.fromBufferAttribute(normal, i)
+      // The lining of a coat faces in.
+      if (!/Leg$/.test(name) && n.x*position.getX(i) + n.z*position.getZ(i) < 0) continue
+      n.transformDirection(turn.multiplyMatrices(bones[at].matrixWorld, boneInverses[at]))
+      const of = key(p.x, p.y, p.z)
+      if (!cells.has(of)) cells.set(of, [])
+      cells.get(of).push([p.clone(), n.clone()])
+    }
   }
   let deep = 0
   for (const q of touching) {
@@ -393,5 +401,28 @@ test('both sleeves clear a blazer even with elbows aimed inward', () => {
   for (const side of ['left', 'right']) {
     assert.ok(live.grips[side].at.distanceTo(pose.hands[side].at) < .00001)
     assert.ok(deepest(live, side, true) < .001)
+  }
+})
+
+test('a hand clears a separately drawn blazer before and after GLB export', async () => {
+  installCanvas()
+  for (const [make, detail, height] of [[human, 'high', 1.04], [child, 'low', .87]]) {
+    const { root } = make({ detail, skeleton: 'humanoid', jacket: 'blazer', top: 'button-up' })
+    const bytes = await new GLTFExporter().parseAsync(root, { binary: true })
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
+    for (const model of [root, scene]) {
+      const live = livePose(model), pose = poseOf(live), hand = pose.hands.left, start = at(live, 'leftHand')
+      assert.ok(model.getObjectByName('Jacket').isSkinnedMesh)
+      hand.rests = 1
+      hand.at.set(.09, height, .02)
+      show(live, pose)
+      assert.ok(deepest(live, 'left') < .006, make.name + ' hand in blazer')
+      assert.ok(at(live, 'leftHand').x > .15)
+      hand.at.set(.32, height, .28)
+      show(live, pose)
+      near(at(live, 'leftHand').x, .32, .001)
+      live.reset()
+      assert.ok(start.distanceTo(at(live, 'leftHand')) < 1e-6)
+    }
   }
 })

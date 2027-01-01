@@ -3226,6 +3226,9 @@ Everything is in the person's own frame: metres and radians, +Z ahead, +X to the
 - On its way down from a table or a thigh, an empty hand goes up and out round the clothes. Move `rests` from 1 to 0 over about a second.
 - An empty hand never goes into the person's own hips, thighs, trunk or clothes, wherever `at` is. It goes round them, out to its own side,
   so it can be some way from `at` then. On its own thigh it rests on the cloth. [own-body.js](src/own-body.js) holds that.
+  At setup this uses the merged figure or the separate meshes bound to the same bones as `Skin`,
+  including at high detail and after loading a GLB. Keep the clothes beside `Skin` in the figure
+  when calling `livePose`. Props attached to the hand are outside that measurement.
 - A host with a head of its own gives the place of its lower lip from the head's joint with `useMouth(point)`.
 - `reset()` gives the person back as made. `withinGaze`, `twistOf`, `ankleHeight` and `seatFeet` are exported for the host's own motion.
 - One frame took 0.1 ms in Node on a four-core machine, and 0.6 ms with a skirt while the legs move.
