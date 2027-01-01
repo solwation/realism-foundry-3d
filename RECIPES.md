@@ -993,7 +993,13 @@ gives them without building anything. `portafilter()` makes a loose handle whose
 origin is the middle of its basket's rim. The jug returns its `lip` and the radius
 `inside(y)` for the milk.
 
+The grinder fork supports the basket when the portafilter is placed at `points.handle`.
+The two outlets fit between the arms. The hopper uses one mesh for the visible beans
+and a recessed core. Below 24 segments the beans use plain facets and the machine
+omits the panel hardware and grain maps.
+
 A **bean** lies along X on its round back with the crease up. Turn it over for the back.
+From 24 segments the bean has colour and roughness maps for the silver skin and pores.
 Three of them, each turned 120° about Y, garnish an espresso martini.
 
 ```js

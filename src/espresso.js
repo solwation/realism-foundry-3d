@@ -1,9 +1,28 @@
 import {
-  BoxGeometry, BufferGeometry, CatmullRomCurve3, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group,
+  BoxGeometry, BufferGeometry, CatmullRomCurve3, CircleGeometry, CylinderGeometry, DataTexture, ExtrudeGeometry, Float32BufferAttribute, Group,
+  LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace,
   InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Matrix4, Mesh, ShaderMaterial, Quaternion, Shape, SphereGeometry, TubeGeometry, Vector2, Vector3
 } from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { material, steelUV } from './materials.js'
+import { noise } from './finishes.ts'
+
+// Sheet behind the groups. Keep the 64 mm repeat and the packed metal
+// channel, but brush along the whole width. Leave the shared finish untouched.
+function brushedPanel(steel) {
+  const random = noise(206)
+  const colour = steel.map.image.data.slice(), packed = steel.roughnessMap.image.data.slice()
+  for (let y = 0; y < 128; y++) {
+    const line = random() - .5
+    for (let x = 0; x < 128; x++) {
+      const i = 4 * (128 * y + x)
+      colour[i] = colour[i + 1] = colour[i + 2] = 247 + 12 * line
+      packed[i + 1] = 108 + 17 * line
+    }
+  }
+  steel.map.image.data = colour
+  steel.roughnessMap.image.data = packed
+}
 
 const FULL = 2 * Math.PI, UP = new Vector3(0, 1, 0)
 const v = (x, y, z) => new Vector3(x, y, z)
@@ -283,6 +302,33 @@ export function espresso(options = {}) {
     all.add('Trim', bead(edge.map(p => v(side * (w / 2 - .0006), p.y, -p.x)), v(1, 0, 0), .0021, far ? 5 : 6))
     if (deco) for (const z of [-.156, -.106, -.056, -.006]) all.add('Trim', slab(.004, .12, .006, side * (w / 2), .07, z, small(.0015)))
   }
+  if (!far) {
+    // Folded splashback with a shadow gap at each return.
+    for (const y of [.044, under - .009]) {
+      all.add('Tray', slab(w - .03, .002, .002, 0, y, FACE, .0004))
+      all.add('Housing', slab(w - .03, .004, .005, 0, y + .002, FACE, .0018))
+    }
+    const fastener = (x, y, z, angle) => {
+      const head = facing([[.004, 0], [.004, .0008], [.0034, .0015], [0, .0015]], 12, 0, 0, 0)
+      const slot = slab(.0054, .0009, .0004, 0, -.00045, .0015, 0).rotateZ(.42 + 7 * z)
+      for (const g of [head, slot]) g.rotateY(angle).translate(x, y, z)
+      all.add('Housing', head)
+      all.add('Tray', slot)
+    }
+    for (const side of [-1, 1]) {
+      const edgeX = side * w / 2
+      for (const y of [.067, top - .049]) {
+        fastener(edgeX, y, BACK + .022, side * Math.PI / 2)
+        fastener(edgeX, y, .047, side * Math.PI / 2)
+      }
+      fastener(edgeX - side * .031, .064, FACE, 0)
+      // Rolled rim outside the usable cup rack and a joint under the side cover.
+      all.add('Trim', slab(.006, .004, .289, edgeX - side * .017, top - .002, -.075, .0018))
+      all.add('Tray', slab(.0012, .002, .277, edgeX, .04, -.073, .0004))
+    }
+    for (const z of [-.222, .01]) all.add('Tray', slab(w - .04, .0006, .0018, 0, top - .0003, z, .0002))
+    for (let i = -5; i <= 5; i++) all.add('Tray', slab(.005, .0006, .044, i * .016, top - .0003, .054, .0002))
+  }
   // Three steps over the brow, as the towers of the time were built.
   if (deco) for (const [i, wide] of [.21, .14, .07].entries()) all.add(i === 1 ? 'Panels' : 'Trim', slab(Math.min(wide, w * .5 - .07 * i), .012, .014, 0, top + .012 * i, BROW - .012, .0015))
 
@@ -323,6 +369,7 @@ export function espresso(options = {}) {
   for (const x of [-1, 0, 1]) for (const z of [from - .016, to + .016]) all.add('Trim', turned([[.006, 0], [.006, .0015], [.0034, .003], [.0034, .021]], least).translate(x * (rx - .004), top, z))
 
   const black = coat(grip, 'Grips'), steel = coat(body, 'Housing', body === 'steel' && !far ? { resolution: 128 } : {}), brass = coat(trim, 'Trim')
+  if (steel.metalnessMap) brushedPanel(steel)
   // A thin pane: a faint mirror over a sharp scale. Transmission would blur the scale and draw the whole scene twice for so small a part.
   const glaze = coat('glass', 'Gauge', { transmission: 0, metalness: 1, transparent: true, opacity: .16, depthWrite: false })
   all.into(root, {
@@ -420,25 +467,65 @@ export function grinder(options = {}) {
     all.add('Metal', slab(.0016, .0045, .0016, .0368 * Math.cos(a), y(.1796), .0368 * Math.sin(a), far ? 0 : .0004))
   }
   all.add('Hopper', turned([[.0275, y(.185)], [.0305, y(.187)], [.0485, y(.211)], [.049, y(.214)], [.049, y(.238)], [.0476, y(.238)], [.0476, y(.2145)], [.0471, y(.2125)], [.0295, y(.189)], [.0265, y(.187)]], segments))
-  all.add('Beans', turned([[0, y(.1865)], [.0262, y(.1868)], [.0288, y(.1895)], [.0463, y(.213)], [.0466, y(.215)], [.0466, y(.2275)], [.03, y(.2305)], [0, y(.2315)]], segments))
-  // Single beans in the surface and along the wall.
-  const golden = Math.PI * (3 - Math.sqrt(5)), count = far ? 40 : 70, bean = (p, a, b) => new SphereGeometry(1, far ? 5 : 7, far ? 3 : 5).scale(.0042, .0024, .003).rotateX(b).rotateY(a).translate(...p)
-  for (let i = 0; i < count; i++) {
-    const r = .0445 * Math.sqrt((i + .5) / count), a = i * golden
-    all.add('Beans', bean([r * Math.cos(a), y(.2315 - .004 * r / .0445), r * Math.sin(a)], 1.7 * i, .5 * Math.sin(3 * i)))
+  // The dark centre is recessed behind the beans touching the glass.
+  const random = noise(186), golden = Math.PI * (3 - Math.sqrt(5))
+  const fill = turned([[0, y(.1865)], [.023, y(.187)], [.041, y(.214)], [.041, y(.225)], [0, y(.2285)]], segments)
+  const addBean = (g, shade) => {
+    if (!far) {
+      const colours = new Float32Array(g.attributes.position.count * 3).fill(shade)
+      g.setAttribute('color', new Float32BufferAttribute(colours, 3))
+    }
+    all.add('Beans', g)
   }
+  addBean(fill.deleteAttribute('uv'), .24)
+  const sample = far ? new SphereGeometry(1, 5, 2).scale(.0053, .003, .0043) : beanShape(.0098, 4, 3, 4).translate(0, -.0017, 0)
+  // The untextured beans share the vertices at the ends and the UV seam.
+  const seed = mergeVertices(new BufferGeometry().copy(sample).deleteAttribute('uv'), 1e-6)
+  sample.dispose()
+  // Stagger the rows and follow the taper down into the neck.
+  const rings = far ? [[.223, .041, 23], [.214, .040, 22], [.203, .033, 19]]
+    : [[.225, .043, 31], [.219, .043, 31], [.213, .042, 30], [.2075, .0378, 28],
+      [.202, .0337, 25], [.1965, .0295, 22], [.191, .0253, 19]]
+  for (const [h, r, count] of rings) for (let i = 0; i < count; i++) {
+    const a = FULL * (i + .23 * random()) / count + h * 97
+    const tilt = (h < .213 ? 2.2 : Math.PI / 2) + (random() - .5) * .46
+    const g = seed.clone().rotateX(Math.PI * Math.round(random()) + random() - .5).rotateY((random() - .5) * 2.6).rotateX(tilt).rotateY(a)
+    addBean(g.translate(r * Math.sin(a), y(h + (h < .213 ? .0017 : .0034) * (random() - .5)), r * Math.cos(a)), .35 + .65 * random())
+  }
+  const count = far ? 18 : 77
+  for (let i = 0; i < count; i++) {
+    const r = .041 * Math.sqrt((i + .5) / count), a = i * golden
+    const g = seed.clone().rotateX(random() * FULL).rotateY(1.7 * i)
+    addBean(g.translate(r * Math.cos(a), y(.2298 - .003 * r / .041), r * Math.sin(a)), .6 + .4 * random())
+  }
+  seed.dispose()
   all.add('Trim', turned([[0, y(.2375)], [.0496, y(.2375)], [.0505, y(.2385)], [.0505, y(.2425)], [.049, y(.244)], [.022, y(.2485)], [.0085, y(.2495)], [.0062, y(.251)], [.0062, y(.2525)], [.0085, y(.2545)], [.0088, y(.257)], [.0068, y(.2592)], [0, y(.26)]], segments))
   // The chute, and the fork a portafilter rests in.
   const points = { handle: [0, y(.148), .078], chute: [0, y(.16), .072] }
   const bend = [v(0, y(.1735), .026), v(0, y(.1735), .05), v(0, y(.17), .066), v(0, y(.1605), .072)]
   all.add('Metal', ...spout(bend, .0105, .0088, far ? 7 : 14, few))
-  for (const s of [-1, 1]) all.add('Metal', pipe([v(s * .021, y(.126), .03), v(s * .021, y(.126), .06), v(s * .021, y(.126), .084), v(s * .021, y(.1295), .09)], .0028, far ? 5 : 10, 6), ball(v(s * .021, y(.1297), .0902), .0032, far ? 6 : 8))
+  if (!far) {
+    // A rolled lip just behind the open end. Follow the actual bend.
+    const axis = new CatmullRomCurve3(bend).getTangentAt(1)
+    const lip = turned([[.0102, -.0035], [.0116, -.0028], [.0118, -.001], [.0112, 0], [.0104, 0]], few)
+    all.add('Metal', lip.applyQuaternion(new Quaternion().setFromUnitVectors(UP, axis)).translate(...bend.at(-1).toArray()))
+  }
+  // Folded fork. The 30 mm opening clears both outlets and bears against
+  // the flat underside of the basket, 14.5 mm below its mounting point.
+  const bevel = far ? 0 : .0006
+  all.add('Metal', slab(.051, .014, .009, 0, y(.123), .034, bevel))
+  for (const s of [-1, 1]) {
+    const x = s * .019
+    all.add('Metal', slab(.008, .0035, .061, x, y(.13), .0665, bevel),
+      slab(.008, .0056, .004, x, y(.13), .097, bevel))
+    if (!far) all.add('Trim', facing([[.002, 0], [.002, .001], [.0016, .0014], [0, .0014]], 8, s * .01, y(.13), .0385))
+  }
   all.add('Trim', facing([[0, 0], [.0088, 0], [.0088, .002], [.0072, .0032], [0, .0036]], few, 0, y(.112), .0358))
   root.userData.points = points
   return {
     root: all.into(root, {
       Trim: coat(trim, 'Trim'), Column: coat(body, 'Column'), Metal: coat(metal, 'Metal'), Hopper: coat(hopper, 'Hopper'),
-      Beans: coat('walnut', 'Beans', { color: 0x2c170c, roughness: .45 })
+      Beans: coat('walnut', 'Beans', { color: far ? 0x422516 : 0x542a15, roughness: .68, vertexColors: !far })
     }),
     points
   }
@@ -480,19 +567,56 @@ export function jug(options = {}) {
 
 // ── A roasted bean ──
 
-const ROASTS = { light: [0x5c381c, .62], medium: [0x3a1f10, .5], dark: [0x2a1509, .36] }
+const ROASTS = { light: [0x5c381c, .79], medium: [0x3a1f10, .76], dark: [0x2a1509, .7] }
+
+// The crease is one third of the way round the UV strip. Broken patches of
+// the pale skin remain inside the fold. Use the same pits for colour and roughness.
+function roastMaps(colour) {
+  const size = 128, random = noise(82), pits = new Float32Array(size * size)
+  const rgb = new Uint8Array(4 * pits.length), rough = new Uint8Array(rgb.length)
+  for (let i = 0; i < pits.length; i++) pits[i] = random() ** 7
+  for (let i = 0; i < pits.length; i++) {
+    const x = i % size, y = Math.floor(i / size), t = FULL * y / size
+    const width = 4 + 1.8 * Math.sin(9 * t) + 1.6 * Math.cos(21 * t)
+    const edge = Math.abs(x - size / 3 - 1.6 * Math.sin(6 * t))
+    const skin = smooth(width - edge + random(), 0, 2) * Math.sin(t / 2) * (.66 + .34 * Math.sin(7 * t))
+    const shade = (1.42 - .63 * pits[i] + .13 * Math.cos(x * .5 + Math.sin(4 * t))) * (1 - skin)
+    rgb.set([shade * (colour >> 16) + skin * 218, shade * (colour >> 8 & 255) + skin * 165, shade * (colour & 255) + skin * 98, 255], i * 4)
+    rough.set([0, 214 + 41 * pits[i], 0, 255], i * 4)
+  }
+  const map = new DataTexture(rgb, size, size), roughnessMap = new DataTexture(rough, size, size)
+  map.colorSpace = SRGBColorSpace
+  for (const texture of [map, roughnessMap]) {
+    texture.wrapS = RepeatWrapping
+    texture.generateMipmaps = true
+    texture.minFilter = LinearMipmapLinearFilter
+    texture.magFilter = LinearFilter
+    texture.needsUpdate = true
+  }
+  return { color: 0xffffff, map, roughnessMap, metalnessMap: roughnessMap }
+}
 // Metres, lying along X on the middle of its round back, the flat face with the crease up.
 export function bean(options = {}) {
   const { length = .0105, roast = 'dark', segments = 24 } = options
   check({ length, segments }, { length: [.006, .02], segments: [8, 64] })
   if (!Object.hasOwn(ROASTS, roast)) throw RangeError('Unknown roast')
-  // Laid out for a length of 1.
-  const half = .36, back = .225, face = .1, fold = .085, rows = segments, side = Math.max(6, Math.ceil(segments / 2)), under = Math.max(6, Math.ceil(segments / 2)), around = 2 * side + under
+  const side = Math.max(6, Math.ceil(segments / 2)), shape = beanShape(length, segments, side, side)
+  const [color, roughness] = ROASTS[roast], root = new Group()
+  const mesh = new Mesh(shape, coat('walnut', 'Bean', { color, roughness, ...(segments >= FAR ? roastMaps(color) : {}) }))
+  root.name = 'Coffee bean'
+  mesh.name = 'Bean'
+  root.add(mesh)
+  return { root }
+}
+
+// Shared by the close-up and the small beans inside the hopper.
+function beanShape(length, rows, side, under) {
+  const half = .36, back = .225, face = .1, fold = .085, around = 2 * side + under
   const at = (i, j) => {
     // Rounding can take the last angle past π, and a power of a sine below 0 is not a number.
     const x = -Math.cos(Math.PI * i / rows), c = Math.max(0, Math.sin(Math.PI * i / rows)), wide = half * c * (1 - .05 * x)
     // The crease wanders a little across the face and closes at the ends.
-    const middle = .13 * Math.sin(2.6 * x + .3), t = j % around
+    const middle = .13 * Math.sin(2.6 * x + .3) + .022 * Math.sin(19 * x) + .014 * Math.sin(43 * x), t = j % around
     if (t > 2 * side) {
       const a = Math.PI * (t - 2 * side) / under
       return [x / 2, back - back * c * Math.sin(a), wide * Math.cos(a)]
@@ -500,7 +624,8 @@ export function bean(options = {}) {
     // Over the face from -Z to +Z, closest together in the crease.
     const k = t / side - 1, u = middle + Math.sign(k) * (1 - Math.sign(k) * middle) * Math.abs(k) ** 1.7
     const cut = Math.exp(-(((u - middle) * wide / .038) ** 2)) * (1 - x ** 10) * Math.min(1, c * 3)
-    return [x / 2, back + face * c ** .6 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 3.4)) - fold * cut, wide * u]
+    const wrinkle = .012 * Math.sin(24 * x + 5 * u) * Math.cos(9 * x - 6 * u) * c * (1 - Math.abs(u))
+    return [x / 2, back + wrinkle + face * c ** .6 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 3.4)) - fold * cut, wide * u]
   }
   const position = [], uv = [], index = []
   for (let i = 0; i <= rows; i++) for (let j = 0; j <= around; j++) {
@@ -527,11 +652,7 @@ export function bean(options = {}) {
     n.setXYZ(j, -1, 0, 0)
     n.setXYZ(last + j, 1, 0, 0)
   }
-  const [color, roughness] = ROASTS[roast], root = new Group(), mesh = new Mesh(shape, coat('walnut', 'Bean', { color, roughness }))
-  root.name = 'Coffee bean'
-  mesh.name = 'Bean'
-  root.add(mesh)
-  return { root }
+  return shape
 }
 const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 // New normals after the shape was moved, the same on both sides of the seam.

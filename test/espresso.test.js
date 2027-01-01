@@ -211,3 +211,54 @@ test('coffee bean refuses bad options', () => {
   assert.throws(() => bean({ roast: 'burnt' }), RangeError)
   assert.throws(() => bean({ segments: 8.5 }), RangeError)
 })
+
+test('both fork arms touch the basket and leave room for the outlets', () => {
+  for (const [height, segments] of [[.24, 12], [.26, 16], [.4, 32]]) {
+    const { root, points: { handle } } = grinder({ height, segments })
+    const filter = portafilter({ segments }).root
+    filter.position.set(...handle)
+    filter.updateMatrixWorld(true)
+    const metal = root.getObjectByName('Metal'), bowl = filter.getObjectByName('Bowl')
+    for (const side of [-1, 1]) {
+      const probe = (x, y, direction) => new Raycaster(new Vector3(side * x, handle[1] + y, handle[2]), new Vector3(0, direction, 0))
+      const arm = probe(.0158, 0, -1).intersectObject(metal)[0]
+      const basket = probe(.0158, -.03, 1).intersectObject(bowl)[0]
+      near(arm.point.y, basket.point.y, .00005)
+      for (const x of [.0074, .011, .0146]) assert.equal(probe(x, 0, -1).intersectObject(metal).length, 0)
+    }
+  }
+})
+
+test('beans stay behind even the flats of the glass, in the taper and at the top', () => {
+  for (const [height, segments, limit] of [[.24, 12, 2996], [.26, 16, 3468], [.4, 24], [.26, 32]]) {
+    const { root } = grinder({ segments, height }), beans = root.getObjectByName('Beans')
+    const p = beans.geometry.attributes.position
+    let atWall = 0, atTop = 0
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i) - height + .26, r = Math.hypot(p.getX(i), p.getZ(i))
+      const inside = y < .189 ? .0265 + 1.5 * (y - .187) : y < .2125 ? .0295 + (y - .189) * .0176 / .0235 : Math.min(.0476, .0471 + .25 * (y - .2125))
+      assert.ok(r < inside * Math.cos(Math.PI / segments) && y < .2375)
+      if (y > .214 && y < .226 && r > .043) atWall++
+      if (y > .2295 && r > .005) atTop++
+    }
+    assert.ok(atWall > 10 && atTop > 3)
+    if (limit) {
+      assert.ok(root.children.reduce((sum, mesh) => sum + mesh.geometry.index.count / 3, 0) <= limit)
+      assert.equal(beans.geometry.attributes.color, undefined)
+    }
+  }
+})
+
+test('brushed housing has level grain and the roast has a broken pale crease', () => {
+  const { roughnessMap } = espresso().root.getObjectByName('Housing').material
+  const lines = roughnessMap.image.data.filter((_, i) => i % 4 === 1)
+  assert.ok(new Set(lines).size > 8)
+  for (let i = 0; i < lines.length; i++) assert.equal(lines[i], lines[i - i % 128])
+  for (const roast of ['light', 'medium', 'dark']) {
+    const m = bean({ roast }).root.children[0].material
+    const stripe = m.map.image.data.filter((_, i) => i % 512 === 43 * 4)
+    assert.ok(Math.max(...stripe) - Math.min(...stripe) > 60)
+    assert.ok(m.roughness >= .7 && m.roughnessMap)
+    assert.equal(bean({ roast, segments: 16 }).root.children[0].material.map, null)
+  }
+})
