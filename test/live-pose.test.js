@@ -149,6 +149,27 @@ test('an ankle crossed over the other uncrosses on the way up', () => {
   near(over(), live.feet.left.x - live.feet.right.x, .002)
 })
 
+test('the skinned sole follows the floor and requested lift through push-off (#332)', () => {
+  for (const figure of [0, 1]) for (const shoeStyle of ['classic', 'heels']) {
+    const live = person({ figure, shoeStyle, hold: 'left', grip: .033 }), { mesh } = live
+    const { skinIndex, skinWeight } = mesh.geometry.attributes
+    for (const side of ['left', 'right']) {
+      const pose = poseOf(live, { risen: 1, afoot: 1 }), vertices = [], point = v()
+      const shoe = new Set([side + 'Foot', side + 'Toes'])
+      for (let i = 0; i < skinIndex.count; i++) for (let k = 0; k < 4; k++) {
+        if (skinWeight.getComponent(i, k) > .5 && shoe.has(mesh.skeleton.bones[skinIndex.getComponent(i, k)].name)) vertices.push(i)
+      }
+      for (const flex of [1, 0, .5]) for (const pitch of [.6, .45, .3, .15, 0, -.2, .75]) for (const lift of [0, .06]) {
+        Object.assign(pose.feet[side], { pitch, flex, lift })
+        show(live, pose)
+        let low = Infinity
+        for (const i of vertices) low = Math.min(low, mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld).y)
+        near(low, lift, .0005, JSON.stringify({ figure, shoeStyle, side, pitch, flex, lift }))
+      }
+    }
+  }
+})
+
 test('a standing sole stays on the floor when its neighbour rests on a rail (#330)', () => {
   for (const figure of [0, 1]) {
     const live = person({ figure }), { mesh } = live

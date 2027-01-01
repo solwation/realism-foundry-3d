@@ -64,6 +64,38 @@ export function ankleHeight({ sole, heel, ball, toe }, pitch, flex) {
   return sole*Math.cos(pitch) + Math.max(-heel*up, ball*up, ball*up + (toe - ball)*Math.sin(pitch*(1 - flex)))
 }
 
+// Yaw leaves the height unchanged. Split each sole vertex into the part rotated
+// at the ankle and the part rotated about the toe joint, including its height.
+// Store the coefficients once so a step needs no bone updates or vertex allocations.
+function rollingSole(parts, rest, side) {
+  const ankle = rest.get(side + 'Foot'), toes = rest.get(side + 'Toes')
+  const samples = []
+  for (const { geometry, skeleton } of parts) {
+    const { position, skinIndex, skinWeight } = geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      let foot = 0, toe = 0
+      for (let k = 0; k < 4; k++) {
+        const name = skeleton.bones[skinIndex.getComponent(i, k)].name
+        if (name === side + 'Foot') foot += skinWeight.getComponent(i, k)
+        if (name === side + 'Toes') toe += skinWeight.getComponent(i, k)
+      }
+      if (foot + toe < .5) continue
+      const y = position.getY(i), z = position.getZ(i)
+      const dy = toe*(toes.y - y), dz = toe*(z - toes.z)
+      samples.push(ankle.y - y - dy, z - ankle.z - dz, dy, dz)
+    }
+  }
+  return (pitch, flex) => {
+    const tip = pitch > 0 ? pitch*(1 - flex) : pitch
+    const c = Math.cos(pitch), s = Math.sin(pitch), ct = Math.cos(tip), st = Math.sin(tip)
+    let high = 0
+    for (let i = 0; i < samples.length; i += 4) {
+      high = Math.max(high, c*samples[i] + s*samples[i + 1] + ct*samples[i + 2] + st*samples[i + 3])
+    }
+    return high
+  }
+}
+
 const foot = () => ({ ankle: null, x: 0, z: 0, yaw: 0, pitch: 0, flex: 0, lift: 0 })
 const hand = () => ({ at: v(), wrist: null, turn: q(), open: 0, grasp: null, fitted: false, radius: .035, taper: 0, gesture: null, round: null, elbow: v(0, -1, 0), rests: 0, lap: 0, along: v(0, -1, 0), facing: v(0, 0, -1), swing: 0, pinch: -1, thickness: .006 })
 /** What livePose takes. Keep one for each person and change it every frame. RECIPES.md says what each number does. */
@@ -180,7 +212,11 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
   }
 
   // Where the ankles are over the shoes, and how long those are.
-  const soles = (figurePart(root, 'Soles') ?? figurePart(root, 'Shoes') ?? figurePart(root, 'Feet')).geometry.attributes.position, ankle = p.rest.get('leftFoot')
+  const bottom = figurePart(root, 'Soles') ?? figurePart(root, 'Shoes') ?? figurePart(root, 'Feet')
+  const soles = bottom.geometry.attributes.position, ankle = p.rest.get('leftFoot')
+  // The exposed instep of a high heel can dip below the sole as the toes flex.
+  const contact = [bottom, figurePart(root, 'Instep')].filter(Boolean)
+  const support = Object.fromEntries(sides.map(side => [side, rollingSole(contact, p.rest, side)]))
   let back = Infinity, front = -Infinity, width = 0
   for (let i = 0; i < soles.count; i++) {
     const z = soles.getZ(i)
@@ -256,7 +292,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
   }
 
   function ankleTarget(side, { x, z, pitch, flex, lift }, afoot) {
-    place.set(x, ankleHeight(shoe, pitch, flex) + lift, z)
+    place.set(x, (pitch ? support[side](pitch, flex) : shoe.sole) + lift, z)
     if (sat && afoot < 1) place.lerp(sat.feet[side], 1 - afoot)
     return place
   }
