@@ -757,6 +757,7 @@
         "glassesColour":{"enum":["black","tortoise","navy","burgundy","crystal","gold","silver"],"default":"black","when":{"glasses":["round","square","aviator"]}},
         "lenses":{"enum":["clear","dark"],"default":"clear","when":{"glasses":["round","square","aviator"]}},
         "shoes":{"type":"colour","enum":["white","charcoal","navy","blue","teal","green","sand","ochre","red","purple","denim","black","dark-green","wine","plum","orange","brown","grey"],"default":"charcoal"},
+        "shoeStyle":{"enum":["trainers","leather"],"default":"trainers"},
         "shoeSize":{"min":0.92,"max":1.08,"default":1,"unit":"ratio"},
         "shoeDetail":{"enum":["high","low"],"default":"high","when":{"detail":["high"]}},
         "stand":{"enum":["flat","ramp","step","seat"],"default":"flat"},

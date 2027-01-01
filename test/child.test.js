@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Ray, Vector3 } from 'three'
+import { Box3, Color, Ray, Raycaster, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { hit } from '../src/hats.js'
@@ -34,6 +34,7 @@ test('child stands on Y=0, defaults height by Snyder 1977 age medians, and repea
     assert.equal(childHeight(age), expected)
     const { root } = child({ age, hair: 'none' })
     assert.equal(root.name, 'Child')
+    assert.equal(root.getObjectByName('Shoes').material.name, 'trainers')
     near(boxOf(root).min.y, 0, 1e-5, `age ${age} floor`)
     near(boxOf(root.getObjectByName('Skin')).max.y, expected, 1e-5, `age ${age} crown`)
     root.traverse(({ name, geometry }) => {
@@ -86,7 +87,7 @@ test('child rejects adult traits, underwear, bare garments and out-of-range inpu
     { beardColour: 'brown' }, { moustacheColour: 'brown' }, { grey: 0.2 },
     { complexion: 'weathered' }, { hair: 'balding' },
     { shirt: 'none' }, { trousers: 'none' }, { shoes: 'none' }, { top: 'polo' },
-    { shoeStyle: 'heels' }, { shoeEU: 38 }, { heelRise: 0.03 },
+    { shoeStyle: 'classic' }, { shoeStyle: 'plain' }, { shoeStyle: 'heels' }, { shoeEU: 38 }, { heelRise: 0.03 },
     { tie: 'long' }, { scarf: 'loop' }, { earrings: 'studs' }, { headphones: 'over-ear' },
     { age: 3 }, { age: 15 }, { age: 8.5 }, { height: 0.95 }, { height: 1.65 }, { height: NaN },
     { seat: 0.20 }, { seat: 0.70 }, { hold: 'beer' }, { bogus: 1 }
@@ -154,6 +155,56 @@ test('child Idle, Walk, Run and Sit actions fit shorter legs and keep foot/seat 
       motion.reset()
     }
     assert.equal(root.getObjectByName('Seat'), undefined)
+  }
+})
+
+test('child leather shoes scale with the ankle and retain their colour and contact through poses and GLB', async () => {
+  installCanvas()
+  for (const detail of ['high', 'low']) for (const [age, height, shoeSize, shoes, seat] of [
+    [4, 1, .92, 'wine', .28], [9, 1.33, 1, '#884028', .36], [14, 1.6, 1.08, 'brown', .44]
+  ]) {
+    const { root } = child({ age, height, shoeSize, detail, shoes, shoeStyle: 'leather', skeleton: 'humanoid', bottom: age === 9 ? 'skirt' : 'trousers' })
+    const upper = root.getObjectByName('Shoes'), sole = boxOf(root.getObjectByName('Soles'))
+    assert.equal(upper.material.name, 'leather')
+    const expected = new Color(clothColours[shoes] ?? shoes), colour = upper.geometry.attributes.color
+    const dye = new Color().fromBufferAttribute(colour, 0)
+    // The polish shades each point of the upper without changing the dye.
+    near(dye.g/dye.r, expected.g/expected.r)
+    near(dye.b/dye.r, expected.b/expected.r)
+    // Both trouser cuffs and knit leggings break over the lower shoe.
+    const hem = boxOf(root.getObjectByName('Trousers')).min.y
+    assert.ok(hem > sole.max.y && hem < .025*height)
+    const length = sole.max.z - sole.min.z
+    assert.ok(length > .14*height*shoeSize && length < .17*height*shoeSize)
+    for (const side of ['left', 'right']) {
+      const ankle = root.getObjectByName(side + 'Foot').getWorldPosition(new Vector3())
+      assert.ok(Math.abs(boxOf(upper).max.y - ankle.y) < .01*height)
+      // A section below the ankle must have a wall on each side of the foot.
+      ankle.y = .024*height
+      for (const sign of [-1, 1]) {
+        const [wall] = new Raycaster(ankle, new Vector3(sign, 0, 0)).intersectObject(upper)
+        assert.ok(wall && wall.distance > .005*height && wall.distance < .03*height)
+      }
+    }
+    for (const y of soles(root)) near(y, 0)
+    for (const action of humanActions(root, { seat })) {
+      for (const t of [.25, .75, 1]) {
+        action.sample(t * action.duration)
+        const floor = Math.min(...soles(root))
+        assert.ok(floor >= -.001)
+        if (action.name !== 'Sit') near(floor, 0, .001)
+      }
+      action.reset()
+    }
+    if (age === 9) {
+      const bytes = await new GLTFExporter().parseAsync(root, { binary: true })
+      const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
+      const loaded = scene.getObjectByName('Shoes')
+      assert.ok(loaded.isSkinnedMesh)
+      assert.equal(loaded.material.name, 'leather')
+      assert.deepEqual(loaded.geometry.attributes.color.array, colour.array)
+      for (const y of soles(scene)) near(y, 0)
+    }
   }
 })
 

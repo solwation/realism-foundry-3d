@@ -375,7 +375,7 @@ function taperSleeves(shirt, mm) {
 // Under a shirt and at the waistband the cloth stays where it was fitted:
 // `cover` is the height of the shirt's hem.
 const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x-a)/(b-a))); return t*t*(3 - 2*t) }
-function* cutTrousers(piece, worn, size, cover, stored, spent) {
+function* cutTrousers(piece, worn, size, cover, stored, spent, hemOnly) {
   const g = piece.geometry, index = g.index.array, old = vertices(piece), n = old.length
   const { skinIndex, skinWeight } = g.attributes
   const feet = worn.flatMap(vertices), drops = worn.map(part => onCloth(part).cast)
@@ -574,7 +574,11 @@ function* cutTrousers(piece, worn, size, cover, stored, spent) {
     cut[i].z += aside*folds[2*i+1]
   }
   const { position } = g.attributes
-  for (let i = 0; i < n; i++) position.setXYZ(i, cut[i].x, cut[i].y, cut[i].z)
+  for (let i = 0; i < n; i++) {
+    // Under a skirt the leggings keep their original fit above the ankle.
+    const p = hemOnly ? cut[i].lerp(old[i], smooth(old[i].y, 100*mm, 240*mm)) : cut[i]
+    position.setXYZ(i, p.x, p.y, p.z)
+  }
   position.needsUpdate = true
   g.computeVertexNormals()
 }
@@ -741,7 +745,7 @@ function* sewTrousers(part, piece, cast, size, jeans, hem, spent) {
 const roundNecked = top => top === 't-shirt' || top === 'long-sleeve'
 
 /** A turned and stitched edge along the rim of a piece of cloth. */
-export function* bindRim(part, ties, piece, points, ring, { dye, detail, width }, each, spent) {
+export function* bindRim(part, ties, piece, points, ring, { dye, detail, width, offset = 0 }, each, spent) {
   const { normal, skinIndex, skinWeight } = piece.geometry.attributes
   const length = ring.length, run = [0]
   for (const [k, i] of ring.entries()) run.push(run[k] + points[i].distanceTo(points[ring[(k+1)%length]]))
@@ -756,7 +760,7 @@ export function* bindRim(part, ties, piece, points, ring, { dye, detail, width }
     const profile = detail === 'low' ? [[0, 0, .76], [1, 1.8, .91]] : [[0, 0, .52], [0, 1.5, .76], [.2, 2, 1], [.85, 1.8, .91], [1, -.4, .55]]
     for (const [j, [v, lift, tone]] of profile.entries()) {
       const a = ties.length, b = a - profile.length
-      part.position.push(...p.clone().addScaledVector(out, lift/1000).addScaledVector(inside, v*width).toArray())
+      part.position.push(...p.clone().addScaledVector(out, (lift + offset)/1000).addScaledVector(inside, v*width).toArray())
       part.colours.push(...dye.clone().multiplyScalar(tone).toArray())
       part.uv.push(run[k]*stitches/run[length], v)
       each?.(a, p)
@@ -769,13 +773,13 @@ export function* bindRim(part, ties, piece, points, ring, { dye, detail, width }
 // Fold back each raw opening onto the garment along its local tangent plane.
 // Use a single draw for all turned edges. The duplicated last column closes
 // the stitch repeat without changing the source cut or splitting its weights.
-export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, trousers, trouserDetail, detail, tank, shorts }, stored, tucked, spent, tuckedTrousers = false) {
+export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, trousers, trouserDetail, detail, tank, shorts, shoeStyle }, stored, tucked, spent, tuckedTrousers = false) {
   const size = height/1.75, thread = [], cuffs = [], swing = []
   const legs = root.getObjectByName('Trousers'), shirt = root.getObjectByName('Shirt')
   const cover = shirt && !tuckedTrousers ? Math.min(...vertices(shirt).map(p => p.y)) : Infinity
   if (shirt) drapeShirt(shirt, size/1000)
   if (shirt && jacket === 'none' && (top === 'button-up' ? sleeves === 'long' : top !== 't-shirt' && top !== 'polo')) taperSleeves(shirt, size/1000)
-  if (legs && !tucked) yield* cutTrousers(legs, ['Shoes', 'Instep', 'Feet'].flatMap(name => root.getObjectByName(name) ?? []), size, cover, stored, spent)
+  if (legs && (!tucked || shoeStyle === 'leather')) yield* cutTrousers(legs, ['Shoes', 'Instep', 'Feet'].flatMap(name => root.getObjectByName(name) ?? []), size, cover, stored, spent, tucked)
   let front
   const part = { position: [], colours: [], uv: [], index: [] }, ties = []
   for (const name of ['Shirt', 'Trousers', 'SportsTop', 'Briefs']) {
@@ -810,7 +814,11 @@ export function* bindEdges(root, mesh, { top, sleeves, pattern, jacket, height, 
       // At room distance the trousers end just above the shirt's hem.
       if (name === 'Trousers' && shirt && !tuckedTrousers && detail === 'low' && centre.y === highest) continue
       const dye = name === 'Shirt' && pattern === 'two-tone' && ring !== bottom && centre.y < highest ? secondYarn(piece.material.color) : piece.material.color
-      yield* bindRim(part, ties, piece, points, ring, { dye, detail, width: name === 'SportsTop' || name === 'Briefs' ? .006 : .011 }, paint && ((a, p) => thread.push([paint, a, p])), spent)
+      // The short leggings curve sharply over a low shoe. Scale their binding
+      // to the leg and offset the thread so it clears the bend.
+      const ankle = name === 'Trousers' && centre.y < highest && tucked && shoeStyle === 'leather'
+      const width = name === 'SportsTop' || name === 'Briefs' ? .006 : ankle ? .011*size : .011
+      yield* bindRim(part, ties, piece, points, ring, { dye, detail, width, offset: ankle ? 1 : 0 }, paint && ((a, p) => thread.push([paint, a, p])), spent)
     }
   }
   // Twin-needle topstitch, with a dark entry point and the glint of thread.

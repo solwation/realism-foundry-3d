@@ -626,7 +626,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
     eyebrowColour: 'followHair', eyes: 'brown', top: 't-shirt', pattern: 'plain', shirt: 'teal',
     sleeves: 'rolled', jacket: 'none', jacketColour: 'navy', jacketPattern: 'plain', lapelColour: 'jacket', waistcoat: 'none',
     trousers: 'denim', shoes: 'charcoal', bottom: 'trousers', skirt: 'navy', skirtPattern: 'plain',
-    shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high',
+    shoeStyle: 'trainers', shoeDetail: 'high', trouserDetail: 'high', hat: 'none', hatColour: 'green', hatDetail: 'high',
     partyPattern: 'dots', eyeDetail: 'high', glasses: 'none', glassesColour: 'black', lenses: 'clear',
     stand: 'flat', hold: 'none', skeleton: 'none', animation: 'none', expressions: 'none', meshes: 'parts',
     ...Object.fromEntries(Object.entries(childRanges).map(([key, [,, value]]) => [key, value])) }
@@ -645,7 +645,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
   for (const key of ['shirt', 'trousers', 'shoes', 'skirt', 'hatColour', 'jacketColour']) {
     if (clothHex(o[key]) === null) throw RangeError(`Unknown ${key}: ${o[key]}`)
   }
-  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil', 'santa', 'knit'],
+  for (const [key, choices] of Object.entries({ detail: ['high', 'low'], meshes: ['parts', 'merged'], animation: ['none', 'walk'], expressions: ['none', 'live'], shoeStyle: ['trainers', 'leather'], shoeDetail: ['high', 'low'], trouserDetail: ['high', 'low'], eyeDetail: ['high', 'low'], hat: ['none', 'felt', 'tuft', 'party', 'foil', 'santa', 'knit'],
     partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'], hatDetail: ['high', 'low'], hairDetail: ['high', 'low'], top: ['t-shirt', 'tank-top', 'long-sleeve', 'button-up', 'hoodie'], sleeves: ['rolled', 'elbow', 'long'], jacket: jacketCuts, jacketPattern: ['plain', 'stripes', 'checks', 'marl'], pattern: ['plain', 'stripes', 'checks', 'marl', 'two-tone'],
     bottom: skirtCuts, skirtPattern: ['plain', 'stripes', 'checks', 'marl'], glasses: glassesShapes, glassesColour: Object.keys(frameColours), lenses: ['clear', 'dark'] })) {
     if (!choices.includes(o[key])) throw RangeError(`Unknown ${key}: ${o[key]}`)
@@ -658,7 +658,7 @@ export function* childSteps({ skinMap: photo, held, ...options } = {}, spent = n
   if (held && !['left', 'right', 'both'].includes(o.hold)) throw RangeError('Choose the hand that holds it: left, right or both')
   return yield* buildPerson({
     ...o, figure: .25, muscle: 0, beard: 'none', beardColour: 'followHair', moustacheColour: 'followHair', grey: 0,
-    complexion: 'random', shoeStyle: 'trainers', shoeEU: 0, heelRise: .036,
+    complexion: 'random', shoeEU: 0, heelRise: .036,
     headphones: 'none', headphonesColour: 'black', pocketSquare: 'none', pocketSquareColour: 'white', lapelFlower: 'none',
     tucked: 'no', braces: 'none', bracesColour: 'brown', tie: 'none', tieColour: 'navy', tiePattern: 'plain', tieAccent: 'auto', tieKnot: 'tie',
     scarf: 'none', scarfColour: 'red', scarfPattern: 'plain',
@@ -799,7 +799,8 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const skirt = skirted && (yield* fitSkirt(body, cuts, { list, carried, scale, height: o.height, dress, shirt }, spent))
   const joints = body.joints.map(([x, y, z]) => [x*scale, y*scale, z*scale])
   if (spent()) yield
-  const footwear = shoes && !classic && (yield* fitShoes(o, clothHex(o.shoes), points, parts, scale, joints, number, spent))
+  const lastScale = isChild && o.shoeStyle === 'leather' ? o.height/1.75 : 1
+  const footwear = shoes && !classic && (yield* fitShoes(o, clothHex(o.shoes), points, parts, scale, joints, number, spent, lastScale))
   if (spent()) yield
   if (classic) lastClassic(points, parts)
   const triangles = parts.flatMap(part => [...part.index])

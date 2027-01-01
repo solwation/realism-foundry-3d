@@ -292,11 +292,15 @@ to 14 whole years, `1.00–1.60` m tall, standing on `Y=0` facing `+Z`.
   and no bare body surface under clothes.
 - **Clothes & accessories:** `top` (`t-shirt`, `tank-top`, `long-sleeve`, `button-up`, `hoodie`), `sleeves` (`rolled`,
   `elbow`, `long` on `button-up`), `jacket` (`none`, `blazer`, `zip`, with `jacketColour` and
-  `jacketPattern`), `bottom` (`trousers`, `shorts`, `skirt`, `dress`), trainers (`shoes`,
-  `shoeSize`, `shoeDetail`), hair, skin tones, glasses, and hats use the same option
+  `jacketPattern`), `bottom` (`trousers`, `shorts`, `skirt`, `dress`), hair, skin tones, glasses,
+  and hats use the same option
   names as `human`, including all 18 named cloth colours and custom `#rrggbb` hex
   colours on cloth options (`shirt`, `trousers`, `skirt`, `shoes`, `jacketColour`,
   `hatColour`).
+- **Shoes:** `shoeStyle` defaults to `trainers`. Choose `leather` for the shared lace-up
+  shoe with its heel, upper and ankle opening scaled to the child's height. Both
+  styles take a named colour or `#rrggbb` in `shoes`, a relative `shoeSize` from
+  0.92 to 1.08 and `shoeDetail` (`high` or `low`). Whole-figure `low` uses low-detail shoes.
 - **Poses, actions & live face:** `stand` (`flat`, `ramp`, `step`, `seat` with `seat`
   in `0.26–0.60` m, default `0.36` m), `hold` (`none`, `left`, `right`, `both`,
   `left-mug`, `right-mug` — no alcohol), `skeleton: 'humanoid'`, `animation: 'walk'`,
