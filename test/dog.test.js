@@ -264,7 +264,10 @@ test('the seated Spitz keeps its curl outside the back throughout live and saved
         const gap = Math.min(...curl.map(projection)) - Math.max(...back.map(projection))
         assert.ok(gap > .005, detail + ' clearance at frame ' + frame + ': ' + gap)
         assert.ok(point('Tail6').y > point('Tail3').y)
-        if (frame === 6) assert.ok(Math.abs(point('Tail3').x) + Math.abs(point('Tail6').x) > .01)
+        if (frame === 6) {
+          assert.ok(Math.abs(point('Tail3').x) + Math.abs(point('Tail6').x) > .01)
+          assert.ok(Math.abs(point('Tail2').x) > .01)
+        }
       }
       wag.sample(Math.PI / 6)
       wag.reset()
@@ -401,4 +404,79 @@ test('a long coat is dense down to the legs and costs no more than before', asyn
     const file = await new GLTFExporter().parseAsync(root, { binary: true })
     assert.ok(file.byteLength <= bytes, detail + ' ' + file.byteLength)
   }
+})
+
+test('a raised tail swings from its base, including the seated curl', () => {
+  for (const breed of ['beagle', 'spitz']) {
+    const { joints, setPose } = dog({ breed, ...light })
+    for (const hips of breed === 'spitz' ? [1, 0] : [1]) {
+      const point = name => joints[name].getWorldPosition(new Vector3())
+      setPose({ hips })
+      const base = point('Tail1')
+      for (const side of [-1, 1]) {
+        setPose({ hips, wag: side*.5 })
+        near(point('Tail1').distanceTo(base), 0)
+        assert.ok(-side*point('Tail2').x > .01, breed + ' at hips ' + hips)
+        assert.ok(-side*point('Tail5').x > .03)
+      }
+    }
+  }
+})
+
+test('the merged dog follows the same bones and fits its world bounds in every pose', () => {
+  assert.throws(() => dog({ meshes: 'single' }), /meshes/)
+  const triangles = m => (m.geometry.index ?? m.geometry.attributes.position).count/3
+  const points = root => {
+    root.updateMatrixWorld(true)
+    const result = []
+    root.traverse(m => {
+      if (!m.isMesh || m.name === 'Coat') return
+      for (let i = 0; i < m.geometry.attributes.position.count; i++) result.push(m.getVertexPosition(i, new Vector3()).applyMatrix4(m.matrixWorld))
+    })
+    return result
+  }
+  for (const breed of kinds) for (const detail of ['light', 'full']) {
+    const options = { breed, detail, collar: breed === 'whippet' ? 'none' : 'blue' }
+    const skin = drain(dogSkinSteps(options))
+    const make = meshes => drain(dogSteps({ ...options, meshes }, () => true, skin))
+    const split = make('parts'), merged = make('merged'), meshes = []
+    merged.root.traverse(m => { if (m.isMesh) meshes.push(m) })
+    assert.deepEqual(meshes.map(m => m.name), ['Coat', 'Parts'])
+    assert.equal(meshes[0].skeleton, meshes[1].skeleton)
+    let count = 0
+    split.root.traverse(m => { if (m.isMesh) count += triangles(m) })
+    assert.equal(triangles(meshes[0]) + triangles(meshes[1]), count)
+    for (const model of [split, merged]) {
+      model.root.position.set(1, -.4, 2)
+      model.root.rotation.y = .7
+      model.root.scale.set(.9, 1, 1.1)
+    }
+    const out = new Box3()
+    for (const pose of Object.values(poses)) {
+      for (const model of [split, merged]) {
+        model.setPose({ ...pose, wag: .3, turn: .23, jaw: .4 })
+        assert.equal(model.box(out), out)
+        assert.ok(out.clone().expandByScalar(1e-6).containsBox(boxOf(model)), breed + ' ' + detail)
+      }
+      const before = points(split.root), after = points(merged.root)
+      assert.equal(after.length, before.length)
+      assert.ok(after.every((p, i) => p.distanceTo(before[i]) < 1e-6))
+    }
+  }
+})
+
+test('the two draws and their finishes survive a GLB round trip', async () => {
+  installCanvas()
+  const { root } = dog({ breed: 'spitz', meshes: 'merged', pose: 'sitting', ...light })
+  const { meshes, problems } = await inspect(new Uint8Array(await new GLTFExporter().parseAsync(root, { binary: true })))
+  assert.deepEqual(problems, [])
+  assert.equal(meshes.length, 2)
+  const { material } = meshes.find(m => m.name === 'Parts')
+  assert.ok(material.roughnessMap && material.metalnessMap && material.specularIntensityMap)
+  const { rows, width } = material.roughnessMap.userData
+  const pixels = root.getObjectByName('Parts').material.roughnessMap.image.data
+  assert.equal(4*width, pixels.length)
+  // PNG Sub filter. Each channel stores its difference from the preceding pixel.
+  assert.equal(rows[0], 1)
+  for (let i = 0; i < pixels.length; i++) assert.equal(rows[i + 1], (pixels[i] - (pixels[i - 4] ?? 0)) & 255)
 })

@@ -35,7 +35,9 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     const start = part.quaternion.clone()
     return t => {
       part.quaternion.copy(start)
-      if (t !== null) part[axis](angle(t))
+      if (t === null) return
+      if (axis.isVector3) part.rotateOnWorldAxis(axis, angle(t))
+      else part[axis](angle(t))
     }
   }
   function lift(name, distance) {
@@ -174,7 +176,9 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
       }
     } else {
       // A GLB carries just the bones in the saved pose, without the solver.
-      demo('Wag tail', turn('Tail1', 'rotateY', t => .4 * sin(9 * t)))
+      const high = options.breed === 'spitz' ? options.pose !== 'sleeping'
+        : (options.breed ?? 'beagle') === 'beagle' && (options.pose ?? 'standing') === 'standing'
+      demo('Wag tail', turn('Tail1', high ? new Vector3(0, 0, 1) : 'rotateY', t => .4 * sin(9 * t)))
       if (options.pose !== 'sleeping') demo('Look around', turn('Nape', 'rotateY', t => .28 * sin(t)), turn('Head', 'rotateY', t => .3 * sin(t)))
     }
   }

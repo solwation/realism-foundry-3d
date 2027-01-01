@@ -123,6 +123,10 @@ export function rigOf(breed, frame, scale) {
     // A curled tail follows the seated pelvis. Bend and wag in its frame,
     // then rotate the whole arc so its tip stays behind the rising back.
     const curl = b.tail.curl && sit ? turnX(-sit*slope) : null
+    // Yaw alone twists an upright tail in place. Roll the raised arc sideways
+    // in the frame of the pelvis, fading out as the tail settles on the floor.
+    const high = b.tail.curl ? ease(p.look) : ease((up[5] - .5)*2)*ease((hips - .7)/.3)
+    const sway = p.wag && high ? new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), high*p.wag*(b.tail.curl ? .8 : 1)) : null
     let q = world.Hips, at = 0, last = -slope
     for (let i = 0; i < 6; i++) {
       const name = 'Tail' + (i + 1), was = rest['Tail' + (i + 2)] ?? new Vector3(...tail[6]), dir = was.clone().sub(rest[name]), l = dir.length()
@@ -133,12 +137,14 @@ export function rigOf(breed, frame, scale) {
       const ground = b.tail.r[0] + (b.tail.r[1] - b.tail.r[0])*((i + 1)/6)**.8 + .2
       const rise = Math.max(mix(up[i], flat, curl ? seated - sit : seated), Math.asin(clamp((ground - place[name].y)/l, -1, .9)))
       at += seated*.24*(b.tail.curl ? 1 - p.look : 1)*(i > 0)
-      const swing = at + p.wag*(.25 + .75*(i/5))
+      const swing = at + p.wag*(1 - high*(b.tail.curl ? 1 : .5))*(.25 + .75*(i/5))
       const next = new Vector3(-Math.sin(swing)*Math.cos(rise), Math.sin(rise), -Math.cos(swing)*Math.cos(rise))
       const orientation = between(dir, X, next, new Vector3(Math.cos(swing), 0, -Math.sin(swing)))
       set(name, curl ? orientation.premultiply(curl) : orientation)
       q = world[name]
     }
+
+    if (sway) joints.Tail1.quaternion.premultiply(sway)
 
     // Legs. Opposite diagonals step together. The planted half cancels the travel.
     for (const [side, s] of [['Left', 1], ['Right', -1]]) {

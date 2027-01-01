@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Ray, SkinnedMesh, Sphere, Triangle, Uint16BufferAttribute, Uint8BufferAttribute, Vector3 } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Ray, SkinnedMesh, Sphere, Triangle, Uint16BufferAttribute, Uint8BufferAttribute, Vector3 } from 'three'
 import { breeds, partsOf } from './dog-body.js'
 import { coarse, details, dogSkinSteps, edgesOf, spread } from './dog-skin.js'
 import { coats, hairMaps, noise, painter, random } from './dog-coat.js'
@@ -65,6 +65,93 @@ function lowestOf(mesh) {
   return low
 }
 
+/** Leave the textured coat intact. All the other surfaces share one draw, including
+ * rigid parts such as teeth which follow a single joint. Each part samples one
+ * texel in the standard glTF roughness (G), metalness (B) and specular (A) maps. */
+function* mergeParts(root, coat, spent) {
+  const parts = [], { bones, boneInverses } = coat.skeleton
+  root.traverse(m => { if (m.isMesh && m !== coat) parts.push(m) })
+  const count = parts.reduce((n, m) => n + m.geometry.attributes.position.count, 0)
+  const position = new Float32Array(3*count), normal = new Float32Array(3*count), color = new Float32Array(3*count)
+  const uv = new Float32Array(2*count), indices = new Uint16Array(4*count), weights = new Uint8Array(4*count)
+  const pixels = new Uint8Array(4*parts.length), faces = [], v = new Vector3()
+  let offset = 0
+  for (const [k, part] of parts.entries()) {
+    const { geometry, material } = part, { attributes: a, index } = geometry
+    const n = a.position.count
+    pixels.set([255, ...[material.roughness, material.metalness, material.specularIntensity ?? 1].map(x => Math.round(x*255))], 4*k)
+    normal.set(a.normal.array, 3*offset)
+    if (part.isSkinnedMesh) {
+      position.set(a.position.array, 3*offset)
+      indices.set(a.skinIndex.array, 4*offset)
+      weights.set(a.skinWeight.array, 4*offset)
+    } else {
+      // ride() stores points relative to the joint. Rest rotations are all identity.
+      const joint = bones.indexOf(part.parent), origin = new Vector3().setFromMatrixPosition(boneInverses[joint]).negate()
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(a.position, i).add(origin).toArray(position, 3*(offset + i))
+        indices[4*(offset + i)] = joint
+        weights[4*(offset + i)] = 255
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      if (!(i % 512) && spent()) yield
+      const j = offset + i
+      if (a.color) v.fromBufferAttribute(a.color, i)
+      else v.setScalar(1)
+      color[3*j] = v.x*material.color.r
+      color[3*j + 1] = v.y*material.color.g
+      color[3*j + 2] = v.z*material.color.b
+      uv[2*j] = (k + .5)/parts.length
+      uv[2*j + 1] = .5
+    }
+    for (let i = 0; i < (index?.count ?? n); i++) faces.push(offset + (index ? index.array[i] : i))
+    offset += n
+    part.removeFromParent()
+    geometry.dispose()
+    material.dispose()
+  }
+  const g = new BufferGeometry()
+  g.setIndex(faces)
+  for (const [name, array, size] of [['position', position, 3], ['normal', normal, 3], ['color', color, 3], ['uv', uv, 2],
+    ['skinIndex', indices, 4], ['skinWeight', weights, 4]]) g.setAttribute(name, new BufferAttribute(array, size, array === weights))
+  const map = new DataTexture(pixels, parts.length, 1)
+  map.needsUpdate = true
+  const mesh = new SkinnedMesh(g, new MeshPhysicalMaterial({ name: 'Dog parts', vertexColors: true, metalness: 1,
+    roughnessMap: map, metalnessMap: map, specularIntensityMap: map }))
+  mesh.name = 'Parts'
+  mesh.bind(coat.skeleton, coat.bindMatrix)
+  mesh.boundingBox = coat.boundingBox.clone()
+  mesh.boundingSphere = coat.boundingSphere.clone()
+  root.add(mesh)
+}
+
+/** A weighted vertex lies inside the union's bounding box if every joint that
+ * influences it includes the vertex. Scan once, then transform just the boxes. */
+function boundsOf(root, skeleton, meshes) {
+  const { bones, boneInverses } = skeleton
+  const local = bones.map(() => new Box3()), v = new Vector3()
+  for (const mesh of meshes) {
+    const { position, skinIndex, skinWeight } = mesh.geometry.attributes
+    if (!mesh.isSkinnedMesh) {
+      const box = local[bones.indexOf(mesh.parent)]
+      for (let i = 0; i < position.count; i++) box.expandByPoint(v.fromBufferAttribute(position, i))
+    } else {
+      for (let i = 0; i < position.count; i++) for (let j = 4*i; j < 4*i + 4; j++) if (skinWeight.array[j]) {
+        const k = skinIndex.array[j]
+        local[k].expandByPoint(v.fromBufferAttribute(position, i).applyMatrix4(boneInverses[k]))
+      }
+    }
+  }
+  const box = new Box3()
+  return out => {
+    root.updateWorldMatrix(true, true)
+    out.makeEmpty()
+    for (let i = 0; i < bones.length; i++) out.union(box.copy(local[i]).applyMatrix4(bones[i].matrixWorld))
+    return out
+  }
+}
+
 const bare = { nose: 1, pad: 1, gum: 1 }
 export const poses = {
   standing: {}, sitting: { hips: 0 }, lying: { hips: 0, chest: 0 }, sleeping: { hips: 0, chest: 0, look: 0, eyes: 0 }
@@ -80,20 +167,21 @@ function* skinFor(breed, detail, spent) {
   return last
 }
 
-/** One dog, facing +Z with the paws on Y=0. Returns { root, joints, setPose, withers }.
+/** One dog, facing +Z with the paws on Y=0. Returns { root, joints, setPose, withers, box }.
  * joints holds the named bones. setPose moves the whole dog and keeps its feet on the ground. */
 export function dog(options) { return drain(dogSteps(options)) }
 
 /** The same dog for a host that spreads the work over several frames. It yields wherever `spent()` is true.
  * `made` is what `dogSkinSteps` in dog-skin.js made of the same breed and detail, a good half of the work, perhaps in a worker. */
 export function* dogSteps(options = {}, spent = never, made) {
-  const o = { breed: 'beagle', coat: 'usual', size: 1, pose: 'standing', collar: 'leather', mouth: 0, detail: 'full' }
+  const o = { breed: 'beagle', coat: 'usual', size: 1, pose: 'standing', collar: 'leather', mouth: 0, detail: 'full', meshes: 'parts' }
   for (const [key, value] of Object.entries(options)) {
     if (!Object.hasOwn(o, key)) throw RangeError('Unknown option: ' + key)
     if (value !== undefined) o[key] = value
   }
   const { breed, coat, size, pose, collar, mouth, detail } = o
   known('breed', breed, breeds); known('coat', coat, { usual: 1, ...coats }); known('pose', pose, poses); known('collar', collar, collarColours); known('detail', detail, details)
+  known('meshes', o.meshes, { parts: 1, merged: 1 })
   within('size', size, .7, 1.3); within('mouth', mouth, 0, 1)
 
   const b = breeds[breed], look = coat === 'usual' ? b.coat : coat, colours = coats[look], light = detail === 'light'
@@ -680,8 +768,15 @@ export function* dogSteps(options = {}, spent = never, made) {
   }
   low.floor = floor/scale
   rig.pose(chosen)
+  if (o.meshes === 'merged') yield* mergeParts(root, coatMesh, spent)
+  const meshes = []
+  root.traverse(m => { if (m.isMesh) meshes.push(m) })
+  let bounds
   root.userData = { breed, coat: look, withers }
-  return { root, joints: rig.joints, withers, setPose(next = {}) {
+  return { root, joints: rig.joints, withers, box(out = new Box3()) {
+    bounds ??= boundsOf(root, rig.skeleton, meshes)
+    return bounds(out)
+  }, setPose(next = {}) {
     for (const [key, value] of Object.entries(next)) {
       if (!Object.hasOwn(resting, key)) throw RangeError('Unknown movement: ' + key)
       if (!Number.isFinite(value)) throw RangeError('Expected a number for ' + key)

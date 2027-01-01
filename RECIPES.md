@@ -3535,6 +3535,10 @@ npm run make -- dog visitor.glb '{"breed":"dachshund","pose":"sitting","collar":
 - **mouth** opens the jaw from 0 to 1, with teeth and tongue inside.
 - **detail** is `full`, about 50,000 triangles, or `light`, about 15,000, for a phone or a
   dog across the room.
+- **meshes** defaults to `parts`, with each eye, lid, claw group and accessory named.
+  Choose `merged` for two draws. `Coat` keeps its hair maps. `Parts` holds the other
+  surfaces on the same skeleton. A small texture stores roughness, metalness and
+  specular strength for each surface, so the finishes travel with a GLB.
 
 ### Proportions
 
@@ -3588,13 +3592,22 @@ const steps = dogSteps({ breed: 'spitz', detail: 'light' }, spent, skin)
 
 ```js
 import { dog } from './src/realism-foundry-3d/dog.js'
-const { root, joints, setPose, withers } = dog({ breed: 'whippet', pose: 'lying', detail: 'light' })
+const { root, joints, setPose, withers, box } = dog({
+  breed: 'spitz', pose: 'sitting', detail: 'light', meshes: 'merged'
+})
 scene.add(root)
 setPose({ look: 1, wag: .4 * Math.sin(12 * time) })
+const bounds = box()
 ```
 
 `setPose` places the whole dog from the numbers you give, and takes the rest from the
 **pose** it was made with. The same numbers always give the same dog, so any moment can be shown.
+An upright tail swings from the base. A seated spitz swings its curl in the frame of the pelvis.
+
+`box()` returns a conservative world-space Three.js `Box3` in metres for the current pose.
+It includes the dog's hair, collar and tag. It scans vertices on first use and then updates
+one box per joint. Call `box(bounds)` to reuse the result after moving the dog or its parent.
+For an exact but slower fit, update the world matrices and use `new Box3().setFromObject(root, true)`.
 
 | Number | Meaning |
 | --- | --- |
