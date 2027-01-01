@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, Raycaster, Vector3 } from 'three'
-import { human } from '../src/people.js'
+import { child, human } from '../src/people.js'
 
 const part = (root, name) => root.getObjectByName(name)
 const bounds = mesh => new Box3().setFromObject(mesh, true)
@@ -102,6 +102,35 @@ test('fabric colours and repeats travel with a shirt in glTF attributes', () => 
   }
   assert.equal(textures.size, 3)
   for (const invalid of [{ top: 'none' }, { shirt: ['none'] }, { top: ['polo'] }, { pattern: 'toString' }]) assert.throws(() => human(invalid), RangeError)
+})
+
+test('a two-tone top has both sleeves in the second colour and the body in the first', () => {
+  const people = [[human, {}, 't-shirt'], [human, { figure: 0, weight: 1, age: 80 }, 'long-sleeve'], [human, { weight: -1 }, 'polo'], [human, { stand: 'seat' }, 'button-up'], [human, { figure: 0, bottom: 'skirt' }, 'roll-neck'], [child, { age: 4 }, 'hoodie'], [child, { age: 12 }, 't-shirt']]
+  for (const [make, body, top] of people) for (const detail of ['high', 'low']) {
+    const options = { ...body, top, detail, hair: 'none', shirt: 'red' }, what = JSON.stringify(options)
+    const plain = part(make(options).root, 'Shirt').geometry, { root } = make({ ...options, pattern: 'two-tone' }), shirt = part(root, 'Shirt'), { position, uv } = shirt.geometry.attributes
+    assert.deepEqual(position.array, plain.attributes.position.array, what)
+    const edges = new Map(), index = shirt.geometry.index.array, { min, max } = bounds(shirt), tall = max.y - min.y
+    for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
+      const a = index[i + k], b = index[i + (k + 1)%3], key = Math.min(a, b) + ' ' + Math.max(a, b)
+      edges.set(key, (edges.get(key) ?? 0) + 1)
+    }
+    const rims = [...edges].filter(([, n]) => n === 1).flatMap(([key]) => key.split(' ').map(Number)), counts = { left: 0, right: 0, body: 0 }
+    for (const i of rims) {
+      const x = position.getX(i), y = position.getY(i), sleeve = Math.abs(x) > .25*(max.x - min.x) && y > min.y + .4*tall
+      // The edge of a seated or tucked hem is part of the body, like the neck.
+      assert.equal(uv.getX(i) > .5, sleeve, `${[x, y]} ${what}`)
+      counts[!sleeve ? 'body' : x > 0 ? 'left' : 'right']++
+    }
+    assert.ok(Math.min(...Object.values(counts)) > 20, JSON.stringify(counts) + what)
+    for (let i = 0; i < position.count; i++) if (Math.abs(position.getX(i)) < .2*(max.x - min.x)) assert.ok(uv.getX(i) < .5, `body at ${[position.getX(i), position.getY(i)]} ${what}`)
+    const { data, width } = shirt.material.map.image, [body1, sleeve1] = [0, 4*(width - 1)].map(i => [...data.slice(i, i + 3)])
+    assert.equal(shirt.material.map.name, 'two-tone')
+    assert.ok(Math.hypot(...body1.map((c, k) => c - sleeve1[k])) > 80, 'the two colours differ clearly')
+    if (part(root, 'Sleeves')) assert.ok(part(root, 'Sleeves').material.map === shirt.material.map && part(root, 'Sleeves').geometry.attributes.uv.array.every((u, i) => i%2 || u > .9), what)
+  }
+  const { root } = human({ detail: 'low', meshes: 'merged', skeleton: 'humanoid', pattern: 'two-tone' })
+  root.traverse(mesh => mesh.geometry && assert.ok(mesh.geometry.attributes.uv.array.every(Number.isFinite)))
 })
 
 test('shirt seams stay joined on a seated figure and follow animated arms', () => {

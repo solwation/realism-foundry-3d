@@ -2477,7 +2477,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   Without a shirt it is left out. See [Jackets, roll-neck and long sleeves](#jackets-roll-neck-and-long-sleeves).
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on `t-shirt`, `long-sleeve`, `polo`,
   `button-up`, `roll-neck` or `hoodie`. The second yarn comes from **shirt**. The folded collar, placket, hood,
-  pocket and hem stay solid.
+  pocket and hem stay solid. `two-tone` gives the sleeves the second yarn, with the seam at the shoulder.
 - **hat** defaults to `none`. For felt, choose `felt` with a feather or `tuft` with a brush.
   Choose `santa` for red cloth with a cream fur brim and pompom. Its fixed colours ignore
   **hatColour**. **hatSize** scales the droop and pompom while the band still fits the head.
