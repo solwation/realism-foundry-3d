@@ -4251,6 +4251,7 @@ to a cache outside the repository. Improve the shared surface there, the face in
 
 ```sh
 npm run make -- butterfly wings.glb '{"species":"peacock","pose":"flap"}'
+npm run make -- mussel blue.glb '{"species":"blue","pose":"open"}'
 npm run make -- mussel shell.glb '{"pose":"ajar","detail":"light"}'
 ```
 
@@ -4264,7 +4265,7 @@ sizes below are estimates for close views. Scale the root for game visibility.
 | Brimstone | 56 span | 368 | 202 |
 | Small tortoiseshell | 50 span | 760 | 370 |
 | Mussel shut | 75 long | 1,472 | 168 |
-| Mussel ajar | 75 before opening | 3,008 | 400 |
+| Mussel ajar or open | 75 before opening | 3,008 | 400 |
 
 Butterfly faces +Z. Choose peacock (default), brimstone or tortoiseshell
 for species and open (default), closed or flap for pose. Call fold with
@@ -4272,9 +4273,10 @@ for species and open (default), closed or flap for pose. Call fold with
 cos(angle) − 1 and sin(angle), with angle in radians equal to 1.5 times
 the fold amount. The flap recipe includes the looping Flap clip.
 
-Mussel has its hinge at the negative X end. Choose shut (default) or ajar.
-The upper valve opens 0.38 radians and the lower stays put. For a bed use
-one InstancedMesh per pose with the returned mesh.geometry and mesh.material.
+For **species** choose the brown river mussel (`river`, default) or the blue-black
+sea mussel (`blue`). The upper valve turns around the hinge at negative X.
+The **pose** is `shut` (default), `ajar` (0.38 radians) or `open` (0.85 radians).
+The lower valve stays put. For a bed use one InstancedMesh per species and pose with the returned mesh.geometry and mesh.material.
 Use light for groups and full (default) up close. The full saved butterfly
 and ajar mussel take 138 kB and 326 kB respectively.
 

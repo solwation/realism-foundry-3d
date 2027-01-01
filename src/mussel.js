@@ -1,11 +1,12 @@
-// River mussel adapted from the Lunden valve profile. See PROVENANCE.md.
+// Mussels adapted from the Lunden valve profile. See PROVENANCE.md.
 import * as THREE from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 const C = {
   shape: { width: 0.5, thick: 0.34, taper: 0.42, segments: [12, 8] },
-  colors: { shell: 0x24241c, band: 0x635838, edge: 0x161812, umbo: 0x9b865f },
+  river: { shell: 0x24241c, band: 0x635838, edge: 0x161812, umbo: 0x9b865f },
+  blue: { shell: 0x0f1220, band: 0x29355c, edge: 0x1a1f33, umbo: 0x868ca6 },
   crack: {
-    gape: 0.38,
+    gape: { ajar: 0.38, open: 0.85 },
     colors: { inside: 0xb9c3d6, meat: 0xf0c58a, rim: 0x3a4468 },
     meat: { size: [0.56, 0.2, 0.3], at: [0.06, -0.03, 0.04], segments: [8, 5] },
   },
@@ -16,15 +17,15 @@ const smooth = (t) => {
 }
 
 /** One shell (both valves closed), 1 long along x with the hinge end at -x, lying on its side (thickness along y); vertex colours. */
-function musselGeometry(light) {
+function musselGeometry(light, colors) {
   const F = C.shape,
     g = new THREE.SphereGeometry(0.5, ...(light ? F.segments : [32, 24])).rotateZ(Math.PI / 2),
     p = g.attributes.position,
     col = new Float32Array(p.count * 3)
-  const shell = new THREE.Color(C.colors.shell),
-    band = new THREE.Color(C.colors.band),
-    edge = new THREE.Color(C.colors.edge),
-    umbo = new THREE.Color(C.colors.umbo),
+  const shell = new THREE.Color(colors.shell),
+    band = new THREE.Color(colors.band),
+    edge = new THREE.Color(colors.edge),
+    umbo = new THREE.Color(colors.umbo),
     c = new THREE.Color()
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
@@ -54,9 +55,9 @@ function musselGeometry(light) {
   return shellGeometry
 }
 
-/** The ajar shell, in the closed shell's frame: the lower valve as it lay, the upper one standing open `crack.gape` rad about the
+/** The opened shell, in the closed shell's frame: the lower valve as it lay, the upper one standing open `crack.gape` rad about the
  * hinge, both with a pearly inside, and the pale meat lying in the lower valve. One non-indexed vertex-coloured geometry. */
-function crackedGeometry(closed) {
+function crackedGeometry(closed, gape) {
   const K = C.crack,
     g = closed.toNonIndexed(),
     p = g.attributes.position,
@@ -74,8 +75,8 @@ function crackedGeometry(closed) {
     rim = new THREE.Color(K.colors.rim),
     meat = new THREE.Color(K.colors.meat),
     c = new THREE.Color()
-  const cos = Math.cos(K.gape),
-    sin = Math.sin(K.gape)
+  const cos = Math.cos(gape),
+    sin = Math.sin(gape)
   let w = 0
   const put = (x, y, z, nx, ny, nz, up) => {
     // (the upper valve turns about the hinge line: z through x = -0.5)
@@ -134,10 +135,11 @@ function crackedGeometry(closed) {
 }
 
 // Both valves and the mantle share one draw, including in an instanced bed.
-export function mussel({ pose = 'shut', detail = 'full' } = {}) {
-  if (!['shut', 'ajar'].includes(pose) || !['full', 'light'].includes(detail)) throw Error('Unknown mussel option')
-  const closed = musselGeometry(detail === 'light')
-  const g = pose === 'shut' ? closed : crackedGeometry(closed)
+export function mussel({ species = 'river', pose = 'shut', detail = 'full' } = {}) {
+  if (!['river', 'blue'].includes(species) || !['shut', 'ajar', 'open'].includes(pose) || !['full', 'light'].includes(detail))
+    throw RangeError('Unknown mussel option')
+  const closed = musselGeometry(detail === 'light', C[species])
+  const g = pose === 'shut' ? closed : crackedGeometry(closed, C.crack.gape[pose])
   g.scale(0.075, 0.075, 0.075)
   g.computeBoundingBox()
   g.translate(0, -g.boundingBox.min.y, 0)

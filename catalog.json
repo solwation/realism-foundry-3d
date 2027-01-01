@@ -802,7 +802,8 @@
       "origin":"lowest point Y=0, hinge at negative X",
       "example":{"pose":"ajar"},
       "parameters":{
-        "pose":{"enum":["shut","ajar"],"default":"shut"},
+        "species":{"enum":["river","blue"],"default":"river"},
+        "pose":{"enum":["shut","ajar","open"],"default":"shut"},
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },

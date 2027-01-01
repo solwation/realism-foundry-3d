@@ -48,8 +48,8 @@ test('the exported butterfly opens halfway through the flap loop', async () => {
 })
 test('a bed of 64 mussels shares one geometry and material per pose and detail', () => {
   for (const detail of ['light', 'full'])
-    for (const pose of ['shut', 'ajar']) {
-      const { mesh, root } = mussel({ pose, detail })
+    for (const species of ['river', 'blue']) for (const pose of ['shut', 'ajar', 'open']) {
+      const { mesh, root } = mussel({ species, pose, detail })
       const g = mesh.geometry
       const n = g.attributes.normal
       for (let i = 0; i < n.count; i++) assert.ok(Math.abs(new Vector3().fromBufferAttribute(n, i).length() - 1) < 1e-5)
@@ -57,11 +57,33 @@ test('a bed of 64 mussels shares one geometry and material per pose and detail',
       assert.ok((g.index ?? g.attributes.position).count / 3 <= (detail === 'light' ? 400 : 3010))
       assert.ok(Math.abs(bounds(root).min.y) < 1e-6)
       if (pose === 'shut') assert.ok(Math.abs(size(root).x - 0.075) < 1e-6)
-      else assert.ok(size(root).y > 0.04)
+      else assert.ok(size(root).y > (pose === 'open' ? 0.068 : 0.04))
+      assert.equal(root.children.length, 1)
+      assert.ok(!Array.isArray(mesh.material))
       const bed = new InstancedMesh(g, mesh.material, 64)
       for (let i = 0; i < 64; i++)
         bed.setMatrixAt(i, new Matrix4().makeTranslation((i % 8) * 0.1, 0, Math.floor(i / 8) * 0.1))
       bed.computeBoundingBox()
       assert.ok(bed.boundingBox.max.x > 0.73)
     }
+})
+
+test('blue pigment changes the shell alone and the hinge rotates by the selected angle', () => {
+  for (const detail of ['full', 'light']) {
+    const attrs = (options) => mussel({ detail, ...options }).mesh.geometry.attributes
+    for (const pose of ['ajar', 'open']) {
+      const river = attrs({ pose }), blue = attrs({ species: 'blue', pose })
+      assert.deepEqual(river.color.array, attrs({ species: 'river', pose }).color.array)
+      assert.deepEqual(river.position.array, blue.position.array)
+      assert.notDeepEqual(river.color.array, blue.color.array)
+      const p = blue.position, angle = pose === 'open' ? 0.85 : 0.38
+      const y = p.getY(Array.from({ length: p.count }, (_, i) => i).find(i => p.getX(i) > 0.037499))
+      // The broad tip lies exactly on the seam of both valves.
+      let error = Infinity
+      for (let i = 0; i < p.count; i++) error = Math.min(error,
+        Math.hypot(p.getX(i) + 0.0375 - 0.075 * Math.cos(angle), p.getY(i) - y - 0.075 * Math.sin(angle)))
+      assert.ok(error < 1e-6, error)
+    }
+  }
+  for (const options of [{ pose: 'wide' }, { species: 'toString' }]) assert.throws(() => mussel(options), RangeError)
 })
