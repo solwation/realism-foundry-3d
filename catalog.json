@@ -719,6 +719,17 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "pony": {
+      "origin":"ground Y=0, nose toward +Z",
+      "example":{"pose":"walk","blanket":"blue"},
+      "parameters":{
+        "coat":{"enum":["bay","grey","chestnut"],"default":"bay"},
+        "size":{"enum":["medium","small","large"],"default":"medium"},
+        "pose":{"enum":["look","graze","walk","trot","rest"],"default":"look"},
+        "blanket":{"enum":["none","blue","wine"],"default":"none"},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "bird": {
       "origin":"lowest point at Y=0, bill toward +Z, X across the wings",
       "example":{"species":"magpie","pose":"perch"},
@@ -1036,6 +1047,7 @@
     {"name":"Blazer","path":"examples/blazer.glb","kind":"human","aliases":["man","person","suit jacket","sport coat"],"options":{"height":1.8,"age":45,"weight":0.2,"skin":"olive","hair":"side-parting","hairColour":"espresso","beard":"short","grey":0.25,"top":"roll-neck","shirt":"charcoal","jacket":"blazer","jacketColour":"navy","trousers":"charcoal","shoes":"black","shoeStyle":"leather"}},
     {"name":"Waistcoat","path":"examples/waistcoat.glb","kind":"human","aliases":["man","person","vest","waiter","shirtsleeves"],"options":{"height":1.8,"age":38,"skin":"light","hair":"side-parting","hairColour":"chestnut","top":"button-up","shirt":"white","sleeves":"long","tucked":"yes","tie":"bow","tieColour":"wine","waistcoat":"navy","waistcoatBack":"charcoal","waistcoatLapels":"yes","trousers":"black","shoes":"black","shoeStyle":"leather"}},
     {"name":"Grey shark","path":"examples/shark.glb","kind":"shark","options":{"jaw":"open"}},
+    {"name":"Bay pony","path":"examples/pony.glb","kind":"pony","options":{"pose":"walk","blanket":"blue"}},
     {"name":"River perch","path":"examples/perch.glb","kind":"fish","options":{}},
     {"name":"Hanging trout","path":"examples/trout.glb","kind":"fish","options":{"species":"trout","pose":"hang"}},
     {"name":"Gliding gull","path":"examples/gull.glb","kind":"bird","options":{}},

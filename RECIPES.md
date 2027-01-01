@@ -4159,6 +4159,28 @@ to a cache outside the repository. Improve the shared surface there, the face in
 `people.js`, bones and poses in [skeleton.js](src/skeleton.js), hairstyles and beards in [hair.js](src/hair.js) and random skins in
 `skin-map.js`. A new cut is one row in `hairStyles`. Never add a second figure beside this one.
 
+## Pony
+
+```sh
+npm run make -- pony pony.glb '{"pose":"walk","blanket":"blue"}'
+```
+
+Import pony from the pony sync module. It returns root, body (PonyMesh)
+and skeleton. The nose points along +Z and the hooves start at Y = 0.
+The three sizes scale the same 22-joint skeleton. Estimated withers are
+1.32 m for medium (default), 1.12 m for small and 1.46 m for large.
+Coat choices are bay (default), grey and chestnut. The optional blue or wine
+winter blanket follows Joint_Body as a rigid garment. It defaults to none.
+
+Choose look (default), graze, walk, trot or rest for pose. Each GLB starts
+in that pose and carries the matching loop, vertex colours and roughness.
+Walk takes 1.2 s, trot 0.76 s and the other loops 2.5 s. The host supplies
+travel, terrain adjustment, sound and behaviour.
+
+Full (default) has 9,848 triangles, light 3,132. Both need one opaque draw
+and no textures. The blanket adds 70 triangles and one draw. The saved
+walking example takes 406 kB. Use light for distant ponies.
+
 ## Shark
 
 ```sh

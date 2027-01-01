@@ -7,7 +7,7 @@ import * as T from 'three'
 export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
   const size = bounds.getSize(new T.Vector3())
   const target = bounds.getCenter(new T.Vector3())
-  const dogs = kind === 'dog' || kind === 'duck'
+  const sideView = kind === 'dog' || kind === 'duck' || kind === 'pony'
   // A long suspension leaves little of the shade visible at the usual distance.
   const tallPendant = kind === 'lamp' && (params.style ?? 'pendant') === 'pendant' && size.y > 4 * size.x
   const strand =
@@ -15,7 +15,7 @@ export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
     (kind === 'winter' && ['lights', 'garland'].includes(params.piece)) ||
     (kind === 'summer' && ['flags', 'garland'].includes(params.piece))
   const distance = kind === 'human' || kind === 'child' || strand ? 1.95 : tallPendant ? 1.8 : 2.65
-  const d = dogs
+  const d = sideView
     ? Math.max(size.y, (size.z * .75 + size.x * .65) / aspect) * 1.95
     : Math.max(size.y, size.x / aspect, size.z) * distance
   const lying = kind === 'spoon' || kind === 'scoop'
@@ -30,7 +30,7 @@ export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
     ? new T.Vector3(0, 0, .81)
     : kind === 'loftBed'
       ? new T.Vector3(.45, .32, 1)
-      : dogs
+      : sideView
         ? new T.Vector3(-.78, .3, .68)
         : kind === 'belongings' && !flat && ['coat', 'scarf'].includes(params.item)
           ? new T.Vector3(1, .19, .5)
