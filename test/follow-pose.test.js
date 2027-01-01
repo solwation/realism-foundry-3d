@@ -47,6 +47,19 @@ for (const [name, pose] of Object.entries(poses)) test(`an adult takes the host'
   root.traverse(bone => { if (bone.isBone) assert.ok(bone.quaternion.toArray().every(Number.isFinite), bone.name) })
 })
 
+test('the upper arm turns with the bend of the elbow while the hand holds the wheel (#315)', () => {
+  const one = person('adult'), { root } = one, targets = show(one, targetsOf(poses.driving))
+  for (const side of sides) {
+    const [shoulder, elbow, wrist] = ['UpperArm', 'LowerArm', 'Hand'].map(part => at(root, side + part))
+    const upper = elbow.clone().sub(shoulder), bendAxis = upper.clone().cross(wrist.clone().sub(elbow))
+    // At rest the elbow bends about −X. Measure just the twist about the upper arm.
+    const axis = new Vector3(-1, 0, 0).applyQuaternion(facing(root, side + 'UpperArm'))
+    const degrees = axis.projectOnPlane(upper).angleTo(bendAxis)*180/Math.PI
+    assert.ok(degrees < 5, side + ' elbow off by ' + degrees + '°')
+    assert.ok(wrist.distanceTo(targets.hands[side].at) < .001, side + ' wrist')
+  }
+})
+
 test('people of every size stand straight on the floor', () => {
   for (const name of Object.keys(people)) {
     const one = person(name)
