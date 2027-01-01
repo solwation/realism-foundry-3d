@@ -184,6 +184,11 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
       all.fixed = { closed: new Map(digits(side).map(name => [name, root.getObjectByName(name).quaternion.clone()])), opened: curled(side, .06), toGrip: grip.quaternion.clone().invert(), gripAt: grip.position.clone() }
     }
     all.moving = liveGrip(p, mesh, side, size)
+    if (all.fixed) for (const [name, turn] of all.moving.spread) {
+      // A fitted thumb only needs part of the spread for the widest live grip.
+      const opened = name.includes('Thumb') ? all.fixed.closed.get(name).clone().slerp(turn, .5) : turn
+      all.fixed.opened.set(name, opened)
+    }
     all.blend = [...names, side + 'Shoulder', ...digits(side)].map(name => ({ bone: joints.get(name), before: q() }))
     all.hung = names.map(q)
     all.actual = { at: v(), turn: q() }

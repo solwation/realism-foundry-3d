@@ -349,7 +349,7 @@ test('reset gives back the person as made, and what cannot be posed is refused',
 
 // Sample the skin after all joint weights, also between vertices. A coarse edge
 // can pass through a narrow handle while both ends are outside it.
-function contact(live, side, target, closed) {
+function clearance(live, side, target) {
   const { mesh } = live, { geometry, skeleton } = mesh, { skinIndex } = geometry.attributes
   const fingers = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'], least = fingers.map(() => Infinity)
   const points = new Map(), back = target.turn.clone().invert(), sample = v()
@@ -365,7 +365,7 @@ function contact(live, side, target, closed) {
     clear = Math.min(clear, gap(point))
     if (finger >= 0) least[finger] = Math.min(least[finger], gap(point))
   }
-  const index = geometry.index.array
+  const vertices = clear, index = geometry.index.array
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
     const a = points.get(index[i+k]), b = points.get(index[i+(k+1)%3])
     if (!a || !b) continue
@@ -375,6 +375,11 @@ function contact(live, side, target, closed) {
       if (a.finger >= 0 && a.finger === b.finger) least[a.finger] = Math.min(least[a.finger], d)
     }
   }
+  return { clear, least, fingers, vertices }
+}
+
+function contact(live, side, target, closed) {
+  const { clear, least, fingers } = clearance(live, side, target)
   assert.ok(clear >= 0, side + ' crossed the wall by ' + -clear)
   if (closed) for (const [i, d] of least.entries()) assert.ok(d < .002, side + fingers[i] + ' off wall ' + d)
 }
@@ -659,4 +664,27 @@ for (const side of ['left', 'right']) test('a fitted grip rests on the open palm
   for (let i = 100; i >= 0; i--) frame(i).forEach((point, k) => near(point.distanceTo(path[i][k]), 0, 1e-6))
   Object.assign(pose.hands[other(side)], { fitted: true, grasp: 1 })
   assert.throws(() => show(live, pose), /fitted grip/)
+})
+
+test('the thumb and fingers release a stationary glass and recover their fitted contact (#333)', () => {
+  for (const figure of [0, 1]) for (const side of ['left', 'right']) {
+    const live = person({ figure, hold: side, grip: .033 }), pose = poseOf(live), hand = pose.hands[side]
+    hand.radius = .033
+    const centre = hand.at.clone(), path = []
+    for (let step = 0; step <= 40; step++) {
+      const i = Math.min(step, 40 - step)
+      hand.open = i/20
+      show(live, pose)
+      near(at(live, side + 'Grip').distanceTo(centre), 0, 1e-5)
+      const { clear, least, vertices } = clearance(live, side, hand)
+      // closeHandSteps allows half a millimetre of give in the skin. A coarse
+      // thumb edge can sit deeper than its ends when the grip is fully closed.
+      assert.ok(vertices >= -.001, side + ' skin at ' + i + ': ' + vertices)
+      if (!step) for (const d of least) assert.ok(d < .002)
+      if (step) assert.ok(clear >= Math.min(-.001, path[0].clear) - 1e-6)
+      if (i === 20) for (const d of least) assert.ok(d > .005)
+      if (step <= 20) path.push({ clear, least })
+      else least.forEach((d, k) => near(d, path[i].least[k], 1e-6))
+    }
+  }
 })
