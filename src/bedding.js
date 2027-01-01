@@ -155,12 +155,12 @@ function peach(isCase) {
 }
 
 // Dyed in one long fade from the head to the foot, lilac inside and on the
-// case. The bands waver a little where the dye ran. Deeper than in a bright
+// case. The bands waver a little where the dye ran. A little deeper than in a bright
 // photo, since the room's light lifts them again.
-const dusk = [[168, 150, 203], [182, 160, 212], [212, 172, 218], [236, 180, 210], [240, 166, 176], [242, 155, 146], [240, 152, 134], [214, 150, 143], [172, 161, 171], [146, 160, 177], [139, 155, 171]]
+const dusk = [[189, 175, 215], [200, 182, 221], [222, 194, 227], [242, 202, 224], [244, 191, 199], [245, 181, 174], [244, 177, 165], [221, 173, 168], [188, 180, 188], [169, 180, 194], [164, 176, 190]]
 function duskFade(x, z, inside, isCase) {
   const wave = Math.sin(5 * z + 1) + .6 * Math.sin(13 * z + 4 * x)
-  if (inside || isCase) return [164, 146, 201].map(c => c + 2 * Math.sin(7 * x + wave))
+  if (inside || isCase) return [190, 175, 217].map(c => c + 2 * Math.sin(7 * x + wave))
   const at = Math.min(Math.max((1.442 - x) / 1.442 + .006 * wave, 0), .9999) * (dusk.length - 1)
   const i = Math.floor(at), t = at - i, soft = t * t * (3 - 2 * t)
   return dusk[i].map((c, k) => c + (dusk[i + 1][k] - c) * (t + soft) / 2)
