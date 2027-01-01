@@ -7,7 +7,7 @@ const near = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) < by, a + ' vs ' + b
 const hits = (root, from, way, far) => { const ray = new Raycaster(new Vector3(...from), new Vector3(...way), 0, far); return ray.intersectObject(root, true) }
 
 test('a bookcase has the size asked for and stands on the floor', () => {
-  for (const options of [{}, { detail: 'low' }, { width: 1, depth: .3, height: 2.1, shelves: 6, colour: 'oak' }, { width: .35, height: .6, shelves: 2, colour: 'white' }]) {
+  for (const options of [{}, { detail: 'low' }, { width: 1, depth: .3, height: 2.1, shelves: 6, colour: 'oak' }, { width: .35, height: .9, shelves: 2, colour: 'white' }]) {
     const { root, shelves, footprint } = bookcase(options), { width = .62, depth = .24, height = 1.65 } = options, box = new Box3().setFromObject(root, true)
     near(box.min.y, 0); near(box.max.y, height); near(box.max.z - box.min.z, depth); near(box.max.x - box.min.x, width, .002)
     assert.equal(shelves.length, options.shelves ?? 5)
@@ -35,5 +35,5 @@ test('the backs close the bays they are asked for', () => {
 })
 
 test('a bookcase refuses what it cannot build', () => {
-  for (const options of [{ width: 2 }, { depth: .1 }, { height: 3 }, { shelves: 1 }, { shelves: 2.5 }, { height: .6, shelves: 5 }, { backs: 'some' }, { colour: 'toString' }, { detail: 'medium' }]) assert.throws(() => bookcase(options), RangeError)
+  for (const options of [{ width: 2 }, { depth: .1 }, { height: 3 }, { shelves: 1 }, { shelves: 2.5 }, { height: .6 }, { height: .9, shelves: 8 }, { backs: 'some' }, { colour: 'toString' }, { detail: 'medium' }]) assert.throws(() => bookcase(options), RangeError)
 })

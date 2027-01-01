@@ -11,7 +11,7 @@ const inside = (v, a, b) => Number.isFinite(v) && v >= a && v <= b
 /** An open bookcase between two ladder frames. Returns the root and the place above every shelf, from the floor up. */
 export function bookcase(options = {}) {
   const { width = .62, depth = .24, height = 1.65, shelves = 5, backs = 'ends', colour = 'blackBrown', detail = 'high' } = options
-  if (!inside(width, .35, 1.2) || !inside(depth, .18, .45) || !inside(height, .6, 2.4)) throw RangeError('Check size')
+  if (!inside(width, .35, 1.2) || !inside(depth, .18, .45) || !inside(height, .9, 2.4)) throw RangeError('Check size')
   if (!Number.isInteger(shelves) || !inside(shelves, 2, 8)) throw RangeError('Check shelves')
   if (!['ends', 'all', 'none'].includes(backs) || !Object.hasOwn(WOOD, colour) || !['low', 'high'].includes(detail)) throw RangeError('Check finish')
   const step = (height - TOP - LOW)/(shelves - 1)
