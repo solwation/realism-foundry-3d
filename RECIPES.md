@@ -875,6 +875,11 @@ npm run make -- taps small.glb '{"count":2,"height":0.5,"finish":"steel","lever"
 
 The centre of the column foot sits at the origin, Y up. Guests look from +Z.
 The default [tower](examples/taps.glb) measures 0.704 × 0.467 × 0.249 m.
+It has 22,548 triangles, brushed brass and 48 sides around each porcelain pull.
+The low version has 6,950 triangles and 16 sides on the pulls. It shades the
+joints with vertex colours and skips the brush maps. Both versions use raised
+rims on the star and barrel and the same curved digit outlines for built-in
+signs. A supplied texture replaces the lettering.
 Facing the signs, read taps left to right. The factory returns `points` in
 that order and the GLB stores them on the `Taps` node in `userData.points`.
 Each entry gives three [x, y, z] positions in tower metres. The pivot stays

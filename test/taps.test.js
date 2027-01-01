@@ -5,6 +5,7 @@ import { Box3, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { animations } from '../site/playback.js'
 import { pixelRows } from '../ci/pixels.js'
+import { digitShape } from '../src/numerals.js'
 import { tapOutlet, taps } from '../src/taps.js'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b)
@@ -132,6 +133,7 @@ test('phone detail keeps moving parts and contact points with fewer triangles', 
   assert.deepEqual(full.points, phone.points)
   inspectTower(phone.root, 3, .467)
   assert.ok(triangles(phone.root) < triangles(full.root) / 2)
+  assert.ok(triangles(phone.root) <= 7076)
   assert.equal(phone.levers.length, 3)
   for (const arm of phone.levers) assert.ok(arm.children.some(m => m.name.startsWith('Hanger-')))
 })
@@ -184,4 +186,42 @@ test('one outlet for a close view is the tower\'s own, with a stream clear of it
   near(bar.max.x, sideOf(tower.root, 'Tower').max.x)
   assert.ok(whole.min.y - 1e-4 < one.min.y && one.max.z < whole.max.z)
   for (const options of [{ segments: 9 }, { segments: 40.5 }, { finish: 'lead' }]) assert.throws(() => tapOutlet(options), RangeError)
+})
+
+test('the raised rims clear the enamel and the turned brass catches light at the joints', () => {
+  for (const detail of ['low', 'high']) {
+    const { root } = taps({ detail })
+    const tower = root.getObjectByName('Tower')
+    assert.ok(tower.material.vertexColors)
+    assert.ok(tower.geometry.attributes.color.array.some(x => x < 200))
+    assert.equal(!!tower.material.roughnessMap, detail === 'high')
+    assert.equal(tower.material.roughnessMap, tower.material.metalnessMap)
+    for (const i of [1, 2]) {
+      const pull = root.getObjectByName('Pull-' + i)
+      assert.ok(pull.geometry.parameters.segments >= (detail === 'high' ? 48 : 16))
+      const { position, normal, uv } = root.getObjectByName('Tag-' + i + '-1').geometry.attributes
+      let face = -Infinity, rim = -Infinity
+      for (let j = 0; j < position.count; j++) {
+        if (uv.getX(j) > .05) {
+          near(normal.getZ(j), 1)
+          face = Math.max(face, position.getZ(j))
+        } else rim = Math.max(rim, position.getZ(j))
+      }
+      near(rim - face, .002)
+    }
+  }
+})
+
+test('the numerals keep their counters and the enamel shows through both bowls of 8', () => {
+  for (const c of '0123456789') {
+    const shape = digitShape(c)
+    assert.equal(shape.holes.length, c === '8' ? 2 : '0469'.includes(c) ? 1 : 0)
+    assert.ok(shape.getPoints().every(p => p.x >= 0 && p.x <= 60 && p.y >= 0 && p.y <= 100))
+  }
+  const { root } = taps({ count: 1 }, { labels: ['8'] })
+  const { data, width } = root.getObjectByName('Label-1').material.map.image
+  const red = y => data[4*(y*width + width/2)]
+  assert.equal(red(105), 255)
+  assert.equal(red(128), 0x66)
+  assert.equal(red(150), 255)
 })

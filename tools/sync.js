@@ -15,7 +15,7 @@ const catalog = {
   spoon: ['spoon.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   storage: ['storage.js', 'materials.js', 'finishes.ts'],
   lamp: ['lamp.js', 'materials.js', 'finishes.ts'],
-  taps: ['taps.js', 'tap-signs.js', 'materials.js', 'finishes.ts'],
+  taps: ['taps.js', 'tap-signs.js', 'numerals.js', 'materials.js', 'finishes.ts'],
   drink: ['drink.js', 'drink-look.js', 'drink-motion.js', 'espresso.js', 'glass.ts', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   espresso: ['espresso.js', 'materials.js', 'finishes.ts'],
   espressoActions: ['espresso-actions.js', 'drink.js', 'drink-look.js', 'drink-motion.js', 'espresso.js', 'glass.ts', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],

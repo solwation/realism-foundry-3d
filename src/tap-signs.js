@@ -1,12 +1,10 @@
 import * as THREE from 'three'
+import { digitShape } from './numerals.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Engraver's capitals on a 6 × 8 grid. Each pair is a point, spaces lift the tool.
 // Drawing into pixels keeps the same lettering in Node, the studio and a saved GLB.
 const alphabet = {
-  0:'204062664828060220', 1:'123038 1858', 2:'02112040516263550868 6867', 3:'02112040516253445465665748281706',
-  4:'58500464', 5:'60000454664808', 6:'60200206284866645404', 7:'006018',
-  8:'24446240200224446648280624', 9:'64442402204062664808',
   A:'083068 1555', B:'08004062543354664808', C:'6240200206284866', D:'08004062664808',
   E:'60000868 0454', F:'600008 0454', G:'62402002062848666434', H:'0008 6068 0464',
   I:'1060 3038 1868', J:'106066482806', K:'0008 600468', L:'000868', M:'0800346068',
@@ -34,7 +32,14 @@ function enamel(shape, text, slot) {
     pixels[i + 3] = 255
   }
   function rect(x, y, w, h, colour) {
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) pixel(i, j, colour)
+    const row = new Uint8Array(4*w)
+    for (let i = 0; i < w; i++) {
+      row[4*i] = colour >> 16
+      row[4*i + 1] = colour >> 8
+      row[4*i + 2] = colour
+      row[4*i + 3] = 255
+    }
+    for (let j = y; j < y + h; j++) pixels.set(row, 4*(j*width + x))
   }
   function stroke(x, y, u, v, r, colour) {
     const dx = u - x, dy = v - y, length = dx * dx + dy * dy || 1
@@ -54,7 +59,7 @@ function enamel(shape, text, slot) {
     for (const x of [20, 292]) rect(x, 60, 8, 8, dark)
   } else if (label) {
     for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
-      const r = Math.hypot(i - 128, j - 128)
+      const r = Math.sqrt((i - 128)**2 + (j - 128)**2)
       const band = Math.max(r - 114.5, 2 - Math.abs(r - 108.5))
       if (band > 0) pixel(i, j, ink, Math.min(1, band))
     }
@@ -84,19 +89,52 @@ function enamel(shape, text, slot) {
   if (!plate && !label) rect(0, 0, 12, 12, card ? ground.card : gold)
   const colour = plate || shape === 'star' ? dark : label || card ? ink : paper
   const max = plate ? 250 : label ? 188 : shape === 'star' ? 100 : 138
+  // Fill the same curves that can be extruded on a dial. Pair intersections
+  // on each scan line so the enamel shows through the holes of 0, 4, 6, 8, 9.
+  function print(edges, dy, paint) {
+    if (!edges.length) return
+    let from = height, to = 0
+    for (const e of edges) {
+      from = Math.min(from, e[1])
+      to = Math.max(to, e[3])
+    }
+    for (let y = Math.floor(from); y < to; y++) {
+      const xs = []
+      for (const [x0, y0, x1, y1] of edges) if (y >= y0 && y < y1) xs.push(x0 + (x1 - x0)*(y - y0)/(y1 - y0))
+      xs.sort((a, b) => a - b)
+      for (let i = 0; i < xs.length; i += 2) for (let x = Math.floor(xs[i]); x < xs[i + 1]; x++) {
+        pixel(x, y + dy, paint, Math.min(x + 1, xs[i + 1]) - Math.max(x, xs[i]))
+      }
+    }
+  }
   function line(words, centre, size) {
     const step = Math.min(size, max / words.length)
     const h = Math.min(size, step * 1.65), radius = Math.max(1, step * .078)
-    const strokes = []
+    const strokes = [], edges = []
     for (const [k, ch] of [...words].entries()) {
-      if (!Object.hasOwn(alphabet, ch)) throw RangeError('Unsupported engraving. Supply a texture for this lettering.')
       const x = width / 2 + (k - (words.length - 1) / 2) * step
+      if (/^[0-9]$/.test(ch)) {
+        const shape = digitShape(ch)
+        for (const path of [shape, ...shape.holes]) {
+          const points = path.getPoints(8)
+          for (let i = 1; i < points.length; i++) {
+            let a = points[i - 1], b = points[i]
+            if (a.y > b.y) [a, b] = [b, a]
+            const at = p => [x + (p.x - 30)*step/85, centre + (p.y - 50)*h/94]
+            if (a.y < b.y) edges.push([...at(a), ...at(b)])
+          }
+        }
+        continue
+      }
+      if (!Object.hasOwn(alphabet, ch)) throw RangeError('Unsupported engraving. Supply a texture for this lettering.')
       for (const path of alphabet[ch].split(' ')) {
         const points = (path.match(/../g) ?? []).map(([a, b]) => [x + (a - 3) * step / 9, centre + (b - 4) * h / 8])
         for (let i = 1; i < points.length; i++) strokes.push([...points[i - 1], ...points[i]])
       }
     }
     const lip = Math.min(3, radius * .6)
+    print(edges, Math.round(lip), colour === dark ? paper : dark)
+    print(edges, 0, colour)
     for (const [a, b, c, d] of strokes) stroke(a, b + lip, c, d + lip, radius, colour === dark ? paper : dark)
     for (const [a, b, c, d] of strokes) stroke(a, b, c, d, radius, colour)
   }
@@ -157,7 +195,49 @@ function outline(kind) {
   return shape
 }
 
-function casting(kind) {
+// The enamel sits just below a raised lip. Walk the clockwise outline from
+// the back to the face, sharing vertices across the roll for a soft highlight.
+function rimmed(kind, low) {
+  const corners = outline(kind).getPoints().slice(0, -1), count = corners.length
+  const path = low ? corners : corners.flatMap((p, i) => {
+    const towards = j => p.clone().lerp(corners[j], 3 / p.distanceTo(corners[j]))
+    return new THREE.QuadraticBezierCurve(towards((i + count - 1) % count), p, towards((i + 1) % count)).getPoints(3)
+  })
+  const n = path.length
+  const position = [], uv = [], faces = []
+  function ring(scale, z, enamel = false) {
+    const first = position.length / 3
+    for (const p of path) {
+      const x = p.x*scale, y = p.y*scale
+      position.push(x, y, z)
+      uv.push(...(enamel ? [.5 + x/104, .5 - y/104] : [.02, .02]))
+    }
+    return first
+  }
+  const rings = low ? [[1, -10], [1.06, -6], [1.06, 7], [1, 10], [.94, 8]]
+    : [[1, -10], [1.04, -9], [1.06, -6], [1.06, 6], [1.045, 9], [1.01, 10], [.97, 10], [.94, 9], [.935, 8]]
+  for (const [scale, z] of rings) {
+    const row = ring(scale, z)
+    if (!row) continue
+    for (let i = 0; i < n; i++) {
+      const a = row + i, b = row + (i + 1) % n
+      faces.push(a - n, a, b, a - n, b, b - n)
+    }
+  }
+  const back = ring(...rings[0]), front = ring(...rings.at(-1), true)
+  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(path, [])) {
+    faces.push(front + a, front + b, front + c, back + c, back + b, back + a)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(faces)
+  g.computeVertexNormals()
+  return g.scale(.001, .001, .001)
+}
+
+function casting(kind, low) {
+  if (kind === 'star' || kind === 'barrel') return rimmed(kind, low)
   const card = kind === 'card'
   const geometry = new THREE.ExtrudeGeometry(outline(kind), card ? {
     depth: 1, bevelEnabled: false, curveSegments: 3
@@ -222,7 +302,7 @@ export function hangTags(arm, n, tags, low, metal, waist = .0305) {
     group.name = 'Hanger-' + id
     group.position.set(i * pitch - span / 2, railY, railZ)
     arm.add(group)
-    const tag = new THREE.Mesh(casting(shape), sign(shape, face, i))
+    const tag = new THREE.Mesh(casting(shape, low), sign(shape, face, i))
     tag.name = 'Tag-' + id
     // Keep a narrow fan on the cards by fastening each slightly off centre.
     // In every case the centre of the sign is directly below its bearing.
