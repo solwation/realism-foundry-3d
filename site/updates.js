@@ -44,7 +44,7 @@ export function watchUpdates(state, blocked, snapshot) {
   // An old HTML response must never start another reload for the same build.
   const attempted = state?.id
   if (attempted === build && $('link-error').hidden) confirmUpdate()
-  let pending, later, checking, loading, warning, asked, last = Date.now()
+  let pending, later, checking, again, loading, warning, asked, last = Date.now()
   // When the user left the page, and when they came back to it after a while.
   let away = document.hidden ? last : null, back = null
   const pointers = new Set()
@@ -75,8 +75,11 @@ export function watchUpdates(state, blocked, snapshot) {
   const busy = () => pointers.size > 0 || blocked()
 
   async function check() {
+    // A request from before the page went to sleep may still be waiting. Ask again when it has given up.
+    if (checking) again = true
     if (checking || loading || !navigator.onLine) return
     checking = true
+    again = false
     try {
       const { id, built: time } = await (await fresh('./build.json?check=' + Date.now())).json()
       if (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id) || !Number.isSafeInteger(time)) return
@@ -90,6 +93,7 @@ export function watchUpdates(state, blocked, snapshot) {
       }
     } catch { /* An offline tab keeps working. Retry on the next check. */ }
     finally { checking = false }
+    if (again) check()
   }
 
   async function refresh(explicit) {

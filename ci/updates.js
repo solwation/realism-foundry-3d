@@ -26,12 +26,12 @@ async function check(browser, base, mode) {
     { viewport:{width:1280,height:800} })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  let deployed = root, fail = false, stale = false, hold, reloads = 0
+  let deployed = root, fail = false, asleep, open = 0, stale = false, hold, reloads = 0
   // Serve two real builds beneath the Pages project path. Check even the
   // nested imports. A new entry script alone can still reuse cached modules.
   await page.route(site + '**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname.slice('/realism-foundry-3d/'.length) || 'index.html'
-    if (path === 'build.json' && fail) return route.abort()
+    if (path === 'build.json' && fail) { open++; await asleep; return route.abort() }
     if (url.searchParams.has('studioBuild') && req.isNavigationRequest()) {
       reloads++
       if (stale) return route.fulfill({ path:join(root, 'dist/index.html') })
@@ -144,10 +144,19 @@ async function check(browser, base, mode) {
     await page.evaluate(hands => { window.busyHands = hands }, hands)
     deployed = fixture
     fail = true
+    let wake
+    open = 0
+    asleep = new Promise(resolve => { wake = resolve })
     await leave(true)
     await advance(hands ? 130000 : 86400000)
+    // A request can still be open when the page comes back.
+    while (open < 2) {
+      await page.evaluate(() => window.dispatchEvent(new Event('online')))
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
     fail = false
     await leave(false)
+    wake()
     // Whoever is already doing something gets the prompt instead.
     if (hands) await prompt.waitFor()
     else await updated()
@@ -186,6 +195,8 @@ async function check(browser, base, mode) {
   assert.equal(reloads, 5)
   done()
   await downloading
+  // A late answer may have started the countdown already. Start it over.
+  await page.keyboard.press('Shift')
   await advance(310000)
   await prompt.waitFor()
   await shoot('warning')
