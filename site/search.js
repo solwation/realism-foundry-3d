@@ -1,3 +1,5 @@
+import { meanings, swedish } from './swedish.js'
+
 // Where each kind belongs in the library, and the text search over the saved
 // models. Reads catalog data only, so no model has to be loaded to be found.
 const groups = [
@@ -38,37 +40,58 @@ function choicesOf({ kind, options = {} }, recipes) {
   return [...Object.values(options), ...defaults].filter(v => typeof v === 'string' && v !== 'none' && !v.startsWith('#'))
 }
 
+const meaning = new Map(meanings.flatMap(([from, to]) => from.split(' ').map(word => [words(word)[0], words(to)])))
+const small = new Set(words('a an the of with on in and or en ett med på i och av till för'))
+const linking = new Set(words('of with on in med på i av'))
+
 /**
- * Prepares a catalog and returns search(query), which lists the entries that
- * match every word, best first and otherwise in catalog order. A name counts
- * most, then an alias, a kind or tag, a category and last a choice.
- * An empty query lists everything.
+ * Prepares a catalog and returns search(query), which gives { found, left }. found lists the entries that
+ * match every word, best first and otherwise in catalog order. A name counts most, in English or Swedish,
+ * then an alias, a kind or tag, a category and last a choice. An empty query lists everything.
+ * If nothing has every word, found has the closest and left the words that they lack.
  */
 export function searcher({ saved, recipes, tags = {} }) {
-  const index = saved.map(entry => [
-    [8, words(entry.name ?? '')],
-    [6, words((entry.aliases ?? []).join(' '))],
-    [4, words([entry.kind ?? '', ...(entry.tags ?? []).map(tag => tags[tag]?.label ?? tag)].join(' '))],
-    [2, words(placeOf(entry.kind).join(' '))],
-    [1, words(choicesOf(entry, recipes).join(' '))]
-  ])
-  const rate = (word, token) => word === token ? 4 : word.startsWith(token) ? 3 : token.length > 2 && word.includes(token) ? 1 : 0
-  function score(fields, token) {
-    let best = 0
-    for (const [weight, list] of fields) for (const word of list) best = Math.max(best, weight * rate(word, token))
-    // "clocks" finds a clock.
-    return best || (token.length > 3 && token.endsWith('s') ? score(fields, token.slice(0, -1)) : 0)
+  const index = saved.map(entry => {
+    const local = swedish[entry.path?.match(/([^/]+)\.glb$/i)?.[1]]
+    return [
+      [8, words(entry.name ?? '')],
+      [8, words(local?.name ?? '')],
+      [6, words((entry.aliases ?? []).join(' ') + ' ' + (local?.words ?? ''))],
+      [4, words([entry.kind ?? '', ...(entry.tags ?? []).map(tag => tags[tag]?.label ?? tag)].join(' '))],
+      [2, words(placeOf(entry.kind).join(' '))],
+      [1, words(choicesOf(entry, recipes).join(' '))]
+    ]
+  })
+  const known = new Set(index.flatMap(fields => fields.flatMap(([, list]) => list)))
+  // How well one typed word fits each entry. A word that exists is meant as such, so "board" leaves out a sideboard.
+  function fit(token) {
+    const others = meaning.get(token), part = token.length > 2 && !known.has(token) && !others
+    const rate = word => word === token ? 4 : others?.includes(word) ? 3 : !others && word.startsWith(token) ? 3 : part && word.includes(token) ? 1 : 0
+    return index.map(fields => fields.reduce((best, [weight, list]) => list.reduce((best, word) => Math.max(best, weight*rate(word)), best), 0))
+  }
+  // "clocks" finds a clock, and "stolar" a stol.
+  function scores(token) {
+    const best = fit(token), one = token.length > 3 && /[^s]s$/.test(token) ? fit(token.slice(0, -1)) : null
+    if (one) for (const [i, score] of one.entries()) best[i] ||= score
+    const stem = token.match(/^(.{3,})(?:ar|or|er|en|et|na|a)$/)?.[1]
+    return stem && !best.some(Boolean) ? fit(stem) : best
   }
   return query => {
-    const tokens = words(query), hits = []
-    for (const [i, fields] of index.entries()) {
-      const scores = tokens.map(token => score(fields, token))
-      if (!scores.every(Boolean)) continue
+    const typed = words(query), some = typed.filter(word => !small.has(word)), tokens = (some.length ? some : typed).slice(0, 30)
+    const columns = tokens.map(scores), all = (1 << tokens.length) - 1
+    const hits = saved.map((_, i) => {
       // "Beer" is the closest answer to beer, before "Beer mug".
-      const name = fields[0][1], whole = name.length > 0 && name.every(word => tokens.includes(word))
-      hits.push([scores.reduce((a, b) => a + b, 0) + (whole ? 1 : 0), i])
+      const whole = index[i].slice(0, 2).some(([, name]) => name.length > 0 && name.every(word => typed.includes(word)))
+      return { i, mask: columns.reduce((mask, column, t) => column[i] ? mask | 1 << t : mask, 0), score: columns.reduce((sum, column) => sum + column[i], 0) + (whole ? 1 : 0) }
+    })
+    // The thing itself comes last, or before "with": a chair in "purple chair" and "chair with wheels".
+    const link = typed.findIndex((word, i) => i && linking.has(word)), head = Math.max(0, tokens.indexOf(typed.slice(0, link < 0 ? undefined : link).findLast(word => tokens.includes(word))))
+    const worth = ({ mask, score }) => mask.toString(2).replaceAll('0', '').length*1e6 + (mask >> head & 1)*1e5 + score
+    const mask = hits.some(hit => hit.mask === all) ? all : hits.reduce((best, hit) => worth(hit) > worth(best) ? hit : best, { mask: 0, score: 0 }).mask
+    return {
+      found: mask || !all ? hits.filter(hit => hit.mask === mask).sort((a, b) => b.score - a.score || a.i - b.i).map(hit => saved[hit.i]) : [],
+      left: tokens.filter((_, t) => !(mask >> t & 1))
     }
-    return hits.sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(([, i]) => saved[i])
   }
 }
 
@@ -76,8 +99,8 @@ export const sorts = { best: 'Best match', name: 'Name', category: 'Category' }
 const plain = { query: '', category: '', section: '', tags: [], sort: 'best', animated: false, recent: '' }
 
 /**
- * browse(view) returns the entries to show and, for each tag, how many there
- * are if it is chosen. keep(entry) can leave out more. Tags in one group widen the choice, groups narrow it.
+ * browse(view) returns the entries to show, the words they lack (left), how many the
+ * words alone would give (wide) and, for each tag, how many there are if it is chosen. keep(entry) can leave out more. Tags in one group widen the choice, groups narrow it.
  */
 export function library(catalog) {
   const find = searcher(catalog), vocabulary = catalog.tags ?? {}
@@ -91,14 +114,14 @@ export function library(catalog) {
     const { query, category, section, tags, sort } = { ...plain, ...view }
     const chosen = Map.groupBy(tags.filter(tag => Object.hasOwn(vocabulary, tag)), tag => vocabulary[tag].group)
     const fits = (entry, except) => [...chosen].every(([group, any]) => group === except || any.some(tag => entry.tags?.includes(tag)))
-    const listed = find(query).filter(entry => {
+    const { found: hits, left } = find(query), listed = hits.filter(entry => {
       const [group, part] = place.get(entry)
       return keep(entry) && (!category || category === group && (!section || section === part))
     })
     const counts = Object.fromEntries(Object.entries(vocabulary).map(([tag, { group }]) =>
       [tag, listed.filter(entry => entry.tags?.includes(tag) && fits(entry, group)).length]))
     const found = listed.filter(entry => fits(entry))
-    return { found: order[sort] ? found.sort(order[sort]) : found, counts }
+    return { found: order[sort] ? found.sort(order[sort]) : found, counts, left, wide: hits.length }
   }
 }
 

@@ -2,17 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import catalog from '../catalog.json' with { type: 'json' }
 import { readFileSync } from 'node:fs'
+import { swedish } from '../site/swedish.js'
 import { library, placeOf, readView, searcher, words, writeView } from '../site/search.js'
 
-const search = searcher(catalog), names = query => search(query).map(entry => entry.name)
+const search = searcher(catalog), names = query => search(query).found.map(entry => entry.name)
 
 test('every recipe has a place in the library', () => {
   for (const kind of Object.keys(catalog.recipes)) assert.notEqual(placeOf(kind)[0], 'Other', kind)
   assert.deepEqual(placeOf('unknown'), ['Other', 'Unclassified'])
 })
 test('every saved model is found by its own name, and an empty search lists all in order', () => {
-  for (const entry of catalog.saved) assert.equal(search(entry.name)[0], entry, entry.name)
-  for (const empty of ['', '  ', '–&!']) assert.deepEqual(search(empty), catalog.saved)
+  for (const entry of catalog.saved) assert.equal(search(entry.name).found[0], entry, entry.name)
+  for (const empty of ['', '  ', '–&!']) assert.deepEqual(search(empty), { found: catalog.saved, left: [] })
 })
 test('names, kinds, categories and choices are searched, the closest first', () => {
   assert.equal(names('walnut')[0], 'Walnut clock')
@@ -28,14 +29,35 @@ test('case, accents, punctuation, word order and a plural do not matter', () => 
   for (const query of ['WALNUT clock', 'clock, walnut', 'wálnut clöck', 'clocks waln']) assert.deepEqual(names(query), ['Walnut clock'], query)
   assert.deepEqual(words('Crème-brûlée limeWheel'), ['creme', 'brulee', 'lime', 'wheel'])
 })
-test('every word has to match', () => {
-  assert.deepEqual(names('walnut beagle'), [])
-  assert.deepEqual(names('zzzz'), [])
+test('every word has to match, or the closest are shown with the words they lack', () => {
+  const answer = query => { const { found, left } = search(query); return [found.map(entry => entry.name), left] }
+  const chairs = ['Shell desk chair', 'Bar stool', 'Armchair']
+  assert.deepEqual(answer('walnut beagle'), [['Beagle'], ['walnut']])
+  assert.deepEqual(answer('purple chair'), [chairs, ['purple']])
+  assert.deepEqual(answer('red chair'), [chairs, ['red']], 'the thing before its colour')
+  assert.deepEqual(answer('chair with wheels'), [chairs, ['wheels']])
+  assert.deepEqual(answer('zzzz'), [[], ['zzzz']])
+  assert.deepEqual(answer('x '.repeat(50))[0], [])
+})
+test('every saved model has a Swedish name that finds it, and every kind a saved model', () => {
+  const files = catalog.saved.map(({ path }) => path.match(/([^/]+)\.glb$/)[1])
+  assert.deepEqual(Object.keys(swedish), files, 'site/swedish.js follows the catalog')
+  for (const [i, file] of files.entries()) assert.equal(search(swedish[file].name).found[0], catalog.saved[i], swedish[file].name)
+  for (const kind of Object.keys(catalog.recipes)) assert(catalog.saved.some(entry => entry.kind === kind), kind)
+})
+test('Swedish words, materials and plurals', () => {
+  assert.deepEqual(names('stol').sort(), ['Armchair', 'Bar stool', 'Shell desk chair'], 'and no pistol')
+  assert.deepEqual(names('stolar'), names('stol'))
+  assert.deepEqual(names('katt'), ['Tabby cat', 'Sleeping maine coon', 'Kitten'])
+  assert.deepEqual(names('wooden chair'), ['Bar stool', 'Armchair'])
+  assert.deepEqual(names('stol i trä'), names('wooden chair'))
+  assert.deepEqual(names('djur'), names('animals'))
+  assert.deepEqual(names('metal lamp').sort(), ['Copper-lined lampshade', 'Opal pendant'])
 })
 test('incomplete entries, equal names and a thousand models', () => {
   const saved = Array.from({ length: 1000 }, (_, i) => ({ name: i % 2 ? 'Chair' : 'Table ' + i, path: i + '.glb', kind: 'thing' + i }))
   saved.push({ path: 'bare.glb' }, { name: 'Lone', kind: 'clock' })
-  const find = searcher({ saved }), start = performance.now()
+  const search = searcher({ saved }), find = query => search(query).found, start = performance.now()
   const chairs = find('chair')
   assert(performance.now() - start < 100)
   assert.equal(chairs.length, 500)
@@ -43,6 +65,11 @@ test('incomplete entries, equal names and a thousand models', () => {
   assert.deepEqual(find('table 998').map(e => e.path), ['998.glb'])
   assert.equal(find('').length, 1002)
   assert.deepEqual(find('lone'), [saved.at(-1)])
+})
+
+test('no hit in a category tells how many there are elsewhere', () => {
+  const { found, left, wide } = library(catalog)({ query: 'chair', category: 'Characters' })
+  assert.deepEqual([found.length, left.length, wide], [0, 0, 3])
 })
 
 const browse = library(catalog), shown = view => browse(view).found.map(entry => entry.name)

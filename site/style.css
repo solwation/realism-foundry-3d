@@ -758,6 +758,11 @@ aside {
 #tags .chip:disabled { opacity: .5; }
 #active:empty { display: none; }
 
+#widen { justify-self: start; min-height: 44px; font-weight: 600; }
+
+/* Our own cross also works in Firefox. */
+.search-box input::-webkit-search-cancel-button { display: none; }
+
 .link-btn {
   margin-left: auto;
   border: 0;

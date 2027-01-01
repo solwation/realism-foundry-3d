@@ -454,6 +454,13 @@ async function check(browser, base, view) {
     await page.locator('#category-chips').getByText('Characters', { exact: true }).click()
     assert.deepEqual(await listed(), [])
     assert.match(await page.textContent('#matches'), /No models match/)
+    await page.click('#widen')
+    assert.equal((await listed())[0], 'Walnut clock', 'the words without the category')
+    assert(await page.isHidden('#widen'))
+    await page.fill('#search', 'lila stol')
+    assert.equal(await page.textContent('#matches'), 'Nothing has “lila”. Showing 3 without.')
+    await page.fill('#search', 'zzzz')
+    assert.match(await page.textContent('#matches'), /No models match “zzzz”/)
     await page.click('#clear')
     assert.deepEqual(await allCards(), everything, 'clearing restores the catalog order')
     assert(await page.isHidden('#clear'))
@@ -541,7 +548,7 @@ async function check(browser, base, view) {
   }
 
   step = 'library'
-  for (const path of ['studio.js', 'studio-light.js', 'framing.js', 'library.js', 'search.js', 'site/playback.js', 'src/cloth.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
+  for (const path of ['studio.js', 'studio-light.js', 'framing.js', 'library.js', 'search.js', 'swedish.js', 'site/playback.js', 'src/cloth.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
   if (part.library && !await library()) return
   if (!part.library) {
     await page.goto(base)

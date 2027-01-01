@@ -21,6 +21,7 @@
    file. Aliases are other words for the thing, in English. Do not repeat the name,
    kind, category or finishes, which are searched already. The category comes
    from the kind, in [site/search.js](site/search.js).
+   Give each saved model a Swedish name and other Swedish words in [site/swedish.js](site/swedish.js).
    Run `npm run thumbnails` after a saved model is new or changed, and commit the
    picture with it. It renders only what differs. `node tools/thumbnails.js --check`
    tells whether any is missing or old. The library shows a plain symbol without one.

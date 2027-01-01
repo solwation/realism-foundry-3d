@@ -978,7 +978,7 @@ async function start() {
   const search = $('search'), sort = $('sort')
   const categoryChips = $('category-chips'), animFilter = $('filter-animated')
   const browse = browser(catalog)
-  let filtered = lib.items, currentPage = 1, animatedOnly = false, tags = []
+  let filtered = lib.items, missing = [], wide = 0, currentPage = 1, animatedOnly = false, tags = []
   const recent = $('recent'), recently = new Map()
 
   const dialog = $('tag-filter')
@@ -1079,9 +1079,14 @@ async function start() {
     $('filter-count').hidden = !count
     $('filter-count').textContent = String(count)
     $('search-clear').hidden = !search.value
+    const quoted = missing.map(word => `“${word}”`).join(' or ')
     $('matches').textContent = !narrowed
       ? `${catalog.saved.length} models`
-      : filtered.length ? `${filtered.length} of ${catalog.saved.length} models` : 'No models match. Try another word, category or tag.'
+      : filtered.length
+        ? missing.length ? `Nothing has ${quoted}. Showing ${filtered.length} without.` : `${filtered.length} of ${catalog.saved.length} models`
+        : wide ? 'No models match here.' : `No models match${missing.length ? ' ' + quoted : ''}. Try another word.`
+    $('widen').hidden = !!filtered.length || !wide
+    $('widen').textContent = `Show ${wide} ` + (category && !animatedOnly && !recent.value && !tags.length ? 'in all categories' : 'without filters')
     animFilter.setAttribute('aria-pressed', String(animatedOnly))
   }
 
@@ -1160,9 +1165,11 @@ async function start() {
   // A choice is a step back, while typing stays in the same one.
   function filter(step = false) {
     const view = { query: search.value, category, section, tags, sort: sort.value, animated: animatedOnly, recent: recent.value }
-    const { found, counts } = browse(view, entry => (!animatedOnly || hasAnimation(entry)) &&
+    const { found, counts, left, wide: all } = browse(view, entry => (!animatedOnly || hasAnimation(entry)) &&
       (!recent.value || !releases.length || (recent.value === 'any' ? recently.has(entry) : recently.get(entry) === recent.value)))
     filtered = found.map(lib.get)
+    missing = left
+    wide = all
     currentPage = 1
     renderPage()
     for (const [tag, { chip, label }] of tagChips) {
@@ -1218,6 +1225,15 @@ async function start() {
   clear.onclick = () => {
     search.value = category = section = recent.value = ''
     sort.value = 'best'
+    animatedOnly = false
+    tags = []
+    renderChips()
+    filter(true)
+    search.focus()
+  }
+  // The same words everywhere.
+  $('widen').onclick = () => {
+    category = section = recent.value = ''
     animatedOnly = false
     tags = []
     renderChips()
