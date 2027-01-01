@@ -28,7 +28,7 @@ const astray = .05
 // An empty hand over its own raised thigh lies on it, along it and a little inward: all of it nearer the bone than `near`, none
 // further off than `far`, and only on a thigh that is up by `low` to `high` radians. Its wrist is `thick` over the cloth
 // and at most `aside` of the bone.
-const lap = { near: .17, far: .24, low: .6, high: 1.1, inward: .3, thick: .024, aside: .035 }
+const lap = { near: .17, far: .3, low: .6, high: 1.1, inward: .3, thick: .024, aside: .035 }
 
 const foot = () => ({ at: v(), turn: q(), knee: v(0, 0, 1), free: 0 })
 const hand = () => ({ at: v(), turn: q(), elbow: v(0, 0, -1), curls: null, free: 1 })

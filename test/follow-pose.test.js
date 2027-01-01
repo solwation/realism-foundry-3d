@@ -108,9 +108,9 @@ test('nothing jumps when a hand comes to the thigh and leaves it, or when somebo
       last.copy(now)
     }
   }
-  sweep((t, k) => t.hands.left.at.set(.15, .58 + .5*k, .28 + .1*k), 200, .012)
-  sweep((t, k) => t.hands.left.at.set(.15 + .3*k, .58, .28), 200, .012)
-  sweep((t, k) => t.trunk.slerp(targetsOf(poses.lying).trunk, k), 200, .012)
+  sweep((t, k) => t.hands.left.at.set(.15, .58 + .5*k, .28 + .1*k), 200, .008)
+  sweep((t, k) => t.hands.left.at.set(.15 + .3*k, .58, .28), 200, .008)
+  sweep((t, k) => t.trunk.slerp(targetsOf(poses.lying).trunk, k), 200, .008)
 })
 
 test('an unposed person, and heights that say nothing, are refused', () => {
