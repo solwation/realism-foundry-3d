@@ -1,4 +1,5 @@
 import { Color, Quaternion, Raycaster, Triangle, Vector2, Vector3 } from 'three'
+import { bodyDrag } from './body-drag.js'
 import { rackMotion } from '../src/bar-tools.js'
 import { umbrellaMotion } from '../src/belongings.js'
 import { onGround, poseCycle } from '../src/cycle-parts.js'
@@ -296,7 +297,7 @@ const STEADY = { mouse: 5, pen: 8, touch: 12 }
  */
 export function partControls({ canvas, camera, panel, draw, before, blocked = () => false }) {
   const row = panel.querySelector('#part-buttons'), group = panel.querySelector('#parts'), ray = new Raycaster(), spot = new Vector2()
-  let list = [], root, still = false, frame, marked, over, looked, press, pull, handed
+  let list = [], root, body, still = false, frame, marked, over, looked, press, pull, handed
   const moving = new Map(), running = new Map()
 
   // A part shares its materials with the rest of the model, so it is lit with copies of them.
@@ -329,9 +330,11 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
   }
 
   /** The part that is seen at a place on the canvas, and where it was met. What stands in front of it hides it. */
-  function hitAt({ clientX, clientY }) {
+  function hitAt(event) {
+    const { clientX, clientY } = event
     const box = canvas.getBoundingClientRect()
     ray.setFromCamera(spot.set((clientX - box.left) / box.width * 2 - 1, 1 - (clientY - box.top) / box.height * 2), camera)
+    if (body) return body.hit(ray, camera, box, event)
     for (const hit of ray.intersectObject(root, true)) {
       let seen = true, part
       for (let node = hit.object; node; node = node.parent) { seen &&= node.visible; part ??= list.find(p => p.nodes.includes(node)) }
@@ -341,7 +344,7 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
   // A fingertip covers a small lever, so what is closest beside it counts too.
   function under(e) {
     let found = hitAt(e)
-    if (e.pointerType === 'touch') for (let i = 0; !found && i < 16; i++) {
+    if (!body && e.pointerType === 'touch') for (let i = 0; !found && i < 16; i++) {
       const a = i * Math.PI / 4, r = i < 8 ? 9 : 18
       found = hitAt({ clientX: e.clientX + r * Math.cos(a), clientY: e.clientY + r * Math.sin(a) })
     }
@@ -405,6 +408,9 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
   /** The pointer has gone so far that this is a pull. */
   function take() {
     before()
+    canvas.classList.add('pulling')
+    window.addEventListener('keydown', giveUp, true)
+    if (pull.drag) { pull.handle = pull.drag(press); return }
     const { part, hit } = pull
     moving.delete(part)
     pull.from = { share: part.share, goal: part.goal, left: part.left }
@@ -414,8 +420,6 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
     // The point that was taken hold of stays under the pointer.
     const held = at(pull.path, part.share)
     pull.off = { x: press.x - held.x, y: press.y - held.y }
-    canvas.classList.add('pulling')
-    window.addEventListener('keydown', giveUp, true)
   }
   function follow({ clientX, clientY }) {
     pull.want = nearest(pull.path, { x: clientX - pull.off.x, y: clientY - pull.off.y }, pull.want)
@@ -430,6 +434,7 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
     pull = null
     canvas.classList.remove('pulling')
     window.removeEventListener('keydown', giveUp, true)
+    if (was?.handle && back) { was.handle.cancel(); draw() }
     if (!was?.path) return
     const { part, from } = was
     if (back) {
@@ -453,6 +458,9 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
     cancelAnimationFrame(frame)
     frame = null
     mark(null)
+    if (pull?.drag) { press = null; drop() }
+    const owner = body, restore = body?.reset()
+    if (restore) draw()
     const was = list.filter(part => part.goal !== part.rest).map(part => [part, part.goal, part.left]), half = [...moving.keys()]
     if (pull?.path) { half.push(pull.part); pull.path = press = null; drop() }
     const put = (part, goal, left = false) => { part.goal = goal; part.left = left; place(part, goal); tell(part) }
@@ -461,6 +469,7 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
     running.clear()
     if (was.length || half.length) draw()
     return () => {
+      if (restore && body === owner) { restore(); draw() }
       for (const [part, goal, left] of was) if (list.includes(part)) { put(part, goal, left); if (part.run && goal && !still) { running.set(part, null); frame ??= requestAnimationFrame(step) } }
       if (was.length) draw()
     }
@@ -473,7 +482,7 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
     running.clear()
     if (marked) { const { meshes } = marked; marked = null; for (const [mesh, material, lit] of meshes) { mesh.material = material; for (const m of [lit].flat()) m.dispose() } }
     list = []
-    root = press = null
+    root = body = press = null
     point()
     row.replaceChildren()
     group.hidden = true
@@ -481,6 +490,7 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
   function load(kind, options, model, reduced) {
     clear()
     root = model.root
+    body = bodyDrag(kind, options, root)
     still = reduced
     list = movingParts(kind, options, root)
     for (const part of list) {
@@ -501,9 +511,9 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
   function point(part) { canvas.classList.toggle('on-part', !!part) }
   function look() {
     looked = null
-    if (!over || press || !list.length || blocked()) return
-    const part = hitAt(over)?.part
-    point(part)
+    if (!over || press || (!list.length && !body) || blocked()) return
+    const found = hitAt(over), part = found?.part
+    point(found)
     mark(moving.has(part) ? null : part)
   }
   const leave = () => { over = null; point(); mark(null) }
@@ -520,12 +530,12 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
       handed = false
       return
     }
-    if (!list.length || !e.isPrimary || e.button || e.ctrlKey || e.metaKey || e.shiftKey || blocked()) return
+    if ((!list.length && !body) || !e.isPrimary || e.button || e.ctrlKey || e.metaKey || e.shiftKey || blocked()) return
     // Along both sides the view can always be turned, also when a door fills the screen.
     const { left, width } = canvas.getBoundingClientRect()
     if (Math.abs(e.clientX - left - width / 2) > .42 * width) return
     const found = under(e)
-    if (!found || found.part.once || found.part.run || found.part.pull === false) return
+    if (!found || found.part?.once || found.part?.run || found.part?.pull === false) return
     e.stopImmediatePropagation()
     canvas.focus({ preventScroll: true })
     canvas.setPointerCapture(e.pointerId)
@@ -535,7 +545,7 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
   canvas.addEventListener('pointerdown', begin)
   function begin(e) {
     // A second finger makes it a pinch, and a pinch never ends in a click.
-    press = list.length && e.isPrimary && !e.button ? { id: e.pointerId, x: e.clientX, y: e.clientY, steady: !handed, last: e } : press && { ...press, steady: false }
+    press = (body || list.length) && e.isPrimary && !e.button ? { id: e.pointerId, x: e.clientX, y: e.clientY, steady: !handed, last: e } : press && { ...press, steady: false }
     if (e.pointerType !== 'mouse') leave()
   }
   canvas.addEventListener('pointermove', e => {
@@ -543,16 +553,21 @@ export function partControls({ canvas, camera, panel, draw, before, blocked = ()
       if (press.steady) { leave(); if (pull) take() }
       press.steady = false
     }
-    if (press && e.pointerId === press.id) { press.last = e; if (pull?.path) follow(e) }
+    if (press && e.pointerId === press.id) {
+      press.last = e
+      if (pull?.path) follow(e)
+      if (pull?.handle) { pull.handle.move(e); draw() }
+    }
     if (e.pointerType !== 'mouse' || e.buttons) return
     over = { clientX: e.clientX, clientY: e.clientY }
     looked ??= requestAnimationFrame(look)
   })
   canvas.addEventListener('pointerup', e => {
     if (e.pointerId !== press?.id) return
-    const { steady } = press
+    const { steady } = press, click = pull?.click
     press = null
     drop()
+    if (steady && click && !blocked()) { before(); click(); draw() }
     const found = steady && list.length && !blocked() && under(e)
     if (found) toggle(found.part)
   })

@@ -43,6 +43,7 @@ import { dog } from './src/dog.js'
 import { modelHash, readModel, settings } from './tools/share.js'
 import { asset, resume, watchUpdates } from './updates.js'
 import { playback } from './site/playback.js'
+import { previewOptions, standing } from './site/body-drag.js'
 import { partControls } from './site/parts.js'
 import { photoDialog } from './photo-skin.js'
 import { studioLight } from './studio-light.js'
@@ -123,8 +124,10 @@ const player = playback($('stage'), () => {
   draw()
 }, controls, () => parts.reset())
 // A click on the model stops what plays, so that the part starts from its own place.
-const parts = partControls({ canvas, camera, panel: $('animations'), draw, blocked: () => space || exportsPending || contextLost,
-  before: () => { if ($('stage').dataset.playing === 'true') player.stop() } })
+const parts = partControls({ canvas, camera, panel: $('animations'),
+  draw: () => { if (kind === 'human' || kind === 'child') lightPreview.update(); draw() },
+  blocked: () => space || exportsPending || contextLost,
+  before: () => { if (!$('stop').disabled) player.stop() } })
 const adviseSegments = segmentPanel(() => ({ catalog, kind, params, root, make: factories[kind], camera, height: canvas.height }))
 
 function draw() {
@@ -182,7 +185,7 @@ function frame(bounds) {
   controls.update()
   draw()
 }
-$('reset').onclick = () => { close = false; parts.reset(); frame() }
+$('reset').onclick = () => { close = false; player.stop(); parts.reset(); frame() }
 $('face').onclick = () => { close = !close; frame() }
 
 function resize() {
@@ -360,6 +363,11 @@ function showVersion() {
   button.onclick = () => changes.model($('title').textContent, entry)
 }
 
+function controlsHint() {
+  if (!standing(kind, params)) return hint
+  const edit = $('edit').hidden ? 'Customize' : 'Edit'
+  return 'Drag to orbit · ' + (root.getObjectByName('hips')?.isBone ? 'Drag hands, feet or head' : edit + ' to drag hands, feet or head')
+}
 const hint = 'Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 motion.addEventListener('change', () => {
@@ -405,7 +413,9 @@ function generate(reset = true, update = true) {
   try {
     params = settings(catalog, kind, params)
     const options = kind === 'human' && photoSkin ? { ...params, skinMap: photoSkin } : params
-    made = factories[kind](options, kind === 'winter' ? { reducedMotion: motion.matches } : undefined)
+    const preview = previewOptions(kind, options)
+    made = factories[kind](preview, kind === 'winter' ? { reducedMotion: motion.matches } : undefined)
+    if (preview !== options) made.fileOptions = { ...options }
   } catch (e) {
     if (!(e instanceof RangeError)) throw e
     invalid = true
@@ -413,9 +423,9 @@ function generate(reset = true, update = true) {
     return
   }
   made.live?.({ detail: innerWidth < 700 ? 'light' : 'full' })(2, { tilt: [0, 0] })
-  setStatus(kind === 'winter' && motion.matches ? hint + ' · Reduced motion turns lights off' : hint, false)
   active = null
   mount(made, reset)
+  setStatus(kind === 'winter' && motion.matches ? hint + ' · Reduced motion turns lights off' : controlsHint(), false)
   describe(update)
   return true
 }
@@ -811,8 +821,14 @@ $('download').onclick = async () => {
       if (!response.ok) throw Error('Missing GLB')
       blob = await response.blob()
     } else {
-      const bytes = await new GLTFExporter().parseAsync(kind === 'drink' ? drink(params).root : root, { binary: true, animations: root.animations })
-      blob = new Blob([bytes], { type: 'model/gltf-binary' })
+      const temporary = mounted.fileOptions ? factories[kind](mounted.fileOptions).root : null
+      const file = temporary ?? (kind === 'drink' ? drink(params).root : root)
+      try {
+        const bytes = await new GLTFExporter().parseAsync(file, { binary: true, animations: file.animations })
+        blob = new Blob([bytes], { type: 'model/gltf-binary' })
+      } finally {
+        if (temporary) disposeObject(temporary)
+      }
     }
     link.href = URL.createObjectURL(blob)
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
@@ -1167,7 +1183,7 @@ async function start() {
       }
       activeFetch = null
       show(entry, glb)
-      setStatus(hint, false)
+      setStatus(controlsHint(), false)
       describe(updateHash)
       if (locateItem && page === 'library') locate(entry)
       $('download').disabled = $('customize').disabled = $('edit').disabled = false
@@ -1254,7 +1270,7 @@ async function start() {
         activeFetch = null
         selected = entry
         show(entry, glb)
-        setStatus(hint, false)
+        setStatus(controlsHint(), false)
         describe(false)
         if (gallery) locate(entry, entry !== catalog.saved[0])
       } else {

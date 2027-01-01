@@ -3510,6 +3510,26 @@ very old face with the largest eyes a pale corner can show between closed lids. 
 as the lids close, since it would show through them. The few triangles of a low lid open wider than a
 real one when the figure looks up or aside. At a few metres that reads as a glance. Use high for a close-up.
 
+### Dragging a person
+
+In Studio, drag a hand or foot of a standing person on flat ground. A reach stops
+at the length of the arm or leg. Moving a second hand keeps the first target.
+Lifting the other foot puts the first one back. Drag the head sideways to turn it,
+up or down to nod, or drag across the crown to tilt. **Escape** cancels a drag.
+**Reset view** and starting an action restore the original pose.
+
+Use **Edit** or **Customize** on a saved statue first. Studio makes a temporary
+humanoid skeleton when the recipe has none. Downloads and links still use the
+original recipe and pose. Seated people and those standing on a step or ramp keep
+their chosen stance and do not have these drag handles.
+
+Hosts can use `live.pull(pose)` on a standing figure. Start from `newPose()`,
+update the wrists, ankles and head as above, and pass all the targets each frame.
+A wrist with a fixed grip carries the attached object and keeps the fingers closed.
+The other expression and gaze controls stay independent. Set a target back to
+`null` to restore that limb, or pass a fresh pose to restore the body. As with
+`live.pose`, the host handles balance and any contact between props and clothing.
+
 ### Human actions
 
 The `people` sync module provides four actions on a **humanoid** skeleton

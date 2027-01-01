@@ -460,6 +460,9 @@ test('pull a free wrist with the hand following the forearm, then release it', (
     for (const side of ['left', 'right']) {
       const sign = side === 'left' ? 1 : -1
       pose.hands[side].wrist.set(.09 * sign, height, .02)
+      live.pull(pose)
+      live.root.updateMatrixWorld(true)
+      check(side)
       show(live, pose)
       check(side)
       pose.hands[side].wrist.copy(live.poser.rest.get(side + 'UpperArm'))

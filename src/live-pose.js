@@ -363,9 +363,9 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
     return gestures[gesture]
   }
 
-  function poseWrist(a, { wrist: target, gesture }) {
+  function poseWrist(a, { wrist: target, gesture }, fingers) {
     if (!Number.isFinite(target.x) || !Number.isFinite(target.y) || !Number.isFinite(target.z)) throw RangeError('Expected a finite wrist position')
-    const turns = gesture == null ? a.hangs : gestureOf(a.gestures, gesture)
+    const turns = fingers ?? (gesture == null ? a.hangs : gestureOf(a.gestures, gesture))
     for (const [name, turn] of turns) joints.get(name).quaternion.copy(turn)
     wrist.copy(target)
     followWrist(a)
@@ -565,6 +565,29 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
       if (grip === a.moving) clearArm(a, grip)
     }
     face?.set({ smile: clamp(motion.smile, 0, 1), speech: clamp(motion.speech, 0, 1), blink: clamp(motion.blink, 0, 1), browLift: clamp(motion.browLift ?? 0, ...expressionRanges.browLift) })
+    applyBones()
+  }
+
+  // Pull just the chosen joints of a standing person from their original pose.
+  // Leave their expression, unselected limbs and the fingers round a fixed grip alone.
+  function pull({ hands, feet, head }) {
+    seated = 0
+    hips.position.copy(started.hips)
+    moved.forEach((bone, i) => joints.get(bone.name).quaternion.copy(started.turns[i]))
+    hips.updateMatrixWorld(true)
+    p.face('neck', wanted.identity().slerp(head, gazeShares.neck))
+    p.face('head', wanted.identity().slerp(head, 1 - eyes))
+    for (const side of sides) if (feet[side].ankle != null) poseAnkle(side, feet[side].ankle)
+    for (const side of sides) if (hands[side].wrist != null) {
+      const a = arms[side]
+      for (const { bone } of a.blend) bone.quaternion.identity()
+      joints.get(side + 'Shoulder').updateMatrixWorld(true)
+      poseWrist(a, hands[side], a.fixed?.closed)
+    }
+    applyBones()
+  }
+
+  function applyBones() {
     for (const bone of moved) bone.quaternion.copy(joints.get(bone.name).quaternion)
     bones[0].position.copy(hips.position)
     // A skirt hangs from the hips by where the legs are, and costs more than all the rest: not again while they are still.
@@ -575,7 +598,7 @@ export function livePose(root, { sits = null, seat = null, round = true, height 
   }
 
   return {
-    root, mesh, poser: p, held, poseTrunk, poseLimbs, grips: { left: arms.left.actual, right: arms.right.actual },
+    root, mesh, poser: p, held, poseTrunk, poseLimbs, pull, grips: { left: arms.left.actual, right: arms.right.actual },
     /** Where the ankles stand as made, and the shoe under each: sole, heel, ball and toe from the ankle. */
     feet: Object.fromEntries(sides.map(side => { const { x, z } = p.rest.get(side + 'Foot'); return [side, { x, z }] })), shoe,
     /** Both at once. */

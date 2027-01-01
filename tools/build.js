@@ -19,6 +19,7 @@ copy('node_modules/three/LICENSE','three-LICENSE.txt')
 for (const name of ['studio.js','studio-light.js','framing.js','library.js','search.js','changelog.js','style.css','updates.js','app.webmanifest']) copy('site/'+name,name)
 copy('site/playback.js')
 copy('site/parts.js')
+copy('site/body-drag.js')
 for (const entry of catalog.saved) {
   copy(entry.path)
   const thumb = thumbnailPathFor(entry)
