@@ -1,11 +1,10 @@
 import { espressoSteam } from '../src/espresso.js'
 import { waterfrontMotion } from '../src/waterfront.js'
-import { rackMotion } from '../src/bar-tools.js'
 import { clothMotion } from '../src/cloth.js'
 import { humanActions } from '../src/human-actions.js'
 import { expressions, gazeRange, humanFace } from '../src/human-face.js'
 import { espressoActions } from '../src/espresso-actions.js'
-import { movingParts, there } from './parts.js'
+import { demonstration, movingParts } from './parts.js'
 import { AnimationMixer, Vector3 } from 'three'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
@@ -46,15 +45,16 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     const y = part.position.y
     return t => { part.position.y = t === null ? y : y + distance(cycle(t)) }
   }
-  function demo(name, ...parts) {
-    if (!parts.length || parts.some(p => !p)) return
-    list.push({ name, source: 'Studio demo',
-      sample: seconds => parts.forEach(move => move(seconds)),
-      reset: () => parts.forEach(move => move(null)) })
+  function demo(name, ...moves) {
+    if (!moves.length || moves.some(move => !move)) return
+    // `parts` are those that a click on the model moves in the same way.
+    list.push({ name, source: 'Studio demo', parts: moves.flatMap(move => move.part ?? []),
+      sample: seconds => moves.forEach(move => move(seconds)),
+      reset: () => moves.forEach(move => move(null)) })
   }
   // The same parts as a click on the model moves, slowly there and back.
   const parts = movingParts(kind, options, root)
-  const swing = name => parts.filter(part => !name || part.name === name).map(({ rest, set }) => t => set(t === null ? rest : there(rest, t)))
+  const swing = (pattern = /./, wait = 0) => parts.filter(part => pattern.test(part.name)).map((part, i) => demonstration(part, i * wait))
   const sin = Math.sin, tau = 2 * Math.PI
   const matching = pattern => root.getObjectsByProperty('isObject3D', true).filter(node => pattern.test(node.name))
   if (kind === 'waterfront' && options.item !== 'quay') demo('Swell and passage', waterfrontMotion(root))
@@ -81,49 +81,25 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
   if (kind === 'escooter') {
     const roll = t => -2 * tau * t
     demo('Ride', turn('RearWheel', 'rotateZ', roll), turn('FrontWheel', 'rotateZ', roll), turn('Steering', 'rotateY', t => .15 * sin(t)))
-    demo('Service hatch', ...swing())
+    demo('Service hatch', ...swing(/^Hatch$/))
   }
   if (kind === 'secretary') demo('Open flap and door', ...swing())
   if (kind === 'wardrobe') demo('Open doors', ...swing())
-  if (kind === 'taps') demo('Tap levers', ...matching(/^Lever-\d+$/).flatMap((lever, i) => {
-    const angle = t => -.32 * cycle(t - i * .4)
-    const hanging = lever.children.filter(part => part.name.startsWith('Hanger-'))
-    return [turn(lever.name, 'rotateX', angle), ...hanging.map(part => turn(part.name, 'rotateX', t => -angle(t)))]
-  }))
-  if (kind === 'shaker' || kind === 'toolMat') {
-    const height = find('Cap')?.position.y
-    if (height) demo('Lift shaker cap', lift('Cap', u => height * .17 * u))
-  }
-  if (kind === 'bottle') {
-    if (find('Tab')) demo('Pull tab', turn('Tab', 'rotateX', t => 1.15 * cycle(t)), turn('Score', 'rotateX', t => -1.3 * cycle(t)))
-    else if (find('Foil')) demo('Foil and cork', lift('Foil', u => .061 * u), lift('Cork', u => .035 * Math.max(0, 2 * u - 1)))
-    else if (find('Stopper')) demo('Lift stopper', lift('Stopper', u => .035 * u))
-    else if (find('Dasher')) demo('Lift dasher', lift('Dasher', u => .02 * u))
-    else demo('Lift cap', lift('Cap', u => .028 * u))
-  }
-  if (kind === 'corkscrew' && find('Rack')) {
-    const worm = find('Worm'), arms = [find('Left'), find('Right')]
-    if (worm && arms.every(Boolean)) {
-      const pose = rackMotion(worm, arms)
-      const initial = [worm, ...arms].map(part => part.quaternion.clone())
-      const y = worm.position.y
-      demo('Drive screw and raise wings', t => {
-        if (t !== null) return pose(cycle(t))
-        worm.position.y = y
-        initial.forEach((start, i) => (i ? arms[i - 1] : worm).quaternion.copy(start))
-      })
-    }
-  } else if (kind === 'corkscrew') {
-    demo('Raise wings', turn('Left', 'rotateZ', t => -1.2 * cycle(t)), turn('Right', 'rotateZ', t => 1.2 * cycle(t)))
-    demo('Turn screw', turn('Worm', 'rotateY', t => Math.PI * t))
+  if (kind === 'taps') demo('Tap levers', ...swing(/./, .4))
+  if (kind === 'shaker' || kind === 'toolMat') demo('Lift shaker cap', ...swing())
+  if (kind === 'bottle') demo({ Tab: 'Pull tab', Foil: 'Foil and cork', Stopper: 'Lift stopper', Dasher: 'Lift dasher' }[parts[0]?.name] ?? 'Lift cap', ...swing())
+  if (kind === 'corkscrew' && find('Rack')) demo('Drive screw and raise wings', ...swing())
+  else if (kind === 'corkscrew') {
+    demo('Raise wings', ...swing(/^Left$/))
+    demo('Turn screw', ...swing(/^Worm$/))
   }
   if (kind === 'espresso') {
     const light = options.segments <= 16 || globalThis.matchMedia?.('(max-width: 600px)').matches
     for (const action of espressoActions(root, { detail: light ? 'light' : 'full', reducedMotion: reduced })) list.push({ ...action, source: 'Library action' })
     if (!reduced && find('Wand-1')) list.push({ ...espressoSteam(root, { light }), source: 'Library action' })
-    demo('Paddles', ...matching(/^Paddle-\d+$/).map(p => turn(p.name, 'rotateZ', t => -.95 * cycle(t))))
-    demo('Steam wands', ...matching(/^Wand-\d+$/).map(p => turn(p.name, 'rotateZ', t => Math.sign(p.position.x) * .55 * cycle(t))))
-    demo('Portafilters', ...matching(/^Portafilter-\d+$/).map(p => turn(p.name, 'rotateY', t => .45 * cycle(t))))
+    demo('Paddles', ...swing(/^Paddle-/))
+    demo('Steam wands', ...swing(/^Wand-/))
+    demo('Portafilters', ...swing(/^Portafilter-/))
     const needle = find('Needle')
     if (needle) {
       const start = needle.rotation.z
@@ -131,27 +107,18 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     }
   }
   if (kind === 'gramophone') {
-    const arm = find('Tone-arm'), head = find('Arm-lift')
-    if (arm && head) {
-      const { start, end } = arm.userData, raised = head.userData.raised
-      const angle = arm.rotation.y, lift = head.rotation.x
-      // Return the arm with the needle raised.
-      demo('Record and arm', turn('Platter', 'rotateY', t => -tau * t / 1.8),
-        turn('Tone-arm', 'rotateY', t => start - angle + (end - start) * cycle(t / 3)),
-        turn('Arm-lift', 'rotateX', t => raised * Math.min(1, Math.max(0, (t % 12 - 6) * 2), (12 - t % 12) * 2) - lift))
-    }
-    demo('Wind crank', turn('Crank', 'rotateX', t => -Math.PI * t))
-    demo('Swivel horn', turn('Horn', 'rotateY', t => .65 * sin(t)))
+    demo('Record and arm', ...swing(/^Platter$/))
+    demo('Wind crank', ...swing(/^Crank$/))
+    demo('Swivel horn', ...swing(/^Horn$/))
   }
-  if (kind === 'bell') {
-    const button = find('Button')
-    if (button) demo('Press button', lift('Button', u => button.userData.rest - button.userData.travel * u - button.position.y))
-  }
+  if (kind === 'bell') demo('Press button', ...swing())
   if (kind === 'chalkboard') {
-    const strut = find('Strut')
-    if (strut) demo('Fold strut', turn('Strut', 'rotateX', t => (strut.userData.folded - strut.userData.open) * cycle(t)))
-    if (find('Hook')) demo('Swing on hook', turn('Board', 'rotateZ', t => .05 * sin(2 * t)))
+    demo('Fold strut', ...swing(/^Strut$/))
+    demo('Swing on hook', ...swing(/^Board$/))
   }
+  if (kind === 'belongings') demo('Open umbrella', ...swing())
+  if (kind === 'spotlights') demo('Turn the spots', ...swing(/^Head/, .3))
+  demo('Light on and off', ...swing(/^Light$/))
   if ((kind === 'human' || kind === 'child') && find('head')?.isBone) {
     for (const action of humanActions(root, { seat: options.seat, height: options.height ?? undefined, clips })) {
       if (!list.some(item => item.name === action.name)) list.push({ ...action, source: 'Library action' })

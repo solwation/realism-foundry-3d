@@ -61,12 +61,13 @@ const camera = new T.PerspectiveCamera(36, 1, .001, 80)
 const scene = new T.Scene(), controls = new OrbitControls(camera, canvas)
 
 const animatedKinds = new Set([
-  'clock','fridge','secretary','wardrobe','escooter','bicycle','taps','shaker','toolMat','bottle','corkscrew','espresso',
+  'clock','fridge','secretary','wardrobe','escooter','bicycle','lampshade','spotlights','taps','shaker','toolMat','bottle','corkscrew','espresso',
   'gramophone','bell','chalkboard','dog','lamp','loftBed','newYear','winter','palm','waterfront'
 ])
 function hasAnimation(entry) {
   if (entry.kind === 'human' || entry.kind === 'child') return entry.options?.skeleton === 'humanoid'
   if (entry.kind === 'waterfront') return entry.options?.item !== 'quay'
+  if (entry.kind === 'belongings') return entry.options?.item === 'umbrella'
   if (entry.kind === 'winter') return entry.options?.lights === 'twinkle'
   return animatedKinds.has(entry.kind)
 }
@@ -361,6 +362,7 @@ function showVersion() {
 const hint = 'Drag to orbit · Space + drag or two fingers to pan · Scroll or pinch to zoom'
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 motion.addEventListener('change', () => {
+  parts.reset()
   parts.reduce(motion.matches)
   if ($('download').disabled) return
   player.stop()

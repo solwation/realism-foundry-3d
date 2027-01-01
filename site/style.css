@@ -562,8 +562,10 @@ kbd {
 /* What a click on the model opens, also for the keyboard and for a screen reader. */
 #animations #parts { align-items: center; justify-content: flex-start; font-size: 12.5px; color: var(--text-muted); }
 #animations #parts[hidden] { display: none; }
-#part-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-#animations #part-buttons button { min-height: 32px; padding: 4px 12px; font-size: 12.5px; border-radius: 999px; }
+/* An espresso machine has six. The row scrolls, so that the model keeps its room. */
+#part-buttons { display: flex; gap: 6px; overflow-x: auto; min-width: 0; padding: 3px; margin: -3px; scrollbar-width: thin; }
+#animations #part-buttons button { flex: none; min-height: 32px; padding: 4px 12px; font-size: 12.5px; border-radius: 999px; }
+#parts .with-mouse { flex: none; }
 #parts .with-finger { display: none; }
 @media (pointer: coarse) {
   #parts .with-mouse { display: none; }
