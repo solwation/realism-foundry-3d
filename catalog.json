@@ -754,7 +754,7 @@
         "button":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"red"},
         "glow":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"blue"},
         "blade":{"min":0,"max":1,"default":1,"unit":"ratio"},
-        "reach":{"min":0.3,"max":1,"default":0.75},
+        "reach":{"min":0.3,"max":0.9,"default":0.75},
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },

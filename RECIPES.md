@@ -4562,7 +4562,7 @@ node tools/make.js lightSabre out/hilt.glb '{"blade":0,"detail":"light"}'
 | --- | --- | --- |
 | `blaster` | `style` is `pistol`, `drum` or `long`. Colours for `body`, `panel`, `trim`, `tip` and `foam` | about 0.3, 0.4 and 0.55 m |
 | `blasterGear` | `item` is `dart`, `bandolier` or `goggles`. The belt hangs `drop` metres from its hook with up to 24 `darts`. The goggles' `strap` is `flat` for a wall, `worn` or `none` | dart 72 × 12.7 mm |
-| `lightSabre` | Colours for `grip`, `button` and `glow`. `blade` is how much of its `reach` is out, 0 for the hilt alone | hilt 0.30 m |
+| `lightSabre` | Colours for `grip`, `button` and `glow`. `blade` is how much of its `reach` is out, 0 for the hilt alone | hilt 0.30 m, `reach` 0.3–0.9 m |
 
 A colour is a name from `toyColours` or `#rrggbb`. Sizes are estimates of ordinary toys.
 The dart is measured after the common 12.7 mm kind.

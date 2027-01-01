@@ -371,7 +371,7 @@ export function blasterGear(options = {}) {
   return placed(root, nodes, Object.fromEntries(Object.entries(spots).map(([k, v]) => [k, place(v)])))
 }
 
-const sabreSpec = { grip: ['black', 'colour'], button: ['red', 'colour'], glow: ['blue', 'colour'], blade: [1, part], reach: [.75, { min: .3, max: 1 }], detail }
+const sabreSpec = { grip: ['black', 'colour'], button: ['red', 'colour'], glow: ['blue', 'colour'], blade: [1, part], reach: [.75, { min: .3, max: .9 }], detail }
 
 /**
  * A light sabre, upright on Y=0 with its button toward +Z. `blade` is how much of it is out, 0 for the hilt alone. Returns root,
