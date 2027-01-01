@@ -74,3 +74,51 @@ test('earlier clock links use domed glass and new links can omit it', () => {
   const hash = modelHash(catalog, 'clock', { glass: 'none' })
   assert.equal(readModel(catalog, hash).options.glass, 'none')
 })
+
+test('both kinds of print sit inside the minute track even on the narrower walnut face', () => {
+  for (const rim of ['brass', 'walnut']) for (const numbers of ['roman', 'arabic']) {
+    const { root } = clock({ rim, numbers, diameter: 2, depth: .005 })
+    const p = root.getObjectByName('Numerals').geometry.attributes.position
+    const inside = new Box3().setFromObject(root.getObjectByName('Index-0'), true).min.y
+    const reach = name => {
+      const points = root.getObjectByName(name).geometry.attributes.position
+      return Math.max(...Array.from({ length: points.count }, (_, i) => Math.hypot(points.getX(i), points.getY(i))))
+    }
+    const minute = reach('Minute')
+    assert.ok(reach('Hour') < minute && reach('Second') < inside)
+    const hours = new Set()
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i)
+      assert.ok(Math.hypot(x, y) > minute + .015 && Math.hypot(x, y) < inside - .02, rim + ' ' + numbers)
+      hours.add(Math.round(Math.atan2(x, y) * 6 / Math.PI + 12) % 12)
+    }
+    assert.equal(hours.size, 12)
+  }
+})
+
+test('shadows follow setTime in a fixed light and stay between the print and the hands', () => {
+  for (const second of [null, 30]) {
+    const { root, setTime } = clock({ diameter: 3, depth: .005, second })
+    const bounds = name => new Box3().setFromObject(root.getObjectByName(name), true)
+    assert.equal(!!root.getObjectByName('SecondShadow'), second !== null)
+    for (const name of second === null ? ['Hour', 'Minute'] : ['Hour', 'Minute', 'Second']) {
+      const shade = root.getObjectByName(name + 'Shadow')
+      assert.ok(shade?.material.transparent && !shade.material.depthWrite)
+      const offset = shade.position.clone()
+      assert.ok(offset.y < 0 && bounds('Index-0').max.z < offset.z && offset.z < bounds('Hour').min.z)
+      for (const time of [[0, 0, 0], [4, 45, 37]]) {
+        setTime(...time)
+        near(shade.rotation.z, root.getObjectByName(name).rotation.z)
+        near(shade.position.distanceTo(offset), 0)
+      }
+    }
+  }
+})
+
+test('the enamel highlight stays within the GLB colour range with and without a minute track', () => {
+  for (const ticks of [12, 60]) {
+    const { root } = clock({ ticks })
+    const { color } = root.getObjectByName('Dial').geometry.attributes
+    assert.ok(color.array.every(c => c >= 0 && c <= 1))
+  }
+})

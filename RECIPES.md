@@ -346,6 +346,13 @@ no numerals the hour marks remain. Set `second` to 0–59 or null to remove
 the hand. The hands are separate meshes. Call `setTime(h,m,s)` from your
 own time source to animate them. A GLB captures the chosen time.
 
+Arabic figures share the tap labels’ outlines. Roman capitals follow the
+rim, with their feet towards the spindle. The two dark hands end inside
+the print. Only the fine seconds hand sweeps across it. Each hand has a
+soft shadow from a fixed upper-left light. When turning a hand manually in
+an exported file, give its shadow the same Z rotation (for example
+`Hour` and `HourShadow`) and keep the shadow’s position fixed.
+
 The case sits against the wall at Z=0 and faces +Z. On a 40 mm case the
 dial sits 14 mm from the wall. The hour, minute and second hands turn on
 the `Arbor` at 18, 22 and 26 mm, below the `Pivot` cap. These offsets scale
@@ -363,7 +370,7 @@ Both versions have the same outer dimensions.
 npm run make -- clock open-clock.glb '{"glass":"none"}'
 ```
 
-The saved brass and walnut clocks have 14,956 and 116,732 triangles
+The saved brass and walnut clocks have 11,847 and 114,599 triangles
 respectively. Omitting the glass saves 3,648 triangles and one mesh.
 
 ### Bar tools

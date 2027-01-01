@@ -47,7 +47,7 @@ const catalog = {
   dog: ['dog.js', 'dog-skin.js', 'dog-body.js', 'dog-rig.js', 'dog-coat.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.
   mannequin: ['body-shape.js', 'foot-contact.js'],
-  objects: ['objects.js', 'rubber-mat.js', 'bar-tools.js', 'metalwork.js', 'spoon.js', 'bottle.js', 'clock-detail.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']
+  objects: ['objects.js', 'rubber-mat.js', 'bar-tools.js', 'metalwork.js', 'spoon.js', 'bottle.js', 'clock-detail.js', 'numerals.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']
 }
 // The module lists of this release, for ci/release.js.
 if (mode === 'modules') {

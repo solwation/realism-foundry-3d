@@ -59,10 +59,14 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     // Speed up the minute hand when the second hand is absent.
     const seconds = find('Second')
     const rate = seconds ? 10 : 600
+    function hand(name, period) {
+      const angle = t => -tau * t * rate / period
+      const shadow = turn(name + 'Shadow', 'rotateZ', angle)
+      const move = turn(name, 'rotateZ', angle)
+      return shadow ? [move, shadow] : [move]
+    }
     demo('Hands · ' + rate + '×',
-      turn('Hour', 'rotateZ', t => -tau * t * rate / 43200),
-      turn('Minute', 'rotateZ', t => -tau * t * rate / 3600),
-      ...(seconds ? [turn('Second', 'rotateZ', t => -tau * t * rate / 60)] : []))
+      ...hand('Hour', 43200), ...hand('Minute', 3600), ...(seconds ? hand('Second', 60) : []))
   }
   if (kind === 'palm' && sway) demo('Draught · 3×', t => sway(t ?? 0, t === null ? 0 : 3))
   if (kind === 'fridge') demo('Open door', turn('Door', 'rotateY', t => 1.15 * cycle(t)))

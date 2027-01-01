@@ -107,3 +107,26 @@ test('the rack drives the saved wings and screw together and restores their exac
   list[0].reset()
   assert.deepEqual(snapshot(root), start)
 })
+
+test('the studio moves shadows with the hands and can still play older clocks without shadows', () => {
+  for (const second of [null, 48]) {
+    const { root } = clock({ second })
+    const names = second === null ? ['Hour', 'Minute'] : ['Hour', 'Minute', 'Second']
+    const get = name => root.getObjectByName(name)
+    const start = snapshot(root)
+    const [demo] = animations('clock', {}, { root })
+    demo.sample(2)
+    for (const name of names) {
+      assert.deepEqual(get(name + 'Shadow').quaternion.toArray(), get(name).quaternion.toArray())
+    }
+    demo.reset()
+    assert.deepEqual(snapshot(root), start)
+    for (const name of names) root.remove(get(name + 'Shadow'))
+    const original = snapshot(root)
+    const [legacy] = animations('clock', {}, { root })
+    legacy.sample(2)
+    assert.notDeepEqual(snapshot(root), original)
+    legacy.reset()
+    assert.deepEqual(snapshot(root), original)
+  }
+})

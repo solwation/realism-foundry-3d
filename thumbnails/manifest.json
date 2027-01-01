@@ -91,7 +91,7 @@
     },
     "examples/clock.glb": {
       "thumbnail": "thumbnails/clock.webp",
-      "hash": "448044b195cc2ff3b2d1350812759852"
+      "hash": "5060cc5421fde815145f7d66e4586aa4"
     },
     "examples/coaster.glb": {
       "thumbnail": "thumbnails/coaster.webp",
@@ -291,7 +291,7 @@
     },
     "examples/walnut.glb": {
       "thumbnail": "thumbnails/walnut.webp",
-      "hash": "812eb227b3e64fdffa9d30a7a774bd4a"
+      "hash": "10fb9a2133329044ee7b1baad285ff88"
     },
     "examples/wardrobe.glb": {
       "thumbnail": "thumbnails/wardrobe.webp",

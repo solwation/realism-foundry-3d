@@ -1,4 +1,4 @@
-import { numerals, walnutFrame, turned, dial, crystal, hand } from './clock-detail.js'
+import { numerals, walnutFrame, turned, dial, crystal, hand, handShadow } from './clock-detail.js'
 import { DataTexture, LinearFilter, MathUtils, Uint8BufferAttribute, Box3, DoubleSide, Group, Mesh, CylinderGeometry, MeshStandardMaterial, BoxGeometry } from 'three'
 import { GLASS_SHAPES, glassHandle, rimOf, vesselGeometry } from './glass.ts'
 import { handleGeometry } from './handle.ts'
@@ -48,11 +48,11 @@ export function clock({ diameter = .32, depth = .04, rim = 'brass', face = 'porc
     [.985, .2], [.985, .78], [1, .82], [1, .9], [.994, .95], [.98, .99],
     [.964, 1], [.945, .99], [.93, .95], [.919, .88], [.91, .85], [.91, 0]
   ], r, depth), metal)
-  part(root, 'Dial', dial(opening), material(face, { vertexColors: true }), faceZ)
+  part(root, 'Dial', dial(opening, ticks === 60 && numbers !== 'none'), material(face, { vertexColors: true }), faceZ)
   // Keep the fine strokes distinct from the face on a wide, shallow clock.
   // Limit the relief so the hour hand can sweep over the markings.
   const markingDepth = Math.min(depth * 6, Math.max(depth, diameter * .01))
-  if (numbers !== 'none') part(root, 'Numerals', numerals(numbers, r, markingDepth), ink, faceZ + .004 * markingDepth)
+  if (numbers !== 'none') part(root, 'Numerals', numerals(numbers, opening), ink, faceZ + .004 * markingDepth)
   for (let i=0; i<ticks; i++) {
     const major = i % (ticks/12) === 0, a = i * 2*Math.PI/ticks
     if(major && numbers!=='none' && ticks===12)continue
@@ -61,10 +61,25 @@ export function clock({ diameter = .32, depth = .04, rim = 'brass', face = 'porc
     mark.rotation.z = -a
     mark.translateY((wood?.81:.89)*r - l/2)
   }
-  const h = part(root, 'Hour', hand(r, depth, .065, .54, .1, .044), ink, depth * .45)
-  const m = part(root, 'Minute', hand(r, depth, .041, .79, .12, .036), ink, depth * .55)
-  const s = second === null ? null : part(root, 'Second',
-    hand(r, depth, .014, wood ? .8 : .85, .19, .025), material(accent), depth * .65)
+  const shade = new MeshStandardMaterial({
+    name: 'Dial shadow', color: 0x211c16, transparent: true, opacity: .25,
+    vertexColors: true, depthWrite: false
+  })
+  function pointer(name, width, length, tail, thickness, finish, z) {
+    const needle = part(root, name, hand(r, depth, width, length, tail, thickness), finish, depth * z)
+    const shadow = part(root, name + 'Shadow', handShadow(r, width, length, tail), shade, faceZ + .0115 * markingDepth)
+    // Keep the light fixed as the hands turn. Clamp the offset inside the bezel.
+    const offset = Math.min(r * .032, (z - .35) * depth * .65)
+    shadow.position.x = offset * .5
+    shadow.position.y = -offset
+    return angle => { needle.rotation.z = shadow.rotation.z = -angle }
+  }
+  // The wide, upright 10 projects further inward than radial Roman type.
+  // Only a hairline seconds sweep crosses the printed band.
+  const reach = opening / r * (numbers === 'arabic' ? .555 : .62)
+  const h = pointer('Hour', .065, numbers === 'none' ? .54 : reach * .75, .1, .044, ink, .45)
+  const m = pointer('Minute', .041, numbers === 'none' ? .79 : reach, .12, .036, ink, .55)
+  const s = second === null ? null : pointer('Second', .009, opening / r * .87, .19, .025, material(accent), .65)
   const top = s ? .67 : .57
   part(root, 'Arbor', turned([
     [.055, .35], [.055, .376], [.049, .39], [.025, .39], [.02, .398], [.02, top]
@@ -84,9 +99,9 @@ export function clock({ diameter = .32, depth = .04, rim = 'brass', face = 'porc
   function setTime(hour, minute, second = 0) {
     if (![hour, minute, second].every(Number.isInteger)) throw RangeError("Expected integer clock time")
     const a = handAngles(range(hour, 0, 23) + range(minute, 0, 59)/60, range(second, 0, 59))
-    h.rotation.z = -a.hour
-    m.rotation.z = -a.minute
-    if (s) s.rotation.z = -a.second
+    h(a.hour)
+    m(a.minute)
+    if (s) s(a.second)
   }
   setTime(hour, minute, second ?? 0)
   return { root, setTime }
