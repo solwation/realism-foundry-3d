@@ -29,6 +29,22 @@ function contents(glb) {
   return { json, geometry, images }
 }
 
+async function drag(page, key, ...values) {
+  // Check before releasing in the same task so the rest timer cannot fire between assertions.
+  const pending = await page.locator('#option-' + key).evaluate((input, values) => {
+    const status = document.getElementById('status')
+    const before = [location.href, status.textContent]
+    for (const mm of values) {
+      input.value = mm
+      input.dispatchEvent(new Event('input'))
+    }
+    const during = [location.href, status.textContent]
+    input.dispatchEvent(new Event('change'))
+    return { before, during }
+  }, values)
+  assert.deepEqual(pending.during, pending.before, key + ' changed the link or status before release')
+}
+
 async function copy(page) {
   await page.bringToFront()
   await page.click('#share')
@@ -77,13 +93,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   assert.deepEqual(await recipe(editor), original.settings)
   const entries = await editor.evaluate(() => history.length)
   await editor.uncheck('#second-hand')
-  await editor.locator('#option-diameter').evaluate(input => {
-    for (const mm of [402, 299, 251]) {
-      input.value = mm
-      for (const type of ['input', 'change']) input.dispatchEvent(new Event(type))
-    }
-    input.dispatchEvent(new Event('change'))
-  })
+  await drag(editor, 'diameter', 402, 299, 251)
   assert.equal(await editor.evaluate(() => history.length), entries)
   assert.equal(await editor.locator('#option-depth').getAttribute('max'), '125')
   const changed = await copy(editor)
@@ -113,7 +123,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   assert.equal(await next.isChecked('#second-hand'), false)
   await next.selectOption('#kind', 'mug')
   const valid = next.url()
-  await next.locator('#option-attachment').evaluate(input => { input.value = 120; for (const type of ['input', 'change']) input.dispatchEvent(new Event(type)) })
+  await drag(next, 'attachment', 120)
   assert.equal(next.url(), valid)
   assert.match(await next.locator('#status').textContent(), /rim/)
   await next.goto(original.url + 'x')
@@ -127,7 +137,9 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   await page.bringToFront()
   await page.click('.sections a[href="#tools"]')
   await page.selectOption('#kind', 'espresso')
-  await page.locator('#option-width').evaluate(input => { input.value = 280; for (const type of ['input', 'change']) input.dispatchEvent(new Event(type)) })
+  const wide = page.url()
+  await drag(page, 'width', 280)
+  assert.notEqual(page.url(), wide)
   assert.equal(await page.inputValue('#option-groups'), '1')
   // Sharing during a demo must still reproduce the rest pose and recipe.
   const link = page.url()
