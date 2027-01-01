@@ -90,3 +90,15 @@ test('the remains and the still shark lie on the ground at the swimmer’s lengt
   }
   assert.throws(() => shark({ form: 'unknown' }))
 })
+
+test('the beached shark without its dorsal has a red cut on its back instead', () => {
+  for (const detail of ['full', 'light']) {
+    const height = (dorsal) => new Box3().setFromObject(shark({ detail, form: 'ashore', dorsal }).root, true).getSize(new Vector3()).z
+    assert.ok(height('whole') - height('cut') > .1)
+    const { position, normal, color } = shark({ detail, form: 'ashore', dorsal: 'cut' }).body.geometry.attributes
+    const red = Array.from({ length: color.count }, (_, i) => i).filter(i => color.getX(i) > .1 && color.getX(i) > 4 * color.getY(i) && position.getY(i) > .2)
+    assert.ok(red.length > 20)
+    assert.ok(red.every(i => normal.getY(i) > .5))
+  }
+  assert.throws(() => shark({ form: 'ashore', dorsal: 'unknown' }))
+})

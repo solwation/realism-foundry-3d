@@ -159,7 +159,7 @@ function at(z, a) {
   const [w, h, cy] = section(z)
   return new T.Vector3(Math.max(F.minRadius, w) * Math.cos(a), cy + Math.max(F.minRadius, h) * Math.sin(a), z)
 }
-function surface(light, ashore) {
+function surface(light, ashore, finned = true) {
   const F = light ? S.surface : { ...S.surface, rings: 56, around: 36 }
   const p = [],
     colors = [],
@@ -297,8 +297,42 @@ function surface(light, ashore) {
     for (let i=0;i<p.length;i+=3) floor = Math.min(floor,p[i])
     for (const i of folded) p[i] += floor + .088 + F.finThickness
   }
+  // The cut the trophy left: the fin's own footprint, in its reds, on the back.
+  if (!finned) {
+    const h = F.wholeDorsal.height,
+      [, oy, oz] = F.wholeDorsal.at,
+      [, lead, trail, width] = F.finProfile[0],
+      shade = new T.Color(0x8a2a24),
+      around = light ? 12 : 28,
+      radii = light ? [0.5, 1] : [0.25, 0.5, 0.75, 1]
+    const skin = (x, z) => {
+      const [w, half, cy] = section(z)
+      return new T.Vector3(x, cy + half * Math.sqrt(1 - (x / w) ** 2) + 0.0012, z)
+    }
+    const mid = oz + (h * (lead + trail)) / 2
+    let previous = [vertex(skin(0, mid), shade.clone().multiplyScalar(0.7))]
+    for (const r of radii) {
+      const ring = []
+      for (let k = 0; k < around; k++) {
+        const a = (k / around) * 2 * Math.PI
+        // Thick in the middle and drawn to a point fore and aft, as the fin.
+        const x = h * width * r * Math.sin(a) * Math.abs(Math.sin(a)) ** 0.4,
+          z = mid + ((h * (lead - trail)) / 2) * r * Math.cos(a)
+        ring.push(vertex(skin(x, z), shade.clone().multiplyScalar(r === 1 ? 0.62 : 0.86 + 0.18 * Math.sin(9 * r + 3 * a))))
+      }
+      for (let k = 0; k < around; k++) {
+        const n = (k + 1) % around
+        if (previous.length === 1) tri(previous[0], ring[k], ring[n])
+        else {
+          tri(previous[k], ring[k], ring[n])
+          tri(previous[k], ring[n], previous[n])
+        }
+      }
+      previous = ring
+    }
+  }
   let g = geometry(p, colors, idx)
-  {
+  if (finned) {
     const fin = sharkFinSurface(F.wholeDorsal.height).translate(...F.wholeDorsal.at)
     const positions = [...g.attributes.position.array, ...fin.attributes.position.array],
       cols = [...g.attributes.color.array, ...fin.attributes.color.array],
@@ -486,9 +520,10 @@ function skeleton(light) {
   return g
 }
 
-export function shark({ jaw = 'closed', detail = 'full', form = 'swimmer' } = {}) {
+export function shark({ jaw = 'closed', detail = 'full', form = 'swimmer', dorsal: back = 'whole' } = {}) {
   if (!['swimmer', 'fin', 'trophy', 'skeleton', 'ashore'].includes(form)) throw Error('Unknown shark form')
   if (!['closed', 'open'].includes(jaw) || !['full', 'light'].includes(detail)) throw Error('Unknown shark option')
+  if (!['whole', 'cut'].includes(back)) throw Error('Unknown shark fin')
   const light = detail === 'light',
     root = new T.Group()
   const material = new T.MeshStandardMaterial({
@@ -515,7 +550,7 @@ export function shark({ jaw = 'closed', detail = 'full', form = 'swimmer' } = {}
     root.updateMatrixWorld(true)
     return { root, body }
   }
-  const body = build([surface(light, form === 'ashore'), ...jawParts(false, light)], 'Shark')
+  const body = build([surface(light, form === 'ashore', form !== 'ashore' || back === 'whole'), ...jawParts(false, light)], 'Shark')
   if (form === 'swimmer') {
     bends(body.geometry, length, 0.12, 5, 0.25)
     body.updateMorphTargets()

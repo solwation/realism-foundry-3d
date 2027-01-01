@@ -784,6 +784,7 @@
       "parameters":{
         "form":{"enum":["swimmer","fin","trophy","skeleton","ashore"],"default":"swimmer"},
         "jaw":{"enum":["closed","open"],"default":"closed","when":{"form":["swimmer"]}},
+        "dorsal":{"enum":["whole","cut"],"default":"whole","when":{"form":["ashore"]}},
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },

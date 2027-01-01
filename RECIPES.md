@@ -4338,8 +4338,10 @@ The fin rises 448 mm from its base, matching 14% of the whole length.
 Its leading edge points ahead. The trophy has the same skin with a red
 cut underneath. The 3.2 m skeleton is a stylised spread of skull, jaws,
 teeth, spine, ribs and fin rays. See `examples/shark-skeleton.glb`
-(494,192 bytes). The beached shark retains its dorsal and rests on its
-side with the lower paired fins folded and the jaw slightly open.
+(494,192 bytes). The beached shark rests on its side with the lower
+paired fins folded and the jaw slightly open. It keeps its dorsal, or
+`dorsal: 'cut'` leaves the red cut where the trophy was taken (9,140
+triangles, light 1,488).
 Only the swimmer uses the `jaw` control.
 
 The straight shark is about 3.2 m long. Its nose points along +X and its
