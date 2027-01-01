@@ -285,6 +285,10 @@
       "thumbnail": "thumbnails/spoon.webp",
       "hash": "653b4f56bb991911ed77a4f2f117ed57"
     },
+    "examples/spotlights.glb": {
+      "thumbnail": "thumbnails/spotlights.webp",
+      "hash": "969dd3079467ad7513ee1c4fea2f5d5a"
+    },
     "examples/stein.glb": {
       "thumbnail": "thumbnails/stein.webp",
       "hash": "09dca50f2ea139b7d8270e1c08186388"

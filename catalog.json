@@ -195,6 +195,19 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "spotlights": {
+      "origin":"centre of the ceiling plate on Y=0, hangs down, bar along X",
+      "example":{"length":0.6,"spots":3,"metal":"nickel","pose":"walls","colour":"ivory","glow":0.5,"detail":"low"},
+      "parameters":{
+        "length":{"min":0.3,"max":2,"default":0.8},
+        "spots":{"integer":true,"min":2,"max":8,"maxWith":{"length":0.3},"default":4},
+        "metal":{"enum":["black","white","nickel"],"default":"black"},
+        "pose":{"enum":["mixed","walls","down"],"default":"mixed"},
+        "colour":{"enum":["warm","ivory","neutral"],"default":"warm"},
+        "glow":{"unit":"ratio","min":0,"max":1,"default":1},
+        "detail":{"enum":["low","high"],"default":"high"}
+      }
+    },
     "taps": {
       "origin":"centre of column foot on Y=0, guest toward +Z, spouts toward -Z",
       "example":{"count":2,"height":0.5,"finish":"steel","lever":"round","glaze":"green","detail":"low"},
@@ -945,6 +958,7 @@
     {"name":"Drinks fridge","path":"examples/fridge.glb","kind":"fridge","tags":["glass"],"aliases":["refrigerator","cooler"],"options":{}},
     {"name":"Glass shelf","path":"examples/glass-shelf.glb","kind":"glassShelf","tags":["brass","glass"],"options":{}},
     {"name":"Opal pendant","path":"examples/lamp.glb","kind":"lamp","tags":["brass","lighting"],"aliases":["light","ceiling lamp"],"options":{}},
+    {"name":"Spotlight bar","path":"examples/spotlights.glb","kind":"spotlights","tags":["lighting"],"aliases":["ceiling lamp","spots","track light"],"options":{}},
     {"name":"Tap tower","path":"examples/taps.glb","kind":"taps","tags":["brass","steel","beer"],"aliases":["beer tap","draught"],"options":{}},
     {"name":"Espresso machine","path":"examples/espresso.glb","kind":"espresso","tags":["steel","coffee"],"options":{}},
     {"name":"Coffee grinder","path":"examples/grinder.glb","kind":"grinder","tags":["coffee"],"options":{}},

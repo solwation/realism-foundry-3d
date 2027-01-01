@@ -4261,6 +4261,23 @@ Read the painting bottom row first. The lamp heights are measured above
 with the alpha ranks in `CODE`. For a moving promenade use a prefix of
 `STROLLERS` up to `PROMENADE_LIMIT[detail]` on the paving at `QUAY`.
 
+## Spotlights
+
+A bar of spots for the ceiling. The origin is the middle of the ceiling plate, the lamp
+hangs below Y=0 and the bar runs along X. The defaults are a black bar with four spots,
+80 × 12.5 cm and 17 cm deep. Pose sets where the spots point: `mixed`, `walls` or `down`.
+The bar needs at least 14 cm between the spots.
+
+```sh
+node tools/make.js spotlights out/spots.glb '{"length":1.2,"spots":5,"metal":"white","pose":"walls"}'
+```
+
+Select the spotlights sync module. `spotlights(options)` returns `root`, `aim`, `beams` and
+`light`. `aim(index, { turn, tilt })` takes degrees: turn 0 is +Z and 90 is +X, tilt 0 is
+straight down and 90 is level. `beams()` gives the lens centre and unit direction of each
+spot in the coordinates of `root`, for the host's own lights. On a loaded model use
+`aimSpot(root, ...)` and `spotBeams(root)`.
+
 ## Chest of drawers
 
 A chest without handles. A recessed gap above each front is the grip. The origin is on
