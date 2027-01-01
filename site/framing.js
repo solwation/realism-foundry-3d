@@ -7,7 +7,7 @@ import * as T from 'three'
 export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
   const size = bounds.getSize(new T.Vector3())
   const target = bounds.getCenter(new T.Vector3())
-  const sideView = kind === 'dog' || kind === 'duck' || kind === 'pony'
+  const sideView = ['dog', 'cat', 'duck', 'pony'].includes(kind)
   // A long suspension leaves little of the shade visible at the usual distance.
   const tallPendant = kind === 'lamp' && (params.style ?? 'pendant') === 'pendant' && size.y > 4 * size.x
   const strand =

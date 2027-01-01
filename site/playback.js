@@ -5,6 +5,7 @@ import { humanActions } from '../src/human-actions.js'
 import { expressions, gazeRange, humanFace } from '../src/human-face.js'
 import { espressoActions } from '../src/espresso-actions.js'
 import { duckMoves, resting } from '../src/duck.js'
+import { motions, standing } from '../src/cat.js'
 import { demonstration, movingParts } from './parts.js'
 import { AnimationMixer, Vector3 } from 'three'
 
@@ -178,6 +179,12 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
         : (options.breed ?? 'beagle') === 'beagle' && (options.pose ?? 'standing') === 'standing'
       demo('Wag tail', turn('Tail1', high ? new Vector3(0, 0, 1) : 'rotateY', t => .4 * sin(9 * t)))
       if (options.pose !== 'sleeping') demo('Look around', turn('Nape', 'rotateY', t => .28 * sin(t)), turn('Head', 'rotateY', t => .3 * sin(t)))
+    }
+  }
+  if (kind === 'cat' && setPose) {
+    for (const [name, [seconds, state, loop]] of Object.entries(motions)) {
+      // What ends somewhere else rests there for a second before it starts again.
+      demo(name, t => setPose(t === null ? {} : { ...standing, ...state(loop ? t / seconds % 1 : Math.min(1, t % (seconds + 1) / seconds)) }))
     }
   }
   if (!reduced && kind === 'lamp') demo('Candle flicker', turn('Flame', 'rotateZ', t => .09 * sin(4 * t) + .04 * sin(7 * t)))

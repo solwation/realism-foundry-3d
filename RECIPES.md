@@ -4417,7 +4417,90 @@ detail and 0.85–1.0 MB light. It has no animation clips. To copy a loaded dog,
 from Three.js SkeletonUtils. The studio lowers its exposure to 0.75 for dogs.
 
 Add a breed as one more entry in [dog-body.js](src/dog-body.js), and a coat in
-[dog-coat.js](src/dog-coat.js). Never add a second dog beside this one.
+[dog-coat.js](src/dog-coat.js). The skin, skeleton and hair are shared with the [cat](#cat). Never add a second dog beside this one.
+
+## Cat
+
+One generator for all cats, on the same skeleton and skin code as the [dog](#dog). A cat stands on Y=0 and
+faces +Z, with the origin on the ground between its paws.
+
+```sh
+npm run make -- cat tabby.glb '{"motions":"all"}'
+npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","pose":"sitting"}'
+```
+
+| Breed | Height at the withers | Usual coat | Build |
+| --- | --- | --- | --- |
+| `shorthair` | 25 cm | `brown-tabby` | The ordinary house cat |
+| `siamese` | 26 cm | `sealpoint` | Slim, long legs and nose, large ears, thin tail |
+| `british` | 24 cm | `blue` | Stocky, round cheeks, small ears, thick tail |
+| `maine-coon` | 30 cm | `brown-tabby-and-white` | Large and long, long coat, ruff, lynx tufts on the ears |
+| `norwegian` | 28 cm | `tuxedo` | Large, long coat with a ruff, smaller ear tufts |
+| `persian` | 22 cm | `cream` | Low and broad, flat face, the longest coat |
+| `sphynx` | 26 cm | `bare` | No hair, folded skin, very large ears |
+
+- **age** is `adult` or `kitten`, about eight weeks old: short legs, a large head with large eyes, and the tail up.
+- **coat** is `usual` or any of `brown-tabby`, `silver-tabby`, `red-tabby`, `brown-tabby-and-white`,
+  `red-tabby-and-white`, `black`, `tuxedo`, `grey`, `grey-and-white`, `blue`, `white`, `cream`, `calico`,
+  `tortoiseshell`, `sealpoint`, `bluepoint` and `bare`.
+- **eyes** is `usual` for the coat, or `green`, `yellow`, `amber`, `copper`, `blue` or `hazel`.
+- **pose** is `standing`, `sitting`, `lying`, `sleeping` (rolled into a ring), `grooming`, `stalking`, `climbing` or `carried`.
+  The climbing cat holds a wall at Z=0. The carried one hangs as if it sits in somebody's arms.
+- **collar**, **mouth**, **size** and **meshes** work as for the dog. A cat has no collar unless you ask for one.
+- **motions** set to `all` keeps thirteen clips in the GLB, for an engine that does not run this code.
+- **detail** is `full`, or `light` for a phone or a cat across the room.
+
+| Adult, in triangles | `full` | `light` |
+| --- | ---: | ---: |
+| Short coat | 39,000–42,000 | 15,500–16,400 |
+| Long coat | 53,000–62,000 | 17,700–20,500 |
+| `sphynx` | 35,000 | 16,100 |
+
+A kitten has about 10,000 to 15,400 at `light`. Parts take 17 draws and `"meshes":"merged"` takes two. The coat
+uses two small textures of 256 pixels. A light shorthair is 0.96 MB as a GLB, or 1.45 MB merged with all clips.
+
+### Move a cat
+
+The sync module is `cat`. `cat(options)` returns `{ root, joints, setPose, withers, box, stride }`. `catSteps` and
+`catSkinSteps` spread the work over frames or hand it to a worker, as [for a dog](#move-a-dog).
+
+```js
+import { cat, motions, standing } from './src/realism-foundry-3d/cat.js'
+const pet = cat({ breed: 'siamese', detail: 'light', meshes: 'merged' })
+scene.add(pet.root)
+// Each frame, a cat that trots from a walk to a run:
+strides += metres / pet.stride(run)
+pet.root.position.z += metres
+pet.setPose({ run, strides })
+// Or one of the ready motions:
+const [seconds, state] = motions.Groom
+pet.setPose({ ...standing, ...state(time / seconds % 1) })
+```
+
+`setPose` takes the numbers of a dog and these, all 0 at rest:
+
+| Number | Meaning |
+| --- | --- |
+| `strides` | How many strides the cat has taken. Use it instead of `travel`. |
+| `run` | 0 walks and 1 gallops. `stride(run)` is the length of a stride in metres. |
+| `crouch` | 1 is close to the ground |
+| `tail` | −1 tucked to 1 straight up |
+| `wrap` | 1 lays the tail of a sitting cat round its paws |
+| `curl` | 1 rolls a lying cat into a ring. Set `hips` and `chest` to 0 first. |
+| `groom`, `lick` | A sitting cat lifts its right paw. `lick` moves it from the mouth to over the ear. |
+| `climb` | 1 is upright against a wall at Z=0, the tail just clear of the ground. `strides` climbs. Move `root` up yourself. |
+| `held` | 1 hangs in somebody’s arms, the tail just clear of Y=0. Set `hips` to 0, and lift `root` until `joints.Chest` is at the arm. |
+| `earLeft`, `earRight` | Each ear turned outward, in radians |
+
+Blink with `eyes`. `motions` holds Walk, Run, Stalk, Climb, Tail up, Look around, Blink, Stretch, Sit, Groom,
+Curl up, Sleep and Carried. Each is a length in seconds, the state at a moment from 0 to 1, and whether it loops.
+They stay in place, both here and as clips, so move the cat yourself.
+
+Another engine can read everything from the GLB: one skin with 39 named joints, vertex colours, standard
+materials and the clips. Nothing in it needs a shader of its own. The studio lowers its exposure to 0.75 for cats.
+
+Add a breed as one more entry in [cat-body.js](src/cat-body.js) and a coat in [cat-coat.js](src/cat-coat.js).
+What cats and dogs share is in the files that start with four-legs, and in [fur.js](src/fur.js).
 
 ## Duck
 

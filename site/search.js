@@ -15,7 +15,7 @@ const groups = [
   ['Interior', 'Materials', 'board slab'],
   ['Interior', 'Panelling & ceilings', 'counterFront cofferedCeiling'],
   ['Characters', 'People', 'human child'],
-  ['Characters', 'Animals', 'dog squirrel fish shark pony bird duck']
+  ['Characters', 'Animals', 'dog cat squirrel fish shark pony bird duck']
 ]
 /** [category, subcategory] of a kind. */
 export function placeOf(kind) {

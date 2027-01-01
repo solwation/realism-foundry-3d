@@ -137,7 +137,7 @@ test('the list of animations moves the same parts as a click, from where they st
   assert.equal(still.part, 'x')
 })
 
-// What goes by itself, or cannot be reached from outside. People, dogs and ducks only move by themselves.
+// What goes by itself, or cannot be reached from outside. People, dogs, cats and ducks only move by themselves.
 const ofItself = {
   pony: [/^walk$/],
   shark: [/^Swim$/, /^Bite$/],
@@ -149,7 +149,7 @@ test('whatever can be used from outside on a saved model can be clicked', async 
   const { saved: models } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url)))
   let clicked = 0
   for (const { name, kind, path, options } of models) {
-    if (['human', 'child', 'dog', 'duck'].includes(kind)) continue
+    if (['human', 'child', 'dog', 'cat', 'duck'].includes(kind)) continue
     const file = readFileSync(new URL('../' + path, import.meta.url)), root = await saved(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength))
     const reach = movingParts(kind, options, root).map(part => part.name)
     for (const action of animations(kind, options, { root, clips: [] })) {
