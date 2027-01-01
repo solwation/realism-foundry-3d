@@ -9,7 +9,7 @@ const groups = [
   ['Bar', 'Equipment', 'fridge glassShelf taps bell chalkboard'],
   ['Exterior', 'Waterfront', 'waterfront'],
   ['Exterior', 'Vehicles', 'bicycle escooter'],
-  ['Interior', 'Furniture', 'sofa stool banquette loungeTable desk deskChair secretary bookcase wardrobe chest loftBed belongings'],
+  ['Interior', 'Furniture', 'sofa stool banquette loungeTable desk deskChair secretary bookcase cabinet wardrobe chest loftBed belongings'],
   ['Interior', 'Plants', 'palm'],
   ['Interior', 'Decor & lighting', 'clock lamp lampshade spotlights winter summer oktoberfest newYear gramophone curtain'],
   ['Interior', 'Materials', 'board slab'],

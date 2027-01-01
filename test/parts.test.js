@@ -12,6 +12,7 @@ import { bell } from '../src/bell.js'
 import { belongings } from '../src/belongings.js'
 import { bicycle } from '../src/bicycle.js'
 import { bottle } from '../src/bottle.js'
+import { cabinet } from '../src/cabinet.js'
 import { chalkboard } from '../src/chalkboard.js'
 import { chest } from '../src/chest.js'
 import { escooter } from '../src/escooter.js'
@@ -29,6 +30,7 @@ import { wardrobe } from '../src/wardrobe.js'
 
 const models = [
   ['chest', chest, { open: .5 }, ['Drawer1', 'Drawer2']],
+  ['cabinet', cabinet, {}, ['Door1', 'Door2', 'Door3', 'Door4', 'Door5', 'Door6']],
   ['fridge', fridge, {}, ['Door']], ['escooter', escooter, {}, ['Hatch', 'Steering', 'Stand']], ['escooter', escooter, { hatch: 1 }, ['Hatch', 'Steering', 'Stand']],
   ['secretary', secretary, {}, ['Flap', 'Door']], ['secretary', secretary, { flap: 1, door: 0 }, ['Flap', 'Door']],
   ['bicycle', bicycle, {}, ['Steering', 'Crank', 'Stand']], ['bicycle', bicycle, { stand: 'wheel-rack' }, ['Stand']],

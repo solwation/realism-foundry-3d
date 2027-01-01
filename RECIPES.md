@@ -4962,6 +4962,30 @@ node tools/make.js deskChair out/chair.glb '{"seatHeight":0.5,"colour":"black","
 
 Select the `bookcase`, `desk` or `deskChair` sync module.
 
+## Sliding-door cabinet
+
+A low cabinet in one to four sections, each behind a pair of sliding doors.
+Inspect from about 1–3 m.
+
+```sh
+node tools/make.js cabinet out/cabinet.glb '{"width":1.6,"height":0.8,"doors":"glass,wood","shelves":1,"colour":"darkOak"}'
+```
+
+The default is 245.1 × 37 × 120 cm in oak. `doors` names the sections from the
+left, `wood` or `glass`. A section is 60 to 120 cm wide. `shelves` counts the
+boards in each, and they need 15 cm between them.
+`cabinet(options)` returns `root`, `footprint`, `doors` and `shelves`.
+Each shelf has its `section`, `y`, the free `x` and `z` intervals and `room`,
+the height above it. The floor of a section is its first shelf.
+
+The doors are `Door1`, `Door2` and so on from the left. The right one of a pair
+runs in front. `slideDoor(gltf.scene, 0, 1)` slides the first all the way
+behind or in front of its neighbour. Open one of a pair at a time. Two open
+doors only change places.
+
+High detail is 3,844 triangles in ten meshes, and low detail is 1,156.
+Select the `cabinet` sync module.
+
 ## Curtain
 
 A pair of see-through lace curtains gathered on a round rod. The origin is on the

@@ -81,6 +81,10 @@
       "thumbnail": "thumbnails/bottle.webp",
       "hash": "0fd958b9f05123555b0eaec683845fd6"
     },
+    "examples/cabinet.glb": {
+      "thumbnail": "thumbnails/cabinet.webp",
+      "hash": "8893fc203daa46995081acfd803a34cc"
+    },
     "examples/cappuccino-rosetta.glb": {
       "thumbnail": "thumbnails/cappuccino-rosetta.webp",
       "hash": "48f03139492563fe34fe6ba2da6c8b49"

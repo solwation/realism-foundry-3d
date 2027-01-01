@@ -24,6 +24,7 @@ const catalog = {
   lampshade: ['lampshade.js', 'loft-parts.js', 'finishes.ts'],
   spotlights: ['spotlights.js', 'loft-parts.js', 'metalwork.js'],
   bookcase: ['bookcase.js', 'loft-parts.js', 'veneer.js', 'finishes.ts'],
+  cabinet: ['cabinet.js', 'loft-parts.js', 'veneer.js', 'finishes.ts'],
   desk: ['desk.js', 'loft-parts.js', 'veneer.js', 'finishes.ts'],
   deskChair: ['desk-chair.js', 'loft-parts.js', 'finishes.ts'],
   chest: ['chest.js', 'loft-parts.js', 'veneer.js', 'finishes.ts'],

@@ -88,6 +88,10 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
   }
   if (kind === 'bicycle' || kind === 'escooter') demo('Kickstand', ...swing(/^Stand$/))
   if (kind === 'secretary') demo('Open flap and door', ...swing())
+  if (kind === 'cabinet') {
+    demo('Left doors', ...swing(/[1357]$/, .3))
+    demo('Right doors', ...swing(/[2468]$/, .3))
+  }
   if (kind === 'wardrobe') demo('Open doors', ...swing())
   if (kind === 'taps') demo('Tap levers', ...swing(/./, .4))
   if (kind === 'shaker' || kind === 'toolMat') demo('Lift shaker cap', ...swing())

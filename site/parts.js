@@ -2,6 +2,7 @@ import { Color, Quaternion, Raycaster, Triangle, Vector2, Vector3 } from 'three'
 import { bodyDrag } from './body-drag.js'
 import { rackMotion } from '../src/bar-tools.js'
 import { umbrellaMotion } from '../src/belongings.js'
+import { slideDoor } from '../src/cabinet.js'
 import { slideDrawer } from '../src/chest.js'
 import { onGround, poseCycle } from '../src/cycle-parts.js'
 import { openSecretary } from '../src/secretary.js'
@@ -45,6 +46,13 @@ export function movingParts(kind, options, root) {
     part(name, 'Drawer ' + number, rest, v => {
       if (v === rest) position.z = z
       else slideDrawer(root, number - 1, v)
+    })
+  }
+  if (kind === 'cabinet') for (const { name, position, userData } of matching(/^Door\d+$/)) {
+    const number = Number(name.slice(4)), x = position.x, rest = (x - userData.closed) / userData.travel
+    part(name, 'Door ' + number, rest, v => {
+      if (v === rest) position.x = x
+      else slideDoor(root, number - 1, v)
     })
   }
   if (kind === 'fridge') hinged('Door', 'Door', 'rotateY', 1.15)
