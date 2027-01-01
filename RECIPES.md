@@ -1479,7 +1479,8 @@ In Studio, **Edit** either bed. Pick **Duvet cover** (`duvetCover`) and
 **Pillowcase** (`pillowcase`) independently. Select the same name for a set.
 Both offer `peach` with a checked edge, grey-blue `mist`, green `pineCheck`,
 `indigoStripe`, a `marigold` print and `cutLeaves`, large cut-out leaves in navy,
-teal, pale blue, grey and sand on white with a plainer reverse. Older links keep the peach cover and
+teal, pale blue, grey and sand on white with a plainer reverse. `duskFade` is
+dyed from lilac through pink and apricot to grey-blue. Older links keep the peach cover and
 mist pillow. **Bedding** still selects only the initial pose. Copy link and
 GLB export preserve both fabric choices.
 
@@ -1501,6 +1502,10 @@ linen.root.position.set(0, 0.52, 0)
 scene.add(linen.root)
 linen.setBedding('unmade')
 ```
+
+`beddingFabric({ fabric: 'duskFade', piece: 'cover' })` returns the material alone
+for a bed with its own shapes. U runs from the foot to the head and V across.
+The last 0.155 of U on a `cover` is the inside. Use `piece: 'case'` for a pillow.
 
 All four desk choices default to `none`. Use any combination. The desktop
 setup includes a curved monitor, tower, keyboard and mouse. The screen is a

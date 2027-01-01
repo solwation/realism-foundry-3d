@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import { modelHash, readModel } from '../tools/share.js'
-import { bedLinen } from '../src/bedding.js'
+import { beddingFabric, bedLinen } from '../src/bedding.js'
 import { loftBed, setBedding } from '../src/loft-bed.js'
 import catalog from '../catalog.json' with { type: 'json' }
 
@@ -93,4 +93,17 @@ test('the leaf print shows its inks on white, runs to the seam and has a plainer
     for (const ink of [deep, sand, pale, grey]) assert.ok(share(name, 0, to, ink) > .03, name + ink)
   }
   assert.ok(share('Duvet', .85, 1, deep) + share('Duvet', .85, 1, pale) === 0 && share('Duvet', .85, 1, sand) > .3)
+})
+
+test('the dyed fade runs from lilac at the head to grey-blue at the foot, and the fabric comes on its own', () => {
+  const map = beddingFabric({ fabric: 'duskFade' }).map.image
+  assert.deepEqual(map.data, bedLinen({ duvetCover: 'duskFade' }).root.getObjectByName('Duvet').material.map.image.data)
+  const at = (u, image = map) => [0, 1, 2].map(k => image.data[4 * (Math.floor(image.height / 2) * image.width + Math.floor(u * image.width)) + k])
+  const lilac = ([r, g, b]) => b > r && r > g + 5
+  assert.ok(lilac(at(.95)) && lilac(at(.82)))
+  const [r, g, b] = at(.4), [fr, , fb] = at(.03)
+  assert.ok(r > g + 40 && r > b + 40 && fb > fr + 15)
+  assert.ok(lilac(at(.5, beddingFabric({ fabric: 'duskFade', piece: 'case' }).map.image)))
+  assert.equal(beddingFabric({ fabric: 'mist', piece: 'case' }).map, null)
+  for (const wrong of [{ fabric: 'silk' }, { piece: 'sheet' }, { detail: 'medium' }]) assert.throws(() => beddingFabric(wrong), RangeError)
 })

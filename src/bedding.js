@@ -154,6 +154,18 @@ function peach(isCase) {
   })
 }
 
+// Dyed in one long fade from the head to the foot, lilac inside and on the
+// case. The bands waver a little where the dye ran. Deeper than in a bright
+// photo, since the room's light lifts them again.
+const dusk = [[168, 150, 203], [182, 160, 212], [212, 172, 218], [236, 180, 210], [240, 166, 176], [242, 155, 146], [240, 152, 134], [214, 150, 143], [172, 161, 171], [146, 160, 177], [139, 155, 171]]
+function duskFade(x, z, inside, isCase) {
+  const wave = Math.sin(5 * z + 1) + .6 * Math.sin(13 * z + 4 * x)
+  if (inside || isCase) return [164, 146, 201].map(c => c + 2 * Math.sin(7 * x + wave))
+  const at = Math.min(Math.max((1.442 - x) / 1.442 + .006 * wave, 0), .9999) * (dusk.length - 1)
+  const i = Math.floor(at), t = at - i, soft = t * t * (3 - 2 * t)
+  return dusk[i].map((c, k) => c + (dusk[i + 1][k] - c) * (t + soft) / 2)
+}
+
 // Cut the two pieces from the same bolt. Coordinates here are metres on
 // the flat cut, including the contrast binding and the turned-back strip.
 const prints = {
@@ -183,6 +195,7 @@ const prints = {
     return cuff ? [247, 215, 171] : [133, 52, 57]
   },
   cutLeaves,
+  duskFade,
 }
 
 const fabrics = ['peach', 'mist', ...Object.keys(prints)]
@@ -198,13 +211,19 @@ function fabric(name, isCase, low) {
     const x = u * w, z = v * h
     const edge = Math.min(x, w - x, z, h - z)
     const cuff = isCase ? .35 : 1.218
-    // This print runs to the seam, without a contrast binding.
-    if (name === 'cutLeaves') return cutLeaves(x, z, !isCase && x > cuff, isCase, 1 / density)
+    // These run to the seam, without a contrast binding.
+    if (name === 'cutLeaves' || name === 'duskFade') return prints[name](x, z, !isCase && x > cuff, isCase, 1 / density)
     if (edge < .009 || Math.abs(x - cuff) < .005) return [242, 222, 187]
     if (name === 'mist') return x > cuff ? [115, 145, 153] : [156, 174, 179]
     return prints[name](x, z, x > cuff)
   })
   return finish(label + '-' + name, 0xffffff, roughness, 0, { map })
+}
+
+/** The fabric alone, for a host's own bed. U runs from the foot to the head and V across. On a `cover` the last .155 of U is the inside. */
+export function beddingFabric({ fabric: name = 'peach', piece = 'cover', detail = 'high' } = {}) {
+  if (!fabrics.includes(name) || !['cover', 'case'].includes(piece) || !['low', 'high'].includes(detail)) throw RangeError('Check bedding fabric')
+  return fabric(name, piece === 'case', detail === 'low')
 }
 
 export function setBedding(root, state) {
