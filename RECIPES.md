@@ -3118,9 +3118,19 @@ hem is about 112 mm wide and 160 mm long at 1.75 m, more where the shoe needs
 it. It sits 30 mm off the floor behind and lies on the shoe in front. The hem
 follows the foot by half and the shin by the rest, with the same bone weights on every build. Under a shirt and at the
 waistband the cloth keeps its fitted position. These are design estimates for
-a camera 1–5 m away. The break is one soft roll above the shoe. No other fold
-is modelled: a bent knee or hip shows the skinned tube. No sock is modelled
-either, so a fitted shoe can show a bare ankle inside the hem in mid-stride.
+a camera 1–5 m away. The cloth bunches over the shoe and pulls diagonally
+from the crotch and behind each knee. A fitted shoe can show a bare ankle
+inside the hem in mid-stride because the model has no socks.
+
+The shirt tapers over the upper arm. Its fabric pulls from the armpit and
+gathers at the waist. Long sleeves and jackets fold inside the elbow. These
+folds use the existing vertices and bone weights. They compress with the
+joint and travel in the GLB, with no cloth simulation or extra draw call.
+Compare the same outfit standing and seated by adding `"stand":"seat"`.
+
+```sh
+node tools/make.js human seated.glb '{"top":"button-up","sleeves":"long","shirt":"white","trousers":"sand","stand":"seat"}'
+```
 
 `Seams` carries what is sewn on, as raised strips with vertex colours and the
 bones of the cloth under them: felled side seams and inseams, the fly, the

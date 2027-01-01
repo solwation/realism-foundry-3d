@@ -59,6 +59,33 @@ test('shirt cuts keep the same dressed body and fit the neck and forearms', () =
   }
 })
 
+test('a fitted shoulder covers the upper arm and the waist has a fold at both detail levels', () => {
+  for (const detail of ['high', 'low']) {
+    const { root } = human({ detail }), shirt = part(root, 'Shirt'), skin = part(root, 'Skin').geometry
+    const { position, normal } = skin.attributes, ray = new Raycaster()
+    // Start just inside the skin to catch a sleeve that has gone through it.
+    let samples = 0
+    for (const i of new Set(skin.index.array)) {
+      const p = new Vector3().fromBufferAttribute(position, i)
+      if (Math.abs(p.x) < .12 || p.y < 1.225 || p.y > 1.47) continue
+      const n = new Vector3().fromBufferAttribute(normal, i)
+      ray.set(p.addScaledVector(n, -.025), n)
+      ray.far = .1
+      const hit = ray.intersectObject(shirt, false).find(h => h.face.normal.dot(n) > .1)
+      if (!hit) continue
+      assert.ok(hit.distance > .025, detail + ' shoulder at vertex ' + i)
+      samples++
+    }
+    assert.ok(samples > 100)
+    // The front turns both up and down across the bunch just above the hem.
+    const { position: cut, normal: out } = shirt.geometry.attributes, slopes = []
+    for (let i = 0; i < cut.count; i++) {
+      if (cut.getY(i) > .99 && cut.getY(i) < 1.11 && Math.abs(cut.getX(i)) > .035 && out.getZ(i) > .6) slopes.push(out.getY(i))
+    }
+    assert.ok(Math.max(...slopes) - Math.min(...slopes) > .24, detail + ' waist')
+  }
+})
+
 test('fabric colours and repeats travel with a shirt in glTF attributes', () => {
   const shirt = options => part(human(options).root, 'Shirt')
   const textures = new Set()

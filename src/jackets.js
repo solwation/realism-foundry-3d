@@ -64,7 +64,7 @@ export function armOf(ring, skin, { elbow, wrist, bones: [upper, lower] }, mm) {
   const rim = ring.map(p => { const f = frame(max(0, p.clone().sub(top).dot(first))), q = p.clone().sub(f.at); return [q.dot(f.across), q.dot(f.ahead)] })
   // The rim is cut at a slant. The first straight row lies below all of it.
   const from = max(...ring.map(p => p.clone().sub(top).dot(first)))
-  const row = (s, room, straight = 0, extra = 0) => {
+  const row = (s, room, straight = 0, extra = 0, crease = false) => {
     const f = frame(s), slab = []
     for (const p of near) {
       const q = p.clone().sub(f.at)
@@ -73,8 +73,13 @@ export function armOf(ring, skin, { elbow, wrist, bones: [upper, lower] }, mm) {
     const [x, z] = [0, 1].map(k => { const v = slab.map(p => p[k]), a = min(...v), b = max(...v); return [(a + b)/2, (b - a)/2] })
     const share = round(255*ease(s, bend - 42*mm, bend + 42*mm)), tie = share === 255 ? [[lower, 0, 0, 0], [255, 0, 0, 0]] : share ? [[lower, upper, 0, 0], [share, 255 - share, 0, 0]] : [[upper, 0, 0, 0], [255, 0, 0, 0]]
     return angles.map((a, i) => {
-      const [p, q] = rim[i], far = 1 + extra/hypot(p, q)
-      return [f.at.clone().addScaledVector(f.across, mix(x[0] + (x[1] + room)*sin(a), p*far, straight)).addScaledVector(f.ahead, mix(z[0] + (z[1] + room)*cos(a), q*far, straight)), tie]
+      // Two oblique rolls across the inside of the elbow. Both run
+      // through the rows bound to both bones, so they close on a bend.
+      const d = (s - bend)/mm + 18*sin(a)*side
+      const ridge = offset => Math.exp(-(((d - offset)/17)**2))
+      const roll = crease ? mm*(.55 - .45*cos(a))*(4*ridge(-28) + 3*ridge(26) - 3*ridge(0)) : 0
+      const [p, q] = rim[i], far = 1 + (extra + roll)/hypot(p, q)
+      return [f.at.clone().addScaledVector(f.across, mix(x[0] + (x[1] + room + roll)*sin(a), p*far, straight)).addScaledVector(f.ahead, mix(z[0] + (z[1] + room + roll)*cos(a), q*far, straight)), tie]
     })
   }
   return { bend, length, from, row }
@@ -87,14 +92,14 @@ export function* sleeve(cut, rim, arm, { room, extra = 0, short, cuff, tone, low
   const spaced = (a, b) => Array.from({ length: count }, (_, i) => a + (b - a)*i/count), folds = fold.map(d => arm.bend + d*mm).filter(s => s > start + 9*mm)
   // The elbow can lie just below the cut, so there may be no room for rows above its folds.
   const rows = [...folds[0] - start > 40*mm ? spaced(start, folds[0]) : [start], ...folds, ...spaced(folds.at(-1), band).slice(1)]
-    .map(s => [s, room, tone, 1 - ease(s, start, arm.bend + 90*mm)])
+    .map(s => [s, room, tone, 1 - ease(s, start, arm.bend + 36*mm)])
   // The cuff stands proud or draws the cloth in, turns at its edge and goes on inside.
   rows.push([band, room, tone*.8], [band + 1.5*mm, room + cuff.proud, tone*cuff.tone], [end - 1.5*mm, room + cuff.proud, tone*cuff.tone],
     [end, room + cuff.proud - 1.2, tone*cuff.tone*.8], [end - 1*mm, room + cuff.proud - 3, tone*.5], [end - 22*mm, room + cuff.proud - 3.5, tone*.4])
   let last = rim
   for (const [s, out, shade, straight] of low ? rows.filter((_, i) => i !== rows.length - 5 && i !== rows.length - 3) : rows) {
     if (spent()) yield
-    const next = arm.row(s, max(1, out)*mm, straight, extra*mm).map(([p, tie]) => cut.add(p, cut.dye ? cut.dye.clone().multiplyScalar(shade) : shade, tie))
+    const next = arm.row(s, max(1, out)*mm, straight, extra*mm, s < band).map(([p, tie]) => cut.add(p, cut.dye ? cut.dye.clone().multiplyScalar(shade) : shade, tie))
     cut.join(last, next)
     last = next
   }

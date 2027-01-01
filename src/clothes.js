@@ -268,6 +268,40 @@ function* hang(root, piece, points, edge, kind, bone, depth, spent, extra = 0) {
   return paint
 }
 
+// A roll of cloth with a narrower hollow along one edge. Distances in mm.
+function fold(distance, width) {
+  const t = distance/width
+  return Math.exp(-t*t) - .65*Math.exp(-2*(t + 1.15)**2)
+}
+
+// Dress the existing surface before sewing the edges and cutting the jacket
+// from it. Leave the neckline, placket and last few cm over the hips alone.
+function drapeShirt(shirt, mm) {
+  const { geometry } = shirt, { position, normal } = geometry.attributes
+  const points = vertices(shirt), { sleeves, hem } = openings(geometry.index.array, points)
+  const cuffs = sleeves.map(mean), waist = mean(hem).y, edges = new Set(sleeves.flat())
+  const out = new Vector3()
+  for (const [i, p] of points.entries()) {
+    // The slant of the rim determines the rows available above the elbow.
+    if (edges.has(p)) continue
+    const cuff = cuffs[Number(p.x > 0)], side = Math.sign(p.x)
+    const x = Math.abs(p.x)/mm, up = (p.y - waist)/mm, arm = (p.y - cuff.y)/mm
+    // Across the shoulder and down the outside of the upper arm. Taper
+    // towards the arm without pulling the inside wall into the armpit.
+    const across = x - Math.abs(cuff.x)/mm + .19*arm
+    const sleeve = smooth(across, -46, 22)*smooth(arm, 0, 68)*(1 - smooth(arm, 175, 260))
+    const panel = smooth(x, 25, 106)*(1 - smooth(across, -62, -6))
+    const pull = fold(arm - 92 - .72*(x - 154), 21) + .55*fold(arm - 58 - .47*(x - 154), 16)
+    const bunch = fold(up - 132 - .37*(x - 90) - 16*side, 23) + .85*fold(up - 81 + .29*(x - 90), 18)
+    const lift = panel*(6*pull + 10*bunch*smooth(up, 40, 84))
+    p.addScaledVector(out.fromBufferAttribute(normal, i), lift*mm)
+    p.x -= side*sleeve*7*mm
+    p.z -= sleeve*.055*(p.z - cuff.z)
+    position.setXYZ(i, p.x, p.y, p.z)
+  }
+  geometry.computeVertexNormals()
+}
+
 // Trousers are cut from flat cloth, so they do not follow the leg. Work on the
 // fitted surface in its standing rest pose, in metres, keeping every vertex,
 // triangle and bone weight. `worn` holds what the hem has to clear: shoes or feet.
@@ -294,7 +328,7 @@ function* cutTrousers(piece, worn, size, cover, stored, spent) {
     const w = Math.exp(-((p.x/(50*mm))**2))*(1 - smooth(p.y, crotch + 20*mm, crotch + 120*mm))*smooth(p.y, crotch - 80*mm, crotch - 10*mm)
     return new Vector3(p.x, p.y - 22*mm*w, p.z)
   })
-  const next = base.map(p => p.clone())
+  const next = base.map(p => p.clone()), folds = new Float32Array(2*n)
   for (const side of [1, -1]) {
     const rim = rings.slice(0, 2).find(r => mean(r.map(i => old[i])).x*side > 0)
     const rimY = mean(rim.map(i => old[i])).y, calf = rimY + 220*mm, knee = rimY + 440*mm
@@ -380,6 +414,18 @@ function* cutTrousers(piece, worn, size, cover, stored, spent) {
     for (const i of own) {
       if (spent()) yield
       const p = base[i], [dx, dz, r] = rel.get(i), ux = dx/r, uz = dz/r
+      // Pin the folds to the cut. The back of the knee compresses as
+      // the leg bends, while the front stays taut over the kneecap.
+      const bend = (p.y - knee)/mm, rise = (p.y - crotch)/mm, across = side*dx/mm
+      const kneeFold = (1 - smooth(uz, .25, 1))*fold(bend + .45*across - 18, 30)
+        + .8*fold(bend - .36*across + 52 + 8*side, 23)
+      const thigh = Math.max(0, uz)*(fold(rise - .38*across + 31, 20) + .65*fold(rise + .24*across + 82, 22))
+      const shoe = Math.max(0, uz)*fold((p.y - rimY)/mm - 109 + .36*across, 23)
+      if (!hemmed.has(i)) {
+        const depth = (6*kneeFold + 9*thigh + 8*shoe)*mm*free(p.y)
+        folds[2*i] = depth*ux
+        folds[2*i+1] = depth*uz
+      }
       // The hem goes half the way with the foot and the rest hangs from the shin. It is shared out by
       // where the vertex lies on the stored shape, so every build ties its hems to the bones alike.
       if (stored && shin !== undefined && stored[i] - rimStored < 216) {
@@ -456,6 +502,14 @@ function* cutTrousers(piece, worn, size, cover, stored, spent) {
     return p.clone().lerp(sum.divideScalar(near[i].size), .6*flat[i])
   }, spent)
   if (spent()) yield
+  // Keep the ridges out of the smoothing passes above.
+  // Keep the gap between the legs open. The inseam ends where the cloth
+  // first reaches within 12 mm of the centre line (sewTrousers).
+  for (let i = 0; i < n; i++) {
+    const aside = smooth(Math.abs(cut[i].x)/mm, 18, 54)
+    cut[i].x += aside*folds[2*i]
+    cut[i].z += aside*folds[2*i+1]
+  }
   const { position } = g.attributes
   for (let i = 0; i < n; i++) position.setXYZ(i, cut[i].x, cut[i].y, cut[i].z)
   position.needsUpdate = true
@@ -628,6 +682,7 @@ export function* bindEdges(root, mesh, { top, jacket, height, trousers, trouserD
   const size = height/1.75, thread = [], cuffs = [], swing = []
   const legs = root.getObjectByName('Trousers'), shirt = root.getObjectByName('Shirt')
   const cover = shirt && !tuckedTrousers ? Math.min(...vertices(shirt).map(p => p.y)) : Infinity
+  if (shirt) drapeShirt(shirt, size/1000)
   if (legs && !tucked) yield* cutTrousers(legs, ['Shoes', 'Instep', 'Feet'].flatMap(name => root.getObjectByName(name) ?? []), size, cover, stored, spent)
   let front
   const part = { position: [], colours: [], uv: [], index: [] }, ties = []
@@ -796,7 +851,7 @@ function* wearJacket(root, { jacket, jacketPattern, pocketSquare: square, lapelF
   const facings = blazer && facing ? new Cut() : part
   if (blazer) yield* lapels(part, { shell, front, neck: cut.neck, low, mm, facing: facings }, spent)
   else yield* ribs(part, { front, neck: cut.neck, collared: top !== 't-shirt', low, mm }, spent)
-  for (const [i, arm] of arms.entries()) yield* sleeve(part, rims[i], arm, blazer ? { room: 11, extra: 9, short: 12, cuff: { deep: 3, proud: .4, tone: 1 }, tone: 1, low, mm }
+  for (const [i, arm] of arms.entries()) yield* sleeve(part, rims[i], arm, blazer ? { room: 8, extra: 9, short: 12, cuff: { deep: 3, proud: .4, tone: 1 }, tone: 1, low, mm }
     : { room: 15, extra: 10, short: 6, cuff: { deep: 48, proud: -7, tone: .9 }, tone: 1, low, mm }, spent)
   const tie = anchor => Array.isArray(anchor) ? anchor : ties(anchor)
   const piece = yield* mesh('Jacket', part, { name: blazer ? 'suiting' : 'cotton', color: dye, ...jacketMaterial }, i => tie(part.anchors[i]), 1)
