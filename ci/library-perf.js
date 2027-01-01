@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { DEFAULT_PAGE_SIZE } from '../site/library.js'
 import { catalog } from './cases.js'
 import { listen, preview } from './preview.js'
 
@@ -55,7 +56,7 @@ async function run(browser, base) {
     await page.fill('#search', 'WALNUT')
     assert.equal(await page.locator('#saved button').first().textContent(), 'Walnut clock')
     assert.ok(await page.locator('#clear').isVisible())
-    await page.selectOption('#category', 'Characters')
+    await page.locator('#category-chips').getByText('Characters', { exact: true }).click()
     assert.equal(await page.locator('#saved button').count(), 0)
     assert.match(await page.textContent('#matches'), /No models match/)
     await page.click('#clear')
@@ -177,19 +178,24 @@ async function run(browser, base) {
       return Number((used / (1024 * 1024)).toFixed(2))
     }
 
-    // Warm up 5 switches so initial shaders/allocator settle.
-    for (let i = 0; i < 5; i++) {
-      const name = names[i % names.length]
+    let current = 0
+    async function select(name) {
+      const index = catalog.saved.findIndex(entry => entry.name === name)
+      assert.ok(index >= 0, name)
+      const target = Math.floor(index / DEFAULT_PAGE_SIZE)
+      while (current !== target) {
+        const forward = current < target
+        await page.click(forward ? '#page-next' : '#page-prev')
+        current += forward ? 1 : -1
+      }
       await page.getByRole('button', { name, exact: true }).click()
       await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
     }
-    const heapStart = await heapMb()
 
-    for (let i = 0; i < 50; i++) {
-      const name = names[i % names.length]
-      await page.getByRole('button', { name, exact: true }).click()
-      await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
-    }
+    // Warm up 5 switches so initial shaders/allocator settle.
+    for (let i = 0; i < 5; i++) await select(names[i % names.length])
+    const heapStart = await heapMb()
+    for (let i = 0; i < 50; i++) await select(names[i % names.length])
     const heapEnd = await heapMb()
     const growthMb = Number((heapEnd - heapStart).toFixed(2))
     report.switches50 = { heapStartMb: heapStart, heapEndMb: heapEnd, growthMb }

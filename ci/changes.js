@@ -34,7 +34,9 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   await shoot(page, 'changes-library')
 
   for (const [value, kinds] of [['any', ['bell', 'clock', 'jug']], ['new', ['bell']], ['added', ['clock']], ['changed', ['jug']]]) {
+    await page.click('#filters-open')
     await page.selectOption('#recent', value)
+    await page.click('#filters-done')
     const matches = kinds.flatMap(names)
     assert.deepEqual((await readPages(page, matches.length)).sort(), matches.sort(), value)
   }

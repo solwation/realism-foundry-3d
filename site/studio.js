@@ -86,7 +86,8 @@ const animatedKinds = new Set([
 function hasAnimation(entry) {
   if (entry.kind === 'human' || entry.kind === 'child') return entry.options?.skeleton === 'humanoid'
   if (entry.kind === 'butterfly') return entry.options?.pose === 'flap'
-  if (['shark', 'pony', 'earthworm'].includes(entry.kind)) return true
+  if (entry.kind === 'shark') return (entry.options?.form ?? 'swimmer') === 'swimmer'
+  if (['hedgehog', 'pony', 'earthworm'].includes(entry.kind)) return true
   if (entry.kind === 'sandToys') return entry.options?.item === 'bucket'
   if (entry.kind === 'fish') return entry.options?.pose !== 'hang'
   if (entry.kind === 'waterfront') return entry.options?.item !== 'quay'
@@ -945,34 +946,51 @@ async function start() {
   }
 
   lib = createLibraryIndex(catalog)
-  const category = $('category'), sub = $('subcategory'), search = $('search'), sort = $('sort')
+  let category = '', section = ''
+  const search = $('search'), sort = $('sort')
   const categoryChips = $('category-chips'), animFilter = $('filter-animated')
   const browse = browser(catalog)
   let filtered = lib.items, currentPage = 1, animatedOnly = false, tags = []
   const recent = $('recent'), recently = new Map()
 
-  function choices(select, label, values) {
-    select.replaceChildren(new Option(label, ''), ...[...new Set(values)].map(v => new Option(v, v)))
+  const dialog = $('tag-filter')
+  $('filters-open').onclick = () => {
+    $('sheet-count').append($('matches'))
+    dialog.showModal()
   }
-  choices(category, 'All models', lib.categories)
+  $('filters-close').onclick = $('filters-done').onclick = () => dialog.close()
+  dialog.onclose = () => {
+    $('result-count').prepend($('matches'))
+    $('filters-open').focus()
+  }
 
   function renderChips() {
     categoryChips.replaceChildren()
-    for (const label of ['All', ...lib.categories]) {
-      const value = label === 'All' ? '' : label
+    categoryChips.ariaLabel = category ? category + ' sections' : 'Categories'
+    const labels = category ? ['← ' + category, ...lib.sectionsFor(category)] : ['All', ...lib.categories]
+    for (const [index, label] of labels.entries()) {
       const chip = document.createElement('button')
       chip.type = 'button'
       chip.className = 'chip'
       chip.textContent = label
-      chip.setAttribute('aria-pressed', String(category.value === value))
+      if (category && !index) chip.ariaLabel = 'All categories, leave ' + category
+      else chip.setAttribute('aria-pressed', String(category ? section === label : !index))
       chip.onclick = () => {
-        category.value = value
-        category.onchange()
+        const choosingSection = category && index
+        if (choosingSection) section = section === label ? '' : label
+        else {
+          category = index ? label : ''
+          section = ''
+        }
+        filter(true)
+        renderChips()
+        categoryChips.children[choosingSection ? index : 0].focus()
       }
       categoryChips.append(chip)
     }
+    categoryChips.scrollLeft = 0
+    categoryChips.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
-  renderChips()
 
   const tagChips = new Map(Object.entries(catalog.tags).map(([tag, { label }]) => {
     const chip = document.createElement('button')
@@ -1027,18 +1045,15 @@ async function start() {
   }
 
   function updateMatchStatus() {
-    const narrowed = !!(search.value.trim() || category.value || animatedOnly || recent.value || tags.length)
-    $('clear').hidden = !narrowed
+    const count = tags.length + Number(animatedOnly) + Number(!!recent.value)
+    const narrowed = search.value.trim() || category || count
+    $('filters-open').ariaLabel = count ? 'Filter, ' + count + ' active' : 'Filter'
+    $('filter-count').hidden = !count
+    $('filter-count').textContent = String(count)
     $('search-clear').hidden = !search.value
     $('matches').textContent = !narrowed
       ? `${catalog.saved.length} models`
-      : filtered.length
-        ? `${filtered.length} of ${catalog.saved.length} models`
-        : 'No models match. Try another word, category or tag.'
-    for (const chip of categoryChips.children) {
-      const val = chip.textContent === 'All' ? '' : chip.textContent
-      chip.setAttribute('aria-pressed', String(category.value === val))
-    }
+      : filtered.length ? `${filtered.length} of ${catalog.saved.length} models` : 'No models match. Try another word, category or tag.'
     animFilter.setAttribute('aria-pressed', String(animatedOnly))
   }
 
@@ -1085,7 +1100,6 @@ async function start() {
 
       const body = document.createElement('span')
       body.className = 'card-body'
-      body.dataset.meta = `${item.group} · ${item.section}`
       const titleEl = document.createElement('span')
       titleEl.className = 'card-title'
       titleEl.textContent = item.entry.name
@@ -1117,7 +1131,7 @@ async function start() {
   // The address keeps the view for a shared link and for back and forward.
   // A choice is a step back, while typing stays in the same one.
   function filter(step = false) {
-    const view = { query: search.value, category: category.value, section: sub.value, tags, sort: sort.value, animated: animatedOnly, recent: recent.value }
+    const view = { query: search.value, category, section, tags, sort: sort.value, animated: animatedOnly, recent: recent.value }
     const { found, counts } = browse(view, entry => (!animatedOnly || hasAnimation(entry)) &&
       (!recent.value || !releases.length || (recent.value === 'any' ? recently.has(entry) : recently.get(entry) === recent.value)))
     filtered = found.map(lib.get)
@@ -1129,47 +1143,56 @@ async function start() {
       chip.setAttribute('aria-pressed', String(on))
       chip.disabled = !on && !counts[tag]
     }
-    $('active').replaceChildren(...tags.map(tag => {
-      const { chip, label } = tagChips.get(tag), remove = document.createElement('button')
+    const activeFilters = $('active')
+    activeFilters.replaceChildren()
+    function removable(label, undo) {
+      const remove = document.createElement('button')
       remove.type = 'button'
       remove.className = 'chip'
       remove.textContent = label + ' ×'
       remove.ariaLabel = 'Remove ' + label
-      remove.setAttribute('aria-pressed', 'true')
-      remove.onclick = () => { chip.onclick(); search.focus() }
-      return remove
-    }))
+      remove.onclick = () => { undo(); filter(true); search.focus() }
+      activeFilters.append(remove)
+    }
+    for (const tag of tags) removable(tagChips.get(tag).label, () => { tags = tags.filter(t => t !== tag) })
+    if (animatedOnly) removable('Animated', () => { animatedOnly = false })
+    if (recent.value) removable(recent.selectedOptions[0].textContent, () => { recent.value = '' })
+    if (sort.value !== 'best') removable('Sort by ' + sorts[sort.value], () => { sort.value = 'best' })
+    clear.remove()
+    if (activeFilters.childElementCount) activeFilters.append(clear)
+    else if (search.value.trim() || category) $('result-count').append(clear)
     $('scroll-panel').scrollTop = 0
     const url = writeView(location.href, view)
     if (url.href !== location.href) history[step ? 'pushState' : 'replaceState']({ page }, '', url)
-  }
-  function sections() {
-    choices(sub, 'All sections', lib.sectionsFor(category.value))
-    sub.disabled = !category.value
   }
   // Also after back and forward, when the address has changed.
   function restore() {
     const view = readView(new URLSearchParams(location.search), catalog)
     search.value = view.query
-    category.value = view.category
-    sections()
-    sub.value = view.section
+    category = view.category
+    section = view.section
+    renderChips()
     tags = view.tags
     sort.value = view.sort
     animatedOnly = view.animated
     recent.value = view.recent
     filter()
   }
-  category.onchange = () => { sections(); filter(true) }
-  sub.onchange = sort.onchange = recent.onchange = () => filter(true)
+  sort.onchange = recent.onchange = () => filter(true)
   search.oninput = () => filter()
   $('search-clear').onclick = () => { search.value = ''; filter(); search.focus() }
   animFilter.onclick = () => { animatedOnly = !animatedOnly; filter(true) }
-  $('clear').onclick = () => {
-    search.value = category.value = recent.value = ''
+  const clear = document.createElement('button')
+  clear.type = 'button'
+  clear.id = 'clear'
+  clear.className = 'link-btn'
+  clear.textContent = 'Clear'
+  clear.onclick = () => {
+    search.value = category = section = recent.value = ''
+    sort.value = 'best'
     animatedOnly = false
     tags = []
-    sections()
+    renderChips()
     filter(true)
     search.focus()
   }
@@ -1190,7 +1213,6 @@ async function start() {
   function locate(entry, scroll = true) {
     const meta = lib.get(entry)
     if (!meta) return
-    $('location').textContent = meta.group + ' › ' + meta.section + ' › ' + entry.name
     // The chosen filters stay, also when they leave out the model on screen.
     const p = lib.pageOf(filtered, entry)
     if (p < 0) return
@@ -1256,6 +1278,8 @@ async function start() {
     $('scroll-panel').scrollTop = 0
     $('collection').hidden = page !== 'library'
     $('generator').hidden = page !== 'tools'
+    $('recipe-panel').hidden = page === 'library'
+    if (dialog.open) dialog.close()
     $('edit').hidden = page !== 'viewer'
     $('browse-prompt').hidden = true
     $('load-error').hidden = true
@@ -1296,7 +1320,6 @@ async function start() {
         $('title').textContent = ''
         $('source').textContent = ''
         $('stage-category').hidden = $('model-version').hidden = true
-        $('location').textContent = `${catalog.saved.length} models · Select one to preview`
         $('browse-prompt').hidden = false
         $('stage').ariaBusy = 'false'
         return
