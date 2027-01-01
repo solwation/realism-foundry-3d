@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { kindNames } from '../site/kinds.js'
 import { arrange, choiceName, nameOf, swatchesOf, switchOf, unplaced } from '../site/settings.js'
 
 const catalog = JSON.parse(readFileSync('catalog.json'))
@@ -39,4 +40,8 @@ test('choices get a switch, colours or words', () => {
   for (const [kind, { parameters }] of recipes) for (const [key, p] of Object.entries(parameters)) {
     if ((p.type === 'colour' || p.type === 'finish') && choices(p)) assert.ok(swatchesOf(key, choices(p)), `${kind} ${key}: ${choices(p)}`)
   }
+})
+test('every kind of model has a name', () => {
+  assert.deepEqual(Object.keys(kindNames).sort(), recipes.map(([kind]) => kind).sort(), 'name the kind in site/kinds.js')
+  assert.ok(Object.values(kindNames).every(name => /^[A-Z]/.test(name)))
 })

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { inspect } from './glb.js'
-import { listen, revealNavigation } from './preview.js'
+import { listen, openKind } from './preview.js'
 
 const recipe = page => page.locator('#recipe').textContent().then(JSON.parse)
 async function exported(page) {
@@ -121,7 +121,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   await next.click('#edit')
   assert.equal(await next.inputValue('#option-diameter'), '251')
   assert.equal(await next.isChecked('#second-hand'), false)
-  await next.selectOption('#kind', 'mug')
+  await openKind(next, 'mug')
   const valid = next.url()
   await drag(next, 'attachment', 120)
   assert.equal(next.url(), valid)
@@ -135,9 +135,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   await next.close()
 
   await page.bringToFront()
-  await revealNavigation(page)
-  await page.click('.sections a[href="#tools"]')
-  await page.selectOption('#kind', 'espresso')
+  await openKind(page, 'espresso')
   const wide = page.url()
   await drag(page, 'width', 280)
   assert.notEqual(page.url(), wide)
@@ -165,13 +163,13 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
   assert(await narrow.locator('#option-groups option[value="2"]').isDisabled())
   await narrow.close()
   await page.bringToFront()
-  await page.selectOption('#kind', 'winter')
+  await openKind(page, 'winter')
   await page.selectOption('#option-piece', 'tree')
   await page.locator('.setting[data-key=lights]').getByRole('radio', { name: 'Off' }).check({ force: true })
   const winter = await open(await copy(page), 'winter')
   await winter.close()
   await page.bringToFront()
-  await page.selectOption('#kind', 'human')
+  await openKind(page, 'human')
   const tab = name => page.locator('#setting-tabs').getByRole('button', { name, exact: true }).click()
   await tab('Shoes')
   await page.selectOption('#option-shoeStyle', 'trainers')

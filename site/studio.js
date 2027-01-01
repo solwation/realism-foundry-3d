@@ -70,13 +70,15 @@ import { computeCameraFrame, disposeObject } from './framing.js'
 import { createLibraryIndex } from './library.js'
 import { library as browser, readView, sorts, writeView } from './search.js'
 import { arrange, choiceName, nameOf, swatchesOf, switchOf } from './site/settings.js'
+import { kindNames } from './site/kinds.js'
 import { changelogDialog, historyOf, recentReleases, recentState, states } from './changelog.js'
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('#stage canvas'), status = $('status')
 const factories = {clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null
-let catalog, kind, params, root, active, renderer, close = false, photoSkin = null, contextLost = false
+// A model starts from a saved one, its origin. It is active for as long as nothing in it has been changed.
+let catalog, kind, params, root, active, origin = null, renderer, close = false, photoSkin = null, contextLost = false
 const camera = new T.PerspectiveCamera(36, 1, .001, 80)
 const scene = new T.Scene(), controls = new OrbitControls(camera, canvas)
 
@@ -325,32 +327,14 @@ $('scroll-panel').addEventListener('scroll', event => {
 })
 document.querySelector('.topbar').addEventListener('focusin', () => document.body.classList.remove('header-away'))
 
-// Mobile portrait browse vs detail mode
-const mobilePortraitMQ = matchMedia('(max-width: 740px) and (min-height: 461px)')
-let mobileView = 'browse', savedScrollTop = 0
-
-function syncMobileMode() {
-  const isPhonePortrait = mobilePortraitMQ.matches && page === 'library'
-  document.body.classList.toggle('mobile-browse', isPhonePortrait && mobileView === 'browse')
-  document.body.classList.toggle('mobile-detail', isPhonePortrait && mobileView === 'detail')
-  $('back-to-library').hidden = !(isPhonePortrait && mobileView === 'detail')
-  if (isPhonePortrait && mobileView === 'detail') {
-    requestAnimationFrame(() => resize())
-  }
+// On a phone the settings lie in a sheet below the model. Done folds it away.
+function setSheet(open) {
+  document.body.classList.toggle('sheet-closed', !open)
+  $('customize').textContent = open ? 'Done' : 'Customize'
+  $('customize').ariaExpanded = String(open)
+  resize()
 }
-mobilePortraitMQ.addEventListener('change', syncMobileMode)
-
-$('back-to-library').onclick = () => {
-  mobileView = 'browse'
-  syncMobileMode()
-  $('scroll-panel').scrollTop = savedScrollTop
-}
-
-// Choosing the library shows its list, also after a model has been open on a phone.
-document.querySelector('.sections a[href="#library"]').addEventListener('click', () => {
-  mobileView = 'browse'
-  syncMobileMode()
-})
+$('customize').onclick = () => setSheet(document.body.classList.contains('sheet-closed'))
 
 // Grid / List view toggle
 function setListView(list) {
@@ -395,26 +379,27 @@ function describe(update = true) {
   $('share').disabled = !!local
   $('share').querySelector('span').textContent = 'Copy link'
   $('private').hidden = !local
-  if (page === 'tools') draft = { kind, options: { ...params }, photo: photoSkin }
-  if (update && page !== 'viewer' && location.hash !== hash) history.replaceState({ page }, '', hash)
-  $('kind').value = kind
-  $('title').textContent = active?.name ?? $('kind').selectedOptions[0]?.textContent ?? kind
-  $('source').textContent = active ? 'SAVED GLB' : 'GENERATED'
-  const meta = active ? lib?.get(active) : null
-  $('stage-category').hidden = !meta
+  if (page === 'tools') draft = { kind, options: { ...params }, photo: photoSkin, origin }
+  if (update && page !== 'viewer' && location.hash !== hash) history.replaceState({ ...history.state, page }, '', hash)
+  $('title').textContent = (active ?? origin)?.name ?? kindNames[kind]
+  const own = page === 'tools' && changed()
+  $('source').hidden = !own
+  const meta = active || origin ? lib?.get(active ?? origin) : null
+  $('stage-category').hidden = !meta || own
   if (meta) $('stage-category').textContent = `${meta.group} · ${meta.section}`
   showVersion()
   $('recipe').textContent = JSON.stringify({ kind, options: params }, null, 2)
   $('copy').textContent = 'Copy JSON'
   for (const b of $('saved').querySelectorAll('button')) {
-    b.setAttribute('aria-pressed', String(b._entry === active))
+    b.setAttribute('aria-pressed', String(b._entry === origin))
   }
+  for (const b of $('variants').children) b.setAttribute('aria-pressed', String(b._entry === origin))
 }
 
 // The version of the model on screen. Opens what has changed in it.
 function showVersion() {
-  const entry = active ?? { kind }, history = historyOf(releases, entry), button = $('model-version')
-  button.hidden = !history.length
+  const entry = active ?? origin ?? { kind }, history = historyOf(releases, entry), button = $('model-version')
+  button.hidden = !history.length || !$('source').hidden
   if (!history.length) return
   button.textContent = 'v' + history[0].version
   button.ariaLabel = `Version ${history[0].version}. Show what changed in ${$('title').textContent}`
@@ -496,18 +481,23 @@ function generate(reset = true, update = true) {
     setStatus(e.message, true)
     return
   }
-  active = null
+  active = origin && !photoSkin && !changed() ? origin : null
   mount(made, reset)
   setStatus(kind === 'winter' && motion.matches ? hint + ' · Reduced motion turns lights off' : controlsHint(), false)
   describe(update)
   return true
 }
 
+// What the model was before the person changed it.
+const before = () => settings(catalog, kind, origin?.options ?? {})
+const sorted = values => JSON.stringify(Object.entries(values).sort(([a], [b]) => a < b ? -1 : 1))
+const changed = () => !!photoSkin || sorted(settings(catalog, kind, params)) !== sorted(before())
+
 function follow(p, value) {
   const [end, extra] = value < p.default ? [p.min, p.minWith] : [p.max, p.maxWith]
   for (const key of Object.keys({ ...p.minWith, ...p.maxWith })) {
-    const start = catalog.recipes[kind].parameters[key].default
-    const x = start + ((extra?.[key] ?? start) - start) * (value - p.default) / (end - p.default)
+    const usual = catalog.recipes[kind].parameters[key].default
+    const x = usual + ((extra?.[key] ?? usual) - usual) * (value - p.default) / (end - p.default)
     params[key] = Math.round(x * 1e4) / 1e4
     const input = $('option-' + key)
     input.value = params[key] * 1000
@@ -866,7 +856,8 @@ function dress(key, p, row) {
   undo.textContent = '↺'
   undo.title = undo.ariaLabel = 'Undo ' + nameOf(kind, key).toLowerCase()
   undo.onclick = () => {
-    delete params[key]
+    if (Object.hasOwn(origin?.options ?? {}, key)) params[key] = origin.options[key]
+    else delete params[key]
     fields()
     generate(false)
     focusOn(key)
@@ -921,8 +912,7 @@ function dress(key, p, row) {
 
 /** Shows the settings that do something, what they are set to and which of them are changed. */
 function showSettings() {
-  const plain = settings(catalog, kind, {})
-  let changed = !!photoSkin
+  const plain = before()
   for (const row of document.querySelectorAll('#fields .setting, #export-fields .setting')) {
     const { key } = row.dataset, control = $('option-' + key), box = row.querySelector('.choice')
     row.hidden = !!control?.disabled
@@ -940,12 +930,11 @@ function showSettings() {
     let other = JSON.stringify(params[key]) !== JSON.stringify(plain[key])
     if (other) {
       const { [key]: _, ...rest } = params
+      if (Object.hasOwn(origin?.options ?? {}, key)) rest[key] = origin.options[key]
       try { other = JSON.stringify(settings(catalog, kind, rest)[key]) !== JSON.stringify(params[key]) } catch {}
     }
     row.querySelector('.undo').hidden = !other
-    changed ||= other
   }
-  $('reset-params').hidden = !changed
   showGroups()
 }
 for (const id of ['fields', 'export-fields']) for (const type of ['input', 'change']) $(id).addEventListener(type, showSettings)
@@ -960,34 +949,13 @@ $('random-skin').onclick = () => {
 $('photo-skin').onclick = () => photoDialog(map => { photoSkin = map; close = true; fields(); generate(); setStatus('Skin made from photos. It is in the GLB you download, not in the recipe.', true) })
 $('plain-skin').onclick = () => { photoSkin = null; fields(); generate(false) }
 
-$('kind').onchange = () => {
-  photoSkin = null
-  close = false
-  kind = $('kind').value
-  params = kind === 'glass' ? { shape: 'ipa', height: .17 } : {}
-  fields()
-  generate()
-}
-
 $('reset-params').onclick = () => {
   photoSkin = null
-  params = kind === 'glass' ? { shape: 'ipa', height: .17 } : {}
+  params = { ...origin?.options }
   close = false
   fields()
   generate()
-}
-
-$('kind-search').oninput = () => {
-  const q = $('kind-search').value.trim().toLowerCase()
-  for (const group of $('kind').querySelectorAll('optgroup')) {
-    let any = false
-    for (const opt of group.children) {
-      const match = !q || opt.textContent.toLowerCase().includes(q) || opt.value.toLowerCase().includes(q) || group.label.toLowerCase().includes(q)
-      opt.hidden = !match
-      if (match) any = true
-    }
-    group.hidden = !any
-  }
+  $('title').focus({ preventScroll: true })
 }
 
 $('download').onclick = async () => {
@@ -1079,7 +1047,7 @@ async function start() {
     return glb
   }
   function show(entry, glb) {
-    active = entry
+    active = origin = entry
     kind = entry.kind
     params = settings(catalog, kind, entry.options)
     if (kind === 'glass') shadeGlass(glb.scene)
@@ -1181,7 +1149,7 @@ async function start() {
 
   function updatePressed() {
     for (const b of $('saved').querySelectorAll('button')) {
-      b.setAttribute('aria-pressed', String(b._entry === active))
+      b.setAttribute('aria-pressed', String(b._entry === selected))
     }
   }
 
@@ -1221,7 +1189,7 @@ async function start() {
       button.type = 'button'
       button._entry = item.entry
       button.setAttribute('aria-label', item.entry.name)
-      button.setAttribute('aria-pressed', String(item.entry === active))
+      button.setAttribute('aria-pressed', String(item.entry === selected))
 
       const wrap = document.createElement('span')
       wrap.className = 'card-thumb'
@@ -1254,12 +1222,7 @@ async function start() {
       button.append(wrap, body)
       badge(button)
       button.onclick = () => {
-        savedScrollTop = $('scroll-panel').scrollTop
-        if (mobilePortraitMQ.matches && page === 'library') {
-          mobileView = 'detail'
-          syncMobileMode()
-        }
-        selectEntry(item.entry, { updateHash: true, locateItem: true })
+        open(item.entry)
       }
       frag.append(button)
     }
@@ -1367,7 +1330,7 @@ async function start() {
     $('scroll-panel').scrollTop = 0
     $('page-next').focus({ preventScroll: true })
   }
-  function locate(entry, scroll = true) {
+  function locate(entry) {
     const meta = lib.get(entry)
     if (!meta) return
     // The chosen filters stay, also when they leave out the model on screen.
@@ -1377,22 +1340,57 @@ async function start() {
       currentPage = p
       renderPage()
     }
-    const button = [...$('saved').querySelectorAll('button')].find(b => b._entry === entry)
-    if (scroll) button?.scrollIntoView({ block: 'nearest' })
+    return [...$('saved').querySelectorAll('button')].find(b => b._entry === entry)
   }
 
-  async function selectEntry(entry, { updateHash = true, locateItem = true } = {}) {
+  // A step that the way back in the browser undoes.
+  let savedScrollTop = 0
+  function open(entry) {
+    savedScrollTop = $('scroll-panel').scrollTop
+    history.pushState({ page: 'tools', listed: true }, '', modelHash(catalog, entry.kind, settings(catalog, entry.kind, entry.options), entry))
+    layout('tools')
+    $('generator').hidden = true
+    $('title').focus({ preventScroll: true })
+    selectEntry(entry)
+  }
+  $('back-to-library').onclick = () => {
+    if (history.state?.listed) return history.back()
+    history.pushState({ page: 'library' }, '', '#library')
+    navigate()
+  }
+
+  // The saved models of the same kind, to go between without the library.
+  function showVariants() {
+    const same = catalog.saved.filter(entry => entry.kind === kind), row = $('variants')
+    row.hidden = same.length < (origin ? 2 : 1)
+    if (row.dataset.kind === kind) return
+    row.dataset.kind = kind
+    row.replaceChildren(...same.map(entry => {
+      const button = document.createElement('button'), picture = lib.get(entry)?.thumbnail
+      button.type = 'button'
+      button._entry = entry
+      button.title = button.ariaLabel = entry.name
+      const img = new Image()
+      img.alt = ''
+      img.loading = 'lazy'
+      if (picture) img.src = asset('./' + picture)
+      button.append(img)
+      button.onclick = () => { if (active !== entry) selectEntry(entry) }
+      return button
+    }))
+  }
+
+  async function selectEntry(entry, updateHash = true) {
     cancelActiveLoad()
     const token = selectionToken
     const controller = new AbortController()
     activeFetch = controller
     selected = entry
-    active = entry
     updatePressed()
-    document.body.classList.remove('library-home', 'header-away')
+    document.body.classList.remove('header-away')
     $('load-error').hidden = true
     $('link-error').hidden = true
-    $('share').disabled = $('download').disabled = $('customize').disabled = $('edit').disabled = true
+    $('share').disabled = $('download').disabled = $('edit').disabled = true
     $('stage').ariaBusy = 'true'
     link = null
     close = false
@@ -1406,9 +1404,11 @@ async function start() {
       activeFetch = null
       show(entry, glb)
       setStatus(controlsHint(), false)
+      fields()
+      showVariants()
+      $('generator').hidden = false
       describe(updateHash)
-      if (locateItem && page === 'library') locate(entry)
-      $('download').disabled = $('customize').disabled = $('edit').disabled = false
+      $('download').disabled = $('edit').disabled = false
       $('stage').ariaBusy = 'false'
     } catch (error) {
       if (error?.name === 'AbortError' || token !== selectionToken) return
@@ -1418,7 +1418,7 @@ async function start() {
       const alert = $('load-error')
       alert.querySelector('p').textContent = `Could not load ${entry.name}. Check your connection and try again.`
       alert.hidden = false
-      $('retry-load').onclick = () => selectEntry(entry, { updateHash, locateItem })
+      $('retry-load').onclick = () => selectEntry(entry, updateHash)
       $('retry-load').focus()
     }
   }
@@ -1427,27 +1427,20 @@ async function start() {
     page = next
     document.body.classList.toggle('viewer', page === 'viewer')
     document.body.classList.toggle('page-tools', page === 'tools')
-    if (page !== 'library') {
-      document.body.classList.remove('mobile-browse', 'mobile-detail')
-      $('back-to-library').hidden = true
-    }
-    $('customize').hidden = page !== 'library'
+    document.body.classList.toggle('library-home', page === 'library')
+    document.body.classList.remove('panel-collapsed')
+    $('toggle-panel').ariaExpanded = 'true'
+    setSheet(true)
     $('scroll-panel').scrollTop = 0
     $('collection').hidden = page !== 'library'
     $('generator').hidden = page !== 'tools'
-    $('recipe-panel').hidden = page === 'library'
     if (dialog.open) dialog.close()
     $('edit').hidden = page !== 'viewer'
-    document.body.classList.remove('library-home', 'header-away')
+    document.body.classList.remove('header-away')
     $('load-error').hidden = true
     $('link-error').hidden = true
     closeHelp()
-    for (const a of document.querySelectorAll('.sections a')) {
-      if (a.hash === '#' + page) a.setAttribute('aria-current', 'page')
-      else a.removeAttribute('aria-current')
-    }
     window.scrollTo(0, 0)
-    syncMobileMode()
     resize()
   }
 
@@ -1457,8 +1450,10 @@ async function start() {
     parts.clear()
     player.clear()
     const current = ++visit, hash = location.hash
-    const direct = hash && hash !== '#tools' && hash !== '#library'
-    $('share').disabled = $('download').disabled = $('customize').disabled = $('edit').disabled = true
+    // #tools=clock opens a kind as it is without any choices.
+    const wanted = /^#tools=(\w+)$/.exec(hash)?.[1]
+    const direct = hash && !wanted && hash !== '#tools' && hash !== '#library'
+    $('share').disabled = $('download').disabled = $('edit').disabled = true
     $('stage').ariaBusy = 'true'
     link = null
     close = false
@@ -1466,45 +1461,46 @@ async function start() {
     let model
     try {
       model = direct ? readModel(catalog, hash) : null
-      const tools = hash === '#tools' || (direct && mode === 'tools')
-      const gallery = !tools && (!direct || mode === 'library')
-      layout(tools ? 'tools' : gallery ? 'library' : 'viewer')
-      if (gallery) restore()
-      if (gallery && !model?.entry && !selected) {
+      const tools = hash === '#tools' || !!wanted || direct && ['tools', 'library'].includes(mode)
+      layout(tools ? 'tools' : direct ? 'viewer' : 'library')
+      if (page === 'library') {
         unmount()
-        active = null
-        updatePressed()
-        $('title').textContent = ''
-        $('source').textContent = ''
-        $('stage-category').hidden = $('model-version').hidden = true
-        document.body.classList.add('library-home')
+        active = origin = null
+        restore()
+        if (selected) {
+          const card = locate(selected)
+          $('scroll-panel').scrollTop = savedScrollTop
+          card?.focus({ preventScroll: true })
+        }
         $('stage').ariaBusy = 'false'
         return
       }
-      if (gallery || model?.entry) {
-        const entry = model?.entry ?? selected
+      if (model?.entry) {
         const controller = new AbortController()
         activeFetch = controller
-        const glb = await loadSavedGlb(entry, controller.signal)
+        const glb = await loadSavedGlb(model.entry, controller.signal)
         if (current !== visit) {
           disposeObject(glb.scene)
           return
         }
         activeFetch = null
-        selected = entry
-        show(entry, glb)
+        selected = model.entry
+        show(model.entry, glb)
         setStatus(controlsHint(), false)
-        describe(false)
-        if (gallery) locate(entry, entry !== catalog.saved[0])
-      } else {
-        const recipe = model ?? draft
-        kind = recipe.kind
-        params = settings(catalog, kind, recipe.options)
-        if (!model) photoSkin = draft.photo
         if (tools) fields()
-        if (!generate(true, false)) throw Error('Incompatible recipe')
+        describe(false)
+      } else {
+        const recipe = model ?? (wanted ? { kind: wanted, options: {} } : draft)
+        kind = recipe.kind
+        if (!catalog.recipes[kind]) throw RangeError('Unknown kind')
+        origin = recipe.origin ?? null
+        params = settings(catalog, kind, recipe.options)
+        if (!model && !wanted) photoSkin = draft.photo
+        if (tools) fields()
+        if (!generate(true, !!wanted)) throw Error('Incompatible recipe')
       }
-      $('download').disabled = $('customize').disabled = $('edit').disabled = false
+      if (tools) showVariants()
+      $('download').disabled = $('edit').disabled = false
       $('stage').ariaBusy = 'false'
     } catch (error) {
       if (error?.name === 'AbortError' || current !== visit) return
@@ -1523,14 +1519,15 @@ async function start() {
   $('link-error').querySelector('a').onclick = () => {
     if (location.hash === '#library') navigate()
   }
-  function edit() {
-    history.pushState({ page: 'tools' }, '', '#tools')
+  $('edit').onclick = () => {
+    history.pushState({ page: 'tools' }, '', location.hash)
+    player.stop()
     layout('tools')
     fields()
-    generate(false)
-    $('kind').focus({ preventScroll: true })
+    showVariants()
+    describe()
+    $('title').focus({ preventScroll: true })
   }
-  $('customize').onclick = $('edit').onclick = edit
 
   window.addEventListener('popstate', event => navigate(event.state?.page))
   const previous = resume()
@@ -1545,7 +1542,7 @@ async function start() {
   // The history waits until the first model is up. The studio works without it.
   const loaded = fetch(asset('./changelog.json'), { priority: 'low' }).then(reply => reply.ok ? reply.json() : []).catch(() => []).then(list => {
     releases = list
-    changes = changelogDialog($('changelog'), releases, kind => $('kind').querySelector(`[value="${kind}"]`)?.textContent ?? kind)
+    changes = changelogDialog($('changelog'), releases, kind => kindNames[kind] ?? kind)
     if (!releases.length) return
     for (const entry of catalog.saved) {
       const state = recentState(releases, entry)

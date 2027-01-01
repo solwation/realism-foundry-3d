@@ -202,30 +202,6 @@ nav { display: flex; align-items: center; gap: var(--space-16); }
 nav a { text-decoration: none; font-size: var(--label); white-space: nowrap; }
 nav a:hover { text-decoration: underline; }
 
-.sections {
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--surface-subtle);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-}
-.sections a {
-  padding: var(--space-7) var(--space-16);
-  font-weight: 600;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.sections a:hover { text-decoration: none; color: var(--text); }
-.sections a[aria-current] {
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: var(--shadow-sm);
-}
-
 .resources { color: var(--text-muted); }
 
 /* Main layout */
@@ -250,7 +226,6 @@ body.viewer nav.resources {
   display: none;
 }
 body.immersive header.topbar { display: none; }
-body.viewer .sections a:last-child { display: none; }
 
 /* 3D Stage */
 #stage {
@@ -284,7 +259,13 @@ body.viewer #stage[aria-busy=true] ~ aside,
   visibility: hidden;
 }
 
+/* The way back works while a model loads and when it fails. */
+#back-to-library { visibility: visible; }
+#stage > [role=alert] { pointer-events: none; }
+#stage > [role=alert] > * { pointer-events: auto; }
+
 #loading {
+  pointer-events: none;
   position: absolute;
   inset: 0;
   display: none;
@@ -937,7 +918,9 @@ aside {
 }
 
 /* Generator / Customizer */
-#reset-params { display: block; margin: 0 0 var(--space-10) auto; min-height: var(--tap); }
+#source { font-size: var(--compact); font-weight: 600; color: var(--copper); white-space: nowrap; }
+#reset-params { min-height: 30px; margin-left: var(--space-6); padding: 0 var(--space-10); font: inherit; background: var(--surface); border: 1px solid var(--copper-border); border-radius: var(--radius-pill); pointer-events: auto; }
+#title:focus { outline: none; }
 .subtle-btn {
   padding: var(--space-6) var(--space-10);
   font-size: var(--compact);
@@ -948,20 +931,7 @@ aside {
   white-space: nowrap;
 }
 
-.kind-picker {
-  display: grid;
-  gap: var(--space-8);
-  padding: var(--space-12);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  margin-bottom: var(--space-12);
-}
-.kind-label {
-  margin: 0;
-  font-weight: 600;
-}
-.kind-label select { width: 64%; text-transform: none; }
+
 
 label, .colour-row {
   display: flex;
@@ -1026,6 +996,12 @@ textarea {
   border-radius: var(--radius-md);
   resize: vertical;
 }
+
+/* The other saved models of the same kind */
+#variants:not([hidden]) { display: flex; flex-wrap: nowrap; gap: var(--space-8); overflow-x: auto; margin: 0 0 var(--space-8); padding: var(--space-3); scrollbar-width: none; }
+#variants button { flex: none; width: 62px; height: 48px; padding: var(--space-2); background: var(--thumb); border-color: var(--border); overflow: hidden; }
+#variants button[aria-pressed=true] { background: var(--thumb-selected); border-color: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
+#variants img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
 /* Settings */
 #setting-find {
@@ -1220,6 +1196,7 @@ pre#recipe {
 }
 .commands button svg { flex: none; }
 #customize {
+  display: none;
   border-color: var(--copper);
   color: var(--copper);
   background: var(--surface);
@@ -1368,28 +1345,13 @@ dialog p { margin: var(--space-10) 0; }
     grid-template-columns: 100%;
     grid-template-rows: minmax(0, 1fr);
   }
-  /* Library browse mode: full-width grid, no forced 3D preview blocking browse */
-  body.mobile-browse #stage { display: none; }
-  body.mobile-browse aside {
-    border-left: 0;
-    grid-template-rows: minmax(0, 1fr);
-  }
-  body.mobile-browse .commands { display: none; }
+  #customize { display: block; }
+  /* With the settings folded away the model has the screen. */
+  body.page-tools.sheet-closed main, body.page-tools.sheet-closed main:has(#face:not([hidden])) { grid-template-rows: minmax(0, 1fr) auto; }
+  body.sheet-closed aside { grid-template-rows: auto; }
+  body.sheet-closed #scroll-panel { display: none; }
 
-  /* Dedicated detail mode on phone portrait */
-  body.mobile-detail main {
-    grid-template-columns: 100%;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-  body.mobile-detail aside {
-    border-left: 0;
-    border-top: 1px solid var(--border);
-    grid-template-rows: auto;
-  }
-  body.mobile-detail #scroll-panel { display: none; }
-  body.mobile-detail footer { display: none; }
-
-  /* Tools mode on phone portrait: compact stage + scrollable controls */
+  /* The model above and its settings below */
   body.page-tools main {
     grid-template-columns: 100%;
     grid-template-rows: 42% minmax(0, 1fr);
@@ -1433,8 +1395,14 @@ dialog p { margin: var(--space-10) 0; }
   .page-tools #stage:has(#face:not([hidden])) #share { padding-inline: var(--space-6); font-size: var(--compact); }
   body:not(.viewer) #parts .with-finger { display: none; }
   .caption { order: 3; flex: 1 0 100%; }
-  /* Without the library button the name stands beside the tools, clear of the model. */
-  #back-to-library[hidden] + .caption { order: 1; flex: 1 1 0; }
+  /* The name stands between the way back and the tools, clear of the model. */
+  #stage .caption { order: 1; flex: 1 1 0; display: flex; flex-direction: column-reverse; }
+  #stage-category { display: none; }
+  #source span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #reset-params { margin-left: 0; }
+  #back-to-library { width: var(--tap); height: var(--tap); padding: 0; justify-content: center; }
+  #back-to-library span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #title { font-size: var(--body); line-height: 1.2; }
   #model-version { min-height: 24px; padding: 0 var(--space-2); border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
   h1 { font-size: var(--icon); }
   .viewer-actions { padding: 0 var(--space-12) var(--space-10); }
@@ -1479,17 +1447,6 @@ dialog p { margin: var(--space-10) 0; }
   }
   .brand img { width: 24px; height: 24px; }
   .brand strong { font-size: var(--label); }
-  body:not(.viewer) .sections {
-    order: initial;
-    flex: 0 0 auto;
-    padding: var(--space-2);
-  }
-  body:not(.viewer) .sections a {
-    flex: initial;
-    min-height: 30px;
-    padding: var(--space-4) var(--space-12);
-    font-size: var(--compact);
-  }
   .resources a { font-size: var(--small); }
   footer { display: none; }
 
@@ -1638,7 +1595,6 @@ dialog p { margin: var(--space-10) 0; }
   .sheet-actions { padding-bottom: max(var(--space-12), env(safe-area-inset-bottom)); }
   #tag-filter .chip, #tag-filter .filter-chip, #tag-filter select { min-height: var(--tap); }
   #tag-filter .view-switch button { width: 44px; height: 44px; }
-  body.mobile-browse #scroll-panel { padding-top: var(--space-8); }
   .library-header { gap: var(--space-4); margin-bottom: var(--space-6); }
   #search { min-height: 38px; }
   #category-chips, #active { scrollbar-width: none; }

@@ -19,10 +19,6 @@
   </button>
   <div id="navigation">
     <button id="version" type="button" class="version" aria-haspopup="dialog" title="What is new">{{release}}</button>
-    <nav class="sections" aria-label="Studio">
-      <a href="#library">Model library</a>
-      <a href="#tools">Tools</a>
-    </nav>
     <nav class="resources" aria-label="Resources">
       <a href="https://github.com/solwation/realism-foundry-3d/blob/main/AGENTS.md">Agent guide ↗</a>
       <a href="https://github.com/solwation/realism-foundry-3d">GitHub ↗</a>
@@ -39,17 +35,17 @@
 
     <div class="stage-top">
       <div class="stage-title-group">
-        <button id="back-to-library" class="icon-pill" type="button" hidden>
+        <button id="back-to-library" class="icon-pill" type="button">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
           <span>Library</span>
         </button>
         <div class="caption">
           <div class="caption-meta">
-            <small id="source"></small>
+            <span id="source" hidden><span>Changed by you</span> <button id="reset-params" type="button" class="link-btn">Undo all</button></span>
             <span id="stage-category" class="stage-badge" hidden></span>
             <button id="model-version" type="button" class="version" aria-haspopup="dialog" title="What changed in this model" hidden></button>
           </div>
-          <h1 id="title"></h1>
+          <h1 id="title" tabindex="-1"></h1>
         </div>
       </div>
 
@@ -97,7 +93,7 @@
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14 14 10M8 10l-3 3a4.25 4.25 0 0 0 6 6l3-3M16 14l3-3a4.25 4.25 0 0 0-6-6l-3 3"/></svg>
           <span role="status">Copy link</span>
         </button>
-        <button id="edit" type="button" hidden>Edit</button>
+        <button id="edit" type="button" hidden>Customize</button>
       </div>
     </div>
 
@@ -136,7 +132,7 @@
   </div>
   <div id="updated" lang="sv" role="status"></div>
 
-  <aside id="inspector-panel" aria-label="Library and controls">
+  <aside id="inspector-panel" aria-label="Models and settings">
     <div id="scroll-panel">
       <section id="collection" aria-label="Model library">
         <div class="library-header">
@@ -206,108 +202,14 @@
       </section>
 
       <section id="generator" hidden aria-label="Model customizer">
-        <div class="kind-picker">
-          <div class="search-box compact">
-            <svg class="search-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input id="kind-search" type="search" placeholder="Filter generators…" aria-label="Filter generators" autocomplete="off">
-          </div>
-          <label class="kind-label">Object
-            <select id="kind">
-              <optgroup label="Kitchen">
-                <option value="espresso">Espresso machine</option>
-                <option value="grinder">Coffee grinder</option>
-                <option value="jug">Milk jug</option>
-                <option value="bean">Coffee bean</option>
-                <option value="mug">Coffee mug</option>
-                <option value="saucer">Saucer</option>
-                <option value="spoon">Spoon</option>
-              </optgroup>
-              <optgroup label="Bar">
-                <option value="glass">Drinking glass</option>
-                <option value="drink">Drink in a glass or cup</option>
-                <option value="bottle">Bottles and cans</option>
-                <option value="snacks">Snacks</option>
-                <option value="shaker">Cocktail shaker</option>
-                <option value="jigger">Double jigger</option>
-                <option value="strainer">Cocktail strainer</option>
-                <option value="scoop">Ice scoop</option>
-                <option value="corkscrew">Corkscrew</option>
-                <option value="coaster">Coaster</option>
-                <option value="toolMat">Bar mat</option>
-                <option value="fridge">Drinks fridge</option>
-                <option value="glassShelf">Glass shelf</option>
-                <option value="taps">Tap tower</option>
-                <option value="bell">Reception bell</option>
-                <option value="chalkboard">Chalkboard</option>
-              </optgroup>
-              <optgroup label="Interior">
-                <option value="clock">Wall clock</option>
-                <option value="lampshade">Lampshade</option>
-                <option value="spotlights">Spotlights</option>
-                <option value="lamp">Lamp</option>
-                <option value="gramophone">Gramophone</option>
-                <option value="stool">Bar stool</option>
-                <option value="banquette">Tufted banquette</option>
-                <option value="loungeTable">Lounge table</option>
-                <option value="sofa">Sofa or armchair</option>
-                <option value="desk">Desk</option>
-                <option value="deskChair">Desk chair</option>
-                <option value="bookcase">Bookcase</option>
-                <option value="cabinet">Cabinet</option>
-                <option value="wardrobe">Wardrobe</option>
-                <option value="chest">Chest of drawers</option>
-                <option value="curtain">Curtain</option>
-                <option value="secretary">Writing cabinet</option>
-                <option value="loftBed">Loft bed</option>
-                <option value="bicycle">Bicycle</option>
-                <option value="escooter">E-scooter</option>
-                <option value="belongings">Belongings</option>
-                <option value="palm">Potted palm</option>
-                <option value="winter">Winter decorations</option>
-                <option value="summer">Spring and summer decorations</option>
-                <option value="oktoberfest">Oktoberfest</option>
-                <option value="newYear">New Year decorations</option>
-                <option value="board">Timber board</option>
-                <option value="slab">Floor or slab</option>
-                <option value="counterFront">Counter front</option>
-                <option value="cofferedCeiling">Coffered ceiling</option>
-              </optgroup>
-                <optgroup label="Toys">
-                  <option value="blaster">Foam-dart blaster</option>
-                  <option value="blasterGear">Dart, bandolier and goggles</option>
-                  <option value="lightSabre">Light sabre</option>
-                  <option value="sandToys">Sandpit toys</option>
-                </optgroup>
-              <optgroup label="Exterior">
-                <option value="waterfront">Waterfront</option>
-                <option value="dugTurf">Dug-up turf</option>
-              </optgroup>
-              <optgroup label="Characters">
-                <option value="human">Human</option>
-                <option value="child">Child</option>
-                <option value="fish">Fish</option>
-                <option value="shark">Shark</option>
-                <option value="pony">Pony</option>
-                <option value="mussel">Mussel</option>
-                <option value="butterfly">Butterfly</option>
-                <option value="hedgehog">Hedgehog</option>
-                <option value="earthworm">Earthworm</option>
-                <option value="bird">Bird</option>
-                <option value="squirrel">Squirrel</option>
-                <option value="dog">Dog</option>
-                <option value="cat">Cat</option>
-                <option value="duck">Duck</option>
-              </optgroup>
-            </select>
-          </label>
-        </div>
-
+        <div id="variants" class="chip-row" role="group" aria-label="Variants" hidden></div>
         <h2 class="sr-only">Settings</h2>
-        <button id="reset-params" type="button" class="subtle-btn" hidden>Undo all changes</button>
         <div id="setting-find" hidden>
           <input id="setting-search" type="search" placeholder="Find a setting…" aria-label="Find a setting" autocomplete="off">
           <div id="setting-tabs" class="chip-row" role="group" aria-label="Groups of settings"></div>
         </div>
+
+        <div id="fields"></div>
 
         <div id="skin-tools" hidden>
           <button id="random-skin" type="button">New random skin</button>
@@ -315,8 +217,6 @@
           <button id="plain-skin" type="button" hidden>Remove photo skin</button>
         </div>
         <p id="private" hidden>Sharing is unavailable for photo skins. Choose Remove photo skin to share the other settings.</p>
-
-        <div id="fields"></div>
 
         <details id="export" class="panel-details">
           <summary>Export</summary>
@@ -341,7 +241,7 @@
     </div>
 
     <div class="commands">
-      <button id="customize" type="button" disabled>Customize</button>
+      <button id="customize" type="button" aria-controls="scroll-panel" aria-expanded="true">Done</button>
       <button id="download" type="button" disabled>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         <span>Download GLB</span>

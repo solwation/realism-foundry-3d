@@ -11,7 +11,7 @@ import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
 import { checkChanges } from './changes.js'
 import { inspect } from './glb.js'
-import { listen, preview, revealNavigation, root } from './preview.js'
+import { listen, openKind, preview, revealNavigation, root } from './preview.js'
 
 const [wanted = 'both', shots = 'out/browser'] = process.argv.slice(2)
 const views = {
@@ -129,8 +129,7 @@ async function check(browser, base, view) {
     assert.equal(await last.textContent(), 'In use')
     await page.click('#segments summary')
     await page.click('#export > summary')
-    await page.selectOption('#kind', kind === 'clock' ? 'board' : 'clock')
-    await page.selectOption('#kind', kind)
+    await openKind(page, kind)
   }
   const shoot = (name, where = page) => where.screenshot({ path: join(folder, view + '-' + name + '.png') })
   const finish = async what => {
@@ -141,6 +140,43 @@ async function check(browser, base, view) {
     console.log(view, 'studio passed:', what)
   }
 
+  // A saved model is changed where it was opened, and every change can be taken back.
+  async function shape(entry) {
+    step = 'shape ' + entry.name
+    const address = page.url(), steps = await page.evaluate(() => history.length)
+    const recipe = () => page.locator('#recipe').textContent().then(JSON.parse), first = await recipe()
+    assert.equal(first.kind, entry.kind)
+    const seen = await page.evaluate(() => {
+      const row = [...document.querySelectorAll('.setting')].find(e => e.checkVisibility())
+      return row.getBoundingClientRect().bottom <= document.querySelector('.commands').getBoundingClientRect().top
+    })
+    assert(seen, 'the first setting shows without scrolling')
+    assert(await page.isHidden('#source'))
+    await page.locator('.setting .swatches').first().getByRole('radio', { checked: false }).first().check({ force: true })
+    await page.locator('#source').waitFor()
+    assert.notDeepEqual(await recipe(), first)
+    assert.equal(await page.textContent('#title'), entry.name)
+    await shoot('shaped')
+    await page.click('#reset-params')
+    await page.locator('#source').waitFor({ state: 'hidden' })
+    assert.deepEqual(await recipe(), first)
+    assert.equal(page.url(), address, 'the same model has the same link')
+    assert.equal(await page.evaluate(() => history.length), steps, 'one step back to the library')
+    if (view === 'phone') {
+      const high = () => page.locator('#stage').evaluate(stage => stage.clientHeight), before = await high()
+      await page.click('#customize')
+      assert(await page.isHidden('#generator') && await high() > before * 1.4, 'Done gives the model the screen')
+      await page.click('#customize')
+      assert(await page.isVisible('#generator'))
+    }
+    const others = catalog.saved.filter(other => other.kind === 'clock')
+    await openKind(page, 'clock')
+    await page.locator('#variants').getByRole('button', { name: others[1].name, exact: true }).click()
+    await page.waitForFunction(name => document.getElementById('title').textContent === name && !document.getElementById('download').disabled, others[1].name)
+    assert.deepEqual((await recipe()).options.rim, others[1].options.rim)
+    await page.goBack()
+    await page.waitForFunction(name => document.getElementById('title').textContent === name && !document.getElementById('download').disabled, entry.name)
+  }
   // Everything except the recipes. False when only sharing was asked for.
   async function library() {
     if (view === 'phone') {
@@ -235,6 +271,8 @@ async function check(browser, base, view) {
       while (!await card.count() && await page.locator('#page-next:visible:enabled').count()) await page.click('#page-next')
       await card.click()
       await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
+      // The whole screen for the checks of the viewer.
+      if (view === 'phone') await page.click('#customize')
     }
     await pick('Brass clock')
     assert.equal(initialGlbs.length, 1, 'selecting one model must fetch only that .glb')
@@ -428,9 +466,8 @@ async function check(browser, base, view) {
       console.log(view, 'sharing passed')
       return false
     }
-    await revealNavigation(page)
-    await page.click('.sections a[href="#library"]')
     step = 'filtered library'
+    await showBrowse()
     // On a phone this has to show the list by itself, although a model was open before.
     await page.locator('#search').waitFor()
     const listed = () => page.locator('#saved button:visible').allTextContents()
@@ -522,17 +559,14 @@ async function check(browser, base, view) {
     await page.keyboard.press('Enter')
     await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, grinder.name)
     assert.equal(await page.locator('#title').textContent(), grinder.name)
-    for (const selector of ['#customize', '#download', ...(view === 'phone' ? [] : ['footer'])]) {
+    for (const selector of ['#download', view === 'phone' ? '#customize' : 'footer']) {
       assert(await page.locator(selector).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1))
     }
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')])
     assert.deepEqual(readFileSync(await file.path()), readFileSync(join(root, grinder.path)))
-    await page.click('#customize')
-    assert.equal(await page.inputValue('#kind'), grinder.kind)
-    await revealNavigation(page)
-    await page.click('.sections a[href="#library"]')
-    await page.waitForSelector('#customize:enabled', { state: 'attached' })
+    await shape(grinder)
     await showBrowse()
+    assert.deepEqual(await listed(), coffee, 'the filters stay')
     assert.equal(await item.getAttribute('aria-pressed'), 'true')
     await page.click('#category-chips button:first-child')
     lap('library')
@@ -563,10 +597,8 @@ async function check(browser, base, view) {
   }
 
   step = 'tools'
-  await revealNavigation(page)
-  await page.click('.sections a[href="#tools"]')
-  const offered = await page.locator('#kind option').evaluateAll(all => all.map(o => o.value))
-  assert.deepEqual([...offered].sort(), Object.keys(catalog.recipes).sort(), 'studio and catalog list the same recipes')
+  const offered = Object.keys(catalog.recipes)
+  await openKind(page, offered[0])
   const set = (name, value) => page.locator('#option-' + name).evaluate((e, value) => {
     const target = e.tagName === 'SELECT' && /^#[0-9a-f]{6}$/i.test(value) ? document.getElementById(e.id + '-picker') : e
     target.value = value
@@ -576,7 +608,7 @@ async function check(browser, base, view) {
   // The slider moves at once, and the model follows when it is let go or has rested.
   async function slide() {
     step = 'drag a slider'
-    await page.selectOption('#kind', 'mug')
+    await openKind(page, 'mug')
     const slider = page.locator('#option-height'), recipe = () => page.locator('#recipe').textContent()
     await slider.scrollIntoViewIfNeeded()
     const { x, y, width, height } = await slider.boundingBox(), said = page.locator('label[for="option-height"] output')
@@ -636,7 +668,7 @@ async function check(browser, base, view) {
     const row = key => page.locator(`.setting[data-key="${key}"]`), tab = name => page.locator('#setting-tabs').getByRole('button', { name, exact: true }).click()
     const shown = () => page.evaluate(() => [...document.querySelectorAll('.setting')].filter(e => e.checkVisibility()).map(e => e.dataset.key))
     for (const kind of ['clock', 'human']) {
-      await page.selectOption('#kind', kind)
+      await openKind(page, kind)
       await visible()
       const grey = await page.evaluate(() => [...document.querySelectorAll('.setting :is(input, select, textarea)')].filter(e => e.checkVisibility() && e.disabled).map(e => e.id || e.value))
       assert.deepEqual(grey, [], 'no setting is shown that does nothing')
@@ -663,7 +695,7 @@ async function check(browser, base, view) {
     await page.fill('#setting-search', '')
     await page.click('#reset-params')
     assert.deepEqual(await options(), first, 'undo all')
-    await page.selectOption('#kind', 'clock')
+    await openKind(page, 'clock')
     await row('ticks').getByRole('switch').uncheck()
     assert.equal((await options()).ticks, 12)
   }
@@ -675,8 +707,7 @@ async function check(browser, base, view) {
   const tried = offered.filter(part.takes)
   for (const kind of tried) {
     step = kind
-    await page.selectOption('#kind', kind === offered[0] ? offered[1] : offered[0])
-    await page.selectOption('#kind', kind)
+    await openKind(page, kind)
     await visible()
     const file = await download()
     await shoot(kind)

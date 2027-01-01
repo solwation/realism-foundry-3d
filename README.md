@@ -4,21 +4,20 @@
 
 # Realism Foundry 3D
 
-**[Model library](https://solwation.github.io/realism-foundry-3d/#library)** · **[Tools](https://solwation.github.io/realism-foundry-3d/#tools)** · [Agent instructions](AGENTS.md) · [Machine-readable catalog](catalog.json) · [Latest release](https://github.com/solwation/realism-foundry-3d/releases/latest)
+**[Studio with the model library](https://solwation.github.io/realism-foundry-3d/#library)** · [Agent instructions](AGENTS.md) · [Machine-readable catalog](catalog.json) · [Latest release](https://github.com/solwation/realism-foundry-3d/releases/latest)
 
 I started this library for my own worlds and for anyone who wants to build
 a believable place. When someone improves the rim of a glass or the way
 brass reflects light, every project using that recipe should benefit.
 
-In the library, rotate, inspect and download saved models. Open Tools to create
-a new object or customize a copy and export it as GLB. Copy its JSON recipe to give the same task to
+Open a model in the library to rotate it, change its settings and download it as GLB. Copy its JSON recipe to give the same task to
 an AI assistant. The studio runs in your browser.
 
 Use the [animation controls](RECIPES.md#reviewing-motion) below the preview
 to play clips or try moving parts. **Stop** restores the original pose.
 
-Choose **Copy link** in the library or Tools. The [shared model](RECIPES.md#sharing-a-model)
-opens without the sidebar. Choose **Edit** to adjust it and copy the updated
+Choose **Copy link** beside an open model. The [shared model](RECIPES.md#sharing-a-model)
+opens without the sidebar. Choose **Customize** to adjust it and copy the updated
 address to share a new version. The original link keeps its settings.
 
 [![Interactive library of saved 3D models](examples/studio.png)](https://solwation.github.io/realism-foundry-3d/)

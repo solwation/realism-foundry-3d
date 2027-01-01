@@ -57,6 +57,13 @@
 - Use plain names for what people see and change. Put file details, mesh
   options and the recipe under **Export**.
 
+Give each new option a place in [site/settings.js](site/settings.js), and a name
+where the key does not say enough. Name a new kind of model in
+[site/kinds.js](site/kinds.js), and give its saved models Swedish words in
+[site/swedish.js](site/swedish.js). Tests ask for all three. The control follows
+from the choices: two with `none` become a switch, known colours become
+swatches, up to four short ones become buttons, and the rest a list.
+
 Check the model on a phone and a desktop. Find it from the library, change
 the setting, undo it and reopen a shared link. Check that the preview stays
 visible and the downloaded model reflects the choice. Cover the path in

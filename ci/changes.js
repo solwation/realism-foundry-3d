@@ -1,4 +1,4 @@
-import { revealNavigation } from './preview.js'
+import { openKind, revealNavigation } from './preview.js'
 // Opens the studio with a made-up history and reads versions, badges, the filter and both changelogs.
 import assert from 'node:assert/strict'
 import { readPages } from './library-pages.js'
@@ -75,8 +75,7 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   await shoot(page, 'changes-model')
   await dialog.locator('.close-btn').click()
   // A version may not cover the model below it. On a phone the name stands beside the tools.
-  await revealNavigation(page)
-  await page.click('.sections a[href="#tools"]')
+  await openKind(page, 'clock')
   await page.locator('#model-version').waitFor()
   await page.waitForFunction(() => !document.getElementById('download').disabled)
   const [caption, tools] = await Promise.all(['.caption', '.stage-tools'].map(at => page.locator(at).boundingBox()))

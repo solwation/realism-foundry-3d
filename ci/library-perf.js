@@ -108,6 +108,7 @@ async function run(browser, base) {
     let releaseClock
     holdClock = new Promise(r => { releaseClock = r })
     await page.getByRole('button', { name: 'Brass clock', exact: true }).click()
+    await page.click('#back-to-library')
     await page.getByRole('button', { name: 'Beagle', exact: true }).click()
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Beagle' && !document.getElementById('download').disabled)
     releaseClock()
@@ -115,10 +116,11 @@ async function run(browser, base) {
     await page.waitForTimeout(150)
     assert.equal(await page.locator('#title').textContent(), 'Beagle', 'stale selection must not overwrite latest selection')
 
-    // Failed load shows independent error state + Retry button while library stays usable.
+    // A failed load says so and offers Retry, with the way back at hand.
+    await page.click('#back-to-library')
     await page.getByRole('button', { name: 'Walnut clock', exact: true }).click()
     await page.locator('#load-error').waitFor({ state: 'visible' })
-    assert.ok(await page.locator('#saved button').first().isVisible(), 'library must remain visible on model load error')
+    await page.click('#back-to-library', { trial: true })
     failWalnutGlb = false
     await page.click('#retry-load')
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Walnut clock' && !document.getElementById('download').disabled)
@@ -183,6 +185,7 @@ async function run(browser, base) {
       const index = catalog.saved.findIndex(entry => entry.name === name)
       assert.ok(index >= 0, name)
       const target = Math.floor(index / DEFAULT_PAGE_SIZE)
+      if (await page.isVisible('#back-to-library')) await page.click('#back-to-library')
       while (current !== target) {
         const forward = current < target
         await page.click(forward ? '#page-next' : '#page-prev')

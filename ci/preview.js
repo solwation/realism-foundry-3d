@@ -38,3 +38,9 @@ export async function revealNavigation(page) {
     await button.press('Enter')
   }
 }
+
+/** Open a kind of model as it is before anything is chosen. */
+export async function openKind(page, kind) {
+  await page.evaluate(kind => { location.hash = 'tools=' + kind }, kind)
+  await page.waitForFunction(() => !location.hash.startsWith('#tools=') && !document.getElementById('download').disabled)
+}

@@ -129,7 +129,7 @@ in [handle.ts](src/handle.ts). The coffee mug's handle comes from the same code.
 
 ## Reviewing motion
 
-In the model library, Tools or a shared view, look for **Animation** at the
+With a model or a shared view open, look for **Animation** at the
 bottom of the preview. Models with available actions start on **None**.
 Choose a name to start that action, or press **Play** to try the first one.
 Switching actions ends the previous one. **Replay** starts over. **Stop**
@@ -145,7 +145,7 @@ link keeps the recipe or saved file and always opens at rest.
   the tray, until you stop or change the selection.
 - **Studio demo** moves the object's own joints or lights for inspection.
   Try the door on Drinks fridge or the horn, record and crank on Horn
-  gramophone. In Tools, a dog has extra controls such as breathing and,
+  gramophone. A dog has extra controls such as breathing and,
   when standing, walking in place. A human with a humanoid skeleton can
   turn or nod its head, and with live expressions show them and move its eyes. Demos never add animation tracks to a GLB.
 - Click or tap a door, flap or hatch on the model to open it, and again to close
@@ -154,7 +154,7 @@ link keeps the recipe or saved file and always opens at rest.
   **Escape** puts it back. Drag beside the model, or along either side of the
   view, to orbit.
 - Pan to see loose fabric move. Try [Walker](examples/walker.glb), the
-  [Fir wreath](examples/wreath.glb) or a bow in Tools. Hold **Space** and
+  [Fir wreath](examples/wreath.glb) or a bow. Hold **Space** and
   drag, slide two fingers or focus the preview and hold **Space** while
   pressing an arrow key. Reverse direction and let go. The fabric trails
   the movement and settles. Dragging with one pointer or pressing an arrow
@@ -168,8 +168,9 @@ link keeps the recipe or saved file and always opens at rest.
 ## Sharing a model
 
 Choose **Copy link** in the [studio](https://solwation.github.io/realism-foundry-3d/).
-A library link loads the selected GLB. A Tools link rebuilds the model from its
-recipe. The recipient can orbit, zoom and choose **Edit** to open those settings.
+The link of an unchanged model loads its saved GLB. Once a setting is changed, the link
+rebuilds the model from its recipe. The recipient can orbit, zoom and choose **Customize** to
+open those settings. `#tools=clock` opens a kind of model with nothing chosen.
 Valid changes update the address in place. If two sizes cannot fit together,
 the preview and link keep the last valid model. Camera position and zoom stay
 local. With a photo skin, choose **Remove photo skin** to enable sharing.
@@ -204,7 +205,7 @@ comes back after two minutes or more checks and updates at once, unless you have
 already pressed or typed something.
 
 By itself the page waits for camera gestures, exports and a value that is not
-valid yet. It also waits for a local photo skin, even in a Tools draft. No photos
+valid yet. It also waits for a local photo skin, even while another model is open. No photos
 or textures are stored for the update, so **Nu** keeps the person but not that
 skin, and the prompt says so. Playback stops. A compatible model,
 editor and camera resume after the reload. “Studion är uppdaterad” confirms
@@ -1621,7 +1622,7 @@ reduces resolution for the new prints and omits woven normal maps.
 
 ### Oktoberfest
 
-Choose Oktoberfest in Tools or sync the `oktoberfest` module. The saved
+Open a model from Oktoberfest in the studio or sync the `oktoberfest` module. The saved
 [lidded stein](examples/stein.glb) rests at its foot and stands 205 mm high. To open it, rotate
 `root.getObjectByName('Lid').rotation.z` from zero towards −1 radian.
 
@@ -2876,7 +2877,7 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   the straps are 16 mm wide and the tan sole is 18 mm high.
   **shoes** sets the upper or strap colour. `none` removes the shoes in every style.
   On the six fitted styles **shoeEU** accepts whole sizes 36–46. Choose
-  **Shoe size (EU)** in Tools after selecting a fitted style. EU 42 targets
+  **Shoe size (EU)** under Shoes after selecting a fitted style. EU 42 targets
   a 266.7 mm foot before heel lift. We allow two Paris points for toe room,
   giving (size − 2) × 20/3 mm. Each measured heel-to-toe length determines
   the scale for that foot and its width. Outsoles vary by style. This is a
