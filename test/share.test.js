@@ -1,3 +1,4 @@
+import { bottleClosures, bottleRadius } from '../src/bottle.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog, casesFor, rejectedFor } from '../ci/cases.js'
@@ -73,5 +74,19 @@ test('earlier human links keep their pose when the animation control is added', 
   for (const link of [modelHash(old, 'human', entry.options, entry), modelHash(old, 'human', { skeleton: 'humanoid', hold: 'both' })]) {
     const { options } = readModel(catalog, link)
     assert.deepEqual(options, { ...readModel(old, link).options, animation: 'none' })
+  }
+})
+
+test('all bottle link sizes round trip at each height and closure limit', () => {
+  for (const shape of catalog.recipes.bottle.parameters.shape.enum) for (const closure of bottleClosures(shape)) {
+    for (const height of [.09, null, .45]) {
+      const { min, natural, max } = bottleRadius(shape, height, closure)
+      for (const radius of [min, null, max]) {
+        const hash = modelHash(catalog, 'bottle', { shape, closure, height, radius })
+        assert.equal(readModel(catalog, hash).options.radius, radius ?? natural)
+      }
+      assert.throws(() => modelHash(catalog, 'bottle', { shape, closure, height, radius: min - .0001 }))
+      assert.throws(() => modelHash(catalog, 'bottle', { shape, closure, height, radius: max + .0001 }))
+    }
   }
 })

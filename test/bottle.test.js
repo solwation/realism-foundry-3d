@@ -5,7 +5,7 @@ import { Box3, Mesh, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pixelRows } from '../ci/pixels.js'
-import { bottle, bottleClosures, bottleHeight } from '../src/bottle.js'
+import { bottle, bottleClosures, bottleHeight, bottleRadius } from '../src/bottle.js'
 import catalog from '../catalog.json' with { type: 'json' }
 
 const bounds = part => new Box3().setFromObject(part, true)
@@ -363,4 +363,55 @@ test('clear shelf glass retains a far wall and two translucent regions in glTF',
     assert.equal(alpha.size, 2)
     assert.ok(Math.min(...alpha) < .4 && Math.max(...alpha) < .9)
   }
+})
+
+test('radius changes the body independently of the bore, closure, wall and paper', () => {
+  function paperWidth(root) {
+    const { position, uv } = root.getObjectByName('Label').geometry.attributes
+    let width = 0
+    for (let i = 1; i < uv.count && uv.getY(i) === 0; i++) {
+      width += Math.hypot(position.getX(i) - position.getX(i - 1), position.getZ(i) - position.getZ(i - 1))
+    }
+    return width
+  }
+  for (const shape of ['malt', 'triangular', 'square']) for (const detail of ['high', 'low', 'shelf']) {
+    const original = bottle({ shape, detail }).root
+    original.updateMatrixWorld(true)
+    const { min, max } = bottleRadius(shape)
+    for (const radius of [min, max]) {
+      const { root, points } = bottle({ shape, radius, detail, optics: 'alpha' })
+      root.updateMatrixWorld(true)
+      const glass = root.getObjectByName('Glass')
+      close3(bounds(glass).max.x, radius, .00001)
+      assert.ok(glass.material.transparent && !glass.material.transmission)
+      for (const part of ['Cap', 'Cork']) assert.deepEqual(bounds(root.getObjectByName(part)), bounds(original.getObjectByName(part)))
+      close3(paperWidth(root), paperWidth(original), detail === 'shelf' ? .003 : .001)
+      if (detail !== 'shelf') close3(bounds(glass).max.x - bounds(root.getObjectByName('Liquid')).max.x, .0029, .00001)
+      for (let k = -10; k <= 10; k++) {
+        assert.equal(seen(root, .09, points.label.sweep * k / 20.1).object.name, 'Label')
+      }
+    }
+  }
+  for (const bad of [{ radius: .05 }, { shape: 'can', radius: .04 }, { radius: NaN }, { radius: '.033' }, { optics: 'blur' }]) {
+    assert.throws(() => bottle(bad), RangeError)
+  }
+})
+
+test('the saved whisky bottle has a rounded triangular section, inset drink and blended glass', async () => {
+  const saved = catalog.saved.find(e => e.kind === 'bottle' && e.options.shape === 'triangular')
+  const bytes = readFileSync(new URL('../' + saved.path, import.meta.url))
+  const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
+  const glass = scene.getObjectByName('Glass'), liquid = scene.getObjectByName('Liquid')
+  assert.ok(glass.material.transparent && !glass.material.transmission)
+  const { min, max } = bounds(glass)
+  close3(max.x - min.x, .08856, .00001)
+  close3(max.z - min.z, .07544, .00001)
+  near(bounds(scene).max.y, .2875)
+  for (const part of [glass, liquid]) {
+    const { min, max } = bounds(part)
+    assert.ok(-min.z > 1.2 * max.z, 'a broad front and a corner at the back')
+    const front = seen(part, .09, .01).point.z
+    close3(seen(part, .09, .6).point.z, front, .0015)
+  }
+  blankLabel(scene)
 })

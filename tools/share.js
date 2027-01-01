@@ -1,7 +1,7 @@
 import { validate } from './validate.js'
 import { GLASS_SHAPES, rimOf } from '../src/glass.ts'
 import { espressoPoints } from '../src/espresso.js'
-import { bottleHeight } from '../src/bottle.js'
+import { bottleHeight, bottleRadius } from '../src/bottle.js'
 import { shelfHeight } from '../src/storage.js'
 import { banquetteSize } from '../src/furniture.js'
 import { ownDrink } from '../src/drink.js'
@@ -16,7 +16,12 @@ export function settings(catalog, kind, options) {
     [key, Object.hasOwn(options, key) ? options[key] : defs[key].default]))
   if (kind === 'glass' && options.height === undefined) values.height = (rimOf(GLASS_SHAPES[values.shape]) + 1) / 1000
   if (kind === 'espresso') values.groups = espressoPoints(options).groups.length
-  if (kind === 'bottle' && values.height === null) values.height = bottleHeight(values.shape, values.closure)
+  if (kind === 'bottle') {
+    values.height ??= bottleHeight(values.shape, values.closure)
+    const { natural, min, max } = bottleRadius(values.shape, values.height, values.closure)
+    values.radius ??= natural
+    if (values.radius < min || values.radius > max) throw RangeError('Check radius for ' + values.shape + ' at this height')
+  }
   if (kind === 'glassShelf' && values.height === null) values.height = shelfHeight(values.shelves)
   if (kind === 'coaster' && values.segments === null) values.segments = values.detail === 'low' ? 16 : 40
   if (kind === 'banquette') Object.assign(values, banquetteSize(options.bays, options.length))

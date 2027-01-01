@@ -3,7 +3,7 @@ import { OrbitControls } from './addons/controls/OrbitControls.js'
 import { GLTFLoader } from './addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from './addons/exporters/GLTFExporter.js'
 import { clock, glass, shadeGlass, shaker, jigger, strainer, scoop, corkscrew, coaster, toolMat } from './src/objects.js'
-import { bottle, bottleClosures } from './src/bottle.js'
+import { bottle, bottleClosures, bottleRadius } from './src/bottle.js'
 import { mug } from './src/mug.js'
 import { saucer } from './src/saucer.js'
 import { fridge, glassShelf, shelfHeight } from './src/storage.js'
@@ -419,10 +419,18 @@ function enable() {
       const over = input.querySelector('option[value="over-ear"]')
       if (over) over.disabled = (params.hat ?? 'none') !== 'none'
     }
-    if (input) input.disabled = Object.entries(when).some(([other, choices]) => !matches(other, choices))
+    if (input) input.disabled = kind === 'bottle' && params.shape === 'can' && ['radius', 'optics'].includes(key) || Object.entries(when).some(([other, choices]) => !matches(other, choices))
     const picker = $('option-' + key + '-picker')
     if (picker && input) picker.disabled = input.disabled
   }
+}
+
+function bottleWidth(input) {
+  const { natural, min, max } = bottleRadius(params.shape, params.height, params.closure)
+  input.min = Math.ceil(min * 10000) / 10
+  input.max = Math.floor(max * 10000) / 10
+  if (min === max) input.min = input.max = natural * 1000
+  return natural
 }
 
 function fitGroups() {
@@ -614,6 +622,7 @@ function fields() {
         const natural = (kind === 'bottle' && ['shape', 'closure'].includes(key)) || (kind === 'glassShelf' && key === 'shelves')
         if (natural || (kind === 'glass' && key === 'shape')) {
           delete params.height
+          if (kind === 'bottle') delete params.radius
           if (kind === 'bottle' && !bottleClosures(params.shape).includes(params.closure)) delete params.closure
           fields()
           $('option-' + key).focus()
@@ -643,6 +652,10 @@ function fields() {
       input.step = kind === 'bottle' && key === 'height' ? .1 : key === 'height' && kind === 'shaker' ? .5 : p.unit === 'ratio' ? 10 : kind === 'mug' && (p.max < .03 || key === 'attachment') ? .1 : ['mug', 'saucer', 'jug', 'bean', 'spoon', 'bell', 'drink'].includes(kind) && !p.integer ? .5 : kind === 'board' && p.max <= .03 ? .5 : 1
       input.min = shelfSize ? Math.round(shelfHeight(params.shelves, true) * k) : p.min * k
       input.max = p.maxRatioOfDiameter ? (params.diameter ?? defs.diameter.default) * 500 : p.max * k
+      if (kind === 'bottle' && key === 'radius') {
+        bottleWidth(input)
+        input.step = .1
+      }
       if (bench && key === 'length') {
         input.min = 450 * params.bays
         input.max = 900 * params.bays
@@ -665,6 +678,13 @@ function fields() {
           const depth = $('option-depth')
           depth.max = Math.floor(params.diameter * 500)
           if (params.depth > params.diameter / 2) { params.depth = Number(depth.value) / 1000; depth.previousElementSibling.querySelector('output').textContent = depth.value + ' mm' }
+        }
+        if (kind === 'bottle' && key === 'height') {
+          const width = $('option-radius')
+          params.radius = bottleWidth(width)
+          width.step = 'any'
+          width.value = params.radius * 1000
+          width.previousElementSibling.querySelector('output').textContent = (+width.value).toFixed(2) + ' mm'
         }
         if (kind === 'espresso' && key === 'width') fitGroups()
         if (kind === 'mug' && key === 'height') follow(p, params.height)

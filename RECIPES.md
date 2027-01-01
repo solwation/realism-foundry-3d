@@ -474,6 +474,7 @@ The proportions are illustrative estimates from two projects. Allow about
 npm run make -- bottle beer.glb
 npm run make -- bottle wine.glb '{"shape":"burgundy","glass":"olive","liquid":"red","level":0.8}'
 npm run make -- bottle tall-can.glb '{"shape":"can","height":0.165,"detail":"low"}'
+npm run make -- bottle triangular-bottle.glb '{"shape":"triangular","radius":0.04428,"glass":"clear","optics":"alpha","liquid":"amber","level":0.78}'
 npm run make -- bottle shelf.glb '{"shape":"malt","glass":"clear","closure":"screw","detail":"shelf"}'
 ```
 
@@ -483,6 +484,7 @@ npm run make -- bottle shelf.glb '{"shape":"malt","glass":"clear","closure":"scr
 | `dash` | 138 | Open brass `Dasher` with its pivot at the lip |
 | `can` | 116 | `Tab` pivots at the rivet and `Score` at the far edge of the opening |
 | `bordeaux`, `burgundy`, `flute`, `champagne` | 300.4, 297.4, 329.4, 326.5 | Lift `Foil` then `Cork` at the lip. The lower `Sleeve` stays in place. |
+| [`triangular`](examples/triangular-bottle.glb) | 287.5 | Lift the stopper. The label faces the broad side and one rounded corner points back. |
 | `malt`, `square`, `pot`, `apothecary`, `squat`, `round`, `bell` | 288.5, 275.5, 280.5, 228.5, 241.5, 242.5, 292.5 | Lift `Stopper` at the lip with its `Cap` and `Cork` |
 | `tall`, `column`, `slim` | 277.4, 299.4, 300.4 | Screw `Cap` pivoting at the lip |
 
@@ -492,13 +494,27 @@ includes the closure and scales the whole bottle. A can keeps its 66 mm
 body diameter and varies only the straight wall. To open it, rotate
 `Tab` about local X by 1.15 radians and `Score` by −1.3 radians.
 
+To set width independently, give `radius` in metres, half the glass width
+along X before adding paper. For example, `{ shape: 'malt', height: .28,
+radius: .0425 }` makes an 85 mm body. Omit it or use null to keep the
+original proportions. `bottleRadius(shape, height, closure)` returns
+`{ natural, min, max }` in metres. The range is 75–130% of the shape's
+natural radius at that height. Cans have a fixed 33.25 mm radius.
+In the studio set height first, since it restores the natural radius.
+
+Only the bottle body and shoulders change with radius. Neck, closure,
+wall inset and paper height stay put. A front panel retains its cut length
+along the facets. A full wrap always covers the new circumference.
+
 Choose `glass` from amber (default), clear, olive, green or blue. Cans
 are opaque aluminium. `liquid` is gold (default), amber, red, straw or clear.
 `level` is the estimated fraction left by volume, from 0 (omit `Liquid`) to
 1 (default, filled below the closure). The surface stays level in the
 upright model. The tint and meniscus use PBR materials and vertex colours.
 Light the glass with an environment and put a background behind it for
-transmission. For a phone set `detail` to low (24 sides, against 72 for the
+transmission. For a single scene pass choose `optics: 'alpha'` for blended
+glass without refraction. Shelf glass already uses blending and cans are
+opaque. For a phone set `detail` to low (24 sides, against 72 for the
 default high). Both settings keep the closure, pivots and paper. For shelves
 and fridges with many packages set it to [shelf](#a-shelf-of-bottles).
 
@@ -522,6 +538,17 @@ nominal height. The glass stays the same whatever closes it. Leave `height` out 
 `bottle` returns `root` and `points`, at every detail and in metres: `top`,
 `lip`, `fill` (the surface of the drink, null when empty) and `label` with `low`,
 `high` and `sweep`, the angle the paper covers around the front.
+
+Glass bottles also return `held` for [the hand grip](src/grip.js). It follows
+the facets at each finger. The hand closes halfway up the paper. Keep
+the label facing local +Z when attaching the bottle.
+
+```js
+const { root: whisky, held } = bottle({ shape: 'triangular', radius: .04 })
+const { root: guest } = human({ hold: 'right', held })
+whisky.position.y = -held.at
+guest.getObjectByName('rightGrip').add(whisky)
+```
 
 Select the `bottle` sync module to supply your own artwork in Three.js.
 `Label` has UVs from 0 to 1. U runs left to right with 0.5 at the front

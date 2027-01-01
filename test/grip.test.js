@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Triangle, Vector3 } from 'three'
+import { Raycaster, Triangle, Vector3 } from 'three'
 import { human } from '../src/people.js'
+import { bottle } from '../src/bottle.js'
 import { glass } from '../src/objects.js'
 import { GLASS_SHAPES, outerRadius } from '../src/glass.ts'
 
@@ -97,4 +98,29 @@ test('a seated guest holds a stem, and what cannot be held is refused', () => {
     assert.throws(() => human({ hold: 'right', ...bad }), RangeError)
   }
   for (const hold of ['none', 'right-mug']) assert.throws(() => human({ hold, held: good }), RangeError)
+})
+
+test('the fingers close against the real facets of the whisky bottle at each detail', () => {
+  for (const detail of ['high', 'low', 'shelf']) {
+    const { held, root: prop } = bottle({ shape: 'triangular', radius: .04428, detail })
+    const { root } = human({ hold: 'right', held, hair: 'none', skeleton: 'humanoid', detail: 'low' })
+    const skin = root.getObjectByName('Skin'), { skinIndex } = skin.geometry.attributes
+    root.updateMatrixWorld(true)
+    prop.updateMatrixWorld(true)
+    const into = root.getObjectByName('rightGrip').matrixWorld.clone().invert(), found = {}
+    const body = [prop.getObjectByName('Glass'), prop.getObjectByName('Label')]
+    for (let i = 0; i < skinIndex.count; i++) {
+      const part = skin.skeleton.bones[skinIndex.getX(i)].name.match(/^right(Hand|Thumb|Index|Middle|Ring|Little)/)
+      if (!part) continue
+      const q = skin.getVertexPosition(i, new Vector3()).applyMatrix4(skin.matrixWorld).applyMatrix4(into)
+      q.y += held.at
+      const r = Math.hypot(q.x, q.z)
+      if (r > .065) continue
+      const way = new Vector3(q.x, 0, q.z).normalize()
+      const [hit] = new Raycaster(way.clone().multiplyScalar(.2).setY(q.y), way.negate()).intersectObjects(body)
+      if (hit) found[part[1]] = Math.max(found[part[1]] ?? -Infinity, .2 - hit.distance - r)
+    }
+    for (const part of ['Hand', ...digits]) assert.ok(found[part] < .0016, detail + ' ' + part)
+    for (const part of digits) assert.ok(found[part] > -.0015, detail + ' ' + part)
+  }
 })
