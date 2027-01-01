@@ -49,6 +49,7 @@ function chosenHex(o, key, off) {
 const chosenDye = (o, key, off) => { const hex = chosenHex(o, key, off); return hex === null ? null : new Color(hex) }
 export { clothColours, eyeColours, hairColours, skinTones }
 export { humanActions } from './human-actions.js'
+export { armGrowth, humanArms } from './human-arms.js'
 export { expressionRanges, gazeRange, humanFace } from './human-face.js'
 export { skinPicture, skinPictureRanges } from './skin-picture.js'
 export { rainOn } from './rain.js'

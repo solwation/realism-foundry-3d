@@ -326,7 +326,7 @@ to 14 whole years, `1.00–1.85` m tall, standing on `Y=0` facing `+Z`.
   in `0.26–0.60` m, default `0.36` m), `hold` (`none`, `left`, `right`, `both`,
   `left-mug`, `right-mug` — no alcohol), `skeleton: 'humanoid'`, `animation: 'walk'`,
   `humanActions(root)` (`Idle`, `Walk`, `Run`, `Sit`), `expressions: 'live'` with
-  `humanFace(root)`. Choose `detail: 'medium'` for conversation or `'low'` across a room.
+  `humanFace(root)`, `humanArms(root)` for [growing arms](#growing-arms). Choose `detail: 'medium'` for conversation or `'low'` across a room.
   Both support `meshes: 'merged'`.
 
 ```sh
@@ -3511,6 +3511,29 @@ very old face with the largest eyes a pale corner can show between closed lids. 
 (**detail** or **eyeDetail** `low`) a live eye has no raised cornea, and it sinks back and rolls up a little
 as the lids close, since it would show through them. The few triangles of a low lid open wider than a
 real one when the figure looks up or aside. At a few metres that reads as a glance. Use high for a close-up.
+
+### Growing arms
+
+A person or a child built with `skeleton: 'humanoid'` can get bigger upper arms while the scene runs, such as after
+weeks at a gym:
+
+```js
+import { human, humanArms } from './realism-foundry-3d/people.js'
+
+const { root } = human({ skeleton: 'humanoid', top: 'tank-top' })
+const arms = humanArms(root)          // null for a figure without bones
+arms.set(.6)                          // 0 as built, 1 for somebody who trains a lot
+arms.get()                            // .6
+```
+
+At 1 the upper arm is 25 to 37 % thicker halfway down, and the shoulder rounder. Elbow, forearm and trunk stay. Sleeves and
+straps follow, and the skin inside a sleeve keeps clear of it. It works in every **detail**, with separate and merged meshes,
+together with a live face, and on a loaded GLB.
+
+`set` moves the vertices themselves. It adds no morph targets and costs nothing per frame. The first value above 0 takes 3 to
+20 ms and each later change 1 to 3 ms in Node, so set it when the arms have changed and not every frame. Clones that share their
+geometry grow together. Clone the geometry first for arms of their own. An exported GLB keeps the arms as they are, and that
+size is then its 0.
 
 ### Dragging a person
 
