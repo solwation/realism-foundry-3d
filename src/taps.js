@@ -132,8 +132,10 @@ function leverParts(tall, sides) {
   const shoulder = tall
     ? [[.015, 0], [.024, .012], [.026, .054], [.023, .062], [0, .065]]
     : [[.015, 0], [.023, .007], [.029, .018], [.03, .028], [.028, .038], [.022, .047], [.013, .053], [0, .055]]
-  // Sample the porcelain along the shoulder as well as around it. Keep the
-  // centre of the metal band at the very same height and radius.
+  // Align the flats so the band stays proud between vertices. The tall
+  // spline bows out another half millimetre under the band at high detail.
+  const segments = low ? 16 : 48
+  const band = tall && !low ? .026 : waist
   const profile = low ? shoulder : new THREE.SplineCurve(shoulder.map(p => new THREE.Vector2(...p)))
     .getPoints(tall ? 16 : 21).map(p => [p.x, p.y])
   return {
@@ -141,9 +143,9 @@ function leverParts(tall, sides) {
     stem: mergeGeometries([
       jointShade(turned([[.026, 0], [.026, .044], [.017, .051], [.011, .056], [.011, .156],
         [.018, .157], [.017, .164], [0, .166]], sides), [.53, 1, .95, .63, .66, 1, .83, .74]).translate(0, .24 - PIVOT, 0),
-      jointShade(turned([[waist - .002, .426], [waist, .427], [waist, .432], [waist - .002, .433]], sides), [.58, 1, 1, .58]).translate(0, -PIVOT, 0)
+      jointShade(turned([[waist - .002, .426], [band, .427], [band, .432], [waist - .002, .433]], segments), [.58, 1, 1, .58]).translate(0, -PIVOT, 0)
     ]),
-    pull: turned(profile, low ? 16 : 48).translate(0, .402 - PIVOT, 0)
+    pull: turned(profile, segments).translate(0, .402 - PIVOT, 0)
   }
 }
 

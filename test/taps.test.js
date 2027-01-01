@@ -188,6 +188,31 @@ test('one outlet for a close view is the tower\'s own, with a stream clear of it
   for (const options of [{ segments: 9 }, { segments: 40.5 }, { finish: 'lead' }]) assert.throws(() => tapOutlet(options), RangeError)
 })
 
+test('metal stands clear around the round and tall porcelain pulls', () => {
+  for (const detail of ['low', 'high']) {
+    const { root } = taps({ detail, tags: 'none' })
+    root.updateMatrixWorld(true)
+    for (const n of [1, 2]) {
+      const metal = root.getObjectByName('Stem-' + n), pull = root.getObjectByName('Pull-' + n)
+      const [x, y, z] = root.userData.points[n - 1].knob
+      let clearance = Infinity
+      // Sample both edges of the straight band and the bulge between them.
+      // 192 directions include the vertices and midpoints of 12, 16, 32 and 48 sides.
+      for (const offset of [0, -.0029, .0019]) {
+        for (let i = 0; i < 192; i++) {
+          const angle = i * Math.PI / 96
+          const outward = new Vector3(Math.sin(angle), 0, Math.cos(angle))
+          const from = new Vector3(x, y + offset, z).addScaledVector(outward, .05)
+          const ray = new Raycaster(from, outward.negate())
+          const gap = ray.intersectObject(pull)[0].distance - ray.intersectObject(metal)[0].distance
+          clearance = Math.min(clearance, gap)
+        }
+      }
+      assert.ok(clearance > .0003, `${detail} pull ${n} clearance: ${clearance * 1000} mm`)
+    }
+  }
+})
+
 test('the raised rims clear the enamel and the turned brass catches light at the joints', () => {
   for (const detail of ['low', 'high']) {
     const { root } = taps({ detail })
