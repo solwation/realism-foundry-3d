@@ -4,7 +4,7 @@ import { Vector3 } from 'three'
 import { hit } from '../src/hats.js'
 import { human } from '../src/people.js'
 
-const shapes = [{ figure: 0 }, { figure: 1 }, { figure: 0, headWidth: 1, headLength: -1 }, { figure: 1, headWidth: -1, headLength: 1, weight: 1 }]
+const shapes = [{ figure: 0 }, { figure: 1 }, { figure: 0, headWidth: 1, headLength: -1 }, { figure: 1, headWidth: -1, headLength: 1, weight: 1 }, { figure: 1, hairLength: -1 }, { figure: 0, hairLength: 1 }]
 const cuts = ['buzz', 'cropped', 'short', 'tousled', 'side-parting', 'combed-back', 'curly', 'pixie', 'curls']
 
 /** The least that the hair lies outside the scalp (mm), from `top` to `low` (radians from straight up) `wide` round the back. */

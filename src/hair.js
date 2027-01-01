@@ -220,6 +220,35 @@ function fringeAt(cut, u, v, line) {
   return [mix(.62 - .35*u, .5 - 1.5*u, v), mix(.42, line + .06 + .20*u, v), 2 + 5*sin(PI*min(1, .75*v + .1))]
 }
 
+/**
+ * The outside of a jacket worn over a shirt, with its collar behind the neck: the knitted stand of a zip jacket, or one that is turned down.
+ * `cover` is triangles like those of the shirt. `lean(p)` moves a place on a hanging lock straight out to where it clears the collar.
+ */
+function overJacket(shirt, kind, chest, gathered) {
+  const all = shirt.flat(), top = max(...all.map(p => p[1])), ring = all.filter(p => p[1] > top - 34), middle = (min(...ring.map(p => p[2])) + max(...ring.map(p => p[2])))/2
+  // How far above the rim of the shirt's neck and how far outside it, as in jackets.js.
+  const profile = kind === 'zip' ? [[-46, 30], [-6, 17], [20, 14], [41, 12]] : [[-60, 50], [-32, 53], [-6, 47], [20, 34], [34, 23]], STEPS = 24
+  const round = a => {
+    const near = ring.filter(([x, , z]) => cos(atan2(x, z - middle) - a) > .94 && hypot(x, z - middle) < 95)
+    if (!near.length) return
+    const y = max(...near.map(p => p[1]))
+    return [y, max(...near.filter(p => p[1] > y - 8).map(([x, , z]) => hypot(x, z - middle)))]
+  }
+  const rims = Array.from({ length: STEPS + 1 }, (_, i) => round(mix(.36, 1.64, i/STEPS)*PI))
+  const rows = rims.map((rim, i) => { const a = mix(.36, 1.64, i/STEPS)*PI; return rim && profile.map(([up, out]) => [(rim[1] + out)*sin(a), rim[0] + up, middle + (rim[1] + out)*cos(a)]) })
+  const collar = rows.slice(1).flatMap((row, i) => row && rows[i] ? row.slice(1).flatMap((p, k) => [[rows[i][k], row[k], p], [rows[i][k], p, rows[i][k + 1]]]) : [])
+  const lean = p => {
+    const z = p[2] - middle, a = ((atan2(p[0], z) % TAU) + TAU) % TAU, f = (a/PI - .36)/1.28*STEPS, i = Math.floor(f), [one, two] = [rims[i], rims[i + 1]]
+    if (!one || !two) return p
+    const [rim, r] = lerp(one, two, f - i), up = p[1] - rim, k = profile.findIndex(([at]) => at > up), [high, last] = profile.at(-1)
+    const out = k < 0 ? last : k ? mix(profile[k-1][1], profile[k][1], (up - profile[k-1][0])/(profile[k][0] - profile[k-1][0])) : profile[0][1]
+    const far = hypot(p[0], z), push = max(0, r + out + 5 - far)*(1 - ease(up, high, high + 75))*ease(up, profile[0][0] - 110, profile[0][0])*ease(f, 0, 3)*(1 - ease(f, STEPS - 3, STEPS))
+    // A band round the neck keeps it from spreading over the shoulders.
+    return gathered ? [p[0]*(1 + .35*push/far), p[1], p[2] - push*max(.5, -z/far)] : [p[0]*(1 + push/far), p[1], p[2] + z*push/far]
+  }
+  return { cover: [...shirt.map(t => t.map(p => add(p, unit(sub(p, chest)), 12))), ...collar], lean }
+}
+
 /** Triangles of a shirt, in millimetres with the eyes at 0, moved out to where a tail lies on the hood. `top` is the highest place of the shirt. */
 function overHood(shirt, top) {
   const all = shirt.flat(), ring = all.filter(p => p[1] > top - 30), middle = (min(...ring.map(p => p[2])) + max(...ring.map(p => p[2])))/2
@@ -233,6 +262,8 @@ function overHood(shirt, top) {
 /**
  * The hair of one head. skin and shirt are lists of triangles in local millimetres.
  * length scales how far it hangs and stands off the head, from about .5 to 1.3.
+ * jacket is the cut of one worn over the shirt: long hair lies outside it and its collar. gathered is for
+ * headphones round the neck, which hold that hair together.
  * seed gives the hairline its own height, point and bays. 0 is the even one.
  * grid is the length that decides how many rows hanging hair gets. Keep it the same and every length has the same mesh, to morph between.
  * Returns position, uv, tones and index, or null for a shaved head.
@@ -240,7 +271,7 @@ function overHood(shirt, top) {
 export function growHair(name, head) { return drain(growHairSteps(name, head)) }
 
 /** The same hair in steps. It yields wherever `spent()` is true. */
-export function* growHairSteps(name, { skin, shirt, hood, age, figure, seed = 0, detail = 'high', length = 1, grid = length }, spent = never) {
+export function* growHairSteps(name, { skin, shirt, hood, jacket = 'none', gathered = false, age, figure, seed = 0, detail = 'high', length = 1, grid = length }, spent = never) {
   const cut = hairStyles[name]
   if (!cut) return null
   const style = length === 1 ? cut : { ...cut, top: cut.top*length, front: cut.front*length, sides: cut.sides*length, fall: cut.fall && { ...cut.fall, length: cut.fall.length*length } }
@@ -382,7 +413,8 @@ export function* growHairSteps(name, { skin, shirt, hood, age, figure, seed = 0,
   }
   if (fall) {
     // What hangs is walked down strand by strand. Each step keeps its length and never enters the clothes.
-    const low = shirt.flat(), cover = hood && !hangs ? overHood(shirt, hood) : shirt, chest = [0, max(...low.filter(p => abs(p[0]) > 90).map(p => p[1])) - 130, low.reduce((s, p) => s + p[2], 0)/low.length]
+    const low = shirt.flat(), chest = [0, max(...low.filter(p => abs(p[0]) > 90).map(p => p[1])) - 130, low.reduce((s, p) => s + p[2], 0)/low.length]
+    const { cover: outer, lean } = jacket === 'none' ? { cover: shirt } : overJacket(shirt, jacket, chest, gathered), cover = hood && !hangs ? overHood(outer, hood) : outer
     const under = [...cover, ...skin.filter(t => t.every(p => p[1] < -128 && p[1] > -260 && abs(p[0]) < 90))].filter(t => t.every(p => abs(p[0]) < 205 && p[1] > -620))
     const reach = yield* radii(under, chest, true, spent)
     const clear = (p, gap) => { const d = sub(p, chest), r = hypot(...d), least = reach(d); return least && r < least + gap ? add(chest, d, (least + gap)/r) : p }
@@ -430,7 +462,7 @@ export function* growHairSteps(name, { skin, shirt, hood, age, figure, seed = 0,
             const drift = (.004 + .011*shift)*weight*sin(v*10 + shift*TAU)
             const at = base ? s : middle + drift + (s - .5)*half*2*(1 - .95*ease(v, .48, 1))
             const lift = far*(.45 + .55*crest)*sin(PI*v) - (loose ? 2 : 0)
-            return hang(at, v, lift, share)
+            return lean ? lean(hang(at, v, lift, share)) : hang(at, v, lift, share)
           })
           // Fair the kinks where a lock leaves the scalp or turns to
           // meet a shoulder. Settle again outside any contact surface.

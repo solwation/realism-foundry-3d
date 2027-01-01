@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { DoubleSide, Raycaster, Vector3 } from 'three'
 import { growHair, hairStyles, strandTexture } from '../src/hair.js'
+import { child, human } from '../src/people.js'
 
 // A head of any origin: here an egg 180 mm deep round a point 78 mm behind the eyes, on a pair of shoulders.
 const at = (a, p, [x, y, z], [rx, ry, rz]) => [x + rx*Math.sin(a)*Math.sin(p), y + ry*Math.cos(p), z + rz*Math.cos(a)*Math.sin(p)]
@@ -59,4 +61,36 @@ test('a seed gives the hairline its own shape, and 0 is the same for everyone', 
   assert.deepEqual(line(0), growHair('short', { ...head, detail: 'low' }).position.slice(0, 49*14*3))
   const [a, b] = [line(3), line(4)], most = Math.max(...a.map((v, i) => Math.abs(v - b[i])))
   assert(most > 1 && most < 16, 'the lines differ by ' + most)
+})
+
+test('hairLength cuts and lets out the hair of a figure, and the middle changes nothing', () => {
+  const hairOf = (make, options) => make(options).root.getObjectByName('Hair').geometry.attributes.position, low = p => { let y = Infinity; for (let i = 0; i < p.count; i++) y = Math.min(y, p.getY(i)); return y }
+  for (const [make, base] of [[human, { figure: 0 }], [child, { age: 6, detail: 'low' }]]) {
+    for (const [hair, least] of [['loose', .06], ['plait', .06], ['bob', .01]]) {
+      const [short, usual, long] = [-1, 0, 1].map(hairLength => low(hairOf(make, { ...base, hair, hairLength })))
+      assert.ok(short > usual + least && usual > long + least*.5, `${hair} ${short} ${usual} ${long}`)
+    }
+    assert.deepEqual(hairOf(make, { ...base, hair: 'short', hairLength: 0 }).array, hairOf(make, { ...base, hair: 'short' }).array)
+    assert.throws(() => make({ hairLength: -1.1 }), /hairLength/)
+  }
+})
+
+test('long hair lies outside a jacket and its collar, behind and over the shoulders', () => {
+  for (const [make, body] of [[human, { figure: 0 }], [human, { figure: 1, weight: 1, detail: 'low' }], [child, { age: 7 }]]) for (const jacket of ['zip', 'blazer']) for (const hairLength of [0, 1]) {
+    const { root } = make({ ...body, hair: 'loose', jacket, hairLength }), what = JSON.stringify({ ...body, jacket, hairLength })
+    root.updateMatrixWorld(true)
+    const cloth = ['Jacket', 'Tailoring'].map(name => root.getObjectByName(name)).filter(Boolean), hair = root.getObjectByName('Hair').geometry.attributes.position
+    for (const mesh of cloth) mesh.material.side = DoubleSide
+    let low = Infinity
+    for (let i = 0; i < hair.count; i++) low = Math.min(low, hair.getY(i))
+    // Straight back from each place: no cloth may lie behind hair that hangs on the back.
+    let seen = 0, under = 0
+    for (let i = 0; i < hair.count; i += body.detail ? 1 : 7) {
+      const p = new Vector3().fromBufferAttribute(hair, i)
+      if (p.y > low + .18 || Math.abs(p.x) > .07) continue
+      seen++
+      if (new Raycaster(p, new Vector3(0, 0, -1), .002, .3).intersectObjects(cloth).length) under++
+    }
+    assert.ok(seen > 20 && under/seen < .03, `${under} of ${seen} under the jacket ${what}`)
+  }
 })

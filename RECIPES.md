@@ -2439,6 +2439,9 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   - **brows** changes thickness. **browHeight** moves the hairs and the shade beneath them
     up or down by up to 4 mm on the base face, scaled with the head. For example,
     `{"brows":0.5,"browHeight":-0.5}` gives fuller, lower brows on an adult or a child.
+- **hairLength** cuts the hair or lets it grow within its style, from −1 to 1. It scales how far the hair hangs and how
+  thick it lies, from half to 1.3 times. A fringe keeps its length, so it stays out of the eyes.
+  Long hair lies outside a jacket and its collar.
 - **neck** makes the neck shorter or longer, from −1 to 1, by up to 25 mm on an average adult and less on a
   child. The trunk and legs give way to it, so **height** stays. Collars, jewellery and headphones follow the shoulders.
   - **eyeOpening** slides the lids over an eye that keeps its size. At 0 they rest 27% of

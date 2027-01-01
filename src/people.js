@@ -60,7 +60,7 @@ export const humanRanges = {
   weight: [-1, 1, 0], muscle: [-1, 1, 0],
   neck: [-1, 1, 0], headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
   eyeOpening: [-1, 1, 0], noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], noseBridge: [-1, 1, 0], noseTip: [-1, 1, 0],
-  ears: [-1, 1, 0], brows: [-1, 1, 0], browHeight: [-1, 1, 0],
+  ears: [-1, 1, 0], brows: [-1, 1, 0], browHeight: [-1, 1, 0], hairLength: [-1, 1, 0],
   grey: [0, 1, 0], tightsSheerness: [0, 1, .45],
   seed: [0, 65535, 1], pores: [0, 1, .5], freckles: [0, 1, 0], moles: [0, 12, 2], blotches: [0, 1, .4],
   shoeSize: [.92, 1.08, 1], heelRise: [.018, .042, .036], hatSize: [.85, 1.15, 1],
@@ -92,7 +92,7 @@ export const childRanges = {
   weight: [-1, 1, 0],
   neck: [-1, 1, 0], headWidth: [-1, 1, 0], headLength: [-1, 1, 0], jaw: [-1, 1, 0], eyeSize: [-1, 1, 0],
   eyeOpening: [-1, 1, 0], noseSize: [-1, 1, 0], noseWidth: [-1, 1, 0], noseBridge: [-1, 1, 0], noseTip: [-1, 1, 0],
-  ears: [-1, 1, 0], brows: [-1, 1, 0], browHeight: [-1, 1, 0],
+  ears: [-1, 1, 0], brows: [-1, 1, 0], browHeight: [-1, 1, 0], hairLength: [-1, 1, 0],
   seed: [0, 65535, 1], pores: [0, 1, .2], freckles: [0, 1, 0], moles: [0, 12, 1], blotches: [0, 1, .2],
   shoeSize: [.92, 1.08, 1], hatSize: [.85, 1.15, 1],
   seat: childSeatRange, grip: gripRange, // metres
@@ -789,7 +789,7 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   const torso = parts.find(p => p.name === (shirt ? 'shirt' : chest ? 'chest' : 'sportsTop'))
   const tint = chest && chestDetail(points, torso)
   if (spent()) yield
-  const hair = yield* growHairSteps(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), hood: shirt && o.top === 'hoodie' ? Math.max(...near(torso).flat().map(p => p[1])) : undefined, age: isChild ? 25 : o.age, figure: isChild ? .5 : o.figure, seed: o.seed, detail: lowDetail ? 'room' : o.hairDetail }, spent)
+  const hair = yield* growHairSteps(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), hood: shirt && o.top === 'hoodie' ? Math.max(...near(torso).flat().map(p => p[1])) : undefined, age: isChild ? 25 : o.age, figure: isChild ? .5 : o.figure, jacket: o.jacket, gathered: o.headphones === 'neck', seed: o.seed, detail: lowDetail ? 'room' : o.hairDetail, length: 1 + o.hairLength*(o.hairLength < 0 ? .5 : .3) }, spent)
   if (spent()) yield
   if (hair) {
     // Bake before splitting the UV seam. The same soft contact survives a GLB round trip.
