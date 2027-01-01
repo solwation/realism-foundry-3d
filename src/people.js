@@ -1,6 +1,6 @@
 import { textile, textileTangents } from './finishes.ts'
 import { BoxGeometry, BufferAttribute, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SRGBColorSpace, Vector3 } from 'three'
-import { bindEdges, bindTo, coverNeck, dressHuman, lineHems, neckOf, sewSkirt, tuckShirt, tuckWaist, dropHidden } from './clothes.js'
+import { bindEdges, bindTo, coverNeck, dressHuman, lineHems, neckOf, sewSkirt, shortenWrists, tuckShirt, tuckWaist, dropHidden } from './clothes.js'
 import { jacketCuts, lapelFlowerColours, pocketSquareStyles } from './jackets.js'
 import { bracesColours, bracesStyles, trouserTuck, tuckShirtIntoTrousers } from './outfits.js'
 import { clearArms, cutSkirt, skirtBones, skirtCuts, skirtHanger } from './skirt.js'
@@ -477,9 +477,10 @@ function trianglesFor(name, count) {
 
 // Compact every attribute identically, including normalized bone and cloth
 // weights. The grip solver still measures the full hand before this step.
-function reduceDetail({ name, geometry }, cut = name) {
-  const index = trianglesFor(cut, geometry.index.count)
+function reduceDetail({ name, geometry }, cut = name, adjust = index => index) {
+  let index = trianglesFor(cut, geometry.index.count)
   if (!index) return
+  index = adjust(index)
   const remap = new Uint16Array(geometry.attributes.position.count), keep = []
   for (const i of index) remap[i] = 1
   for (let i = 0; i < remap.length; i++) if (remap[i]) {
@@ -1037,9 +1038,10 @@ function* buildPerson(o, { photo, held, isChild }, spent) {
   if (nails) yield* nailBeds(root.getObjectByName('Skin'), split.at, number, i => ties(skin.first + split.of[i]), o.nailLength, spent)
   if (bones) yield* takePose(root, bones, o, scale, glass, plan, spent)
   if (spent()) yield
-  if (lowDetail) reduceDetail(root.getObjectByName('Skin'))
-  dropHidden(root.getObjectByName('Skin'))
-  if (nails) yield* paintNails(root.getObjectByName('Skin'), new Color(clothHex(o.nails)), bare.color, spent)
+  const flesh = root.getObjectByName('Skin')
+  if (lowDetail) reduceDetail(flesh, 'Skin', index => shirt ? shortenWrists(flesh, index, faceSurface().at) : index)
+  dropHidden(flesh)
+  if (nails) yield* paintNails(flesh, new Color(clothHex(o.nails)), bare.color, spent)
   if (spent()) yield
   if (lowDetail && o.meshes === 'merged') yield* mergeSteps(root, root.children.filter(({ isMesh, name }) => isMesh && !['Seat', 'Ground', 'Surface'].includes(name)), spent)
   if (tights && o.tightsSheerness) markTights(root, tights)

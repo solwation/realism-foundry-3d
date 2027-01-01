@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Ray, Vector3 } from 'three'
+import { Quaternion, Ray, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
@@ -197,5 +197,35 @@ test('the collar of a shirt stays inside a zip jacket', () => {
     const neck = part(root, 'neck').getWorldPosition(new Vector3())
     const out = [...new Set(collar.geometry.index.array)].filter(i => at[i].z > neck.z && hit(cloth, at[i], neck.clone().setY(at[i].y).sub(at[i]).normalize()) < .03)
     assert.ok(out.length < 3, `${out.length} corners of the collar outside the jacket ${JSON.stringify(options)}`)
+  }
+})
+
+test('a turned forearm and a bent hand bring no skin through a long sleeve, and every body leaves out the same skin', () => {
+  for (const look of [{ jacket: 'blazer' }, { top: 't-shirt', jacket: 'zip' }, { top: 'roll-neck' }, { top: 'christmas-jumper' }, { sleeves: 'long' }]) for (const detail of ['high', 'low']) {
+    let index
+    for (const body of bodies) {
+      const { root } = human({ ...base, ...look, ...body, detail }), what = JSON.stringify({ ...look, ...body, detail }), skin = part(root, 'Skin')
+      index ??= skin.geometry.index.array
+      assert.deepEqual(skin.geometry.index.array, index)
+      const arm = part(root, 'leftLowerArm'), hand = part(root, 'leftHand'), down = hand.position.clone().normalize(), still = [arm, hand].map(bone => bone.quaternion.clone())
+      const wrist = hand.getWorldPosition(new Vector3()), up = arm.getWorldPosition(new Vector3()).sub(wrist).normalize(), size = (body.height ?? 1.75)/1.75
+      // The skin from 16 mm above the wrist. A cuff ends 12 mm above it at most, and no skin is drawn halfway up the arm.
+      const at = placed(skin), along = at.map(p => p.clone().sub(wrist).dot(up)), near = faces(skin).filter(f => f.every(i => at[i].distanceTo(wrist) < .25*size)), top = Math.max(...near.flat().map(i => along[i]))/size
+      assert.ok(top > .016 && top < .08, `the skin ends ${top} above the wrist ${what}`)
+      const own = near.filter(f => f.reduce((sum, i) => sum + along[i], 0)/3 > .016*size)
+      for (const [turn, flex, elbow] of [[90, 40, 0], [-90, -40, 0], [0, 40, 150], [45, -40, 90]]) {
+        arm.quaternion.copy(still[0]).premultiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -elbow*Math.PI/180)).multiply(new Quaternion().setFromAxisAngle(down, turn*Math.PI/180))
+        hand.quaternion.copy(still[1]).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), flex*Math.PI/180)).multiply(new Quaternion().setFromAxisAngle(down, turn/2*Math.PI/180))
+        root.updateMatrixWorld(true)
+        const at = placed(skin), middle = hand.getWorldPosition(new Vector3()), way = arm.getWorldPosition(new Vector3()).sub(middle).normalize()
+        const cloth = ['Jacket', 'Sleeves'].filter(name => part(root, name)).flatMap(name => { const mesh = part(root, name), p = placed(mesh); return faces(mesh).filter(f => f.some(i => p[i].distanceTo(middle) < .25*size)).flatMap(f => f.flatMap(i => p[i].toArray())) })
+        // Straight out from the middle of the arm there is always cloth outside the skin.
+        const bare = own.flatMap(face => [[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [1, 1, 0], [0, 1, 1], [1, 0, 1]].filter(share => {
+          const sum = share[0] + share[1] + share[2], place = face.reduce((all, i, k) => all.addScaledVector(at[i], share[k]/sum), new Vector3()).sub(middle), high = place.dot(way)
+          return high > .02*size && !(hit(cloth, place.clone().add(middle), place.addScaledVector(way, -high).normalize()) < .1)
+        }))
+        assert.equal(bare.length, 0, `skin through the sleeve, forearm ${turn}°, hand ${flex}° and elbow ${elbow}° ${what}`)
+      }
+    }
   }
 })

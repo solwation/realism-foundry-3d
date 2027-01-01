@@ -832,6 +832,39 @@ function* wearJacket(root, { jacket, jacketPattern, pocketSquare: square, lapelF
   return p => blazer ? 0 : low && front.width(p.y) < 13*mm ? 5 : p.y < front.close - 12*mm ? 1 : 0
 }
 
+// Where the skin of an arm ends under a long sleeve, in mm below the eyes on the base shape: nearer the hand in a tight knitted cuff.
+const wristLine = { loose: -732, tight: -750 }
+/**
+ * A coarse triangle reaches from the hand far up a long sleeve, where a turned hand pulls it out through the cloth.
+ * Give it corners on the last row that the fine skin keeps, straight down the arm. `index` is the coarse list.
+ */
+export function shortenWrists({ geometry }, index, rest) {
+  const { hidden } = geometry.attributes
+  if (!hidden) return index
+  const covered = i => Math.abs(rest[i][0]) > 140 && hidden.getX(i) === 3, hand = i => Math.abs(rest[i][0]) > 140 && !covered(i) && rest[i][1] < wristLine.loose
+  const fine = geometry.index.array, rows = [new Set(), new Set()], swap = new Map(), place = i => new Vector3(...rest[i])
+  for (let t = 0; t < fine.length; t += 3) {
+    const face = [fine[t], fine[t+1], fine[t+2]]
+    if (face.some(hand)) for (const i of face) if (covered(i)) rows[Number(rest[i][0] > 0)].add(i)
+  }
+  for (const [side, set] of rows.entries()) {
+    if (!set.size) continue
+    const row = [...set], centre = mean(row.map(place)), higher = mean(rest.flatMap((p, i) => covered(i) && p[0] > 0 === !!side && Math.abs(p[1] - wristLine.loose - 60) < 15 ? [place(i)] : []))
+    const axis = higher.sub(centre).normalize(), round = p => p.sub(centre).addScaledVector(axis, -p.dot(axis)).normalize(), ways = row.map(i => round(place(i)))
+    for (const i of new Set(index)) if (covered(i) && !set.has(i) && rest[i][0] > 0 === !!side) {
+      const way = round(place(i))
+      swap.set(i, row[ways.reduce((best, w, k) => w.dot(way) > ways[best].dot(way) ? k : best, 0)])
+    }
+  }
+  const out = [], turn = ([a, b, c]) => place(b).sub(place(a)).cross(place(c).sub(place(a)))
+  for (let t = 0; t < index.length; t += 3) {
+    const face = [index[t], index[t+1], index[t+2]], short = face.some(hand) ? face.map(i => swap.get(i) ?? i) : face
+    // Two corners on one place leave nothing, and one that passes the others would fold the skin back.
+    if (short.every((i, k) => i === face[k]) || turn(short).dot(turn(face)) > 0) out.push(...short)
+  }
+  return out
+}
+
 /**
  * The skin round the neck runs on under the shirt. On a figure that moves its arms the shoulder lifts it through the
  * cloth beside the collar, so leave out what lies well inside. `rest` and `ring`, the rim of the neck, are on the base
@@ -864,7 +897,7 @@ export function* dressHuman(root, { top, sleeves: length, jacket, pattern, ...o 
     const body = root.getObjectByName('Skin'), skin = vertices(body)
     const arms = (long || jacketed) && cut.sleeves.map((ring, i) => armOf(ring, skin, places[i], mm))
     // The arm under a long sleeve ends well inside its cuff, at the same place on every shape.
-    if (arms) mark(body, rest.map(([x, y]) => Math.abs(x) > 140 && y > -712 && 3))
+    if (arms) mark(body, rest.map(([x, y]) => Math.abs(x) > 140 && y > wristLine[knitted && !jacketed ? 'tight' : 'loose'] && 3))
     const under = jacketed && (yield* wearJacket(root, { ...o, jacket, top }, mesh, { shirt, points, cut, arms, ties: shirtTies, coarse, dye: jacketDye, pocketSquareDye, facing, vest, mm }, spent))
     if (knitted) {
       const part = Object.assign(new Cut(), { dye }), rim = new Set(cut.neck), neckTies = bindTo(body, skin)

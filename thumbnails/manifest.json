@@ -55,7 +55,7 @@
     },
     "examples/blazer.glb": {
       "thumbnail": "thumbnails/blazer.webp",
-      "hash": "113655a091385c95361e76b77e9b4ff0"
+      "hash": "c2c9454f89ab6d02ca41dca2a5a2318c"
     },
     "examples/board.glb": {
       "thumbnail": "thumbnails/board.webp",
@@ -279,7 +279,7 @@
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
-      "hash": "c4d1229a338b745a090230365eb32557"
+      "hash": "fb667a23c53a334399b49c1a25da20e8"
     },
     "examples/walnut.glb": {
       "thumbnail": "thumbnails/walnut.webp",
