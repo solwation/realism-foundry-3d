@@ -67,7 +67,7 @@
     },
     "examples/blazer.glb": {
       "thumbnail": "thumbnails/blazer.webp",
-      "hash": "ba78e74f901f3396ee2cdf520abbf37c"
+      "hash": "8b5633d01fd657d46a608532086811ef"
     },
     "examples/board.glb": {
       "thumbnail": "thumbnails/board.webp",
@@ -423,7 +423,7 @@
     },
     "examples/waistcoat.glb": {
       "thumbnail": "thumbnails/waistcoat.webp",
-      "hash": "c85820cc2a235d0cda4f866666964a05"
+      "hash": "496aeda7f2c4cad7fef12021fb1d95e6"
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",

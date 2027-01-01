@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { hit } from '../src/hats.js'
 import { humanActions } from '../src/human-actions.js'
+import { reach } from '../src/jackets.js'
 import { scarfPatterns, scarfShapes, tiePatterns, tieShapes } from '../src/neckwear.js'
 import { clothColours, human } from '../src/people.js'
 import { pixelRows } from '../ci/pixels.js'
@@ -42,6 +43,31 @@ test('a tie and the ends of a scarf lie on the shirt on every body, standing, se
     assert.ok(behind(root, points) < most, 'standing ' + behind(root, points) + what)
     assert.ok(behind(human({ ...options, stand: 'seat', hold: 'right' }).root, points) < most, 'seated ' + what)
     if (detail === 'high') for (const action of humanActions(root)) for (const t of [.3, .8]) { action.sample(t*action.duration); assert.ok(behind(root, points) < 4, action.name + ' ' + behind(root, points) + what) }
+  }
+})
+
+test('a blazer does not show through its lapels, nor either of them through a scarf (#331)', () => {
+  const chest = (root, name) => {
+    const { geometry: { index, attributes: { skinIndex, skinWeight } }, skeleton } = part(root, name), points = placed(root, name), kept = []
+    // A sleeve may pass in front.
+    for (let i = 0; i < index.count; i += 3) { const t = [0, 1, 2].map(k => index.getX(i + k)); if (!t.some(v => /Arm|Hand/.test(skeleton.bones[skinIndex.getX(v)].name) && skinWeight.getX(v) > .8)) kept.push(...t) }
+    return { points, from: reach(kept, points.map(p => p.clone().divideScalar(1000)), ['x', 'y', 'z'], 0) }
+  }
+  for (const body of [{}, { figure: 0 }, { figure: 0, height: 1.45, weight: -1 }, { weight: 1, age: 85, muscle: -1 }]) for (const detail of ['low', 'high']) for (const arms of [0, 1.1]) for (const scarf of ['none', 'loop']) {
+    const { root } = human({ ...base, ...body, detail, scarf, jacket: 'blazer', lapelColour: 'white' }), mm = (body.height ?? 1.75)/1.75, what = JSON.stringify({ ...body, detail, arms, scarf })
+    for (const side of ['left', 'right']) part(root, side + 'UpperArm').rotateOnWorldAxis(new Vector3(1, 0, 0), -arms)
+    root.updateMatrixWorld(true)
+    const { points, from } = chest(root, scarf === 'loop' ? 'Scarf' : 'Lapels'), heights = points.map(p => p.y), top = Math.max(...heights) - (scarf === 'loop' ? 130 : 32)*mm
+    const behind = (scarf === 'loop' ? ['Jacket', 'Lapels', 'Fastenings', 'Shirt', 'Tailoring'] : ['Jacket']).map(name => chest(root, name).from)
+    let seen = 0
+    for (let y = Math.min(...heights); y < top; y += 4) for (let x = -165; x < 165; x += 4) {
+      const z = from(x/1000, y/1000)
+      if (z === -Infinity) continue
+      seen++
+      // A raised arm lifts the cloth of the shoulder past the corner of a lapel.
+      for (const other of behind) { const ahead = (other(x/1000, y/1000) - z)*1000; assert.ok(ahead < (arms ? 2 : .05) || arms && Math.abs(x) > 125*mm, [x, y, ahead] + what) }
+    }
+    assert.ok(seen > 400, what)
   }
 })
 

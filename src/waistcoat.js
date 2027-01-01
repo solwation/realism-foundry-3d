@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Vector3 } from 'three'
-import { bindTo, openings, rims, vertices } from './clothes.js'
+import { bindTo, openings, rims, tied, vertices } from './clothes.js'
 import { armholes, cut, largest, refine } from './cropped.js'
 import { breastWelt, Cut, frontOf, jacketMaterial, lapelFlower, lapelFlowerColours, lapels, pocketSquare, reach, turnIn } from './jackets.js'
 
@@ -221,7 +221,7 @@ export function* wearWaistcoat(root, mesh, { height, detail, bottom, waistcoatLa
   if (square !== 'none') breastWelt(panel, pocket)
   if (lapel) yield* lapels(panel, { ...on, neck: [], facing: satin, breadth, collar: false }, spent)
   tidy(panel)
-  const sew = (name, part, material) => mesh(name, part, { side: jacketMaterial.side, ...material }, i => part.anchors[i].tie ?? ties(part.anchors[i]), 1), cloth = { name: 'suiting', color: dye, ...jacketMaterial }
+  const sew = (name, part, material) => mesh(name, part, { side: jacketMaterial.side, ...material }, i => tie(part.anchors[i]), 1), tie = tied(ties), cloth = { name: 'suiting', color: dye, ...jacketMaterial }
   if (back) {
     const [ahead, behind] = halves(panel, middle)
     yield* sew('Waistcoat', ahead, cloth)
