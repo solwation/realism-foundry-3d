@@ -1,39 +1,30 @@
-import { BoxGeometry, CatmullRomCurve3, CircleGeometry, Color, Float32BufferAttribute, Group, LatheGeometry, Mesh, PlaneGeometry, SphereGeometry, TubeGeometry, Vector2, Vector3 } from 'three'
+import { BoxGeometry, CatmullRomCurve3, CircleGeometry, Color, Float32BufferAttribute, Group, LatheGeometry, Mesh, MirroredRepeatWrapping, PlaneGeometry, SphereGeometry, TubeGeometry, Vector2, Vector3 } from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { material } from './materials.js'
 import { pick, sheet } from './parquet.js'
-import { limits, moulding, shine, smooth } from './slab.js'
+import { limits, shine, smooth } from './slab.js'
+import { grainUv, moulding, veneer } from './veneer.js'
 
 const BRASS = { brass: [0xc98d46, 0x936337, 0x755630], steel: [0xa9b1b5, 0x828a8e, 0x6b7276] }
-// Texture repeats per metre.
-const LACQUER = 1.1, METAL = 3
+// Repeats of the brushed metal per metre, along the brush and across it.
+const METAL = [1.5, 3]
 
-function lacquered(name, low, gloss, options) {
-  const base = name === 'walnut' ? .38 : .29, m = material(name, { resolution: low ? 128 : 256, color: 0xffffff, vertexColors: true, ...options })
-  m.name = name === 'walnut' ? 'lacquer' : options.name
+function brushed(name, low) {
+  const m = material('brass', { resolution: low ? 128 : 256, color: 0xffffff, vertexColors: true, metalness: .93, name })
+  // The picture does not meet itself lengthwise. Mirrored, a long strip has no seam.
+  for (const map of [m.map, m.roughnessMap]) map.wrapS = MirroredRepeatWrapping
   if (low) {
     m.roughnessMap.dispose()
-    return Object.assign(m, { roughnessMap: null, metalnessMap: null, roughness: Math.min(1, shine(base, gloss)) })
+    return Object.assign(m, { roughnessMap: null, metalnessMap: null, roughness: shine(.29, .7) })
   }
-  const { data } = m.roughnessMap.image, k = shine(base, gloss) / base
+  const { data } = m.roughnessMap.image
   // Full blue lets one map carry both roughness and metalness in a GLB.
-  for (let i = 0; i < data.length; i += 4) data.set([0, Math.min(255, Math.round(data[i + 1] * k)), 255], i)
+  for (let i = 0; i < data.length; i += 4) data.set([0, data[i + 1], 255], i)
   m.metalnessMap = m.roughnessMap
   return m
 }
-
-/** Map a geometry from all sides at `scale` repeats per metre, so that a wall and a 3 cm trim share
- * one density and equal parts show different wood. Place the geometry first. Grain runs level. */
-export function worldUv(geometry, scale) {
-  const { position, normal } = geometry.attributes, uv = new Float32Array(position.count * 2)
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i), y = position.getY(i), z = position.getZ(i), nx = Math.abs(normal.getX(i)), ny = Math.abs(normal.getY(i)), nz = Math.abs(normal.getZ(i))
-    const up = ny >= nx && ny >= nz, side = !up && nx >= nz
-    uv[2 * i] = (side ? z : x) * scale
-    uv[2 * i + 1] = (up ? z : y) * scale
-  }
-  return geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
-}
+const lacquer = (low, gloss) => veneer({ name: 'lacquer', low, sheen: shine(low ? .22 : .2, gloss), vertexColors: true })
 
 // Paint a part. share(i) is how much light vertex i catches and light(x, y, z) the room's own, as [r, g, b].
 function lit(g, hex, share = () => 1, light) {
@@ -47,17 +38,19 @@ function lit(g, hex, share = () => 1, light) {
   return g.setAttribute('color', new Float32BufferAttribute(rgb, 3))
 }
 
-function add(root, name, pieces, surface, scale) {
-  const mesh = new Mesh(mergeGeometries(pieces.map(g => worldUv(g.index ? g.toNonIndexed() : g, scale))), surface)
+function add(root, name, pieces, surface) {
+  const mesh = new Mesh(mergeGeometries(pieces.map(g => g.index ? g.toNonIndexed() : g)), surface)
   mesh.name = name
   root.add(mesh)
 }
-const block = (x0, x1, y0, y1, z0, z1) => new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+const block = (x0, x1, y0, y1, z0, z1, ease) => (ease ? new RoundedBoxGeometry(x1 - x0, y1 - y0, z1 - z0, 1, ease) : new BoxGeometry(x1 - x0, y1 - y0, z1 - z0)).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
 
 // A raised panel's section from its frame to its field: [in from the opening, out from the plinth's face, light it catches].
 // The slope up to the field is shallow and its edges are sharp, or it mirrors every bright wall.
 const PANEL = [[0, -.015, 1], [.005, -.0115, 1.5], [.013, -.0155, 1.15], [.02, -.034, .5], [.028, -.043, .32],
   [.034, -.043, .5], [.034, -.043, .6], [.072, -.038, 1], [.072, -.038, 1.1], [.0755, -.028, 1.4]]
+// The first rows are the moulding, the rest the panel that lies loose inside it.
+const LOOSE = 6
 const WOOD = {
   natural: { frame: 0x4b2412, panel: 0x5c301c, plinth: 0x4a2210 },
   light: { frame: 0x9a6b43, panel: 0xab7a50, plinth: 0x8d6039 },
@@ -77,38 +70,47 @@ export function counterFront({ width = 2.2, height = .92, depth = .3, plinth = .
   // Without a room of its own it darkens a little toward the floor and under the top.
   light ??= (x, y) => Array(3).fill((.62 + .38 * smooth(y, .02, .55)) * (1 - .35 * smooth(y, top - .1, top)))
   const wood = [], brass = [], paint = (g, hex, share) => lit(g, hex, share, light)
+  // Every part is its own piece of wood, with the grain along it.
+  const part = (g, hex, { share, along = 'x' } = {}) => wood.push(paint(grainUv(g, along, wood.length), hex, share))
+  const shiny = (g, share, along = 'x') => brass.push(paint(grainUv(g, along, brass.length, METAL), BRASS[metal][0], share))
   // Boards seen from the front: a sheet over the columns xs whose rows are [height, z, light caught].
-  const run = (xs, section, hex) => {
+  const run = (xs, section, hex, along) => {
     const g = new PlaneGeometry(1, 1, xs.length - 1, section.length - 1), { position } = g.attributes, row = i => section[section.length - 1 - Math.floor(i / xs.length)]
     for (let i = 0; i < position.count; i++) position.setXYZ(i, xs[i % xs.length], row(i)[0], row(i)[1])
     g.computeVertexNormals()
-    return paint(g, hex, i => row(i)[2])
+    part(g, hex, { share: i => row(i)[2], along })
   }
 
   // The carcass behind, and the ends of the frame.
-  wood.push(paint(block(-half, half, 0, plinth, -face, face - .001), colour.plinth), paint(block(-half, half, plinth, top, -face, sunk - .001), colour.plinth))
-  wood.push(paint(block(-half, half, top, height, -face, face + .05), colour.plinth))
-  for (const side of [-1, 1]) wood.push(paint(block(side < 0 ? -half : half - .02, side < 0 ? .02 - half : half, plinth, top, sunk - .001, frame - .0004), colour.frame))
+  part(block(-half, half, 0, plinth, -face, face - .001), colour.plinth)
+  part(block(-half, half, plinth, top, -face, sunk - .001), colour.plinth)
+  part(block(-half, half, top, height, -face, face + .05, low ? 0 : .003), colour.plinth)
+  for (const side of [-1, 1]) part(block(side < 0 ? -half : half - .02, side < 0 ? .02 - half : half, plinth, top, sunk - .001, frame - .0004), colour.frame, { along: 'y' })
 
   const xs = Array.from({ length: 2 * count + 1 }, (_, i) => i * bay / 2 - half), rub = 1 + 2.2 * wear
-  wood.push(run(xs, [[0, face, .8], [.3 * plinth, face, .9], [.67 * plinth, face, 1], [plinth - .012, face, 1.05]], colour.plinth))
+  run(xs, [[0, face, .8], [.3 * plinth, face, .9], [.67 * plinth, face, 1], [plinth - .012, face, 1.05]], colour.plinth)
   // The plinth's rounded cap, which every shoe has rubbed, up to the lower rail.
-  wood.push(run(xs, [[plinth - .012, face, .5], [plinth - .008, face - .02, .9], [plinth + .004, proud, rub], [plinth + .014, proud - .001, 1 + .64 * (rub - 1)], [plinth + .02, frame, .7]], colour.frame))
-  wood.push(run(xs, [[plinth + .02, frame, .8], [bottom, frame, 1]], colour.frame))
+  run(xs, [[plinth - .012, face, .5], [plinth - .008, face - .02, .9], [plinth + .004, proud, rub], [plinth + .014, proud - .001, 1 + .64 * (rub - 1)], [plinth + .02, frame, .7]], colour.frame)
+  run(xs, [[plinth + .02, frame, .8], [bottom, frame, 1]], colour.frame)
   // The upper rail, and a cove into the top.
-  wood.push(run(xs, [[open, frame, 1], [top, frame, 1]], colour.frame))
-  wood.push(run(xs, [[top - .016, frame, .8], [top - .012, face, 1.5], [top - .004, face + .012, 1.2], [top, face + .03, .6]], colour.frame))
+  run(xs, [[open, frame, 1], [top, frame, 1]], colour.frame)
+  run(xs, [[top - .016, frame, .8], [top - .012, face, 1.5], [top - .004, face + .012, 1.2], [top, face + .03, .6]], colour.frame)
   const middle = (bottom + open) / 2, tall = open - bottom, rows = [[bottom, frame, 1], [middle, frame, 1], [open, frame, 1]]
   for (let i = 0; i <= count; i++) {
     const x = i * bay - half
-    wood.push(run([Math.max(-half, x - STILE), Math.min(half, x + STILE)], rows, colour.frame))
-    if (fittings !== 'none' && i && i < count) brass.push(paint(block(x - .0065, x + .0065, bottom - .015, open + .015, frame - .002, proud + .002), BRASS[metal][0]))
+    run([Math.max(-half, x - STILE), Math.min(half, x + STILE)], rows, colour.frame, 'y')
+    if (fittings !== 'none' && i && i < count) shiny(block(x - .0065, x + .0065, bottom - .015, open + .015, frame - .002, proud + .002, low ? 0 : .0015), undefined, 'y')
   }
   for (let i = 0; i < count; i++) {
     const x = (i + .5) * bay - half, w = bay - 2 * STILE, [inset, out] = PANEL.at(-1)
     // moulding faces down. Laid upright, down is toward the visitor. Its rows are pairs of corners, side after side.
-    wood.push(paint(moulding(w, tall, PANEL.map(([inset, out]) => [inset, -out - face])).rotateX(-Math.PI / 2).translate(x, middle, 0), colour.panel, i => PANEL[Math.floor(i / 2) % PANEL.length][2]))
-    wood.push(paint(new PlaneGeometry(w - 2 * inset, tall - 2 * inset, 1, 2).translate(x, middle, face + out), colour.panel))
+    const upright = (rows, sides) => moulding(w, tall, rows.map(([inset, out]) => [inset, -out - face]), sides).rotateX(-Math.PI / 2).translate(x, middle, 0)
+    const share = rows => i => rows[Math.floor(i / 2) % rows.length][2]
+    // Four lengths of moulding meet in mitres. The raised panel inside them is one board, standing up.
+    const frameRows = PANEL.slice(0, LOOSE), fieldRows = PANEL.slice(LOOSE), slope = upright(fieldRows), edge = slope.attributes.position.count
+    for (let side = 0; side < 4; side++) part(upright(frameRows, [side]), colour.panel, { share: share(frameRows), along: side % 2 ? 'y' : 'x' })
+    const field = new PlaneGeometry(w - 2 * inset, tall - 2 * inset, 1, 2).translate(x, middle, face + out)
+    part(mergeGeometries([slope, field]), colour.panel, { share: i => i < edge ? share(fieldRows)(i) : 1, along: 'y' })
   }
 
   // Rubber dragged over the lower lacquer. Group marks around seats,
@@ -123,23 +125,23 @@ export function counterFront({ width = 2.2, height = .92, depth = .3, plinth = .
     const length = .009 + .039 * r(3), room = Math.min(y, plinth - .012 - y) - .006
     const tilt = (r(5) - .5) * Math.min(1.55, 2 * room / length)
     mark.scale(length, .0015 + .004 * r(4), 1).rotateZ(tilt).translate(x, y, face + .0008)
-    wood.push(paint(mark, colour.plinth, j => j ? .61 + .18 * r(j % 5 + 17) : .08 + .31 * r(6)))
+    part(mark, colour.plinth, { share: j => j ? .61 + .18 * r(j % 5 + 17) : .08 + .31 * r(6) })
   }
 
   if (fittings === 'hooks') {
     const y = top - .0275, hang = top - .0875, wire = .0042, reach = face + .03
     const bend = new CatmullRomCurve3([[y, frame], [y + .001, frame + .02], [y - .016, frame + .031], [hang + .014, frame + .024], [hang + wire, frame + .031], [hang + .012, reach - wire - .002], [hang + .024, reach - wire]].map(([h, z]) => new Vector3(0, h, z)))
     for (let i = 0; i < count; i++) {
-      const x = (i + .5) * bay - half, hex = BRASS[metal][0]
-      brass.push(paint(new TubeGeometry(bend, low ? 8 : 24, wire, low ? 4 : 10).translate(x, 0, 0), hex, () => 1.6))
-      brass.push(paint(new LatheGeometry([[.015, 0], [.015, .001], [.009, .005], [.0003, .006]].map(([r, h]) => new Vector2(r, h)), low ? 7 : 20).rotateX(Math.PI / 2).translate(x, y, frame), hex, () => 1.5))
-      brass.push(paint(new SphereGeometry(wire * 1.5, low ? 5 : 12, low ? 3 : 8).translate(x, hang + .025, reach - wire * 1.5), hex, () => 1.7))
+      const x = (i + .5) * bay - half
+      shiny(new TubeGeometry(bend, low ? 8 : 24, wire, low ? 4 : 10).translate(x, 0, 0), () => 1.6, 'y')
+      shiny(new LatheGeometry([[.015, 0], [.015, .001], [.009, .005], [.0003, .006]].map(([r, h]) => new Vector2(r, h)), low ? 7 : 20).rotateX(Math.PI / 2).translate(x, y, frame), () => 1.5)
+      shiny(new SphereGeometry(wire * 1.5, low ? 5 : 12, low ? 3 : 8).translate(x, hang + .025, reach - wire * 1.5), () => 1.7)
     }
   }
   const root = new Group()
   root.name = 'CounterFront'
-  add(root, 'Joinery', wood, lacquered('walnut', low, gloss, { metalness: .04 }), LACQUER)
-  if (brass.length) add(root, 'Fittings', brass, lacquered('brass', low, .7, { metalness: .93, name: metal }), METAL)
+  add(root, 'Joinery', wood, lacquer(low, gloss))
+  if (brass.length) add(root, 'Fittings', brass, brushed(metal, low))
   return { root }
 }
 
@@ -172,30 +174,37 @@ export function cofferedCeiling({ width = 3.1, depth = 3, height = .28, coffer =
   const nx = Math.max(1, Math.round((width - main) / coffer)), nz = Math.max(1, Math.round((depth - cross) / coffer)), px = (width - main) / nx, pz = (depth - cross) / nz
   // Heights of the parts at the default size: brass line, main beams, cross beams, panels, top.
   const beam = .013 * k, across = .133 * k, panel = .258 * k, wood = [], brass = [], tint = (g, hex, share) => lit(g, hex, share, light)
-  wood.push(tint(block(-width / 2, width / 2, panel, height, -depth / 2, depth / 2), 0x1e130f))
+  const part = (g, hex, along = 'x') => wood.push(tint(grainUv(g, along, wood.length), hex)), shiny = (g, hex, along = 'x') => brass.push(tint(grainUv(g, along, brass.length, METAL), hex))
+  part(block(-width / 2, width / 2, panel, height, -depth / 2, depth / 2), 0x1e130f)
   for (let i = 0; i <= nx; i++) {
     const x = i * px - (width - main) / 2
-    wood.push(tint(block(x - main / 2, x + main / 2, beam, panel + .005 * k, -depth / 2, depth / 2), ESPRESSO))
-    brass.push(tint(block(x - .0375, x + .0375, 0, .016 * k, -depth / 2, depth / 2), line))
+    part(block(x - main / 2, x + main / 2, beam, panel + .005 * k, -depth / 2, depth / 2), ESPRESSO, 'z')
+    shiny(block(x - .0375, x + .0375, 0, .016 * k, -depth / 2, depth / 2), line, 'z')
   }
   for (let j = 0; j <= nz; j++) {
     const z = j * pz - (depth - cross) / 2
     for (let i = 0; i < nx; i++) {
       const x = i * px - (width - main) / 2
-      wood.push(tint(block(x + main / 2, x + px - main / 2, across, panel + .005 * k, z - cross / 2, z + cross / 2), ESPRESSO))
+      part(block(x + main / 2, x + px - main / 2, across, panel + .005 * k, z - cross / 2, z + cross / 2), ESPRESSO)
     }
   }
   const w = px - main, d = pz - cross, small = Math.min(1, Math.min(w, d) / .9), inset = .106 + .059 * small, bead = .012
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const x = (i + .5) * px - (width - main) / 2, z = (j + .5) * pz - (depth - cross) / 2, place = g => g.translate(x, 0, z)
-    wood.push(tint(place(moulding(w, d, COFFER.map(([a, y]) => [a, across + y * k]))), 0x4a2617))
-    wood.push(tint(place(new PlaneGeometry(w - .2, d - .2, 2, 2).rotateX(Math.PI / 2).translate(0, panel - .001, 0)), PAINT[paint]))
-    brass.push(tint(place(moulding(w - 2 * inset, d - 2 * inset, [[0, -.001], [.3 * bead, -.006], [.7 * bead, -.006], [bead, -.001]].map(([a, y]) => [a, panel + y]))), trim))
-    brass.push(tint(place(rosette(low).scale(small, k, small).translate(0, panel, 0)), trim))
+    for (let side = 0; side < 4; side++) {
+      const along = side % 2 ? 'z' : 'x'
+      part(place(moulding(w, d, COFFER.map(([a, y]) => [a, across + y * k]), [side])), PAINT.wood, along)
+      shiny(place(moulding(w - 2 * inset, d - 2 * inset, [[0, -.001], [.3 * bead, -.006], [.7 * bead, -.006], [bead, -.001]].map(([a, y]) => [a, panel + y]), [side])), trim, along)
+    }
+    const field = new PlaneGeometry(w - .2, d - .2, 2, 2).rotateX(Math.PI / 2).translate(0, panel - .001, 0)
+    part(place(field), PAINT[paint])
+    // Paint hides the grain: one even spot of the picture.
+    if (paint !== 'wood') field.attributes.uv.array.fill(0)
+    shiny(place(rosette(low).scale(small, k, small).translate(0, panel, 0)), trim)
   }
   const root = new Group()
   root.name = 'CofferedCeiling'
-  add(root, 'Joinery', wood, lacquered('walnut', low, gloss, { metalness: .04 }), LACQUER)
-  add(root, 'Brasswork', brass, lacquered('brass', low, .7, { metalness: .93, name: metal }), METAL)
+  add(root, 'Joinery', wood, lacquer(low, gloss))
+  add(root, 'Brasswork', brass, brushed(metal, low))
   return { root }
 }

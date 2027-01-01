@@ -13,7 +13,7 @@ const catalog = {
   mug: ['mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   saucer: ['saucer.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   spoon: ['spoon.js', 'handle.ts', 'materials.js', 'finishes.ts'],
-  storage: ['storage.js', 'materials.js', 'finishes.ts'],
+  storage: ['storage.js', 'veneer.js', 'materials.js', 'finishes.ts'],
   lamp: ['lamp.js', 'metalwork.js', 'materials.js', 'finishes.ts'],
   taps: ['taps.js', 'tap-signs.js', 'numerals.js', 'materials.js', 'finishes.ts'],
   drink: ['drink.js', 'drink-look.js', 'drink-motion.js', 'espresso.js', 'glass.ts', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
@@ -42,7 +42,7 @@ const catalog = {
   palm: ['palm.js', 'surface.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   hats: ['hats.js', 'steps.js', 'patches.js', 'finishes.ts'],
   timber: ['timber.js'],
-  surfaces: ['slab.js', 'parquet.js', 'joinery.js', 'fine-detail.js', 'materials.js', 'finishes.ts'],
+  surfaces: ['slab.js', 'veneer.js', 'parquet.js', 'joinery.js', 'fine-detail.js', 'materials.js', 'finishes.ts'],
   people: ['people.js', 'body-pack.js', 'human-colours.js', 'face-detail.js', 'human-face.js', 'skeleton.js', 'body-contact.js', 'human-actions.js', 'walk.js', 'mug-grip.js', 'grip.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts', 'hair.js', 'clothes.js', 'cropped.js', 'skirt.js', 'cloth.js', 'footwear.js', 'hats.js', 'headgear.js', 'jewellery.js', 'jackets.js', 'outfits.js', 'neckwear.js', 'steps.js', 'unpack.js', 'patches.js', 'skin-map.js', 'skin-library.js', 'skin-photo.js', 'skin-picture.js', 'rain.js', 'host-head.js', 'human-data.js', 'people-detail.js', 'merged-figure.js', 'tights.js', 'figure-parcel.js', 'live-pose.js', 'own-body.js', 'foot-contact.js'],
   // For a host that grows the hair on a head of its own.
   hair: ['hair.js', 'steps.js', 'patches.js'],

@@ -87,7 +87,7 @@
     },
     "examples/ceiling.glb": {
       "thumbnail": "thumbnails/ceiling.webp",
-      "hash": "4b3da724e8e445f1cd7b5a5857daa2b3"
+      "hash": "bf2d9078b869d09f0089f38d9d6a1c2e"
     },
     "examples/chalkboard.glb": {
       "thumbnail": "thumbnails/chalkboard.webp",
@@ -119,11 +119,11 @@
     },
     "examples/counter-front.glb": {
       "thumbnail": "thumbnails/counter-front.webp",
-      "hash": "439e3fe2b49ad7bc7a6ccc186f554d4e"
+      "hash": "441d37be6c1ba1439be167ef26ef6f2f"
     },
     "examples/counter-top.glb": {
       "thumbnail": "thumbnails/counter-top.webp",
-      "hash": "001631e64be8eaf15fe5bd36b0664c8d"
+      "hash": "f6f5f40c407028f998d13ade4bfd30b7"
     },
     "examples/coupe.glb": {
       "thumbnail": "thumbnails/coupe.webp",
@@ -155,11 +155,11 @@
     },
     "examples/fridge.glb": {
       "thumbnail": "thumbnails/fridge.webp",
-      "hash": "5aabee24359bc864294ce79c1a1f4ba8"
+      "hash": "7ce4b71f15d9c17af1946e78f9568e33"
     },
     "examples/glass-shelf.glb": {
       "thumbnail": "thumbnails/glass-shelf.webp",
-      "hash": "4c6882944af9129c1f80c4b351c0b40c"
+      "hash": "0b6eb1bdf006aa7dfe3b1b2e3a37a69f"
     },
     "examples/goblet.glb": {
       "thumbnail": "thumbnails/goblet.webp",

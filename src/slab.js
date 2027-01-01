@@ -2,6 +2,8 @@ import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Float32BufferAttr
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { lattice, noise } from './finishes.ts'
 import { blockAt, floors, parquet, pick, pixels, sheet, wave } from './parquet.js'
+import { moulding, walnut } from './veneer.js'
+export { moulding }
 
 // Floors, worktops and wall slabs with a real scale: 1 in a texture is always a number of metres.
 const mix = (a, b, t) => a + (b - a) * t
@@ -15,62 +17,9 @@ export function limits(values, ranges) {
 /** Roughness of a surface that measures `base` at the default gloss of 0.7. */
 export const shine = (base, gloss) => gloss < .7 ? mix(.78, base, gloss / .7) : mix(base, .35 * base, (gloss - .7) / .3)
 
-/** A moulding round the inside of a w by d opening, mitred at its corners. profile lists
- * [in from the edge, height] from the frame to the panel. It faces down and in.
- * The same profile listed backwards faces up and out, as the edge of a slab does. */
-export function moulding(w, d, profile) {
-  const position = [], index = [], corners = inset => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [sx * (w / 2 - inset), sz * (d / 2 - inset)])
-  for (let s = 0; s < 4; s++) {
-    const start = position.length / 3
-    for (const [inset, y] of profile) {
-      const at = corners(inset), a = at[s], b = at[(s + 1) % 4]
-      position.push(a[0], y, a[1], b[0], y, b[1])
-    }
-    for (let k = 0; k < profile.length - 1; k++) {
-      const v = start + 2 * k
-      index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2)
-    }
-  }
-  const g = new BufferGeometry()
-  g.setAttribute('position', new Float32BufferAttribute(position, 3))
-  g.setAttribute('uv', new Float32BufferAttribute(new Float32Array(position.length / 3 * 2), 2))
-  g.setIndex(index)
-  g.computeVertexNormals()
-  return g
-}
-
-// A table, because the grain of one worktop asks for four million sines. TURN * x is the place of x in it.
-const SINES = Float64Array.from({ length: 16384 }, (_, i) => Math.sin(i * Math.PI / 8192)), TURN = 8192 / Math.PI
-
 // Each finish makes a painter. It is told where the columns and the rows of points are, in metres, and
 // that a pixel is the mean of `fine` by `fine` of them. Then it writes the colours of one row of pixels,
 // 0–255, in four numbers for each.
-// Straight walnut grain that ripples round the darker heartwood. It repeats after 1.68 m along X.
-function walnut({ base, contrast = 1 }, seed) {
-  const random = noise(4320 + seed), fibres = Float64Array.from({ length: 2048 }, random), scale = 1024 / 1.68
-  // noise() again, written out below: the specks are drawn one for each point.
-  let state = fibres[2047] * 4294967296 | 0
-  return (xs, zs, fine) => {
-    // What only the column decides.
-    const turn = xs.map(x => x * scale * Math.PI / 512), wave = turn.map(Math.sin)
-    return (row, out) => {
-      let s = state
-      for (let x = 0; x < xs.length / fine; x++) {
-        let sum = 0
-        for (let v = 0; v < fine; v++) for (let u = 0; u < fine; u++) {
-          const t = turn[fine * x + u], y = zs[fine * row + v] * scale
-          const d = y + 6 * SINES[TURN * (t + y * .026) & 16383] + 1.8 * SINES[TURN * (t * 3 - y * .037) & 16383]
-          const ring = TURN * (d + 19 * SINES[TURN * (d * .032 + wave[fine * x + u]) & 16383])
-          s = Math.imul(s, 1664525) + 1013904223 | 0
-          sum += .95 + contrast * (.13 * SINES[.16 * ring & 16383] + .09 * SINES[.47 * ring & 16383] + .06 * SINES[2.4 * ring & 16383]
-            + .28 * (fibres[Math.floor(4 * d) & 2047] - .5) + .17 * ((s >>> 0) / 4294967296 - .5))
-        }
-        for (let c = 0; c < 3; c++) out[4 * x + c] = base[c] * sum / fine / fine
-      }
-      state = s
-    }
-  }
-}
 /** A painter from a function that gives the colour of any point. */
 const anywhere = at => (xs, zs, fine) => (row, out) => {
   out.fill(0)
@@ -150,10 +99,10 @@ function speckled({ base, chips }, seed) {
     return rgb
   }
 }
-const RED_WALNUT = 0xbb9386
+const RED_WALNUT = 0xad887c
 /** The slab finishes: how to paint them, the polish they start from and the three tones. */
 const SLABS = {
-  varnish: { paint: walnut, rough: .13, metalness: .16, natural: { base: [119, 60, 33], color: RED_WALNUT }, light: { base: [186, 134, 84], contrast: .55 }, dark: { base: [119, 60, 33], color: 0x6b4a40 } },
+  varnish: { paint: walnut, rough: .13, natural: { base: [119, 60, 33], color: RED_WALNUT }, light: { base: [186, 134, 84], contrast: .55 }, dark: { base: [119, 60, 33], color: 0x63443b } },
   marble: { paint: (...own) => anywhere(marble(...own)), rough: .11,
     natural: { base: [.89, .885, .87], cloud: [.585, .605, .62], vein: [.36, .38, .4], strength: .9 },
     light: { base: [.91, .87, .8], cloud: [.76, .665, .54], vein: [.5, .37, .24], strength: .85 },
@@ -404,7 +353,9 @@ export function slab({ finish = 'herringbone', tone = 'natural', width = 1.5, de
     else {
       geometry.setAttribute('uv1', new BufferAttribute(uv1, 2))
       const roughnessMap = polishMap({ width, depth, rough: polish, wear, seed, wiped }, mineral && ((x, z) => mineral(x + thickness, z + thickness)))
-      made = { geometry, material: new MeshStandardMaterial({ ...base, metalness, roughness: 1, roughnessMap, metalnessMap: roughnessMap }) }
+      const surface = { ...base, metalness, roughness: 1, roughnessMap, metalnessMap: roughnessMap }
+      // Varnish is a clear coat over dull wood. Rings and smudges are in the coat.
+      made = { geometry, material: finish === 'varnish' ? new MeshPhysicalMaterial({ ...surface, specularIntensity: .25, clearcoat: 1, clearcoatRoughness: 1, clearcoatRoughnessMap: roughnessMap }) : new MeshStandardMaterial(surface) }
     }
   }
   root.name = 'Surface'

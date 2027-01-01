@@ -801,7 +801,9 @@ Select the `storage` module. Both models stand on Y=0 with +Z toward the
 user. The origin is at the centre of the base. Sizes are in metres. Use the
 saved [fridge](examples/fridge.glb) or [glass shelf](examples/glass-shelf.glb)
 for the bar dimensions. These are illustrative fittings for a room view
-at about 1–3 m.
+at about 1–3 m. In high detail the cabinet is veneered: the grain stands on
+stiles and sides and lies on rails, top and plinth, under a clear coat. The
+picture is part of the GLB. Low detail keeps one plain colour and no pictures.
 
 ```sh
 npm run make -- fridge open.glb '{"width":0.74,"height":0.8,"shelves":2,"finish":"steel","detail":"low","open":1}'
@@ -825,6 +827,9 @@ Rotate `Door` about local Y at the front right corner
 `[width / 2, 0, 0.325]`. The dark seals on the 6 mm panes are
 `FixedGasket` and `Door/Gasket`. Emissive strips and a shaded enamel
 liner suggest the cool light without adding lights to the host scene.
+In high detail a cold unit sits on the back wall above the top shelf, with a
+fan behind a wire guard, air slots and a lit thermometer at 3.5°. It is flat
+enough to leave every place free. `Door/Gasket` has a soft fold between two ribs.
 
 The shelf has a 0.305 deep glass plate over an open lacquered frame with
 a front bead (overall depth 0.308). Each `Base` is now 0.012 of glass
@@ -866,10 +871,10 @@ the number of columns while keeping the 0.072 bottle pitch or 0.105 glass
 pitch. The host chooses items that fit the spacing and clearance, manages
 stock and reach, and animates the door.
 
-With the locked Three.js version the default fridge has 5,664 triangles across 16 meshes and the shelf 568
+With the locked Three.js version the default fridge has 5,830 triangles across 16 meshes and the shelf 568
 across three. Low detail keeps the same places and reduces those counts
 to 1,080 and 88 triangles. Three.js r170 uses more segments at the ends
-of each handle, bringing the fridge to 6,464 and 1,208 triangles respectively.
+of each handle, bringing the fridge to 6,630 and 1,208 triangles respectively.
 
 ### Lamps
 
@@ -2428,6 +2433,8 @@ npm run make -- cofferedCeiling ceiling.glb '{"width":4.6,"depth":3.8,"coffer":1
 - `wear` is 0–1, default 0.5. Floors grey and lose their shine along the middle.
   Counter tops and stone get rings from glasses, smudges and a dull front edge.
   The front gets dark shoe scuffs near the seats and a rubbed cap.
+  In high detail varnish is a clear coat over dull wood, so it reflects most at a
+  low angle. Rings and smudges are in the coat.
   Varnished walnut has end grain on the short cuts. The saved counter top
   uses a 1024 × 478 colour map including those cuts.
 - `gloss` is 0–1, default 0.7. Zero is matt and one is a mirror polish.
@@ -2472,6 +2479,12 @@ fineDetail(top.root.getObjectByName('Slab').material, 'wood')
 
 - `parquet({ pattern, tone, size, rough })` in parquet.js returns the oak tile alone,
   as `map`, `roughnessMap` and `tile` in metres, for a floor with a shape of its own.
+- `veneer({ low, sheen, color })` in veneer.js returns the lacquered wood alone, and
+  `grainUv(geometry, along, seed)` lays it on a part with the grain along x, y or z.
+  Place the part first and give each part its own seed. Every rail, stile, moulding
+  and panel here is laid that way, and brass is brushed along each strip. An app that
+  draws the joinery with its own maps keeps these directions. One repeat is 1.68 m
+  along the grain and 0.84 m across it. `worldUv` is no longer exported.
 - `fineDetail(material, kind, axis)` adds grain, scratches and relief finer than a
   texture to a Standard or Physical material. `kind` is wood, leather, brass or
   plaster. `axis` is `level` (default) or `upright` for legs. It is a shader, so it
@@ -2487,7 +2500,7 @@ Keep COLOR_0 and the second UV set when optimizing.
 | --- | ---: | ---: | ---: |
 | Herringbone floor | 1 | 306 | 192 |
 | Other slabs | 1 | 28–256 | 28–126 |
-| Counter front | 2 | 2,856 | 890 |
+| Counter front | 2 | 3,120 | 866 |
 | Coffered ceiling | 2 | 3,516 | 828 |
 
 ### Weathered timber

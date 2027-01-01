@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Box3, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { fridge, glassShelf } from '../src/storage.js'
+import { pixelRows } from '../ci/pixels.js'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b)
 const box = root => new Box3().setFromObject(root, true)
@@ -124,7 +125,7 @@ test('bar dimensions, shelf contacts and moving door survive a GLB round trip', 
   for (const [make, file] of [[fridge, 'fridge'], [glassShelf, 'glass-shelf']]) {
     const { root, places } = make()
     const bytes = readFileSync(new URL('../examples/' + file + '.glb', import.meta.url))
-    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
+    const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')
     const saved = scene.getObjectByName(root.name)
     assert.deepEqual(saved.userData.places, places)
     for (const model of [root, saved]) {
