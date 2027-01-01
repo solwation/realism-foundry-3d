@@ -163,3 +163,21 @@ test('reject invalid fits and keep host options out of human recipes', () => {
   assert.throws(() => fitHeadHat({ ...head, chin: [0,0,0] }, { hat: 'party' }), RangeError)
   assert.throws(() => fitHeadHat({ ...head, skin: head.skin.clone().translate(0,-1,0) }), RangeError)
 })
+
+test('Santa cap presses hair and drapes its pompom to either side on a host head', () => {
+  const { head } = fixture(.081, .116, .101, true)
+  const before = head.hair.attributes.position.array.slice()
+  for (const side of [-1, 1]) for (const hatDetail of ['high', 'low']) {
+    const options = { hat: 'santa', side, hatDetail, seed: 26 }
+    const { form, parts, hair } = run(hatSteps(head, options, () => true))
+    const { hat } = fitHeadHat(head, options)
+    assert.deepEqual(hat.geometry.attributes.position.array, Float32Array.from(form.position))
+    assert.notDeepEqual(hair.attributes.position.array, before)
+    assert.deepEqual(head.hair.attributes.position.array, before)
+    const all = vertices(hat), pom = all.slice(...parts.pompom)
+    assert.ok(pom.every(p => p.x*side > .08))
+    assert.ok(Math.max(...pom.map(p => p.y)) < Math.max(...all.slice(...parts.crown).map(p => p.y)))
+    assert.equal(parts.brim[0], parts.crown[1])
+    assert.equal(parts.brim[1], parts.pompom[0])
+  }
+})

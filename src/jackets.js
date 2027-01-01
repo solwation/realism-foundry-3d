@@ -169,6 +169,44 @@ export function frontOf(kind, { neck, hem }, mm) {
   return { centre, throat, close, low, width, open: p => p.z > centre.z ? abs(p.x) - width(p.y) : 1 }
 }
 
+/** Two pointed fronts under the blazer. Their outside edges tuck inside the
+ * jacket. The raised centre seam clears the placket and shirt buttons. */
+export function* waistcoat(cut, { index, points, front, dye, low, mm }, spent) {
+  const z = reach(index, points, ['x', 'y', 'z'], front.centre.z)
+  const tip = mix(front.throat, front.low, .39), bottom = front.low + 72*mm
+  const top = front.throat - 50*mm, rows = low ? 18 : 28, cols = low ? 4 : 8
+  const stitch = (x, y, lift, tone) => {
+    const p = new Vector3(x, y, z(x, y))
+    return cut.add(p.clone().add(new Vector3(0, 0, lift*mm)), tone, p)
+  }
+  for (const side of [-1, 1]) {
+    let last
+    for (let j = 0; j <= rows; j++) {
+      if (spent()) yield
+      const y = j <= rows/2 ? mix(top, tip, 2*j/rows) : mix(tip, bottom, 2*j/rows - 1)
+      const inner = max(0, (y - tip)/(top - tip))*(front.width(top) + 4*mm)
+      const row = Array.from({ length: cols + 1 }, (_, i) => {
+        const u = i/cols, x = side*mix(inner, front.width(y) + 15*mm, u)
+        const h = y - 25*mm*(1 - abs(2*u - 1))*ease(bottom - y, -60*mm, 0)
+        return stitch(x, h, 4 + 6*(1 - ease(abs(x), 12*mm, 40*mm)), dye.clone().multiplyScalar(i ? 1 - .25*u**4 : .62))
+      })
+      if (last) side > 0 ? cut.join(last, row, false) : cut.join(row, last, false)
+      last = row
+    }
+  }
+  const length = low ? 6 : 12
+  for (let j = 0; j < 4; j++) {
+    if (spent()) yield
+    const h = mix(tip, bottom, (j + .5)/4)
+    let last
+    for (const [radius, lift, tint] of [[6, 8, 0x33231a], [6, 12, 0x835837], [.5, 12, 0x231913]]) {
+      const row = Array.from({ length }, (_, i) => stitch(radius*mm*sin(i*tau/length), h + radius*mm*cos(i*tau/length), lift, new Color(tint)))
+      if (last) cut.join(row, last)
+      last = row
+    }
+  }
+}
+
 /** The jacket itself: the surface of the shirt moved out, cut open in front, with its edges turned in. */
 export function* jacketShell(cut, { index: whole, points: drawn, normals: facing, front, sleeves, out, low, mm }, spent) {
   // A coarse triangle can reach across the opening or its end. Cut the front there first.
@@ -250,7 +288,7 @@ export function* jacketShell(cut, { index: whole, points: drawn, normals: facing
 }
 
 /** Lapels, a turned-down collar and pocket flaps, laid on the jacket. */
-export function* lapels(cut, { shell, front, neck, low, mm }, spent) {
+export function* lapels(cut, { shell, front, neck, low, mm, facing = cut }, spent) {
   const points = cut.points.slice(), z = reach(shell, points, ['x', 'y', 'z'], front.centre.z), y = reach(shell, points, ['x', 'z', 'y'])
   // Just off the edge of the cloth, take the nearest place on it.
   const ground = (x, h) => {
@@ -260,12 +298,12 @@ export function* lapels(cut, { shell, front, neck, low, mm }, spent) {
     }
     return front.centre.z
   }
-  const on = (x, h, lift, carry) => {
+  const on = (x, h, lift, carry, panel = cut) => {
     const ahead = ground(x, h)
-    return cut.add(new Vector3(x, h, ahead + lift*mm), carry, new Vector3(x, h, ahead - 6*mm))
+    return panel.add(new Vector3(x, h, ahead + lift*mm), carry, new Vector3(x, h, ahead - 6*mm))
   }
   // From the button up to the gorge the front folds back on itself.
-  const gorge = front.throat - 12*mm, cols = low ? 2 : 5, rows = low ? 6 : 14
+  const gorge = front.throat - 12*mm, cols = low ? facing === cut ? 2 : 4 : 5, rows = low ? facing === cut ? 6 : 12 : 14
   for (const s of [1, -1]) {
     let last
     for (let j = 0; j <= rows; j++) {
@@ -273,17 +311,17 @@ export function* lapels(cut, { shell, front, neck, low, mm }, spent) {
       const v = j/rows, h = mix(front.close + 6*mm, gorge, v), wide = (v < .82 ? 74*ease(v, -.12, .86)*min(1, v*4) : 74)*mm
       const row = Array.from({ length: cols + 1 }, (_, i) => {
         const u = i/cols, x = front.width(h) - 1.5*mm + u*wide
-        return on(s*x, h + u*mix(4, 12, v)*mm, 2 + 3.2*sin(PI*min(1, u*.8 + .1)) + 1.5*u, 1 - .1*(1 - u))
+        return on(s*x, h + u*mix(4, 12, v)*mm, 2 + 3.2*sin(PI*min(1, u*.8 + .1)) + 1.5*u, 1 - .1*(1 - u), facing)
       })
       // The outer edge has the thickness of the cloth.
-      const edge = cut.points[row[cols]]
-      row.push(cut.add(edge.clone().add(new Vector3(0, 0, -5*mm)), .55, cut.anchors[row[cols]]))
-      if (last) s > 0 ? cut.join(row, last, false) : cut.join(last, row, false)
+      const edge = facing.points[row[cols]]
+      row.push(facing.add(edge.clone().add(new Vector3(0, 0, -5*mm)), .55, facing.anchors[row[cols]]))
+      if (last) s > 0 ? facing.join(row, last, false) : facing.join(last, row, false)
       last = row
     }
     // Close the notch's upper edge.
-    const under = last.slice(0, -1).map(i => cut.add(cut.points[i].clone().add(new Vector3(0, 1*mm, -5*mm)), .55, cut.anchors[i])), over = last.slice(0, -1)
-    s > 0 ? cut.join(under, over, false) : cut.join(over, under, false)
+    const under = last.slice(0, -1).map(i => facing.add(facing.points[i].clone().add(new Vector3(0, 1*mm, -5*mm)), .55, facing.anchors[i])), over = last.slice(0, -1)
+    s > 0 ? facing.join(under, over, false) : facing.join(over, under, false)
   }
   // The collar goes round the nape and down both edges to the gorge, where the lapels begin.
   const centre = mean(neck), ring = neck.filter(p => front.open(p) > -2*mm || p.z < centre.z).map(p => { const a = atan2(p.x - centre.x, p.z - centre.z); return { p, a: a < 0 ? a + tau : a, t: 0 } }).sort((a, b) => a.a - b.a)

@@ -67,7 +67,7 @@ function fall(start, under) {
 const cut = (line, steps) => max(0, ...steps.slice(1).flatMap((b, i) => { const a = steps[i]; return [.2, .4, .6, .8].map(t => line(mix(a, b, t)) - mix(line(a), line(b), t)) }))
 
 /** The knot fills the gap of the collar and the blade hangs from it to the waist. */
-function* longTie({ throat, front, low, stopAt }, cloth, spent) {
+function* longTie({ throat, front, low, stopAt, tucked }, cloth, spent) {
   const { y: top, z: at } = throat, knot = low ? 3 : 8, round = low ? 8 : 20
   const seat = max(front(0, top - 14), front(6, top - 14), front(-6, top - 14))
   // From the top: half the width, half the depth and how far the knot has come down.
@@ -86,7 +86,7 @@ function* longTie({ throat, front, low, stopAt }, cloth, spent) {
     return [d, Number.isFinite(z) ? z : -9e3]
   }, spent)
   const line = fall([0, seat + 5], under.filter(p => p[1] > -8e3)), least = 1.6
-  const cols = low ? 2 : 8, steps = (low ? [0, 40, 90, 150, 215, 290, 350] : Array.from({ length: 27 }, (_, i) => i*(long - point)/26)).concat(low ? [long - point, long] : [long - point + .5, long - 24, long - 12, long]), lift = least + cut(line, steps)
+  const cols = low ? 2 : 8, steps = (tucked && low ? Array.from({ length: 7 }, (_, i) => i*(long - point)/7) : low ? [0, 40, 90, 150, 215, 290, 350] : Array.from({ length: 27 }, (_, i) => i*(long - point)/26)).concat(low ? [long - point, long] : [long - point + .5, long - 24, long - 12, long]), lift = least + cut(line, steps)
   const blade = (length, less, back, face) => cloth.lay(cols, steps.length - 1, (u, v) => {
     const d = steps[Math.round(v*(steps.length - 1))]*length/long, x = 2*u - 1
     const w = (half(d) - less)*clamp((length - d)/point), dimple = 2.6*exp(-((x*w/4.5)**2))*exp(-d/30)
@@ -229,8 +229,9 @@ export function* dressNeck(root, mesh, o, dyes, follow, spent) {
     const cloth = new Cloth(), front = lying(frontAt(drawn, worn, o.tie === 'bow' ? 70 : 40)), twill = (u, v) => .95 + .05*sin(tau*16*(u - v))
     // Under a closed zip jacket the blade ends just inside the zip opening so it cannot poke through the chest.
     const lowY = min(...points.map(p => p.y))
-    const stopAt = o.jacket === 'zip' ? mix(throat.y, lowY, .16) - 10 : undefined
-    yield* (o.tie === 'bow' ? bowTie : longTie)({ throat, front, low, stopAt }, cloth, spent)
+    const tucked = !!root.getObjectByName('Waistcoat')
+    const stopAt = o.jacket === 'zip' ? mix(throat.y, lowY, .16) - 10 : tucked ? mix(throat.y, lowY, .39) - 16 : undefined
+    yield* (o.tie === 'bow' ? bowTie : longTie)({ throat, front, low, stopAt, tucked }, cloth, spent)
     if (spent()) yield
     yield* put('Tie', cloth, woven('silk ' + o.tiePattern, dyes.tie, 24, (u, v) => [silk[o.tiePattern](u, v), twill(u, v)]), { name: 'silk', roughness: .5 })
     // A scarf lies over the tie.

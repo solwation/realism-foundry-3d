@@ -9,7 +9,7 @@ import { installCanvas } from '../tools/node-canvas.js'
 import { hit } from '../src/hats.js'
 import { lapelFlowerColours, pocketSquareStyles } from '../src/jackets.js'
 import { bracesColours, bracesStyles } from '../src/outfits.js'
-import { clothColours, human, humanActions } from '../src/people.js'
+import { child, clothColours, human, humanActions } from '../src/people.js'
 
 const part = (root, name) => root.getObjectByName(name)
 const placed = (root, name) => {
@@ -171,5 +171,32 @@ test('catalog, validation, low-detail merged mesh and GLB export preserve all ne
       assert.ok(loaded, 'missing ' + child.name)
       assert.deepEqual(loaded.geometry.attributes.position.array, child.geometry.attributes.position.array)
     }
+  }
+})
+
+test('contrast lapels and the waistcoat follow the blazer, including on a merged figure', () => {
+  const outfit = { ...base, jacket: 'blazer', top: 'button-up', tie: 'long', hat: 'santa', lapelColour: '#e8b944', waistcoat: 'wine' }
+  for (const [i, body] of limits.entries()) for (const detail of ['high', 'low']) {
+    const { root } = human({ ...outfit, ...body, detail, stand: i % 2 ? 'seat' : 'flat' })
+    root.updateMatrixWorld(true)
+    assert.equal(part(root, 'Lapels').material.color.getHex(), 0xe8b944)
+    for (const name of ['Hat', 'Lapels', 'Waistcoat', 'Tie']) {
+      assert.ok(placed(root, name).every(p => Number.isFinite(p.lengthSq())), JSON.stringify({ name, body, detail }))
+    }
+  }
+  const { root } = human({ ...outfit, waistcoat: '#60432f', detail: 'low', meshes: 'merged' })
+  assert.equal(root.children.filter(p => p.isMesh).length, 1)
+  for (const name of ['Hat', 'Lapels', 'Waistcoat']) assert.ok(part(root, 'Figure').userData.parts[name])
+  for (const jacket of ['zip', 'none']) {
+    const { root } = human({ ...outfit, jacket, hat: 'none', detail: 'low' })
+    assert.ok(!part(root, 'Lapels') && !part(root, 'Waistcoat'))
+  }
+  for (const key of ['lapelColour', 'waistcoat']) assert.throws(() => human({ [key]: '#abc' }), RangeError)
+})
+
+test('the same fitted cap and blazer details reach the child recipe', () => {
+  for (const age of [4, 14]) {
+    const { root } = child({ age, weight: age === 4 ? -1 : 1, detail: 'low', jacket: 'blazer', lapelColour: 'black', waistcoat: '#cba789', hat: 'santa' })
+    for (const name of ['Hat', 'Lapels', 'Waistcoat']) assert.ok(part(root, name).geometry.attributes.position.array.every(Number.isFinite))
   }
 })

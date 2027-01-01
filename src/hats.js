@@ -132,6 +132,46 @@ function* fitFelt(skin, hair, keepOff, hat, columns, spent) {
 /** How far out of the hat's middle the crown stands at `a`, `h` (0…1) up it, before its pinches. */
 const crownOut = (fit, a, h) => round(fit.band, a) * shoulder(clamp(h, 0, 1))
 
+// A wool cap on the same fitted band as the felt hats. The sections turn
+// through half a turn as the crown collapses to one side. Dimensions in mm.
+function* santaHat(fit, { size, side: hand, seed }, simple, spent) {
+  const { at, up, side, ahead, band, height } = fit
+  const form = new Form(), fur = 0xfff0d7, cols = simple ? 24 : 56
+  const place = (x, y, z, tone) => [...at.clone().addScaledVector(side, x).addScaledVector(up, y).addScaledVector(ahead, z).toArray(), tone]
+  const count = () => form.position.length / 3
+  const bend = height - 12, reach = Math.max(...band) + 35*size
+  // Centre offset, elevation, radius as a share of the band, angle from upright.
+  const path = [[0, 20, 1.03, 0], [0, 43, 1, 0], [0, bend*.65, .93, 0],
+    [6, bend*.87, .85, .13], [22, bend, .72, .46], [46, bend + 13, .57, .93],
+    [reach*.59, bend + 21, .45, 1.47], [reach*.8, bend + 16, .33, 2],
+    [reach*.96, bend - 4, .21, 2.64], [reach, bend - 35*size, .07, PI]]
+  form.patch(0xb81326, cols, path.length - 1, (u, v) => {
+    const [x, h, r, turn] = path[Math.round(v*(path.length - 1))], a = tau*u
+    const fold = sin(6*a + 3*v + seed) + .5*sin(9*a - 5*v)
+    const out = (round(band, a) + 4*fold)*r
+    return place(hand*x + cos(turn)*out*sin(a), h - hand*sin(turn)*out*sin(a), out*cos(a), .92 + .08*fold - .2*cos(3*PI*v))
+  })
+  const parts = { crown: [0, count()] }
+  if (spent()) yield
+  // The fur rolls under the band at both edges. Break up its silhouette
+  // with a short uneven pile, keeping the seam at u = 0 and 1 coincident.
+  const rim = [[-8, 8], [0, 0], [10, 2], [15, 11], [16, 29], [12, 39], [4, 43], [-7, 37]]
+  const pile = (u, v) => jitter(Math.round((u%1)*cols) + 101*Math.round(v*100), seed)
+  form.patch(fur, cols, rim.length - 1, (u, v) => {
+    const [d, h] = rim[Math.round(v*(rim.length - 1))], a = tau*u, tuft = pile(u, v)
+    const out = round(band, a) + d + 4*tuft
+    return place(out*sin(a), h + 2*sin(5*a) + 4*tuft, out*cos(a), .74 + .24*tuft - .24*cos(tau*v))
+  })
+  parts.brim = [parts.crown[1], count()]
+  if (spent()) yield
+  form.patch(fur, simple ? 10 : 24, simple ? 7 : 16, (u, v) => {
+    const a = u*tau, b = PI*(v - .5), tuft = pile(u, v), r = (25 + 5*tuft)*size
+    return place(hand*reach + r*sin(a)*cos(b), bend - 48*size + r*sin(b), r*cos(a)*cos(b), .76 + .2*tuft + .1*sin(b))
+  })
+  parts.pompom = [parts.brim[1], count()]
+  return { form, parts, fit }
+}
+
 function* feltHat(skin, hair, keepOff, hat, simple, press, coarse, spent) {
   const p = new Vector3(), columns = simple ? 28 : 40
   const fit = yield* fitFelt(skin, hair, keepOff, hat, columns, spent)
@@ -170,6 +210,10 @@ function* feltHat(skin, hair, keepOff, hat, simple, press, coarse, spent) {
     }
     return lit({ a, out, h })
   })
+  if (hat.hat === 'santa') {
+    const cap = yield* santaHat(fit, hat, simple, spent)
+    return { ...cap, shade: (x, y, z) => lit(inside(p.set(x, y, z).multiplyScalar(1000))) }
+  }
   const form = new Form(), felt = hat.colour, cord = hat.cord
   // One piece from the scalp out under the brim, round its edge, in over it and up the crown to its middle.
   const wide = (a) => about(FELT_HAT.brim, a) * hat.size
@@ -563,7 +607,7 @@ function paper(ground, figure, simple) {
 }
 
 const orientation = { tilt: .045, lean: -.03, side: 1, cord: [0xb39a55, 0x5e4426], topper: null, setBack: 0 }
-const isFelt = kind => kind === 'felt' || kind === 'tuft'
+const isFelt = kind => kind === 'felt' || kind === 'tuft' || kind === 'santa'
 
 // Work in the same frame whether the head has its own origin or belongs to a whole body.
 function* triangles(geometry, above, mm, spent) {
@@ -651,7 +695,7 @@ export function* hatSteps(head, options = {}, spent = never) {
     if (!Object.hasOwn(o, key)) throw RangeError('Unknown hat option: ' + key)
     if (value !== undefined) o[key] = value
   }
-  for (const [key, choices] of Object.entries({ hat: ['felt', 'tuft', 'party', 'foil'], hatDetail: ['high', 'low'],
+  for (const [key, choices] of Object.entries({ hat: ['felt', 'tuft', 'party', 'foil', 'santa'], hatDetail: ['high', 'low'],
     side: [-1, 1], partyPattern: ['dots', 'spiral', 'stars', 'gores', 'confetti', 'zigzag'] })) {
     if (!choices.includes(o[key])) throw RangeError('Invalid ' + key)
   }

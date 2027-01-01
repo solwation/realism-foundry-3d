@@ -2383,6 +2383,9 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   is `brown` (default), `tan`, `black` or `oxblood`.
 - **jacket** defaults to `none`. Choose `blazer`, open over any top, or `zip`, closed up to the chest.
   **jacketColour** uses the clothing palette and **jacketPattern** the patterns of a shirt.
+  On a blazer, **lapelColour** defaults to `jacket` to match its cloth. Choose a colour for
+  satin facings. **waistcoat** defaults to `none`. Choose a colour to add two buttoned
+  fronts between the shirt and blazer. Both take named cloth colours or `#rrggbb`.
   **pocketSquare** (`none`, `folded`, `peaked`, with **pocketSquareColour** from the clothing palette,
   default `white`) adds a breast welt pocket and silk pocket square on a `blazer`, and **lapelFlower**
   (`none`, `red`, `white`, `ochre`, `purple`) adds a boutonniere in the left lapel.
@@ -2390,6 +2393,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **pattern** defaults to `plain`. Choose `stripes`, `checks` or `marl` on `t-shirt`, `polo`,
   `button-up` or `roll-neck`. The second yarn comes from **shirt**. The folded collar and placket stay solid.
 - **hat** defaults to `none`. For felt, choose `felt` with a feather or `tuft` with a brush.
+  Choose `santa` for red cloth with a cream fur brim and pompom. Its fixed colours ignore
+  **hatColour**. **hatSize** scales the droop and pompom while the band still fits the head.
   The paper cone comes with a pompom (`party`) or streamers (`foil`). **hatColour** uses
   the clothing palette. **hatSize** scales the brim width or cone height from 0.85 to
   1.15, default 1. The band still fits the head. **partyPattern** offers `dots`,
@@ -3153,6 +3158,7 @@ The meshes are `Tie` and `Scarf`. A long tie has 1,720 triangles, a bow tie 2,23
 #### Jackets, roll-neck and long sleeves
 
 ```sh
+npm run make -- human festive.glb '{"hat":"santa","shirt":"white","top":"button-up","jacket":"blazer","jacketColour":"navy","lapelColour":"#dfa937","waistcoat":"wine","tie":"bow","smile":0.5}'
 npm run make -- human blazer.glb '{"top":"button-up","shirt":"white","jacket":"blazer","tie":"long","pocketSquare":"peaked","lapelFlower":"red"}'
 npm run make -- human zip.glb '{"jacket":"zip","jacketColour":"sand","detail":"low","meshes":"merged","skeleton":"humanoid"}'
 npm run make -- human jumper.glb '{"top":"christmas-jumper","shirt":"red"}'
@@ -3178,7 +3184,10 @@ inside the fold of the lap.
 The meshes are `Jacket`, `Fastenings`, `PocketSquare`, `LapelFlower`, `Braces`, `BracesHardware`, and long
 sleeves are `Sleeves`. In high / low detail a blazer has 5,319 / 1,971 triangles and a zip jacket
 5,823 / 1,773, less what they cover. A low merged guest goes from 6,855 triangles in a t-shirt to 8,739 in a
-button-up and blazer. Coats and waistcoats are not made here yet.
+button-up and blazer. The optional `Lapels` and `Waistcoat` meshes join the same draw call
+in low merged detail. The waistcoat models only the visible fronts, including the pointed hem
+and four 12 mm buttons at 1.75 m. The Santa hat has a roughly 43 mm fur roll and 54 mm pompom.
+These are design estimates for viewing at 1–5 m. Both recipes support these options.
 
 #### Fit a hat to a host's animated head
 
@@ -3200,9 +3209,9 @@ headJoint.add(hat)
 looseHair.geometry = hair
 ```
 
-- `skin` includes the crown and jaw. For `felt` (default) or `tuft`, pass
+- `skin` includes the crown and jaw. For `felt` (default), `tuft` or `santa`, pass
   nonempty lists `ears` and `brows` with the highest points to clear on both
-  sides. Include glasses if worn. `side` chooses the feather or brush on
+  sides. Include glasses if worn. `side` places the feather, brush or hanging pompom on
   local +X (`1`, default, the wearer's left) or −X (`-1`).
 - For `party` and `foil`, supply `chin`, a single point under the chin
   where the strap runs. Optional `crown` replaces the skin as the support
@@ -3238,10 +3247,11 @@ const hat = new Mesh(surfaceGeometry(form), partyPaper)
 ```
 
 - `parts` gives the first and end vertex of each part: `felt`, `crown` (the
-  felt above the brim), `cord` and `trim`, or `cone`, `topper` and `elastic`.
+  felt above the brim), `cord` and `trim`, or `cone`, `topper` and `elastic`. For `santa` the parts
+  are `crown`, `brim` and `pompom`.
 - Paper carries `uv` on one unrolled print: 0.92 of the height from the brim
   to the tip, opened over 120 degrees. Card is at `[0, 0]` and foil at `[1, 0]`.
-- `shade(x, y, z)` is the light left under a felt brim at a point of the
+- `shade(x, y, z)` is the light left under a felt or fur brim at a point of the
   head, 0 to 1, to multiply into the skin's vertex colours. It is `null` for paper.
 - `hair` and `shell` keep the old normals. Call `computeVertexNormals()` if needed.
 
