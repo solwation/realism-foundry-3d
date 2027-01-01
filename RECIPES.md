@@ -3931,6 +3931,30 @@ Read the painting bottom row first. The lamp heights are measured above
 with the alpha ranks in `CODE`. For a moving promenade use a prefix of
 `STROLLERS` up to `PROMENADE_LIMIT[detail]` on the paving at `QUAY`.
 
+## Curtain
+
+A pair of see-through lace curtains gathered on a round rod. The origin is on the
+floor under the middle of the rod, and the room is toward +Z. Width is the whole
+rod with its caps, height runs from the floor to the top of the rod pocket, and
+cloth is one panel laid flat. Drawn goes from pushed aside (0) to covering the
+window (1). Sweep is how much narrower the cloth hangs towards the floor.
+The net, roses and scallops are estimates from a photo, seen from 0.5–4 m.
+
+```sh
+node tools/make.js curtain out/lace.glb '{"width":1.2,"panels":"right","drawn":0.7,"sweep":0.55}'
+```
+
+The thread is the alpha of one blended texture. The cloth writes no depth, so that
+folds on top of each other get darker. Let it cast a thin shadow or none.
+
+Select the curtain sync module. `curtain(options)` returns `root` and `draw(0.3)`,
+which moves the same geometry. For a rail of the host's own, share one
+`laceMaterial({ cloth, colour, detail })` between the panels of a window, hang
+`lacePanel(material, { cloth, height, hold: 1, detail })` and call the returned
+`lay(from, to, sweep)` with the two ends along the rod. Hold is the side the cloth
+is pushed to, 1 or −1. `curtainRod({ width, rod })` gives the rod alone. A low panel
+has about 3,900 triangles and a 1024 × 512 texture, a high one 19,400 and 2048 × 1024.
+
 ## Wardrobe
 
 The origin is on the floor, centred under the closed cabinet. The front faces +Z.

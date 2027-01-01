@@ -10,7 +10,7 @@ const groups = [
   ['Exterior', 'Waterfront', 'waterfront'],
   ['Interior', 'Furniture', 'sofa stool banquette loungeTable secretary wardrobe loftBed belongings'],
   ['Interior', 'Plants', 'palm'],
-  ['Interior', 'Decor & lighting', 'clock lamp winter summer oktoberfest newYear gramophone'],
+  ['Interior', 'Decor & lighting', 'clock lamp winter summer oktoberfest newYear gramophone curtain'],
   ['Interior', 'Materials', 'board slab'],
   ['Interior', 'Panelling & ceilings', 'counterFront cofferedCeiling'],
   ['Characters', 'People', 'human child'],

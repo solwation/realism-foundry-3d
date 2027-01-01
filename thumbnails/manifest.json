@@ -181,6 +181,10 @@
       "thumbnail": "thumbnails/jug.webp",
       "hash": "6d192301653100343ba9657f9c40e56c"
     },
+    "examples/lace-curtain.glb": {
+      "thumbnail": "thumbnails/lace-curtain.webp",
+      "hash": "d7fe76ca1f671482d64bb6c0f3633981"
+    },
     "examples/lamp.glb": {
       "thumbnail": "thumbnails/lamp.webp",
       "hash": "658db51c89a4317d1c37fdf929a3cc50"
