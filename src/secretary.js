@@ -1,8 +1,6 @@
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { timberAt, timberDefaults } from './timber.js'
-import { batch, finish, pixels } from './loft-parts.js'
+import { batch, eased, finish, pixels } from './loft-parts.js'
 import { headset, keyboard, mouse, panel, tower } from './loft-desk.js'
 
 // Lunden's computer cabinet: 16 mm board, a flap hinged at its lower edge and a door hinged at the left.
@@ -34,7 +32,7 @@ function melamine(name, low) {
 
 // Axis is the grain's direction. An edge gets the strip of print beside it, as glued edging does.
 function plank(size, axis, n, rounded) {
-  const g = rounded ? mergeVertices(new RoundedBoxGeometry(...size, 1, .0012)) : new T.BoxGeometry(...size)
+  const g = rounded ? eased(...size, .0012) : new T.BoxGeometry(...size)
   const { position: p, normal, uv } = g.attributes, at = [0, 1, 2].map(k => (i => p.array[3 * i + k]))
   const across = [0, 1, 2].filter(k => k !== axis).sort((a, b) => size[b] - size[a]), [wide, thin] = across
   const spare = [Math.max(0, LONG - size[axis] - .02), Math.max(0, WIDE - size[wide] - .06)], pick = k => (n * k) % 1

@@ -14,6 +14,8 @@ function dimensions({ width, height, shelves, finish, detail }, minWidth, minHei
 function slab(x0, x1, y0, y1, z0, z1, bevel = 0) {
   const size = [x1 - x0, y1 - y0, z1 - z0]
   const g = bevel ? new RoundedBoxGeometry(...size, 1, bevel) : new THREE.BoxGeometry(...size)
+  // One normal for each triangle: a blend over an edge narrower than a pixel gives dark dots.
+  if (bevel && bevel <= .002) g.computeVertexNormals()
   return g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
 }
 

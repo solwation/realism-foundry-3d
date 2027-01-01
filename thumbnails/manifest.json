@@ -39,7 +39,7 @@
     },
     "examples/bedside-chest.glb": {
       "thumbnail": "thumbnails/bedside-chest.webp",
-      "hash": "e4dd6285bb2351e8b69fc3fb6f20c916"
+      "hash": "41756fe0d920097e4cd58f3f4ccfd0af"
     },
     "examples/beer-mug.glb": {
       "thumbnail": "thumbnails/beer-mug.webp",
@@ -87,7 +87,7 @@
     },
     "examples/bookcase.glb": {
       "thumbnail": "thumbnails/bookcase.webp",
-      "hash": "137ac08c2061312881510ec59448bf1f"
+      "hash": "65c3759b5b0a06574e450fa915693031"
     },
     "examples/bottle.glb": {
       "thumbnail": "thumbnails/bottle.webp",
@@ -99,7 +99,7 @@
     },
     "examples/cabinet.glb": {
       "thumbnail": "thumbnails/cabinet.webp",
-      "hash": "2d0248d680560324949537f7a82bca0b"
+      "hash": "47ed0b95ab90e8a64b25be7657710d38"
     },
     "examples/cappuccino-rosetta.glb": {
       "thumbnail": "thumbnails/cappuccino-rosetta.webp",
@@ -175,15 +175,15 @@
     },
     "examples/desk.glb": {
       "thumbnail": "thumbnails/desk.webp",
-      "hash": "18cce8280c874d56057bdd90270b407f"
+      "hash": "1e644efd6ce5ba99fdea3adb9ac1da3d"
     },
     "examples/display-cabinet.glb": {
       "thumbnail": "thumbnails/display-cabinet.webp",
-      "hash": "1072bad654a80cb83e02fd2abac8030f"
+      "hash": "171de0ed926b5ea11ed8adb931832ad8"
     },
     "examples/drawer-sideboard.glb": {
       "thumbnail": "thumbnails/drawer-sideboard.webp",
-      "hash": "c4c44163d12a9bc62a85a44a563c4cc2"
+      "hash": "78089b24ac0258824a290e1455927e9e"
     },
     "examples/duckling.glb": {
       "thumbnail": "thumbnails/duckling.webp",
@@ -215,11 +215,11 @@
     },
     "examples/fridge.glb": {
       "thumbnail": "thumbnails/fridge.webp",
-      "hash": "68875b1f5cc82d0ecc5a2367aea597e8"
+      "hash": "c561928da52571fe850aadb0c2b5107a"
     },
     "examples/glass-shelf.glb": {
       "thumbnail": "thumbnails/glass-shelf.webp",
-      "hash": "7be18232a3325bcb560c65ee59f43120"
+      "hash": "b399c1667c1fde88e1154b7917aa25c3"
     },
     "examples/goblet.glb": {
       "thumbnail": "thumbnails/goblet.webp",
@@ -307,11 +307,11 @@
     },
     "examples/loft-bed-furnished.glb": {
       "thumbnail": "thumbnails/loft-bed-furnished.webp",
-      "hash": "412d72293dabf9a2715d77d9ceff2a47"
+      "hash": "a17329460c0c30baa203443b86f55a3f"
     },
     "examples/loft-bed.glb": {
       "thumbnail": "thumbnails/loft-bed.webp",
-      "hash": "4dc2902109ff3cf52f67d55094d96ff3"
+      "hash": "0c994614d192242a9dc0d01eea6f1a6c"
     },
     "examples/long-drink.glb": {
       "thumbnail": "thumbnails/long-drink.webp",
@@ -363,7 +363,7 @@
     },
     "examples/open-sideboard.glb": {
       "thumbnail": "thumbnails/open-sideboard.webp",
-      "hash": "bd2be1a37821383ae9201ccedec6dd1a"
+      "hash": "13749ff1c6d5e5d5877c1dcd21c87b7b"
     },
     "examples/palm.glb": {
       "thumbnail": "thumbnails/palm.webp",
@@ -419,15 +419,15 @@
     },
     "examples/secretary-computer.glb": {
       "thumbnail": "thumbnails/secretary-computer.webp",
-      "hash": "ce6cc8a0299296ea75338d4546257189"
+      "hash": "9a4600708cc926b96acfd4d6f3ddccae"
     },
     "examples/secretary.glb": {
       "thumbnail": "thumbnails/secretary.webp",
-      "hash": "a5b79c6c5f764fc879843eb72ea95ec8"
+      "hash": "87d74adbc0ab2c68c568ecf682bfb52d"
     },
     "examples/seven-drawers.glb": {
       "thumbnail": "thumbnails/seven-drawers.webp",
-      "hash": "0ff91e39a3a433cd726187d32364ab0a"
+      "hash": "dc7aa19e74ecccd9b5564c242eff5780"
     },
     "examples/shaker.glb": {
       "thumbnail": "thumbnails/shaker.webp",
@@ -447,7 +447,7 @@
     },
     "examples/sideboard.glb": {
       "thumbnail": "thumbnails/sideboard.webp",
-      "hash": "78458a577a7c65740d301fb08b6b8a1b"
+      "hash": "2b2b1e1f59da8bba59f76d9d48605bb8"
     },
     "examples/sleeping-maine-coon.glb": {
       "thumbnail": "thumbnails/sleeping-maine-coon.webp",
@@ -467,7 +467,7 @@
     },
     "examples/spotlights.glb": {
       "thumbnail": "thumbnails/spotlights.webp",
-      "hash": "5b6d0062d0be6b046a28b1524d21211a"
+      "hash": "c2f8be0ad71a7e533d7bb4f7cff05dfe"
     },
     "examples/squirrel.glb": {
       "thumbnail": "thumbnails/squirrel.webp",
@@ -511,7 +511,7 @@
     },
     "examples/tv-bench.glb": {
       "thumbnail": "thumbnails/tv-bench.webp",
-      "hash": "522dcd42bc38880e07c881ee5c1bce22"
+      "hash": "e3e2f06248a7812d434da0327a490317"
     },
     "examples/waistcoat.glb": {
       "thumbnail": "thumbnails/waistcoat.webp",
@@ -527,7 +527,7 @@
     },
     "examples/wardrobe.glb": {
       "thumbnail": "thumbnails/wardrobe.webp",
-      "hash": "3e8a54b4fc22bcfd6e6e5afd6e10e599"
+      "hash": "c44e6857eb35072f5c0d9afdfdcaad74"
     },
     "examples/whisky.glb": {
       "thumbnail": "thumbnails/whisky.webp",

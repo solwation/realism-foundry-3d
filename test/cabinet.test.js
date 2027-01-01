@@ -116,3 +116,17 @@ test('a cabinet refuses what it cannot build', () => {
   assert.throws(() => openPart(root, 'Drawer1', 1), RangeError)
   for (const [i, amount] of [[6, 0], [-1, 0], [.5, 0], [0, 2]]) assert.throws(() => slideDoor(root, i, amount), RangeError)
 })
+
+test('each triangle of an eased edge has one normal, so that edge smoothing gives no dark dots', () => {
+  const { root } = cabinet(), a = new Vector3(), b = new Vector3()
+  let bent = 0
+  root.traverse(({ isMesh, name, geometry }) => {
+    if (!isMesh || !name.endsWith('Wood')) return
+    const { index, attributes: { normal } } = geometry
+    for (let i = 0; i < index.count; i += 3) {
+      a.fromBufferAttribute(normal, index.getX(i))
+      for (const k of [1, 2]) if (a.dot(b.fromBufferAttribute(normal, index.getX(i + k))) < .9) bent++
+    }
+  })
+  assert.equal(bent, 0)
+})
