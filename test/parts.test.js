@@ -18,6 +18,7 @@ import { chest } from '../src/chest.js'
 import { escooter } from '../src/escooter.js'
 import { espresso } from '../src/espresso.js'
 import { gramophone } from '../src/gramophone.js'
+import { blaster, lightSabre } from '../src/toys.js'
 import { lamp } from '../src/lamp.js'
 import { lampshade } from '../src/lampshade.js'
 import { loftBed } from '../src/loft-bed.js'
@@ -40,6 +41,8 @@ const models = [
   ...Object.entries({ beer: 'Cap', champagne: 'Foil', can: 'Tab', dash: 'Dasher', malt: 'Stopper' }).map(([shape, name]) => ['bottle', bottle, { shape }, [name]]),
   ['corkscrew', corkscrew, {}, ['Left', 'Worm']], ['corkscrew', corkscrew, { shaft: 'rack', drive: .4 }, ['Worm']],
   ['espresso', espresso, {}, ['Paddle-1', 'Paddle-2', 'Wand-1', 'Wand-2', 'Portafilter-1', 'Portafilter-2']],
+  ['blaster', blaster, {}, ['Slide', 'Trigger']], ['blaster', blaster, { style: 'drum', slide: 1, trigger: 1, detail: 'light' }, ['Slide', 'Trigger', 'Drum']], ['blaster', blaster, { style: 'long', detail: 'light' }, ['Slide', 'Trigger', 'Clip']],
+  ['blaster', blaster, { meshes: 'merged', detail: 'light' }, []], ['lightSabre', lightSabre, { blade: 1, detail: 'light' }, ['Button']],
   ['gramophone', gramophone, { track: .8, lift: .5 }, ['Platter', 'Crank', 'Horn']], ['bell', bell, { press: .4 }, ['Button']],
   ['chalkboard', chalkboard, { stand: 'easel' }, ['Strut']], ['chalkboard', chalkboard, { stand: 'hook' }, ['Board']],
   ['belongings', belongings, { item: 'umbrella' }, ['umbrella']], ['belongings', belongings, {}, []],
@@ -72,10 +75,10 @@ test('every part goes to its other end by itself and back to where it was made, 
       assert.deepEqual(parts.map(part => part.name), names, what)
       for (const { name, label, nodes, rest, states, set, once, run } of parts) {
         assert.ok(label && states.length === 2 && nodes.length, name)
-        // The button of a bell goes down a few millimetres.
+        // The button of a bell and a trigger go a few millimetres.
         set(once ? .22 : rest > .5 ? 0 : 1)
         run?.(1)
-        assert.ok(off(pose(model), start) > (kind === 'bell' ? .0005 : .01), name + ' moves ' + what)
+        assert.ok(off(pose(model), start) > (kind === 'bell' ? .0005 : name === 'Trigger' ? .003 : .01), name + ' moves ' + what)
         if (once) { set(1); assert.ok(off(pose(model), start) < 1e-5, name + ' ends where it began ' + what) }
         run?.(null)
         set(rest)

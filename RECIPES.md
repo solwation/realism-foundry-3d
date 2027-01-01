@@ -4464,6 +4464,64 @@ from Three.js SkeletonUtils. The studio lowers its exposure to 0.75 for dogs.
 Add a breed as one more entry in [dog-body.js](src/dog-body.js), and a coat in
 [dog-coat.js](src/dog-coat.js). The skin, skeleton and hair are shared with the [cat](#cat). Never add a second dog beside this one.
 
+## Toys
+
+Foam-dart blasters, what goes with them and the hilt of a light sabre, in
+[toys.js](src/toys.js). The designs and the fox on them are invented. No maker is
+copied.
+
+```bash
+node tools/make.js blaster out/pistol.glb
+node tools/make.js blaster out/drum.glb '{"style":"drum","body":"blue"}'
+node tools/make.js blaster out/phone.glb '{"style":"long","body":"yellow","panel":"black","detail":"light"}'
+node tools/make.js blasterGear out/belt.glb '{"item":"bandolier","drop":0.5,"darts":14}'
+node tools/make.js lightSabre out/sabre.glb '{"glow":"green"}'
+node tools/make.js lightSabre out/hilt.glb '{"blade":0,"detail":"light"}'
+```
+
+| Model | Choices | Size |
+| --- | --- | --- |
+| `blaster` | `style` is `pistol`, `drum` or `long`. Colours for `body`, `panel`, `trim`, `tip` and `foam` | about 0.3, 0.4 and 0.55 m |
+| `blasterGear` | `item` is `dart`, `bandolier` or `goggles`. The belt hangs `drop` metres from its hook with up to 24 `darts`. The goggles' `strap` is `flat` for a wall, `worn` or `none` | dart 72 × 12.7 mm |
+| `lightSabre` | Colours for `grip`, `button` and `glow`. `blade` is how much of its `reach` is out, 0 for the hilt alone | hilt 0.30 m |
+
+A colour is a name from `toyColours` or `#rrggbb`. Sizes are estimates of ordinary toys.
+The dart is measured after the common 12.7 mm kind.
+
+```js
+import { blaster } from './src/realism-foundry-3d/toys.js'
+const { root, nodes, places, outline, set } = blaster({ style: 'drum', detail: 'light' })
+set({ trigger: 1, slide: .5, turn: 60 })
+```
+
+Muzzles point toward +Z and up is +Y. The lowest point is on Y=0 and the middle of
+the grip at X=0, Z=0.
+
+- **Places**: `places` holds `grip`, `support` for the other hand and `muzzle`, in metres.
+  They are empty nodes too, `Grip`, `Support` and `Muzzle`, so a file carries them.
+- **Outline**: `outline` is the silhouette from the side, as closed lines of [z, y] in
+  metres. The first runs counter-clockwise round the outside. The rest are holes.
+  Paint it on a board behind the blaster. In a GLB it is in the root's extras, with `places`.
+- **Moving parts**: `Trigger`, `Slide`, `Drum` and `Clip` are nodes of their own.
+  `userData.travel` is how many metres `Trigger` and `Slide` go along Z and `Clip` along Y.
+  `Drum` turns about Z, 60° for each chamber. The sabre has `Button` and `Blade`, and
+  `set({ blade })` lets the blade out. A file made with `"blade":0` has no blade in it.
+- **Cost**: one standard material with colours on the vertices, and one draw for each moving part.
+  `"meshes":"merged"` makes a blaster one draw at the pose that is asked for.
+  The full level has one normal map of 64 × 64 pixels. Both levels have a roughness map of 10 × 1.
+
+| Triangles | `full` | `light` |
+| --- | ---: | ---: |
+| Pistol | 17,202 | 2,232 |
+| Drum | 35,683 | 4,234 |
+| Long | 34,676 | 3,688 |
+| Dart | 1,216 | 100 |
+| Bandolier with 14 darts | 8,928 | 2,524 |
+| Goggles, two draws | 9,656 | 1,068 |
+| Sabre, six draws with its blade out | 18,672 | 1,300 |
+
+Behaviour, sounds and the wall they hang on belong to the host. Select the `toys` sync module.
+
 ## Cat
 
 One generator for all cats, on the same skeleton and skin code as the [dog](#dog). A cat stands on Y=0 and

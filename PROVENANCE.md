@@ -148,6 +148,7 @@ The original projects retain their own terms.
 | skin-map.js and skin-photo.js | Issues 20 and 21. New Foundry work. The idea of a map with local contrast only comes from UntappdBolaget face-photo-map.ts at 973e9925a. No photographs. The tests draw their own. |
 | skin-library.js | Issue 20. Nine MakeHuman community skins, CC0, through UntappdBolaget's bar-faces.desktop.webp at 973e9925a (SHA-256 750e343480c4190da653f00e6b6aa7f9e0e70f6303b1c71251fc2b26ecc6f80e). Fitted to the base head as 512-pixel contrast without skin tone, eyes, hair or scalp. The sources are listed below. |
 | dog.js, dog-skin.js, dog-body.js, dog-coat.js, four-legs.js, four-legs-body.js, four-legs-skin.js, four-legs-rig.js, fur.js, implicit.js and the saved dogs | Issue 28. The five breeds, their markings and the way they rise, wag, bark and walk come from UntappdBolaget's companion-dog.ts, dog-breeds.ts and dog-coat.ts at f6b3e832. The body, head, skeleton, hair and mesh code are original, including the layered long coat and dark coat sheen in issue 120. Issue 233 follows the two draws and raised tail in UntappdBolaget’s foundry-dog.ts at 7be1730b8. The material lookup texture and joint bounds were written here. For issue 202 we compared the anatomy with the [breed standards](RECIPES.md#proportions) and the American Kennel Club galleries for [beagle](https://www.akc.org/dog-breeds/beagle/), [Labrador](https://www.akc.org/dog-breeds/labrador-retriever/), [dachshund](https://www.akc.org/dog-breeds/dachshund/), [whippet](https://www.akc.org/dog-breeds/whippet/) and [German spitz](https://www.akc.org/dog-breeds/german-spitz/). No scans, photographs, imported models or likenesses of individual dogs are included. |
+| toys.js, moulded.js and the saved blasters, dart, bandolier, goggles and sabre | Issue 334. New Foundry geometry, designs and fox mark. Lunden's toys.js and saber.js at 57e93676b were the baseline for the three silhouettes, the gear, where the grip is and the 30 cm hilt. Its brand name was left out. Sizes are estimates of ordinary toys. No maker's drawing, photo, logo or model is included. |
 | cat.js, cat-skin.js, cat-body.js, cat-coat.js and the saved cats | Issue 321. Original Foundry work on the shared body, skeleton and hair of the dog. Lunden's own cat at 721f0fcc2 was the baseline for the breeds, coats and what a cat must do. None of its code is used. The proportions are estimates from general knowledge of the breeds and were not measured. No scans, photographs, imported models or likenesses of individual cats are included. |
 | duck.js, duck-body.js, duck-plumage.js, duck-rig.js, noise.js and the saved ducks | Issue 323. Foundry geometry, skeleton, moves and plumage painted by code. The set of moves, the folded wing with its mirror, the collar and the hen’s eye stripe follow Lunden’s duckmodel.js, ducks.js and duckmotion.js at 147d263b6. noise.js was part of dog-coat.js. No scans, photographs or imported models. |
 | voice.sh | New implementation of the project's documented offline speech processing recipe. No voices or binaries. |
@@ -235,6 +236,13 @@ node tools/make.js duck mallard-drake.glb
 node tools/make.js duck mallard-hen.glb '{"bird":"hen","pose":"swimming"}'
 node tools/make.js duck duckling.glb '{"bird":"duckling"}'
 node tools/make.js duck mallard-flying.glb '{"pose":"flying"}'
+node tools/make.js blaster blaster-pistol.glb
+node tools/make.js blaster blaster-drum.glb '{"style":"drum","body":"blue"}'
+node tools/make.js blaster blaster-long.glb '{"style":"long","body":"yellow","panel":"black"}'
+node tools/make.js blasterGear foam-dart.glb
+node tools/make.js blasterGear dart-bandolier.glb '{"item":"bandolier"}'
+node tools/make.js blasterGear toy-goggles.glb '{"item":"goggles","strap":"worn"}'
+node tools/make.js lightSabre light-sabre.glb
 node tools/make.js cat tabby-cat.glb '{"motions":"all"}'
 node tools/make.js cat sleeping-maine-coon.glb '{"breed":"maine-coon","pose":"sleeping"}'
 node tools/make.js cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","pose":"sitting"}'

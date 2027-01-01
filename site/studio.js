@@ -46,6 +46,7 @@ import { partBox } from './src/merged-figure.js'
 import { fish } from './src/fish.js'
 import { shark } from './src/shark.js'
 import { pony } from './src/pony.js'
+import { blaster, blasterGear, lightSabre } from './src/toys.js'
 import { mussel } from './src/mussel.js'
 import { butterfly } from './src/butterfly.js'
 import { bird } from './src/bird.js'
@@ -68,7 +69,7 @@ import { changelogDialog, historyOf, recentReleases, recentState, states } from 
 
 const $ = id => document.getElementById(id)
 const canvas = document.querySelector('#stage canvas'), status = $('status')
-const factories = {clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,bird,squirrel,dog,cat,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null
 let catalog, kind, params, root, active, renderer, close = false, photoSkin = null, contextLost = false
 const camera = new T.PerspectiveCamera(36, 1, .001, 80)
@@ -76,7 +77,7 @@ const scene = new T.Scene(), controls = new OrbitControls(camera, canvas)
 
 const animatedKinds = new Set([
   'clock','fridge','cabinet','secretary','wardrobe','escooter','bicycle','lampshade','spotlights','taps','shaker','toolMat','bottle','corkscrew','espresso',
-  'gramophone','bell','chalkboard','dog','cat','duck','lamp','loftBed','newYear','winter','palm','waterfront'
+  'gramophone','bell','chalkboard','dog','cat','duck','blaster','lightSabre','lamp','loftBed','newYear','winter','palm','waterfront'
 ])
 function hasAnimation(entry) {
   if (entry.kind === 'human' || entry.kind === 'child') return entry.options?.skeleton === 'humanoid'
@@ -730,7 +731,7 @@ function fields() {
           $('option-top').focus()
         }
         enable()
-        generate((['fish', 'bird'].includes(kind) && ['species', 'pose'].includes(key)) || (kind === 'duck' && ['bird', 'pose'].includes(key)) || natural || newStyle || (kind === 'waterfront' && key === 'item') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass')
+        generate((['fish', 'bird'].includes(kind) && ['species', 'pose'].includes(key)) || (kind === 'duck' && ['bird', 'pose'].includes(key)) || natural || newStyle || (['waterfront', 'blasterGear'].includes(kind) && key === 'item') || (kind === 'blaster' && key === 'style') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass')
       }
     } else {
       const k = p.integer ? 1 : 1000

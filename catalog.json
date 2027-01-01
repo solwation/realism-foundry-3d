@@ -711,6 +711,50 @@
         "detail":{"enum":["low","high"],"default":"high"}
       }
     },
+    "blaster": {
+      "origin":"lowest point on Y=0, the middle of the grip at X=0 and Z=0, muzzle toward +Z. Grip, Support and Muzzle are empty nodes",
+      "example":{"style":"drum","body":"blue"},
+      "parameters":{
+        "style":{"enum":["pistol","drum","long"],"default":"pistol"},
+        "body":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"orange"},
+        "panel":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"white"},
+        "trim":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"black"},
+        "tip":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"orange"},
+        "foam":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"blue"},
+        "trigger":{"min":0,"max":1,"default":0,"unit":"ratio"},
+        "slide":{"min":0,"max":1,"default":0,"unit":"ratio"},
+        "turn":{"integer":true,"min":0,"max":360,"default":0,"when":{"style":["drum"]}},
+        "meshes":{"enum":["parts","merged"],"default":"parts"},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
+    "blasterGear": {
+      "origin":"lowest point on Y=0. A dart lies with its tip toward +Z, a bandolier hangs facing +Z from its Hook node, goggles face +Z",
+      "example":{"item":"bandolier","colour":"blue"},
+      "parameters":{
+        "item":{"enum":["dart","bandolier","goggles"],"default":"dart"},
+        "colour":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"yellow","when":{"item":["bandolier","goggles"]}},
+        "foam":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"blue","when":{"item":["dart","bandolier"]}},
+        "tip":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"orange","when":{"item":["dart","bandolier"]}},
+        "darts":{"integer":true,"min":0,"max":24,"default":14,"when":{"item":["bandolier"]}},
+        "drop":{"min":0.3,"max":0.8,"default":0.5,"when":{"item":["bandolier"]}},
+        "strap":{"enum":["flat","worn","none"],"default":"flat","when":{"item":["goggles"]}},
+        "lens":{"enum":["clear","smoke","yellow"],"default":"smoke","when":{"item":["goggles"]}},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
+    "lightSabre": {
+      "origin":"centre of the pommel on Y=0, upright, its button toward +Z. Grip and Mouth are empty nodes",
+      "example":{"glow":"green"},
+      "parameters":{
+        "grip":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"black"},
+        "button":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"red"},
+        "glow":{"type":"colour","enum":["orange","blue","yellow","red","green","teal","purple","pink","white","grey","black"],"default":"blue"},
+        "blade":{"min":0,"max":1,"default":1,"unit":"ratio"},
+        "reach":{"min":0.3,"max":1,"default":0.75},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "glass": {
       "origin":"centre of base, on Y=0, handle toward +X",
       "example":{"shape":"belgian","height":0.18},
@@ -1118,6 +1162,13 @@
     {"name":"Tabby cat","path":"examples/tabby-cat.glb","kind":"cat","aliases":["cat","shorthair"],"options":{"motions":"all"}},
     {"name":"Sleeping maine coon","path":"examples/sleeping-maine-coon.glb","kind":"cat","aliases":["cat","long-haired"],"options":{"breed":"maine-coon","pose":"sleeping"}},
     {"name":"Kitten","path":"examples/kitten.glb","kind":"cat","aliases":["cat"],"options":{"age":"kitten","coat":"red-tabby-and-white","pose":"sitting"}},
+    {"name":"Foam-dart pistol","path":"examples/blaster-pistol.glb","kind":"blaster","aliases":["toy gun","dart gun"],"options":{}},
+    {"name":"Foam-dart drum blaster","path":"examples/blaster-drum.glb","kind":"blaster","aliases":["toy gun","dart gun","revolver"],"options":{"style":"drum","body":"blue"}},
+    {"name":"Foam-dart long blaster","path":"examples/blaster-long.glb","kind":"blaster","aliases":["toy gun","dart gun","rifle"],"options":{"style":"long","body":"yellow","panel":"black"}},
+    {"name":"Foam dart","path":"examples/foam-dart.glb","kind":"blasterGear","aliases":["bullet","toy"],"options":{}},
+    {"name":"Dart bandolier","path":"examples/dart-bandolier.glb","kind":"blasterGear","aliases":["ammo belt","toy"],"options":{"item":"bandolier"}},
+    {"name":"Toy goggles","path":"examples/toy-goggles.glb","kind":"blasterGear","aliases":["safety goggles","eyewear"],"options":{"item":"goggles","strap":"worn"}},
+    {"name":"Light sabre","path":"examples/light-sabre.glb","kind":"lightSabre","aliases":["lightsaber","laser sword","toy"],"options":{}},
     {"name":"Stemmed goblet","path":"examples/goblet.glb","kind":"glass","tags":["glass","beer"],"options":{"shape":"belgian","height":0.153}},
     {"name":"Irish coffee glass","path":"examples/irish.glb","kind":"glass","tags":["glass","coffee"],"options":{"shape":"irish"}},
     {"name":"Beer mug","path":"examples/beer-mug.glb","kind":"glass","tags":["glass","beer"],"options":{"shape":"beerMug"}},

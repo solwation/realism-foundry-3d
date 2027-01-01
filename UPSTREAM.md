@@ -28,7 +28,7 @@ Clock alone selects the lightweight canvas dial. Grip closes the hand of a host'
 Three.js. Glass selects the
 profiles and the handle, which need only Three.js. Materials alone selects
 the texture generators. Timber selects the weathered board finish and
-needs only Three.js. Drink holds the drinks with the glasses and cups that they fill. Espresso holds the machine with its grinder and jug, and espressoActions adds the coffee that runs from it. Surfaces holds the floors, worktops, panelling and coffered ceiling. Dog holds the five breeds with their skeleton and poses. Cat holds seven breeds and their kittens on the same skeleton. Duck holds the mallards with their plumage, skeleton and moves. A static art pipeline can instead keep a recipe and
+needs only Three.js. Drink holds the drinks with the glasses and cups that they fill. Espresso holds the machine with its grinder and jug, and espressoActions adds the coffee that runs from it. Surfaces holds the floors, worktops, panelling and coffered ceiling. Dog holds the five breeds with their skeleton and poses. Cat holds seven breeds and their kittens on the same skeleton. Toys holds the foam-dart blasters with their gear and the light sabre. Duck holds the mallards with their plumage, skeleton and moves. A static art pipeline can instead keep a recipe and
 regenerate the GLB with the pinned release.
 
 ## Pick up collective improvements

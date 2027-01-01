@@ -158,6 +158,18 @@ export function movingParts(kind, options, root) {
     const deep = button && button.userData.rest - button.userData.travel - button.position.y, press = v => v % 1 ? deep * Math.sin(Math.PI * v) : 0
     if (button) part(['Button', 'Dome'], 'Ring the bell', 0, lifting('Button', press), { once: .4, sound: 'bell' })
   }
+  if (kind === 'blaster') {
+    const along = (name, axis, share) => { const node = find(name), from = node?.position[axis]; return v => { if (node) node.position[axis] = from + node.userData.travel * share(v) } }
+    const back = clamp(options.slide ?? 0), pulled = clamp(options.trigger ?? 0), spin = turning('Drum', 'rotateZ', TAU)
+    part('Slide', 'Slide', back, along('Slide', 'z', v => v - back), { states: ['forward', 'back'] })
+    part('Trigger', 'Trigger', 0, along('Trigger', 'z', v => Math.sin(Math.PI * clamp(v)) * (v < 1 ? 1 : 0) * (1 - 2 * pulled)), { once: .45 })
+    part('Drum', 'Drum', 0, spin, { once: 1.8 })
+    part('Clip', 'Clip', 0, along('Clip', 'y', v => v), { states: ['in', 'out'] })
+  }
+  if (kind === 'lightSabre') {
+    const blade = find('Blade'), from = blade?.scale.y ?? 0
+    if (blade) part(['Button', 'Blade'], 'Blade', from > .001 ? from : 0, v => { blade.scale.y = Math.max(1e-4, v); blade.visible = v > 0 }, { states: ['off', 'on'], pull: false })
+  }
   if (kind === 'chalkboard') {
     const strut = find('Strut')
     if (strut) hinged('Strut', 'Strut', 'rotateX', strut.userData.folded - strut.userData.open, ['out', 'folded'])

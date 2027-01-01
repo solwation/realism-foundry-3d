@@ -7,14 +7,15 @@ import * as T from 'three'
 export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
   const size = bounds.getSize(new T.Vector3())
   const target = bounds.getCenter(new T.Vector3())
-  const sideView = ['dog', 'cat', 'duck', 'pony'].includes(kind)
+  const sideView = ['dog', 'cat', 'duck', 'pony', 'blaster'].includes(kind) || (kind === 'blasterGear' && (params.item ?? 'dart') === 'dart')
+  const slim = kind === 'lightSabre' || (kind === 'blasterGear' && params.item === 'bandolier')
   // A long suspension leaves little of the shade visible at the usual distance.
   const tallPendant = kind === 'lamp' && (params.style ?? 'pendant') === 'pendant' && size.y > 4 * size.x
   const strand =
     (kind === 'oktoberfest' && ['hops', 'bunting', 'arch'].includes(params.piece)) ||
     (kind === 'winter' && ['lights', 'garland'].includes(params.piece)) ||
     (kind === 'summer' && ['flags', 'garland'].includes(params.piece))
-  const distance = kind === 'human' || kind === 'child' || strand ? 1.95 : tallPendant ? 1.8 : 2.65
+  const distance = kind === 'human' || kind === 'child' || strand ? 1.95 : slim ? 1.7 : tallPendant ? 1.8 : 2.65
   const d = sideView
     ? Math.max(size.y, (size.z * .75 + size.x * .65) / aspect) * 1.95
     : Math.max(size.y, size.x / aspect, size.z) * distance

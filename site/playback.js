@@ -121,6 +121,13 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     demo('Swivel horn', ...swing(/^Horn$/))
   }
   if (kind === 'bell') demo('Press button', ...swing())
+  if (kind === 'blaster') {
+    demo('Pull the trigger', ...swing(/^Trigger$/))
+    demo('Prime', ...swing(/^Slide$/))
+    demo('Turn the drum', ...swing(/^Drum$/))
+    demo('Drop the clip', ...swing(/^Clip$/))
+  }
+  if (kind === 'lightSabre') demo('Blade on and off', ...swing())
   if (kind === 'chalkboard') {
     demo('Fold strut', ...swing(/^Strut$/))
     demo('Swing on hook', ...swing(/^Board$/))
