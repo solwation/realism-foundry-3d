@@ -212,7 +212,7 @@ export const squintLines = lines => ({ ...lines, lower: lines.lower.map((y, i) =
 /** How the lids shade a place on the eyeball: [light left, how red]. The lashes and the brow keep light off the top. */
 export function lidShade(lines, across, up) {
   const upper = lidAt(lines.upper, across), lower = lidAt(lines.lower, across), corner = min(across - lines.inner, lines.outer - across)
-  const shade = (1 - .5*(1 - ease(upper - up, -.4, 3.4)))*(1 - .2*(1 - ease(up - lower, -.3, 1.8)))*(1 - .3*(1 - ease(corner, 0, 6)))
+  const shade = (1 - .72*(1 - ease(upper - up, -.4, 4.8)))*(1 - .2*(1 - ease(up - lower, -.3, 1.8)))*(1 - .42*(1 - ease(corner, 0, 7)))
   return [shade, .5*(1 - ease(across - lines.inner, 0, 5.5)) + .12*(1 - ease(lines.outer - across, 0, 4)) + .1*(1 - ease(up - lower, 0, 2))]
 }
 
@@ -311,8 +311,8 @@ export const lipLine = across => run(lipPart, abs(across))
 export function lipAt([x, y, z]) {
   const across = abs(x)
   if (across > 27 || y > -58 || y < -88 || z < 8) return null
-  const top = run(lipTop, across), part = run(lipPart, across), base = run(lipBase, across), end = 1 - ease(across, 22.2, 24.2)
-  const red = ease(top - y, -.6, .8)*ease(y - base, -1, 1.6)*end
+  const top = run(lipTop, across), part = run(lipPart, across), base = run(lipBase, across), end = 1 - ease(across, 18, 24.2)
+  const red = ease(top - y, -1.6, 3.9)*ease(y - base, -2, 5)*end
   // The line is drawn where the lower lip comes up under the upper one.
   const line = bump(y - part + .7, 1.25)*(1 - ease(across, 22.5, 25.5))*(.75 + .25*ease(across, 12, 22))
   return { red, line, lower: y < part - .6, edge: ease(min(top - y, y - base), 0, 2.2) }

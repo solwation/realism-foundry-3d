@@ -2393,10 +2393,12 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **headWidth**, **headLength**, **jaw**, **eyeSize**, **eyeOpening**, **noseSize**, **noseWidth**,
   **noseBridge**, **noseTip**, **ears** and **brows** vary the face from −1 to 1. 0 is the middle for
   that figure.
-  - **eyeOpening** moves the lids over an eye that keeps its size: 1 sets them 28% wider apart and −1
-    brings them up to 28% closer. A narrow eye stops where a lid would hide the pupil, so it
-    narrows by 14–28% (7–24% at low detail). Where the upper lid already hangs low, as with age, the
-    lower one rises instead. Lashes, tears, blinks and the live gaze start from the new lids.
+  - **eyeOpening** slides the lids over an eye that keeps its size. At 0 they rest 27% of
+    the way from the original opening toward the narrow end. The endpoints stay the same.
+    At 1 the lids are 28% farther apart than in the base shape. At −1 they move up to
+    28% closer, stopping before a lid would hide the pupil. Where the upper lid already
+    hangs low, the lower one rises instead. Lashes, tears, blinks and the live gaze
+    start from the new lids. The upper lid shades the iris and the white beneath it.
   - **noseBridge** arches the bridge up to 4 mm forward at 1 and hollows it up to 2.5 mm at −1.
     **noseTip** lifts the tip up to 5 mm at 1 and lowers it as much at −1. Glasses, a moustache and
     the expressions follow the nose.
@@ -2538,6 +2540,11 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   **seed** draws a new random one, and the same seed always gives the same skin.
   **pores**, **freckles**, **moles** and **blotches** set how much there is of each. Lines
   come with **age**. A saved skin has its own pores and lines, and takes the rest on top.
+  At high detail a roughness map gives the forehead, nose and lips a narrower highlight.
+  Random skin also has a tangent-space normal map for pores, fine lines and lip creases.
+  Freckles and moles change pigment alone. Saved and supplied maps keep their own surface
+  detail. Low detail paints the face in the existing colour map, with no extra textures
+  for skin relief or oil. Skin tone leaves the mesh, rig and facial movements unchanged.
 - **stand** is `flat`, `ramp` (12°), `step` (one foot on an 18 cm tread) or `seat`. `ramp`
   and `step` add a separate `Ground` mesh, and `seat` a round `Seat` that you can hide. The
   ramp lifts the whole figure about 9 cm.

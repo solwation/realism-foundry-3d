@@ -178,6 +178,13 @@ node tools/make.js dog beagle.glb
 node tools/make.js dog sleeping-spitz.glb '{"breed":"spitz","pose":"sleeping","collar":"teal"}'
 ```
 
+The close-up skin finish, lip creases and lid shading are procedural. The normal
+map of a random skin uses the same pores and folds as its colour map. Visual
+checks used photographs of [fine pores](https://unsplash.com/photos/a-close-up-of-a-woman-with-freckles-on-her-face-fEhkhCbIdLQ),
+[forehead and nose highlights](https://images.unsplash.com/photo-1738010115468-ffb31eb7ffb4)
+and [age lines](https://images.unsplash.com/photo-1668185380754-f84fe36e8bf4).
+These were viewing references only. No pixels or measurements from them enter the assets.
+
 The saved skins come from the MakeHuman community asset packs
 [skins01](https://static.makehumancommunity.org/assets/assetpacks/skins01.html) and
 [skins02](https://static.makehumancommunity.org/assets/assetpacks/skins02.html).

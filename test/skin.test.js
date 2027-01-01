@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { faceSurface, human, savedSkin, skinLayout, skinMap, skinNames } from '../src/people.js'
 import { byteGain, gainByte } from '../src/skin-map.js'
+import { lidShade, lipAt } from '../src/face-detail.js'
 import { photoViews, pointAt, skinFromPhotos } from '../src/skin-photo.js'
 
 const mean = map => { let s = 0; for (let i = 0; i < map.data.length; i += 4) s += Math.log(byteGain(map.data[i + 1])); return s/(map.data.length/4) }
@@ -150,4 +151,57 @@ test('no triangle of the skin stretches over the map', () => {
 test('a beard never paints the neck', () => {
   const { data, width } = human({ beard: 'full', hairColour: 'black', pores: 0, freckles: 0, moles: 0, blotches: 0 }).root.getObjectByName('Skin').material.map.image
   for (let k = 0; k < 16*width; k++) for (let c = 0; c < 3; c++) assert.ok(Math.abs(data[4*k + c] - plain) <= 2)
+})
+
+test('skin relief follows pores and folds, independently of pigment and the nail swatch', () => {
+  const skin = options => human({ hair: 'none', ...options }).root.getObjectByName('Skin').material
+  const plain = skin({ age: 25, pores: 0 }), young = skin({ age: 25 }), older = skin({ age: 78, pores: 0 })
+  const at = (x, y) => 4*(Math.floor((y - skinLayout.from)*512/250)*512 + 256 + x)
+  const slopes = (material, y) => {
+    const data = material.normalMap.image.data
+    let count = 0
+    for (let i = at(0, y); i < at(0, y + 15); i += 4) if (data[i] !== 128 || data[i+1] !== 128) count++
+    return count
+  }
+  assert.equal(slopes(plain, 29), 0)
+  assert.ok(slopes(young, 29) > 500 && slopes(older, 29) > 500)
+  assert.ok(slopes(plain, -80) > 100)
+  const finish = young.roughnessMap.image.data
+  assert.ok(finish[at(0, -22)+1] < 190 && finish[at(0, 33)+1] < 205)
+  assert.ok(finish[at(90, -32)+1] > 240)
+  assert.equal(young.metalness, 0)
+  const painted = skin({ age: 25, freckles: 1, skin: 'deep', nails: '#771125' })
+  for (const key of ['normalMap', 'roughnessMap']) {
+    const { width, height, data } = painted[key].image
+    assert.equal(width, painted.map.image.width)
+    assert.equal(height, painted.map.image.height)
+    assert.deepEqual(data.subarray(0, 512*512*4), young[key].image.data)
+  }
+  const low = skin({ detail: 'low' })
+  assert.equal(low.normalMap, null)
+  assert.equal(low.roughnessMap, null)
+})
+
+test('skin tone leaves eye centres, neck, rig and every facial target in place at both details', () => {
+  for (const detail of ['high', 'low']) {
+    const make = skin => human({ detail, skin, hair: 'none', skeleton: 'humanoid', expressions: 'live' }).root
+    const base = make('fair'), changed = make('deep')
+    const eyes = base.getObjectByName('Eyes').geometry.attributes.position
+    const spacing = eyes.getX(0) - eyes.getX(eyes.count/2)
+    assert.ok(spacing > .05 && spacing < .08)
+    for (const name of ['Eyes', 'Skin', 'Shirt']) {
+      const a = base.getObjectByName(name).geometry, b = changed.getObjectByName(name).geometry
+      for (const key of ['position', 'skinIndex', 'skinWeight']) assert.deepEqual(a.attributes[key].array, b.attributes[key].array)
+      assert.deepEqual(a.morphAttributes.position?.map(t => t.array), b.morphAttributes.position?.map(t => t.array))
+    }
+  }
+})
+
+test('the lip boundary fades over several millimetres and the upper lid shades the eye', () => {
+  const lip = y => lipAt([0, y, 15]).red
+  assert.ok(lip(-61) === 0 && lip(-63.5) > 0 && lip(-63.5) < lip(-65) && lip(-65) < lip(-68))
+  assert.ok(lip(-78) > lip(-80) && lip(-80) > lip(-82) && lip(-82) > 0 && lip(-85) === 0)
+  const lines = { inner: -13, outer: 13, upper: Array(64).fill(4), lower: Array(64).fill(-5) }
+  const shade = y => lidShade(lines, 0, y)[0]
+  assert.ok(shade(4) < .35 && shade(4) < shade(2) && shade(2) < shade(0) && shade(0) > .9)
 })

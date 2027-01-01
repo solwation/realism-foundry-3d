@@ -588,9 +588,13 @@ export function* paintNails({ geometry, material }, polish, skin, spent) {
   const { map } = material, { data, width, height } = map.image
   const side = 192, w = max(width, side), h = height + side + 8
   const rgb = new Uint8Array(4*w*h), finish = new Uint8Array(4*w*h).fill(255)
+  const relief = material.normalMap && new Uint8Array(rgb.length)
+  if (relief) for (let k = 0; k < relief.length; k += 4) relief.set([128, 128, 255, 255], k)
   for (let y = 0; y < height + 8; y++) {
     const row = min(y, height - 1)*width*4
     rgb.set(data.subarray(row, row + width*4), y*w*4)
+    if (relief) relief.set(material.normalMap.image.data.subarray(row, row + width*4), y*w*4)
+    if (material.roughnessMap) finish.set(material.roughnessMap.image.data.subarray(row, row + width*4), y*w*4)
     for (let x = width; x < w; x++) rgb.set(data.subarray(row+4*width-4, row+4*width), 4*(y*w+x))
   }
   const shade = skin.clone()
@@ -610,7 +614,9 @@ export function* paintNails({ geometry, material }, polish, skin, spent) {
     for (let k = start; k < start + 4*(w - side); k += 4) rgb.copyWithin(k, start-4, start)
   }
   map.image = { data: rgb, width: w, height: h }
-  material.roughnessMap = material.metalnessMap = Object.assign(new DataTexture(finish, w, h), {
+  if (relief) material.normalMap.image = { data: relief, width: w, height: h }
+  if (material.roughnessMap) material.roughnessMap.image = { data: finish, width: w, height: h }
+  else material.roughnessMap = material.metalnessMap = Object.assign(new DataTexture(finish, w, h), {
     magFilter: map.magFilter, minFilter: map.minFilter, generateMipmaps: true, needsUpdate: true
   })
 
