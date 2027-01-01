@@ -156,6 +156,32 @@ test('the worm screws along its own thread, and is drawn out without turning', (
   near(position(worm).y, .065 - .049 * .3)
 })
 
+test('the scoop is one sheet from side to side, and the back stands up between them', () => {
+  for (const detail of ['low', 'high']) {
+    const { root } = scoop({ detail }), { position, normal } = root.getObjectByName('Pan').geometry.attributes, p = new Vector3(), n = new Vector3()
+    // It lies tipped. The flat back faces along the handle, and up is square to that and to the side.
+    const end = [...Array(position.count).keys()].reduce((a, b) => position.getZ(b) < position.getZ(a) ? b : a), back = new Vector3().fromBufferAttribute(normal, end), up = new Vector3(1, 0, 0).cross(back).multiplyScalar(-1)
+    if (up.y < 0) up.negate()
+    const all = Array.from({ length: position.count }, (_, i) => p.fromBufferAttribute(position, i) && [p.x, p.dot(up), p.dot(back), n.fromBufferAttribute(normal, i).dot(back)])
+    const far = Math.max(...all.map(v => v[2])), at = all.filter(v => v[2] > far - .004), front = all.filter(v => v[2] < far - .03), rim = Math.max(...front.map(v => v[1]))
+    assert.ok(Math.max(...at.map(v => v[1])) > rim + .009, 'the same sheet rises at the back, ' + detail)
+    // From the middle out to the sides its top only falls: no notch. The few corners at low detail cannot tell.
+    const tops = Array.from({ length: 8 }, (_, k) => Math.max(...at.filter(v => Math.abs(v[0]) >= k * .003 && Math.abs(v[0]) < (k + 2) * .003 + .002).map(v => v[1])))
+    if (detail === 'high') for (let k = 1; k < tops.length; k++) assert.ok(tops[k] <= tops[k - 1] + 1e-6 && tops[k] > rim - .002, 'a notch in the back, ' + detail)
+  }
+})
+
+test('the walnut handle has a grain, and the print stays sharp seen from the side', () => {
+  const grip = o => corkscrew(o).root.getObjectByName('Grip'), { map } = grip({}).material, tones = new Set(map.image.data.filter((_, i) => i % 4 === 0))
+  assert.ok(tones.size > 20)
+  // No seam where the picture meets itself round the handle.
+  const { width, height, data } = map.image, step = (x, y, to) => Math.abs(data[4 * (y * width + x)] - data[4 * (y * width + to)])
+  const mean = (a, b) => Array.from({ length: height }, (_, y) => step(a, y, b)).reduce((x, y) => x + y) / height
+  assert.ok(mean(width - 1, 0) < 2 * mean(60, 61) + 6)
+  for (const o of [{ detail: 'low' }, { handle: 'brass' }]) assert.notEqual(grip(o).material.map?.name, 'turned wood')
+  assert.ok(coaster().root.children[0].material.map.anisotropy > 1)
+})
+
 test('a plain coaster has no picture, and its sides can be chosen', () => {
   for (const detail of ['low', 'high']) {
     const [printed] = coaster({ detail }).root.children, [plain] = coaster({ detail, print: 'none' }).root.children
@@ -165,7 +191,7 @@ test('a plain coaster has no picture, and its sides can be chosen', () => {
     near(bounds(plain).max.y, .003)
   }
   assert.equal(triangles(coaster({ print: 'none', segments: 28 }).root), 28 * 4)
-  assert.equal(triangles(coaster({ print: 'none' }).root), 40 * 4)
+  assert.equal(triangles(coaster({ print: 'none' }).root), 96 * 4)
 })
 
 test('the dash bottle has the bar wrap and an open brass insert', () => {
@@ -218,7 +244,7 @@ test('printed board has antialiased gold, two cut plies and a growing wet footpr
     assert.notDeepEqual(normalMap.image.data, wet.material.normalMap.image.data)
     near(bounds(wet).min.y, 0)
     near(bounds(wet).max.y, .003)
-    assert.equal(triangles(wet), (detail === 'low' ? 16 : 40) * 4)
+    assert.equal(triangles(wet), (detail === 'low' ? 16 : 96) * 4)
   }
 })
 

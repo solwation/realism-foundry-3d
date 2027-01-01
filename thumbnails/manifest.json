@@ -95,15 +95,15 @@
     },
     "examples/coaster.glb": {
       "thumbnail": "thumbnails/coaster.webp",
-      "hash": "e0f18777555ec51e6ea89e08a6d69a25"
+      "hash": "2a987672166a03f6ec79cd009434c5f7"
     },
     "examples/corkscrew-rack.glb": {
       "thumbnail": "thumbnails/corkscrew-rack.webp",
-      "hash": "f7df1f5b94dad69d3f0e2da43cea6cb3"
+      "hash": "d23309d0f59d3b104b785ff3d85636b0"
     },
     "examples/corkscrew.glb": {
       "thumbnail": "thumbnails/corkscrew.webp",
-      "hash": "0b3394e280cf5d27f8de212d197a15cd"
+      "hash": "cd97a8435745c202911aaf5910e5c756"
     },
     "examples/counter-front.glb": {
       "thumbnail": "thumbnails/counter-front.webp",
@@ -235,7 +235,7 @@
     },
     "examples/scoop.glb": {
       "thumbnail": "thumbnails/scoop.webp",
-      "hash": "5bee937d6fbb13b8ba6c223c7d25406b"
+      "hash": "53fae413fa8928c63ecbb23ef5923821"
     },
     "examples/secretary-computer.glb": {
       "thumbnail": "thumbnails/secretary-computer.webp",

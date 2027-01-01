@@ -1,6 +1,6 @@
 import {
   Box3, Color, CylinderGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter,
-  Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3
+  Mesh, MeshStandardMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, Vector2, Vector3
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { TEETH, bar, cutPlate, gearOutline, mesher, rackLine, rounded, turnedMetal, wire } from './metalwork.js'
@@ -158,7 +158,7 @@ export function strainer({ detail = 'high', finish = 'steel' } = {}) {
   return { root, seat }
 }
 
-// A round-backed pan with a rolled rim, and a mounting plate for the turned handle. It lies open side up, on the end of the handle and the heel of the pan.
+// A pan pressed in one piece, whose back rises in an arch between its sides, with a rolled rim all the way round and the turned handle welded on. It lies open side up, on the end of the handle and the heel of the pan.
 export function scoop({ length = .122, finish = 'steel', detail = 'high' } = {}) {
   if (!Number.isFinite(length) || length < .06 || length > .18) throw RangeError('Check length')
   const root = group('Ice scoop'), low = compact(detail), surface = metal(finish, low)
@@ -168,30 +168,46 @@ export function scoop({ length = .122, finish = 'steel', detail = 'high' } = {})
 
   // Round the pan from rim to rim, with the front edge drawn back toward both rims.
   const m = mesher(), half = Math.acos(roll / radius), columns = low ? 8 : 40, drawn = .009
+  // The top of the back: how high it is at x, and how far round a circle about the axis stays under it.
+  const arch = .0105, top = x => -roll + (arch + roll) * (.5 + .5 * Math.cos(Math.PI * Math.min(1, Math.abs(x) / (radius * Math.sin(half)))))
+  const reach = r => {
+    let from = half, to = Math.PI
+    for (let i = 0; i < 40; i++) { const a = (from + to) / 2; if (-r * Math.cos(a) < top(r * Math.sin(a))) from = a; else to = a }
+    return from
+  }
   const round = Array.from({ length: columns + 1 }, (_, i) => {
     const a = Math.PI * (i / columns - .5), s = Math.sin(a), t = Math.sign(s) * Math.abs(s) ** (2 / 2.6)
-    return { angle: half * t, front: handle + length - lip - drawn * (1 - Math.max(0, Math.cos(a)) ** (2 / 2.6)) }
+    return { turn: t, front: handle + length - lip - drawn * (1 - Math.max(0, Math.cos(a)) ** (2 / 2.6)) }
   })
   // From the front edge along the wall, round the heel and up the back: distance from the axis, z and the normal.
   const bends = low ? 1 : 7, line = [[radius, null, 1, 0], ...Array.from({ length: bends + 1 }, (_, i) => {
     const a = Math.PI / 2 * i / bends, c = Math.cos(a), s = Math.sin(a)
     return [radius - heel + heel * c, handle + heel - heel * s, c, -s]
-  }), ...(low ? [] : [[.0155, handle, 0, -1]]), [.004, handle, 0, -1]]
-  const spot = ([r, z, out, along], { angle, front }, deep = 0) => {
+  })]
+  const wide = new Map(line.map(row => [row, row[1] === null ? half : reach(row[0])]))
+  const spot = (row, { turn, front }, deep = 0) => {
+    const [r, z, out, along] = row, angle = turn * wide.get(row)
     const x = Math.sin(angle), y = -Math.cos(angle), d = r - deep * out
     return [[d * x, d * y, (z ?? front) - deep * along], [out * x, out * y, along]]
   }
+  const side = (radius - heel) * Math.sin(wide.get(line.at(-1))), many = low ? 4 : 20, ridge = Array.from({ length: many + 1 }, (_, i) => side * Math.cos(Math.PI * i / many))
   for (const [deep, face] of [[0, 1], [sheet, -1]]) {
     const rows = line.map(row => round.map(at => { const [p, n] = spot(row, at, deep); return m.put(p, n.map(x => face * x)) }))
     for (let i = 1; i < rows.length; i++) m.strip(...(face > 0 ? [rows[i], rows[i - 1]] : [rows[i - 1], rows[i]]))
+    // The flat back, up to the arch.
+    const flat = [...round.map(at => spot(line.at(-1), at, deep)[0]), ...ridge.slice(1, -1).map(x => [x, top(x), handle + deep])], put = flat.map(p => m.put(p, [0, 0, -face]))
+    for (const ids of ShapeUtils.triangulateShape(flat.map(([x, y]) => new Vector2(x, y)), [])) {
+      const [a, b, c] = ids.map(i => flat[i]), left = (b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0])
+      m.index.push(...(left === face < 0 ? ids : [ids[0], ids[2], ids[1]]).map(i => put[i]))
+    }
   }
-  // Roll the edge inward all the way round, thinner where the front digs in and where it goes under the plate.
-  const back = row => row[0] > .005 ? roll : .6 * sheet
-  const edge = [...line.slice(1).reverse().map(row => [spot(row, round[0]), back(row)]),
-    ...round.map((at, i) => [spot(line[0], at), lip + (roll - lip) * Math.abs(2 * i / columns - 1) ** 3]), ...line.slice(1).map(row => [spot(row, round[columns]), back(row)])]
+  // Roll the edge inward all the way round from the top of the arch and back to it, thinner where the front digs in.
+  const open = line.slice(1), over = ridge.slice(1, -1).map(x => [[[x, top(x), handle], [0, 0, -1]], roll]), apex = many / 2 - 1
+  const edge = [...over.slice(apex), ...[...open].reverse().map(row => [spot(row, round[0]), roll]),
+    ...round.map((at, i) => [spot(line[0], at), lip + (roll - lip) * Math.abs(2 * i / columns - 1) ** 3]), ...open.map(row => [spot(row, round[columns]), roll]), ...over.slice(0, apex + 1)]
   let last
   edge.forEach(([[p, n], b], i) => {
-    const [from] = edge[Math.max(0, i - 1)][0], [to] = edge[Math.min(edge.length - 1, i + 1)][0], d = new Vector3(...to).sub(new Vector3(...from))
+    const [from] = edge[i ? i - 1 : edge.length - 2][0], [to] = edge[i < edge.length - 1 ? i + 1 : 1][0], d = new Vector3(...to).sub(new Vector3(...from))
     const up = new Vector3(...n), out = d.cross(up).normalize(), steps = low ? 2 : 9, end = TAU - Math.acos(1 - sheet / b)
     const ring = Array.from({ length: steps + 1 }, (_, k) => {
       const a = (low ? Math.PI : end) * k / steps, normal = up.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a))
@@ -201,9 +217,9 @@ export function scoop({ length = .122, finish = 'steel', detail = 'high' } = {})
     last = ring
   })
   add(root, 'Pan', m.geometry(), surface)
-  const plate = mesher(), mount = rounded([[-.0165, -.0125, .012], [.0165, -.0125, .012], [.0165, 0, .004], [.0115, .0105, .01], [-.0115, .0105, .01], [-.0165, 0, .004]], { closed: true, miss: low ? 1e-3 : 3e-5 })
-  cutPlate(plate, mount, handle - .0006, handle + sheet + .0005, { edge: low ? 0 : .0004 })
-  add(root, 'Back', plate.geometry(), surface)
+  // The weld round the handle.
+  const weld = turnedMetal([[0, 0], [.0094, 0, .0004], [.0099, .0007, .0006], [.0101, .0013], [0, .0013]], low ? 9 : 36)
+  add(root, 'Back', weld.rotateX(Math.PI / 2).translate(0, 0, handle - .0012), surface)
   if (surface.map) for (const mesh of root.children) steelUV(mesh.geometry, 'length')
 
   // Tip it until handle and pan are equally low.
@@ -224,6 +240,32 @@ export function scoop({ length = .122, finish = 'steel', detail = 'high' } = {})
   const { min, max } = new Box3().setFromObject(root, true)
   for (const mesh of root.children) mesh.geometry.translate(0, -min.y, -(max.z + min.z) / 2)
   return { root }
+}
+
+// Turned wood: the rings of a tree whose middle runs beside the handle, cut by its round shape. Painted on the lathe's own
+// picture, where the columns go round and the rows along, and darker or lighter than the wood's own colour.
+function turnedWood(geometry, size) {
+  const { points } = geometry.parameters, rows = points.length, map = paperMap(size), { data } = map.image, { position, uv } = geometry.attributes
+  const long = Array.from({ length: rows }, (_, i) => i && Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y))
+  for (let i = 1; i < rows; i++) long[i] += long[i - 1]
+  for (let i = 0; i < position.count; i++) uv.setXY(i, uv.getX(i), long[i % rows] / long[rows - 1])
+  let seed = 41, row = 1
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32, pores = Float32Array.from({ length: size }, random)
+  for (let y = 0; y < size; y++) {
+    const along = (y + .5) / size * long[rows - 1]
+    while (row < rows - 1 && long[row] < along) row++
+    const t = (along - long[row - 1]) / Math.max(1e-9, long[row] - long[row - 1]), r = points[row - 1].x + (points[row].x - points[row - 1].x) * t, h = points[row - 1].y + (points[row].y - points[row - 1].y) * t
+    for (let x = 0; x < size; x++) {
+      const a = TAU * (x + .5) / size, px = r * Math.sin(a), pz = r * Math.cos(a)
+      const from = Math.hypot(px - .013 - .0035 * Math.sin(38 * h), pz + .005 + .002 * Math.sin(61 * h + 1)) + .00025 * Math.sin(190 * h + 3 * px / .01)
+      const ring = (from / .0019) % 1, late = ring ** 3
+      // Short dark pores lie along the wood.
+      const pore = pores[(x * 7 + Math.floor(h * 900 + 9 * pores[x]) * 131) % size] > .9 ? .1 : 0
+      const tone = Math.min(1, Math.max(0, .84 - .24 * late - pore * (1 - .5 * late) + .05 * Math.sin(from * 900)))
+      data.set([255 * tone, 255 * tone ** 1.12, 255 * tone ** 1.25, 255], 4 * (y * size + x))
+    }
+  }
+  return Object.assign(map, { name: 'turned wood', colorSpace: SRGBColorSpace, wrapS: RepeatWrapping, anisotropy: 4 })
 }
 
 // A rack between grip and worm: grooved all round, so it can turn while the arms hold it. At drive 0
@@ -274,6 +316,8 @@ export function corkscrew({ detail = 'high', handle = 'walnut', shaft = 'none', 
   } else add(worm, 'Spiral', mergeGeometries([helix.geometry(), grooved]), steel)
   const grip = mm([[0, 8.6], [6.4, 8.6], [8.4, 9.6, .8, 24], [8.4, 11.8, .8, 24], [6.5, 13.4, 1.4], [8.2, 17, 8], [13.6, 31, 26], [14.8, 45, 40], [14.8, 59, 40],
     [13.2, 80, 40], [9.6, 95.6, 13], [4.5, 100, 7], [0, 100]])
+  const turned = !low && handle === 'walnut'
+  if (turned) { wood.map = turnedWood(grip, 256); wood.color.multiplyScalar(1.45) }
   add(worm, 'Grip', grip.translate(0, top, 0), wood)
   add(root, 'Bell', mm([[16.6, 0], [18.5, 0, 1], [18.5, 4, 1.4], [17.3, 5.6, 1.2], [17.3, 14, 1.1], [13, 14, .8], [13, 10.6, 1.5], [16.2, 0, .3], [16.6, 0]]), steel)
   // Two cheeks hold the pins. The gears turn between them, clear of the rack that runs through the middle.
@@ -301,7 +345,7 @@ export function corkscrew({ detail = 'high', handle = 'walnut', shaft = 'none', 
     add(arm, 'Lever', lever.geometry().rotateZ(.23 - Math.PI / 2).rotateY(turn), steel)
     return arm
   })
-  for (const { geometry } of root.getObjectsByProperty('isMesh', true)) steelUV(geometry, geometry.parameters?.points ? 'turned' : 'sheet')
+  for (const { name, geometry } of root.getObjectsByProperty('isMesh', true)) if (!turned || name !== 'Grip') steelUV(geometry, geometry.parameters?.points ? 'turned' : 'sheet')
   if (!rack) return { root, arms, worm }
   const pose = rackMotion(worm, arms)
   pose(drive)
@@ -414,7 +458,7 @@ export function coaster({ detail = 'high', wet = 0, print = 'rosette', segments 
   if (!['rosette', 'none'].includes(print)) throw RangeError('Check print')
   if (segments !== null && (!Number.isInteger(segments) || segments < 8 || segments > 128)) throw RangeError('Check segments')
   const root = group('Coaster'), low = compact(detail)
-  const disc = new CylinderGeometry(.048, .048, .003, segments ?? (low ? 16 : 40))
+  const disc = new CylinderGeometry(.048, .048, .003, segments ?? (low ? 16 : 96))
   const { normal, uv } = disc.attributes
   const paper = new MeshStandardMaterial({ name: 'Paper', roughness: .8 })
   if (print === 'rosette') {
@@ -426,7 +470,9 @@ export function coaster({ detail = 'high', wet = 0, print = 'rosette', segments 
       if (normal.getY(i) < 0) wrap.setXY(i, 1, 1)
     }
     disc.setAttribute('uv1', wrap)
-    paper.map = rosette(low ? 256 : 512, wet)
+    paper.map = rosette(low ? 256 : 768, wet)
+    // Seen from a stool it lies almost edge on.
+    paper.map.anisotropy = 8
     paper.roughness = 1
     Object.assign(paper, pulp(low ? 96 : 128, wet))
   }
