@@ -1331,7 +1331,7 @@ npm run make -- secretary office.glb '{"computer":"desktop","flap":1,"door":1}'
 | power | on | on, off | Screens and lights |
 | detail | high | high, low | |
 
-Empty it is 2,908 triangles in 12 meshes. With the computer it is 16,442 in 47, or
+Empty it is 2,908 triangles in 12 meshes. With the computer it is 24,258 in 49, or
 5,114 at low detail.
 
 ```js
@@ -1503,6 +1503,13 @@ linen.setBedding('unmade')
 All four desk choices default to `none`. Use any combination. The desktop
 setup includes a curved monitor, tower, keyboard and mouse. The screen is a
 static generated image. Power, USB and LED fittings stay on the furniture.
+
+High detail is for a close look: a filled duvet and pillow, a corded mattress,
+welds, screws and plastic caps on the frame, and powder coat on the steel. The
+monitor and the laptop have a lead that hangs behind the worktop and ends in
+the power strip. It is a mesh named `Cable` in the same group, and `loftDesk`
+leaves it out, since it takes no room on the desk. A clear bed is 45,818
+triangles and a furnished one 69,798. Low detail is 5,658 and 9,938.
 
 The [product listing](https://cdon.se/produkt/loftsang-90x200-cm-med-skrivbord-hyllor-4-lador-usb-type-c-led-stege-svart-ab2848a7768751c8/) and [drawing](https://cdn.cdon.com/media-dynamic/images/product/cloud/store/BedBedFrameAccessories/000/212/219/770/212219770-376319005-11450-3-xtra.jpg?cache=134190932682527415&imWidth=600)
 give the frame including storage as 2.275 × 0.95 × 1.80 m, a 2.00 × 0.90 m

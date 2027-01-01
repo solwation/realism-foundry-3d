@@ -211,11 +211,11 @@
     },
     "examples/loft-bed-furnished.glb": {
       "thumbnail": "thumbnails/loft-bed-furnished.webp",
-      "hash": "1232720f1f49051b6ff196467178a522"
+      "hash": "cdc259b508e31b0589248acdb38e9981"
     },
     "examples/loft-bed.glb": {
       "thumbnail": "thumbnails/loft-bed.webp",
-      "hash": "1786a79c4d80b2984e28e2566427c1cf"
+      "hash": "d00b22ba939b206927b18d5830481614"
     },
     "examples/long-drink.glb": {
       "thumbnail": "thumbnails/long-drink.webp",
@@ -263,7 +263,7 @@
     },
     "examples/secretary-computer.glb": {
       "thumbnail": "thumbnails/secretary-computer.webp",
-      "hash": "6ef654415c3dbe575b98be4dcc83024e"
+      "hash": "74448cc27bec07f68c9ac4f11b7ba15c"
     },
     "examples/secretary.glb": {
       "thumbnail": "thumbnails/secretary.webp",

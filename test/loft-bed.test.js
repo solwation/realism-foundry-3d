@@ -123,6 +123,31 @@ function exercise(bed) {
   assert.deepEqual(checkDesk(bed), empty)
 }
 
+test('close up, joints, cables and filling add no size, and cables take no room on the desk', () => {
+  for (const computer of ['desktop', 'laptop']) {
+    const [high, low] = ['high', 'low'].map(detail => loftBed({ detail, computer, ...props, bedding: 'unmade' }).root)
+    for (const k of ['x', 'y', 'z']) for (const end of ['min', 'max']) close(bounds(high)[end][k], bounds(low)[end][k])
+    // The same places are free, to within 6 mm, and a lead lies behind the worktop.
+    checkDesk(high)
+    const room = loftDesk(high).occupied, before = loftDesk(low).occupied
+    assert.equal(room.length, before.length)
+    for (const [i, r] of room.entries()) for (const k of ['x0', 'x1', 'z0', 'z1']) assert.ok(Math.abs(r[k] - before[i][k]) < .006, `${i} ${k}`)
+    const cables = []
+    high.traverse(m => m.name === 'Cable' && cables.push(m))
+    assert.equal(cables.length, 1)
+    const { min, max } = bounds(cables[0])
+    assert.ok(min.y > .7 && min.z > -.475 && max.x < .45)
+    // It ends in a plug that stands on the power strip.
+    const [hit] = new Raycaster(new Vector3(.42, .76, -.396), new Vector3(0, -1, 0), 0, .03).intersectObject(high.getObjectByName('Power'))
+    assert.ok(hit && Math.abs(hit.point.y - .74) < .002)
+    // Every normal has length one, also where the edges of a shape meet.
+    high.traverse(m => {
+      const n = m.geometry?.attributes.normal
+      for (let i = 0; n && i < n.count; i++) assert.ok(Math.abs(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) - 1) < 1e-3, `${m.parent.name}/${m.name} ${i}`)
+    })
+  }
+})
+
 test('making the bed leaves a placed cup, computer, contacts and footprint fixed', () => {
   exercise(loftBed({ computer:'desktop', ...props }).root)
 })
@@ -146,7 +171,8 @@ test('saved beds recover free surfaces, a single duvet mask and the initial demo
     const live = loftBed(options).root.getObjectByName('Duvet')
     assert.deepEqual(duvet.morphTargetDictionary, { Rumple: 0 })
     for (const key of ['position','normal']) {
-      assert.deepEqual(duvet.geometry.morphAttributes[key][0].array, live.geometry.morphAttributes[key][0].array)
+      const [saved, now] = [duvet, live].map(m => m.geometry.morphAttributes[key][0].array)
+      assert.ok(saved.length === now.length && saved.every((v, i) => v === now[i]), 'saved ' + key)
     }
     assert.equal(duvet.morphTargetInfluences[0], start)
     const [demo] = animations(kind, options, { root: scene, clips })
