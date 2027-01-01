@@ -24,6 +24,7 @@
   --focus-ring: 0 0 0 3px rgba(140, 65, 29, 0.32);
   --header-h: 64px;
   --footer-h: 44px;
+  --clock: 0px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -88,8 +89,8 @@ button:disabled, input:disabled, select:disabled {
 
 /* Header */
 header.topbar {
-  min-height: var(--header-h);
-  padding: 8px clamp(14px, 3vw, 32px);
+  min-height: calc(var(--header-h) + var(--clock));
+  padding: calc(8px + var(--clock)) clamp(14px, 3vw, 32px) 8px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
   display: flex;
@@ -1282,8 +1283,8 @@ dialog p { margin: 10px 0; }
 
 @media (max-width: 850px) {
   header.topbar {
-    min-height: 54px;
-    padding: 8px 14px;
+    min-height: calc(54px + var(--clock));
+    padding: calc(8px + var(--clock)) 14px 8px;
     flex-wrap: wrap;
     row-gap: 8px;
   }
@@ -1401,8 +1402,8 @@ dialog p { margin: 10px 0; }
 /* Phone Landscape (height <= 460px, e.g. 667x375, 844x390) */
 @media (max-height: 460px) and (min-width: 500px) {
   header.topbar {
-    min-height: 44px;
-    padding: 4px 12px;
+    min-height: calc(44px + var(--clock));
+    padding: calc(4px + var(--clock)) 12px 4px;
     flex-wrap: nowrap;
     gap: 10px;
   }
@@ -1485,7 +1486,7 @@ dialog p { margin: 10px 0; }
   header.topbar { position: relative; }
   .brand { padding-bottom: 14px; }
   .brand img { margin-bottom: -14px; }
-  #version { position: absolute; top: 31px; left: 56px; min-height: 24px; padding: 0 2px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+  #version { position: absolute; top: calc(31px + var(--clock)); left: 56px; min-height: 24px; padding: 0 2px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
   dialog { padding: 14px; font-size: 14px; }
   dialog button { padding: 9px 7px; }
   .views, .actions, .corrections { gap: 5px; }
@@ -1498,4 +1499,11 @@ dialog p { margin: 10px 0; }
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* On the home screen iOS blurs the top of the page, unless a sticky bar of one solid colour reaches the edge.
+   So the header goes up behind the clock, and what is in it stands a little lower. */
+@media (display-mode: standalone) {
+  body:not(.immersive) { --clock: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 10px)); padding-top: 0; }
+  header.topbar { position: sticky; top: 0; }
 }

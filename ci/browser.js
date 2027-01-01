@@ -133,6 +133,22 @@ async function check(browser, base, view) {
 
   // Everything except the recipes. False when only sharing was asked for.
   async function library() {
+    if (view === 'phone') {
+      step = 'header on the home screen'
+      const app = await page.context().newPage(), session = await app.context().newCDPSession(app)
+      // The browser cannot be put in this mode, so its rules are made to hold always.
+      await app.route('**/style.css*', async route => {
+        const response = await route.fetch()
+        await route.fulfill({ response, body: (await response.text()).replace('(display-mode: standalone)', 'all') })
+      })
+      await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59 } })
+      await app.goto(base + '#library')
+      assert.deepEqual(await app.evaluate(() => {
+        const bar = document.elementFromPoint(innerWidth / 2, 4).closest('.topbar'), { width, top } = bar.getBoundingClientRect()
+        return [getComputedStyle(bar).position, top, width === innerWidth, document.querySelector('.brand img').getBoundingClientRect().top > 69]
+      }), ['sticky', 0, true, true], 'one solid bar reaches the top edge, and its text stands below the clock')
+      await app.close()
+    }
     const initialGlbs = []
     const trackGlb = req => { if (new URL(req.url()).pathname.endsWith('.glb')) initialGlbs.push(req.url()) }
     page.on('request', trackGlb)
