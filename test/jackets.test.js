@@ -12,7 +12,7 @@ import { child, clothColours, human, humanActions } from '../src/people.js'
 
 const part = (root, name) => root.getObjectByName(name)
 const base = { top: 'button-up', shirt: 'white', hair: 'none', skeleton: 'humanoid' }
-const bodies = [{}, { weight: 1, age: 85, muscle: 1 }, { weight: -1, muscle: -1, height: 2.1 }, { figure: 0, height: 1.45, weight: 1 }]
+const bodies = [{}, { weight: 1, age: 85, muscle: 1 }, { weight: -1, muscle: -1, height: 2.1 }, { figure: 0, height: 1.45, weight: 1 }, { waist: -1 }]
 const placed = mesh => Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) => mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld))
 const faces = mesh => { const { array } = mesh.geometry.index; return Array.from({ length: array.length/3 }, (_, t) => [...array.subarray(3*t, 3*t + 3)]) }
 
@@ -56,7 +56,8 @@ function through(root) {
     if (!(Math.abs(worn.getX(i)) > beside + .008)) continue
     // From 40 mm behind it, the first cloth ahead is the jacket's.
     const p = points[i].multiplyScalar(1000).addScaledVector(ahead, -40), far = hit(cloth, p, ahead)
-    if (far < 40) worst = Math.max(worst, 40 - far)
+    // A fold of the jacket can lie behind it in a lap, with the jacket's own front still over it.
+    if (far < 40 && !(hit(cloth, p.addScaledVector(ahead, 40), ahead) < 20)) worst = Math.max(worst, 40 - far)
   }
   return worst
 }

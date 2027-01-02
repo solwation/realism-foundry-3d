@@ -971,6 +971,7 @@
         "age":{"integer":true,"min":25,"max":90,"default":30},
         "weight":{"min":-1,"max":1,"default":0,"unit":"ratio"},
         "muscle":{"min":-1,"max":1,"default":0,"unit":"ratio"},
+        "waist":{"min":-1,"max":1,"default":0,"unit":"ratio"},
         "skin":{"enum":["porcelain","fair","light","olive","tan","golden","bronze","brown","umber","deep"],"default":"light"},
         "complexion":{"enum":["random","freckled","mottled","mature","lined","speckled","even","rugged","weathered","sunny"],"default":"random"},
         "seed":{"integer":true,"min":0,"max":65535,"default":1},

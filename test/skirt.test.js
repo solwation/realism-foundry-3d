@@ -93,7 +93,8 @@ function clearance(root) {
 
 const bodies = [
   { figure: 0, weight: 1, muscle: 1, height: 1.5 }, { figure: 1, weight: 1, muscle: -1, height: 2.1 },
-  { figure: 0, weight: -1, muscle: -1, height: 2.1, bottom: 'dress' }, { figure: 1, weight: -1, muscle: 1, height: 1.5, bottom: 'dress' }]
+  { figure: 0, weight: -1, muscle: -1, height: 2.1, bottom: 'dress' }, { figure: 1, weight: -1, muscle: 1, height: 1.5, bottom: 'dress' },
+  { figure: 0, waist: -1 }, { figure: 0, waist: 1, weight: 1, bottom: 'dress' }]
 
 test('trousers stay the default and the choices of a skirt rest until it is worn', () => {
   const plain = human().root, other = human({ bottom: 'trousers', skirt: 'red', skirtPattern: 'checks' }).root

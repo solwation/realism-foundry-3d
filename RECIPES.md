@@ -2836,6 +2836,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   rigged character, take attachments from the bones of the generated figure.
 - **figure** runs from 0 (woman) to 1 (man). **age** is 25–90 in whole years. Nobody
   younger is modelled. **weight** and **muscle** run from −1 to 1.
+  **waist** from −1 to 1 draws the waist in or lets it out, with a little of the ribs and hips. Every garment follows, so a
+  waistcoat or shirt looks taken in at −1. Head, arms and height stay.
 - **figure** shapes the face with the body. Towards 0 the brows are finer, higher and
   more arched, the forehead rounder, the jaw and chin taper, the cheeks and lips are
   fuller, the nose is finer and the neck slimmer. At 1 the face is the stored man's.

@@ -119,12 +119,15 @@ test('an apron hangs over every top and bottom, with bent legs, in every detail'
 })
 
 test('the front clears both points and the last button of a standalone waistcoat', () => {
-  for (const options of [{}, { figure: 0, weight: -1, detail: 'low' }]) {
+  for (const options of [{}, { figure: 0, weight: -1, detail: 'low' }, { waist: -1, weight: -1, detail: 'medium' }]) {
     const { root } = human({ ...uniform, ...options, waistcoat: 'charcoal', tie: 'bow' })
     const surface = name => reach(root.getObjectByName(name).geometry.index.array, points(root, name), ['x', 'y', 'z'])
     const panel = surface('ApronSkirt'), vest = surface('Waistcoat'), buttons = surface('WaistcoatButtons')
     const waist = points(root, 'ApronSkirt')[0].y
-    for (let i = -150; i <= 150; i += 5) for (let j = 20; j <= 95; j += 3) {
+    // To the apron's own edges, which come in with the waist.
+    const edge = Math.min(150, 5*Math.floor(200*Math.max(...points(root, 'ApronSkirt').filter(p => p.y > waist - .03).map(p => p.x))) - 5)
+    assert.ok(edge > (options.waist ? 115 : 145), 'the apron is narrow: ' + edge)
+    for (let i = -edge; i <= edge; i += 5) for (let j = 20; j <= 95; j += 3) {
       const x = i/1000, y = waist - j/1000
       assert.ok(panel(x, y) > Math.max(vest(x, y), buttons(x, y)), 'vest visible at ' + [i, j])
     }

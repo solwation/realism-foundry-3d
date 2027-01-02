@@ -29,10 +29,10 @@ function depth(root, name) {
 }
 
 const reaches = { down: [.11, .84, .34], forward: [.17, 1.43, .68], overhead: [.24, 2.1, .12], across: [-.21, 1.34, .34] }
-for (const detail of ['medium', 'low', 'high']) for (const meshes of ['merged', 'parts']) for (const apron of [false, true]) {
-  test(`waistcoat covers both shoulders, ${detail} ${meshes} apron=${apron}`, () => {
+for (const detail of ['medium', 'low', 'high']) for (const meshes of ['merged', 'parts']) for (const [apron, waist] of [[false, 0], [true, 0], ...detail === 'medium' && meshes === 'merged' ? [[true, -1]] : []]) {
+  test(`waistcoat covers both shoulders, ${detail} ${meshes} apron=${apron} waist=${waist}`, () => {
     const { root } = human({
-      detail, meshes, skeleton: 'humanoid', height: 1.796, figure: 1, weight: -.25,
+      detail, meshes, skeleton: 'humanoid', height: 1.796, figure: 1, weight: -.25, waist,
       shirt: 'white', top: 'button-up', sleeves: 'long', tucked: 'yes', waistcoat: '#232531', waistcoatLapels: 'yes',
       ...(apron ? { apron: '#363636', apronStraps: 'leather' } : {})
     })

@@ -24,7 +24,7 @@ const own = {
   blaster: { Look: ['stand'] }, chalkboard: { Look: ['stand'] }, desk: { Look: ['legs'] }
 }
 const people = {
-  Body: list(`age height figure weight muscle neck skin complexion freckles moles blotches pores seed`),
+  Body: list(`age height figure weight muscle waist neck skin complexion freckles moles blotches pores seed`),
   Face: list(`eyes eyeSize eyeOpening eyebrowColour brows browHeight noseSize noseWidth noseBridge noseTip jaw ears headWidth headLength
     eyeMakeup blush lipstick`),
   Hair: list('hair hairLength hairColour grey beard beardColour moustacheColour'),
