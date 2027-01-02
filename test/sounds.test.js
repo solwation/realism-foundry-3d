@@ -153,3 +153,22 @@ test('surface steps stay soft and close to the original shoe contacts', () => {
     assert.ok(highest > peak * .75 && highest <= peak, surface)
   }
 })
+
+test('pony calls and movement retain their soft levels before host gain', () => {
+  // Lunden 9f1a3d0, Chromium 161 OfflineAudioContext at 24 kHz with the
+  // default pitch, mean RMS and peak for seeded noise and offsets 1–16.
+  const reference = {
+    snort: [.021080, .245228], nicker: [.012370, .096846], whinny: [.010238, .101452],
+    step: [.076111, .452734], shuffle: [.026967, .194204], tear: [.012420, .119958]
+  }
+  for (const [kind, [rms, peak]] of Object.entries(reference)) {
+    let level = 0, highest = 0
+    for (let seed = 1; seed <= 16; seed++) {
+      const [x] = sound('pony-' + kind, {}, seed).channels
+      level += loud(x) / 16
+      highest += x.reduce((p, v) => Math.max(p, Math.abs(v)), 0) / 16
+    }
+    assert.ok(level > rms * .75 && level <= rms, kind)
+    assert.ok(highest > peak * .7 && highest <= peak, kind)
+  }
+})

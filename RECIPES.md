@@ -458,6 +458,9 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `weather` | `rain` 0–1, `wind` 0–1 | rain on a window and the wind in its frame. Loop |
 | `grind`, `espresso`, `milk-steam` | `seconds` | the machines of a coffee bar |
 | `bell` | `note` 1000–3000 Hz | a small brass bell on a counter |
+| `pony-snort`, `pony-nicker`, `pony-whinny` | `pitch` 0.7–1.4 | a two-part breath, four low chuffs and a sigh, or a rising call with three falling notes |
+| `pony-step` | `pitch` 0.7–1.4 | an unshod hoof on a gritty track |
+| `pony-shuffle`, `pony-tear` | | three scuffs or grass torn off while grazing |
 | `woof` | `pitch` 0.7–1.4 | one bark of a dog |
 | `step` | `surface` | `boards` (default heel and toe), `wood`, `hard`, `grass`, `gravel`, `snow`, `snowCold`, `wet`, `stair`, `leaves` |
 | `creak`, `door`, `tick` | | a sprung seat, the street door, a small clock |
@@ -467,6 +470,9 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 
 `sounds` holds the bounds and defaults of every setting, for sliders. An unknown name or a number out of bounds throws.
 
+- **Ponies.** `sound('pony-nicker', { pitch: 1.1 }, 7)` gives a higher greeting.
+  Keep the original gain at playback (snort and nicker 1, whinny 1.3, hoof 0.8,
+  shuffle 0.6, grass 0.5). The host schedules the calls and sets their position.
 - **Footsteps.** `sound('step', { surface: 'snowCold' }, 7)` gives a crunch with a high squeak.
   Pick the surface in the host, vary the seed per contact and keep the existing playback gain
   (0.38 in Lunden). Each step takes 240 ms, 5,760 mono samples at 24 kHz.

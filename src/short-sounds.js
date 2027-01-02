@@ -52,7 +52,79 @@ function contact(samples, rate, random, at, p) {
   }
 }
 
+// Exponential pitch and level curves, in seconds from the start of one take.
+// Limit the saw's harmonics before sampling. The shared sound sheet softens the highs.
+function pony(samples, rate, random, at) {
+  function tone(start, seconds, from, to, gain, saw = false) {
+    const offset = Math.round((at + start) * rate), sweep = Math.log(to / from) / seconds
+    const harmonics = Math.floor(rate / (2 * Math.max(from, to)))
+    let phase = 0
+    for (let i = 0; i < Math.round(seconds * rate); i++) {
+      const t = i / rate
+      let x = Math.sin(phase)
+      if (saw) {
+        for (let k = 2; k <= harmonics; k++) x += (k % 2 ? 1 : -1) * Math.sin(k * phase) / k
+        x *= 2 / Math.PI
+      }
+      samples[offset + i] += (saw ? .82 : .9) * x * gain * (.0001 / gain) ** (t / seconds)
+      phase += TAU * from * Math.exp(sweep * t) / rate
+    }
+  }
+  function noise(start, seconds, hz, q, gain, attack = .005, low = false) {
+    const offset = Math.round((at + start) * rate)
+    const filter = low ? new Filter(rate, 'lowpass', hz, 10 ** (q / 20)) : new Filter(rate, 'bandpass', hz, q)
+    for (let i = 0; i < Math.round(seconds * rate); i++) {
+      const t = i / rate
+      const level = t < attack ? t / attack : (.0001 / gain) ** ((t - attack) / (seconds - attack))
+      samples[offset + i] += .9 * filter.step(random() * 2 - 1) * gain * level
+    }
+  }
+  return { tone, noise }
+}
+
 export const shorts = {
+  'pony-snort'(samples, rate, random, at, vary, { pitch }) {
+    const { tone, noise } = pony(samples, rate, random, at)
+    noise(0, .28, 1500, .8, .34, .012)
+    noise(0, .3, 500, .7, .3, .02, true)
+    tone(0, .22, 190 * pitch, 120 * pitch, .05, true)
+    noise(.3, .2, 1200, .8, .2, .01)
+  },
+  'pony-step'(samples, rate, random, at, vary, { pitch }) {
+    const { tone, noise } = pony(samples, rate, random, at)
+    tone(0, .14, 110 * pitch, 55, .5)
+    noise(0, .08, 700, .7, .35, .005, true)
+  },
+  'pony-shuffle'(samples, rate, random, at) {
+    const { tone, noise } = pony(samples, rate, random, at)
+    for (let i = 0; i < 3; i++) {
+      noise(i * .16, .12, 350 + i * 80, .9, .28)
+      tone(i * .16, .1, 95, 60, .18)
+    }
+  },
+  'pony-tear'(samples, rate, random, at) {
+    pony(samples, rate, random, at).noise(0, .12, 2200, 1.6, .22, .01)
+  },
+  'pony-nicker'(samples, rate, random, at, vary, { pitch }) {
+    const { tone, noise } = pony(samples, rate, random, at)
+    for (let i = 0; i < 4; i++) {
+      tone(i * .12, .11, (310 - i * 12) * pitch, (270 - i * 12) * pitch, .1, true)
+      noise(i * .12, .1, 800, 1.5, .12)
+    }
+    tone(.5, .35, 400 * pitch, 230 * pitch, .08, true)
+    noise(.5, .3, 600, 1, .1)
+  },
+  'pony-whinny'(samples, rate, random, at, vary, { pitch }) {
+    const { tone, noise } = pony(samples, rate, random, at)
+    tone(0, .22, 420 * pitch, 900 * pitch, .1, true)
+    noise(0, .22, 1800, 1.2, .07)
+    for (let i = 0; i < 3; i++) {
+      const t = .24 + i * .17
+      tone(t, .16, (880 - i * 90) * pitch, (560 - i * 70) * pitch, .09 - i * .015, true)
+      noise(t, .14, 1400, 1.2, .06)
+    }
+    tone(.75, .3, 520 * pitch, 260 * pitch, .06, true)
+  },
   /** A soft sole on a wooden floor: the heel, then the toe. */
   step(samples, rate, random, at, vary, { surface }) {
     if (surface !== 'boards') return contact(samples, rate, random, at, ground[surface])
