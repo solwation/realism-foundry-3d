@@ -1,6 +1,7 @@
 import { calls, doorShut, shorts as moments, stepSurfaces } from './short-sounds.js'
 import { chunk, cyclic, each, Filter, glug, lerp, ring, room, sawWave, seeded, smooth, soften, squareWave, TAU } from './sound-parts.js'
 import { brittle, homely, paperMoves } from './home-sounds.js'
+import { alarm, bangs, engine, fire, fireworkStages, machineLoop, machines } from './machine-sounds.js'
 import { drain, never } from './steps.js'
 import { billiardContacts, humLoop, magazineMoves, sabreHum, toys } from './toy-sounds.js'
 import { runningWater, waterFlows, waterLoop, waters } from './water-sounds.js'
@@ -9,7 +10,7 @@ import { runningWater, waterFlows, waterLoop, waters } from './water-sounds.js'
 // where a sound comes from, when it is heard and how loud. Nothing here needs Web Audio, a network or a recording.
 
 export { doorShut, seeded }
-const shorts = { ...moments, ...toys, ...waters, ...homely }
+const shorts = { ...moments, ...toys, ...waters, ...homely, ...bangs }
 /** Samples per second of sounds close by, and of a room or weather, which hold nothing higher. */
 const near = 24000, far = 12000
 
@@ -296,6 +297,12 @@ export const sounds = {
   shatter: crisp(.75, { material: { choices: brittle, default: 'glass' } }), paper: crisp(.68, { move: { choices: paperMoves, default: 'rustle' } }),
   crayon: crisp(.18, { speed: between(0, 1, .5, 'ratio') }), cushion: short(.46), spray: crisp(.36), splat: short(.18),
   landing: short(.4, { force: between(0, 1, .5, 'ratio') }), dig: short(.56), 'hedgehog-snuffle': short(1.06), 'squirrel-chirp': { ...pitched(.27), crisp: true },
+  /** What runs, at one speed. Fade between two, or change the rate of playback, as it changes. */
+  machine: { length: machineLoop, rate: near, loops: true, settings: { machine: { choices: machines, default: 'vacuum' }, speed: between(0, 1, 1, 'ratio') } },
+  fire: { length: machineLoop, rate: far, loops: true, settings: {} }, 'smoke-alarm': { length: machineLoop, rate: near, loops: true, settings: {} },
+  'vacuum-slurp': short(.15), 'lift-chime': short(1, { direction: { choices: ['up', 'down', 'passing'], default: 'up' } }),
+  'fire-catch': short(.76), 'fire-crackle': crisp(.2), 'fuse-buzz': crisp(null, { seconds: between(1, 20, 3, 's') }), 'fuse-blow': crisp(1.02), breaker: crisp(.24),
+  firework: crisp(1.9, { stage: { choices: fireworkStages, default: 'bang' } }), thunder: crisp(8.6, { near: between(0, 1, .5, 'ratio') }),
   tick: short(.09), grind: running(1.9, 15), espresso: running(3.2, 40), 'milk-steam': running(2.8, 30)
 }
 
@@ -333,7 +340,7 @@ const full = 1.2, seam = .06
 
 const makers = {
   kitchen, brew,
-  bird, 'sabre-hum': sabreHum, 'water-run': runningWater,
+  bird, 'sabre-hum': sabreHum, 'water-run': runningWater, machine: engine, fire, 'smoke-alarm': alarm,
   *pour({ vessel, seconds, fizz }, random, rate, spent) {
     const loopStart = seconds + seam, loopEnd = loopStart + full, samples = new Float32Array(Math.round(loopEnd * rate))
     const fill = t => Math.min(1, t / seconds), glugs = vessel !== 'tap', thin = vessel === 'measure'

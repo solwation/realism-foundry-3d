@@ -10,7 +10,7 @@ export const brittle = ['glass', 'china']
 export const homely = {
   /** A bite, its crumbs, and three chews. Crisp things crunch more. */
   bite(samples, rate, random, at, vary, { crunch }) {
-    const { noise } = calls(samples, rate, random, at, .8 * crunch)
+    const { noise } = calls(samples, rate, random, at, .74 * crunch)
     noise(0, .06, 2600, .7, .3, .002)
     for (let i = 0; i < 6; i++) noise(.03 + i * .012, .012, 2200, 1, .01 + .24 * random(), .001, 'highpass')
     for (let i = 0; i < 3; i++) noise(.25 + i * .22, .09, 500, 1, .18, .02, 'lowpass')
@@ -24,13 +24,13 @@ export const homely = {
   },
   /** Ground coffee that slides off a scoop. */
   'scoop-grounds'(samples, rate, random, at) {
-    const { noise } = calls(samples, rate, random, at, .6)
+    const { noise } = calls(samples, rate, random, at, .5)
     noise(0, .45, 2400, .7, .07, .04)
     for (let i = 0; i < 10; i++) noise(random() * .45, .015, 3000, 1, .002 + .048 * random(), .001, 'highpass')
   },
   /** Frozen chips out of a crinkling bag and into a basket. */
   'pour-frozen'(samples, rate, random, at) {
-    const { noise } = calls(samples, rate, random, at, .8)
+    const { noise } = calls(samples, rate, random, at, .67)
     noise(0, .7, 3200, .6, .08, .05)
     for (let i = 0; i < 26; i++) noise(.15 + random() * .6, .02, 1400 + random() * 1800, 2, .08 + .12 * random(), .001)
   },
@@ -46,7 +46,7 @@ export const homely = {
     }
   },
   paper(samples, rate, random, at, vary, { move }) {
-    const { noise } = calls(samples, rate, random, at, { rustle: .65, crumple: .74, drop: .6, tape: .7 }[move])
+    const { noise } = calls(samples, rate, random, at, { rustle: .58, crumple: .66, drop: .5, tape: .7 }[move])
     if (move === 'rustle') for (let i = 0; i < 4; i++) noise(i * .05 + random() * .03, .07, 3000 + random() * 2500, .8, .12)
     if (move === 'crumple') for (let i = 0; i < 14; i++) noise(i * .04 + random() * .03, .05, 1800 + random() * 4000, .9, .1 + random() * .08)
     if (move === 'drop') noise(0, .04, 1500, .7, .08)
@@ -57,11 +57,11 @@ export const homely = {
   },
   /** One stroke of a crayon, sharper and louder the faster it goes. */
   crayon(samples, rate, random, at, vary, { speed }) {
-    calls(samples, rate, random, at, .6).noise(0, .12, 2800 + 1500 * speed, .9, .05 + .08 * speed, .01)
+    calls(samples, rate, random, at, .52).noise(0, .12, 2800 + 1500 * speed, .9, .05 + .08 * speed, .01)
   },
   /** Somebody sits down in a sofa or gets up from a bed: the cloth, and a low creak. */
   cushion(samples, rate, random, at) {
-    const { tone, noise } = calls(samples, rate, random, at, .8)
+    const { tone, noise } = calls(samples, rate, random, at, .69)
     noise(0, .4, 900, .7, .16, .1)
     tone(.15, .2, 140, 95, .04, 'triangle')
   },
@@ -71,7 +71,7 @@ export const homely = {
   },
   /** Something wet and soft against a wall. */
   splat(samples, rate, random, at) {
-    const { tone, noise } = calls(samples, rate, random, at, .8)
+    const { tone, noise } = calls(samples, rate, random, at, .76)
     noise(0, .12, 1400, 1, .35, .002, 'lowpass')
     tone(0, .08, 320, 90, .15)
   },
@@ -91,7 +91,7 @@ export const homely = {
   },
   /** A hedgehog that snuffles in the grass: a few short breaths through the nose. */
   'hedgehog-snuffle'(samples, rate, random, at) {
-    const { noise } = calls(samples, rate, random, at, .5), breaths = 3 + Math.floor(random() * 4)
+    const { noise } = calls(samples, rate, random, at, .4), breaths = 3 + Math.floor(random() * 4)
     for (let i = 0; i < breaths; i++) noise(i * .16 + random() * .03, .09, (i % 2 ? 900 : 1300) + random() * 200, 1.6, .12, .03)
   },
   /** A squirrel that is pleased with a nut: three short rising chirps. */

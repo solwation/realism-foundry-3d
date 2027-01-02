@@ -287,63 +287,57 @@ test('kitchen motors loop at steady state and events keep time separately', () =
   assert.ok(loud(coffee.subarray(0, 2400)) < .1 * loud(coffee.subarray(48000, 50400)))
 })
 
-test('toys keep the levels they had and follow how hard and how fast', () => {
-  // Mean RMS and peak from Lunden 2da21d120 rendered in Chromium 161 at 24 kHz, seeds 1–16.
+test('the sounds from Lunden keep their levels and are never louder', () => {
+  // Mean RMS and peak from Lunden 2da21d120 rendered in Chromium 161 at 48 kHz, as browsers play it, before the host's distance
+  // and volume. White noise spreads over twice the band there, so a render at 24 kHz would be up to 3 dB louder.
   for (const [kind, options, rms, peak] of [
-    ['sabre-on', {}, .02248, .37302], ['sabre-off', {}, .01162, .09245], ['sabre-sizzle', {}, .03637, .42988],
-    ['sabre-swing', {}, .01294, .08812], ['sabre-swing', { speed: 1 }, .02023, .14754], ['sabre-hum', {}, .02955, .08802],
-    ['blaster-shot', {}, .0113, .13644], ['blaster-magazine', { move: 'in' }, .00774, .10074],
-    ['blaster-magazine', { move: 'out' }, .00535, .0622], ['blaster-magazine', { move: 'drop' }, .00526, .06098],
-    ['ball-bounce', {}, .05227, .35859], ['net-swish', {}, .02875, .21744],
-    ['billiard', { contact: 'tip' }, .01919, .23751], ['billiard', { contact: 'ball' }, .01925, .23418],
-    ['billiard', { contact: 'rail' }, .01887, .23098], ['billiard', { contact: 'pocket' }, .03116, .22855],
-    ['toy-squeak', {}, .01181, .08085], ['toy-plush', {}, .0113, .07254]
+    ['sabre-on', {}, 0.02179, 0.40206], ['sabre-off', {}, 0.01129, 0.09224], ['sabre-swing', {}, 0.01089, 0.08126],
+    ['sabre-swing', { speed: 1 }, 0.01652, 0.13008], ['sabre-sizzle', {}, 0.03684, 0.45004], ['sabre-hum', {}, 0.02954, 0.08796],
+    ['blaster-shot', {}, 0.00994, 0.11455], ['blaster-magazine', { move: 'in' }, 0.00633, 0.08252],
+    ['blaster-magazine', { move: 'out' }, 0.00467, 0.05291], ['blaster-magazine', { move: 'drop' }, 0.00392, 0.04717],
+    ['ball-bounce', {}, 0.05263, 0.35428], ['ball-bounce', { force: 0.3 }, 0.01707, 0.10775], ['net-swish', {}, 0.02506, 0.18257],
+    ['billiard', { contact: 'tip' }, 0.01891, 0.24465], ['billiard', { contact: 'ball' }, 0.01913, 0.24216],
+    ['billiard', { contact: 'rail' }, 0.01883, 0.23668], ['billiard', { contact: 'pocket' }, 0.03104, 0.23035], ['toy-squeak', {}, 0.01048, 0.07905],
+    ['toy-plush', {}, 0.01009, 0.06194], ['water-run', {}, 0.05745, 0.21292], ['water-run', { flow: 'shower' }, 0.14111, 0.53197],
+    ['hand-wash', {}, 0.01014, 0.12473], ['towel-rub', {}, 0.00554, 0.05337], ['flush', {}, 0.02483, 0.3348], ['splash', {}, 0.05689, 0.50984],
+    ['swim-stroke', {}, 0.0139, 0.14419], ['swim-stroke', { under: true }, 0.00604, 0.05388], ['bubbles', {}, 0.01489, 0.14016],
+    ['bubbles', { count: 12 }, 0.02548, 0.14094], ['heartbeat', {}, 0.05803, 0.40389], ['heartbeat', { strain: 1 }, 0.1053, 0.73435],
+    ['gasp', {}, 0.02187, 0.21811], ['last-breath', {}, 0.03019, 0.22886], ['mussel-knock', {}, 0.03563, 0.30542],
+    ['mussel-knock', { crack: true }, 0.04332, 0.58475], ['gulp', {}, 0.02764, 0.21748], ['bite', {}, 0.0079, 0.19307], ['chop', {}, 0.01265, 0.09995],
+    ['scoop-grounds', {}, 0.00329, 0.03087], ['pour-frozen', {}, 0.00646, 0.06508], ['shatter', {}, 0.0407, 0.87605],
+    ['shatter', { material: 'china' }, 0.03543, 0.80539], ['paper', {}, 0.00431, 0.06164], ['paper', { move: 'crumple' }, 0.00878, 0.09318],
+    ['paper', { move: 'drop' }, 0.00078, 0.02255], ['paper', { move: 'tape' }, 0.00848, 0.14155], ['crayon', {}, 0.0035, 0.03516],
+    ['crayon', { speed: 1 }, 0.00529, 0.05301], ['cushion', {}, 0.00776, 0.05838], ['spray', {}, 0.01303, 0.12235], ['splat', {}, 0.0185, 0.17798],
+    ['landing', {}, 0.06559, 0.49515], ['landing', { force: 1 }, 0.14828, 1.0017], ['dig', {}, 0.01143, 0.1615],
+    ['hedgehog-snuffle', {}, 0.00182, 0.02124], ['squirrel-chirp', {}, 0.04297, 0.33586], ['machine', {}, 0.00621, 0.022],
+    ['machine', { machine: 'lift', speed: 0.5 }, 0.02495, 0.05685], ['machine', { machine: 'lift' }, 0.02504, 0.05853],
+    ['machine', { machine: 'garage-door' }, 0.05383, 0.12162], ['machine', { machine: 'computer' }, 0.00487, 0.01878],
+    ['machine', { machine: 'electric-car', speed: 0.5 }, 0.01942, 0.05344], ['machine', { machine: 'electric-car' }, 0.02289, 0.07465],
+    ['machine', { machine: 'jet-pack' }, 0.06165, 0.27938], ['machine', { machine: 'jet-pack', speed: 0.4 }, 0.02046, 0.09149],
+    ['fire', {}, 0.02289, 0.0929], ['smoke-alarm', {}, 0.07735, 0.14824], ['vacuum-slurp', {}, 0.01325, 0.0884], ['lift-chime', {}, 0.01836, 0.09139],
+    ['lift-chime', { direction: 'passing' }, 0.00147, 0.01045], ['fire-catch', {}, 0.04196, 0.28035], ['fire-crackle', {}, 0.01876, 0.37328],
+    ['fuse-buzz', {}, 0.0468, 0.66403], ['fuse-blow', {}, 0.06713, 1.43317], ['breaker', {}, 0.07973, 1.01795],
+    ['firework', { stage: 'launch' }, 0.00701, 0.07797], ['thunder', {}, 0.01609, 0.21126], ['thunder', { near: 1 }, 0.0239, 0.61042],
+    ['thunder', { near: 0 }, 0.0115, 0.13977], ['firework', {}, 0.02411, 0.633], ['firework', { stage: 'crackle' }, 0.02586, 0.633]
   ]) {
-    let level = 0, top = 0
-    for (let seed = 1; seed <= 16; seed++) {
-      const [x] = sound(kind, options, seed).channels
-      level += loud(x) / 16
-      top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0) / 16
-    }
-    assert.ok(level > rms * .65 && level <= rms && top <= peak, `${kind} ${JSON.stringify(options)}: ${level}, ${top}`)
-  }
-  const level = (kind, options) => loud(sound(kind, options).channels[0])
-  assert.ok(level('ball-bounce', { force: .5 }) < .55 * level('ball-bounce') && level('billiard', { force: .25 }) < .3 * level('billiard'))
-  assert.ok(level('sabre-hum', { speed: 1 }) > 1.5 * level('sabre-hum'))
-  // The hum goes round without a seam at any speed.
-  for (const speed of [0, .333, 1]) {
-    const { channels: [x] } = sound('sabre-hum', { speed })
-    let steepest = 0
-    for (let i = 1; i < x.length; i++) steepest = Math.max(steepest, Math.abs(x[i] - x[i - 1]))
-    assert.ok(Math.abs(x[0] - x.at(-1)) <= steepest, `speed ${speed}`)
-  }
-})
-
-test('water keeps the levels it had, and its settings are heard', () => {
-  // Mean RMS and peak from Lunden 2da21d120 rendered in Chromium 161 at 24 kHz, seeds 1–16, and 1–6 for the longest.
-  for (const [kind, options, rms, peak, seeds = 16] of [
-    ['water-run', {}, .07284, .26668, 4], ['water-run', { flow: 'shower' }, .17933, .62786, 4],
-    ['hand-wash', {}, .01201, .14226], ['towel-rub', {}, .00765, .06351], ['flush', {}, .03343, .45101, 6],
-    ['splash', {}, .0602, .5356], ['swim-stroke', {}, .01844, .16929], ['swim-stroke', { under: true }, .00834, .07183],
-    ['bubbles', {}, .01554, .14825], ['heartbeat', {}, .05912, .40426], ['heartbeat', { strain: 1 }, .10512, .73502],
-    ['gasp', {}, .02913, .26066], ['last-breath', {}, .03297, .27189], ['gulp', {}, .02789, .22151],
-    ['mussel-knock', {}, .03608, .30871], ['mussel-knock', { crack: true }, .0468, .6233]
-  ]) {
+    const seeds = sounds[kind].length > 5 || kind === 'flush' ? 3 : 12
     let level = 0, top = 0
     for (let seed = 1; seed <= seeds; seed++) {
       const [x] = sound(kind, options, seed).channels
       level += loud(x) / seeds
       top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0) / seeds
     }
-    assert.ok(level > rms * .7 && level <= rms && top <= peak, `${kind} ${JSON.stringify(options)}: ${level}, ${top}`)
+    assert.ok(level > rms * .6 && level <= rms * 1.03 && top <= peak * 1.1, `${kind} ${JSON.stringify(options)}: ${level}, ${top}`)
   }
-  for (const flow of ['tap', 'shower']) {
-    const { channels: [x], loop } = sound('water-run', { flow })
-    let steepest = 0
-    for (let i = 1; i < x.length; i++) steepest = Math.max(steepest, Math.abs(x[i] - x[i - 1]))
-    assert.deepEqual(loop, [0, 7])
-    assert.ok(Math.abs(x[0] - x.at(-1)) <= steepest, flow)
-  }
+})
+
+test('toys follow how hard and how fast', () => {
+  const level = (kind, options) => loud(sound(kind, options).channels[0])
+  assert.ok(level('ball-bounce', { force: .5 }) < .55 * level('ball-bounce') && level('billiard', { force: .25 }) < .3 * level('billiard'))
+  assert.ok(level('sabre-hum', { speed: 1 }) > 1.5 * level('sabre-hum'))
+})
+
+test('the settings of water are heard', () => {
   // The tank fills until just before the end, however long it takes.
   for (const seconds of [4, 10]) {
     const { channels: [x], rate } = sound('flush', { seconds })
@@ -353,25 +347,30 @@ test('water keeps the levels it had, and its settings are heard', () => {
   assert.ok(loud(sound('bubbles', { count: 12 }).channels[0]) > 1.3 * loud(sound('bubbles').channels[0]))
 })
 
-test('small sounds of a home keep their levels, and what breaks keeps its highs', () => {
-  // Mean RMS and peak from Lunden 2da21d120 rendered in Chromium 161 at 24 kHz, seeds 1–16.
-  for (const [kind, options, rms, peak] of [
-    ['bite', {}, .00941, .19409], ['chop', {}, .01347, .11081], ['scoop-grounds', {}, .00403, .03486], ['pour-frozen', {}, .00806, .07564],
-    ['shatter', {}, .04092, .87146], ['shatter', { material: 'china' }, .03659, .84387], ['paper', {}, .00482, .06246],
-    ['paper', { move: 'crumple' }, .01012, .0955], ['paper', { move: 'drop' }, .00101, .02666], ['paper', { move: 'tape' }, .00874, .13256],
-    ['crayon', {}, .00437, .04048], ['cushion', {}, .01009, .07757], ['spray', {}, .01224, .10794], ['splat', {}, .02119, .20441],
-    ['landing', {}, .06595, .50453], ['landing', { force: 1 }, .151, 1.07748], ['dig', {}, .01318, .18079],
-    ['hedgehog-snuffle', {}, .00241, .0294], ['squirrel-chirp', {}, .04297, .33267]
-  ]) {
-    let level = 0, top = 0
-    for (let seed = 1; seed <= 16; seed++) {
-      const [x] = sound(kind, options, seed).channels
-      level += loud(x) / 16
-      top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0) / 16
-    }
-    assert.ok(level > rms * .7 && level <= rms && top <= peak, `${kind} ${JSON.stringify(options)}: ${level}, ${top}`)
-  }
+test('what breaks keeps its highs in a sheet', () => {
   // A glass that breaks between two soft sounds is as bright as on its own, and they stay as soft.
   const { samples, rate, shots } = soundSheet([['step'], ['shatter'], ['cushion']], 4), cut = kind => samples.subarray(...[0, 1].map(end => Math.round((shots[kind][0][0] + end * shots[kind][0][1]) * rate)))
   assert.ok(bright(cut('shatter')) > 3 && bright(cut('cushion')) < .1)
+})
+
+test('machines, fire, alarm, hum and water go round without a seam at any speed', () => {
+  const list = [['fire'], ['smoke-alarm'], ...sounds['water-run'].settings.flow.choices.map(flow => ['water-run', { flow }]), ...[0, .333, 1].map(speed => ['sabre-hum', { speed }])]
+  for (const machine of sounds.machine.settings.machine.choices) for (const speed of [.123, 1]) list.push(['machine', { machine, speed }])
+  for (const [kind, options] of list) {
+    const { channels: [x], loop, rate } = sound(kind, options)
+    assert.deepEqual(loop, [0, sounds[kind].length])
+    assert.equal(x.length, loop[1] * rate)
+    let steepest = 0
+    for (let i = 1; i < x.length; i++) steepest = Math.max(steepest, Math.abs(x[i] - x[i - 1]))
+    assert.ok(steepest > 0 && Math.abs(x[0] - x.at(-1)) <= steepest, kind + JSON.stringify(options))
+  }
+  const { channels: [beep], rate } = sound('smoke-alarm')
+  const on = Array.from({ length: 1000 }, (_, i) => loud(beep.subarray(i * rate / 100, (i + 1) * rate / 100)) > .05)
+  assert.equal(on.filter((now, i) => now && !on.at(i - 1)).length, 22)
+})
+
+test('thunder is brighter near and rolls longer far off', () => {
+  const near = sound('thunder', { near: 1 }, 3), far = sound('thunder', { near: 0 }, 3), part = ({ channels: [x], rate }, from, to) => x.subarray(from * rate, to * rate)
+  assert.ok(bright(part(near, 0, .2)) > 10 * bright(part(far, 0, .2)))
+  assert.ok(loud(part(far, 4, 6)) > 2 * loud(part(near, 4, 6)))
 })

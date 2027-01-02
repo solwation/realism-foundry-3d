@@ -176,3 +176,17 @@ export function rattle(samples, rate, random, at, seconds, clinks, level) {
     ring(samples, rate, at + u * seconds, hz * 1.53, .008, .4 * loud, .001)
   }
 }
+
+/** Noise through a filter that slides. `level(t)` and `hz(t)` are given in seconds from `start`. `q` is in dB for a low-pass. */
+export function stream(samples, rate, random, start, seconds, type, hz, q, level) {
+  const filter = new Filter(rate), offset = Math.round(start * rate), width = type === 'bandpass' ? q : 10 ** (q / 20)
+  for (let i = 0; i < Math.round(seconds * rate); i++) {
+    const t = i / rate
+    if (i % 16 === 0) filter.set(type, hz(t), width)
+    samples[offset + i] += .9 * level(t) * filter.step(random() * 2 - 1)
+  }
+}
+/** From one frequency to another in `seconds`, by as many tones every moment. */
+export const slide = (from, to, seconds) => t => from * (to / from) ** Math.min(1, t / seconds)
+/** Up in a line, then down by as many dB every moment. */
+export const swell = (gain, attack, seconds, end = .0001) => t => t < attack ? gain * t / attack : gain * (end / gain) ** ((t - attack) / (seconds - attack))

@@ -38,6 +38,11 @@ const names = {
   shatter: 'Krossas', material: 'Material', china: 'Porslin', paper: 'Papper', rustle: 'Prassla', crumple: 'Knyckla', tape: 'Tejpa',
   crayon: 'Krita', cushion: 'Kudde', spray: 'Sprejburk', splat: 'Klafs', landing: 'Landning', dig: 'Gräva',
   'hedgehog-snuffle': 'Igelkott snusar', 'squirrel-chirp': 'Ekorre kvittrar',
+  machine: 'Maskin', vacuum: 'Dammsugare', lift: 'Hiss', 'garage-door': 'Garageport', computer: 'Dator', 'electric-car': 'Elbil', 'jet-pack': 'Jetpack',
+  fire: 'Eld', 'smoke-alarm': 'Brandvarnare', 'vacuum-slurp': 'Dammsugare slukar', 'lift-chime': 'Hissen plingar', direction: 'Riktning',
+  up: 'Upp', down: 'Ned', passing: 'Passerar', 'fire-catch': 'Eld tar sig', 'fire-crackle': 'Eld knastrar', 'fuse-buzz': 'Propp surrar',
+  'fuse-blow': 'Propp går', breaker: 'Huvudbrytare', firework: 'Fyrverkeri', stage: 'Skede', launch: 'Skjuts upp', bang: 'Smäll', crackle: 'Sprakar',
+  thunder: 'Åska', near: 'Närhet',
   seconds: 'Sekunder', amount: 'Mängd', people: 'Personer', laughter: 'Skratt', rain: 'Regn', wind: 'Vind',
   surface: 'Underlag', note: 'Ton', pitch: 'Tonhöjd', true: 'Ja', false: 'Nej'
 }

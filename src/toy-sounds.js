@@ -26,7 +26,7 @@ export const toys = {
   },
   /** A swing, louder and higher with its speed. */
   'sabre-swing'(samples, rate, random, at, vary, { speed }) {
-    const { tone, noise } = calls(samples, rate, random, at, .9)
+    const { tone, noise } = calls(samples, rate, random, at, .83)
     noise(0, .28, 500 + 900 * speed, 1.2, .12 + .18 * speed, .06)
     tone(0, .25, 110 + 60 * speed, 80, .05 + .05 * speed, 'saw')
   },
@@ -45,7 +45,7 @@ export const toys = {
     noise(.03, .2, 1600, 1, .08, .02)
   },
   'blaster-magazine'(samples, rate, random, at, vary, { move }) {
-    const { tone, noise } = calls(samples, rate, random, at, move === 'in' ? .8 : move === 'out' ? .7 : .6)
+    const { tone, noise } = calls(samples, rate, random, at, move === 'in' ? .8 : move === 'out' ? .7 : .54)
     if (move === 'in') {
       noise(0, .03, 3200, 4, .35)
       noise(.09, .03, 2400, 4, .3)
@@ -63,7 +63,7 @@ export const toys = {
   },
   /** A ball through a net. */
   'net-swish'(samples, rate, random, at) {
-    const { noise } = calls(samples, rate, random, at, .9)
+    const { noise } = calls(samples, rate, random, at, .79)
     noise(0, .35, 2600, .7, .3, .04)
     noise(.05, .25, 4000, 1, .12, .03, 'highpass')
   },
@@ -84,7 +84,7 @@ export const toys = {
   },
   /** A soft toy picked up or put down. */
   'toy-plush'(samples, rate, random, at) {
-    const { tone, noise } = calls(samples, rate, random, at, .8)
+    const { tone, noise } = calls(samples, rate, random, at, .72)
     noise(0, .16, 900, 1, .18, .02, 'lowpass')
     tone(0, .1, 140, 80, .08)
   }

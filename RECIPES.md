@@ -492,6 +492,13 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `crayon`, `spray`, `splat` | crayon `speed` 0–1 | one stroke on paper, a burst from a can, and something wet against a wall |
 | `cushion`, `landing` | landing `force` 0–1 | somebody sits down, and two feet after a jump or a fall |
 | `dig`, `hedgehog-snuffle`, `squirrel-chirp` | chirp `pitch` 0.7–1.4 | a spade in a lawn, and two small animals |
+| `machine` | `machine` vacuum (default), lift, garage-door, computer, electric-car or jet-pack, `speed` 0–1 (1) | a motor and its air at that speed. Loop |
+| `fire`, `smoke-alarm` | | a fire's roar, and a shrill alarm. Loops |
+| `fire-catch`, `fire-crackle`, `vacuum-slurp` | | a fire that is lit, a few cracks to play over it, and a crumb that disappears |
+| `lift-chime` | `direction` up (default), down or passing | two notes, or one faint one for a floor on the way |
+| `fuse-buzz`, `fuse-blow`, `breaker` | buzz `seconds` 1–20 (3) | the mains swell until a fuse goes, and the switch thrown back on |
+| `firework` | `stage` launch, bang (default) or crackle | a rocket on its way up, or as it goes off |
+| `thunder` | `near` 0–1 | a crack and a short roll near by, or a long low one far off |
 | `toy-squeak`, `toy-plush` | squeak `pitch` 0.7–1.4 | a soft toy squeezed until it squeaks, or put down |
 | `step` | `surface` | `boards` (default heel and toe), `wood`, `hard`, `grass`, `gravel`, `snow`, `snowCold`, `wet`, `stair`, `leaves` |
 | `creak`, `door`, `tick` | | a sprung seat, the street door, a small clock |
@@ -513,6 +520,8 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
   and its gain to 2 as the blade moves, and fade it in and out over 0.2–0.3 seconds. The host decides when something hits and how hard.
 - **Water.** `sound('water-run', { flow: 'shower' }, 7)` is a seven-second loop. Fade it in and out over a quarter of a
   second. The levels between the water sounds are right as they are. Below the surface the host muffles everything else.
+- **Machines.** `sound('machine', { machine: 'lift', speed: .4 }, 7)` is a ten-second loop. Render two or three speeds and
+  fade between them as the speed changes, or move `playbackRate` a little. At `speed` 1 a lift goes 2 m/s and a car 36 km/h. Kitchen machines are `kitchen`.
 - **Footsteps.** `sound('step', { surface: 'snowCold' }, 7)` gives a crunch with a high squeak.
   Pick the surface in the host, vary the seed per contact and keep the existing playback gain
   (0.38 in Lunden). Each step takes 240 ms, 5,760 mono samples at 24 kHz.
