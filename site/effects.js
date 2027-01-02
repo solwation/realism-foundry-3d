@@ -1,0 +1,107 @@
+import { sounds, soundRecipe, soundSteps } from '../src/sounds.js'
+import { decimal, language, t } from './words.js'
+
+// Keep the stable recipe key as the fallback for a newly installed generator.
+const names = {
+  pour: 'Häll upp', fizz: 'Kolsyra', rinse: 'Skölj glas', murmur: 'Sorl', glasses: 'Glasklirr',
+  weather: 'Väder', step: 'Fotsteg', glass: 'Glas', vessel: 'Burk eller flaska', 'lever-open': 'Öppna kran',
+  'lever-close': 'Stäng kran', 'cap-pop': 'Kapsyl', 'tab-hiss': 'Öppna burk', creak: 'Knarr', door: 'Dörr',
+  'fridge-open': 'Öppna kyl', 'fridge-shut': 'Stäng kyl', 'lift-bottle': 'Lyft flaska', 'lift-can': 'Lyft burk',
+  clink: 'Skål', stopper: 'Propp', ice: 'Is', cork: 'Kork', sigh: 'Öppna bubbel', shake: 'Skaka', spoon: 'Sked',
+  bell: 'Klocka', woof: 'Hundskall', tick: 'Tick', grind: 'Kaffekvarn', espresso: 'Espresso', 'milk-steam': 'Skumma mjölk',
+  'pony-snort': 'Ponny frustar', 'pony-whinny': 'Ponny gnäggar', 'pony-nicker': 'Ponny hälsar',
+  'pony-step': 'Hovslag', 'pony-shuffle': 'Ponny trampar', 'pony-tear': 'Ponny betar',
+  tap: 'Kran', can: 'Burk', bottle: 'Flaska', measure: 'Mått', boards: 'Golvbrädor', wood: 'Trä', hard: 'Hårt underlag',
+  grass: 'Gräs', gravel: 'Grus', snow: 'Snö', snowCold: 'Kall snö', wet: 'Våt mark', stair: 'Trappa', leaves: 'Löv',
+  seconds: 'Sekunder', amount: 'Mängd', people: 'Personer', laughter: 'Skratt', rain: 'Regn', wind: 'Vind',
+  surface: 'Underlag', note: 'Ton', pitch: 'Tonhöjd', true: 'Ja', false: 'Nej'
+}
+function label(key) {
+  if (language === 'sv' && names[key]) return names[key]
+  const text = String(key).replaceAll('-', ' ').replace(/([A-Z])/g, ' $1').toLowerCase()
+  return text[0].toUpperCase() + text.slice(1)
+}
+
+export function effects($, listen, stop) {
+  const selector = $('effect-kind'), seed = $('effect-seed'), fields = $('effect-fields')
+  const plot = $('effect-plot'), info = $('effect-info')
+  const kinds = Object.keys(sounds).sort((a, b) => label(a).localeCompare(label(b), language))
+  selector.replaceChildren(...kinds.map(key => new Option(label(key), key)))
+  selector.value = 'pour'
+  seed.value = 1
+  let options, pending, revision = 0
+
+  function recipe() {
+    return { kind: selector.value, options: { ...options }, seed: seed.valueAsNumber }
+  }
+  async function generate(version) {
+    const { kind, options, seed } = recipe()
+    let until = performance.now() + 6
+    const steps = soundSteps(kind, options, seed, () => performance.now() >= until)
+    for (;;) {
+      const result = steps.next()
+      if (result.done) {
+        const { rate, channels, loop } = result.value
+        const buffer = new AudioBuffer({ numberOfChannels: channels.length, length: channels[0].length, sampleRate: rate })
+        channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
+        info.textContent = [decimal(+buffer.duration.toFixed(2)) + ' s', rate / 1000 + ' kHz', channels.length === 2 ? 'Stereo' : 'Mono'].join(' · ')
+        const peaks = new Float32Array(200)
+        for (const data of channels) for (let i = 0; i < data.length; i++) {
+          const bin = Math.floor(i * peaks.length / data.length)
+          peaks[bin] = Math.max(peaks[bin], Math.abs(data[i]))
+        }
+        const scale = 90 / Math.max(.001, ...peaks)
+        plot.setAttribute('d', Array.from(peaks, (p, i) => {
+          const h = Math.max(1, Math.round(p * scale))
+          return 'M' + (i * 5 + 2) + ' ' + (100 - h) + 'v' + (2 * h)
+        }).join(''))
+        return { buffer, loop }
+      }
+      await new Promise(requestAnimationFrame)
+      if (version !== revision) return
+      until = performance.now() + 6
+    }
+  }
+  function update() {
+    stop()
+    $('effect-title').textContent = label(selector.value)
+    info.textContent = t('Preparing sound…')
+    plot.removeAttribute('d')
+    pending = generate(++revision).catch(() => { info.textContent = t('Could not prepare sound.') })
+  }
+  function reset() {
+    const kind = selector.value
+    options = soundRecipe(kind)
+    fields.replaceChildren()
+    for (const [key, spec] of Object.entries(sounds[kind].settings)) {
+      const row = document.createElement('label')
+      row.textContent = label(key) + (spec.unit === 'Hz' ? ' (Hz)' : '')
+      const field = document.createElement(spec.choices ? 'select' : 'input')
+      field.id = 'effect-' + key
+      if (spec.choices) {
+        for (const value of spec.choices) field.add(new Option(label(value), String(value)))
+        field.value = options[key]
+        field.onchange = () => { options[key] = spec.choices[field.selectedIndex]; update() }
+      } else {
+        const output = document.createElement('output')
+        output.value = decimal(options[key])
+        row.append(output)
+        Object.assign(field, { type: 'range', min: spec.min, max: spec.max, step: spec.step ?? (spec.unit === 'Hz' ? 1 : .01), value: options[key] })
+        field.oninput = () => { options[key] = field.valueAsNumber; output.value = decimal(options[key]); update() }
+      }
+      row.append(field)
+      fields.append(row)
+    }
+    update()
+  }
+  listen(selector, 'change', reset)
+  listen(seed, 'input', () => {
+    if (!seed.validity.valid) { stop(); return }
+    update()
+  })
+  listen(seed, 'change', () => { if (!seed.validity.valid) { seed.value = 1; update() } })
+  return {
+    reset, recipe, ready: () => pending,
+    close() { revision++; fields.replaceChildren(); pending = null }
+  }
+}

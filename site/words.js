@@ -7,6 +7,12 @@ const table = text => new Map(text.trim().split('\n').map(line => line.split(' =
 export const phrases = table(`
 Sounds and voices = Ljud och röster
 Audio = Ljud
+Could not prepare sound. = Det gick inte att skapa ljudet.
+Preparing sound… = Skapar ljud…
+Seed = Frö
+Sound effect = Ljudeffekt
+Sound effects = Ljudeffekter
+Voices = Röster
 Find a voice or line… = Sök efter röst eller replik…
 Find a voice or line = Sök efter röst eller replik
 Voice = Röst

@@ -437,6 +437,10 @@ size and pace together.
 
 ## Sounds
 
+In Studio, open Sounds and voices and choose Sound effects. Pick a sound,
+change its settings and seed, then play it once or save the WAV. The WAV
+keeps the original level. Recipe JSON saves the kind, options and seed.
+
 Sync `sounds` for sounds that are made from settings and a seed: no recordings, no download and no Three.js. The same
 settings and seed give the same samples in a browser, a test and a file.
 

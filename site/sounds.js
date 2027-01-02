@@ -1,4 +1,5 @@
 import { t, decimal, phrases } from './words.js'
+import { effects } from './effects.js'
 import { voices } from '../src/voices.js'
 import { voiceRecipe, voiceSettings, voiceRoom } from '../src/voice-shape.js'
 import { createVoicePlayer } from '../src/voice-player.js'
@@ -43,10 +44,34 @@ export function sounds($, mount) {
   const life = new AbortController()
   const listen = (element, type, fn) => element.addEventListener(type, fn, { signal: life.signal })
   let context, player, action, frame, mouth, voice, take, settings
+  let effectMode = false, playing
+  const panel = effects($, listen, stop)
+  function mode(enabled) {
+    stop()
+    effectMode = enabled
+    $('stage').classList.toggle('effects', enabled)
+    $('effect-preview').hidden = $('effect-options').hidden = !enabled
+    $('show-effects').ariaPressed = String(enabled)
+    $('show-voices').ariaPressed = String(!enabled)
+    search.hidden = enabled
+    if (enabled) {
+      $('voice-choices').hidden = $('voice-options').hidden = true
+      play.disabled = $('sound-actions').hidden = false
+      panel.reset()
+    } else {
+      panel.close()
+      choose()
+    }
+  }
+  listen($('show-effects'), 'click', () => { if (!effectMode) mode(true) })
+  listen($('show-voices'), 'click', () => { if (effectMode) mode(false) })
+  listen($('effect-reset'), 'click', () => { $('effect-seed').value = 1; panel.reset() })
   function stop() {
     if (action) mouth?.(0)
     action?.abort()
     action = null
+    playing?.stop()
+    playing = null
     player?.stop()
     cancelAnimationFrame(frame)
     status.textContent = ''
@@ -69,9 +94,25 @@ export function sounds($, mount) {
     const signal = begin()
     try {
       context ??= new AudioContext()
-      player ??= playerFor(context)
       await context.resume()
       if (signal.aborted) return
+      if (effectMode) {
+        const rendered = await panel.ready()
+        if (signal.aborted) return
+        if (!rendered) return fail(signal)
+        playing = context.createBufferSource()
+        playing.buffer = rendered.buffer
+        const volume = context.createGain()
+        volume.gain.value = gain
+        playing.connect(volume).connect(context.destination)
+        playing.onended = () => {
+          volume.disconnect()
+          if (!signal.aborted) { playing = null; stop() }
+        }
+        playing.start()
+        return
+      }
+      player ??= playerFor(context)
       const turn = player.play(source(take), { ...settings, signal })
       function animate() {
         if (turn.state === 'playing') mouth(turn.speech())
@@ -92,6 +133,13 @@ export function sounds($, mount) {
     wave.disabled = true
     status.textContent = t('Preparing WAV…')
     try {
+      if (effectMode) {
+        const rendered = await panel.ready()
+        if (signal.aborted) return
+        if (!rendered) return fail(signal)
+        saveAudioFile(waveFile(rendered.buffer), panel.recipe().kind + '.wav')
+        return stop()
+      }
       const file = await render(take, { ...settings }, signal)
       if (signal.aborted) return
       saveAudioFile(file, take.file.replace(/\.mp3$/, '.wav'))
@@ -99,6 +147,10 @@ export function sounds($, mount) {
     } catch { fail(signal) }
   })
   listen($('voice-json'), 'click', () => {
+    if (effectMode) {
+      const recipe = panel.recipe()
+      return saveAudioFile(new Blob([JSON.stringify(recipe, null, 2) + '\n'], { type: 'application/json' }), recipe.kind + '.json')
+    }
     const recipe = { speaker: voice.id, language: voice.language, module: voice.module, take, recording: voice.recipe,
       licence: voice.licence, settings, gain }
     saveAudioFile(new Blob([JSON.stringify(recipe, null, 2) + '\n'], { type: 'application/json' }), take.file.replace(/\.mp3$/, '.json'))
@@ -141,7 +193,7 @@ export function sounds($, mount) {
     speaker.replaceChildren(...found.map(v => new Option(v.id + ' · ' + describe(v), v.id)))
     if (found.some(v => v.id === previous)) speaker.value = previous
     const selected = found.find(v => v.id === speaker.value)
-    play.disabled = $('voice-choices').hidden = $('voice-options').hidden = !selected
+    play.disabled = $('sound-actions').hidden = $('voice-choices').hidden = $('voice-options').hidden = !selected
     if (!selected) {
       status.textContent = t('No voice or line found.')
       return
@@ -170,9 +222,12 @@ export function sounds($, mount) {
   listen(window, 'pagehide', stop)
   listen($('stage').querySelector('canvas'), 'webglcontextlost', stop)
   search.value = ''
-  choose()
+  mode(false)
   return () => {
     stop()
+    panel.close()
+    $('effect-preview').hidden = true
+    $('stage').classList.remove('effects')
     life.abort()
     fields.replaceChildren()
     player?.close()

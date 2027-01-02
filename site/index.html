@@ -34,6 +34,11 @@
     <div id="loading" role="status">Loading 3D model…</div>
     <canvas tabindex="0" aria-label="Drag or use arrow keys to rotate. To pan, hold Space while dragging or pressing an arrow key, or slide two fingers. Scroll or pinch to zoom."></canvas>
 
+    <div id="effect-preview" hidden>
+      <h2 id="effect-title"></h2>
+      <svg viewBox="0 0 1000 200" aria-hidden="true"><path id="effect-plot" stroke="currentColor" stroke-width="3"/></svg>
+      <span id="effect-info" role="status"></span>
+    </div>
     <div class="stage-top">
       <button id="back-to-library" class="stage-btn" type="button">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
@@ -212,6 +217,16 @@
       </section>
 
       <section id="sounds" hidden aria-label="Sounds and voices">
+        <div class="voice-exports" id="sound-modes">
+          <button type="button" id="show-voices" aria-pressed="true">Voices</button>
+          <button type="button" id="show-effects" aria-pressed="false">Sound effects</button>
+        </div>
+        <div id="effect-options" hidden>
+          <label>Sound effect<select id="effect-kind"></select></label>
+          <label>Seed<input id="effect-seed" type="number" min="0" max="4294967295" step="1" required></label>
+          <div class="voice-heading"><h2>Settings</h2><button type="button" id="effect-reset">Reset</button></div>
+          <div id="effect-fields"></div>
+        </div>
         <input type="search" id="voice-search" placeholder="Find a voice or line…" aria-label="Find a voice or line" autocomplete="off">
         <div id="voice-choices">
           <label>Voice<select id="speaker"></select></label>
@@ -223,6 +238,8 @@
           <div class="voice-heading"><h2>Playback</h2><button type="button" id="voice-reset">Reset</button></div>
           <div id="voice-fields"></div>
           <p>Age, mood, dialect and words are part of the recording. Play again to hear your changes.</p>
+        </div>
+        <div id="sound-actions">
           <div class="voice-exports">
             <button type="button" id="voice-wave">Download WAV</button>
             <button type="button" id="voice-json">Recipe JSON</button>

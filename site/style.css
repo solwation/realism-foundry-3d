@@ -1624,3 +1624,16 @@ body.library-home aside { border: 0; grid-template-rows: minmax(0, 1fr); }
   #open-sounds { padding: 0 var(--space-8); }
   #voice-search, #voice-choices select, #voice-fields input[type=number] { font-size: 16px; }
 }
+
+#sound-modes { margin-bottom: var(--space-16); }
+#sound-modes [aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+#effect-options label { display: block; font-weight: 600; margin-bottom: var(--space-10); }
+#effect-options :is(input, select) { display: block; width: 100%; min-height: var(--tap); font: inherit; font-weight: 400; accent-color: var(--accent); text-transform: none; }
+#effect-seed { background: transparent; color: inherit; border: 1px solid var(--border); border-radius: 6px; padding-inline: var(--space-8); }
+#effect-options output { float: right; font-variant-numeric: tabular-nums; }
+#stage.effects #face { display: none; }
+#stage.effects :is(canvas, #reset, #more) { visibility: hidden; }
+#effect-preview { grid-area: 2 / 1; text-align: center; align-self: center; color: var(--accent); }
+#effect-preview h2 { margin: 0; font-size: clamp(20px, 4cqw, 38px); }
+#effect-preview svg { display: block; width: 86%; max-height: 20dvh; margin: 3cqw auto; }
+#effect-info { font-variant-numeric: tabular-nums; font-size: var(--label); }
