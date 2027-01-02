@@ -28,6 +28,11 @@ test('each print has the size of what made it, and lefts mirror rights', () => {
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) if (edge[j*nu + i] > 0) { low = Math.min(low, j); high = Math.max(high, j) }
     close((high - low + 1)*cell, length, length*.13, by)
     assert.ok(low > 0 && high < nv - 1, by + ' has room round it')
+    let wide = 0
+    for (let i = 0; i < nu; i++) wide += Array.from({ length: nv }, (_, j) => edge[j*nu + i]).some(e => e > 0)
+    // Measured prints: see Sources in RECIPES.md.
+    const known = { cat: [.025, .038], hedgehog: [.026, .032], duck: [.062, .07] }[by]
+    if (known) assert.ok(wide*cell > known[0] && wide*cell < known[1], `${by} is ${wide*cell} wide`)
   }
   const [right, left] = [1, -1].map(side => { const log = trackLog({ snow: .05 }), map = trackWindow(log, { cells: 128, cell: .004 }); log.stamp({ x: 0, z: 0, side }); return map })
   for (const [x, z] of [[.03, .08], [-.02, .1], [.01, -.1]]) close(right.at(-x, z)[0], left.at(x, z)[0], .012, 'mirror at ' + x)

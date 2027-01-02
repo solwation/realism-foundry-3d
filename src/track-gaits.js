@@ -13,10 +13,10 @@ const gaits = {
   shoe: { step: 4.5, wide: .19, out: .13, feet: [[0, 1], [.5, -1]] }, bareFoot: { step: 4.9, wide: .22, out: .15, feet: [[0, 1], [.5, -1]] },
   // A cat puts its hind feet in the prints of its fore feet, and a dog a little beside them.
   cat: { step: 15, wide: .75, out: .05, feet: [[0, 1], [.02, 1, 1], [.5, -1], [.52, -1, 1]] }, dog: { step: 11, wide: .85, out: .08, feet: [[0, 1], [.075, 1, 1], [.5, -1], [.575, -1, 1]] },
-  hedgehog: { step: 4.6, wide: 1.05, out: .25, feet: [[0, 1], [-.22, 1, 1], [.5, -1], [.28, -1, 1]] },
+  hedgehog: { step: 5.5, wide: 1.26, out: .25, feet: [[0, 1], [-.22, 1, 1], [.5, -1], [.28, -1, 1]] },
   // A squirrel leaps: the hind feet land side by side in front of the fore feet.
   squirrel: { step: 19, wide: .75, out: .12, feet: [[0, .55], [.02, -.6], [.17, 1.45, 1], [.165, -1.4, 1]] },
-  duck: { step: 4.3, wide: .62, out: -.38, feet: [[0, 1], [.5, -1]] }, bird: { step: 5.2, wide: .42, out: -.08, feet: [[0, 1], [.5, -1]] },
+  duck: { step: 5, wide: .68, out: -.38, feet: [[0, 1], [.5, -1]] }, bird: { step: 5.2, wide: .42, out: -.08, feet: [[0, 1], [.5, -1]] },
   pony: { step: 12.5, wide: .95, out: .04, feet: [[0, 1], [.035, 1, 1], [.5, -1], [.535, -1, 1]] }
 }
 /** Wheels as [forward, to the right] of the middle of the front axle. Only the front one steers. */

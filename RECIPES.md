@@ -5803,6 +5803,11 @@ Only what has changed is sent to the graphics card, where Three.js can do that. 
 close map, 8 MB in full, each time something presses it. Times are from Node on a server processor. The first use of each shape takes 5–7 ms more. Beyond the far map snow and
 grass lie untouched, so prints further away than 9 m are not seen.
 
+Sources for sizes: a cat's print is [25–38 mm](https://www.greenbelly.co/pages/animal-tracks-identification-guide), a
+hedgehog's [28 mm wide and 25 mm long](https://www.mammal.org.uk/species-hub/full-species-hub/discover-mammals/species-hedgehog)
+and a mallard's [62 mm long and 66 mm wide, 159 mm apart](https://www.skullsite.co.uk/Prints/Mallard/mallard.htm). The other
+sizes and all gaits are estimates.
+
 How deep each foot sinks, how long grass stays down and how fast a print fills are estimates, not measurements. Snow is
 one kind, between powder and wet snow. Tracks do not turn to ice, and nothing falls in from the sides of a deep hole.
 
