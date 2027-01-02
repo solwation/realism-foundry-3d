@@ -2080,7 +2080,7 @@ The Swedish flag uses a 16 by 10 field and a two-unit cross.
 | maypole | 345 mm nominal pole height | 28,820 / 3,676 |
 | lantern | 105 mm paper radius | 1,360 / 600 |
 | moon | Same radius with painted face | 1,892 / 844 |
-| dill | 75 mm stem rise plus seed head | 3,154 / 162 |
+| dill | 75 mm stem rise plus seed head | 4,106 / 162 |
 | garland | Pleated paper with 28 mm outer radius | 3,080 / 1,056 |
 | flag | 500 mm staff and 230 mm flag | 332 / 228 |
 | flags | Nine 98 mm flags at default sag | 636 / 388 |
@@ -2631,12 +2631,12 @@ npm run make -- snacks heart.glb '{"food":"heart","word":"Skål vän!","ribbon":
 
 | Food | Pieces | Size | Triangles, full | Light | GLB, full | Light |
 | --- | --- | --- | --- | --- | --- | --- |
-| crisps | 22 | bowl 120 mm | 25,568 | 718 | 0.96 MB | 0.03 MB |
+| crisps | 22 | bowl 120 mm | 25,568 | 982 | 0.96 MB | 0.03 MB |
 | nuts | 40 | bowl 94 mm | 14,100 | 1,340 | 0.56 MB | 0.04 MB |
 | pretzels | 2 | 100 mm wide, stand 218 mm high | 22,000 | 1,340 | 0.97 MB | 0.04 MB |
 | heart | 1 | 200 mm wide | 17,000 | 830 | 0.42 MB | 0.03 MB |
 | buns | 7 | dish 180 mm | 23,200 | 1,550 | 0.91 MB | 0.05 MB |
-| crayfish | 9 | dish 200 mm | 54,500 | 4,330 | 1.93 MB | 0.14 MB |
+| crayfish | 9 | dish 200 mm | 57,400 | 4,330 | 2.02 MB | 0.14 MB |
 
 All pieces are one mesh, so a dish is two draw calls and the crayfish with their dill three.
 Colours are in COLOR_0. Keep them when optimizing. Merge meshes only where their
@@ -2644,7 +2644,8 @@ attributes and materials match. Full-detail crisps carry UVs and tangents for
 two 128 × 128 maps shared by all 22 pieces. One gives tiny steam blisters their
 relief, the other varies the roughness of the fried surface. Coarse salt travels
 with the piece. Light crisps keep the curls and browned edges on a double-sided
-sheet without the maps or salt. Each crayfish has its own colour, from dark red to orange, its own
+sheet without the maps or salt. A slice is 0.8 to 1.6 mm thick and about every third one is folded.
+Crowns of dill lie over the crayfish and sink with them as they are taken. Each crayfish has its own colour, from dark red to orange, its own
 size and its own bend, in both details. In full detail the shell is bumpy under a wet coat
 (`KHR_materials_clearcoat`), which shows pale skin in the joints. A pretzel's lye crust shines and
 the torn crumb in its cut is matt, by `TEXCOORD_1`. The stand is beech with the grain along each
@@ -2652,8 +2653,8 @@ turned part. Almonds have furrowed skins, hazelnuts have lost some or nearly all
 peanuts and cashews are split in two. Full-detail nuts carry salt and share three 128 × 128 maps in
 `TEXCOORD_0`: colour, relief and roughness. Saffron buns are brown and glossy where they stand
 highest and matt in their folds, by `TEXCOORD_1`. A host that drops the maps keeps the shapes
-and these colours. Light detail keeps the colours and leaves out the maps. The default bowl uses 955,752 bytes in full
-detail and 26,620 bytes in light detail.
+and these colours. Light detail keeps the colours and leaves out the maps. The default bowl uses 954,980 bytes in full
+detail and 34,544 bytes in light detail.
 
 ```js
 import { snacks } from './src/realism-foundry-3d/snacks.js'
@@ -2667,7 +2668,7 @@ bowl.fill(.5)             // Or lower the level in one step. fill(1) fills it up
 `take()` lowers the pile and gives null when the dish is empty. `left` and `count` tell how
 many there are, and `point` is the top of the piece to take next, in the dish's own metres,
 also in `root.userData.point`. Calling `take()` or `fill()` only changes how much of the mesh
-is drawn. `fill()` cannot go over the option `fill` that the dish was made with. A GLB holds
+is drawn, and lowers the dill. `fill()` cannot go over the option `fill` that the dish was made with. A GLB holds
 what the option served, so make one for each level you need, or use the generator in the app.
 Geometry of a taken piece is its own, so dispose of it when it is eaten.
 

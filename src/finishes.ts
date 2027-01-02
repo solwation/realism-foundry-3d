@@ -102,7 +102,7 @@ export function crispDetail() {
   }, false)
   const roughnessMap = texture(size, (x, y) => {
     const wet = Math.max(0, oil(x / size, y / size) - .55)
-    return [0, Math.max(.21, .73 - 1.35 * wet - .13 * heights[at(x, y)]), 0]
+    return [0, Math.max(.2, .56 - 1.1 * wet - .13 * heights[at(x, y)]), 0]
   }, false)
   return { normalMap, roughnessMap, metalnessMap: roughnessMap, roughness: 1 }
 }

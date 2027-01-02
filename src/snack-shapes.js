@@ -23,7 +23,7 @@ function mapped({ line, size, paint, ...rest }, tile, start = 0) {
 
 // ---- Crisps ----
 
-const CRISP = { middle: tone(0xd58a1f), pale: tone(0xf6c953), edge: tone(0x994814), burnt: tone(0x7d3609) }
+const CRISP = { middle: tone(0xc88a08), pale: tone(0xf0cd52), edge: tone(0xa65a10), burnt: tone(0x6a2b05) }
 const SALT = tone(0xfff9e9)
 /** A thin fried slice, curled across a slanting axis and blistered by steam. */
 function crisp(random, light, _index, { packing } = {}) {
@@ -31,29 +31,31 @@ function crisp(random, light, _index, { packing } = {}) {
   const [f, g, h, m] = Array.from({ length: 4 }, () => TAU * random())
   const curl = lerp(12, 28, random()), sag = lerp(-14, 4, random()), wave = lerp(.0005, .0016, random())
   const dark = random() ** 2, bend = random() < .4 ? -1 : 1
-  const rim = a => radius * (1 + .08 * cos(2 * a + f) + .06 * cos(3 * a + g) + .033 * cos(5 * a + h)
-    + .018 * sin(8 * a + m) + .012 * cos(11 * a - f))
+  // A potato's outline is round. Every third slice folded while it was soft.
+  const rim = a => radius * (1 + .07 * cos(2 * a + f) + .04 * cos(3 * a + g) + .018 * cos(5 * a + h))
+  const fold = random() < .35 ? lerp(.25, .6, random()) : 0, crease = lerp(-.3, .3, random()) * radius
   function on(p, r, a) {
     const x = r * long * rim(a) * cos(a), z = -r * rim(a) * sin(a)
     const u = x * cos(h) - z * sin(h), w = z * cos(h) + x * sin(h)
     const curlUp = curl * u * u * (1 + .4 * u / radius) + sag * w * w
-    return p.set(x, bend * curlUp + wave * r * r * cos(4 * a + m), z)
+    return p.set(x, bend * (curlUp + fold * (hypot(u - crease, .0035) - hypot(crease, .0035))) + wave * r * r * (cos(4 * a + m) + .5 * cos(7 * a + f)), z)
   }
   const paint = (t, a, p) => {
     const r = min(1, hypot(p.x / long, p.z) / rim(a)), spot = mottle(p.x + 1 + g, p.z + 1, .003)
     const rough = mottle(p.x + 2, p.z + 2 + h, .007)
-    let c = mix(CRISP.middle, CRISP.pale, clamp(.9 * spot + .32 * rough - .28 * dark))
-    c = mix(c, CRISP.edge, clamp(smooth(.73, 1.015, r + .23 * (rough - .5)) * lerp(.7, 1, dark) + .55 * dark * smooth(.54, .88, rough)))
-    return mix(c, CRISP.burnt, .6 * dark * smooth(.93, 1, r) * smooth(.4, .7, rough))
+    let c = mix(CRISP.middle, CRISP.pale, smooth(.34, .8, .45 * spot + .65 * rough - .16 * dark))
+    c = mix(c, CRISP.edge, clamp(smooth(.8, 1.02, r + .3 * (rough - .5)) * lerp(.35, .8, dark) + .4 * dark * smooth(.54, .88, rough)))
+    // It browns in a few places along the edge.
+    return mix(c, CRISP.burnt, lerp(.3, .9, dark) * smooth(.8, 1, r) * smooth(.56, .8, rough))
   }
   // A few extra samples for contact keep the curled tips out of the next slice.
-  if (light) return skin(on, packing ? [0, .4, .75, 1] : [0, .66, 1], packing ? 22 : 7, paint)
+  if (light) return skin(on, packing ? [0, .4, .75, 1] : [0, .66, 1], packing ? 22 : 11, paint)
   const rows = [0, .09, .18, .27, .35, .42, .47, .49, .5, .51, .55, .62, .72, .85, 1]
   const slice = skin((p, t, a) => {
     const r = clamp(1 - abs(2 * t - 1)), side = t < .5 ? 1 : -1
     on(p, r, a)
     const bubble = smooth(.44, .84, mottle(p.x + f, p.z, .0045))
-    p.y += side * (.00042 + .00082 * bubble) * sqrt(max(0, 1 - r ** 16))
+    p.y += side * (.00042 + .00034 * bubble) * sqrt(max(0, 1 - r ** 16))
     return p
   }, rows, 36, paint)
   // Place crystals at actual vertices, clear of the thin rim.
@@ -383,7 +385,7 @@ export function ribbon(wide, light, colour) {
 
 // ---- Crayfish ----
 
-const SHELL = { red: tone(0x9c1c0a), orange: tone(0xd04a14), dark: tone(0x4f0c07), maroon: tone(0x7a160a), pale: tone(0xe0813f), cream: tone(0xf0c48c), tip: tone(0x4a0e08), eye: tone(0x0c0806) }
+const SHELL = { red: tone(0x7a0d02), orange: tone(0xae2803), dark: tone(0x3a0602), maroon: tone(0x600b02), pale: tone(0xc4500f), cream: tone(0xecbc7c), tip: tone(0x4a0e08), eye: tone(0x0c0806) }
 /** A boiled crayfish: carapace with its groove and beak, a tail curled under with its fan, two claws, eight legs and feelers. No two have the same colour, size or bend. */
 function crayfish(random, light) {
   const parts = [], thin = [], turn = 40 * random(), open = lerp(.12, .4, random())

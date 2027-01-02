@@ -48,9 +48,10 @@ function bowlGeometry(line, sides) {
 
 /**
  * Drops pieces one by one into a bowl, each where it comes to lie lowest of the places tried.
- * The ground is a height for every cell, so a piece rests on what is under it and never in it.
+ * The ground is a height for every cell, so a piece rests on what is under it and never in it. `levels` gets the ground
+ * before the first piece and after each.
  */
-function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star, clearance = 0 }, random, stalks = []) {
+function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star, clearance = 0 }, random, levels) {
   const n = Math.ceil(2 * (radius + .05) / step), middle = n / 2, ground = new Float32Array(n * n)
   // The bowl's inside and rim, seen from above.
   const inside = line.slice(line.reduce((best, p, i) => p[1] > line[best][1] ? i : best, 0)).reverse()
@@ -64,13 +65,7 @@ function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star
     else if (r <= radius) ground[j * n + i] = inside.at(-1)[1]
   }
   const centre = Math.floor(middle)
-  for (const g of stalks) {
-    const { size, i, j, high } = columns(g, new Matrix4(), g.index.count, step)
-    for (let c = 0; c < size; c++) {
-      const at = (j[c] + centre) * n + i[c] + centre
-      if (high[c] < .045) ground[at] = Math.max(ground[at], high[c])
-    }
-  }
+  levels?.push(ground.slice())
   return pieces.map((g, k) => {
     let best = null
     const reach = radius * spread * (1 - .45 * (k / pieces.length) ** 2)
@@ -99,8 +94,27 @@ function heap(line, { radius, cell: step = .0016 }, pieces, { tilt, spread, star
       const at = (j[c] + best.dz + centre) * n + i[c] + best.dx + centre
       ground[at] = Math.max(ground[at], high[c] + best.y + clearance)
     }
+    levels?.push(ground.slice())
     return best.pose.setPosition(best.dx * step, best.y + .0002, best.dz * step)
   })
+}
+/** A cloth over a heap: the ground each centimetre, evened out. Something light rests on it. Gives the height at [x, z]. */
+function cloth(ground, { radius, cell: step = .0016 }) {
+  const n = Math.sqrt(ground.length), wide = .01, share = .5*(step/wide)**2, m = Math.ceil(n * step / wide) + 1, near = (a, i, j) => a[Math.min(m - 1, Math.max(0, j)) * m + Math.min(m - 1, Math.max(0, i))]
+  let high = new Float32Array(m * m)
+  const mean = new Float32Array(m * m)
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const at = Math.round(j * step / wide) * m + Math.round(i * step / wide)
+    high[at] = Math.max(high[at], ground[j * n + i])
+    mean[at] += share * ground[j * n + i]
+  }
+  // It sinks in between the claws that stick up.
+  high = high.map((h, k) => .8 * h + .4 * mean[k])
+  for (let turn = 0; turn < 2; turn++) high = high.map((_, k) => { let sum = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) sum += near(high, k % m + a, Math.floor(k / m) + b) * (2 - Math.abs(a)) * (2 - Math.abs(b)) / 16; return sum })
+  return (x, z) => {
+    const u = (x + n * step / 2) / wide, w = (z + n * step / 2) / wide, i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j
+    return (near(high, i, j) * (1 - a) + near(high, i + 1, j) * a) * (1 - b) + (near(high, i, j + 1) * (1 - a) + near(high, i + 1, j + 1) * a) * b
+  }
 }
 // The cells under a turned piece, each with its lowest and highest point there: `size` of them in flat arrays, as a pile tries thousands.
 function columns(g, pose, count, step) {
@@ -206,7 +220,7 @@ export function snacks(options = {}) {
   root.name = 'Snacks'
   const bare = light || dish && !Math.round(served * count), surface = { name: food, vertexColors: true, roughness: COAT[food], metalness: 0 }
   // Boiled crayfish come out of their brine wet. A lye crust shines and the crumb in its cut is matt.
-  const coat = food === 'crayfish' && !bare ? new MeshPhysicalMaterial({ ...surface, roughness: .5, clearcoat: .85, ...shellDetail() }) : new MeshStandardMaterial(surface)
+  const coat = food === 'crayfish' && !bare ? new MeshPhysicalMaterial({ ...surface, roughness: .5, specularIntensity: .2, clearcoat: .4, ...shellDetail() }) : new MeshStandardMaterial(surface)
   if (food === 'pretzels' && !bare) {
     Object.assign(coat, crustDetail(), bakedSheen())
     coat.roughnessMap.channel = 1
@@ -220,7 +234,7 @@ export function snacks(options = {}) {
   // The light crisp is one sheet.
   if (food === 'crisps') {
     if (light) coat.side = DoubleSide
-    else if (!bare) Object.assign(coat, crispDetail())
+    else if (!bare) { Object.assign(coat, crispDetail()); coat.normalScale.setScalar(.5) }
   }
   function add(part, geometry, material) {
     const mesh = new Mesh(geometry.scale(size, size, size), material)
@@ -242,7 +256,7 @@ export function snacks(options = {}) {
     return { root, food: mesh, count: 1, left: 1, point: root.userData.point = [0, boxed(mesh.geometry).max.y, 0] }
   }
 
-  let places, rough
+  let places, rough, dill
   const total = count, left = Math.round(served * total)
   if (bowl) {
     const line = bowlLine(bowl, light), random = noise(seed + 1)
@@ -254,16 +268,29 @@ export function snacks(options = {}) {
       return [0, y < .0005 ? 1 : 0]
     })
     add('Bowl', vessel, base)
-    // Sprigs stand in the bowl, with their crowns over its rim.
-    const sprigs = food === 'crayfish' ? [[-.35, 1], [.12, 1.12], [.62, .94]].map(([a, k], i) => {
-      const way = -HALF + a, at = (r, y) => [r * Math.cos(way), y, r * Math.sin(way)]
-      return small => dillCrown(noise(seed * 3 + i), small, at(.066, .012), at(.094 * k, .095 * k))
-    }) : []
+    const levels = food === 'crayfish' ? [] : undefined
     // Use the same contact surface at both detail levels. A single sheet
     // reserves clearance for its thickness and the bubbles on both faces.
     rough = Array.from({ length: total }, (_, i) => piece(i, true, true))
-    places = heap(bowlLine(bowl, false), bowl, rough, SERVED[food], random, sprigs.map(f => f(true)))
-    if (sprigs.length) add('Dill', mergeGeometries(sprigs.map(f => f(light))), new MeshStandardMaterial({ name: 'dill', vertexColors: true, roughness: .75 }))
+    places = heap(bowlLine(bowl, false), bowl, rough, SERVED[food], random, levels)
+    // Crowns of dill lie over what is left, each with its stalk across the dish, and sink with it.
+    if (levels) {
+      const level = n => cloth(levels[n], bowl), under = level(left), rest = p => p.setY(under(p.x, p.z) + .0014 + .0018 * Math.log(1 + Math.exp(p.y / .004)))
+      const crowns = [[2.5, .042], [.35, .05], [-1.5, .046]].map(([a, r], i) => {
+        const top = [r * Math.cos(a), .01, r * Math.sin(a)], way = a - .9
+        return dillCrown(noise(seed * 3 + i), light, [top[0] - .088 * Math.cos(way), 0, top[2] - .088 * Math.sin(way)], top, undefined, rest)
+      })
+      const at = add('Dill', mergeGeometries(crowns), new MeshStandardMaterial({ name: 'dill', vertexColors: true, roughness: .75 })).geometry, { position } = at.attributes, first = position.array.slice()
+      dill = n => {
+        const now = level(n)
+        for (let i = 0; i < position.count; i++) {
+          const x = first[3 * i] / size, z = first[3 * i + 2] / size
+          position.setY(i, first[3 * i + 1] + size * (now(x, z) - under(x, z)))
+        }
+        position.needsUpdate = true
+        at.boundingBox = at.boundingSphere = null
+      }
+    }
   } else if (food === 'pretzels') {
     add('Stand', stand(light), new MeshStandardMaterial({ name: 'beech', vertexColors: true, roughness: light ? .5 : 1, ...!light && beechDetail() }))
     places = [-1, 1].map((s, i) => new Matrix4().compose(new Vector3(s * PEG.x, PEG.y + (PEG.z + .0215) * Math.tan(PEG.lean) - pegOf * .1 + .0007, PEG.z), new Quaternion().setFromEuler(new Euler(HALF, 0, s * .02 * (1 + i))), new Vector3(1, 1, 1)))
@@ -281,6 +308,7 @@ export function snacks(options = {}) {
   const state = { root, food: mesh, count: total, left: pieces.length, point: null, fill, take }
   // Pieces are in the order they were put there, so showing fewer lowers the pile from its top.
   function show(n) {
+    if (n !== state.left) dill?.(n)
     state.left = n
     state.point = root.userData.point = tops[n - 1] ?? null
     root.userData.left = n

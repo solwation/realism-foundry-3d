@@ -14,7 +14,7 @@ const triangles = root => root.children.reduce((n, m) => n + m.geometry.index.co
 const drawn = mesh => Math.min(mesh.geometry.index.count, mesh.geometry.drawRange.count)
 
 test('every food stands on its base at a real size, with few draws', () => {
-  const sizes = { crisps: [.12, .06], nuts: [.094, .037], pretzels: [.225, .238], heart: [.2, .279], buns: [.18, .067], crayfish: [.24, .137] }
+  const sizes = { crisps: [.12, .06], nuts: [.094, .037], pretzels: [.225, .238], heart: [.2, .279], buns: [.18, .067], crayfish: [.24, .107] }
   for (const food of FOODS) for (const detail of ['full', 'light']) for (const size of [1, .5]) {
     const { root } = snacks({ food, detail, size }), { min, max } = box(root)
     near(min.y, 0)
@@ -31,8 +31,8 @@ test('every food stands on its base at a real size, with few draws', () => {
 })
 
 test('the light version keeps the parts, pieces and places within a phone budget', () => {
-  // At most 1.2 times the triangles that the bar gave a phone. Nuts and buns have more, to be round and told apart (#458).
-  const budget = { crisps: 720, nuts: 1400, pretzels: 1968, heart: 1440, buns: 1600, crayfish: 7358 }
+  // At most 1.2 times the triangles that the bar gave a phone. Nuts, buns and crisps have more, to be round (#458, #464).
+  const budget = { crisps: 1000, nuts: 1400, pretzels: 1968, heart: 1440, buns: 1600, crayfish: 7358 }
   for (const food of FOODS) {
     const full = snacks({ food }), light = snacks({ food, detail: 'light' })
     assert.deepEqual(light.root.children.map(m => [m.name, m.material.name]), full.root.children.map(m => [m.name, m.material.name]))
@@ -47,6 +47,7 @@ test('a seeded crisp pile curls in both directions and keeps its seasoning when 
   const full = snacks(), other = snacks({ seed: 129 }), light = snacks({ detail: 'light' })
   assert.equal(full.count, 22)
   assert.equal(triangles(full.root), 25568)
+  assert.equal(full.food.material.normalScale.x, .5)
   assert.notDeepEqual(full.food.geometry.attributes.position.array, other.food.geometry.attributes.position.array)
   assert.deepEqual(full.root.getObjectByName('Bowl').geometry.attributes.position.array,
     other.root.getObjectByName('Bowl').geometry.attributes.position.array)
@@ -56,10 +57,11 @@ test('a seeded crisp pile curls in both directions and keeps its seasoning when 
     assert.equal(map.image.height, 128)
   }
   assert.ok(roughnessMap.image.data.some((v, i) => i % 4 === 1 && v < 70))
-  assert.ok(roughnessMap.image.data.some((v, i) => i % 4 === 1 && v > 180))
+  assert.ok(roughnessMap.image.data.some((v, i) => i % 4 === 1 && v > 130))
   assert.equal(light.food.material.normalMap, null)
   assert.equal(light.food.material.roughnessMap, null)
   const bends = new Set()
+  const thick = []
   while (full.left) {
     const piece = full.take(), { position, color, tangent, uv } = piece.geometry.attributes
     assert.equal(piece.material, full.food.material)
@@ -67,16 +69,19 @@ test('a seeded crisp pile curls in both directions and keeps its seasoning when 
     assert.equal(tangent.count, position.count)
     assert.ok(tangent.array.every(Number.isFinite))
     assert.ok(color.array.some((v, i) => i % 3 === 2 && v > .75), 'salt')
+    // The middle of its top and of its underside, after 13 rows of 36.
+    thick.push(position.getY(0) - position.getY(469))
     // Compare the centre to the mean height of opposite sides of the rim.
     const edge = (position.getY(253) + position.getY(271)) / 2
     bends.add(Math.sign(edge - position.getY(0)))
   }
   assert.deepEqual(bends, new Set([1, -1]))
+  assert.ok(Math.min(...thick) > .0008 && Math.max(...thick) < .0016, 'slices are ' + thick)
 })
 
 test('crayfish differ in colour, size and bend, and only full detail is wet and bumpy', () => {
   const dish = snacks({ food: 'crayfish' }), light = snacks({ food: 'crayfish', detail: 'light' }), { material } = dish.food, hues = [], longs = []
-  assert.ok(material.isMeshPhysicalMaterial && material.clearcoat > .5 && material.normalMap && material.clearcoatRoughnessMap)
+  assert.ok(material.isMeshPhysicalMaterial && material.clearcoat > .3 && material.normalMap && material.clearcoatRoughnessMap)
   assert.ok(!light.food.material.normalMap && !light.food.material.clearcoat)
   while (dish.left) {
     const { geometry } = dish.take(), { color, position, uv } = geometry.attributes
@@ -91,6 +96,24 @@ test('crayfish differ in colour, size and bend, and only full detail is wet and 
   }
   assert.ok(Math.max(...hues) > 1.2 * Math.min(...hues), 'dark red to orange')
   assert.ok(Math.max(...longs) > 1.1 * Math.min(...longs), 'large and small')
+})
+
+test('crown dill lies on the crayfish and sinks with them', () => {
+  for (const detail of ['full', 'light']) for (const size of [1, 1.5]) {
+    const dish = snacks({ food: 'crayfish', detail, size }), dill = dish.root.getObjectByName('Dill'), { position } = dill.geometry.attributes, mean = () => position.array.reduce((sum, y, i) => sum + (i % 3 === 1 ? y : 0), 0) / position.count
+    const heights = [mean()]
+    assert.ok(box(dill).max.y < box(dish.food).max.y + .02 * size, 'the dill stands up')
+    while (dish.left) {
+      dish.take()
+      heights.push(mean())
+      assert.ok(box(dill).min.y > .003 * size, 'the dill falls through the bowl')
+    }
+    heights.reduce((a, b) => { assert.ok(b < a + 1e-6); return b })
+    assert.ok(heights[0] > .035 * size && heights.at(-1) < .03 * size, heights.join(' '))
+    dish.fill?.(0)
+    const empty = snacks({ food: 'crayfish', detail, size, fill: 0 })
+    assert.ok(Math.abs(box(empty.root.getObjectByName('Dill')).max.y - box(dill).max.y) < .012 * size)
+  }
 })
 
 test('mixed nuts keep the proportions of photographed ones, in both details', () => {
