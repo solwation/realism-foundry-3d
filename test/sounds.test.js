@@ -174,6 +174,25 @@ test('pony calls and movement retain their soft levels before host gain', () => 
   }
 })
 
+test('a pony snort holds one breath through the pulses and varies its release', () => {
+  for (const pitch of [.7, 1, 1.4]) {
+    const ends = []
+    for (const seed of [1, 7, 13, 91]) {
+      const { channels: [x], rate } = sound('pony-snort', { pitch }, seed)
+      const frame = rate / 100
+      const levels = Array.from({ length: 35 }, (_, i) => loud(x.subarray(i * frame, (i + 1) * frame)))
+      const quiet = .05 * Math.max(...levels)
+      let gap = 0
+      for (const level of levels) {
+        gap = level < quiet ? gap + 1 : 0
+        assert.ok(gap < 4, 'air stops for 40 ms inside a snort')
+      }
+      ends.push(x.findLastIndex(v => Math.abs(v) > .0001) / rate)
+    }
+    assert.ok(Math.max(...ends) - Math.min(...ends) > .02)
+  }
+})
+
 test('a pony whinny has a high whistle and lower voice together, then releases the whistle', () => {
   // Compare energy at the two pitches within the same 40 ms of the call.
   function band(x, rate, at, lo, hi) {

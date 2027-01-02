@@ -269,11 +269,21 @@ export const shorts = {
     }
   },
   'pony-snort'(samples, rate, random, at, vary, { pitch }) {
-    const { tone, noise } = calls(samples, rate, random, at)
-    noise(0, .28, 1500, .8, .34, .012)
-    noise(0, .3, 500, .7, .3, .02, 'lowpass')
-    tone(0, .22, 190 * pitch, 120 * pitch, .05, 'saw')
-    noise(.3, .2, 1200, .8, .2, .01)
+    const offset = Math.round(at * rate), duration = .44 + .09 * random()
+    const chest = new Filter(rate, 'lowpass', 620 * pitch, .85)
+    const air = new Filter(rate, 'bandpass', (1350 + 300 * random()) * pitch, .9)
+    const flutter = (19 + 10 * random()) * pitch, depth = .32 + .41 * random()
+    let phase = 0
+    for (let i = 0; i < Math.round(duration * rate); i++) {
+      const t = i / rate, u = t / duration
+      // The nostrils flutter more slowly as pressure falls, without cutting off the air.
+      phase += TAU * flutter * (1 - .38 * u + .08 * Math.sin(19 * t)) / rate
+      const pulse = 1 - depth * (.5 - .5 * Math.cos(phase)) ** 2
+      const pressure = smooth(t / .009) * smooth((1 - u) / .48)
+      const rush = .26 + 1.36 * Math.exp(-t / .026)
+      const flow = 2 * random() - 1
+      samples[offset + i] += pressure * rush * pulse * (.38 * chest.step(flow) + .32 * air.step(flow))
+    }
   },
   'pony-step'(samples, rate, random, at, vary, { pitch }) {
     const { tone, noise } = calls(samples, rate, random, at)
