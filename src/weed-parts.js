@@ -13,7 +13,7 @@ export const weeds = {
   nettle: { tall: [.6, 1.25], per: 52, leaf: .1, green: 0x3f6b2c, reach: .11 },
   thistle: { tall: [.55, 1.2], per: 20, leaf: .16, green: 0x5c7d4a, reach: .17 },
   mugwort: { tall: [.8, 1.5], per: 24, leaf: .135, green: 0x58754a, stem: 0x6a3a30, reach: .18 },
-  dock: { tall: [.5, 1.05], per: 9, leaf: .25, green: 0x54803a, reach: .26 },
+  dock: { tall: [.5, 1.05], per: 9, leaf: .25, green: 0x54803a, stem: 0x84502f, reach: .26 },
   groundElder: { tall: [.25, .45], per: 48, leaf: .085, green: 0x5b9138, reach: .2 },
   dandelion: { tall: [.08, .22], per: 16, leaf: .15, green: 0x4f8232, low: true, reach: .14 },
   plantain: { tall: [.1, .24], per: 20, leaf: .115, green: 0x578a3c, low: true, reach: .13 },
@@ -45,7 +45,7 @@ const blooms = {
   dock: { summer: 'docken', dry: 'rust', autumn: 'rust', winter: 'rust' },
   groundElder: { summer: 'umbel', dry: 'umbel' },
   dandelion: { spring: 'gold', summer: 'clock', dry: 'clock', autumn: 'gold' },
-  plantain: { summer: 'tail', dry: 'tail', autumn: 'tail', winter: 'tail' },
+  plantain: { summer: 'ear', dry: 'tail', autumn: 'tail', winter: 'tail' },
   knotgrass: {},
   annualGrass: { spring: 'plume', summer: 'plume', dry: 'plume', autumn: 'plume' }
 }
@@ -73,7 +73,7 @@ class Plant {
     }
   }
   /** Two cards across each other, for what is round. */
-  cross(cell, at, angle, up, long, wide, colour) { for (const roll of [PI/4, -PI/4]) this.card(cell, at, angle, up, long, wide, colour, { roll }) }
+  cross(cell, at, angle, up, long, wide, colour, bend) { for (const roll of [PI/4, -PI/4]) this.card(cell, at, angle, up, long, wide, colour, { ...bend, roll }) }
   /** A round picture as a shallow cone: its middle at `at`, its rim `wide` out and `rise` higher. Rays that leave its middle follow it up. */
   cup(cell, at, wide, rise, sides, turned, colour, face = .6) {
     const mid = this.put(at, [0, 1, 0], colour, cell, .5, .5), rim = Array.from({ length: sides }, (_, i) => { const a = TAU*i/sides + turned, c = cos(a), s = sin(a), k = 1/cos(PI/sides); return this.put([at[0] + k*wide*c, at[1] + rise, at[2] + k*wide*s], [c*(1 - face), face, s*(1 - face)], colour, cell, .5 + .5*k*c, .5 + .5*k*s) })
@@ -143,13 +143,15 @@ export function weedPlant({ species, season = 'summer', detail = 'full', growth 
     if (bloom) P.cross(bloom, stem(.95), 0, 1.45, .13*size, (buds ? .06 : .045)*size, dry ? [.74, .66, .58] : clear)
   } else if (species === 'dock') {
     const rosette = dry ? 3 : 8
-    for (let k = 0; k < rosette; k++) if (keeps(k, dry ? 1 : s.share)) { const long = w.leaf*(dry ? .55 : .85 + .4*r()), a = k*turn + .4*r(), from = [.012*cos(a), .004, .012*sin(a)], foot = [from[0] + .05*cos(a), .05 + .05*r(), from[2] + .05*sin(a)]; if (L.fold) P.stalk([from, foot], .0026, .002, linear(0x8a7a4c), .8); leaf(foot, a, .75 + .25*r(), long, long*.34, { bow: 1.25, old: r() }) }
+    for (let k = 0; k < rosette; k++) if (keeps(k, dry ? 1 : s.share)) { const long = w.leaf*(dry ? .55 : .85 + .4*r()), a = k*turn + .4*r(), from = [.012*cos(a), .004, .012*sin(a)], foot = [from[0] + .05*cos(a), .05 + .05*r(), from[2] + .05*sin(a)]; if (L.fold) P.stalk([from, foot], .0026, .002, linear(0x8a7a4c), .8); leaf(foot, a, .6 + .5*r(), long, long*.45, { bow: .75, old: r() }) }
     if (season !== 'spring') {
       main(.0052, .0024)
-      if (!dry) for (let k = 0; k < 6; k++) { const t = .14 + .5*k/6; if (keeps(k)) leaf(on(t), k*turn + 1, .8, w.leaf*(.75 - .6*t), w.leaf*.2*(1 - t), { bow: 1, old: 1 - t }) }
+      if (!dry) for (let k = 0; k < 6; k++) { const t = .14 + .5*k/6; if (keeps(k)) leaf(on(t), k*turn + 1, .8, w.leaf*(.9 - .75*t), w.leaf*(.9 - .75*t)*.38, { bow: .8, old: 1 - t }) }
       const tone = dry ? [.5, .46, .44] : clear
-      for (let k = 0; k < (L.fold ? 8 : 5); k++) { const t = .5 + .4*k/8, a = k*turn, long = (.34*(1.1 - t) + .05)*size; P.card(bloom, on(t), a, 1.2, long, .05*size, tone, { bow: -.15, roll: TAU*r() }) }
-      P.cross(bloom, on(.72), 0, 1.5, tall*.29, .055*size, tone)
+      // Slender branches that leave the stem well apart and rise along it.
+      for (let k = 0; k < (L.fold ? 8 : 5); k++) { const t = .36 + .5*k/(L.fold ? 7 : 4), a = k*turn, long = (.36*(1.02 - t) + .07)*size; P.card(bloom, on(t), a, (L.fold ? .8 : .95) + .2*r(), long, .036*size, tone, { rows, bow: -.45, roll: TAU*r() }) }
+      const from = on(.58), d = on(1).map((v, j) => v - from[j])
+      P.cross(bloom, from, Math.atan2(d[2], d[0]), Math.atan2(d[1], hypot(d[0], d[2])), 1.1*hypot(...d), .042*size, tone)
     }
   } else if (species === 'groundElder') {
     const many = season === 'winter' ? 1 : season === 'spring' ? 4 : 5
@@ -178,8 +180,8 @@ export function weedPlant({ species, season = 'summer', detail = 'full', growth 
       else for (const [out, up, rise, sides, tone] of L.fold ? [[.5, 0, .14, 7, [.93, .93, .96]], [.37, .05, .23, 5, clear], [.2, .1, .21, 4, [1, .84, .7]]] : [[.5, 0, .14, 5, clear], [.3, .06, .22, 4, clear]]) P.cup(bloom, [top[0], high + up*wide, top[2]], wide*out, wide*rise, sides, a + out*9, tone)
     }
   } else if (species === 'plantain') {
-    for (let k = 0; k < 8; k++) if (keeps(k)) { const a = k*turn + .3*r(), long = w.leaf*(.8 + .4*r()); leaf([.004*cos(a), .003, .004*sin(a)], a, .22 + .35*r(), long, long*.58, { bow: .6, old: r()*.6 }) }
-    if (bloom) for (let k = 0; k < (dry ? 1 : 3); k++) { const a = k*turn + way, high = tall*(.7 + .35*r()), c = s.dead ? [.6, .52, .44] : clear; P.cross(bloom, [.01*cos(a), 0, .01*sin(a)], a, 1.35, high, .0115*size, c) }
+    for (let k = 0; k < 8; k++) if (keeps(k)) { const a = k*turn + .3*r(), long = w.leaf*(.8 + .4*r()); leaf([.004*cos(a), .003, .004*sin(a)], a, .35 + .4*r(), long*1.22, long*.66, { bow: .85, old: r()*.6 }) }
+    if (bloom) for (let k = 0; k < (dry ? 1 : 3); k++) { const a = k*turn + way, high = tall*(.7 + .35*r()), c = s.dead ? [.6, .52, .44] : clear; P.cross(bloom, [.01*cos(a), 0, .01*sin(a)], a, 1.2, high, .0115*size, c, { rows, bow: -.3 }) }
   } else if (species === 'knotgrass') {
     // Runners that lie along the ground, bend as they go and send out side shoots.
     for (let k = 0; k < (L.fold ? 8 : 5); k++) {

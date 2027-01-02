@@ -6073,7 +6073,8 @@ const { root, plants, places } = weeds({ species: 'tall', season: 'autumn', leng
 
 Nettles are 0.6–1.25 m in summer, thistles 0.55–1.2, mugwort 0.8–1.5, dock 0.5–1.05, ground elder 0.25–0.45 and the
 low ones 1.5–24 cm. The flowers of ground elder stand above its leaves. Mugwort has broad lobed
-leaves on a red-brown stem, and yellow-green buds in summer that are brown from the dry season on. A strip is one draw. Its vertices have `sway`,
+leaves on a red-brown stem, and yellow-green buds in summer that are brown from the dry season on. A dock bears its
+fruit in whorls on open branches, and a plantain's green ears dry to brown. A strip is one draw. Its vertices have `sway`,
 which `swaying` from `palm.js` moves, named `_sway` when it comes back from a GLB.
 
 ### Weeds in a running app

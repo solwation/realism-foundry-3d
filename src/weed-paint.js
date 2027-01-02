@@ -14,10 +14,10 @@ const rgb = hex => [hex >> 16 & 255, hex >> 8 & 255, hex & 255].map(v => v/255),
 const leaves = {
   nettle: { edge: [[0, .1], [.005, .6], [.08, .93], [.24, 1], [.45, .86], [.68, .55], [.88, .2], [1, 0]], teeth: 13, deep: .17, veins: 7 },
   thistle: { edge: [[0, .25], [.2, .75], [.5, 1], [.8, .7], [1, 0]], lobes: 7, cut: .62, back: -.03, sharp: true, veins: 7 },
-  dock: { edge: [[0, .12], [.03, .62], [.12, .9], [.3, 1], [.55, .9], [.8, .55], [.93, .22], [1, 0]], wavy: .07, veins: 11, rib: 1.9 },
+  dock: { edge: [[0, .12], [.03, .6], [.1, .84], [.28, 1], [.52, .97], [.74, .78], [.9, .5], [.97, .26], [1, 0]], wavy: .07, veins: 11, rib: 1.9 },
   elder: { edge: [[0, .1], [.05, .55], [.2, .93], [.38, 1], [.6, .78], [.82, .38], [1, 0]], teeth: 15, deep: .1, veins: 6 },
   dandelion: { edge: [[0, .2], [.3, .42], [.6, .72], [.82, 1], [.94, .7], [1, 0]], lobes: 6, cut: .72, back: .09, sharp: true, veins: 6, rib: 2.2 },
-  plantain: { edge: [[0, .2], [.12, .26], [.2, .55], [.36, .92], [.55, 1], [.75, .86], [.92, .45], [1, 0]], along: 2, wavy: .03, rib: 1.2 },
+  plantain: { edge: [[0, .1], [.15, .09], [.27, .12], [.33, .36], [.44, .82], [.6, 1], [.78, .86], [.92, .5], [1, 0]], along: 2, wavy: .05, rib: 1.2 },
   blade: { edge: [[0, .8], [.3, 1], [.7, .8], [.93, .5], [1, 0]], along: 1 }
 }
 
@@ -84,6 +84,26 @@ const cluster = ({ many, from = .04, spread, size: r, colours, stalk, flat = 1, 
     dot(sheet, put(x, y), r*size*(.7 + .6*next()), clip, c.map(v => clamp(v*tone)), 7, flat)
   }
 }
+/** A dock's branch: fruit in whorls that leave its stem bare between them, closer towards the tip. */
+const whorls = colours => it => {
+  const { sheet, put, clip, size, next } = it
+  line(it, [0, 0], [.96, 0], .03, [.5, .31, .2])
+  for (let k = 0; k < 15; k++) {
+    const x = .06 + .9*(k/14)**.84 + .012*next(), wide = .46*(1 - .5*x)*(.72 + .36*next()), many = 30 - k
+    for (let j = 0; j < many; j++) {
+      const y = wide*(2*(j + next())/many - 1), c = colours[floor(next()*colours.length)], tone = .74 + .42*next()
+      // They hang a little, each on a short stalk.
+      dot(sheet, put(x - .012*(abs(y)/wide) + .034*(next() - .5), y), .0095*size*(.8 + .6*next()), clip, c.map(v => clamp(v*tone)), 7, 7)
+    }
+  }
+}
+/** A plantain's ear on its stalk. */
+const ear = (light, dark) => it => {
+  const { sheet, put, clip, size, next } = it
+  line(it, [0, 0], [.5, 0], .2, light.map(v => v*.95))
+  sheet.fill([[.43, -.2], [.9, -.2], [.97, 0], [.9, .2], [.43, .2]].map(([x, y]) => put(x, y)), clip, () => dark)
+  for (let k = 0; k < 460; k++) { const x = .42 + .55*next(), y = (next() - .5)*.74*(1 - smooth(.85, 1, x)*.7)*(.7 + .3*smooth(.42, .5, x)), t = (.7 + .45*next())*(1 - .8*abs(y)), c = next() < .3 ? dark : light; dot(sheet, put(x, y), .0052*size, clip, c.map(v => clamp(v*t)), 6, 9) }
+}
 const things = {
   ...Object.fromEntries(Object.keys(leaves).map(name => [name, leafIn(name)])),
   mugwort: wort,
@@ -112,15 +132,12 @@ const things = {
     }
     for (let k = 0; k < 26; k++) { const t = .8 + .4*next(); dot(sheet, put(.82 + .16*k/26, .06*(next() - .5)), .0115*size, clip, [.66*t, .73*t, .38*t].map(clamp), 7, 1.6) }
   },
-  rust: cluster({ many: 210, from: .02, spread: .4, size: .036, colours: [[.56, .27, .17], [.47, .21, .14], [.64, .36, .22]], stalk: [.5, .3, .2], thin: .62 }),
-  docken: cluster({ many: 210, from: .02, spread: .4, size: .036, colours: [[.56, .66, .34], [.66, .62, .38], [.68, .5, .34]], stalk: [.55, .58, .34], thin: .62 }),
+  rust: whorls([[.64, .34, .2], [.54, .26, .16], [.72, .44, .26]]),
+  docken: whorls([[.6, .62, .33], [.66, .48, .28], [.62, .38, .23]]),
   plume: cluster({ many: 80, from: .2, spread: .46, size: .026, colours: [[.66, .74, .48], [.74, .76, .56]], stalk: [.68, .74, .46], flat: 1.7, thin: .9 }),
-  // A plantain's rat-tail: bare below, then a close cylinder.
-  tail: it => {
-    const { sheet, put, clip, size, next } = it
-    line(it, [0, 0], [.5, 0], .05, [.62, .66, .42])
-    for (let k = 0; k < 420; k++) { const x = .42 + .55*next(), y = (next() - .5)*.56*(1 - smooth(.85, 1, x)*.7), t = (.6 + .5*next())*(1 - 1.1*abs(y)); dot(sheet, put(x, y), .016*size, clip, [.62*t, .52*t, .36*t], 6, 2.4) }
-  },
+  // A plantain's ear in flower, and the same when it has dried.
+  ear: ear([.61, .71, .42], [.49, .54, .28]),
+  tail: ear([.6, .52, .36], [.44, .35, .24]),
   // A thistle from the side, and one that has gone to seed.
   thistle_head: it => {
     const { sheet, put, clip, size, next } = it

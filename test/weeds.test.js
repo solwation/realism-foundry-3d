@@ -42,21 +42,44 @@ test('flowers have height from every side, and mugwort holds its own along the s
     const P = of('mugwort', 'summer', detail).at('buds'), [rows, many] = detail === 'full' ? [6, 15] : [4, 8]
     for (let k = 0; k < rows*many; k += rows) { const mid = (a, b) => a.map((v, j) => (v + b[j])/2), foot = mid(P[k], P[k + 1]), tip = mid(P[k + rows - 2], P[k + rows - 1]); assert.ok(tip[1] - foot[1] > 1.2*Math.hypot(tip[0] - foot[0], tip[2] - foot[2]), `${detail} panicle ${k/rows}`) }
   }
-  // At most this many triangles more than before issues 503 and 529.
-  for (const [species, season, full, light] of [['dandelion', 'spring', 130, 62], ['groundElder', 'summer', 254, 74], ['mugwort', 'summer', 270, 66], ['mugwort', 'spring', 142, 34]]) for (const [detail, was, more] of [['full', full, 60], ['light', light, 20]]) { const n = of(species, season, detail).P.index.length/3; assert.ok(n <= was + more, `${species} ${detail}: ${n}`) }
+  // At most this many triangles more than before issues 503, 529 and 535.
+  for (const [species, season, full, light] of [['dandelion', 'spring', 130, 62], ['groundElder', 'summer', 254, 74], ['mugwort', 'summer', 270, 66], ['mugwort', 'spring', 142, 34], ['dock', 'summer', 210, 48], ['plantain', 'summer', 76, 24]]) for (const [detail, was, more] of [['full', full, 60], ['light', light, 20]]) { const n = of(species, season, detail).P.index.length/3; assert.ok(n <= was + more, `${species} ${detail}: ${n}`) }
+})
+
+/** A pixel of a picture by its name and place. */
+const squares = names => {
+  const drawn = weedPicture(names, 128, () => false)
+  let step = drawn.next(); while (!step.done) step = drawn.next()
+  const { pixels, size, place } = step.value
+  return (name, u, v) => { const [x, y] = place(name, u, v), i = 4*(Math.floor(y*size)*size + Math.floor(x*size)); return pixels.slice(i, i + 4) }
+}
+const solid = p => p[3] > 110
+/** How long each part is that a line along a square crosses, in steps of .005. */
+const runsOf = (at, name, v) => { const runs = []; let long = 0; for (let u = 0; u <= 1.005; u += .005) if (u < 1 && solid(at(name, u, v))) long++; else if (long) { runs.push(long); long = 0 } return runs }
+const inside = (at, name, from, to) => { const all = []; for (let u = from; u < to; u += .01) for (let v = .005; v < 1; v += .01) all.push(at(name, u, v)); return all }
+const mean = (at, name, from, to) => { const list = inside(at, name, from, to).filter(solid); return [0, 1, 2].map(c => list.reduce((a, p) => a + p[c], 0)/list.length) }
+const filled = (at, name, from, to) => { const all = inside(at, name, from, to); return all.filter(solid).length/all.length }
+
+test('dock has fruit in whorls and blunt leaves, and plantain has stalks and a green ear', () => {
+  const at = squares(['dock', 'docken', 'rust', 'plantain', 'ear', 'tail'])
+  for (const name of ['docken', 'rust']) { const gaps = runsOf(at, name, .3).length; assert.ok(gaps > 9, `${name}: ${gaps} whorls`) }
+  assert.ok(filled(at, 'dock', .85, .97) > .32, `dock tip ${filled(at, 'dock', .85, .97)}`)
+  assert.ok(filled(at, 'plantain', .05, .25) < .15 && filled(at, 'plantain', .45, .85) > .8, 'a leaf on a stalk')
+  assert.ok(filled(at, 'ear', .05, .4) > .3, `ear stalk ${filled(at, 'ear', .05, .4)}`)
+  const [green, brown] = ['ear', 'tail'].map(name => mean(at, name, .5, .9))
+  assert.ok(green[1] > green[0]*1.04 && brown[1] < brown[0]*.95, `ear ${green}, dried ${brown}`)
+  // A branch leaves the stem lower than halfway up, and the last stands near its top.
+  const P = weedPlant({ species: 'dock' }), foot = P.cells.flatMap((c, i) => c === 'docken' && P.uv[2*i] === 0 ? [P.position[3*i + 1]/P.tall] : [])
+  assert.ok(Math.min(...foot) < .4 && Math.max(...foot) > .8, `branches from ${Math.min(...foot)} to ${Math.max(...foot)}`)
 })
 
 test('mugwort has broad lobes, a red-brown stem and yellow-green buds', () => {
-  const drawn = weedPicture(['mugwort', 'buds'], 128, () => false)
-  let step = drawn.next(); while (!step.done) step = drawn.next()
-  const { pixels, size, place } = step.value, at = (name, u, v) => { const [x, y] = place(name, u, v), i = 4*(Math.floor(y*size)*size + Math.floor(x*size)); return pixels.slice(i, i + 4) }
+  const at = squares(['mugwort', 'buds'])
   // Halfway out from the rib it crosses three broad lobes, and not five narrow ones.
-  const runs = []; let long = 0
-  for (let u = 0; u <= 1.005; u += .005) if (u < 1 && at('mugwort', u, .35)[3] > 110) long++; else if (long) { runs.push(long); long = 0 }
+  const runs = runsOf(at, 'mugwort', .35)
   assert.ok(runs.length === 3 && runs.every(n => n > 15), `lobes ${runs}`)
-  const mean = [0, 0, 0]; let n = 0
-  for (let u = .6; u < 1; u += .01) for (let v = .005; v < 1; v += .01) { const p = at('buds', u, v); if (p[3] > 110) { n++; for (let c = 0; c < 3; c++) mean[c] += p[c] } }
-  assert.ok(mean[1] > mean[0]*1.03 && mean[0] > mean[2]*1.4, `buds ${mean.map(v => v/n)}`)
+  const buds = mean(at, 'buds', .6, 1)
+  assert.ok(buds[1] > buds[0]*1.03 && buds[0] > buds[2]*1.4, `buds ${buds}`)
   for (const [season, redder] of [['summer', 1.5], ['winter', 1]]) { const P = weedPlant({ species: 'mugwort', season }), i = P.cells.indexOf('stalk'); assert.ok(P.colour[3*i] > redder*P.colour[3*i + 1], `${season} stem`) }
 })
 
