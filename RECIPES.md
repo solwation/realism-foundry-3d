@@ -353,6 +353,35 @@ bash tools/voice.sh approved-take.wav line.mp3
 echo 'Good morning' | bash tools/voice.sh /path/to/authorized.onnx line-two.mp3
 ```
 
+### Recording a batch
+
+Keep a host's dialogue, approved inputs and outputs outside this checkout.
+Use Node 24, Bash, FFmpeg with libmp3lame and FFprobe. For synthesis also
+install Piper locally, with the approved model's matching .onnx.json beside it.
+Save a UTF-8 JSON array in lines.json, for example
+`[{"id":"welcome-1","text":"Good morning!"}]`. Use either of these commands.
+
+```sh
+bash tools/voice.sh --batch /private/lines.json /private/takes /private/new-clips
+bash tools/voice.sh --batch /private/lines.json /private/approved.onnx /private/new-speech
+```
+
+The first reads welcome-1.wav from the takes directory. Check by ear that
+the recording matches the text. The second sends each line to Piper on stdin.
+Use 1–1000 entries in at most 1 MiB. Each has only a unique id (1–64 lowercase
+ASCII letters, digits, underscores or hyphens, starting with a letter or digit,
+excluding Windows device names) and nonblank single-line text (up to 2000
+UTF-16 units, no control characters).
+
+Choose a fresh output directory under an existing parent. Use the batch only
+when manifest.json exists. On error, partial files remain for diagnosis.
+Each id gets one mono 24 kHz, 64 kb/s MP3. The manifest records the recipe,
+SHA-256 hashes, bytes and measured levels after encoding. We allow 2 LU
+either side of −19 LUFS and a true peak up to −1 dBTP. Very short clips
+can lack a measurable integrated level. Check the take and FFmpeg version
+before retrying in another directory. Listen before using the clips and
+verify distribution rights separately.
+
 ### Playing them
 
 Sync `voicePlayer` to play recorded lines in a room and to move a mouth with them. It needs no Three.js and no
