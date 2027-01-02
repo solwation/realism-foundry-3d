@@ -4772,13 +4772,22 @@ the ground. Y starts at the lowest point in metres. Climbing turns the nose
 along +Y or −Y and places the trunk surface at Z=0, with the animal on
 the negative Z side going up and positive Z side going down.
 
+The animal is 25 cm from nose to rump, with a 19 cm tail and hairs that reach
+about 3 cm past it. One closed skin holds the body, legs, head and the tail's core.
+Loose hairs lie on top. The tail's hairs are combed to both sides, so light comes through its
+edge. The white of the belly ends in a sharp line, and the legs are red outside. In `winter`
+the back is grey-brown, the coat is longer and the ears have 3 cm tufts. In `summer` the
+tufts are a few short hairs.
+
 For another engine, load the GLB with its indexed positions, normals, vertex
 colours, roughness, joint weights, inverse bind matrices and posed node
-transforms. Keep the parent group for placement. Both coats use one draw
-and no textures. Full detail uses 7,262 triangles and light uses 1,604.
+transforms. Draw both sides of the triangles. Keep the parent group for placement. Both coats use one draw
+and no textures. Full detail uses 12,558 triangles in summer and 12,618 in winter, and light uses 1,664.
 The optional nut adds 168 triangles and one draw. The saved example is
-871,332 bytes. Use light for distant animals. Phone checks use an emulated
-viewport and do not measure throughput on a handset.
+1,176,800 bytes. Use light for distant animals. The first squirrel at full detail
+took 0.3 seconds to make and the next ones under 0.1, in Node in a cloud container.
+A phone is slower, so make it before it is seen.
+Phone checks use an emulated viewport and do not measure throughput on a handset.
 
 ## Dog
 

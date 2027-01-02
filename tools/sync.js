@@ -70,7 +70,7 @@ const catalog = {
   dugTurf: ['dug-turf.js', 'noise.js'],
   bird: ['bird.js', 'bird-shape.js', 'bird-plumage.js', 'bird-kit.js', 'noise.js', 'steps.js'],
   duck: ['duck.js', 'duck-body.js', 'duck-plumage.js', 'duck-rig.js', 'bird-kit.js', 'noise.js', 'steps.js'],
-  squirrel: ['squirrel.js', 'squirrel-coat.js'],
+  squirrel: ['squirrel.js', 'squirrel-coat.js', 'implicit.js', 'fur.js', 'noise.js', 'steps.js'],
   dog: ['dog.js', 'dog-skin.js', 'dog-body.js', 'dog-coat.js', 'four-legs.js', 'four-legs-body.js', 'four-legs-skin.js', 'four-legs-rig.js', 'fur.js', 'noise.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],
   cat: ['cat.js', 'cat-skin.js', 'cat-body.js', 'cat-coat.js', 'four-legs.js', 'four-legs-body.js', 'four-legs-skin.js', 'four-legs-rig.js', 'fur.js', 'noise.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],
   // Recorded lines in a room. No model, and no recordings.

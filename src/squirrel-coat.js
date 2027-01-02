@@ -1,494 +1,262 @@
-import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-const QT = new THREE.Quaternion(),
-  UP = new THREE.Vector3(0, 1, 0)
-const SS = {
-  bellyBlend: [-0.45, 0.25],
-  radial: { near: 16, far: 12 },
+import { BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, Uint16BufferAttribute, Vector3 } from 'three'
+import { ball, cone, loft, skinSteps } from './implicit.js'
+import { clamp, ease, noise, random } from './fur.js'
+import { drain } from './steps.js'
 
-  body: [
-    [-0.12, 0.07, 0.015, 0.028],
-    [-0.085, 0.075, 0.044, 0.049],
-    [-0.04, 0.085, 0.043, 0.048],
-    [0.025, 0.094, 0.036, 0.043],
-    [0.065, 0.105, 0.028, 0.035],
-    [0.085, 0.12, 0.019, 0.023],
-  ],
-  head: [
-    [0.058, 0.122, 0.012, 0.02],
-    [0.082, 0.128, 0.032, 0.031],
-    [0.105, 0.125, 0.032, 0.029],
-    [0.126, 0.12, 0.021, 0.017],
-    [0.142, 0.118, 0.011, 0.009],
-    [0.148, 0.12, 0.006, 0.005],
-  ],
-  eyes: {
-    scale: [0.0058, 0.0063, 0.0049],
-    at: [0.024, 0.134, 0.116],
-    glint: [0.001, 0.001, 0.0008],
-    glintAt: [0.0275, 0.1365, 0.119],
-  },
-  tail: {
-    rows: { near: 38, far: 18 },
-    radial: { near: 24, far: 12 },
-    profile: [
-      [0, 0.013, 0.012],
-      [0.15, 0.027, 0.024],
-      [0.35, 0.048, 0.038],
-      [0.58, 0.058, 0.041],
-      [0.78, 0.056, 0.039],
-      [0.94, 0.03, 0.026],
-      [1, 0.002, 0.002],
-    ],
-    flow: [
-      [9, 4, 0.65],
-      [5, 62, 0.35],
-    ],
-    ridge: 0.065,
-    frost: 0.06,
-    tipStart: 0.72,
-    tipEnd: 0.9,
-    fringe: 0.16,
-    locks: 41,
-  },
-}
-const blob = (rx, ry, rz, x, y, z, hex, belly = null, seg = [9, 7], fur = 0, rnd = Math.random) => {
-  const g = new THREE.SphereGeometry(1, seg[0], seg[1])
-  g.deleteAttribute('uv')
-  const nrm = g.attributes.normal,
-    a = new THREE.Color(hex),
-    b = belly === null ? a : new THREE.Color(belly),
-    col = new Float32Array(nrm.count * 3),
-    m = new THREE.Color()
-  for (let i = 0; i < nrm.count; i++) {
-    m.copy(b).lerp(a, THREE.MathUtils.smoothstep(nrm.getY(i), -0.45, 0.25))
-    if (fur) m.multiplyScalar(1 + (rnd() - 0.5) * 2 * fur)
-    m.toArray(col, i * 3)
+// A red squirrel's skin and hair. One closed skin holds the body, legs, head and the core of the tail.
+// Hairs are single triangles on top of it. The skin is made once for each level, and the coats only colour it.
+
+export const SQUIRREL_JOINTS = ['Root', 'Haunch', 'Spine', 'Chest', 'Head', 'Snout', 'Ear_L', 'Ear_R', 'Arm_L', 'Forearm_L', 'Paw_L',
+  'Arm_R', 'Forearm_R', 'Paw_R', 'Thigh_L', 'Foot_L', 'Thigh_R', 'Foot_R', 'Tail_0', 'Tail_1', 'Tail_2', 'Tail_3', 'Tail_4', 'Tail_5', 'Tail_Tip'].map(n => 'Joint_' + n)
+const joint = Object.fromEntries(SQUIRREL_JOINTS.map((name, i) => [name.slice(6), i]))
+
+/** Where the tail's seven joints lie at rest, as [y, z]. The bone is 19 cm and the last hairs reach 3 cm further. */
+export const TAIL = { rest: [[.078, -.094], [.096, -.121], [.126, -.137], [.158, -.139], [.188, -.127], [.212, -.106], [.228, -.08]] }
+const EYE = [.0178, .1425, .111], eyeSize = .0052
+
+/** The solid, with the joint that moves each part. Names ending in _ have a left and a right. */
+function partsOf(far) {
+  const list = [], add = (to, k, cell, d) => list.push({ to, k, cell: far ? cell*2.9 : cell, d })
+  add('body', .01, .0085, loft([
+    [-.108, .086, .056, .014], [-.094, .107, .038, .03], [-.066, .124, .027, .0395], [-.03, .127, .027, .0395],
+    [.008, .122, .034, .0345], [.04, .119, .042, .0305], [.066, .125, .056, .026], [.084, .135, .08, .0175]], { egg: -.1, soft: .012 }))
+  add('Chest', .016, .0072, cone([0, .098, .05], [0, .128, .09], .0265, .0195))
+  add('Head', .01, .0048, ball([0, .1385, .0985], [.0215, .0205, .0245]))
+  add('Head', .008, .004, ball([.0095, .1295, .109], [.0125, .012, .0155]))
+  add('Head', .007, .0036, cone([0, .1335, .113], [0, .1283, .1305], .0138, .0072))
+  add('Head', .005, .0036, cone([0, .1235, .108], [0, .1228, .1262], .0095, .0052))
+  add('Snout', .002, .0022, ball([0, .1305, .1368], [.0031, .0025, .0025]))
+  // The haunch lies flat against the side. Below it the shank folds back to the heel.
+  add('Thigh_', .012, .0072, cone([.027, .079, -.066], [.0375, .044, -.039], .0305, .0175, { flat: [[1, 0, 0], .66] }))
+  add('Thigh_', .006, .0045, cone([.038, .04, -.04], [.0365, .0145, -.082], .0135, .0068))
+  add('Foot_', .005, .0036, cone([.0365, .0085, -.086], [.0375, .0062, -.046], .0064, .0058, { flat: [[0, 1, 0], .86] }))
+  add('Foot_', .004, .0032, cone([.0375, .0055, -.048], [.0385, .0045, -.034], .0066, .0055, { flat: [[0, 1, 0], .7] }))
+  add('Arm_', .012, .0056, cone([.021, .088, .05], [.0265, .046, .0775], .0205, .0102, { flat: [[1, 0, 0], .74] }))
+  add('Forearm_', .005, .0038, cone([.0267, .044, .0795], [.026, .0125, .092], .0092, .0052))
+  add('Paw_', .004, .003, cone([.026, .0085, .0925], [.026, .005, .1], .0053, .005, { flat: [[0, 1, 0], .8] }))
+  for (let i = 0; i < TAIL.rest.length - 1; i++) {
+    const [a, b] = [TAIL.rest[i], TAIL.rest[i + 1]], r = n => .0052*(1 - n/8) + (n ? 0 : .0055)
+    add('tail', i ? .004 : .014, .0052, cone([0, a[0], a[1] + (i ? 0 : .012)], [0, ...b], r(i), r(i + 1)))
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  g.scale(rx, ry, rz)
-  g.translate(x, y, z)
-  return g
-}
-const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
-const shade = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex()
-function tuft(at, dir, len, r, root, tip, segs) {
-  const g = new THREE.ConeGeometry(r, len, segs, 1, true)
-  g.deleteAttribute('uv')
-  const pos = g.attributes.position,
-    col = new Float32Array(pos.count * 3),
-    c0 = new THREE.Color(root),
-    c1 = new THREE.Color(tip),
-    m = new THREE.Color()
-  for (let i = 0; i < pos.count; i++)
-    m.copy(c0)
-      .lerp(c1, pos.getY(i) / len + 0.5)
-      .toArray(col, i * 3)
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  g.translate(0, len / 2, 0)
-  g.applyQuaternion(QT.setFromUnitVectors(UP, dir.clone().normalize()))
-  g.translate(at.x, at.y, at.z)
-  return g
+  return list
 }
 
-export const TAIL = {
-  rest: [
-    [0.075, -0.1],
-    [0.14, -0.15],
-    [0.2, -0.18],
-    [0.26, -0.175],
-    [0.31, -0.135],
-    [0.34, -0.075],
-    [0.35, -0.015],
-  ],
+/** What share of a place follows each joint, at most four. */
+function weigher(parts) {
+  const spine = [[-.075, 'Haunch'], [-.005, 'Spine'], [.05, 'Chest']], sum = new Float64Array(SQUIRREL_JOINTS.length)
+  return (x, y, z, list) => {
+    sum.fill(0)
+    for (const part of list) {
+      const w = Math.exp(-Math.max(0, part.d(Math.abs(x), y, z))/.0035) - .002
+      if (w <= 0) continue
+      if (part.to === 'body') {
+        const i = z < spine[1][0] ? 0 : 1, t = ease(z, spine[i][0], spine[i + 1][0])
+        sum[joint[spine[i][1]]] += w*(1 - t); sum[joint[spine[i + 1][1]]] += w*t
+      } else if (part.to === 'tail') for (const [id, share] of tailShares(y, z)) sum[id] += w*share
+      else sum[joint[part.to.endsWith('_') ? part.to + (x < 0 ? 'R' : 'L') : part.to]] += w
+    }
+    return most(sum)
+  }
+}
+function most(sum) {
+  const best = [...sum].map((w, id) => [id, w]).filter(([, w]) => w > 0).sort((a, b) => b[1] - a[1]).slice(0, 4), all = best.reduce((n, [, w]) => n + w, 0)
+  while (best.length < 4) best.push([0, 0])
+  return best.map(([id, w]) => [id, w/all])
+}
+function tailShares(y, z) {
+  let near = Infinity, out
+  for (let i = 0; i < TAIL.rest.length - 1; i++) {
+    const [a, b] = [TAIL.rest[i], TAIL.rest[i + 1]], dy = b[0] - a[0], dz = b[1] - a[1], t = clamp(((y - a[0])*dy + (z - a[1])*dz)/(dy*dy + dz*dz))
+    const d = (y - a[0] - t*dy)**2 + (z - a[1] - t*dz)**2
+    if (d < near) { near = d; out = [[18 + i, 1 - t], [19 + i, t]] }
+  }
+  return out
 }
 
-function surfaceLoft(rows, radial, spec, rnd, fur) {
-  const positions = [],
-    colors = [],
-    indices = [],
-    coat = new THREE.Color(spec.color),
-    belly = new THREE.Color(spec.belly),
-    color = new THREE.Color()
-  for (const [z, y, w, h] of rows)
-    for (let j = 0; j < radial; j++) {
-      const a = (j * Math.PI * 2) / radial,
-        ny = Math.cos(a)
-      positions.push(Math.sin(a) * w * spec.width, y + ny * h, z)
-      color.copy(belly).lerp(coat, THREE.MathUtils.smoothstep(ny, ...SS.bellyBlend))
-      if (fur) color.multiplyScalar(1 + (rnd() - 0.5) * 2 * fur)
-      color.toArray(colors, colors.length)
-    }
-  for (let i = 0; i < rows.length - 1; i++)
-    for (let j = 0; j < radial; j++) {
-      const a = i * radial + j,
-        b = i * radial + ((j + 1) % radial),
-        c = a + radial,
-        d = b + radial
-      indices.push(a, c, b, b, c, d)
-    }
-  for (const [i, end] of [
-    [0, false],
-    [rows.length - 1, true],
-  ]) {
-    const [z, y] = rows[i],
-      centre = positions.length / 3
-    positions.push(0, y, z)
-    coat.toArray(colors, colors.length)
-    for (let j = 0; j < radial; j++) {
-      const a = i * radial + j,
-        b = i * radial + ((j + 1) % radial)
-      indices.push(...(end ? [centre, b, a] : [centre, a, b]))
-    }
+const skins = {}
+/** The closed skin as numbers, with each corner's joints and part. It comes first in the mesh. */
+export function skinOf(far) {
+  const level = far ? 'light' : 'full'
+  if (skins[level]) return skins[level]
+  const parts = partsOf(far), made = drain(skinSteps(parts, { centre: [0, .12, 0], size: .32, levels: far ? 7 : 8 })), weigh = weigher(parts)
+  const count = made.position.length/3, shares = [], zones = []
+  for (let i = 0; i < count; i++) {
+    const [x, y, z] = made.position.subarray(3*i, 3*i + 3), list = made.lists[i].map(n => parts[n])
+    shares.push(weigh(x, y, z, list))
+    let near = Infinity, zone
+    for (const part of list) { const d = part.d(Math.abs(x), y, z); if (d < near) { near = d; zone = part.to } }
+    zones.push(zone)
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
-  g.setIndex(indices)
-  g.computeVertexNormals()
-  return g
+  return skins[level] = { ...made, count, shares, zones }
 }
 
-const fringeHash = (i, j) => {
-  let h = Math.imul((i * 73856093) ^ (j * 19349663), 0x85ebca6b)
-  h ^= h >>> 13
-  h = Math.imul(h, 0xc2b2ae35)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+/** The coat's colour at a place on the skin. */
+function colourist(coat) {
+  const c = Object.fromEntries(Object.entries(coat.colours).map(([key, hex]) => [key, new Color(hex)])), out = new Color()
+  // `rough` lets hairs cross the white's edge, which the skin under them keeps even.
+  return (x, y, z, nx, ny, nz, zone, rough = 0) => {
+    const side = Math.abs(x), ragged = rough*(noise(x*260 + 9, y*260, z*260) - .5)
+    if (zone === 'tail') return out.copy(c.tail)
+    if (zone === 'Snout') return out.copy(c.nose)
+    const limb = zone.endsWith('_')
+    if (limb) {
+      out.copy(c.flank).lerp(c.leg, zone === 'Thigh_' || zone === 'Arm_' ? ease(.075 - y, 0, .03) : 1)
+      // White on the inside only, and not on the feet.
+      if (zone !== 'Foot_' && zone !== 'Paw_') out.lerp(c.belly, ease(-nx*Math.sign(x) + ragged*.2, .35, .6)*ease(y, .018, .034)*ease(.1 - y, 0, .018))
+      return out
+    }
+    // One line from the flank along the throat to the lips.
+    const line = .066 + .03*ease(z, .03, .085) + .0265*ease(z, .086, .116) + .003*Math.sin(z*70)*ease(z, .05, 0) + .034*ease(nz - ny, .75, 1.25)*ease(z, .055, .08)*ease(z, .115, .1)
+    if (zone === 'Head' || z > .088) {
+      out.copy(c.back).lerp(c.face, ease(z, .1, .125)*.7)
+      out.lerp(c.belly, ease(line - y + ragged*.003, -.002, .002))
+      const ring = Math.hypot(side - EYE[0], y - EYE[1], z - EYE[2])
+      return out.lerp(c.belly, ease(ring, .0086, .0067)*.55)
+    }
+    out.copy(c.back).lerp(c.flank, ease(side, .012, .03)*.9)
+    return out.lerp(c.belly, ease(line - y + ragged*.007, -.002, .002)*ease(z, -.1, -.085))
+  }
 }
-function tailSurface(curve, s, far) {
-  const S = SS.tail,
-    rows = far ? S.rows.far : S.rows.near,
-    radial = far ? S.radial.far : S.radial.near,
-    positions = [],
-    colors = [],
-    indices = [],
-    side = new THREE.Vector3(1, 0, 0),
-    color = new THREE.Color(),
-    coat = new THREE.Color(s.tail),
-    tip = s.tip ? new THREE.Color(s.tip) : null
-  const radius = (u, column) => {
-    let i = 1
-    while (i < S.profile.length - 1 && S.profile[i][0] < u) i++
-    const a = S.profile[i - 1],
-      b = S.profile[i]
-    return THREE.MathUtils.lerp(a[column], b[column], THREE.MathUtils.smoothstep(u, a[0], b[0]))
+
+export function squirrelRigGeometry(coat, far = false) {
+  const skin = skinOf(far), next = random(1716), paint = colourist(coat), positions = [...skin.position], normals = [...skin.normal], index = [...skin.index]
+  const colours = [], ids = [], weights = [], v = new Vector3(), w = new Vector3(), colour = new Color()
+  const bind = share => { for (const [id, k] of share) { ids.push(k ? id : 0); weights.push(k) } }
+  for (let i = 0; i < skin.count; i++) {
+    const p = skin.position.subarray(3*i, 3*i + 3), n = skin.normal.subarray(3*i, 3*i + 3)
+    paint(...p, ...n, skin.zones[i]).multiplyScalar(.94 + .12*next()).toArray(colours, colours.length)
+    bind(skin.shares[i])
   }
-  for (let i = 0; i <= rows; i++) {
-    const u = i / rows,
-      c = curve.getPointAt(u),
-      t = curve.getTangentAt(u),
-      normal = new THREE.Vector3().crossVectors(t, side).normalize()
-    for (let j = 0; j < radial; j++) {
-      const a = (j * Math.PI * 2) / radial,
-        flow = S.flow.reduce((v, [around, along, gain]) => v + gain * Math.sin(a * around + u * along), 0),
-        lock = S.fringe
-          ? S.fringe *
-            Math.sin(Math.PI * Math.min(1, u * 1.25)) *
-            (fringeHash(i, j) ** 2 * 0.75 + 0.25 * (0.5 + 0.5 * Math.sin(u * S.locks + a * 3)))
-          : 0,
-        ridge = (1 + S.ridge * flow) * (1 + lock),
-        p = c
-          .clone()
-          .addScaledVector(side, Math.cos(a) * radius(u, 1) * s.width * ridge)
-          .addScaledVector(normal, Math.sin(a) * radius(u, 2) * ridge)
-      positions.push(...p.toArray())
-      color.copy(coat)
-      if (tip) color.lerp(tip, THREE.MathUtils.smoothstep(u, S.tipStart, S.tipEnd))
-      color.multiplyScalar(1 + S.frost * flow)
-      color.toArray(colors, colors.length)
-    }
+  /** One hair: a narrow triangle with its face toward `face` and its light from `light`. */
+  const hair = (from, along, length, wide, face, root, tip, share, light = face) => {
+    const k = positions.length/3
+    v.crossVectors(face, along).normalize().multiplyScalar(wide)
+    w.copy(from).addScaledVector(along, length)
+    positions.push(from.x + v.x, from.y + v.y, from.z + v.z, w.x, w.y, w.z, from.x - v.x, from.y - v.y, from.z - v.z)
+    for (const c of [root, tip, root]) { normals.push(light.x, light.y, light.z); c.toArray(colours, colours.length); bind(share) }
+    index.push(k, k + 2, k + 1)
   }
-  for (let i = 0; i < rows; i++)
-    for (let j = 0; j < radial; j++) {
-      const a = i * radial + j,
-        b = i * radial + ((j + 1) % radial),
-        c = a + radial,
-        d = b + radial
-      indices.push(a, b, c, b, d, c)
-    }
-  for (const [i, end] of [
-    [0, false],
-    [rows, true],
-  ]) {
-    const c = curve.getPointAt(i / rows),
-      centre = positions.length / 3
-    positions.push(...c.toArray())
-    color.toArray(colors, colors.length)
-    for (let j = 0; j < radial; j++) {
-      const a = i * radial + j,
-        b = i * radial + ((j + 1) % radial)
-      indices.push(...(end ? [centre, a, b] : [centre, b, a]))
+  const at = new Vector3(), n = new Vector3(), along = new Vector3(), root = new Color(), tip = new Color(), light = new Vector3()
+
+  // Lying hairs on the body, denser where triangles are large. They point back and down along the skin.
+  if (!far) for (let t = 0; t < skin.index.length; t += 3) {
+    const [a, b, c] = skin.index.slice(t, t + 3), zone = skin.zones[a]
+    if (zone === 'tail' || zone === 'Snout' || zone === 'Foot_' || zone === 'Paw_') continue
+    const get = (i, to) => to.fromArray(skin.position, 3*i), A = get(a, new Vector3()), B = get(b, new Vector3()), C = get(c, new Vector3())
+    const area = v.subVectors(B, A).cross(w.subVectors(C, A)).length()/2, small = zone === 'Head' || zone === 'Forearm_'
+    // More where white meets red.
+    const edge = zone === 'body' && Math.abs(A.y - .068) < .012 ? 2 : 1
+    let many = area*edge*(small ? 3.6e4 : 3e4) + next()
+    for (; many >= 1; many--) {
+      let r = next(), s = next(); if (r + s > 1) { r = 1 - r; s = 1 - s }
+      at.copy(A).addScaledVector(B.clone().sub(A), r).addScaledVector(C.clone().sub(A), s)
+      n.fromArray(skin.normal, 3*a)
+      const eye = Math.hypot(Math.abs(at.x) - EYE[0], at.y - EYE[1], at.z - EYE[2])
+      if (eye < .008 || zone === 'Head' && at.z > .127) continue
+      if (zone === 'Head') along.set(0, .1, -1)
+      else if (zone.endsWith('_')) along.set(0, -1, -.35)
+      else along.set(0, -.28 - Math.max(0, n.z)*3, -1)
+      along.x += (next() - .5)*.5; along.y += (next() - .5)*.5
+      along.addScaledVector(n, -along.dot(n)).normalize().addScaledVector(n, .2 + .22*next()).normalize()
+      const shade = .82 + .36*next(), long = (small ? .0048 : .0095)*(.7 + .6*next())*(coat.winter ? 1.3 : 1)
+      root.copy(colour.copy(paint(at.x, at.y, at.z, n.x, n.y, n.z, zone, 1))).multiplyScalar(shade*.96); tip.copy(colour).multiplyScalar(shade*1.12)
+      at.addScaledVector(n, -.0006)
+      hair(at, along, long, small ? .0005 : .0008, n, root, tip, skin.shares[a])
     }
   }
 
-  // Sweep guard hairs along the plume from its existing rings.
-  const rnd = seeded(322)
-  for (let i = 1; i < rows - 1; i++)
-    for (let j = 0; j < radial; j++) {
-      const u = i / rows,
-        offset = (i * radial + j) * 3
-      const p = new THREE.Vector3().fromArray(positions, offset)
-      const out = p.clone().sub(curve.getPointAt(u)).normalize()
-      const along = curve.getTangentAt(u),
-        across = out.clone().cross(along)
-      for (let k = 0; k < (far ? 1 : 3); k++) {
-        const start = p
-          .clone()
-          .addScaledVector(out, -0.003)
-          .addScaledVector(across, (rnd() - 0.5) * 0.012)
-        const end = start
-          .clone()
-          .addScaledVector(along, 0.012 + rnd() * 0.021)
-          .addScaledVector(out, 0.007 + rnd() * (s.winter ? 0.016 : 0.011))
-        const index = positions.length / 3
-        const width = far ? 0.005 : 0.0025
-        const shade = color.fromArray(colors, offset).multiplyScalar(0.65 + rnd() * 0.55)
-        for (const point of [
-          start.clone().addScaledVector(across, -width),
-          start.addScaledVector(across, width),
-          end,
-        ]) {
-          positions.push(...point.toArray())
-          if (point === end) shade.multiplyScalar(1.38)
-          colors.push(...shade.toArray())
-        }
-        indices.push(index, index + 2, index + 1)
-      }
-    }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
-  g.setIndex(indices)
-  g.computeVertexNormals()
-  return g
-}
+  // The tail: long hairs combed to both sides of a thin core, few above and below.
+  const curve = new CatmullRomCurve3(TAIL.rest.map(([y, z]) => new Vector3(0, y, z))), sideways = new Vector3(1, 0, 0), t = new Vector3(), up = new Vector3(), out = new Vector3()
+  const own = new Color(coat.colours.tail), fade = new Color(coat.colours.tip), dark = new Color(coat.colours.tailRoot), count = far ? 260 : 2200
+  for (let i = 0; i < count; i++) {
+    const u = Math.min(1, .03 + .97*((i + next())/count)**.94), turn = next()*Math.PI*2, side = Math.sign(Math.cos(turn))*Math.abs(Math.cos(turn))**.45, rise = Math.sign(Math.sin(turn))*Math.abs(Math.sin(turn))**1.5
+    curve.getPointAt(u, at); curve.getTangentAt(u, t); up.crossVectors(t, sideways).normalize()
+    out.copy(sideways).multiplyScalar(side).addScaledVector(up, rise*.5).normalize()
+    const spread = (.95 - .62*ease(u, .72, 1))*(.62 + .55*next()), long = (.014 + .031*ease(u, .02, .3))*(.72 + .5*next())*(coat.winter ? 1.08 : 1)
+    along.copy(t).multiplyScalar(Math.cos(spread)).addScaledVector(out, Math.sin(spread)).normalize()
+    at.addScaledVector(out, .0025)
+    const face = n.copy(up).multiplyScalar(Math.abs(rise) > .25 ? Math.sign(rise) : next() < .5 ? 1 : -1).addScaledVector(sideways, side*.25)
+    face.addScaledVector(along, -face.dot(along)).normalize()
+    light.copy(face).addScaledVector(out, .55).addScaledVector(along, .12).normalize()
+    const shade = .74 + .5*next()
+    root.copy(dark).lerp(own, .3 + .4*next()).multiplyScalar(shade)
+    tip.copy(own).lerp(fade, (.25 + .75*ease(u, .45, 1))*(.35 + .65*next())).multiplyScalar(shade*1.15)
+    hair(at, along, long, far ? .0052 : .0012 + .0007*next(), face, root, tip, most(shareOf(at)), light)
+  }
 
-function squirrelParts(s, far) {
-  const rnd = seeded(1716 + (far ? 7 : 0)),
-    w = s.width,
-    small = far ? [6, 4] : [7, 5],
-    fur = far ? 0 : 0.07,
-    head = [],
-    body = []
-  const B = (rx, ry, rz, x, y, z, hex, belly = null, seg = small, list = body) =>
-    list.push(blob(rx, ry, rz, x, y, z, hex, belly, seg, fur, rnd))
-  const paw = shade(s.color, 0.72),
-    dark = shade(s.color, 0.55)
-  body.push(surfaceLoft(SS.body, far ? SS.radial.far : SS.radial.near, s, rnd, fur))
-  const torsoCount = body.length
-  head.push(surfaceLoft(SS.head, far ? SS.radial.far : SS.radial.near, s, rnd, fur))
-  // Short, swept tufts follow the loft. Blend their normals into the coat.
-  if (!far)
-    for (const g of [body[0], head[0]]) {
-      const { position, normal, color } = g.attributes
-      const points = [],
-        normals = [],
-        colors = [],
-        indices = []
-      for (let i = 0; i < position.count - 2 - SS.radial.near; i++) {
-        const n = new THREE.Vector3().fromBufferAttribute(normal, i)
-        for (let j = 0; j < 7; j++) {
-          const side = i % SS.radial.near === SS.radial.near - 1 ? i + 1 - SS.radial.near : i + 1
-          const u = rnd(),
-            v = rnd()
-          const sample = (attr, idx) =>
-            new THREE.Vector3()
-              .fromBufferAttribute(attr, idx)
-              .lerp(new THREE.Vector3().fromBufferAttribute(attr, idx + SS.radial.near), u)
-          const mix = (attr) => sample(attr, i).lerp(sample(attr, side), v)
-          const base = mix(position).addScaledVector(n, -0.0008)
-          const across = new THREE.Vector3(n.y, -n.x, 0).multiplyScalar(0.0016)
-          const tip = base.clone().addScaledVector(n, 0.002 + rnd() * 0.002)
-          tip.z -= 0.003 + rnd() * 0.005
-          const shade = mix(color).multiplyScalar(0.72 + rnd() * 0.5),
-            k = points.length / 3
-          for (const point of [base.clone().sub(across), base.add(across), tip]) {
-            points.push(...point.toArray())
-            normals.push(...n.toArray())
-            colors.push(...shade.toArray())
-          }
-          indices.push(k, k + 1, k + 2)
-        }
-      }
-      const locks = new THREE.BufferGeometry()
-      for (const [key, data] of Object.entries({ position: points, normal: normals, color: colors }))
-        locks.setAttribute(key, new THREE.Float32BufferAttribute(data, 3))
-      locks.setIndex(indices)
-      const parts = g === body[0] ? body : head
-      parts[0] = mergeGeometries([g, locks])
-    }
-  B(0.006, 0.005, 0.005, 0, 0.122, 0.149, 0x2a1d18, null, small, head)
+  const whisker = new Color(coat.colours.whisker), tuft = new Color(coat.colours.tuft), head = [[joint.Head, 1], [0, 0], [0, 0], [0, 0]]
   for (const k of [1, -1]) {
-    B(...SS.eyes.scale, k * SS.eyes.at[0] * w, SS.eyes.at[1], SS.eyes.at[2], 0x120e0c, null, small, head)
-    B(
-      ...SS.eyes.glint,
-      k * SS.eyes.glintAt[0] * w,
-      SS.eyes.glintAt[1],
-      SS.eyes.glintAt[2],
-      0xffffff,
-      null,
-      [5, 3],
-      head,
-    )
-    const ear = new THREE.Vector3(k * 0.019 * w, 0.149, 0.084),
-      up = new THREE.Vector3(k * 0.28, 1, -0.22).normalize()
-    head.push(blob(0.01, 0.016, 0.006, ear.x, 0.158, 0.084, s.color, null, small, fur, rnd))
-    head.push(blob(0.006, 0.011, 0.003, ear.x, 0.161, 0.088, 0xb97864, null, small, fur, rnd))
-    if (!far)
-      for (let i = 0; i < 4; i++) {
-        const start = new THREE.Vector3(k * 0.009, 0.118 - i * 0.001, 0.141)
-        head.push(
-          tuft(
-            start,
-            new THREE.Vector3(k, 0.32 - 0.18 * i, 0.2 - i * 0.19),
-            0.032 + i * 0.002,
-            0.00035,
-            0x624638,
-            0xd7bda0,
-            3,
-          ),
-        )
-      }
-    head.push(tuft(ear, up, 0.03, 0.011, s.color, s.color, far ? 5 : 7))
-    const top = ear.clone().addScaledVector(up, 0.026)
-    for (let i = 0; i < (far ? 1 : 4); i++)
-      head.push(
-        tuft(
-          top,
-          up.clone().add(new THREE.Vector3((rnd() - 0.5) * 0.7, 0.2, (rnd() - 0.5) * 0.7)),
-          (s.winter ? 0.026 : 0.014) + rnd() * 0.008,
-          far ? 0.004 : 0.0024,
-          dark,
-          shade(s.color, 0.42),
-          3,
-        ),
-      )
+    ellipsoid([k*EYE[0], EYE[1], EYE[2]], [eyeSize*.82, eyeSize, eyeSize], far ? [6, 4] : [12, 8], [k*.86, .12, .5], new Color(coat.colours.eye))
+    ellipsoid([k*(EYE[0] + .0032), EYE[1] + .0022, EYE[2] + .0022], [.0007, .0008, .0008], [5, 3], null, new Color(0xffffff))
+    pinna(k)
+    // A tuft from each ear's point: long in winter, a few short hairs in summer.
+    const ear = onEar(k), hairs = far ? 4 : coat.winter ? 46 : 16
+    for (let i = 0; i < hairs; i++) {
+      at.copy(earAt(k, .5*(next() - .5), .62 + .36*next(), 0))
+      along.set(k*(.22 + .3*(next() - .5)), 1, -.16 + .32*(next() - .5)).normalize()
+      n.set(next() < .5 ? k*.5 : -k*.5, .1, next() < .5 ? 1 : -1); n.addScaledVector(along, -n.dot(along)).normalize()
+      tip.copy(tuft).multiplyScalar(.8 + .5*next())
+      hair(at, along, (coat.winter ? .03 : .01)*(.65 + .45*next()), far ? .0022 : .0008, n, root.copy(tuft), tip, ear)
+    }
+    if (!far) for (let i = 0; i < 7; i++) {
+      at.set(k*.0078, .1305 - .0011*(i % 4), .1295 - .0016*Math.floor(i/4))
+      along.set(k, .42 - .19*(i % 4) + .1*next(), .1 - .22*Math.floor(i/4) - .1*next()).normalize(); n.set(0, .8, .6); n.addScaledVector(along, -n.dot(along)).normalize()
+      hair(at, along, .036 + .014*next(), .00022, n, whisker, whisker, head)
+    }
+    // Four toes in front and five behind, each with a dark claw.
+    if (!far) for (const [name, toes, x, z, long] of [['Paw_', 4, .026, .1005, .0068], ['Foot_', 5, .0385, -.0335, .0088]]) for (let i = 0; i < toes; i++) {
+      const s = i - (toes - 1)/2, lie = [[joint[name + (k > 0 ? 'L' : 'R')], 1], [0, 0], [0, 0], [0, 0]], a = [k*x + s*.0024, .0034, z - .0011*s*s*(toes > 4 ? .8 : 1)], dir = [s*.13, -.06, 1]
+      prong(a, dir, long, .0017, .0012, new Color(coat.colours.leg).multiplyScalar(.86), lie)
+      prong(a.map((q, j) => q + dir[j]*long*.9), [s*.13, -.42, 1], .0036, .0008, .00005, new Color(coat.colours.claw), lie)
+    }
   }
-
-  for (const k of [1, -1]) {
-    B(0.014, 0.029, 0.016, k * 0.026 * w, 0.062, 0.07, s.color, s.belly)
-    B(0.011, 0.025, 0.012, k * 0.024 * w, 0.031, 0.083, s.color)
-    const forearm = body.at(-1)
-    forearm.translate(0, -0.031, -0.083).rotateX(-0.32).translate(0, 0.031, 0.083)
-    B(0.009, 0.006, 0.013, k * 0.023 * w, 0.006, 0.092, paw)
-    B(0.025 * w, 0.05, 0.04, k * 0.04 * w, 0.06, -0.06, s.color, s.belly)
-    B(0.014, 0.011, 0.046, k * 0.036 * w, 0.011, -0.045, paw)
+  function onEar(k) { return [[joint[k > 0 ? 'Ear_L' : 'Ear_R'], 1], [0, 0], [0, 0], [0, 0]] }
+  /** A place on an ear: across from -1 to 1, up from 0 to 1, and how far behind its hollow. */
+  function earAt(k, s, h, behind) {
+    const half = .0088*Math.sin(Math.PI*Math.min(1, .3 + .7*h)**1.25)**.8*(h > .999 ? 0 : 1), x = s*half, deep = .0052*(1 - s*s)*(1 - .6*h) + behind*(1 - .5*h)
+    // The opening looks forward and out.
+    return new Vector3(k*(.0125 + .0062*h + x*.82 - deep*.5), .151 + .0285*h - Math.abs(s)*.002*(1 - h), .0915 - .004*h - x*.55 - deep*.8)
   }
-
-  const curve = new THREE.CatmullRomCurve3(TAIL.rest.map(([y, z]) => new THREE.Vector3(0, y, z))),
-    tail = [tailSurface(curve, s, far)]
-
-  body.forEach((g, i) => {
-    g.userData.joint =
-      i < torsoCount
-        ? 'Joint_Haunch'
-        : 'Joint_' +
-          ['Arm', 'Forearm', 'Paw', 'Thigh', 'Foot'][(i - torsoCount) % 5] +
-          '_' +
-          (i < torsoCount + 5 ? 'L' : 'R')
-  })
-  if (!far)
-    for (const sign of [-1, 1])
-      for (const hind of [false, true])
-        for (const offset of [-1, 0, 1]) {
-          const toe = blob(
-            0.0027,
-            0.003,
-            0.008,
-            sign * (hind ? 0.036 : 0.023) * w + offset * 0.005,
-            0.004,
-            (hind ? -0.002 : 0.103) - Math.abs(offset) * 0.002,
-            dark,
-            null,
-            [5, 3],
-            fur,
-            rnd,
-          )
-          toe.userData.joint = 'Joint_' + (hind ? 'Foot' : 'Paw') + (sign === 1 ? '_L' : '_R')
-          body.push(toe)
-        }
-  head.forEach((g) => {
-    g.userData.joint = 'Joint_Head'
-  })
-  tail.forEach((g) => {
-    g.userData.tail = true
-  })
-  return [...body, ...head, ...tail]
-}
-export const SQUIRREL_JOINTS = [
-  'Root',
-  'Haunch',
-  'Spine',
-  'Chest',
-  'Head',
-  'Snout',
-  'Ear_L',
-  'Ear_R',
-  'Arm_L',
-  'Forearm_L',
-  'Paw_L',
-  'Arm_R',
-  'Forearm_R',
-  'Paw_R',
-  'Thigh_L',
-  'Foot_L',
-  'Thigh_R',
-  'Foot_R',
-  'Tail_0',
-  'Tail_1',
-  'Tail_2',
-  'Tail_3',
-  'Tail_4',
-  'Tail_5',
-  'Tail_Tip',
-].map((n) => 'Joint_' + n)
-
-export function squirrelRigGeometry(spec, far = false) {
-  const parts = squirrelParts(spec, far)
-  for (const g of parts) {
-    const p = g.attributes.position,
-      ids = new Uint16Array(p.count * 4),
-      weights = new Float32Array(p.count * 4)
-    for (let i = 0; i < p.count; i++) {
-      if (g.userData.tail) {
-        let best = Infinity,
-          segment = 0,
-          blend = 0
-        for (let j = 0; j < TAIL.rest.length - 1; j++) {
-          const a = TAIL.rest[j],
-            b = TAIL.rest[j + 1],
-            dy = b[0] - a[0],
-            dz = b[1] - a[1]
-          const t = THREE.MathUtils.clamp(
-            ((p.getY(i) - a[0]) * dy + (p.getZ(i) - a[1]) * dz) / (dy * dy + dz * dz),
-            0,
-            1,
-          )
-          const d = (p.getY(i) - a[0] - t * dy) ** 2 + (p.getZ(i) - a[1] - t * dz) ** 2
-          if (d < best) {
-            best = d
-            segment = j
-            blend = t
-          }
-        }
-        ids[i * 4] = 18 + segment
-        ids[i * 4 + 1] = 19 + segment
-        weights[i * 4] = 1 - blend
-        weights[i * 4 + 1] = blend
-      } else {
-        ids[i * 4] = SQUIRREL_JOINTS.indexOf(g.userData.joint)
-        weights[i * 4] = 1
+  function pinna(k) {
+    const [across, rows] = far ? [2, 2] : [6, 7], back = new Color(coat.colours.back), inside = new Color(coat.colours.ear), share = onEar(k), a = new Vector3(), b = new Vector3()
+    for (const behind of [0, .0013]) {
+      const first = positions.length/3, face = behind ? -1 : 1
+      for (let j = 0; j <= rows; j++) for (let i = 0; i <= across; i++) {
+        const s = 2*i/across - 1, h = j/rows, p = earAt(k, s, h, behind*(1 - s*s)), e = .03
+        a.copy(earAt(k, s + e, Math.min(.96, h), behind)).sub(earAt(k, s - e, Math.min(.96, h), behind)); b.copy(earAt(k, s, Math.min(.96, h) + e, behind)).sub(earAt(k, s, Math.min(.96, h) - e, behind))
+        a.cross(b).normalize().multiplyScalar(face*k*(1)); positions.push(p.x, p.y, p.z); normals.push(a.x, a.y, a.z)
+        colour.copy(back); if (!behind) colour.lerp(inside, .85*(1 - Math.abs(s)**3)*(1 - h*h*.7)); colour.multiplyScalar(.9 + .2*next()).toArray(colours, colours.length); bind(share)
+        if (i === across || j === rows) continue
+        const A = first + j*(across + 1) + i, C = A + across + 1
+        if (face*k > 0) index.push(A, A + 1, C, A + 1, C + 1, C); else index.push(A, C, A + 1, A + 1, C, C + 1)
       }
     }
-    for (let i = 0; i < ids.length; i++) if (weights[i] === 0) ids[i] = 0
-    g.setAttribute('skinIndex', new THREE.BufferAttribute(ids, 4))
-    g.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4))
   }
-  const geometry = mergeGeometries(parts, false)
-  parts.forEach((g) => g.dispose())
-  for (const [i, value] of geometry.attributes.color.array.entries())
-    geometry.attributes.color.array[i] = Math.min(value, 1)
-  geometry.computeBoundingBox()
-  geometry.computeBoundingSphere()
-  return geometry
+  function shareOf(p) { const sum = new Float64Array(SQUIRREL_JOINTS.length); for (const [id, k] of tailShares(p.y, p.z)) sum[id] = k; return sum }
+  function ellipsoid(centre, size, [around, rows], _, c) {
+    const first = positions.length/3
+    for (let j = 0; j <= rows; j++) for (let i = 0; i < around; i++) {
+      const a = i/around*Math.PI*2, b = j/rows*Math.PI, q = [Math.sin(b)*Math.cos(a), Math.cos(b), Math.sin(b)*Math.sin(a)]
+      positions.push(...q.map((s, l) => centre[l] + s*size[l])); normals.push(...q); c.toArray(colours, colours.length); bind(head)
+      if (j === rows) continue
+      const A = first + j*around + i, B = first + j*around + (i + 1) % around
+      if (j) index.push(A, B, A + around)
+      if (j < rows - 1) index.push(B, B + around, A + around)
+    }
+  }
+  function prong(from, dir, length, r0, r1, c, share) {
+    const first = positions.length/3, d = new Vector3(...dir).normalize(), right = new Vector3(1, 0, 0).addScaledVector(d, -d.x).normalize(), over = new Vector3().crossVectors(d, right), sides = 5
+    for (const [s, r] of [[0, r0], [1, r1]]) for (let i = 0; i < sides; i++) {
+      const a = i/sides*Math.PI*2, q = right.clone().multiplyScalar(Math.cos(a)).addScaledVector(over, Math.sin(a))
+      positions.push(from[0] + d.x*length*s + q.x*r, from[1] + d.y*length*s + q.y*r, from[2] + d.z*length*s + q.z*r); normals.push(q.x, q.y, q.z); c.toArray(colours, colours.length); bind(share)
+    }
+    for (let i = 0; i < sides; i++) { const a = first + i, b = first + (i + 1) % sides; index.push(a, b, a + sides, b, b + sides, a + sides) }
+  }
+
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(positions, 3)); g.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  g.setAttribute('color', new Float32BufferAttribute(colours.map(x => Math.min(1, x)), 3))
+  g.setAttribute('skinIndex', new Uint16BufferAttribute(ids, 4)); g.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4))
+  g.setIndex(index); g.computeBoundingBox(); g.computeBoundingSphere()
+  return g
 }

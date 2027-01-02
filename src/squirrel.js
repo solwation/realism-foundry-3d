@@ -26,8 +26,8 @@ const layout = [
   ),
 ]
 const coats = {
-  summer: { color: 0xb65c2c, belly: 0xf3dbbb, tail: 0xa74922, tip: 0xe79556, width: 1 },
-  winter: { color: 0x89695a, belly: 0xf3e7d4, tail: 0x844635, tip: 0xd9b7a0, width: 1.08, winter: true },
+  summer: { colours: { back: 0x7a4428, flank: 0x8c5230, leg: 0x91573a, face: 0x875339, belly: 0xe9ddc9, ear: 0xa08473, tail: 0x74391f, tailRoot: 0x4a2617, tip: 0xa56f48, tuft: 0x4b291b, eye: 0x0d0a09, nose: 0x4a332c, claw: 0x2b2320, whisker: 0x2e2420 } },
+  winter: { winter: true, colours: { back: 0x6d6159, flank: 0x7d6656, leg: 0x85573f, face: 0x796152, belly: 0xf0e9dd, ear: 0x9b8b81, tail: 0x5f3b2c, tailRoot: 0x3c261e, tip: 0x957766, tuft: 0x42291f, eye: 0x0d0a09, nose: 0x4a332c, claw: 0x2b2320, whisker: 0x2e2420 } },
 }
 
 // Local X angles in radians. The back feet stay planted as the torso rises.
@@ -47,7 +47,7 @@ export function squirrel({ coat = 'summer', detail = 'full', pose = 'standing' }
   root.name = 'Red squirrel'
   const mesh = new THREE.SkinnedMesh(
     squirrelRigGeometry(coats[coat], detail === 'light'),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }),
   )
   mesh.name = 'Squirrel_Mesh'
   root.add(mesh)
