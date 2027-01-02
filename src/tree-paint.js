@@ -1,6 +1,7 @@
 // What a tree is painted with: a picture of its twigs with leaves, and its bark, as pixels.
 import { noise, random } from './noise.js'
 import { clamp, lerp, smooth } from './tree-shape.js'
+import { drain } from './steps.js'
 
 const { abs, ceil, cos, floor, hypot, max, min, PI, round, sin, sqrt } = Math
 
@@ -120,9 +121,11 @@ export class Sheet {
     this.fill([[a[0] + n[0]*from, a[1] + n[1]*from], [b[0] + n[0]*to, b[1] + n[1]*to], [b[0] - n[0]*to, b[1] - n[1]*to], [a[0] - n[0]*from, a[1] - n[1]*from]], clip, () => colour)
   }
   /** Bytes for a texture, the first row at the bottom. Empty places carry `ground`, so that smaller copies get no dark rim. */
-  pixels(ground) {
+  pixels(ground) { return drain(this.pixelSteps(ground)) }
+  *pixelSteps(ground, spent = () => false) {
     const { n, size, rgba } = this, out = new Uint8Array(size*size*4)
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      if (!x && spent()) yield
       let a = 0, c = [0, 0, 0]
       for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const i = 4*((2*y + dy)*n + 2*x + dx); if (rgba[i + 3]) { a++; for (let k = 0; k < 3; k++) c[k] += rgba[i + k] } }
       const o = 4*(y*size + x)
