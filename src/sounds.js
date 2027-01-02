@@ -287,19 +287,24 @@ function* kitchen({ appliance }, random, rate, spent) {
   const phase = random() * TAU
   let cycle
   if (motor) {
-    cycle = Float32Array.from({ length: period }, (_, i) => sawWave(phase + TAU * i / period, period / 2 - 1))
+    cycle = Float32Array.from({ length: period }, (_, i) => {
+      const angle = phase + TAU * i / period
+      return sawWave(angle, period / 2 - 1) - (microwave ? .25 * Math.sin(2 * angle) : 0)
+    })
     const low = new Filter(rate, 'lowpass', dishwasher ? 260 : 420, 10 ** .05)
     yield* cyclic(cycle, rate, v => low.step(v), .01, spent)
   }
-  if (!microwave) {
-    yield* each(n, i => { samples[i] = random() * 2 - 1 }, spent)
-    yield* cyclic(samples, rate, x => filter.step(x), .2, spent)
-  }
+  yield* each(n, i => { samples[i] = random() * 2 - 1 }, spent)
+  yield* cyclic(samples, rate, x => filter.step(x), .2, spent)
   yield* each(n, i => {
     const t = i / rate, x = samples[i]
     if (dishwasher) samples[i] = .48 * (.05 * cycle[i % period] + x * (.07 + .05 * Math.sin(TAU * .35 * t)))
-    else if (microwave) samples[i] = .019 * cycle[i % period]
-    else if (hob) samples[i] = .008 * (Math.sin(TAU * 1180 * t + phase) + .6 * x)
+    else if (microwave) {
+      // The transformer stays locked to mains frequency. The fan and turntable drift against it.
+      const hum = .014 * cycle[i % period]
+      const fan = .023 * x + .0045 * Math.sin(TAU * 149.7 * t + phase)
+      samples[i] = hum + fan * (1 + .21 * Math.sin(TAU * .2 * t))
+    } else if (hob) samples[i] = .008 * (Math.sin(TAU * 1180 * t + phase) + .6 * x)
     else samples[i] = x * (toaster ? .02 : .0756)
   }, spent)
   if (toaster) {

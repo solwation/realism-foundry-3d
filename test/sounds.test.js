@@ -1192,3 +1192,17 @@ test('the filter brewer hums before the jug fills and the trickle adds high freq
     assert.ok(loud(x.subarray(-.1 * rate)) < .1 * loud(x))
   }
 })
+
+test('microwave keeps a mains hum with air between the repeats', () => {
+  for (const seed of [1, 7, 13, 16]) {
+    const { channels: [x], rate } = sound('kitchen', { appliance: 'microwave' }, seed)
+    const lag = rate / 100
+    let dot = 0, power = 0
+    for (let i = 0; i < x.length; i++) {
+      dot += x[i] * x[(i + lag) % x.length]
+      power += x[i] ** 2
+    }
+    assert.ok(dot / power > .35 && dot / power < .85)
+    for (const hz of [100, 200]) assert.ok(band(x, rate, .2, hz, hz) > .000001)
+  }
+})
