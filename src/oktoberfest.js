@@ -84,40 +84,46 @@ export function strand(points, radius, segments, sides, closed = false) {
 
 // ---- Hops ----
 
-// Five lobes fan out from the petiole. Deep notches separate the side lobes
-// from the long centre. On a near blade each span gets a second, smaller tooth.
-const LEAF = [[0, .08], [.18, -.035], [.29, .012], [.41, .05], [.28, .165], [.416, .22],
-  [.43, .29], [.59, .5], [.22, .44], [.265, .67], [.19, .71], [.16, .86], [0, 1.08]]
+// One half of the blade, from the notch at the stalk round to the tip: a low lobe at the base, a broad side lobe, a
+// narrow cut and the long middle lobe. The far level draws just these points.
+const LEAF = [[0, .08], [.1, -.1], [.28, -.13], [.4, -.03], [.52, .145], [.655, .33],
+  [.78, .5], [.5, .53], [.24, .37], [.27, .595], [.285, .78], [.155, .95], [0, 1.08]]
+// Teeth on each of those stretches, and the vein that its side veins leave: the stalk, or halfway out in a lobe.
+const TEETH = [0, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1]
+const VEINS = [[.4, .3], [0, .58]], LOBE = [0, 0, 0, 0, 1, 1, 1, 0, 0, 2, 2, 2]
 
 /** A toothed blade hanging down −Y and facing +Z. One set of shared points per side. */
 export function hopLeaf(compact) {
   const pos = [], normals = [], index = [], tones = [], n = vec(0, 0, 0)
-  function vertex(x, y, tooth = false) {
-    const z = .45*x*x - .19*y*y + .052*Math.sin(Math.PI*y) + (tooth ? .012 : 0)
+  function vertex(x, y, tone, lift = 0) {
+    const z = .3*x*x - .19*y*y + .052*Math.sin(Math.PI*y) + lift
     pos.push(x, -y, z)
-    n.set(-.9*x, -.38*y + .052*Math.PI*Math.cos(Math.PI*y), 1).normalize()
+    n.set(-.6*x, -.38*y + .052*Math.PI*Math.cos(Math.PI*y), 1).normalize()
     normals.push(n.x, n.y, n.z)
-    tones.push((.74 + .28*y)*(x === 0 ? 1.36 : tooth ? 1.14 : .93))
+    tones.push((.78 + .2*y)*tone)
     return tones.length - 1
   }
-  const hub = vertex(0, .26)
+  const hub = vertex(0, .1, 1.3)
   for (const sign of [-1, 1]) {
-    let last = vertex(...LEAF[0])
-    function edge(x, y, tooth) {
-      const current = vertex(x*sign, y, tooth)
-      if (sign > 0) index.push(hub, current, last)
-      else index.push(hub, last, current)
+    const face = (a, b, c) => sign > 0 ? index.push(a, c, b) : index.push(a, b, c)
+    const veins = compact ? [] : VEINS.map(([x, y]) => vertex(x*sign, y, 1.22, -.012))
+    let last = vertex(...LEAF[0], 1), root = hub
+    function edge(x, y, tone, from) {
+      const current = vertex(x*sign, y, tone)
+      if (from !== root) { if (from !== hub && root !== hub) { face(root, last, hub); root = hub } face(root, last, from); root = from }
+      face(root, last, current)
       last = current
     }
     for (let i = 1; i < LEAF.length; i++) {
-      const [x, y] = LEAF[i], [a, b] = LEAF[i-1]
-      if (!compact) {
-        const dx = x - a, dy = y - b, height = Math.min(.035, .22*Math.hypot(dx, dy))
-        // Push the tooth radially, keeping the rays in order at each narrow sinus.
-        const u = a + .6*dx, v = b + .6*dy, k = height/Math.hypot(u, v - .26)
-        edge(u*(1+k), v + k*(v - .26), true)
+      const [x, y] = LEAF[i], [a, b] = LEAF[i-1], teeth = compact ? 0 : TEETH[i-1], from = compact ? hub : LOBE[i-1] ? veins[LOBE[i-1] - 1] : hub
+      // Each tooth leans towards the tip of its lobe: a long side out and a short one back.
+      const dx = x - a, dy = y - b, long = Math.hypot(dx, dy), out = [dy/long, -dx/long], inward = i === 7 || i === 8 // on the way back from a tip
+      for (let k = 0; k < teeth; k++) {
+        const s = (k + (inward ? .28 : .72))/teeth, h = Math.min(.03, .2*long/teeth)
+        edge(a + dx*s + out[0]*h, b + dy*s + out[1]*h, 1.16, from)
+        if (k < teeth - 1) edge(a + dx*(k + 1)/teeth - out[0]*.25*h, b + dy*(k + 1)/teeth - out[1]*.25*h, .84, from)
       }
-      edge(x, y, false)
+      edge(x, y, i === 6 || i === 12 ? 1.2 : .9, from)
     }
   }
   const g = new THREE.BufferGeometry().setIndex(index)
@@ -126,30 +132,30 @@ export function hopLeaf(compact) {
   return leafSkin(g, tones, compact ? 0 : .0016)
 }
 
-/** A pendant cone. Stagger the bracts so the bulge of each scale covers the join beneath. */
+/** A pendant cone of blunt scales, each round across and over the join beneath. */
 export function hopCone(compact) {
   const rings = compact ? 4 : 7, around = compact ? 5 : 6
-  const radius = t => .28*Math.sin(Math.PI*(.17 + .79*t))**.75
+  const radius = t => .27*Math.sin(Math.PI*(.2 + .76*t))**.7
   const pos = [], normals = [], index = [], tones = [], n = vec(0, 0, 0)
   for (let k = 0; k < rings; k++) {
-    const t = k/rings, r = radius(t), wide = 1.26*Math.PI/around
+    const t = k/rings, r = radius(t), wide = (compact ? 1.5 : 1.3)*Math.PI/around, side = compact ? .85 : .5
     for (let j = 0; j < around; j++) {
       const a = (j + .5*(k%2))*2*Math.PI/around + .09*Math.sin(j + 3*k)
       const scale = 1 + .07*Math.cos(j*2.7 + k)
       function on(angle, out, drop, tone) {
-        const b = a + angle*wide
+        const b = a + angle*wide, round = a + angle*wide*1.3
         pos.push(out*Math.sin(b), -t - drop/rings, out*Math.cos(b))
-        n.set(Math.sin(b), .35 - .7*t - .28*drop, Math.cos(b)).normalize()
+        n.set(Math.sin(round), .5 - .6*t - .62*drop, Math.cos(round)).normalize()
         normals.push(n.x, n.y, n.z)
         tones.push(tone*scale)
         return tones.length - 1
       }
-      const top = on(0, .76*r, -.12, .48), left = on(-1, r, .56, .78), right = on(1, r, .56, .78)
-      const belly = on(0, r+.065, .76, 1.07), tip = on(0, .92*r+.068, 1.55, 1.32)
+      const top = on(0, .76*r, -.12, .36), left = on(-1, r+.004, side, .6), right = on(1, r+.004, side, .6)
+      const belly = on(0, r+.06, .6, .88), tip = on(0, r+.066, compact ? 1.15 : 1.42, 1.3)
       index.push(top, left, belly, top, belly, right)
       if (compact) index.push(left, tip, belly, belly, tip, right)
       else {
-        const l = on(-.68, r+.034, 1.12, 1.13), h = on(.68, r+.034, 1.12, 1.13)
+        const l = on(-.7, r+.046, 1.16, 1.16), h = on(.7, r+.046, 1.16, 1.16)
         index.push(left, l, belly, l, tip, belly, belly, tip, h, belly, h, right)
       }
     }
@@ -165,7 +171,7 @@ export function hopCone(compact) {
 /** What the hops are built from, once per season; `coarse` where they are only seen from across the room. */
 function hops(decor, coarse = decor.compact) {
   const leaf = hopLeaf(coarse), cone = hopCone(coarse)
-  const greens = [0x2f6a26, 0x47812f, 0x3a7529, 0x5b9138], pale = [0xa6ba66, 0x98b259, 0xb2c278]
+  const greens = [0x2f6a26, 0x47812f, 0x3a7529, 0x5b9138], pale = [0xa9bd52, 0x95b143, 0xb6c265]
   const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), euler = new THREE.Euler(), size = vec(1, 1, 1)
   const vary = (amount) => amount * (decor.random() - .5)
   /** A leaf `length` metres long at `p`, facing `yaw`, its tip `roll` from straight down. */

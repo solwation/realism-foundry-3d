@@ -1881,8 +1881,9 @@ The diamonds sit in the stoneware wall. The saddle on the handle stays still as 
 lid and thumb lift turn on its pin. The stein uses two meshes and 4,444 triangles
 at high detail or 1,014 at low detail.
 
-The default hop garland uses one mesh with 7,140 triangles at high detail and
-1,944 at low detail. Each cluster carries four cones at high detail and three at low.
+Hop leaves have a long middle lobe and broad, finely toothed side lobes, and hang by
+the notch at the stalk. The default garland uses one mesh with 9,372 triangles at high
+detail and 1,944 at low detail. Each cluster carries four cones at high detail and three at low.
 The parts below keep their own counts and spacing for mounts in a room.
 
 JavaScript callers can supply **points** for hops or bunting, in metres

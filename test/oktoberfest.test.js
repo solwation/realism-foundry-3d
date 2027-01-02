@@ -229,3 +229,22 @@ test('hop lobes have no folded-back teeth and each cone hangs longer than it is 
     assert.ok(size.y > 1.25*size.x && bounds.max.y < .06)
   }
 })
+
+test('a hop leaf has broad toothed lobes with narrow cuts, and a cone blunt scales', () => {
+  for (const coarse of [true, false]) {
+    const { position } = hopLeaf(coarse).attributes, at = Array.from({ length: position.count }, (_, i) => [Math.abs(position.getX(i)), -position.getY(i)])
+    const widest = (from, to) => Math.max(...at.filter(([, y]) => y >= from && y < to).map(([x]) => x))
+    const wide = 2*widest(-1, 2), long = Math.max(...at.map(p => p[1])) - Math.min(...at.map(p => p[1]))
+    assert.ok(wide > 1.15*long && wide < 1.4*long, 'the leaf is ' + wide/long + ' as wide as long')
+    // The middle lobe was .38 of the leaf in the photographs, and the cut above it is narrower than the lobe.
+    const lobe = 2*widest(.7, .85)/wide, cut = 2*Math.min(...at.filter(([x, y]) => x > .15 && y > .34 && y < .46).map(([x]) => x))/wide
+    assert.ok(lobe > .33 && lobe < .43 && cut < lobe - .03, `lobe ${lobe}, cut ${cut}`)
+    // Scales end blunt: what lies lowest on one is a good part of its width.
+    const g = hopCone(coarse).bracts.attributes.position, each = coarse ? 6 : 7, angle = i => Math.atan2(g.getX(i), g.getZ(i))
+    const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+    if (!coarse) for (let i = 0; i < g.count; i += each) assert.ok(turn(angle(i + 5), angle(i + 6)) > .6*turn(angle(i + 1), angle(i + 2)) && g.getY(i + 5) - g.getY(i + 4) < .05)
+  }
+  // Teeth stand out from the points that the far leaf joins with straight lines.
+  const rim = coarse => { const { position, normal } = hopLeaf(coarse).attributes; return Array.from({ length: position.count }, (_, i) => i).filter(i => normal.getZ(i) > 0 && position.getX(i) > 0).length }
+  assert.ok(rim(false) >= rim(true) + 24, `${rim(false)} points on half a near leaf and ${rim(true)} on a far one`)
+})
