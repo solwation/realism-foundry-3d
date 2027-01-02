@@ -154,7 +154,7 @@ export function rigOf(b, frame, scale) {
     const curl = b.tail.curl && sit ? turnX(-sit*slope) : null
     // Yaw alone twists an upright tail in place. Roll the raised arc sideways
     // in the frame of the pelvis, fading out as the tail settles on the floor.
-    const high = b.tail.curl ? ease(p.look) : Math.max(ease((up[5] - .5)*2), ease(p.tail))*ease((hips - .7)/.3)
+    const high = b.tail.curl ? 1 : Math.max(ease((up[5] - .5)*2), ease(p.tail))*ease((hips - .7)/.3)
     const sway = p.wag && high ? new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), high*p.wag*(b.tail.curl ? .8 : 1)) : null
     let q = world.Hips, at = 0, last = -slope
     for (let i = 0; i < 6; i++) {
@@ -162,10 +162,10 @@ export function rigOf(b, frame, scale) {
       set(name, q)
       const floor = .9 + b.tail.r[1], want = clamp((mix(floor, place.Hips.y, Math.max(0, .55 - i*.4)) - place[name].y)/l, -.96, .5)
       last = clamp(Math.asin(want), last - .5, last + .4)
-      const flat = b.tail.curl ? mix(last, up[i]*.85, p.look) : last
-      const ground = b.tail.r[0] + (b.tail.r[1] - b.tail.r[0])*((i + 1)/6)**.8 + .2
+      const flat = b.tail.curl ? up[i]*.85 : last // a spitz keeps its tail over the back in its sleep too
+      const ground = b.tail.r[0] + (b.tail.r[1] - b.tail.r[0])*((i + 1)/6)**(b.tail.taper ?? .8) + .2
       const rise = Math.max(mix(up[i], flat, curl ? seated - sit : seated), held ? -2 : Math.asin(clamp((ground - place[name].y)/l, -1, .9)))
-      at += seated*mix(.24*(i > 0), [1, .5, .42, .45, .6, .65][i], p.wrap)*(b.tail.curl ? 1 - p.look : 1)
+      at += seated*mix(.24*(i > 0), [1, .5, .42, .45, .6, .65][i], p.wrap)*(b.tail.curl ? 0 : 1)
       const swing = mix(at, -1.45 - .5*(i + .5), ring) + p.wag*(1 - high*(b.tail.curl ? 1 : .5))*(.25 + .75*(i/5))
       const next = new Vector3(-Math.sin(swing)*Math.cos(rise), Math.sin(rise), -Math.cos(swing)*Math.cos(rise))
       const orientation = between(dir, X, next, new Vector3(Math.cos(swing), 0, -Math.sin(swing)))

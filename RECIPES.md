@@ -4861,18 +4861,18 @@ npm run make -- dog visitor.glb '{"breed":"dachshund","pose":"sitting","collar":
 
 | Breed | Height at the withers | Usual coat | Build |
 | --- | --- | --- | --- |
-| `beagle` | 37 cm | `tricolour` | Compact, long hanging ears, raised tail |
-| `labrador` | 57 cm | `chocolate` | Broad and strong, short hanging ears, thick tail |
+| `beagle` | 37 cm | `tricolour` | Compact, square muzzle, long hanging ears, sturdy raised tail |
+| `labrador` | 57 cm | `chocolate` | Broad skull and deep muzzle, strong neck, short hanging ears, thick tapering tail |
 | `dachshund` | 23 cm | `black-and-tan` | Long body on short legs, long ears |
 | `whippet` | 48 cm | `blue` | Deep chest, high waist, folded ears, low thin tail |
-| `spitz` | 28 cm | `cream` | Long coat with a ruff, pricked ears, curled tail |
+| `spitz` | 28 cm | `cream` | Long coat with a mane and breeches, small pricked ears, a plume over the back |
 
 - **coat** takes any of those, or `yellow`, `black`, `red` or `fawn`. `usual` is the breed's own.
 - **size** scales the whole dog from 0.7 to 1.3.
 - **pose** is `standing`, `sitting`, `lying` or `sleeping`, which has closed eyes and the chin down.
 - **collar** is `none`, `leather`, `black`, `red`, `blue`, `teal`, `yellow` or `purple`.
 - **mouth** opens the jaw from 0 to 1, with teeth and tongue inside.
-- **detail** is `full`, about 50,000 triangles, or `light`, about 15,000, for a phone or a
+- **detail** is `full`, 40,000–51,000 triangles, or `light`, about 15,000, for a phone or a
   dog across the room. `distant` is one draw without pictures, for a dog further than about seven metres away.
 - **meshes** defaults to `parts`, with each eye, lid, claw group and accessory named.
   Choose `merged` for two draws. `Coat` keeps its hair maps. `Parts` holds the other
@@ -4886,22 +4886,24 @@ At size 1 the beagle's elbow is 19.2 cm up, about half its height. The Labrador
 has a level back and a broad chest. The dachshund's 40.4 cm trunk is 1.76 times
 its height, with clearance close to a third of that height. The whippet arches over
 the loin and has the deepest tuck. The spitz uses the German Miniature Spitz as its
-reference, with a near-square frame (27.6 cm trunk). Trunk lengths here are the
+reference, with a near-square frame (27.6 cm trunk), and keeps its tail over the back in every pose. Trunk lengths here are the
 spans of the body profiles before adding muscles and coat. The ruff and haunches
 extend beyond that frame.
 
 These are measurements in centimetres on the standing, full-detail coat mesh.
 Width spans the shoulders near the elbow plane. For clearance, measure up the
 centre line at that plane and again 13% of the withers height behind the origin.
-Loose hairs are excluded. The standards do not prescribe all these dimensions.
+Loose hairs are excluded. The last two columns are ratios: stop to nose against the back of the skull to the stop,
+and the tail against the height at the withers. The standards do not prescribe all these dimensions. They ask for 2:3 in
+a spitz and as equal as possible in a beagle, whose muzzle here is a little shorter than that.
 
-| Standard | Width from the front | Chest clearance | Belly clearance |
-| --- | ---: | ---: | ---: |
-| [Beagle](https://www.fci.be/Nomenclature/Standards/161g06-en.pdf) | 16.5 | 17.2 | 21.9 |
-| [Labrador](https://www.fci.be/Nomenclature/Standards/122g08-en.pdf) | 26.3 | 25.6 | 31.0 |
-| [Dachshund](https://www.fci.be/Nomenclature/Standards/148g04-en.pdf) | 14.6 | 7.4 | 10.7 |
-| [Whippet](https://www.fci.be/Nomenclature/Standards/162g10-en.pdf) | 17.0 | 22.2 | 32.7 |
-| [Spitz](https://www.fci.be/Nomenclature/Standards/097g05-en.pdf) | 17.0 | 11.4 | 13.6 |
+| Standard | Width from the front | Chest clearance | Belly clearance | Muzzle to skull | Tail to height |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Beagle](https://www.fci.be/Nomenclature/Standards/161g06-en.pdf) | 16.6 | 17.2 | 21.9 | 0.75 | 0.53 |
+| [Labrador](https://www.fci.be/Nomenclature/Standards/122g08-en.pdf) | 27.8 | 25.3 | 29.7 | 0.66 | 0.58 |
+| [Dachshund](https://www.fci.be/Nomenclature/Standards/148g04-en.pdf) | 14.8 | 7.4 | 10.7 | 0.83 | 0.91 |
+| [Whippet](https://www.fci.be/Nomenclature/Standards/162g10-en.pdf) | 17.0 | 22.2 | 32.7 | 0.89 | 0.77 |
+| [Spitz](https://www.fci.be/Nomenclature/Standards/097g05-en.pdf) | 16.9 | 11.4 | 13.6 | 0.61 | 0.68 |
 
 ### Move a dog
 
@@ -4968,7 +4970,7 @@ except for the jaw and the tail.
 Loose hairs, one triangle each, stand on the coat. On a long coat, as on the spitz, a dense
 undercoat stands up and longer hairs lie over it, with a ruff, feathering on the legs and a
 brush on the tail. The collar and tag follow the joints of the skin directly below them.
-The hair in front of the band falls over its edge in uneven tufts. A black short coat has a sheen across the hairs, so the shoulder, ribs
+The hair in front of the band falls over its edge in uneven tufts. A short coat has a sheen across the hairs, strongest in a dark one, so the shoulder, ribs
 and thigh can be seen. The sheen is `KHR_materials_anisotropy` with tangents, so keep
 `TANGENT` when you optimize a file. A viewer without that extension shows a plainer, rounder
 highlight. Nothing in the coat needs a shader of its own.

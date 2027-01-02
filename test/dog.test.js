@@ -71,6 +71,36 @@ test('the breeds differ in size, build, ears and tail', () => {
   assert.ok(at('spitz').Tail6.z > at('spitz').Tail3.z && at('whippet').Tail6.y < at('whippet').Tail1.y)
 })
 
+test('each breed is told apart by its outline, and keeps the proportions in its standard', () => {
+  // The dog from the side as filled squares, a 24th of its height each, with its paws in the same place.
+  const outline = breed => {
+    const made = dog({ breed, ...light }), { withers } = made, cells = new Set()
+    for (const part of ['Coat', 'Skin']) {
+      const at = skinOf(made, part).map(p => [p.z/withers*24, p.y/withers*24]), faces = made.root.getObjectByName(part).geometry.index.array
+      for (let i = 0; i < faces.length; i += 3) for (let u = 0; u <= 4; u++) for (let v = 0; v <= 4 - u; v++) {
+        const [a, b, c] = [at[faces[i]], at[faces[i + 1]], at[faces[i + 2]]]
+        cells.add([0, 1].map(k => Math.floor((a[k]*u + b[k]*v + c[k]*(4 - u - v))/4)).join())
+      }
+    }
+    return cells
+  }
+  const all = kinds.map(outline)
+  for (let i = 0; i < kinds.length; i++) for (let j = 0; j < i; j++) {
+    const shared = [...all[i]].filter(c => all[j].has(c)).length, alike = shared/(all[i].size + all[j].size - shared)
+    assert.ok(alike < .8, `${kinds[i]} and ${kinds[j]} share ${alike.toFixed(2)} of their outline`)
+  }
+  // From the stop to the nose against the back of the skull to the stop, and the tail against the height.
+  const face = ({ head }) => 8.8*head.muzzle/(11*head.skull), tail = ({ tail, withers }) => tail.length/withers, thick = ({ tail, withers }) => 2*tail.r[0]/withers
+  near(face(breeds.spitz), 2/3, .07); near(face(breeds.beagle), .8, .1)
+  assert.ok(thick(breeds.labrador) > .14 && kinds.every(b => b === 'labrador' || thick(breeds[b]) < thick(breeds.labrador)))
+  assert.ok(tail(breeds.beagle) < .6 && tail(breeds.whippet) > .7)
+  const { hind: { hock }, tail: whip } = breeds.whippet
+  assert.ok(whip.base[0] - whip.length < hock[1], 'the tail of a whippet reaches its hock')
+  const { joints, withers } = dog({ breed: 'labrador', ...light })
+  near(joints.ForearmLeft.getWorldPosition(new Vector3()).y/withers, .5, .03)
+  near((breeds.spitz.trunk.at(-1)[0] - breeds.spitz.trunk[0][0])/breeds.spitz.withers, 1, .03)
+})
+
 test('the coat narrows behind the ribs and the belly rises by breed', () => {
   for (const breed of kinds) for (const detail of ['full', 'light']) {
     const made = dog({ breed, detail }), coat = skinOf(made, 'Coat'), faces = made.root.getObjectByName('Coat').geometry.index.array
@@ -293,7 +323,7 @@ test('hair grows from the skin and stays outside the body', () => {
     const loose = hairs.filter(([root]) => Math.abs(depth(root)) > (detail === 'full' ? .25 : .6))
     assert.equal(loose.length, 0, `${breed} ${detail}: ${loose.length} hairs start away from the skin`)
     if (breed !== 'spitz') continue
-    const inside = hairs.filter(([, tip]) => depth(tip) < -.15), far = hairs.filter(([, tip]) => depth(tip) > 4.6)
+    const inside = hairs.filter(([, tip]) => depth(tip) < -.15), far = hairs.filter(([root, tip]) => depth(tip) > (root.z < breeds.spitz.tail.base[1] ? 6.9 : 5.5)) // the plume is longest
     assert.equal(inside.length, 0, `${detail}: ${inside.length} hairs run through the body`)
     assert.equal(far.length, 0, `${detail}: ${far.length} hairs stand too far out`)
   }
@@ -389,7 +419,11 @@ test('a dark short coat has a sheen across smooth hair, and it stays in the file
   const { problems, meshes } = await inspect(new Uint8Array(await new GLTFExporter().parseAsync(made.root, { binary: true })))
   assert.deepEqual(problems, [])
   near(meshes.find(m => m.name === 'Coat').material.anisotropy, coat.material.anisotropy)
-  for (const breed of ['beagle', 'labrador', 'whippet']) assert.equal(dog({ breed, ...light }).root.getObjectByName('Coat').material.anisotropy, 0)
+  // Brown and grey coats have some of it, a pale one the least, and a long coat none.
+  const sheen = options => dog({ ...options, ...light }).root.getObjectByName('Coat').material.anisotropy
+  const [dark, tan, pale] = ['black', 'tricolour', 'cream'].map(coat => sheen({ breed: 'labrador', coat }))
+  assert.ok(dark > tan && tan > pale && pale > 0 && tan > .4, [dark, tan, pale].join(' '))
+  assert.equal(sheen({ breed: 'spitz', coat: 'black' }), 0)
 })
 
 test('a long coat is dense down to the legs and costs no more than before', async () => {
@@ -410,7 +444,7 @@ test('a long coat is dense down to the legs and costs no more than before', asyn
 
 test('a raised tail swings from its base, including the seated curl', () => {
   for (const breed of ['beagle', 'spitz']) {
-    const { joints, setPose } = dog({ breed, ...light })
+    const { joints, setPose } = dog({ breed, ...light }), long = breeds[breed].tail.length/100
     for (const hips of breed === 'spitz' ? [1, 0] : [1]) {
       const point = name => joints[name].getWorldPosition(new Vector3())
       setPose({ hips })
@@ -418,8 +452,8 @@ test('a raised tail swings from its base, including the seated curl', () => {
       for (const side of [-1, 1]) {
         setPose({ hips, wag: side*.5 })
         near(point('Tail1').distanceTo(base), 0)
-        assert.ok(-side*point('Tail2').x > .01, breed + ' at hips ' + hips)
-        assert.ok(-side*point('Tail5').x > .03)
+        assert.ok(-side*point('Tail2').x > .038*long, breed + ' at hips ' + hips)
+        assert.ok(-side*point('Tail5').x > .115*long)
       }
     }
   }

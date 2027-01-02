@@ -87,7 +87,7 @@ export function torsoOf(b) {
   const spine = tailOf(b), joints = spine.length - 1
   for (let i = 0; i < 3*joints; i++) {
     const q = i/3, at = t => { const n = Math.min(joints - 1, Math.floor(t)); return mix(spine[n], spine[n + 1], t - n) }
-    const r = t => tail.r[0] + (tail.r[1] - tail.r[0])*(t/joints)**.8, near = Math.floor(q)
+    const r = t => tail.r[0] + (tail.r[1] - tail.r[0])*(t/joints)**(tail.taper ?? .8), near = Math.floor(q)
     const bone = (x, y, z) => {
       const back = (spine[0][2] - z)/(spine[0][2] - spine[joints][2])*joints, n = Math.max(0, Math.min(joints - 1, Math.round(back))), w = ease(back - n, -.5, .5)
       return n ? [['Tail' + n, 1 - w], ['Tail' + (n + 1), w]] : [['Hips', 1 - w], ['Tail1', w]]

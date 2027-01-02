@@ -9,7 +9,7 @@ export const poses = {
   standing: {}, sitting: { hips: 0 }, lying: { hips: 0, chest: 0 }, sleeping: { hips: 0, chest: 0, look: 0, eyes: 0 }
 }
 const kind = {
-  name: 'Dog', breeds, partsOf, coats, masks, poses,
+  name: 'Dog', sleek: true, breeds, partsOf, coats, masks, poses,
   defaults: { breed: 'beagle', collar: 'leather' },
   bodyOf: ({ breed }) => breeds[breed], skinOf: ({ breed }) => breed
 }
