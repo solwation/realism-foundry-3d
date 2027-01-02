@@ -30,6 +30,10 @@ const names = {
   'blaster-magazine': 'Magasin', move: 'Rörelse', in: 'In', out: 'Ut', drop: 'Tappas', 'ball-bounce': 'Boll studsar',
   'net-swish': 'Boll i nät', billiard: 'Biljard', contact: 'Träff', tip: 'Köspets', ball: 'Boll', rail: 'Vall', pocket: 'Hål',
   'toy-squeak': 'Pipleksak', 'toy-plush': 'Gosedjur', speed: 'Fart', force: 'Kraft',
+  'water-run': 'Rinnande vatten', flow: 'Flöde', shower: 'Dusch', 'hand-wash': 'Tvätta händer', 'towel-rub': 'Torka med handduk',
+  flush: 'Spola toalett', splash: 'Plask', 'swim-stroke': 'Simtag', under: 'Under ytan', bubbles: 'Bubblor', count: 'Antal',
+  heartbeat: 'Hjärtslag', strain: 'Ansträngning', gasp: 'Flämtning', 'last-breath': 'Sista luften', 'mussel-knock': 'Mussla knackas',
+  crack: 'Spricker', gulp: 'Klunk',
   seconds: 'Sekunder', amount: 'Mängd', people: 'Personer', laughter: 'Skratt', rain: 'Regn', wind: 'Vind',
   surface: 'Underlag', note: 'Ton', pitch: 'Tonhöjd', true: 'Ja', false: 'Nej'
 }

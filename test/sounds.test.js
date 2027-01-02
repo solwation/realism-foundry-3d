@@ -318,3 +318,37 @@ test('toys keep the levels they had and follow how hard and how fast', () => {
     assert.ok(Math.abs(x[0] - x.at(-1)) <= steepest, `speed ${speed}`)
   }
 })
+
+test('water keeps the levels it had, and its settings are heard', () => {
+  // Mean RMS and peak from Lunden 2da21d120 rendered in Chromium 161 at 24 kHz, seeds 1–16, and 1–6 for the longest.
+  for (const [kind, options, rms, peak, seeds = 16] of [
+    ['water-run', {}, .07284, .26668, 4], ['water-run', { flow: 'shower' }, .17933, .62786, 4],
+    ['hand-wash', {}, .01201, .14226], ['towel-rub', {}, .00765, .06351], ['flush', {}, .03343, .45101, 6],
+    ['splash', {}, .0602, .5356], ['swim-stroke', {}, .01844, .16929], ['swim-stroke', { under: true }, .00834, .07183],
+    ['bubbles', {}, .01554, .14825], ['heartbeat', {}, .05912, .40426], ['heartbeat', { strain: 1 }, .10512, .73502],
+    ['gasp', {}, .02913, .26066], ['last-breath', {}, .03297, .27189], ['gulp', {}, .02789, .22151],
+    ['mussel-knock', {}, .03608, .30871], ['mussel-knock', { crack: true }, .0468, .6233]
+  ]) {
+    let level = 0, top = 0
+    for (let seed = 1; seed <= seeds; seed++) {
+      const [x] = sound(kind, options, seed).channels
+      level += loud(x) / seeds
+      top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0) / seeds
+    }
+    assert.ok(level > rms * .7 && level <= rms && top <= peak, `${kind} ${JSON.stringify(options)}: ${level}, ${top}`)
+  }
+  for (const flow of ['tap', 'shower']) {
+    const { channels: [x], loop } = sound('water-run', { flow })
+    let steepest = 0
+    for (let i = 1; i < x.length; i++) steepest = Math.max(steepest, Math.abs(x[i] - x[i - 1]))
+    assert.deepEqual(loop, [0, 7])
+    assert.ok(Math.abs(x[0] - x.at(-1)) <= steepest, flow)
+  }
+  // The tank fills until just before the end, however long it takes.
+  for (const seconds of [4, 10]) {
+    const { channels: [x], rate } = sound('flush', { seconds })
+    assert.ok(loud(x.subarray((seconds - 1) * rate, (seconds - .7) * rate)) > .005 && loud(x.subarray(-.02 * rate)) < .001)
+  }
+  assert.ok(bright(sound('swim-stroke').channels[0]) > 2 * bright(sound('swim-stroke', { under: true }).channels[0]))
+  assert.ok(loud(sound('bubbles', { count: 12 }).channels[0]) > 1.3 * loud(sound('bubbles').channels[0]))
+})

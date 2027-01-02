@@ -2,12 +2,13 @@ import { calls, doorShut, shorts as moments, stepSurfaces } from './short-sounds
 import { chunk, cyclic, each, Filter, glug, lerp, ring, room, sawWave, seeded, smooth, soften, squareWave, TAU } from './sound-parts.js'
 import { drain, never } from './steps.js'
 import { billiardContacts, humLoop, magazineMoves, sabreHum, toys } from './toy-sounds.js'
+import { runningWater, waterFlows, waterLoop, waters } from './water-sounds.js'
 
 // Synthesised sounds from settings and a seed. The same settings and seed always give the same samples. The host decides
 // where a sound comes from, when it is heard and how loud. Nothing here needs Web Audio, a network or a recording.
 
 export { doorShut, seeded }
-const shorts = { ...moments, ...toys }
+const shorts = { ...moments, ...toys, ...waters }
 /** Samples per second of sounds close by, and of a room or weather, which hold nothing higher. */
 const near = 24000, far = 12000
 
@@ -282,6 +283,12 @@ export const sounds = {
   'ball-bounce': short(.2, { force: between(.05, 1, 1, 'ratio') }), 'net-swish': short(.4),
   billiard: short(.18, { contact: { choices: billiardContacts, default: 'ball' }, force: between(.25, 1, 1, 'ratio') }),
   'toy-squeak': pitched(.48), 'toy-plush': short(.22),
+  'water-run': { length: waterLoop, rate: near, loops: true, settings: { flow: { choices: waterFlows, default: 'tap' } } },
+  'hand-wash': short(null, { seconds: between(.5, 15, 2, 's') }), 'towel-rub': short(null, { seconds: between(.5, 15, 1.5, 's') }),
+  flush: short(null, { seconds: between(4, 20, 6, 's') }), splash: short(.78),
+  'swim-stroke': short(.48, { under: { choices: [false, true], default: false } }), bubbles: short(1.2, { count: { ...between(1, 12, 4, 'bubbles'), step: 1 } }),
+  heartbeat: short(.4, { strain: between(0, 1, 0, 'ratio') }), gasp: short(1.42), 'last-breath': short(1.38),
+  'mussel-knock': short(.22, { crack: { choices: [false, true], default: false } }), gulp: short(.34),
   tick: short(.09), grind: running(1.9, 15), espresso: running(3.2, 40), 'milk-steam': running(2.8, 30)
 }
 
@@ -319,7 +326,7 @@ const full = 1.2, seam = .06
 
 const makers = {
   kitchen, brew,
-  bird, 'sabre-hum': sabreHum,
+  bird, 'sabre-hum': sabreHum, 'water-run': runningWater,
   *pour({ vessel, seconds, fizz }, random, rate, spent) {
     const loopStart = seconds + seam, loopEnd = loopStart + full, samples = new Float32Array(Math.round(loopEnd * rate))
     const fill = t => Math.min(1, t / seconds), glugs = vessel !== 'tap', thin = vessel === 'measure'

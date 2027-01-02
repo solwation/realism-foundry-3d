@@ -479,6 +479,12 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `blaster-shot`, `blaster-magazine` | `move` in (default), out or drop | a foam dart let go, and the magazine pressed home, let out or dropped |
 | `ball-bounce`, `net-swish` | bounce `force` 0.05–1 | a ball full of air on a hard floor, and one through a net |
 | `billiard` | `contact` tip, ball (default), rail or pocket, `force` 0.25–1 | the tip of a cue, a ball or a cushion against a ball, or a ball that rattles in its pocket |
+| `water-run` | `flow` tap (default) or shower | water that runs in a bathroom. Loop |
+| `hand-wash`, `towel-rub` | `seconds` 0.5–15 | hands rubbed in running water, and dried. Play the first over `water-run` |
+| `flush` | `seconds` 4–20 (6) | a toilet flushed, and the tank that fills for the rest of the time |
+| `splash`, `swim-stroke` | stroke `under` true or false (default) | something heavy falls in, and one stroke above or below the surface |
+| `bubbles`, `heartbeat`, `gasp`, `last-breath` | `count` 1–12, `strain` 0–1 | a diver: air that rises, the heart, the first breath at the surface, and the last one below |
+| `mussel-knock`, `gulp` | knock `crack` true or false (default) | a mussel against the bed or cracked, and a swallow |
 | `toy-squeak`, `toy-plush` | squeak `pitch` 0.7–1.4 | a soft toy squeezed until it squeaks, or put down |
 | `step` | `surface` | `boards` (default heel and toe), `wood`, `hard`, `grass`, `gravel`, `snow`, `snowCold`, `wet`, `stair`, `leaves` |
 | `creak`, `door`, `tick` | | a sprung seat, the street door, a small clock |
@@ -498,6 +504,8 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 - **Toys.** `sound('billiard', { contact: 'rail', force: .4 }, 7)` is a soft touch of the cushion. The levels between the
   toys are already right, so one gain serves them all. Loop `sabre-hum` at `speed` 0. Raise its `playbackRate` to 1.4
   and its gain to 2 as the blade moves, and fade it in and out over 0.2–0.3 seconds. The host decides when something hits and how hard.
+- **Water.** `sound('water-run', { flow: 'shower' }, 7)` is a seven-second loop. Fade it in and out over a quarter of a
+  second. The levels between the water sounds are right as they are. Below the surface the host muffles everything else.
 - **Footsteps.** `sound('step', { surface: 'snowCold' }, 7)` gives a crunch with a high squeak.
   Pick the surface in the host, vary the seed per contact and keep the existing playback gain
   (0.38 in Lunden). Each step takes 240 ms, 5,760 mono samples at 24 kHz.
