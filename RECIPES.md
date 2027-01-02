@@ -471,7 +471,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `cat-meow`, `cat-purr` | `voice` ordinary (default), kitten, trill or rasp, `pitch` 0.7–1.4, purr `seconds` 0.5–15 (4) | a changing vowel or a low pulse that shifts speed with each breath |
 | `cat-chatter`, `cat-hiss` | `pitch` 0.7–1.4 | two groups of jaw clicks with brief chirps, or a single rough breath |
 | `pony-snort`, `pony-nicker`, `pony-whinny` | `pitch` 0.7–1.4 | one breath with varying nostril pulses, a low continuous greeting with varying pulses and a breathy release, or a whistle joined by a lower pulsing voice that outlasts it |
-| `pony-step` | `pitch` 0.7–1.4 | an unshod hoof on a gritty track |
+| `pony-step` | `pitch` 0.7–1.4 | one unshod hoof on packed dirt, with a low thud, a brief higher knock and shifting grit |
 | `pony-shuffle`, `pony-tear` | | three scuffs or grass torn off while grazing |
 | `woof` | `pitch` 0.7–1.4 | one 0.30 s bark. Vary the seed to change the attack, pitch contour and how soon the muzzle closes |
 | `sabre-on`, `sabre-off`, `sabre-sizzle` | | a light sabre lit, put out, or held against something |

@@ -286,9 +286,17 @@ export const shorts = {
     }
   },
   'pony-step'(samples, rate, random, at, vary, { pitch }) {
-    const { tone, noise } = calls(samples, rate, random, at)
-    tone(0, .14, 110 * pitch, 55, .5)
-    noise(0, .08, 700, .7, .35, .005, 'lowpass')
+    // One hoof lands on a worn dirt track. Keep the same 80 ms of random
+    // draws so that later sounds on a shared sheet keep their takes.
+    const offset = Math.round(at * rate), wall = (490 + 180 * random()) * pitch
+    const settle = .007 + .009 * random(), grit = new Filter(rate, 'bandpass', 1300 + 800 * random(), 1)
+    for (let i = 0; i < Math.round(.08 * rate) - 3; i++) {
+      const t = i / rate
+      const weight = .17 * Math.sin(TAU * (110 - 350 * t) * pitch * t) * Math.exp(-39 * t)
+      const contact = .31 * Math.sin(TAU * wall * t * (1 - 1.7 * t)) * Math.exp(-43 * t)
+      const grains = grit.step(2 * random() - 1) * (.22 * Math.exp(-90 * t) + .29 * Math.exp(-200 * Math.abs(t - settle)))
+      samples[offset + i] += smooth(t / .0035) * smooth((.08 - t) / .012) * (weight + contact + grains)
+    }
   },
   'pony-shuffle'(samples, rate, random, at) {
     const { tone, noise } = calls(samples, rate, random, at)

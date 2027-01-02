@@ -174,6 +174,26 @@ test('pony calls and movement retain their soft levels before host gain', () => 
   }
 })
 
+test('a hoof on dirt has a brief, varying contact above the low thud', () => {
+  for (const pitch of [.7, 1, 1.4]) {
+    const peaks = []
+    for (const seed of [1, 7, 13, 91]) {
+      const { channels: [x], rate } = sound('pony-step', { pitch }, seed)
+      const low = band(x, rate, 0, 25, 200), contact = band(x, rate, 0, 275, 1000)
+      assert.ok(contact > low && low > contact / 6)
+      assert.ok(band(x, rate, .04, 275, 1000) < contact / 10)
+      let peak = 0, strongest = 0
+      for (let hz = 275; hz <= 1000; hz += 25) {
+        const power = band(x, rate, 0, hz, hz)
+        if (power > strongest) { peak = hz; strongest = power }
+      }
+      assert.ok(peak >= 400 * pitch && peak <= 700 * pitch)
+      peaks.push(peak)
+    }
+    assert.ok(Math.max(...peaks) - Math.min(...peaks) >= 50)
+  }
+})
+
 test('a pony snort holds one breath through the pulses and varies its release', () => {
   for (const pitch of [.7, 1, 1.4]) {
     const ends = []
