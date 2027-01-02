@@ -5359,6 +5359,8 @@ npm run make -- duck hen.glb '{"bird":"hen","pose":"swimming"}'
 
 - **bird** is `drake`, `hen` or `duckling`. The drake is in breeding plumage with a curled tail. In flight, with the
   neck out, the drake is 56 cm from bill to tail and the hen 53 cm. They stand 42 and 40 cm long. The duckling is a day old: 11 cm, with a bill of 15 mm and a tarsus of 20 mm.
+- **Legs** are one skin from the feathers of the thigh over a thick heel to the sole. The foot has three toes with small
+  claws, a thinner and darker web between them and a small hind toe, at both details.
 - **pose** is `standing`, `walking`, `swimming`, `dabbling`, `upended`, `preening`, `roosting`, `taking off`, `flying`
   or `landing`. A duckling cannot fly.
 - **size** scales the whole bird from 0.7 to 1.3.
@@ -5367,7 +5369,7 @@ npm run make -- duck hen.glb '{"bird":"hen","pose":"swimming"}'
 | Detail | Triangles, grown bird and duckling | Draws | Pictures | File |
 | --- | --- | ---: | --- | --- |
 | `full` | 12,100 and 12,400 | 1 | 3 of 1024 pixels | 1.9–2.2 MB |
-| `light` | 2,400 and 2,200 | 1 | 3 of 512 pixels | 0.6–0.7 MB |
+| `light` | 2,600 and 2,300 | 1 | 3 of 512 pixels | 0.6–0.7 MB |
 
 ### Move a duck
 

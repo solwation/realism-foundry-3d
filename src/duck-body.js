@@ -152,24 +152,50 @@ export function* duckShapeSteps({ bird, detail = 'full' }, spent = never) {
       return [flip([e[0] + r*Math.sin(a)*Math.cos(t)*.9, e[1] + r*Math.sin(a)*Math.sin(t), e[2] + r*Math.cos(a)]), inside('lid', .5, j), [['Lid' + side, 1]]]
     }, { out: [sign, 0, 0] }))
     // Leg and webbed foot.
+    const full = detail === 'full', [h, e2, t] = [b.hip, b.heel, b.toe], r = b.shank, { leg } = D, between = (p, q, i) => p.map((v, a) => mix(v, q[a], i))
+    /** Rings along rows of { at, way, wide, deep, held, v }, each square to its way in the plane of the leg. */
+    const rings = (rows, columns, skin) => s.net(rows.length - 1, columns, (i, j) => {
+      const { at, way, wide, deep = wide, held, v = 0 } = rows[Math.round(i*(rows.length - 1))], a = j*2*Math.PI, l = Math.hypot(way[1], way[2])
+      return [flip([at[0] + wide*Math.cos(a), Math.max(.02*k, at[1] + deep*Math.sin(a)*way[2]/l), at[2] - deep*Math.sin(a)*way[1]/l]), skin(v, j, a), held]
+    }, { round: true })
+    /** A bend at `b`, rounded off `soft` before and after it. */
+    const bend = (a, b, c, soft, i) => {
+      const from = between(b, a, soft/Math.hypot(...b.map((v, q) => a[q] - v))), to = between(b, c, soft/Math.hypot(...b.map((v, q) => c[q] - v)))
+      return { at: between(between(from, b, i), between(b, to, i), i), way: b.map((v, q) => mix(v - from[q], to[q] - v, i)) }
+    }
+    const thigh = [['Thigh' + side, 1]], shin = [['Shin' + side, 1]], foot = [['Foot' + side, 1]], down = e2.map((v, q) => v - h[q])
+    // The feathers of the thigh end where the belly does, and the leg is bare from there.
+    const bare = between(h, e2, b.wings ? .76 : .9)
+    s.part('Thigh ' + side.toLowerCase(), () => rings([0, .5, 1].map(i => ({ at: between(h, bare, i), way: down, wide: mix(2.1*k, r*1.08, i**1.3), held: thigh, v: i })), leg, (v, j, a) => inside('body', .36 + .05*v, .86 + .1*Math.cos(a))))
+    // One skin from there, thick at the heel and slender over the ankle, into the sole. It is deeper than it is wide.
+    const sole = [t[0] + .1*k, .3*k, t[2] + 1.1*k], turn = [0, .5, 1]
     s.part('Leg ' + side.toLowerCase(), () => {
-      const [h, e2, t] = [b.hip, b.heel, b.toe], r = b.shank
-      const tube = (from, to, r0, r1, bone, steps, skin) => s.net(steps, D.leg, (i, j) => {
-        const a = j*2*Math.PI, c = from.map((v, q) => mix(v, to[q], i)), d = to.map((v, q) => v - from[q]), l = Math.hypot(d[1], d[2]), rr = mix(r0, r1, skin ? i**1.4 : i)*(1 + (skin || steps < 3 ? 0 : .35*Math.cos(Math.PI*i)**6))
-        return [flip([c[0] + rr*Math.cos(a), c[1] + rr*Math.sin(a)*d[2]/l, c[2] - rr*Math.sin(a)*d[1]/l]), skin ? inside('body', .36 + .05*i, .86 + .1*Math.cos(a)) : inside('foot', .1 + .2*Math.abs(2*j - 1), i*.9), bone(i)]
-      }, { round: true })
-      // The feathers of the thigh end where the belly does, and the leg is bare from there.
-      const bare = h.map((v, q) => mix(v, e2[q], b.wings ? .76 : .9))
-      tube(h, bare, 2.1*k, r*1.3, () => [['Thigh' + side, 1]], detail === 'full' ? 4 : 2, true)
-      tube(h.map((v, q) => mix(v, bare[q], .9)), e2, r*1.1, r*1.15, i => [['Thigh' + side, 1 - .5*i**4], ['Shin' + side, .5*i**4]], 1)
-      tube(e2, t, r*1.1, r*.95, i => [['Thigh' + side, .5*(1 - ease(i, 0, .2))], ['Shin' + side, .5 + .5*ease(i, 0, .2) - .5*ease(i, .8, 1)], ['Foot' + side, .5*ease(i, .8, 1)]], detail === 'full' ? 5 : 2)
-      // Three toes with a web between them, and a small toe behind.
-      const F = b.foot, fan = detail === 'full' ? 12 : 4, out = q => F*(1 - .16*Math.sin(q*Math.PI*2)**2)*(1 - .12*Math.abs(2*q - 1))
-      for (const face of [1, -1]) s.net(detail === 'full' ? 4 : 1, fan, (i, j) => {
-        const a = (j - .5)*1.12 + .1, l = (i*1.0)*out(j), toe = Math.cos(j*Math.PI*4)*.5 + .5, high = face > 0 ? (toe**4*.2*k + .1*k)*(1 - .5*i) + .32*k*(1 - i)**2 : 0
-        return [flip([t[0] + l*Math.sin(a), .05*k + high, t[2] - .5*k + l*Math.cos(a)]), inside('foot', .35 + .6*j, face > 0 ? i : 1), [['Foot' + side, 1]]]
+      rings([
+        { at: between(h, bare, .9), way: down, wide: r*.84, deep: r, held: thigh },
+        ...turn.map(i => ({ ...bend(h, e2, t, 1.5*r, i), wide: r*(.9 + .12*Math.sin(Math.PI*i)), deep: r*(1.06 + .2*Math.sin(Math.PI*i)), held: [['Thigh' + side, 1 - i], ['Shin' + side, i]], v: .2 + .1*i })),
+        { at: between(e2, t, .58), way: t.map((v, q) => v - e2[q]), wide: r*.7, deep: r*.86, held: shin, v: .55 },
+        ...(full ? turn : [0, 1]).map(i => ({ ...bend(e2, t, sole, 1.1*r, i), wide: r*(.76 + .3*i), deep: r*(.88 - .1*i), held: [['Shin' + side, 1 - i], ['Foot' + side, i]], v: .8 + .1*i })),
+        { at: sole, way: sole.map((v, q) => v - t[q]), wide: r*.3, deep: r*.1, held: foot, v: .95 }
+      ], full ? 8 : leg, (v, j) => inside('foot', .1 + .2*Math.abs(2*j - 1), v))
+      /** A toe from `from` along the ground with a soft end and a small dark claw. Its root is a point inside the sole. `u` is its place in the picture. */
+      const toe = (from, turned, long, thick, u, fall = 0) => {
+        const points = full && !fall ? [0, .3, .6, .9, .945, 1] : [0, .92, 1], c = Math.cos(turned), x = Math.sin(turned)
+        s.net(points.length - 1, points.length > 3 ? 6 : 4, (i, j) => {
+          const q = points[Math.round(i*(points.length - 1))], a = j*2*Math.PI, claw = q > .94
+          const w = thick*(claw ? .42*(1 - .85*(q - .945)/.055) : q ? mix(1, .6, q) : .45)*(q > .92 && !claw ? .8 : 1), high = from[1] + fall*q - (from[1] + fall - .72*w)*ease(q, 0, fall ? 1 : .3), side2 = w*Math.cos(a)
+          return [flip([from[0] + long*q*x + side2*c, Math.max(.02*k, high + .85*w*Math.sin(a)), from[2] + long*q*c - side2*x]), inside('foot', clamp(u + .022*Math.cos(a), .352, .948), q*.99), foot]
+        }, { round: true })
+      }
+      // Three toes, the middle one longest, and a small one behind that hardly reaches the ground.
+      const F = b.foot, middle = .1, apart = .6, reach = [.84, 1, .93], root = [t[0], .36*k, t[2] + .15*k]
+      for (const n of [0, 1, 2]) toe(root, middle + (n - 1)*apart, F*reach[n] - .6*k, .3*k, .35 + .3*n)
+      toe([t[0] - .05*k, .62*k, t[2] + .1*k], Math.PI + .25, 1.6*k, .17*k, .65, -.5*k)
+      // The web hangs between them a little lower than their backs, and its edge bows inwards.
+      const fan = full ? 8 : 4, edge = q => { const n = Math.min(1, Math.floor(q*2)); return .88*F*mix(reach[n], reach[n + 1], q*2 - n)*(1 - .13*Math.sin(q*Math.PI*2)**2) }
+      for (const face of [1, -1]) s.net(full && face > 0 ? 2 : 1, fan, (i, j) => {
+        const a = middle + (2*j - 1)*apart, l = mix(.06*F, edge(j), i)
+        return [flip([root[0] + l*Math.sin(a), (face > 0 ? mix(.34, .15, ease(i, 0, .5)) : .06)*k, root[2] + l*Math.cos(a)]), inside('foot', .35 + .6*j, i*.93), foot]
       }, { out: [0, face, 0] })
-      s.net(2, Math.min(6, D.leg), (i, j) => { const a = j*2*Math.PI, r2 = r*.5*(1 - .8*i); return [flip([t[0] - .5*k*i + r2*Math.cos(a), t[1] + .25*k - .6*k*i + r2*Math.sin(a), t[2] - .3*k - 1.3*k*i]), inside('foot', .2, .3), [['Foot' + side, 1]]] }, { round: true })
     })
   })
   if (spent()) yield

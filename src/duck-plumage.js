@@ -139,8 +139,8 @@ function painters(bird) {
   }
   const foot = (ink, u, v) => {
     const n = noise(u*40, v*40, 2), toe = u > .35 ? Math.cos((u - .35)/.6*Math.PI*4)*.5 + .5 : 0, web = u > .35 ? 1 - toe**3 : 0
-    ink.set(P.leg); ink.times(1 - .22*web - .05*Math.abs(Math.sin(v*120 + 2*n))*(u < .33 || toe > .7 ? 1 : .25) + .1*n); ink.over(black, .8*ease(v, .955, .985)*ease(toe, .85, .95))
-    ink.h = .05*Math.sin(v*120 + 2*n)*(1 - web); ink.rough = .5
+    ink.set(P.leg); ink.over(rgb(chick ? 0x2c2a26 : 0x4a3a30), (chick ? .35 : .8)*web*ease(v, .05, .3)); ink.times(1 - .05*Math.abs(Math.sin(v*120 + 2*n))*(u < .33 || toe > .7 ? 1 : .25) + .1*n); ink.over(black, .8*ease(v, .955, .985)*ease(toe, .85, .95))
+    ink.h = .05*Math.sin(v*120 + 2*n)*(1 - web); ink.rough = .5 + .25*web
   }
   const eye = (ink, u, v) => { ink.set(P.eye); ink.over(rgb(chick ? 0x22130b : 0x4a2a14), .8*near(v, .38, .62, .04)); ink.over([.01, .01, .01], 1 - ease(v, .34, .4)); ink.rough = .06; ink.h = 0 }
   const curl = (ink, u) => { ink.set(P.curl); ink.times(1 - .3*bump(u - .5, .1)); ink.rough = .4; ink.metal = .3 }

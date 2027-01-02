@@ -68,6 +68,30 @@ test('every face looks outwards and every number is sound', () => {
   }
 })
 
+test('a leg is one skin from the thigh over the heel to the sole, with three toes thicker than the web and one behind', () => {
+  for (const bird of kinds) for (const detail of ['full', 'light']) {
+    const s = drain(duckShapeSteps({ bird, detail })), { start, count } = s.parts.find(p => p.name === 'Leg left'), k = birds[bird].withers/20, { heel, toe, foot, shank } = birds[bird]
+    const at = i => [...s.position.slice(3*i, 3*i + 3)], group = new Map(), root = i => { while (group.get(i) !== i) i = group.get(i); return i }, nets = new Map()
+    const corners = [...s.index.slice(start, start + count)]
+    // Corners at the same place are one corner: a seam in the picture is no gap in the skin.
+    const same = new Map(), one = corners.map(i => { const key = at(i).map(v => Math.round(v*1e4)).join(); if (!same.has(key)) same.set(key, i); return same.get(key) })
+    for (const i of one) group.set(i, i)
+    for (let i = 0; i < one.length; i += 3) { group.set(root(one[i]), root(one[i + 1])); group.set(root(one[i + 1]), root(one[i + 2])) }
+    for (const i of new Set(one)) { const r = root(i); if (!nets.has(r)) nets.set(r, []); nets.get(r).push(at(i)) }
+    const size = (net, k) => Math.max(...net.map(p => p[k])) - Math.min(...net.map(p => p[k])), all = [...nets.values()], leg = all.find(n => size(n, 1) > shank*4)
+    assert.ok(Math.max(...leg.map(p => p[1])) > heel[1] + shank && Math.min(...leg.map(p => p[1])) < toe[1], `${bird} ${detail}: the skin of the leg stops at a joint`)
+    // The heel is the thickest place, and the shank above the foot the thinnest.
+    const deep = y => { const near = leg.filter(p => Math.abs(p[1] - y) < shank*1.2).map(p => p[2] + (p[1] - y)*(heel[2] - toe[2])/(toe[1] - heel[1])); return Math.max(...near) - Math.min(...near) }
+    assert.ok(deep(heel[1]) > 1.25*deep(heel[1] + .58*(toe[1] - heel[1])), `${bird} ${detail}: no heel`)
+    const rest = all.filter(n => n !== leg), behind = rest.filter(n => Math.max(...n.map(p => p[2])) < toe[2] + .5*k), ahead = rest.filter(n => !behind.includes(n)), high = Math.max(...ahead.map(n => size(n, 1)))
+    const toes = ahead.filter(n => size(n, 1) > .8*high).flat(), web = ahead.filter(n => size(n, 1) < .8*high).flat(), far = n => n.filter(p => Math.hypot(p[0] - toe[0], p[2] - toe[2]) > foot*.55)
+    assert.equal(behind.length, 1, `${bird} ${detail}: a hind toe`)
+    const turned = far(toes).map(p => Math.atan2(p[0] - toe[0], p[2] - toe[2])).sort((a, b) => a - b)
+    assert.equal(1 + turned.filter((v, i) => i && v - turned[i - 1] > .3).length, 3, `${bird} ${detail}: three toes`)
+    assert.ok(Math.max(...far(web).map(p => p[1])) < .7*Math.max(...toes.filter(p => p[2] > toe[2] + foot*.2).map(p => p[1])), `${bird} ${detail}: the web is as thick as a toe`)
+  }
+})
+
 test('the feet stay where they stand while the duck walks', () => {
   for (const bird of kinds) {
     const made = duck({ bird, ...light }), k = made.withers/.2, still = {}
