@@ -9,7 +9,28 @@ export async function checkSounds(page) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click(selector)])
     return readFileSync(await file.path())
   }
-  await page.click('#open-sounds')
+  // While the module is on its way there is nothing to press but the way back.
+  let release, held = 0
+  const arrived = new Promise(done => { release = done }), slow = url => url.pathname.endsWith('/site/sounds.js')
+  await page.route(slow, async route => { held++; await arrived; await route.continue() })
+  const waiting = async () => {
+    await page.click('#open-sounds')
+    await page.waitForSelector('#stage[aria-busy=true] #loading', { state: 'visible' })
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#sounds *, #voice-play')].filter(node => node.checkVisibility()).map(node => node.id || node.tagName)), [])
+  }
+  await waiting()
+  await page.click('#back-to-library')
+  await page.waitForSelector('#saved button')
+  await waiting()
+  assert.equal(held, 1)
+  release()
+  // The first press counts, also from the keyboard.
+  await page.waitForSelector('#show-effects', { state: 'visible' })
+  await page.press('#show-effects', 'Enter')
+  assert.equal(await page.getAttribute('#show-effects', 'aria-pressed'), 'true')
+  assert.equal(await page.isVisible('#effect-options'), true)
+  await page.unroute(slow)
+  await page.click('#show-voices')
   await page.waitForSelector('#stage[aria-busy=false]')
   await page.waitForSelector('#speaker option', { state: 'attached' })
   assert.equal(await page.locator('#voice-fields input[type=range]').count(), 6)
@@ -55,6 +76,12 @@ export async function checkSounds(page) {
   await page.click('#voice-play')
   await page.waitForFunction(() => document.getElementById('voice-play').textContent === 'Play')
   assert.equal(await page.textContent('#voice-status'), '')
+  await page.click('#back-to-library')
+  await page.waitForSelector('#saved button')
+  // They work at once the second time too.
+  await page.click('#open-sounds')
+  await page.click('#show-effects')
+  assert.equal(await page.isVisible('#effect-options'), true)
   await page.click('#back-to-library')
   await page.waitForSelector('#saved button')
   page.off('request', track)

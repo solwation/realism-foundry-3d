@@ -1501,7 +1501,8 @@ async function start() {
     document.body.classList.toggle('viewer', page === 'viewer')
     document.body.classList.toggle('page-tools', page === 'tools' || page === 'sounds')
     document.body.classList.toggle('page-sounds', page === 'sounds')
-    $('sounds').hidden = $('voice-play').hidden = page !== 'sounds'
+    // The sounds show their controls when these work.
+    $('sounds').hidden = $('voice-play').hidden = true
     document.body.classList.toggle('library-home', page === 'library')
     document.body.classList.remove('panel-collapsed')
     $('toggle-panel').ariaExpanded = 'true'
@@ -1529,7 +1530,7 @@ async function start() {
     const current = ++visit, hash = location.hash
     // #tools=clock opens a kind as it is without any choices.
     const wanted = /^#tools=(\w+)$/.exec(hash)?.[1]
-    const direct = hash && !wanted && hash !== '#tools' && hash !== '#library'
+    const direct = hash && !wanted && !['#tools', '#library', '#sounds'].includes(hash)
     $('share').disabled = $('download').disabled = $('edit').disabled = true
     $('stage').ariaBusy = 'true'
     link = null
@@ -1559,6 +1560,7 @@ async function start() {
           }
           return speech => { face.set({ speech }); draw() }
         })
+        $('sounds').hidden = $('voice-play').hidden = false
         $('stage').ariaBusy = 'false'
         $('title').focus({ preventScroll: true })
         return
