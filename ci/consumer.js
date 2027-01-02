@@ -75,6 +75,7 @@ async function use(path) {
     }
     const effects = modules.find(m => m.soundSheet)
     if (effects) {
+      if (!effects.sound('step', { surface: 'snowCold' }, 7).channels[0].some(x => x > .01)) throw Error('Missing footsteps')
       const { channels: [cork], rate } = effects.sound('cork', {}, 3), { shots } = effects.soundSheet([['ice', 2]])
       if (cork.length !== Math.round(rate * .3) || !cork.some(x => Math.abs(x) > .01) || shots.ice.length !== 2) throw Error('Wrong sound')
     }

@@ -1,4 +1,4 @@
-import { doorShut, shorts } from './short-sounds.js'
+import { doorShut, shorts, stepSurfaces } from './short-sounds.js'
 import { chunk, cyclic, each, Filter, glug, lerp, ring, room, seeded, smooth, soften, TAU } from './sound-parts.js'
 import { drain, never } from './steps.js'
 
@@ -53,7 +53,8 @@ export const sounds = {
       wind: between(0, 1, .3, 'ratio')
     }
   },
-  step: short(.24), glass: short(.2), vessel: short(.22), 'lever-open': short(.3), 'lever-close': short(.34),
+  step: short(.24, { surface: { choices: stepSurfaces, default: 'boards' } }),
+  glass: short(.2), vessel: short(.22), 'lever-open': short(.3), 'lever-close': short(.34),
   'cap-pop': short(.24), 'tab-hiss': short(.32), creak: short(.34), door: short(1.1),
   'fridge-open': short(.6), 'fridge-shut': short(.5), 'lift-bottle': short(.3), 'lift-can': short(.2),
   clink: short(.34), stopper: short(.2), ice: short(.24), cork: short(.3), sigh: short(.7), shake: short(.16), spoon: short(.14),

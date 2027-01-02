@@ -131,3 +131,25 @@ test('the work can be spread over many short moments with the same result', () =
   }
   assert.ok(run(soundSheetSteps(bar, 1, () => true)).turns > 300)
 })
+
+test('surface steps stay soft and close to the original shoe contacts', () => {
+  // Lunden 9f1a3d0, Chromium 161 OfflineAudioContext at 24 kHz. Mean RMS and
+  // peak in the first 240 ms, seeds 1–16 for variation and 201–216 for noise.
+  const reference = {
+    wood: [.033857, .175536], hard: [.031252, .185881], grass: [.015117, .078168],
+    gravel: [.019448, .126590], snow: [.013503, .105449], snowCold: [.014702, .104194],
+    wet: [.030107, .214588], stair: [.045111, .216441], leaves: [.014208, .120672]
+  }
+  assert.deepEqual(sound('step'), sound('step', { surface: 'boards' }))
+  assert.throws(() => sound('step', { surface: 'mud' }), /surface/)
+  for (const [surface, [rms, peak]] of Object.entries(reference)) {
+    let level = 0, highest = 0
+    for (let seed = 1; seed <= 16; seed++) {
+      const [x] = sound('step', { surface }, seed).channels
+      level += loud(x) / 16
+      highest += x.reduce((p, v) => Math.max(p, Math.abs(v)), 0) / 16
+    }
+    assert.ok(level > rms * .8 && level <= rms, surface)
+    assert.ok(highest > peak * .75 && highest <= peak, surface)
+  }
+})

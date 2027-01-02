@@ -459,13 +459,17 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `grind`, `espresso`, `milk-steam` | `seconds` | the machines of a coffee bar |
 | `bell` | `note` 1000–3000 Hz | a small brass bell on a counter |
 | `woof` | `pitch` 0.7–1.4 | one bark of a dog |
-| `step`, `creak`, `door`, `tick` | | a sole on a wooden floor, a sprung seat, the street door, a small clock |
+| `step` | `surface` | `boards` (default heel and toe), `wood`, `hard`, `grass`, `gravel`, `snow`, `snowCold`, `wet`, `stair`, `leaves` |
+| `creak`, `door`, `tick` | | a sprung seat, the street door, a small clock |
 | `glass`, `vessel`, `clink`, `ice`, `spoon`, `shake` | | a glass or a can set down, two glasses together, ice, a bar spoon, one stroke of a shaker |
 | `cap-pop`, `tab-hiss`, `cork`, `sigh`, `stopper` | | a bottle or a can opened, a cork drawn, a sparkling wine opened quietly, a decanter's stopper |
 | `lever-open`, `lever-close`, `fridge-open`, `fridge-shut`, `lift-bottle`, `lift-can` | | a tap's lever, a fridge, and a bottle or can taken out of it |
 
 `sounds` holds the bounds and defaults of every setting, for sliders. An unknown name or a number out of bounds throws.
 
+- **Footsteps.** `sound('step', { surface: 'snowCold' }, 7)` gives a crunch with a high squeak.
+  Pick the surface in the host, vary the seed per contact and keep the existing playback gain
+  (0.38 in Lunden). Each step takes 240 ms, 5,760 mono samples at 24 kHz.
 - **Many short sounds.** `soundSheet([['step', 4], ['ice', 3]], seed)` puts them in one buffer, each take a little
   different. `shots.step[0]` is where the first lies and how long it is, in seconds, for `source.start(0, at, seconds)`.
 - **Without a stall.** A murmur takes some 0.2 seconds to make on a desktop computer. `soundSteps` and `soundSheetSteps` are generators

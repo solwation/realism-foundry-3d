@@ -1,4 +1,4 @@
-import { Filter, knock, machine, puff, rattle, ring, smooth, suck, TAU } from './sound-parts.js'
+import { Filter, knock, lerp, machine, puff, rattle, ring, smooth, suck, TAU } from './sound-parts.js'
 
 // Sounds that are over in a moment, and the machines of a coffee bar. Each is written into `samples` from `at` seconds.
 // `vary()` is a number near 1, so that no two takes of a sound are quite the same.
@@ -6,9 +6,56 @@ import { Filter, knock, machine, puff, rattle, ring, smooth, suck, TAU } from '.
 /** Seconds from the latch of the street door to when it is shut again. */
 export const doorShut = .72
 
+// Seconds and Hz. Body and scuff share an attack but decay from different levels.
+const ground = {
+  wood:   { duration: .18, hz: 86, endHz: 46, body: .18, noise: .11, cutoff: 420 },
+  hard:   { duration: .16, hz: 98, endHz: 52, body: .17, noise: .13, cutoff: 700 },
+  grass:  { duration: .22, hz: 64, endHz: 36, body: .07, noise: .085, cutoff: 480 },
+  gravel: { duration: .20, hz: 76, endHz: 42, body: .09, noise: .12, cutoff: 1050 },
+  snow:     { duration: .22, hz: 58, endHz: 34, body: .05, noise: .13, cutoff: 1500, grain: 7 },
+  snowCold: { duration: .22, hz: 58, endHz: 34, body: .05, noise: .13, cutoff: 1900, grain: 9, partial: { hz: 2300, endHz: 2700, gain: .018, duration: .14 } },
+  wet:      { duration: .24, hz: 90, endHz: 50, body: .12, noise: .17, cutoff: 2200 },
+  stair:    { duration: .2, hz: 112, endHz: 70, body: .2, noise: .1, cutoff: 800, partial: { hz: 190, endHz: 170, gain: .06, duration: .22 } },
+  leaves:   { duration: .2, hz: 70, endHz: 40, body: .05, noise: .12, cutoff: 3000, grain: 8 },
+}
+export const stepSurfaces = ['boards', ...Object.keys(ground)]
+
+function contact(samples, rate, random, at, p) {
+  const attack = .018, variation = 1 + (2 * random() - 1) * .12
+  const start = Math.round(at * rate), end = p.duration + .03
+  const hz = p.hz * variation, sweep = Math.log(p.endHz / hz) / p.duration
+  // Web Audio lowpass Q is in dB. Filter takes a linear ratio.
+  const scuff = new Filter(rate, 'lowpass', p.cutoff, 10 ** (.5 / 20))
+  const grain = Array.from({ length: 2 * (p.grain ?? 0) }, (_, i) => i % 2 ? 1 : .12 + .88 * random())
+  const envelope = (peak, t) => {
+    if (t < attack) return peak * t / attack
+    if (t >= p.duration) return .0001 * (end - t) / .03
+    return peak * (.0001 / peak) ** ((t - attack) / (p.duration - attack))
+  }
+  let phase = 0
+  for (let i = 0; i < Math.round(end * rate); i++) {
+    const t = i / rate
+    let noise = scuff.step(2 * random() - 1)
+    if (grain.length && t < p.duration) {
+      const x = t / p.duration * (grain.length - 1), j = Math.floor(x)
+      noise *= lerp(grain[j], grain[j + 1], x - j)
+    }
+    let y = Math.sin(phase) * envelope(p.body * variation, t) + noise * envelope(p.noise * variation, t)
+    phase += TAU * hz * Math.exp(sweep * Math.min(t, p.duration)) / rate
+    // A squeak on cold snow or the ring of the stair tread.
+    const q = p.partial
+    if (q && t < q.duration) {
+      const cycles = t * variation * lerp(q.hz, q.endHz, .5 * t / q.duration)
+      y += Math.sin(TAU * cycles) * q.gain * Math.min(t / attack, (q.duration - t) / (q.duration - attack))
+    }
+    samples[start + i] += .9 * y
+  }
+}
+
 export const shorts = {
   /** A soft sole on a wooden floor: the heel, then the toe. */
-  step(samples, rate, random, at, vary) {
+  step(samples, rate, random, at, vary, { surface }) {
+    if (surface !== 'boards') return contact(samples, rate, random, at, ground[surface])
     const boards = 105 * vary()
     for (const [delay, level] of [[0, 1], [.065 + random() * .025, .45]]) {
       knock(samples, rate, random, at + delay, 320 * vary(), .02, .5 * level)
