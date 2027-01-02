@@ -556,6 +556,31 @@ test('corvid calls occupy different bands and magpie chatter breaks the fixed be
   }
 })
 
+test('a great tit scoops into the first whistle and a chaffinch speeds up', () => {
+  for (let seed = 1; seed <= 16; seed++) {
+    const { channels: [tit], rate } = sound('bird', { call: 'greatTit' }, seed)
+    function cycles(start) {
+      let count = 0
+      for (let i = Math.round(start * rate); i < Math.round((start + .012) * rate); i++) {
+        if (tit[i] <= 0 && tit[i + 1] > 0) count++
+      }
+      return count
+    }
+    assert.ok(cycles(.045) > cycles(.021))
+
+    const [finch] = sound('bird', { call: 'chaffinch' }, seed).channels
+    const starts = []
+    let last = -rate
+    for (let i = 0; i < finch.length; i++) if (Math.abs(finch[i]) > .001) {
+      if (i - last > rate * .007) starts.push(i)
+      last = i
+    }
+    starts.splice(-3) // Leave out the flourish.
+    assert.ok(starts.length >= 6 && starts.length <= 9)
+    assert.ok(starts[1] - starts[0] > starts.at(-1) - starts.at(-2) + .02 * rate)
+  }
+})
+
 test('great tits lead with a longer whistle and chaffinches turn before the final accent', () => {
   for (const seed of [1, 7, 16]) {
     const { channels: [tit], rate } = sound('bird', { call: 'greatTit' }, seed)

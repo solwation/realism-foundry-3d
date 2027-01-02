@@ -81,11 +81,16 @@ function birdPhrase(call, random) {
       note(reply, lo, lo * range(.975, 1.01), range(.86, 1), .27 - reply)
     }
   } else if (call === 'chaffinch') {
-    const high = range(4200, 4950), length = count(9, 5)
+    // Fit a shortened, accelerating run before the flourish. Keep the
+    // original reservation for this seed, including the final accent.
+    const high = range(4100, 4650), span = count(9, 5) * .06
+    const length = Math.round(span / .091)
     for (let i = 0; i < length; i++) {
-      const f = high * (1 - .27 * i / length)
-      const duration = range(.029, .042)
-      note(duration, f, f * range(.74, .94), range(.74, .9), .06 - duration)
+      const u = i / length, next = (i + 1) / length
+      const slot = span * next * (1.22 - .22 * next) - seconds
+      const f = high * (1 - .2 * u) * range(.97, 1.03)
+      const duration = slot * range(.59, .77)
+      note(duration, f, f * range(.72, .87), range(.69, .93), slot - duration)
     }
     // A rising whistle, a quick turn down and a separate final accent.
     const top = range(4420, 5270)
@@ -151,7 +156,18 @@ function* bird({ call }, random, rate, spent) {
       if (wave === 'square') x = squareWave(phase, harmonics)
       if (wave === 'triangle') x = 8 / Math.PI ** 2 * (x - (harmonics >= 3 ? Math.sin(3 * phase) / 9 : 0))
       let pitch = lerp(from, to, t / duration)
-      if (call === 'blackbird') {
+      if (call === 'greatTit') {
+        const u = t / duration, arch = Math.sin(Math.PI * u)
+        const lead = duration > .12
+        pitch *= 1 + (lead ? -.045 : .039) * arch + .01 * Math.sin(TAU * 3 * u)
+        pitch *= 1 - (lead ? .11 + (.94 - gain) : .06) * (1 - smooth(u / .22))
+        x += .14 * Math.sin(2 * phase)
+        envelope = .78 * smooth(u / .14) * smooth((1 - u) / .45)
+      } else if (call === 'chaffinch') {
+        const u = t / duration
+        pitch += (from > to ? 435 : -325) * Math.sin(TAU * u) + 145 * Math.sin(2 * TAU * u)
+        envelope = .78 * smooth(u / .14) * smooth((1 - u) / .6)
+      } else if (call === 'blackbird') {
         const u = t / duration, arch = Math.sin(Math.PI * u)
         pitch += bend * arch + 65 * Math.sin(4 * Math.PI * u) * arch
         envelope = Math.min(1, t / attack) * Math.min(1, (1 - u) * 2.4)
