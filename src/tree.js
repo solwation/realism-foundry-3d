@@ -10,7 +10,8 @@ const { ceil, cos, exp, hypot, max, min, PI, round, sin, sqrt } = Math
 export const levels = {
   full: { leaves: 8000, cover: 5, open: .8, folds: 1, fine: 1, thin: .009, sides: [16, 9, 5, 3], picture: 1024, bark: 512 },
   light: { leaves: 1900, cover: 5, open: 1.3, folds: 1, fine: .6, thin: .024, sides: [8, 5, 3, 3], picture: 512, bark: 256 },
-  far: { leaves: 340, cover: 4.8, open: 2.2, folds: 1, fine: .42, thin: .05, sides: [5, 3, 3, 3], picture: 256, bark: 128 }
+  far: { leaves: 340, cover: 4.8, open: 2.2, folds: 1, fine: .42, thin: .05, sides: [5, 3, 3, 3], picture: 256, bark: 128 },
+  distant: { leaves: 110, cover: 4.6, open: 2.6, folds: 1, fine: .3, thin: .09, sides: [4, 3, 3, 3], picture: 256, bark: 128 }
 }
 const summer = { maple: 0x6b8f3a, youngMaple: 0x789b40, linden: 0x76983c, oak: 0x64843a, birch: 0x7e9b46, cherry: 0x6a8c3e }
 const autumn = { maple: 0xe39a2e, youngMaple: 0xe8862c, linden: 0xe0bc45, oak: 0xa87436, birch: 0xe6bf3c, cherry: 0xd2622f }
@@ -181,7 +182,7 @@ export function* treeSteps({ species = 'maple', season = 'summer', height = 9, s
   const bark = yield* picture(`bark ${species} ${level.bark}`, () => barkPixels(species, level.bark, spent))
   const wood = new Mesh(yield* woodSteps(crown, nodes, level, level.thin*(dress.bare || season === 'bud' ? .6 : 1), species, seed, spent), new MeshStandardMaterial({
     name: 'Bark', vertexColors: true, roughness: species === 'birch' ? .78 : .95, map: texture(bark.colour.slice(), bark.width, bark.height, true, true),
-    ...(detail === 'far' ? {} : { normalMap: texture(bark.normal.slice(), bark.width, bark.height, false, true) })
+    ...(level.bark < 256 ? {} : { normalMap: texture(bark.normal.slice(), bark.width, bark.height, false, true) })
   }))
   wood.name = 'Wood'
   root.add(wood)

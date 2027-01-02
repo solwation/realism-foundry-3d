@@ -13,7 +13,7 @@ const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}
 const dataOf = ({ wood, leaves }) => [wood, leaves].flatMap(({ geometry: g }) => [g.index, ...Object.values(g.attributes)].map(a => a.array))
 
 for (const species of Object.keys(kinds)) test(`${species} stands on the ground, as tall as asked, at every level`, () => {
-  const height = kinds[species].height, budget = { full: [30000, 16000], light: [5000, 1900], far: [700, 340] }
+  const height = kinds[species].height, budget = { full: [30000, 16000], light: [5000, 1900], far: [700, 340], distant: [180, 110] }
   let skeleton
   for (const detail of Object.keys(levels)) {
     const made = tree({ species, height, detail }), { min, max } = box(made.root), what = `${species} ${detail}`
