@@ -81,7 +81,7 @@ test('a bed of 64 mussels shares one geometry and material per pose and detail',
       assert.ok((g.index ?? g.attributes.position).count / 3 <= (detail === 'light' ? 400 : 3010))
       assert.ok(Math.abs(bounds(root).min.y) < 1e-6)
       if (pose === 'shut') assert.ok(Math.abs(size(root).x - 0.075) < 1e-6)
-      else assert.ok(size(root).y > (pose === 'open' ? 0.068 : 0.04))
+      else assert.ok(size(root).y > (pose === 'open' ? 0.036 : 0.029))
       assert.equal(root.children.length, 1)
       assert.ok(!Array.isArray(mesh.material))
       const bed = new InstancedMesh(g, mesh.material, 64)
@@ -92,21 +92,46 @@ test('a bed of 64 mussels shares one geometry and material per pose and detail',
     }
 })
 
-test('blue pigment changes the shell alone and the hinge rotates by the selected angle', () => {
+test('river and blue mussels have the proportions of their kinds, and growth lines that start at the beak', () => {
+  // Height and thickness in shell lengths: Unio pictorum 0.37-0.53, its width 0.61-0.90 of its height.
   for (const detail of ['full', 'light']) {
-    const attrs = (options) => mussel({ detail, ...options }).mesh.geometry.attributes
-    for (const pose of ['ajar', 'open']) {
-      const river = attrs({ pose }), blue = attrs({ species: 'blue', pose })
-      assert.deepEqual(river.color.array, attrs({ species: 'river', pose }).color.array)
-      assert.deepEqual(river.position.array, blue.position.array)
-      assert.notDeepEqual(river.color.array, blue.color.array)
-      const p = blue.position, angle = pose === 'open' ? 0.85 : 0.38
-      const y = p.getY(Array.from({ length: p.count }, (_, i) => i).find(i => p.getX(i) > 0.037499))
-      // The broad tip lies exactly on the seam of both valves.
-      let error = Infinity
-      for (let i = 0; i < p.count; i++) error = Math.min(error,
-        Math.hypot(p.getX(i) + 0.0375 - 0.075 * Math.cos(angle), p.getY(i) - y - 0.075 * Math.sin(angle)))
-      assert.ok(error < 1e-6, error)
+    const river = size(mussel({ detail }).root), blue = size(mussel({ detail, species: 'blue' }).root)
+    assert.ok(river.z / river.x > 0.37 && river.z / river.x < 0.47 && river.y / river.z > 0.61 && river.y / river.z < 0.9)
+    assert.ok(blue.z / blue.x > 0.46 && blue.z / blue.x < 0.56)
+    assert.ok(Math.abs(blue.y / blue.x - 0.326) < 0.012)
+  }
+  // How wide the shell is a tenth of its length from the front: blunt in the river, pointed in the sea.
+  const front = (species) => {
+    const p = mussel({ species }).mesh.geometry.attributes.position, z = []
+    for (let i = 0; i < p.count; i++) if (p.getX(i) < -0.03) z.push(p.getZ(i))
+    return (Math.max(...z) - Math.min(...z)) / 0.075
+  }
+  assert.ok(front('river') > 0.22 && front('blue') < 0.19, `${front('river')} ${front('blue')}`)
+})
+
+test('the lower valve stays put and the upper one turns about the ligament with the animal below', () => {
+  for (const species of ['river', 'blue']) for (const detail of ['full', 'light']) {
+    const points = (pose) => mussel({ species, detail, pose }).mesh.geometry.attributes.position
+    const shut = points('shut'), one = shut.count / 2
+    for (const [pose, angle] of [['ajar', 0.38], ['open', 0.85]]) {
+      const open = points(pose), a = new Vector3(), b = new Vector3()
+      // The upper valve comes first.
+      const seam = bounds(mussel({ species, detail }).root).max.y / 2
+      for (let i = 0; i < one; i++) {
+        b.fromBufferAttribute(open, i)
+        assert.ok(b.y >= seam - 1e-6, 'the upper valve goes through the lower one')
+      }
+      // A point on the lower edge, far from the hinge, rises by its distance times the sine of the angle.
+      let far = 0
+      for (let i = 0; i < one; i++) if (shut.getZ(i) > shut.getZ(far)) far = i
+      a.fromBufferAttribute(shut, far); b.fromBufferAttribute(open, far)
+      const rise = b.y - a.y, slide = Math.hypot(b.x - a.x, b.z - a.z)
+      assert.ok(Math.abs(Math.atan2(rise, slide) - (Math.PI - angle) / 2) < 0.02, `${Math.atan2(rise, slide)}`)
+      let same = 0
+      const key = (p, i) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1e7)).join()
+      const all = new Set(Array.from({ length: open.count }, (_, i) => key(open, i)))
+      for (let i = one; i < shut.count; i++) same += all.has(key(shut, i))
+      assert.equal(same, one)
     }
   }
   for (const options of [{ pose: 'wide' }, { species: 'toString' }]) assert.throws(() => mussel(options), RangeError)

@@ -4603,8 +4603,8 @@ butterfly has one small map too, which all of one kind share.
 | Red admiral (`redAdmiral`) | 63 span | 3,132 | 216 |
 | Small white (`smallWhite`) | 48 span | 3,172 | 244 |
 | Common blue (`commonBlue`) | 32 span | 3,172 | 244 |
-| Mussel shut | 75 long | 1,472 | 168 |
-| Mussel ajar or open | 75 before opening | 3,008 | 400 |
+| Mussel shut | 75 long | 1,512 | 168 |
+| Mussel ajar or open | 75 before opening | 2,860 | 372 |
 
 Each butterfly has the outline of its kind, with the forewing over the hindwing,
 and its own pattern above and below: the eyes of the peacock over a bark-like
@@ -4624,11 +4624,14 @@ The map is 512 pixels wide at full and 128 at light. It is made by rule on first
 use and kept, so do not dispose of `mesh.material.map` while others of that kind live.
 
 For **species** choose the brown river mussel (`river`, default) or the blue-black
-sea mussel (`blue`). The upper valve turns around the hinge at negative X.
+sea mussel (`blue`). The river one is a painter's mussel, long and oval with a
+dark line for each winter. The blue one has a pointed beak and a broad back. The
+beak end is at negative X and the hinge towards negative Z. The upper valve turns
+about the ligament there, so an open shell shows its animal towards positive Z.
 The **pose** is `shut` (default), `ajar` (0.38 radians) or `open` (0.85 radians).
 The lower valve stays put. For a bed use one InstancedMesh per species and pose with the returned mesh.geometry and mesh.material.
 Use light for groups and full (default) up close. The full saved butterfly
-and ajar mussel take 503 kB and 326 kB respectively.
+and ajar mussel take 503 kB and 75 kB respectively.
 
 ## Pony
 

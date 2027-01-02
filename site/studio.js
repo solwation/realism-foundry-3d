@@ -696,7 +696,7 @@ function fields() {
       input.oninput = () => { clearTimeout(wait); wait = setTimeout(use, 250) }
       input.onchange = use
     } else if (choices) {
-      for (const choice of choices) input.add(new Option(choiceName(choice, key), choice))
+      for (const choice of choices) input.add(new Option(choiceName(choice, key, kind), choice))
       if (kind === 'human' && key === 'shoeEU') {
         for (const option of input.options) option.text = option.value === '0' ? t('Relative') : `EU ${option.value}`
       }
@@ -938,7 +938,7 @@ function dress(key, p, row) {
   if (!list) return
   const choices = [...list.options].filter(option => !option.dataset.custom).map(option => p.integer || typeof (p.enum ?? [])[0] === 'number' ? Number(option.value) : option.value)
   const pair = switchOf(key, choices), colours = pair ? null : swatchesOf(key, choices), label = row.querySelector('label')
-  if (!pair && !colours && (choices.length > 4 || choices.map(choice => choiceName(choice, key)).join('').length > 30)) return
+  if (!pair && !colours && (choices.length > 4 || choices.map(choice => choiceName(choice, key, kind)).join('').length > 30)) return
   const box = document.createElement('div'), value = document.createElement('output')
   box.className = 'choice ' + (pair ? 'switch' : colours ? 'swatches' + (choices.length > 14 ? ' many' : '') : 'buttons')
   label.removeAttribute('for')
@@ -968,8 +968,8 @@ function dress(key, p, row) {
       item.append(input)
       if (colours && colours[i] !== null) {
         item.style.setProperty('--colour', '#' + colours[i].toString(16).padStart(6, '0'))
-        item.title = input.ariaLabel = choiceName(choice, key)
-      } else item.append(choiceName(choice, key))
+        item.title = input.ariaLabel = choiceName(choice, key, kind)
+      } else item.append(choiceName(choice, key, kind))
       box.append(item)
     }
     const picker = $('option-' + key + '-picker')
@@ -995,7 +995,7 @@ function showSettings() {
       const toggle = box.querySelector('[role=switch]')
       if (toggle) toggle.checked = control.value === String(switchOf(key, [...control.options].map(option => /^\d+$/.test(option.value) ? Number(option.value) : option.value))[1])
       const value = row.querySelector('label output')
-      if (value) value.textContent = control.selectedOptions[0]?.dataset.custom ? control.value : choiceName(control.value, key)
+      if (value) value.textContent = control.selectedOptions[0]?.dataset.custom ? control.value : choiceName(control.value, key, kind)
       box.classList.toggle('custom', !!control.selectedOptions[0]?.dataset.custom)
     }
     let other = JSON.stringify(params[key]) !== JSON.stringify(plain[key])

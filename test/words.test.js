@@ -102,6 +102,7 @@ test('the language changes what is said', () => {
     assert.equal(nameOf('clock', 'face'), 'Urtavla')
     assert.equal(nameOf('child', 'detail'), 'Hela figurens detaljnivå')
     assert.equal(choiceName('none', 'numbers'), 'Inga')
+    assert.deepEqual(['mussel', 'waterPlants'].map(kind => choiceName('river', 'species', kind)), ['Flodmussla', 'Allt längs ån'])
     assert.equal(numbered('Drawer 3'), 'Låda 3')
     assert.equal(numbered('Take 001'), 'Take 001', 'a name from a file is left as it is')
   } finally { speak('en') }
