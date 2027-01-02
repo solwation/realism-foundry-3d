@@ -280,7 +280,8 @@ async function check(browser, base, view) {
     const pick = async name => {
       await showBrowse()
       const card = page.getByRole('button', { name, exact: true })
-      while (!await card.count() && await page.locator('#page-next:visible:enabled').count()) await page.click('#page-next')
+      // The library opens where it was left, and which model comes first changes with each release. So look both ways.
+      for (const way of ['#page-next', '#page-prev']) while (!await card.count() && await page.locator(way + ':visible:enabled').count()) await page.click(way)
       await card.click()
       await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
       // The whole screen for the checks of the viewer.
