@@ -108,6 +108,7 @@ test('ice and garnish are whole, stand free of the glass and stay in it', () => 
   for (const garnish of GARNISHES.slice(1)) for (const o of drink({ garnish, segments: 32 }).root.getObjectByName('Garnish').children) closed(o)
   assert.throws(() => drink({ glass: 'shot', ice: 1, iceSize: .045 }), RangeError)
   assert.throws(() => drink({ glass: 'mug', garnish: 'limeWheel' }), RangeError)
+  assert.throws(() => drink({ top: 'none', garnish: 'brownSugar' }), /sinks/)
   assert.throws(() => drink({ glass: 'mug', frost: 1 }), RangeError)
 })
 
@@ -359,6 +360,35 @@ for (const detail of ['full', 'light']) {
       assert.equal(u.drinkBalls.value, garnish === 'beans' ? 0 : group.children.length)
       assert.equal(piece.position.y, y)
     }
+  })
+
+  test('brown sugar falls grain by grain and stays on the cream, ' + detail, () => {
+    const { root, inside, update, find, inHand } = livePour({ glass: 'irish', top: 'cream', fizz: 0, garnish: 'brownSugar' }, detail)
+    const sugar = find('Sugar'), drawn = () => sugar.geometry.drawRange.count, grain = i => points(root, 'Sugar').slice(24 * i, 24 * i + 24).reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(24)
+    const count = sugar.geometry.attributes.position.count, laid = points(root, 'Sugar')
+    // On the cream: none under it, none over the lip, none in the glass.
+    for (const p of laid) assert.ok(Math.hypot(p.x, p.z) < inside.radius(inside.brim) * .9 && p.y > inside.brim - .004 && p.y < inside.brim + .0025)
+    update(Infinity, { garnish: 0 })
+    assert.ok(!find('Garnish').visible)
+    const pinch = inHand()
+    assert.ok(pinch.at.y > inside.rim && new Box3().setFromObject(pinch.root, true).getSize(new Vector3()).length() < .016)
+    let before = 0
+    for (const share of [.2, .4, .6]) {
+      update(Infinity, { garnish: share })
+      assert.ok(drawn() > before && drawn() < count)
+      before = drawn()
+      const last = grain(drawn() / 24 - 1)
+      assert.ok(last.y > inside.rim && last.y <= pinch.at.y + .001, 'the last one has just left the hand')
+    }
+    assert.ok(grain(0).distanceTo(laid.slice(0, 24).reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(24)) < 1e-6, 'the first one has landed')
+    update(Infinity)
+    points(root, 'Sugar').forEach((p, i) => assert.ok(p.distanceTo(laid[i]) < 1e-6))
+    assert.equal(drawn(), Infinity)
+    // It leans with the surface, up along +X here, and keeps off the glass as the drink sinks.
+    update(Infinity, { tilt: [.2, 0], level: .5 })
+    const all = points(root, 'Sugar'), high = all.filter(p => p.x > .008), low = all.filter(p => p.x < -.008), mean = list => list.reduce((sum, p) => sum + p.y, 0) / list.length
+    assert.ok(mean(high) > mean(low) + .002)
+    for (const p of all) assert.ok(Math.hypot(p.x, p.z) < inside.radius(p.y))
   })
 
   test('cream arrives after coffee and milk art grows with the pour, ' + detail, () => {

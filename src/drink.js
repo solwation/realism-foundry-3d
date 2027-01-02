@@ -37,7 +37,7 @@ export function ownDrink(glass = 'default', top = 'head') {
   const { foam, colour = '#fff0d2' } = TOPS[top]
   return { height: cup ? mugCavity(cup).rim : (rimOf(GLASS_SHAPES[glass]) + 1) / 1000, foam, foamColour: colour }
 }
-export const GARNISHES = ['none', 'limeWheel', 'orangeSlice', 'limeTwist', 'lemonTwist', 'orangeTwist', 'cherry', 'berries', 'beans']
+export const GARNISHES = ['none', 'limeWheel', 'orangeSlice', 'limeTwist', 'lemonTwist', 'orangeTwist', 'cherry', 'berries', 'beans', 'brownSugar']
 const limits = { height: [.04, .5], volume: [60, 1000], fill: [.05, 1], foam: [0, .04], coarse: [0, 1], age: [0, 600], haze: [0, 1], fizz: [0, 1], bead: [.5, 2], ice: [0, 5], iceSize: [.015, .045], frost: [0, 1], segments: [12, 256] }
 const COFFEE = new Set(['crema', 'milk', 'heart', 'tulip', 'rosetta'])
 
@@ -355,9 +355,56 @@ function raspberry(r, fine) {
     return { p: way.multiplyScalar(r * (.8 + .2 * bump)).multiply(new Vector3(1, 1.08, 1)), colour: 0xb5122e, shade: .35 + .75 * bump }
   })
 }
+/** How much of the sprinkling one grain falls for. */
+const FALL = .28
+/** Brown sugar over a surface `reach` wide, whose height there is `top(x, z)`: uneven grains, most of them near the
+ *  middle, in the order they fall. `strew(mesh, share)` is that much of the sprinkling, from `from` above the surface. */
+function sugar(count, reach, size, top) {
+  const random = chance(811), tint = new Color(), a = new Vector3(), b = new Vector3(), c = new Vector3(), grains = [], dark = new Color(0x4a2208), pale = new Color(0xa9682a)
+  for (let i = 0; i < count; i++) {
+    // Here and there a few stick together.
+    const beside = i && random() < .3 ? grains[i - 1] : null, turn = TAU * random(), out = beside ? 1.5 * size : reach * random() ** .95
+    const x = (beside ? beside.x : 0) + out * sin(turn), z = (beside ? beside.z : 0) + out * cos(turn), inside = min(1, reach / max(1e-9, hypot(x, z)))
+    grains.push({ x: x * inside, z: z * inside, r: size * (.45 + .75 * random() ** 2) })
+  }
+  const sheets = grains.map(({ x, z, r }) => {
+    // A crystal: six corners, none where it should be.
+    const loose = () => .7 + .6 * random(), spin = new Quaternion().setFromEuler(new Euler(TAU * random(), TAU * random(), TAU * random()))
+    const corner = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]].map(([x, y, z]) => new Vector3(x * loose(), y * loose(), z * loose()).multiplyScalar(r).applyQuaternion(spin))
+    const s = { position: [], normal: [], color: [], index: [] }, y = top(x, z) + .3 * r
+    tint.copy(dark).lerp(pale, random())
+    for (let k = 0; k < 8; k++) {
+      const face = [k & 1 ? 3 : 0, k & 2 ? 4 : 1, k & 4 ? 5 : 2], order = [0, 1, 2].filter(n => k >> n & 1).length % 2 ? [0, 2, 1] : [0, 1, 2]
+      const [p, q, w] = order.map(n => corner[face[n]])
+      a.subVectors(q, p).cross(b.subVectors(w, p)).normalize()
+      for (const v of [p, q, w]) {
+        s.index.push(s.position.length / 3)
+        s.position.push(v.x + x, v.y + y, v.z + z)
+        s.normal.push(a.x, a.y, a.z)
+        s.color.push(tint.r, tint.g, tint.b, 1)
+      }
+    }
+    return s
+  })
+  const each = 24
+  return { sheets, strew(mesh, share, from, rest) {
+    const at = mesh.geometry.attributes.position
+    let out = 0
+    for (let i = 0; i < count; i++) {
+      const t = min(1, (share * 1.0001 - i / count * (1 - FALL)) / FALL), { x, z } = grains[i]
+      if (t <= 0) break
+      out++
+      // From between the fingers, and outward as it falls.
+      a.set((1 - t) * -.85 * x, (1 - t * t) * (from - top(x, z)), (1 - t) * -.85 * z)
+      for (let k = i * each; k < (i + 1) * each; k++) at.setXYZ(k, rest[3 * k] + a.x, rest[3 * k + 1] + a.y, rest[3 * k + 2] + a.z)
+    }
+    mesh.geometry.setDrawRange(0, share < 1 ? out * each : Infinity)
+    at.needsUpdate = true
+  } }
+}
 /** How far round the rim a garnish sits from +Z. */
 const PERCH = -.42
-function garnishFor(kind, cavity, fine) {
+function garnishFor(kind, cavity, fine, skin, R) {
   const out = new Vector3(sin(PERCH), 0, cos(PERCH)), coat = name => new MeshPhysicalMaterial({ name, vertexColors: true, roughness: .38, clearcoat: .35, clearcoatRoughness: .25 }), group = new Group()
   group.name = 'Garnish'
   const [, fruit, form] = /^(lime|lemon|orange)(Wheel|Slice|Twist)$/.exec(kind) ?? []
@@ -369,6 +416,22 @@ function garnishFor(kind, cavity, fine) {
     group.add(piece(form === 'Twist' ? 'Peel' : 'Citrus', form === 'Twist' ? twist(fruit, new Vector3(), out, wall * k, fine) :
       form === 'Wheel' ? wheel(fruit, false, new Vector3(0, .006, 0), out, .018, fine) : wheel(fruit, true, new Vector3(0, .013, 0).addScaledVector(out, .002), out, .027, fine), coat('Citrus')))
     return { group, fast: true, balls: [] }
+  }
+  if (kind === 'brownSugar') {
+    if (!skin) throw RangeError('Brown sugar sinks in a drink without cream, foam or milk. Choose another top or garnish.')
+    const size = fine > 1 ? .00062 : .00078, { sheets, strew } = sugar(fine > 1 ? 640 : 360, .84 * R, size, skin)
+    const coat = new MeshStandardMaterial({ name: 'Brown sugar', vertexColors: true, roughness: .4 }), mesh = piece('Sugar', sheets, coat), rest = mesh.geometry.attributes.position.array.slice()
+    let shown = 1
+    group.add(mesh)
+    return { group, fast: false, balls: [], flat: mesh, strew(share, from) {
+      if (share !== shown) strew(mesh, shown = share, from, rest)
+    }, pinch() {
+      // As much as two fingers hold.
+      const held = new Group(), heap = sugar(fine > 1 ? 120 : 60, .0045, size, (x, z) => -.25 * hypot(x, z) + .0012 * sin(3e5 * (x + z))), own = piece('Sugar', heap.sheets, coat)
+      held.name = 'Garnish'
+      held.add(own)
+      return held
+    } }
   }
   const balls = []
   const add = (name, geometry, r, x, z, float, turn, tint) => {
@@ -479,7 +542,7 @@ export function drink(options = {}) {
   liquid.name = 'Liquid'
 
   // Foam, crema, milk or cream: down the wall, and over the top.
-  let cap = null
+  let cap = null, skin = null
   if (!bare && thick > 0) {
     const coffee = COFFEE.has(top), cream = top === 'cream', lumps = cream ? .0009 : coffee ? .00012 : .0003 + .0012 * coarse
     const seat = min(top === 'head' ? .82 * thick : cream ? .86 * thick : .9 * thick, rim - level - .0004), wave = (x, z) => .5 * sin(400 * x + 1.3 * sin(230 * z)) + .34 * cos(600 * z + 90 * x) + .16 * sin(1100 * x - 700 * z)
@@ -489,6 +552,7 @@ export function drink(options = {}) {
       const x = q * way[0] * R, z = q * way[1] * R, rise = thick - seat, cling = coffee ? 0 : .0011 * Math.exp(-(1 - q) * R / .0016) * min(1, thick / .008), dome = seat + rise * (1 - q ** (coffee ? 14 : 5)) + cling
       return max(.2 * thick, dome + smooth(1 - q, 0, .12) * lumps * (cream ? .6 * wave(.6 * x, .6 * z) + .9 * swirl(x, z) : wave(x, z)) + (1 - smooth(1 - q, 0, .1)) * uneven(way) * (coffee ? .2 : 1))
     }
+    skin = (x, z) => { const r = hypot(x, z); return over(min(1, r / R), r ? [x / r, z / r] : [0, 1]) }
     const around = max(1, round(TAU * R / FOAM_TILE)), side = light ? 3 : 6, ring = light ? 9 : 22
     const sides = Array.from({ length: side + 1 }, (_, j) => (angle, way) => {
       const v = j / side, h = v * over(1, way)
@@ -572,7 +636,7 @@ export function drink(options = {}) {
       blocks.push({ ...spot, mesh, inner })
     })
   }
-  const trim = garnish === 'none' ? null : garnishFor(garnish, cavity, fine)
+  const trim = garnish === 'none' ? null : garnishFor(garnish, cavity, fine, skin, R)
   if (trim) root.add(trim.group)
 
   // The host can hand the very same peel, fruit or beans to a guest. Share
@@ -580,6 +644,7 @@ export function drink(options = {}) {
   const drop = cavity.lip + .026
   function inHand() {
     if (!trim) return null
+    if (trim.pinch) return { root: trim.pinch(), at: new Vector3(0, drop, 0) }
     const held = trim.group.clone()
     held.visible = true
     held.position.set(0, 0, 0)
@@ -654,6 +719,14 @@ export function drink(options = {}) {
       b.mesh.scale.setScalar(melt)
     }
     if (!trim || trim.fast) return
+    if (trim.flat) {
+      // It lies on the foam, and comes together where the glass is narrower.
+      const k = min(1, radius(clamp(now, floor, rim)) / R)
+      trim.flat.position.y = now
+      trim.flat.rotation.set(-Math.atan(z), 0, Math.atan(x))
+      trim.flat.scale.set(k, thick ? clamp(crown / thick, .01) : 1, k)
+      return
+    }
     const iced = blocks.length ? max(...blocks.map(b => b.mesh.position.y + b.half * melt)) : 0
     for (const b of trim.balls) {
       const px = b.x + x * min(slide || .02, .02), pz = b.z + z * min(slide || .02, .02), surface = now + x * px + z * pz
@@ -982,7 +1055,7 @@ vec3 drinkRotate(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) 
       liquid.visible = there && !(cavity.cup && topped)
       if (cap) cap.visible = there && topped
       uniforms.drinkHaze.value.y = topped ? 1 : 0
-      if (ringed) { ringed.visible = there; ringed.position.y = now - level; ringed.rotation.set(Math.atan(z), 0, -Math.atan(x)); ringed.scale.setScalar(min(1, radius(now) / R)) }
+      if (ringed) { ringed.visible = there; ringed.position.y = now - level; ringed.rotation.set(-Math.atan(z), 0, Math.atan(x)); ringed.scale.setScalar(min(1, radius(now) / R)) }
       if (film) {
         film.userData.cut.value = thick * .8 * stays
         // As less foam clings, keep only the densest parts of the cutout.
@@ -1008,6 +1081,7 @@ vec3 drinkRotate(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) 
       })
       if (trim) {
         trim.group.visible = placed > 0
+        trim.strew?.(placed, drop - now)
         if (placed < 1) for (const { mesh } of trim.balls) mesh.position.y = mix(drop, mesh.position.y, placed * placed)
         uniforms.drinkBalls.value = placed > 0 ? spheres.length : 0
       }
