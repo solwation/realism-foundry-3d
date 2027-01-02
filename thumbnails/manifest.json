@@ -19,7 +19,7 @@
     },
     "examples/alpine.glb": {
       "thumbnail": "thumbnails/alpine.webp",
-      "hash": "7cc3ab6778ad2016b549cf570b8bb99e"
+      "hash": "3025b2b1279bf57d217e79aea9897d39"
     },
     "examples/armchair.glb": {
       "thumbnail": "thumbnails/armchair.webp",
@@ -99,7 +99,7 @@
     },
     "examples/blazer.glb": {
       "thumbnail": "thumbnails/blazer.webp",
-      "hash": "9b225b87711851d329616cae93532d22"
+      "hash": "7a3531b0fe8742b49651608cde8eb0b0"
     },
     "examples/blue-tit.glb": {
       "thumbnail": "thumbnails/blue-tit.webp",
@@ -155,7 +155,7 @@
     },
     "examples/checked-shirt.glb": {
       "thumbnail": "thumbnails/checked-shirt.webp",
-      "hash": "ca89a4030c8889f6e562b536d63e5bd3"
+      "hash": "8a306c83807dfd902ee14ddef12c91e0"
     },
     "examples/child.glb": {
       "thumbnail": "thumbnails/child.webp",
@@ -763,11 +763,11 @@
     },
     "examples/waistcoat.glb": {
       "thumbnail": "thumbnails/waistcoat.webp",
-      "hash": "c8dcd003949492df938b2bcd7659fe46"
+      "hash": "75121d9f25ab413fb93d6030f697cd91"
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
-      "hash": "eef575612d25319909e574c42bcfcbcd"
+      "hash": "84c1a0fd8a3279a67a63110391bec424"
     },
     "examples/walnut.glb": {
       "thumbnail": "thumbnails/walnut.webp",

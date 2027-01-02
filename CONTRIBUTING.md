@@ -115,6 +115,13 @@ npx --prefix ci playwright install --only-shell chromium
 npm test && node --test ci/recipes.js ci/consumer.js && node ci/browser.js && node ci/shaders.js
 ```
 
+A change to a shared part, such as the face, can reach saved models of other recipes, and
+`npm test` does not see it. This finds every outdated one in about five minutes:
+
+```sh
+node --test --test-name-pattern="saved model is current" ci/recipes.js
+```
+
 If a recipe changes on purpose, regenerate its saved model with the options from
 catalog.json. The checks do not judge realism. Look at the screenshots, which
 each run keeps for 14 days. When the human looks better, run `node ci/icon.js`
