@@ -159,7 +159,7 @@
     },
     "examples/child.glb": {
       "thumbnail": "thumbnails/child.webp",
-      "hash": "769fb4daab17735146909e750cd943ce"
+      "hash": "601ad4be9bddda7c3b14cd5722b10ec6"
     },
     "examples/climber-creeper.glb": {
       "thumbnail": "thumbnails/climber-creeper.webp",
@@ -467,7 +467,7 @@
     },
     "examples/older-man.glb": {
       "thumbnail": "thumbnails/older-man.webp",
-      "hash": "c25aaadbd9c58a52ac7d172c7c61c709"
+      "hash": "a2ab6f655b595ae1c4771abb80f8dad8"
     },
     "examples/olive-pot.glb": {
       "thumbnail": "thumbnails/olive-pot.webp",
@@ -803,7 +803,7 @@
     },
     "examples/woman.glb": {
       "thumbnail": "thumbnails/woman.webp",
-      "hash": "567f269517af38bd2725e2ce2131b8f7"
+      "hash": "b347011a779d7eb5f177052a20adc701"
     },
     "examples/wreath.glb": {
       "thumbnail": "thumbnails/wreath.webp",

@@ -1535,6 +1535,18 @@ function* complexionOf({ detail, complexion, seed, age, pores, freckles, moles, 
 // The face as it is drawn: at low detail with the triangles that are kept.
 const drawnFace = ({ detail }) => detail === 'low' ? { ...faceSurface(), index: trianglesFor('Skin', faceSurface().index.length) } : faceSurface()
 
+// How deep in a furrow a place on the lips lies, 0 to 1, by the distance from the middle and from the line where they part.
+// The furrows stand about 2 mm apart, fan out towards the corners and wander a little. Some fade before the edge of the red.
+function lipGroove(x, up) {
+  const fan = x/(1 + .03*Math.abs(up)) + .35*noise(x*.35, up*.3, 11), n = fan/2.1, k = Math.floor(n)
+  let deep = 0
+  for (const i of [k, k + 1]) {
+    const own = .6 + .4*noise(i*7.3, 3.1, 5), at = i + .28*noise(i*3.7, 9.2, 7), long = 9 + 5*noise(i*5.9, up < 0 ? 1.7 : 6.3, 9)
+    deep = Math.max(deep, own*bump(n - at, .36)*(1 - ease(Math.abs(up), .5*long, long)))
+  }
+  return deep
+}
+
 // The skin's own map with what grows on it: the shade of a beard and the brows.
 function* skinTexture(o, map, facialHair, spent) {
   const { under, N, eyeX, seam } = faceSurface(), { width, height, data } = map, out = new Uint8Array(data), lids = mouthAndLids().lines
@@ -1549,9 +1561,9 @@ function* skinTexture(o, map, facialHair, spent) {
   const onFace = i => under[i+1] || under[i+2]
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     if (!(x & 63) && spent()) yield
-    const i = Math.min(N - 1, Math.floor((x + .5)/width*N)), j = Math.min(N - 1, Math.floor((y + .5)/height*N)), at = 3*(j*N + i), k = 4*(y*width + x)
+    const column = (x + .5)/width*N - .5, row = (y + .5)/height*N - .5, i = Math.max(0, Math.floor(column)), j = Math.max(0, Math.floor(row)), at = 3*(j*N + i), k = 4*(y*width + x)
     // Between the cells, so no edge is a stair.
-    const i2 = Math.min(N - 1, i + 1), j2 = Math.min(N - 1, j + 1), u = clamp((x + .5)/width*N - .5 - i), v = clamp((y + .5)/height*N - .5 - j)
+    const i2 = Math.min(N - 1, i + 1), j2 = Math.min(N - 1, j + 1), u = clamp(column - i), v = clamp(row - j)
     if (!under[at + 2] && !under[at + 1] || o.beard === 'none' && !lift?.[y*width + x] && under[at + 1] < -90 || under[at + 1] > (finish ? 76 : 40)) continue
     const right = 3*(j*N + i2), above = 3*(j2*N + i), corner = 3*(j2*N + i2)
     const near = onFace(right) && onFace(above) && onFace(corner)
@@ -1569,10 +1581,10 @@ function* skinTexture(o, map, facialHair, spent) {
       finish[k+1] -= 4*Math.round(64*oil*ease(p[2], -30, -10))
     }
     if (lips && lips.red + lips.line > .01) {
-      const groove = Math.max(0, noise(p[0]*.91 + .018*p[0]*(p[1]+72), p[1]*.13, 5))
-      if (relief) relief[k/4] += .20*lips.red*groove
+      const groove = lipGroove(p[0], p[1] - lipLine(p[0]))
+      if (relief) relief[k/4] += .13*lips.red*groove
       const red = lips.red*(lips.lower ? .9 : 1)*(.74 + .26*lips.edge)*pale
-      const dark = (1 - .59*lips.line)*(1 - lips.red*(.24*groove + (lips.lower ? 0 : .09)))
+      const dark = (1 - .59*lips.line)*(1 - lips.red*(.17*groove + (lips.lower ? 0 : .09)))
       const paint = [dark*(1 + .05*red), dark*(1 - .46*red*fade), dark*(1 - .25*red*fade)]
       // A lipstick covers the lip's own colour and keeps its furrows. Its edge is drawn.
       const worn = lipstick && .9*ease(lips.red, .22, .6)

@@ -40,7 +40,8 @@ const folds = [
   { at: [[47, -5], [54, -9], [60, -14]], deep: .20, wide: .8, from: .35 }, { at: [[46, -8], [52, -15], [57, -22]], deep: .14, wide: .8, from: .6 },
   { at: [[5, 9], [6, 16], [5.5, 23]], deep: .16, wide: 1.2, from: .3 },                                // between the brows
   ...[29, 37, 45, 53].map((y, i) => ({ at: [[0, y - 1], [14, y], [28, y + 1.5], [40, y - 1]], deep: .20 - .02*i, wide: .9, from: .2 + .08*i })),
-  { at: [[40, -38], [46, -50], [48, -64]], deep: .10, wide: 1.6, from: .6 }, { at: [[10, -52], [11, -58]], deep: .12, wide: .6, from: .55 }, { at: [[4, -51], [4.5, -57]], deep: .12, wide: .6, from: .55 }
+  { at: [[40, -38], [46, -50], [48, -64]], deep: .10, wide: 1.6, from: .6 }, { at: [[10, -53], [10.5, -61]], deep: .14, wide: .7, from: .55, stray: 2 }, { at: [[4, -53], [4.2, -61]], deep: .11, wide: .7, from: .6, stray: 2 },
+  { at: [[15.5, -55], [14.5, -62]], deep: .14, wide: .7, from: .5, stray: 2 }, { at: [[7, -56], [7.2, -61.5]], deep: .10, wide: .6, from: .65, stray: 2 }
 ]
 
 /**
@@ -88,18 +89,18 @@ export function* skinMapSteps(options = {}, spent = never, relief) {
   // Pigment variations like freckles must not leave dents in the skin.
   const pigment = relief && dark.slice()
   // Lines, each a little uneven and never the same on both sides.
-  for (const [f, { at, deep, wide, from: begins }] of folds.entries()) {
+  for (const [f, { at, deep, wide, from: begins, stray = 0 }] of folds.entries()) {
     const grown = ease(old, begins, begins + .55)
     if (!grown) continue
     for (const s of [-1, 1]) {
       if (spent()) yield
-      const strength = deep*grown*(.7 + .6*draw(f, s + 42)), steps = 60
+      const strength = deep*grown*(.7 + .6*draw(f, s + 42)), long = at.reduce((sum, p, i) => sum + (i && hypot(p[0] - at[i-1][0], p[1] - at[i-1][1])), 0), steps = Math.round(Math.min(60, 4*long)), aside = stray*(draw(f, s + 52) - .5)
       for (let k = 0; k <= steps; k++) {
         const t = k/steps*(at.length - 1), i = Math.min(at.length - 2, Math.floor(t)), w = t - i, p = at[Math.max(0, i - 1)], a = at[i], b = at[i + 1], q = at[Math.min(at.length - 1, i + 2)]
         const [x, y] = [0, 1].map(n => .5*(2*a[n] + (b[n] - p[n])*w + (2*p[n] - 5*a[n] + 4*b[n] - q[n])*w*w + (3*a[n] - p[n] - 3*b[n] + q[n])*w**3))
         const wob = 1.2*noise(k*.13, f*7.3 + s, shift[0]), fade = sin(PI*clamp(.06 + .9*k/steps))**.6*(.75 + .5*noise(k*.21, f, shift[1] + s))
-        spot(s*x, y + wob, wide*(1.0 + .4*grown), strength*fade*.24, dark, .08)
-        spot(s*(x + wide*1.2), y + wob - wide*1.6, wide*1.2, -strength*fade*.05, dark)
+        spot(s*(x + aside), y + wob, wide*(1.0 + .4*grown), strength*fade*.24, dark, .08)
+        spot(s*(x + aside + wide*1.2), y + wob - wide*1.6, wide*1.2, -strength*fade*.05, dark)
       }
     }
   }

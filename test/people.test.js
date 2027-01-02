@@ -673,6 +673,32 @@ test('the lips meet at rest, part for speech and lift for a smile', () => {
   assert.ok(lip[0]/lip[1] > 1.2*cheek[0]/cheek[1] && line[0] < .85*lip[0], JSON.stringify({ lip, line, cheek }))
 })
 
+test('the lips have many fine furrows, a lipstick a clean edge and an old mouth soft lines', () => {
+  const size = 512, map = options => human({ pores: 0, moles: 0, blotches: 0, ...options }).root.getObjectByName('Skin').material.map.image.data
+  const light = (data, i, j) => { const v = data[4*(j*size + i) + 1]/255; return v <= .04045 ? v/12.92 : ((v + .055)/1.055)**2.4 }, row = y => Math.round((y + 135)/250*size - .5)
+  for (const seed of [1, 2, 3]) {
+    const data = map({ seed })
+    for (const [y, least] of [[-68, 11], [-76, 14]]) {
+      // Across 33 mm of each lip: every place that is darker than both its sides.
+      const v = Array.from({ length: 60 }, (_, n) => light(data, 226 + n, row(y)))
+      const furrows = v.filter((one, n) => n > 1 && n < 58 && one <= v[n-1] && one <= v[n+1] && one < .985*Math.min(Math.max(v[n-1], v[n-2]), Math.max(v[n+1], v[n+2])))
+      assert.ok(furrows.length >= least, `${furrows.length} furrows at ${y} on seed ${seed}`)
+    }
+  }
+  // Where the paint of the lower lip ends in each column, between the rows. A stair would jump from one column to the next.
+  const painted = map({ figure: 0, lipstick: 'red' }), edge = []
+  for (let i = 262; i <= 296; i++) for (let j = row(-90), half = .5*light(painted, i, row(-92)); j < row(-72); j++) {
+    const a = light(painted, i, j), b = light(painted, i, j + 1)
+    if (a > half && b <= half) { edge.push(j + (a - half)/(a - b)); break }
+  }
+  assert.ok(edge.length > 25 && edge.every((at, n) => n < 2 || Math.abs(at - 2*edge[n-1] + edge[n-2]) < .75), edge.map(v => v.toFixed(1)).join())
+  // The short lines over the upper lip are no darker than the long folds of the same face.
+  const old = map({ age: 80 }), young = map({ age: 30 })
+  let least = 1
+  for (let i = 226; i <= 285; i++) for (let j = row(-61); j <= row(-52); j++) least = Math.min(least, light(old, i, j)/light(young, i, j))
+  assert.ok(least > .74 && least < .97, String(least))
+})
+
 test('a saved file keeps the eyes and the lips as the generator made them', async () => {
   installCanvas()
   for (const options of [{}, { eyeDetail: 'low', blink: .4 }, { skeleton: 'humanoid', eyes: 'blue' }]) {
