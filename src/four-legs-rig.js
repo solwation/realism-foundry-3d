@@ -112,7 +112,7 @@ export function rigOf(b, frame, scale, nimble = false) {
   /** How far a lithe animal comes in one stride. Its legs decide that, so a low cat takes shorter ones. */
   const paceOf = run => S0.y*(run < .5 ? mix(strides[0], strides[1], 2*run) : mix(strides[1], strides[2], 2*run - 1))
   /** Heights found by the skin, so that the belly just touches the ground. */
-  const low = { chest: 0, hips: 0, sit: 0, neck: 0, ear: 0, floor: 0, curl: 0, climb: 0, held: 0, roll: new Array(9).fill(0) }
+  const low = { chest: 0, hips: 0, sit: 0, neck: 0, ear: 0, floor: 0, curl: 0, tailLift: 0, climb: 0, held: 0, roll: new Array(17).fill(0) }
   function pose(state = {}) {
     const p = { ...resting, ...lithe, ...state }, { hips, chest: front } = p
     // Trunk: raise each end to its height, then find the slope that joins them.
@@ -200,7 +200,7 @@ export function rigOf(b, frame, scale, nimble = false) {
     for (let i = 0; i < 6; i++) {
       const name = 'Tail' + (i + 1), was = rest['Tail' + (i + 2)] ?? new Vector3(...tail[6]), dir = was.clone().sub(rest[name]), l = dir.length()
       set(name, q)
-      const floor = .9 + b.tail.r[1], want = clamp((mix(floor, place.Hips.y, Math.max(0, .55 - i*.4)) - place[name].y)/l, -.96, .5)
+      const floor = .9 + b.tail.r[1] + ring*low.tailLift, want = clamp((mix(floor, place.Hips.y, Math.max(0, .55 - i*.4)) - place[name].y)/l, -.96, .5)
       last = clamp(Math.asin(want), last - .5, last + .4)
       // A spitz rests its tail on its back in its sleep too, and opens the curl a little for a rising back or a lifted neck.
       const flat = b.tail.curl ? up[i]*(1 - .4*sit - .07*p.look) : last
@@ -208,7 +208,7 @@ export function rigOf(b, frame, scale, nimble = false) {
       // A galloping cat streams its tail behind it, in a wave that the hips send out.
       const late = going && 2*Math.PI*(step - .08*i - .1)
       const wave = going && going*(.03*Math.sin(2*late) + fast*(.3*(i/5)*Math.sin(late) + .55*Math.max(0, -.35 - up[i])))
-      const rise = Math.max(mix(up[i], flat, curl ? seated - sit : seated) + wave, held ? -2 : Math.asin(clamp((ground - place[name].y)/l, -1, .9)))
+      const rise = Math.max(mix(up[i], flat, curl ? seated - sit : seated) + wave, held ? -2 : Math.asin(clamp((ground + ring*low.tailLift - place[name].y)/l, -1, .9)))
       at += seated*mix(.24*(i > 0), [1, .5, .42, .45, .6, .65][i], p.wrap)*(b.tail.curl ? 0 : 1)
       const drag = going && (.045 + .038*i)*(1 - .5*Math.max(trot, fast))*Math.sin(late) + .1*round*(i/5)
       const swing = mix(at, -1.45 - .5*(i + .5), ring) + drag + p.wag*(1 - high*(b.tail.curl ? 1 : .5))*(.25 + .75*(i/5))
@@ -314,7 +314,7 @@ export function rigOf(b, frame, scale, nimble = false) {
   /** Rolls a lying body into a ring to its left: the back outside, the legs tucked in and the nose by the tail. */
   function roll(k) {
     const was = Object.fromEntries(order.map(name => [name, joints[name].quaternion.clone()])), turned = {}
-    const ring = { Hips: [-1.3, .5, -.1], Loin: [-.1, .6, 0], Chest: [1.15, .5, .1], Neck: [2, .25, .65], Nape: [2.8, .1, .75], Head: [3.45, .25, .4] }
+    const ring = { Hips: [-1.3, 1.4, -.1], Loin: [-.1, 1.4, 0], Chest: [1.15, 1.4, .1], Neck: [2, .18, .32], Nape: [2.8, .1, .28], Head: [3.45, .12, .15] }
     if (b.fluff) Object.assign(ring, { Neck: [1.6, .1, .1], Nape: [2.1, -.1, .1], Head: [3, .2, .15] }) // the head lies on the coat, not in it
     // The roll begins in the hips and ends at the head, and the legs fold on the way.
     const late = { Hips: 0, Loin: .06, Chest: .14, Neck: .22, Nape: .3, Head: .38 }, after = d => ease(k*1.38 - d)
@@ -323,6 +323,8 @@ export function rigOf(b, frame, scale, nimble = false) {
       const up = parent[name]
       joints[name].quaternion.copy(was[name]).slerp(up ? turned[up].clone().invert().multiply(turned[name]) : turned[name], after(late[name]))
     }
+    // Keep the muzzle clear as the shoulders roll before the head.
+    joints.Neck.quaternion.multiply(turnX(-.3*Math.sin(Math.PI*k)**2))
     const fold = { Shoulder: .3, UpperArm: .9, Forearm: -2.35, Wrist: 1.5, FrontPaw: .5, Thigh: -1.05, Shin: .75, Hock: -1.15, HindPaw: .2 }
     for (const [name, a] of Object.entries(fold)) for (const side of ['Left', 'Right']) joints[name + side].quaternion.slerp(turnX(a), /Forearm|Wrist|FrontPaw/.test(name) ? ease(k*2.6) : after(name === 'UpperArm' ? .36 : .2))
     // The tail keeps its way over the ground.

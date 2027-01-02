@@ -796,7 +796,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
 
   // Let the skin find how low each end can go.
   const { low, S0, H0 } = rig, v = new Vector3(), main = coatMesh.geometry.attributes, first = i => rig.order[main.skinIndex.getX(i)]
-  const groups = { trunk: /Chest|Loin/, rear: /Hips|Thigh|Shin|Tail1/, head: /Head|Jaw/, ear: /Ear/, all: /^(?!Tail)/, whole: /./ }, members = Object.fromEntries(Object.entries(groups).map(([k, re]) => [k, Array.from({ length: main.position.count }, (_, i) => i).filter(i => re.test(first(i)))]))
+  const groups = { trunk: /Chest|Loin/, rear: /Hips|Thigh|Shin|Tail1/, head: /Head|Jaw/, ear: /Ear/, tail: /^Tail[3-6]/, all: /^(?!Tail)/, whole: /./ }, members = Object.fromEntries(Object.entries(groups).map(([k, re]) => [k, Array.from({ length: main.position.count }, (_, i) => i).filter(i => re.test(first(i)))]))
   const lowest = group => { let least = Infinity; for (const i of members[group]) least = Math.min(least, coatMesh.getVertexPosition(i, v).y); return least/scale }
   Object.assign(low, { chest: S0.y - Math.min(...b.trunk.map(r => r[2])) + .5, hips: H0.y - b.trunk[1][2] + .5, sit: H0.y*.3, neck: 1.2 })
   const rests = long > 1 ? .45*(b.plush ?? 1)**2*(b.young ? .7 : 1) : .05*T // the hair lies between the skin and the ground
@@ -816,13 +816,11 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   if (kind.lithe) for (let i = 0; i < 2; i++) {
     if (spent()) yield
     rig.pose({ hips: 0, chest: 0, curl: 1 })
-    low.curl += rests - lowest('all')
+    // Rest the flank on the floor, then settle the tail independently of the pelvis.
+    const body = lowest('all')
+    low.curl += rests - body
+    low.tailLift += body - lowest('tail')
     for (const way of ['climb', 'held']) { rig.pose({ hips: way === 'held' ? 0 : 1, [way]: 1 }); low[way] += rests + (long > 1 ? long*(b.layered && !b.young ? 3.4 : 1) : 0) - lowest('whole') }
-  }
-  if (kind.lithe) for (let i = 1; i < 8; i++) {
-    if (spent()) yield
-    rig.pose({ hips: 0, chest: 0, curl: i/8 })
-    low.roll[i] = Math.max(0, rests - lowest('all'))
   }
   const tuft = yield* tufts()
   root.add(tuft)
@@ -900,6 +898,13 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   // The fur of a kitten stands further out for its size.
   const reach = (b.young ? 1.25 : 1.15)*Math.max(frame.on([0, 0, frame.zz(19)])[2], b.tail.length - b.tail.base[1])*scale, box = new Box3(new Vector3(-reach, -.1*reach, -reach), new Vector3(reach, kind.lithe ? 4*b.withers*scale : 1.5*Math.max(reach, b.withers*scale), reach))
   root.traverse(m => { if (m.isSkinnedMesh) { m.boundingBox = box.clone(); m.boundingSphere = box.getBoundingSphere(new Sphere()) } })
+
+  // While the cat rolls onto its flank, the tail and long outer hairs can reach the floor first.
+  if (kind.lithe) for (let i = 1; i < low.roll.length - 1; i++) {
+    if (spent()) yield
+    rig.pose({ hips: 0, chest: 0, curl: i/(low.roll.length - 1) })
+    low.roll[i] = Math.max(0, rests - lowest('whole'), -lowestOf(tuft)/scale)
+  }
 
   const chosen = { ...poses[pose], jaw: mouth }, withers = b.withers*scale
   rig.pose(chosen)

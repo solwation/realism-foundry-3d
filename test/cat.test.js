@@ -142,6 +142,25 @@ test('the whole body of a cat takes part in its walk, and the head glides', () =
   assert.ok(blades.indexOf(Math.max(...blades)) < 30 || blades.indexOf(Math.max(...blades)) > 70)
 })
 
+test('a sleeping cat rests on its side at every detail level', () => {
+  for (const detail of ['full', 'light', 'distant']) {
+    const { root } = cat({ detail, pose: 'sleeping' })
+    root.updateMatrixWorld(true)
+    const floor = { Hips: Infinity, Chest: Infinity }, point = new Vector3()
+    root.traverse(mesh => {
+      if (!mesh.isSkinnedMesh) return
+      const { skinIndex, skinWeight } = mesh.geometry.attributes
+      for (let i = 0; i < skinIndex.count; i++) {
+        let j = 0
+        for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, j)) j = k
+        const name = mesh.skeleton.bones[skinIndex.getComponent(i, j)].name
+        if (Object.hasOwn(floor, name)) floor[name] = Math.min(floor[name], mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld).y)
+      }
+    })
+    for (const [part, y] of Object.entries(floor)) assert.ok(Math.abs(y) < .01, detail + ' ' + part + ' at ' + y)
+  }
+})
+
 test('a cat lies down and rolls up without sinking into the floor', () => {
   for (const kind of [{}, { breed: 'persian' }, { age: 'kitten' }]) {
     const made = cat({ ...kind, ...light })
@@ -225,6 +244,12 @@ test('motions loop without a jump, play in the Studio and stay in the file', asy
       made.setPose({ ...standing, ...state(t) })
       const live = turns(made.root)
       assert.ok(turns(scene).every((q, i) => q.angleTo(live[i]) < .2), clip.name + ' at ' + t)
+    }
+    if (clip.name === 'Curl up') for (let i = 0; i < 48; i++) {
+      mixer.setTime(seconds*i/48)
+      scene.updateMatrixWorld(true)
+      const y = new Box3().setFromObject(scene, true).min.y
+      assert.ok(y > -.012, 'exported cat at ' + i/48 + ' goes to ' + y)
     }
     action.stop()
     if (loop) {
