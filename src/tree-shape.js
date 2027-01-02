@@ -19,7 +19,13 @@ export const kinds = {
   cherry: { height: 7, clear: .2, wide: .42, girth: .036, at: .46, full: .46, lump: .3, leader: .42, rise: .6, crook: .3, droop: .1, gaps: .12, limbs: 9, spray: .42 },
   youngMaple: { height: 5.5, clear: .32, wide: .22, girth: .017, at: .4, full: .5, lump: .16, leader: .88, rise: .8, crook: .14, droop: 0, gaps: .1, limbs: 13, spray: .46 },
   weepingBirch: { height: 11, clear: .3, wide: .22, girth: .02, at: .34, full: .55, lump: .34, leader: .92, rise: .7, crook: .24, droop: .6, gaps: .3, limbs: 18, spray: .5, shoots: 210, hang: .42, hem: .13, stretch: 1.35 },
-  willow: { height: 10, clear: .34, wide: .42, girth: .05, at: .36, full: .42, lump: .3, leader: .36, rise: .75, crook: .34, droop: .3, gaps: .2, limbs: 10, spray: .44, shoots: 330, hang: .62, hem: .05, stretch: 1.7 }
+  willow: { height: 10, clear: .34, wide: .42, girth: .05, at: .36, full: .42, lump: .3, leader: .36, rise: .75, crook: .34, droop: .3, gaps: .2, limbs: 10, spray: .44, shoots: 330, hang: .62, hem: .05, stretch: 1.7 },
+  // Shrubs have `stems` from the ground instead of a trunk, `girth` is a stem's, and `few` is their share of a tree's leaves.
+  hazel: { height: 3, stems: 10, few: .24, clear: .05, wide: .46, girth: .013, at: .6, full: .4, lump: .32, leader: .6, rise: .7, crook: .24, droop: .15, gaps: .2 },
+  dogwood: { height: 2, stems: 16, few: .2, clear: .04, wide: .5, girth: .011, at: .58, full: .36, lump: .26, leader: .62, rise: .8, crook: .14, droop: .05, gaps: .16 },
+  spirea: { height: 1.1, stems: 22, few: .2, clear: .05, wide: .6, girth: .009, at: .5, full: .38, lump: .26, leader: .6, rise: .35, crook: .2, droop: .5, gaps: .12 },
+  barberry: { height: 1, stems: 15, few: .2, clear: .05, wide: .52, girth: .012, at: .5, full: .34, lump: .3, leader: .5, rise: .5, crook: .34, droop: .1, gaps: .14 },
+  rhododendron: { height: 1.6, stems: 8, few: .15, clear: .04, wide: .62, girth: .022, at: .42, full: .34, lump: .28, leader: .45, rise: .4, crook: .36, droop: 0, gaps: .1, evergreen: true }
 }
 
 export const clamp = x => min(1, max(0, x)), lerp = (a, b, t) => a + (b - a)*t
@@ -42,7 +48,7 @@ export function crownOf({ species, seed, height, spread, girth, pruned = 0 }) {
 
 /** The branches as nodes { p, parent, r, out, tip }: place, node before it, radius, and how many nodes remain to the tip. */
 export function* growSteps(crown, seed, spent) {
-  const { s, low, tall, wide, height, trunk, reach } = crown, next = random(seed*7919 + 11), step = (tall + 2*wide)/54
+  const { s, low, tall, wide, height, trunk, reach } = crown, next = random(seed*7919 + 11), step = (tall + 2*wide)/(s.stems ? 30 : 54)
   const nodes = [], open = [], grown = []
   const node = (p, parent, stem = false) => { nodes.push({ p, parent, stem, kids: 0 }); open.push(true); return nodes.length - 1 }
 
@@ -52,14 +58,29 @@ export function* growSteps(crown, seed, spent) {
     const t = y/height, w = s.crook*.05*height*t*min(1, 2*t)
     return [lean*y*cos(turn) + w*noise(t*4, seed, 3), y, lean*y*sin(turn) + w*noise(t*4, seed, 31)]
   }
-  for (let i = 0; i <= rows; i++) { node(stemAt(top*i/rows), i - 1, true); open[i] = false }
+  if (s.stems) {
+    // Stems fan out from one root, the outer ones further, and branch from a third of their way.
+    node([0, 0, 0], -1, true)
+    open[0] = false
+    for (let k = 0; k < s.stems; k++) {
+      const a = 2*PI*(k*.618 + .12*next()), t = s.leader*(.6 + .5*next()), out = reach(t, a)*.72*sqrt((k + .5)/s.stems), high = low + t*tall, n = Math.ceil(hypot(out, high)/step)
+      let from = 0, last = [0, 0, 0]
+      for (let i = 1; i <= n; i++) {
+        const u = i/n, d = out*pow(u, 1.25) + step*.3*noise(u*3, seed, k), b = a + .25*s.crook*noise(u*2, k, seed), p = [cos(b)*d, high*u, sin(b)*d]
+        from = node(p, from)
+        nodes[from].line = unit(sub(p, last))
+        open[from] = u > .34
+        last = p
+      }
+    }
+  } else for (let i = 0; i <= rows; i++) { node(stemAt(top*i/rows), i - 1, true); open[i] = false }
   // Limbs start at a few places, spread round the trunk. Elsewhere it stays bare.
   const first = Math.round(rows*min(.95, low*.92/top))
-  for (let i = 0; i < s.limbs; i++) open[Math.round(lerp(first, rows, pow((i + .5*next())/s.limbs, .9)))] = true
-  open[rows] = true
+  if (!s.stems) for (let i = 0; i < s.limbs; i++) open[Math.round(lerp(first, rows, pow((i + .5*next())/s.limbs, .9)))] = true
+  if (!s.stems) open[rows] = true
 
   // What the branches grow towards, thicker near the outline, where the light is.
-  const aims = [], middle = stemAt(low + tall*.45), count = 3600
+  const aims = [], middle = s.stems ? [0, 0, 0] : stemAt(low + tall*.45), count = s.stems ? 900 : 3600
   for (let tries = 0; aims.length < count && tries < count*30; tries++) {
     const t = next(), a = 2*PI*next(), d = sqrt(next()), r = reach(t, a)
     if (r <= 0 || next() > r/(wide*1.3) || next() > .16 + .84*d**4) continue
@@ -129,10 +150,11 @@ export function* growSteps(crown, seed, spent) {
     if (!n.tip) load[i] = 1
     if (n.parent >= 0) { load[n.parent] += load[i]; nodes[n.parent].tip = max(nodes[n.parent].tip ?? 0, n.tip + 1) }
   }
-  const power = Math.log(.0045/trunk)/Math.log(1/load[0])
-  for (const [i, n] of nodes.entries()) n.r = trunk*pow(load[i]/load[0], power)
+  const whole = s.stems ? load[0]/s.stems : load[0], power = Math.log(min(.0045, trunk*.28)/trunk)/Math.log(1/whole)
+  for (const [i, n] of nodes.entries()) n.r = trunk*pow(load[i]/whole, power)
   // A trunk narrows evenly, also where no limb leaves it.
-  for (let i = 0; i <= rows; i++) nodes[i].r = min(nodes[i].r, trunk*lerp(1.04, .5, nodes[i].p[1]/height))
+  if (s.stems) nodes[0].r = trunk
+  else for (let i = 0; i <= rows; i++) nodes[i].r = min(nodes[i].r, trunk*lerp(1.04, .5, nodes[i].p[1]/height))
   // The last twigs hang, most on a birch.
   const drop = nodes.map(() => 0)
   for (const [i, n] of nodes.entries()) if (n.parent >= 0 && n.hangs) {
@@ -169,7 +191,8 @@ export function spraysOf(crown, nodes, seed, count, size, open) {
     }
     const t = clamp((at[1] - low)/tall), angle = atan2(at[2], at[0]), deep = 1 - clamp(hypot(at[0], at[2])/max(.05, reach(t, angle)))
     // A large card starts further in, so that every level has the same outline.
-    at[0] *= 1 - min(.5, .4*size/crown.wide); at[2] *= 1 - min(.5, .4*size/crown.wide); at[1] -= .35*size*smooth(.6, 1, t)
+    const inwards = 1 - min(.6, (s.stems ? .85 : .4)*size/wide)
+    at[0] *= inwards; at[2] *= inwards; at[1] -= .35*size*smooth(.6, 1, t)
     let along = unit(add(add(line, [cos(a), .15, sin(a)], .95), [cos(angle), 0, sin(angle)], .45))
     along = unit(add(along, [0, -1, 0], (s.droop*1.2 + .12)*smooth(low, low + size*2, at[1])))
     if (s.shoots) along = unit(add(along, [0, -1, 0], 1.5*large))
@@ -186,7 +209,8 @@ export function spraysOf(crown, nodes, seed, count, size, open) {
 export function branchesOf(nodes) {
   const kids = nodes.map(() => []), runs = []
   for (const [i, n] of nodes.entries()) if (n.parent >= 0) kids[n.parent].push(i)
-  const start = [[0, -1]]
+  // A shrub's stems all begin at its root.
+  const start = nodes[1].stem ? [[0, -1]] : kids[0].map(k => [k, 0])
   while (start.length) {
     const [from, parent] = start.pop(), run = parent < 0 ? [] : [parent]
     let i = from

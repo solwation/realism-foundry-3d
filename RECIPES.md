@@ -5761,6 +5761,27 @@ grey and `leaves.material.color` tints it, so an instance colour can vary them.
 Crown forms, bark, leaves and heights are estimates of ordinary trees, not measured ones. A twig with
 its leaves is one curved card, so look at single leaves from half a metre or more.
 
+## Shrubs
+
+Sync `tree` and import `shrub` from `tree.js`. The origin is the middle of the stems, on the ground. Saved examples
+are `examples/shrub-hazel.glb`, `shrub-dogwood.glb`, `shrub-spirea.glb`, `shrub-barberry.glb` and `shrub-rhododendron.glb`.
+
+```js
+const { root, wood, leaves } = shrub({ species: 'spirea', season: 'blossom', height: 1.1, detail: 'light' })
+```
+
+| Option | Choices |
+| --- | --- |
+| `species` | `hazel` (default), `dogwood` with red twigs, `spirea`, purple `barberry`, evergreen `rhododendron` |
+| `height` | 0.3–6 m, 2 by default |
+| `spread`, `girth` | The width and the stems' thickness beside the usual |
+| `season`, `seed`, `detail` | As for a [tree](#broadleaf-trees) |
+
+A shrub has the same parts, skeleton, steps and worker functions as a tree, and the same advice holds for many of them.
+All but hazel flower among their leaves. An evergreen looks the same in `bud`, `autumn` and `bare` as in `summer`, so ask
+`dressOf(species, season)` what a species wears when you share materials. Wood and leaves together are about 4,000–7,000
+triangles at full, 1,500–2,500 at light, 400–600 at far and 200–400 at distant. Forms and colours are estimates.
+
 ## European hedgehog
 
 Sync `hedgehog` and import `hedgehog` from `hedgehog.js`. The origin is on the ground, with

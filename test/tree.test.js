@@ -5,15 +5,16 @@ import { Worker } from 'node:worker_threads'
 import { Box3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
-import { leafLight, levels, seasons, tree, treeSteps } from '../src/tree.js'
+import { leafLight, levels, seasons, shrub, tree, treeSteps } from '../src/tree.js'
 import { kinds } from '../src/tree-shape.js'
 import { drain } from '../src/steps.js'
 
 const box = o => new Box3().setFromObject(o, true), tris = mesh => mesh.geometry.index.count/3
+const trees = Object.keys(kinds).filter(k => !kinds[k].stems), shrubs = Object.keys(kinds).filter(k => kinds[k].stems)
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not ${b}`)
 const dataOf = ({ wood, leaves }) => [wood, leaves].flatMap(({ geometry: g }) => [g.index, ...Object.values(g.attributes)].map(a => a.array))
 
-for (const species of Object.keys(kinds)) test(`${species} stands on the ground, as tall as asked, at every level`, () => {
+for (const species of trees) test(`${species} stands on the ground, as tall as asked, at every level`, () => {
   const height = kinds[species].height, budget = { full: [30000, 16000], light: [5000, 1900], far: [700, 340], distant: [180, 110] }
   let skeleton
   for (const detail of Object.keys(levels)) {
@@ -62,6 +63,35 @@ test('a weeping tree hangs far below its branches, at every level and only there
   }
 })
 
+for (const species of shrubs) test(`${species} spreads from the ground at every level`, () => {
+  const height = kinds[species].height, budget = { full: [7000, 4000], light: [2000, 1400], far: [320, 430], distant: [320, 180] }, wide = []
+  for (const detail of Object.keys(levels)) {
+    const made = shrub({ species, height, detail }), { min, max } = box(made.root), what = `${species} ${detail}`, leaves = box(made.leaves)
+    near(min.y, 0, 1e-5, what + ' foot')
+    near(max.y, height, 1e-5, what + ' top')
+    assert.ok(tris(made.wood) > 0 && tris(made.wood) < budget[detail][0], `${what} wood: ${tris(made.wood)}`)
+    assert.ok(tris(made.leaves) <= budget[detail][1], `${what} leaves: ${tris(made.leaves)}`)
+    assert.ok(leaves.min.y < .2*height, what + ' is bare below')
+    wide.push(leaves.max.x - leaves.min.x)
+    assert.ok(made.skeleton.length > 10 && made.skeleton.filter(s => Math.hypot(...s.from) < 1e-9).length >= 4, what + ' has one stem')
+  }
+  for (const w of wide) assert.ok(w > .8*wide[0] && w < 1.35*wide[0], `${species} widths ${wide}`)
+})
+
+test('shrubs dress by season in their own way', () => {
+  const look = (species, season) => shrub({ species, season, detail: 'light' }).leaves, hex = o => o.material.color.getHex()
+  assert.equal(look('rhododendron', 'bare').name, 'Leaves')
+  assert.equal(hex(look('rhododendron', 'autumn')), hex(look('rhododendron', 'summer')))
+  assert.equal(look('dogwood', 'bare').name, 'Twigs')
+  assert.notEqual(hex(look('dogwood', 'bare')), hex(look('hazel', 'bare')))
+  // One in flower keeps its leaves: there are green and pale pixels in one picture.
+  const d = look('spirea', 'blossom').material.map.image.data
+  let green = 0, pale = 0
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { if (d[i + 1] > d[i + 2]*1.4) green++; if (Math.min(d[i], d[i + 1], d[i + 2]) > 200) pale++ }
+  assert.ok(green > 3000 && pale > 3000, `${green} green, ${pale} pale`)
+  for (const bad of [{ height: .2 }, { height: 7 }, { species: 'rose' }]) assert.throws(() => shrub(bad), RangeError)
+})
+
 test('the same seed gives the same tree, also in steps', () => {
   const options = { species: 'birch', detail: 'light', seed: 7 }, whole = dataOf(tree(options))
   let pauses = 0
@@ -98,7 +128,7 @@ test('a tree grows by its settings', () => {
   const plain = tree({ detail: 'light' }), wide = tree({ detail: 'light', spread: 1.5 }), stout = tree({ detail: 'light', girth: 1.7 })
   assert.ok(wide.crown.radius > 1.2*plain.crown.radius)
   near(stout.skeleton[0].r0/plain.skeleton[0].r0, 1.7, .1, 'girth')
-  for (const species of Object.keys(kinds)) {
+  for (const species of trees) {
     const { crown, leaves, root } = tree({ species, detail: 'far', pruned: 1 })
     near(crown.bottom, 4.5, 1e-9, species + ' pruned')
     assert.ok(box(leaves).min.y > 2.4, species + ' leaves hang low')

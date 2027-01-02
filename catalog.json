@@ -878,6 +878,19 @@
         "detail":{"enum":["full","light","far"],"default":"full"}
       }
     },
+    "shrub": {
+      "origin":"the middle of its stems, on Y=0",
+      "example":{"species":"spirea","season":"blossom","height":1.1,"detail":"light"},
+      "parameters":{
+        "species":{"enum":["hazel","dogwood","spirea","barberry","rhododendron"],"default":"hazel"},
+        "season":{"enum":["bud","blossom","spring","summer","autumn","bare"],"default":"summer"},
+        "height":{"unit":"m","min":0.3,"max":6,"default":2},
+        "spread":{"unit":"ratio","min":0.6,"max":1.6,"default":1},
+        "girth":{"unit":"ratio","min":0.6,"max":1.8,"default":1},
+        "seed":{"integer":true,"min":0,"max":9999,"default":1},
+        "detail":{"enum":["full","light","far","distant"],"default":"full"}
+      }
+    },
     "dugTurf": {
       "origin":"the middle of the hole at X=0 and Z=0, its edge on Y=0",
       "example":{"grass":"dry","soil":"sandy"},
@@ -1297,6 +1310,11 @@
     {"name":"Weeping willow","path":"examples/tree-willow.glb","kind":"tree","aliases":["leaves","nature","river"],"options":{"species":"willow","height":10,"detail":"light"}},
     {"name":"Cherry in blossom","path":"examples/tree-cherry.glb","kind":"tree","aliases":["flowers","nature"],"options":{"species":"cherry","season":"blossom","height":6,"detail":"light"}},
     {"name":"Oak in winter","path":"examples/tree-bare.glb","kind":"tree","aliases":["twigs","nature"],"options":{"species":"oak","season":"bare","height":11,"seed":2,"detail":"light"}},
+    {"name":"Hazel","path":"examples/shrub-hazel.glb","kind":"shrub","aliases":["leaves","nature","bush"],"options":{"species":"hazel","height":3,"detail":"light"}},
+    {"name":"Red-twig dogwood in winter","path":"examples/shrub-dogwood.glb","kind":"shrub","aliases":["bush","nature","twigs"],"options":{"species":"dogwood","season":"bare","height":2,"detail":"light"}},
+    {"name":"Spirea in flower","path":"examples/shrub-spirea.glb","kind":"shrub","aliases":["bush","flowers","nature","hedge"],"options":{"species":"spirea","season":"blossom","height":1.1,"detail":"light"}},
+    {"name":"Purple barberry","path":"examples/shrub-barberry.glb","kind":"shrub","aliases":["bush","nature","hedge"],"options":{"species":"barberry","height":1,"detail":"light"}},
+    {"name":"Rhododendron in flower","path":"examples/shrub-rhododendron.glb","kind":"shrub","aliases":["bush","flowers","evergreen","nature"],"options":{"species":"rhododendron","season":"blossom","height":1.6,"detail":"light"}},
     {"name":"Dug-up turf","path":"examples/dug-turf.glb","kind":"dugTurf","aliases":["hole","soil","grass","lawn"],"options":{}},
     {"name":"River perch","path":"examples/perch.glb","kind":"fish","options":{}},
     {"name":"Hanging trout","path":"examples/trout.glb","kind":"fish","options":{"species":"trout","pose":"hang"}},

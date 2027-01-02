@@ -49,7 +49,7 @@ import { pony } from './src/pony.js'
 import { blaster, blasterGear, lightSabre } from './src/toys.js'
 import { mussel } from './src/mussel.js'
 import { grass } from './src/grass.js'
-import { tree } from './src/tree.js'
+import { shrub, tree } from './src/tree.js'
 import { butterfly } from './src/butterfly.js'
 import { hedgehog } from './src/hedgehog.js'
 import { sandToys } from './src/sand-toys.js'
@@ -85,7 +85,7 @@ const canvas = document.querySelector('#stage canvas'), status = $('status')
 const passerby = scaleFigure()
 passerby.visible = false
 const metres = value => `${value.toFixed(1).replace('.', language === 'sv' ? ',' : '.')} m`
-const factories = {grass,tree,clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {grass,tree,shrub,clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null, places = null
 // A model starts from a saved one, its origin. It is active for as long as nothing in it has been changed.
 let catalog, kind, params, root, active, origin = null, renderer, close = false, photoSkin = null, contextLost = false
@@ -170,7 +170,7 @@ const adviseSegments = segmentPanel(() => ({ catalog, kind, params, root, make: 
 function draw() {
   if (contextLost || document.hidden || !renderer) return
   // A tall tree is seen from far away, and its leaves need the precision of a near plane that follows.
-  const near = kind === 'clock' ? controls.getDistance() * .2 : kind === 'tree' ? controls.getDistance() * .01 : .001, far = Math.max(80, controls.maxDistance * 1.5)
+  const near = kind === 'clock' ? controls.getDistance() * .2 : kind === 'tree' || kind === 'shrub' ? controls.getDistance() * .01 : .001, far = Math.max(80, controls.maxDistance * 1.5)
   if (camera.near !== near || camera.far !== far) {
     camera.near = near
     camera.far = far
@@ -251,7 +251,7 @@ function resize() {
 let mounted, lightPreview
 /** A tree fills the picture whatever its height, so a person beside it shows how large it is, and the crown is told in metres. */
 function measure(bounds) {
-  passerby.visible = kind === 'tree' && page !== 'sounds'
+  passerby.visible = ['tree', 'shrub'].includes(kind) && page !== 'sounds'
   if (!passerby.visible) return
   const { min, max } = passerby.userData.beside = bounds
   passerby.position.set(max.x + .6, 0, 0)
@@ -869,7 +869,7 @@ function fields() {
     }
   }
   for (const [key, row] of rows) dress(key, defs[key], row)
-  if (kind === 'tree' && passerby.visible) measure(passerby.userData.beside)
+  if (passerby.visible) measure(passerby.userData.beside)
   if (kind === 'espresso') fitGroups()
   const names = [...container.children].map(section => section.dataset.group), person = kind === 'human' || kind === 'child'
   if (!names.includes(tab)) tab = names[0]

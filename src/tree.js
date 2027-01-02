@@ -1,9 +1,9 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three'
 import { leafLight } from './leaf-light.js'
 import { drain, never } from './steps.js'
-import { levels, seasons, treeParts } from './tree-parts.js'
+import { dressOf, levels, seasons, treeParts } from './tree-parts.js'
 
-export { leafLight, levels, seasons }
+export { dressOf, leafLight, levels, seasons }
 
 const texture = (pixels, width, height, colour, repeat) => {
   const map = new DataTexture(pixels, width, height)
@@ -28,9 +28,17 @@ const geometryOf = ({ index, ...attributes }) => {
  */
 export function tree(options) { return drain(treeSteps(options)) }
 
+/** A shrub: several stems from the ground, by the same rules and with the same parts as a tree. */
+export function shrub(options) { return drain(shrubSteps(options)) }
+export function* shrubSteps({ species = 'hazel', height = 2, ...rest } = {}, spent = never) {
+  const made = yield* treeSteps({ ...rest, species, height }, spent)
+  made.root.name = 'Shrub'
+  return made
+}
+
 /** The same tree in steps, for a host that spreads the work over several frames: see steps.js. */
 export function* treeSteps({ species = 'maple', season = 'summer', detail = 'full', ...rest } = {}, spent = never) {
-  const made = yield* treeParts({ ...rest, species, season, detail }, spent), { bark, twigs, skeleton, crown } = made, level = levels[detail], dress = seasons[season], root = new Group(), colour = new Color(dress.colour(species))
+  const made = yield* treeParts({ ...rest, species, season, detail }, spent), { bark, twigs, skeleton, crown } = made, level = levels[detail], dress = dressOf(species, season), root = new Group(), colour = new Color(dress.colour(species))
   if (dress.towards) colour.lerp(new Color(dress.towards), .5)
   root.name = 'Tree'
   const wood = new Mesh(geometryOf(made.wood), new MeshStandardMaterial({

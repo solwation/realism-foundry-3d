@@ -42,6 +42,11 @@ tree-weeping-birch: Hängbjörk, björk träd lövträd natur
 tree-willow: Hängpil, pil träd lövträd natur å
 tree-cherry: Körsbärsträd i blom, körsbär träd blommor vår natur
 tree-bare: Ek på vintern, ek träd vinter kal natur
+shrub-hazel: Hassel, buske natur
+shrub-dogwood: Kornell på vintern, korallkornell buske vinter kal natur
+shrub-spirea: Spirea i blom, buske blommor häck trädgård
+shrub-barberry: Röd berberis, buske häck trädgård
+shrub-rhododendron: Rododendron i blom, buske blommor städsegrön trädgård
 dug-turf: Uppgrävd grästorva, gräs jord hål torva
 perch: Abborre, fisk
 trout: Hängande öring, fisk forell
