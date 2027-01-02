@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { additions, changelog, effect } from '../tools/changelog.js'
-import { historyOf, optionLines, recentReleases, recentState, titleOf } from '../site/changelog.js'
+import { historyOf, newestFirst, optionLines, recentReleases, recentState, titleOf } from '../site/changelog.js'
 
 const recipe = parameters => ({ parameters })
 const saved = (kind, options = {}) => ({ name: kind, path: `examples/${kind}.glb`, kind, options })
@@ -60,6 +60,23 @@ test('the badge is the most that happened in the last releases, and shared code 
   assert.equal(recentState([...later, later[0], ...releases], saved('cup')), 'changed')
   assert.equal(recentState([...later, later[0], ...releases], saved('dog')), null)
   assert.equal(recentState([], saved('cat')), null)
+})
+
+test('the latest new model comes first, then the latest change, then the rest in order', () => {
+  const release = (version, rest) => ({ version, date: '2026-02-01', kinds: [], models: [], added: {}, changes: [], ...rest })
+  const change = changed => ({ title: 'Change', changed, shared: [], models: [] })
+  const list = ['old', 'mug', 'dog', 'cat', 'cup', 'bird', 'jug'].map(kind => saved(kind)), made = (...kinds) => ({ kinds, models: kinds.map(kind => `examples/${kind}.glb`) })
+  const history = [
+    release('1.4.0', { changes: [change(['dog', 'jug']), { title: 'Paint', changed: [], shared: ['old'], models: [] }] }),
+    release('1.3.0', made('cup', 'bird')),
+    release('1.2.0', { added: { mug: ['lid'] } }),
+    release('1.1.0', made('dog')),
+    release('1.0.0', { added: { jug: ['lid'] } }),
+    release('0.9.0', made('cat'))
+  ]
+  // The dog is new although it has changed since, and its first day counts.
+  assert.deepEqual(newestFirst(history, list).map(({ kind }) => kind), ['cup', 'bird', 'dog', 'cat', 'jug', 'mug', 'old'])
+  assert.deepEqual(newestFirst([], list), list)
 })
 
 test('a title loses its prefix and keeps its issue as a link', () => {

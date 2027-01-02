@@ -98,13 +98,12 @@ export function searcher({ saved, recipes, tags = {} }) {
 export const sorts = { best: 'Best match', name: 'Name', category: 'Category' }
 /** What the first choice above is called without a search, when there is nothing to match. */
 export const newest = 'New first'
-const ranks = { new: 0, added: 1, changed: 1 }
 const plain = { query: '', category: '', section: '', tags: [], sort: 'best', animated: false, recent: '' }
 
 /**
  * browse(view) returns the entries to show, the words they lack (left), how many the
  * words alone would give (wide) and, for each tag, how many there are if it is chosen. keep(entry) can leave out more. Tags in one group widen the choice, groups narrow it.
- * Without words and a chosen order the new models come first, then those with changes, then the rest. recently has the state of each, as recentState() tells it.
+ * Without words and a chosen order the entries come as in first, a Map with the place of each.
  */
 export function library(catalog) {
   const find = searcher(catalog), vocabulary = catalog.tags ?? {}
@@ -114,8 +113,7 @@ export function library(catalog) {
     name: (a, b) => alphabet.compare(name(a), name(b)),
     category: (a, b) => alphabet.compare(place.get(a).join(), place.get(b).join()) || order.name(a, b)
   }
-  const rank = state => ranks[state] ?? 2
-  return (view, keep = () => true, recently = new Map()) => {
+  return (view, keep = () => true, first = null) => {
     const { query, category, section, tags, sort } = { ...plain, ...view }
     const chosen = Map.groupBy(tags.filter(tag => Object.hasOwn(vocabulary, tag)), tag => vocabulary[tag].group)
     const fits = (entry, except) => [...chosen].every(([group, any]) => group === except || any.some(tag => entry.tags?.includes(tag)))
@@ -126,7 +124,7 @@ export function library(catalog) {
     const counts = Object.fromEntries(Object.entries(vocabulary).map(([tag, { group }]) =>
       [tag, listed.filter(entry => entry.tags?.includes(tag) && fits(entry, group)).length]))
     const found = listed.filter(entry => fits(entry))
-    const chosenOrder = order[sort] ?? (query.trim() ? null : (a, b) => rank(recently.get(a)) - rank(recently.get(b)))
+    const chosenOrder = order[sort] ?? (first && !query.trim() ? (a, b) => first.get(a) - first.get(b) : null)
     return { found: chosenOrder ? found.sort(chosenOrder) : found, counts, left, wide: hits.length }
   }
 }

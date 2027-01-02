@@ -103,11 +103,11 @@ test('tags in a group widen, groups narrow, and the counts tell what a tag would
   assert.equal(shown({ sort: 'category' })[0], 'Bar mat and tools')
   assert.equal(library({ saved: [{ path: 'x' }] })({ sort: 'name' }).found.length, 1, 'an older catalog has no tags')
 })
-test('without words the new come first, then the changed, then the rest', () => {
-  const saved = [{ name: 'Old' }, { name: 'Changed' }, { name: 'New' }, { name: 'Old too' }, { name: 'Added' }, { name: 'New too' }]
-  const states = new Map([[saved[1], 'changed'], [saved[2], 'new'], [saved[4], 'added'], [saved[5], 'new']])
-  const list = view => library({ saved })(view, undefined, states).found.map(({ name }) => name)
-  assert.deepEqual(list({}), ['New', 'New too', 'Changed', 'Added', 'Old', 'Old too'])
+test('the order of the history holds until there are words or another order', () => {
+  const saved = [{ name: 'Old' }, { name: 'Added' }, { name: 'New' }, { name: 'Old too' }, { name: 'Changed' }, { name: 'New too' }]
+  const first = new Map([5, 2, 4, 1, 0, 3].map((i, place) => [saved[i], place]))
+  const list = view => library({ saved })(view, undefined, first).found.map(({ name }) => name)
+  assert.deepEqual(list({}), ['New too', 'New', 'Changed', 'Added', 'Old', 'Old too'])
   assert.deepEqual(list({ query: 'old' }), ['Old', 'Old too'])
   assert.deepEqual(list({ query: 'new too' }), ['New too'])
   assert.deepEqual(list({ sort: 'name' }), ['Added', 'Changed', 'New', 'New too', 'Old', 'Old too'])
