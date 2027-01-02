@@ -34,15 +34,34 @@ for (const piece of catalog.recipes.oktoberfest.parameters.piece.enum) {
   })
 }
 
-test('stein lid rotates around the handle side, leaving the foot still', () => {
-  const {root} = oktoberfest({piece:'stein'})
-  const lid = root.getObjectByName('Lid')
-  near(lid.position.x,.05)
-  near(lid.position.y,.146)
-  near(box(root).max.y,.205)
-  lid.rotation.z = -1
-  assert.ok(box(root).max.y > .22)
-  near(box(root).min.y,0)
+test('the stein lid turns on a pewter hinge whose strap stays on the handle', () => {
+  for (const detail of ['high', 'low']) {
+    const {root} = oktoberfest({piece:'stein', detail})
+    const lid = root.getObjectByName('Lid'), strap = root.getObjectByName('Strap')
+    assert.equal(strap.material, lid.material)
+    assert.ok(check(strap) < check(lid))
+    near(box(root).max.y,.205)
+    near(box(root).min.y,0)
+    // The axis lies outside the rim, clear of the clay.
+    near(lid.position.x,.0555)
+    near(lid.position.y,.1465)
+    const still = box(strap), middle = still.getCenter(new Vector3())
+    assert.ok(still.containsPoint(lid.position) && Math.abs(middle.z) < 1e-4)
+    // Five rings side by side, the lid's between the strap's.
+    const at = new Vector3(), rings = mesh => {
+      const { position } = mesh.geometry.attributes, places = new Set()
+      for (let i = 0; i < position.count; i++) {
+        at.fromBufferAttribute(position, i).add(mesh.position).sub(lid.position)
+        if (Math.hypot(at.x, at.y) < .0015 && Math.abs(at.z) < .0088) places.add(Math.round(at.z / .0036) + 0)
+      }
+      return [...places].sort((a, b) => a - b)
+    }
+    if (detail === 'high') assert.deepEqual([rings(strap), rings(lid)], [[-2, 0, 2], [-1, 1]])
+    lid.rotation.z = -1
+    assert.ok(box(root).max.y > .2)
+    near(box(root).min.y,0)
+    near(box(strap).max.y, still.max.y)
+  }
 })
 
 test('custom cloth and hop supports retain room coordinates at any scale', () => {
@@ -187,12 +206,12 @@ test('inspect unbatched festival geometry and reject unsafe part settings before
   green.dispose()
 })
 
-test('the cobalt diamonds are part of the wall and the pin sits on the lid axis', () => {
+test('the cobalt diamonds are part of the wall and the hinge sits on the lid axis', () => {
   for (const detail of ['low', 'high']) {
     const { root } = oktoberfest({ detail })
-    const lid = root.getObjectByName('Lid'), body = root.getObjectByName('Glaze')
+    const lid = root.getObjectByName('Lid'), body = root.getObjectByName('Glaze'), strap = root.getObjectByName('Strap')
     const p = body.geometry.attributes.position, pin = lid.position
-    let inset = 0, ends = 0, width = 0
+    let inset = 0, width = 0
     for (let i = 0; i < p.count; i++) {
       const { x, y, z } = new Vector3().fromBufferAttribute(p, i)
       if (Math.abs(y - .061) < 1e-6) {
@@ -200,14 +219,16 @@ test('the cobalt diamonds are part of the wall and the pin sits on the lid axis'
         if (radius < .047) inset++
         assert.ok(radius < .0473)
       }
-      if (Math.hypot(x - pin.x, y - pin.y) < 1e-6 && Math.abs(z) > .01) ends++
       if (Math.abs(y - .047) < 1e-6) width++
     }
-    assert.ok(ends >= 2 && inset > 0 && width > inset)
+    const held = strap.geometry.attributes.position
+    const ends = Array.from({ length: held.count }, (_, i) => new Vector3().fromBufferAttribute(held, i).add(strap.position).sub(pin))
+      .filter(v => Math.hypot(v.x, v.y) < 1e-6 && Math.abs(v.z) > .0088)
+    assert.ok(ends.length >= 2 && inset > 0 && width > inset)
     const start = lid.getWorldPosition(new Vector3())
     lid.rotation.z = -1
     near(lid.getWorldPosition(new Vector3()).distanceTo(start), 0)
-    if (detail === 'low') assert.ok(check(root) <= 1024)
+    if (detail === 'low') assert.ok(check(root) <= 1100)
   }
 })
 

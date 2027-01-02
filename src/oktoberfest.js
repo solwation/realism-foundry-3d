@@ -231,6 +231,41 @@ function hops(decor, coarse = decor.compact) {
 
 // ---- On the shelf ----
 
+// The lid turns about this line, across the handle.
+const HINGE = vec(.0555, .1465, 0)
+const smooth = t => { t = Math.min(1, t); return t*t*(3 - 2*t) }
+
+/** A flat bar with rounded edges along a path in the XY plane. `half(t)` gives half its width across Z and half its
+ * thickness. Both ends are closed. */
+function bar(path, half, steps, sides) {
+  const curve = new THREE.CatmullRomCurve3(path), pos = [], normals = [], index = []
+  const soft = v => Math.sign(v)*Math.sqrt(Math.abs(v))
+  for (let k = 0; k <= steps; k++) {
+    const t = k/steps, p = curve.getPoint(t), along = curve.getTangent(t), [wide, thick] = half(t)
+    const out = vec(along.y, -along.x, 0)
+    for (let i = 0; i <= sides; i++) {
+      const a = 2*Math.PI*(i + .5)/sides, c = soft(Math.cos(a)), s = soft(Math.sin(a))
+      const q = p.clone().addScaledVector(out, thick*s).add(vec(0, 0, wide*c))
+      const n = out.clone().multiplyScalar(s**3/thick).add(vec(0, 0, c**3/wide)).normalize()
+      pos.push(q.x, q.y, q.z)
+      normals.push(n.x, n.y, n.z)
+    }
+  }
+  const row = sides + 1
+  for (let k = 0; k < steps; k++) for (let i = 0; i < sides; i++) {
+    const a = k*row + i, b = a + row
+    index.push(a, a + 1, b, a + 1, b + 1, b)
+  }
+  for (let i = 1; i < sides - 1; i++) {
+    const end = steps*row
+    index.push(0, i + 1, i, end, end + i, end + i + 1)
+  }
+  const g = new THREE.BufferGeometry().setIndex(index)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  return g
+}
+
 /** #4791: a stoneware stein at `at` (its foot), its handle turned `yaw` from the right: salt-glazed grey, cobalt rings
  * and a painted band of lozenges, under a domed pewter lid. */
 function stein(decor, at, scale, yaw) {
@@ -288,14 +323,29 @@ function stein(decor, at, scale, yaw) {
   wall([[.0463, .103], [.0475, .108, true], ...compact ? [[.046, .111]] : [
     [.048, .11], [.046, .112], [.0455, .122], [.047, .124], [.046, .126, true], [.046, .128],
   ], [.045, .135], [.047, .145], [.042, .147], [.043, .014], [0, .014]])
-  put(strand([[.044, .122], [.078, .126], [.09, .1], [.087, .062], [.066, .036], [.045, .034]].map(([x, y]) => vec(x, y, 0)), t => .0075 + .002 * Math.sin(Math.PI * t), compact ? 7 : 20, compact ? 5 : 8), decor.ceramic, GREY)
+  const grip = [[.044, .122], [.078, .126], [.09, .1], [.087, .062], [.066, .036], [.045, .034]].map(([x, y]) => vec(x, y, 0))
+  const thick = t => .0075 + .002 * Math.sin(Math.PI * t)
+  put(strand(grip, thick, compact ? 7 : 24, compact ? 5 : 14), decor.ceramic, GREY)
 
-  // A fixed saddle on the handle and a pin through it. The lid turns about
-  // the existing z axis through the pin, including the thumb lever.
-  put(new THREE.BoxGeometry(.012, .023, .013).rotateZ(.43).translate(.055, .136, 0), decor.ceramic, 0x716e67)
-  const pin = (r, length) => new THREE.CylinderGeometry(r, r, length, compact ? 5 : 12).rotateX(Math.PI/2).translate(.05, .146, 0)
-  put(pin(.0032, .023), decor.ceramic, 0x918e85)
-  put(pin(.0047, .016), decor.gloss, PEWTER)
+  // A pewter strap round the handle stays still. Three of the hinge's five rings belong to it, the other two to the lid.
+  const fixed = g => { g.userData.part = 'Strap'; put(g, decor.gloss, PEWTER) }
+  const held = .1, clay = new THREE.CatmullRomCurve3(grip), middle = clay.getPointAt(held), lean = clay.getTangentAt(held), wide = thick(held)
+  fixed(turned(compact ? [[wide - .001, -.0045], [wide + .0016, -.0045], [wide + .0016, .0045], [wide - .001, .0045]] : [
+    [wide - .001, -.005], [wide + .0009, -.005], [wide + .0016, -.0042], [wide + .0016, .0042], [wide + .0009, .005], [wide - .001, .005],
+  ], compact ? 6 : 28).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(vec(0, 1, 0), lean)).translate(middle.x, middle.y, 0))
+  fixed(bar([vec(middle.x + .001, middle.y + wide, 0), vec(.0605, .1385, 0), vec(HINGE.x + .0012, HINGE.y - .0036, 0)], t => [.0062 + .0028*smooth(t), .0016], compact ? 2 : 8, compact ? 4 : 12))
+  const ring = (i, r, h = .0017) => turned(compact ? [[0, -h], [r, -h], [r, h], [0, h]] : [
+    [0, -h], [r - .0005, -h], [r, .0005 - h], [r, h - .0005], [r - .0005, h], [0, h],
+  ], compact ? 6 : 16).rotateX(Math.PI/2).translate(HINGE.x, HINGE.y, .0036*(i - 2))
+  // Far off the rings read as one barrel.
+  if (compact) fixed(ring(2, .0038, .0089))
+  else for (const i of [0, 2, 4]) fixed(ring(i, .0038))
+  for (const i of [1, 3]) {
+    if (!compact) put(ring(i, .0034), decor.gloss, PEWTER)
+    put(bar([vec(HINGE.x, HINGE.y + .002, .0036*(i - 2)), vec(HINGE.x - .0008, HINGE.y + .0068, .0036*(i - 2))], () => [.0017, .0022], 1, compact ? 4 : 8), decor.gloss, PEWTER)
+  }
+  // The pin is riveted over at both ends.
+  if (!compact) for (const side of [-1, 1]) fixed(new THREE.SphereGeometry(.0021, 12, 6).scale(1, 1, .6).translate(HINGE.x, HINGE.y, side*.0089))
   put(turned([[.05, .146], [.051, .151], ...compact ? [] : [
     [.05, .153], [.044, .155], [.043, .157], [.044, .158],
   ], [.034, .168], [.017, .18], ...compact ? [] : [
@@ -303,10 +353,11 @@ function stein(decor, at, scale, yaw) {
   ], [.005, .189], ...compact ? [] : [
     [.005, .191], [.007, .192], [.0086, .194],
   ], [.009, .196], ...compact ? [] : [[.0087, .199], [.0076, .201]], [.006, .203], [0, .205]], compact ? 17 : 40), decor.gloss, PEWTER)
-  const lift = [vec(.05, .146, 0), vec(.066, .16, 0), vec(.07, .185, 0), vec(.062, .197, 0)]
-  put(strand(lift, t => .0035 + .002*t, compact ? 4 : 12, compact ? 4 : 8), decor.gloss, PEWTER)
+  // One arm runs from the rim over the rings and up to the thumb.
+  const lift = [[.039, .1562], [.0465, .1542], [.0535, .154], [.0588, .157], [.0655, .1655], [.0685, .177], [.0675, .1875], [.063, .196]].map(([x, y]) => vec(x, y, 0))
+  put(bar(lift, t => [.0068 - .0032*smooth(1.5*t), .0017 + .0007*t], compact ? 5 : 18, compact ? 4 : 10), decor.gloss, PEWTER)
   // The thumb presses a rounded pad rather than the open end of a tube.
-  put(new THREE.SphereGeometry(.007, compact ? 5 : 12, compact ? 2 : 7).scale(.96, 1, 1.45).translate(.062, .197, 0), decor.gloss, PEWTER)
+  put(new THREE.SphereGeometry(.007, compact ? 5 : 16, compact ? 3 : 10).scale(.96, 1, 1.45).translate(.062, .197, 0), decor.gloss, PEWTER)
 }
 
 /** Sample the uncentred arch from inside to outside (u) and right to left (v). */
@@ -452,7 +503,10 @@ export function oktoberfest({
   holder.name = piece === 'stein' ? 'Foot' : 'Support'
   if (strand) holder.position.copy(path[0])
   root.add(holder)
-  for (const [material, parts] of d.parts) {
+  // The strap is pewter like the lid, but stays on the handle.
+  const groups = [...d.parts].flatMap(([material, parts]) => piece !== 'stein' || material !== d.gloss ? [[material, parts, material.name]]
+    : ['Lid', 'Strap'].map(name => [material, parts.filter(g => (g.userData.part ?? 'Lid') === name), name]))
+  for (const [material, parts, name] of groups) {
     if (material === d.gloss && material.map) {
       for (const g of parts) steelUV(g, g.type === 'LatheGeometry' ? 'turned' : 'loop', size)
     }
@@ -461,10 +515,10 @@ export function oktoberfest({
       if (y > .14) return [-Math.min(1, (y - .14) / .007)]
       return [r < .044 && r > .04 && y < .02 ? 1 : 0]
     })
-    const pivot = material === d.gloss ? vec(.05, .146, 0) : holder.position
+    const pivot = name === 'Lid' ? HINGE : holder.position
     mesh.geometry.translate(-pivot.x, -pivot.y, -pivot.z)
     mesh.position.subVectors(pivot, holder.position)
-    mesh.name = material === d.gloss ? 'Lid' : material.name
+    mesh.name = name
     holder.add(mesh)
   }
   if (points === undefined) {

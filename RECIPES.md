@@ -1883,9 +1883,9 @@ npm run make -- oktoberfest stein.glb '{"colour":"wine"}'
 npm run make -- oktoberfest flag.glb '{"piece":"banner","detail":"low"}'
 ```
 
-The diamonds sit in the stoneware wall. The saddle on the handle stays still as the
-lid and thumb lift turn on its pin. The stein uses two meshes and 4,444 triangles
-at high detail or 1,014 at low detail.
+The diamonds sit in the stoneware wall. A pewter strap round the handle (`Strap`) stays still as
+the lid and its thumb lift (`Lid`) turn in the five-ring hinge. They share one material. The stein
+uses three meshes, `Glaze`, `Lid` and `Strap`, and 6,604 triangles at high detail or 1,100 at low detail.
 
 Hop leaves have a long middle lobe and broad, finely toothed side lobes, and hang by
 the notch at the stalk. The default garland uses one mesh with 9,372 triangles at high
