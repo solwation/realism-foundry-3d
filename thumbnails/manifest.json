@@ -503,27 +503,27 @@
     },
     "examples/tree-bare.glb": {
       "thumbnail": "thumbnails/tree-bare.webp",
-      "hash": "c4c2f2d1714f9fda4443572704a494ae"
+      "hash": "e9e52660086b91ef14ef238150c1fa4f"
     },
     "examples/tree-birch.glb": {
       "thumbnail": "thumbnails/tree-birch.webp",
-      "hash": "4e35c7f2a74142873984e7bb745611c0"
+      "hash": "5eb51ee6af0e744f47f63ecc19a40963"
     },
     "examples/tree-cherry.glb": {
       "thumbnail": "thumbnails/tree-cherry.webp",
-      "hash": "e786c5e576ba96792d36b013662480a8"
+      "hash": "5b62b7d0f6f838a96a4f8beb8339d421"
     },
     "examples/tree-linden.glb": {
       "thumbnail": "thumbnails/tree-linden.webp",
-      "hash": "9e012a0ac2fd6020379f144a36e3f989"
+      "hash": "dbd93f2941e3a380cf294c1de64a2b5b"
     },
     "examples/tree-maple.glb": {
       "thumbnail": "thumbnails/tree-maple.webp",
-      "hash": "a51edea04fae0cdb660341ed8b310c45"
+      "hash": "9f68a90a1e9e7635de4140f6393c61a5"
     },
     "examples/tree-oak.glb": {
       "thumbnail": "thumbnails/tree-oak.webp",
-      "hash": "85c895c6f69a4da9cdf3bc0db810f909"
+      "hash": "837fe1a96b07f10bd735c5476bb68b54"
     },
     "examples/triangular-bottle.glb": {
       "thumbnail": "thumbnails/triangular-bottle.webp",
