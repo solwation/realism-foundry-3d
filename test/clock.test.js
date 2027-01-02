@@ -75,21 +75,27 @@ test('earlier clock links use domed glass and new links can omit it', () => {
   assert.equal(readModel(catalog, hash).options.glass, 'none')
 })
 
-test('both kinds of print sit inside the minute track even on the narrower walnut face', () => {
-  for (const rim of ['brass', 'walnut']) for (const numbers of ['roman', 'arabic']) {
+test('the print sits inside the minute marks, the minute hand reaches them and the hour hand seven tenths of the way', () => {
+  for (const rim of ['brass', 'walnut']) for (const numbers of ['roman', 'arabic', 'none']) {
     const { root } = clock({ rim, numbers, diameter: 2, depth: .005 })
-    const p = root.getObjectByName('Numerals').geometry.attributes.position
-    const inside = new Box3().setFromObject(root.getObjectByName('Index-0'), true).min.y
+    const { min: { y: inside }, max: { y: outer } } = new Box3().setFromObject(root.getObjectByName('Index-0'), true)
     const reach = name => {
       const points = root.getObjectByName(name).geometry.attributes.position
       return Math.max(...Array.from({ length: points.count }, (_, i) => Math.hypot(points.getX(i), points.getY(i))))
     }
-    const minute = reach('Minute')
-    assert.ok(reach('Hour') < minute && reach('Second') < inside)
+    // Eight photographed clocks: 0.94 and 0.71 of the way to the end of the marks.
+    const minute = reach('Minute')/outer, hour = reach('Hour')/outer, second = reach('Second')/outer
+    assert.ok(minute > .9 && minute < 1 && second > .9 && second < 1, `${rim} ${numbers} minute ${minute} second ${second}`)
+    assert.ok(hour > .6 && hour < .77, `${rim} ${numbers} hour ${hour}`)
+    // Shadows fall on the dial, not on the rim.
+    const face = reach('Dial')
+    for (const name of ['HourShadow', 'MinuteShadow', 'SecondShadow']) assert.ok(reach(name) + root.getObjectByName(name).position.length() < face, name)
+    if (numbers === 'none') continue
+    const p = root.getObjectByName('Numerals').geometry.attributes.position
     const hours = new Set()
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i)
-      assert.ok(Math.hypot(x, y) > minute + .015 && Math.hypot(x, y) < inside - .02, rim + ' ' + numbers)
+      assert.ok(Math.hypot(x, y) < inside - .02, rim + ' ' + numbers)
       hours.add(Math.round(Math.atan2(x, y) * 6 / Math.PI + 12) % 12)
     }
     assert.equal(hours.size, 12)

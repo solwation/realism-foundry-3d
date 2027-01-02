@@ -602,8 +602,9 @@ the hand. The hands are separate meshes. Call `setTime(h,m,s)` from your
 own time source to animate them. A GLB captures the chosen time.
 
 Arabic figures share the tap labels’ outlines. Roman capitals follow the
-rim, with their feet towards the spindle. The two dark hands end inside
-the print. Only the fine seconds hand sweeps across it. Each hand has a
+rim, with their feet towards the spindle. The minute hand ends among the
+minute marks and the hour hand about seven tenths of the way out, so both
+pass over the numerals, as on real clocks. Each hand has a
 soft shadow from a fixed upper-left light. When turning a hand manually in
 an exported file, give its shadow the same Z rotation (for example
 `Hour` and `HourShadow`) and keep the shadow’s position fixed.

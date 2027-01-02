@@ -40,6 +40,8 @@ export function clock({ diameter = .32, depth = .04, rim = 'brass', face = 'porc
   const metal = material(rim, { resolution }), ink = material(hands)
   const wood = rim === 'walnut', opening = r * (wood ? .83 : .91)
   const trim = wood ? material('brass') : metal
+  // Where the minute marks end.
+  const track = wood ? .81 : .89
   const faceZ = depth * .35, back = depth * .08
   part(root, 'Case', new CylinderGeometry(opening, opening, back, 96).rotateX(Math.PI / 2), metal, back / 2)
   if (wood) part(root, 'Walnut frame', walnutFrame(r, depth), material('walnut', { vertexColors: true }))
@@ -59,7 +61,7 @@ export function clock({ diameter = .32, depth = .04, rim = 'brass', face = 'porc
     const l = r*(major ? (numbers==='none'?.115:.065) : .032)
     const mark = part(root, 'Index-'+i, new BoxGeometry(r*(major ? .038 : .012), l, .01*markingDepth), ink, faceZ + .005 * markingDepth)
     mark.rotation.z = -a
-    mark.translateY((wood?.81:.89)*r - l/2)
+    mark.translateY(track*r - l/2)
   }
   const shade = new MeshStandardMaterial({
     name: 'Dial shadow', color: 0x211c16, transparent: true, opacity: .25,
@@ -74,12 +76,11 @@ export function clock({ diameter = .32, depth = .04, rim = 'brass', face = 'porc
     shadow.position.y = -offset
     return angle => { needle.rotation.z = shadow.rotation.z = -angle }
   }
-  // The wide, upright 10 projects further inward than radial Roman type.
-  // Only a hairline seconds sweep crosses the printed band.
-  const reach = opening / r * (numbers === 'arabic' ? .555 : .62)
-  const h = pointer('Hour', .065, numbers === 'none' ? .54 : reach * .75, .1, .044, ink, .45)
-  const m = pointer('Minute', .041, numbers === 'none' ? .79 : reach, .12, .036, ink, .55)
-  const s = second === null ? null : pointer('Second', .009, opening / r * .87, .19, .025, material(accent), .65)
+  // As on real clocks the minute hand ends among the minute marks and the hour
+  // hand about seven tenths of the way out. Both pass over the numerals.
+  const h = pointer('Hour', .065, track * .68, .12, .044, ink, .45)
+  const m = pointer('Minute', .041, track * .94, .15, .036, ink, .55)
+  const s = second === null ? null : pointer('Second', .009, track * .95, .22, .025, material(accent), .65)
   const top = s ? .67 : .57
   part(root, 'Arbor', turned([
     [.055, .35], [.055, .376], [.049, .39], [.025, .39], [.02, .398], [.02, top]
