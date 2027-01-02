@@ -164,3 +164,19 @@ test('light falls softly over hair at low detail, not on each flat lock by itsel
     assert(share < .1, `${hair}: ${(100*share).toFixed()} % of the hair shades as flat boards`)
   }
 })
+
+test('hair combed back keeps inside the hairline over the ear, also between its points', () => {
+  for (const [detail, cols, rows, fringe] of [['room', 28, 8, 26*2], ['low', 48, 13, 86*2], ['high', 88, 21, 280*4]]) {
+    const { position, index, centre } = growHair('combed-back', { ...head, detail }), point = i => position.slice(3*i, 3*i + 3)
+    const way = p => { const [x, y, z] = p.map((v, k) => v - centre[k]); return [Math.atan2(x, z), Math.acos(y/Math.hypot(x, y, z))] }
+    // The close hair ends at the hairline, and the combed locks come after it and its short fringe.
+    const line = Array.from({ length: cols + 1 }, (_, i) => way(point(rows*(cols + 1) + i))).sort((a, b) => a[0] - b[0])
+    const edge = a => { const i = line.findIndex(l => l[0] > a), [p, q] = [line[i-1], line[i]]; return p[1] + (q[1] - p[1])*(a - p[0])/(q[0] - p[0]) }
+    let over = 0
+    for (let i = 6*(cols*rows + fringe); i < index.length; i += 3) {
+      const corners = [0, 1, 2].map(k => point(index[i + k])), [a, arc] = way([0, 1, 2].map(k => (corners[0][k] + corners[1][k] + corners[2][k])/3))
+      if (Math.abs(a) > 1.2 && Math.abs(a) < 2.2) over = Math.max(over, arc - edge(a))
+    }
+    assert(over < .01, `${detail}: ${over.toFixed(3)} below the hairline`)
+  }
+})

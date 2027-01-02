@@ -212,7 +212,7 @@ function combed({ part, fall, knot, line, back, bare, fringe }, i, count, edge) 
   const tied = line === 'tied' || knot, a = tied || back ? TAU*(spread - .5) : part === undefined ? TAU*(spread - .5) : 5.2*(spread - .5), end = edge(a)
   if (back) {
     const side = abs(a), to = max(side, PI - .9*side), where = Math.sign(a || 1)*to
-    return rooted(arched([a, end + (side < .7 ? .01 : -.06)], [a*1.15, mix(.25, end*.8, ease(side, 0, 1.4))], [where, edge(where)], (at, v) => edge(at) + mix(.03, -.03, ease(v, 0, .2))))
+    return rooted(arched([a, end + (side < .7 ? .01 : -.06)], [a*1.15, mix(.25, end*.8, ease(side, 0, 1.4))], [where, edge(where)], (at, v) => min(...[-1, -.5, 0, .5, 1].map(k => edge(at + k*mix(.1, .22, ease(v, 0, .2))))) + mix(.02, -.03, ease(v, 0, .2))))
   }
   // Beside a parting the front grows out of the hairline, rises and is laid aside.
   if (!tied && part !== undefined && !fall && i % 4 === 1) {
