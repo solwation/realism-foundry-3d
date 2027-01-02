@@ -48,9 +48,10 @@ function stripes(p) {
   const X = side/p.face, Y = p.hy/p.face, Z = p.hz/p.face, line = (d, r) => 1 - ease(Math.abs(d), .5*r, 1.3*r), n = .1*p.n + .04*p.fine
   // A line from (x0, y0) to (x1, y1) as seen from the front.
   const drawn = (x0, y0, x1, y1, r) => { const dx = x1 - x0, dy = y1 - y0, t = clamp(((X - x0)*dx + (Y - y0)*dy)/(dx*dx + dy*dy)); return line(Math.hypot(X - x0 - t*dx, Y - y0 - t*dy) + n, r) }
+  // Long hair blurs the fine lines, so there fewer and darker ones run straight from the brow over the crown.
   // Above each eye stands a leg of the M. Between them two pairs of fine lines run up from the brow and back over the crown.
-  const back = ease(5.9 - Z, .2, 1.3), mark = Math.max(drawn(1.7, 1.75, 1.4, 2.75, .25), drawn(1.4, 2.75, .8, 2.1, .22), drawn(.28, 1.6, .32, 3.1, .2), drawn(.8, 1.35, .95, 3.1, .24))
-  const crown = back*Math.max(line(X - .32 + n, .22), line(X - .97 + n, .25), .85*line(X - 1.65 + n, .22))*ease(Y, 2.2, 2.7)
+  const back = ease(5.9 - Z, .2, 1.3), mark = p.long > 2 ? Math.max(drawn(1.95, 1.7, 1.75, 3.2, .17), drawn(1.3, 1.5, 1.2, 3.2, .17), drawn(.72, 1.35, .74, 3.2, .15), drawn(.2, 1.7, .22, 3.2, .13)) : Math.max(drawn(1.7, 1.75, 1.4, 2.75, .25), drawn(1.4, 2.75, .8, 2.1, .22), drawn(.28, 1.6, .32, 3.1, .2), drawn(.8, 1.35, .95, 3.1, .24))
+  const crown = p.long > 2 ? back*Math.max(line(X - .22 + n, .15), line(X - .74 + n, .17), line(X - 1.25 + n, .19), line(X - 1.8 + n, .19))*ease(Y, 2.9, 3.2) : back*Math.max(line(X - .32 + n, .22), line(X - .97 + n, .25), .85*line(X - 1.65 + n, .22))*ease(Y, 2.2, 2.7)
   const brow = p.head*Math.max(mark*ease(Z, 2.5, 3.6), crown)*(1 - ease(X, 2.3, 2.8))*ease(Z, .2, 1.4)*(.75 + .25*ease(noise(x*1.4, y*1.4, z*1.4 + 3), -.3, .1))
   // Two lines from the corner of the eye across the cheek, and a short dark one from the inner corner down beside the nose.
   const cheek = p.head*Math.max(ease(X, 2.1, 2.5)*(1 - ease(Z, 5.3, 5.9))*Math.max(line(Y - .62 + .14*(5.4 - Z) + n, .27), line(Y + .75 - .02*(5.4 - Z) + n, .25), .8*line(Y + 1.75 + n, .22)*ease(4 - Z, 0, 1)), .55*drawn(.78, .55, .6, -.15, .12)*ease(Z, 5.8, 6.6))

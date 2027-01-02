@@ -117,7 +117,7 @@ export function rigOf(b, frame, scale, nimble = false) {
     const p = { ...resting, ...lithe, ...state }, { hips, chest: front } = p
     // Trunk: raise each end to its height, then find the slope that joins them.
     const tall = b.withers, move = gaitOf(p), { trot, walk } = move, fast = move.gallop, { curl: ring, held } = p, climb = ease(p.climb), groom = ease(p.groom), eat = ease(p.eat), pounce = ease(p.pounce)
-    const strideLength = nimble ? paceOf(p.run) : tall*paces.walk, step = p.strides || p.travel/strideLength, walking = Math.min(1, Math.abs(step)*2)*(1 - p.halt), dip = (nimble ? .055*(1 - .5*p.crouch) : .03)*tall*walking + tall*((b.fluff && b.young ? .25 : .34)*Math.max(p.crouch, .8*eat) + (b.fluff ? .06 : .2)*climb) // bent legs reach further, and a thick coat keeps the body off the wall and the ground
+    const strideLength = nimble ? paceOf(p.run) : tall*paces.walk, step = p.strides || p.travel/strideLength, walking = Math.min(1, Math.abs(step)*2)*(1 - p.halt), dip = (nimble ? .055*(1 - .5*p.crouch) : .03)*tall*walking + tall*((b.fluff && b.young ? .25 : b.layered ? .27 : .34)*Math.max(p.crouch, .8*eat) + (b.fluff ? .06 : .2)*climb) // bent legs reach further, and a thick coat keeps the body off the wall and the ground
     // How much of the gait the body takes part in: nothing when it stands still, sits or lies.
     const going = nimble ? walking*ease(hips)*ease(front)*(1 - climb) : 0, turnsOf = (foot, from = 0) => Math.cos(2*Math.PI*(step - foot - from))
     const midFore = move.land.foreRight + move.fore.share/2, midHind = move.hind.share/2

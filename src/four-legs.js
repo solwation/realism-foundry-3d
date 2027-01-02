@@ -189,7 +189,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   if (made && (made.detail !== detail || kind.skinOf({ ...o, ...made }) !== which)) throw RangeError(`Expected the skin of a ${which} in ${detail} detail`)
   const { position, normal, index, lists, from: starts, joints, weights } = made ?? (yield* skinFor(kind, b, which, detail, spent)), { parts, frame } = kind.partsOf(b, coarse(detail)), scale = .01*size, count = starts.length - 1
   const rig = rigOf(b, frame, scale, kind.lithe), T = b.build
-  const survey = surveyor(b, frame, light), paint = painter(colours, kind.masks), rgb = new Float32Array(count*3), owner = new Array(count), places = new Array(count), dim = new Float32Array(count), bareAt = new Float32Array(count)
+  const survey = surveyor(b, frame, light), plain = painter(colours, kind.masks), dusk = !light && colours.ticked && b.hair > 1.5 ? .78 : 1, paint = p => plain(p).map(v => v*dusk), rgb = new Float32Array(count*3), owner = new Array(count), places = new Array(count), dim = new Float32Array(count), bareAt = new Float32Array(count)
   const rim = new Color(colours.rim).toArray(), leather = new Color(colours.nose).toArray(), gum = new Color(0x7d4341).toArray(), pinna = new Color(colours.pinna ?? 0xb98472).toArray()
   const gumPart = parts.find(p => p.region === 'gum'), nosePart = parts.find(p => p.region === 'nose'), muzzlePart = parts.find(p => p.region === 'muzzle'), holePart = parts.find(p => p.hole), jawPart = nosePart?.shield && parts.find(p => p.region === 'jaw'), black = [.006, .004, .004]
   const thin = far && colours.layers.some(([mask]) => mask === 'stripes'), step = T/.72
@@ -213,6 +213,8 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       const [across, along, out] = frame.shell(ax, y, z), bare = ease(out, -.05*frame.size.E, .12*frame.size.E)*(1 - ease(Math.abs(across) + .08*p.fine, .5, .95))*(1 - ease(along, 3.1, 3.9))
       over(pinna.map(v => v*(1 - .45*bump(across - .1, .5)*(1 - ease(along, .6, 2.6)))), .85*bare)
       bareAt[i] = bare
+      // Pale down grows in the hollow below the long hair.
+      if (b.layered) over([.44, .36, .29], .6*bare)
     }
     else if (region === 'ear') { if (b.ear.kind !== 'rose') over(pinna, (colours.pinna ? .8 : .5)*ease(b.ear.kind === 'pricked' ? normal[3*i + 2] : -normal[3*i]*Math.sign(x), .72, .97)) }
     else if (region === 'muzzle' || region === 'jaw' || region === 'head') {
@@ -242,7 +244,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   // Long hair carries its colour over its neighbours, so no edge follows a part of the body.
   if (long > 1) {
     const run = owner.map(r => /trunk|neck|fore|hind|tail/.test(r)), sum = new Float32Array(count*4)
-    for (let pass = 0; pass < 14; pass++) {
+    for (let pass = kind.lithe && detail !== 'full' ? 13 : 0; pass < 14; pass++) {
       if (spent()) yield
       sum.fill(0)
       for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const a = index[i + k], c = index[i + (k + 1) % 3]; for (let j = 0; j < 3; j++) sum[4*a + j] += rgb[3*c + j]; sum[4*a + 3]++ }
@@ -334,7 +336,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   root.add(rig.joints.Hips)
   // Three.js draws the material made first, first. Long hair hides most of the skin, which then costs nothing to draw.
   const fur = new MeshPhysicalMaterial({ name: 'Fur', vertexColors: true, roughness: mix(.7, .55, gloss), specularIntensity: mix(.28, .34, gloss) })
-  const hair = new MeshPhysicalMaterial({ name: 'Coat', vertexColors: true, roughness: long > 1 ? .8 : mix(.6, .48, sheen), specularIntensity: long > 1 ? .28 : mix(.28, kind.sleek ? .42 : .34, sheen), anisotropy: long > 1 ? 0 : .8*sheen, ...(bald ? skinMaps(light ? 512 : 1024) : hairMaps(colours.ticked === 1)) })
+  const hair = new MeshPhysicalMaterial({ name: 'Coat', vertexColors: true, roughness: long > 1 ? .8 : mix(.6, .48, sheen), specularIntensity: long > 1 ? .28 : mix(.28, kind.sleek ? .42 : .34, sheen), anisotropy: long > 1 ? 0 : .8*sheen, ...(bald ? skinMaps(light ? 512 : 1024) : hairMaps(colours.ticked === 1 && long < 1.5)) })
   hair.normalScale.setScalar(long > 1 ? .4 : .75)
   // Fine down catches the light round the edge of bare skin.
   if (bald) Object.assign(hair, { roughness: .58, specularIntensity: .5, sheen: .5, sheenRoughness: .45, sheenColor: new Color(look === 'bare' ? 0xf3ddd0 : 0x1c1a19) }).normalScale.setScalar(1)
@@ -483,17 +485,17 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       if (owner[t[0]] !== 'ear' || normal[3*t[0] + 2] < .25) continue
       const [a, c, d] = t.map(v => new Vector3(position[3*v], position[3*v + 1], position[3*v + 2])), size = c.clone().sub(a).cross(d.clone().sub(a)).length()/2
       n.fromArray(normal, 3*t[0])
-      for (let left = size/frame.size.E**2*(far ? 0 : light ? 16 : 90); left > next(); left--) inEar(a.clone().lerp(c, next()).lerp(d, next()*.7), n, t[0])
+      for (let left = size/frame.size.E**2*(far ? 0 : (light ? 16 : 90)*(b.layered ? light ? .7 : 1.9 : 1)); left > next(); left--) inEar(a.clone().lerp(c, next()).lerp(d, next()*.7), n, t[0])
     }
     // A lynx tuft stands on the tip of each ear.
     if (b.ear.tuft) for (const side of [1, -1]) {
       let top = -1
       owner.forEach((which, v) => { if (which === 'ear' && position[3*v]*side > 0 && (top < 0 || position[3*v + 1] > position[3*top + 1])) top = v })
       const E = frame.size.E, tone = paint({ ...places[top], ear: 1 })
-      for (let i = far ? 0 : light ? 12 : 44; i--;) {
-        const root = new Vector3(position[3*top], position[3*top + 1], position[3*top + 2]).add(new Vector3((next() - .5)*.3*E, -.5*next()*E, (next() - .5)*.16*E))
-        const way = new Vector3(side*.12 + (next() - .5)*.4, 1, -.12 + (next() - .5)*.3).normalize(), l = E*b.ear.tuft*(.9 + 1.1*next()), shade = .5 + .3*next()
-        n.set(0, .3, 1).normalize(); wide.crossVectors(n, way).normalize().multiplyScalar(.04*E*(light ? 2 : 1))
+      for (let i = far ? 0 : light ? 12 : 50; i--;) {
+        const low = .6*next()**1.5, root = new Vector3(position[3*top], position[3*top + 1], position[3*top + 2]).add(new Vector3((next() - .5)*(.06 + .7*low)*E, -low*E, (next() - .5)*.1*E))
+        const way = new Vector3(side*.25 + (next() - .5)*.3, 1, -.12 + (next() - .5)*.3).normalize(), l = E*b.ear.tuft*(.45 + 1.7*next()**2.2), shade = .5 + .3*next()
+        n.set(0, .3, 1).normalize(); wide.crossVectors(n, way).normalize().multiplyScalar(.022*E*(light ? 2 : 1))
         for (const [e, k] of [[root.clone().add(wide), 1], [root.clone().sub(wide), 1], [root.clone().addScaledVector(way, l), .8]]) put(e, n, tone.map(q => q*shade*k), top)
       }
     }
@@ -503,8 +505,8 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
     function inEar(at, n, v) {
       const E = frame.size.E, side = Math.sign(at.x), [across, along, out] = frame.shell(Math.abs(at.x), at.y, at.z)
       if (out < 0 || along > 2.9 || along < .25 || across < .25 && across > -.72) return
-      const inner = across > 0, l = E*(inner ? 1 + 1.5*next() : .5 + .6*next())*(1.15 - .25*along), root = at.clone().addScaledVector(n, -.03)
-      const way = new Vector3(side*(inner ? .5 + .6*next() : -.5 - .4*next()), .75 + .3*next(), .3 + .35*next()).normalize(), tone = (inner ? .8 : .6) + .35*next(), pale = paint({ ...places[v], ear: 1 }).map((q, j) => q*.45 + (colours.tuft ?? [.38, .33, .27])[j])
+      const inner = across > 0, l = E*(b.layered ? inner ? .8 : 1.3 : 1)*(inner ? 1 + (b.layered ? 3*next()**2 : 1.5*next()) : .5 + .6*next())*(1.15 - .25*along), root = at.clone().addScaledVector(n, -.03)
+      const way = new Vector3(side*(inner ? (b.layered ? .9 : .5) + .6*next() : b.layered ? .3 - .7*next() : -.5 - .4*next()), (b.layered ? .5 : .75) + .3*next(), .3 + .35*next()).normalize(), tone = (inner || b.layered ? .8 : .6) + .35*next(), pale = paint({ ...places[v], ear: 1 }).map((q, j) => q*.45 + (colours.tuft ?? [.38, .33, .27])[j])
       wide.crossVectors(n, way).normalize().multiplyScalar(.02*E*(light ? 2 : 1))
       const tip = root.clone().addScaledVector(way, l)
       for (const [e, k] of [[root.clone().add(wide), .75], [root.clone().sub(wide), .75], [tip, 1.1]]) put(e, n, pale.map(q => q*tone*k), v)
@@ -515,17 +517,23 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       // Behind the front legs and the thighs the hair is long too.
       const fringe = which === 'fore' ? ease(-n.z, .1, .7)*ease(at.y, fore.wrist[1], fore.wrist[1] + 3*T) : which === 'hind' ? ease(-n.z, 0, .5)*ease(at.y, hind.hock[1] - T, hind.hock[1] + 2*T) : 0
       const short = p.leg*(1 - fringe), base = { trunk: 1.65, neck: 1.75*(1 + (b.ruff && !b.young ? .65*ease(-n.y, -.6, .4) : 0)), head: .55 + (kind.lithe ? .8*ease(-p.hz/p.face, -5.4, -1) : 0) + (mane ? 1.25*ease(-p.hz/p.face, -7.2, -2.5)*ease(Math.abs(n.x) - n.y, -.2, .7) : 0) + (b.ruff && p.head ? 1.5*ease(-p.hz/p.face, -5.2, -2)*ease(-p.hy/p.face, -1.6, .2) : 0), ear: .6, fore: 1.3, hind: mane ? 2.1 : 1.65, tail: b.ruff ? 2.3 : 1.65, paw: .5 }[which]*(which === 'head' ? ease(-p.snout, -.4, .3)*.8 + .2 : 1)
-      let l = base*long*S*(b.plush ?? 1)*mix(1, .85, short)*(b.plush ? .84 + .2*next() : over ? .88 + .22*next() : .7 + .28*next()), up = free ? .42 + .14*next() : mix(over ? .55 + .15*next() : .82 + .2*next(), .5, short), broad = mane ? 1.25 : 1, pressed = false
+      // In a coat of layers the hair is short on the back and long on the belly, the breeches and the tail.
+      const layer = !b.layered || b.young ? 1 : which === 'trunk' ? mix(mix(1.1, 2.1, ease(p.along, .12, .35)), .8, ease(p.height, .2, .8))*(1 - .15*ease(p.along, .6, .8)*ease(p.height, .4, .7)) : which === 'fore' ? 1 - .1*ease(at.y, fore.elbow[1], fore.shoulder[1]) : which === 'hind' ? 1 + .4*ease(-n.z, 0, .7) : which === 'tail' ? 1.75 : which === 'neck' ? 1.25 : 1
+      let l = base*layer*long*S*(b.plush ?? 1)*mix(1, .85, short)*(b.plush ? .84 + .2*next() : over ? .88 + .22*next() : .7 + .28*next()), up = free ? .42 + .14*next() : mix(over ? .55 + .15*next() : .82 + .2*next(), .5, short), broad = mane ? 1.25 : 1, pressed = false
       if (b.lie) up *= b.lie
+      if (layer !== 1 && which === 'trunk') up += .4*ease(-n.y, .1, .8)
+      if (b.layered && which === 'neck') up += .1*ease(Math.abs(n.x), .3, .9)
       // Plush stands on the cheeks.
       if (b.plush && p.head) { const back = ease(-p.hz/p.face, -6.6, -4)*(1 - ease(n.y, .2, .7)); up += .32*back; l *= 1 + .4*back }
       // The long hair of the cheeks and the nape is as fine as the rest and lies back.
       if (kind.lithe && p.head && !b.plush) { const back = ease(base, .6, 1.3); up *= 1 - .3*back; broad *= 1 - .3*back }
       if (p.tail) { up += .4*outward**2; l *= 1 + .15*ease(p.tailAt, .7, 1); broad *= 1 + .5*outward }
       const side = new Vector3().crossVectors(n, flow), turn = clump*.6 + (next() - .5)*.6, pull = new Vector3()
+      // Hairs that grow near each other gather in a lock with a pointed end.
+      if (b.layered && !free && over) { const cell = 1.7*S, q = v => (Math.floor(v/cell) + .5)*cell - v; pull.set(q(at.x), q(at.y), q(at.z)).multiplyScalar(.75); pull.addScaledVector(n, -pull.dot(n)) }
       const way = flow.clone().multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn))
       // Long hair hangs: on the flanks it turns towards the ground.
-      if ((kind.lithe || mane && !p.tail) && !free && !b.young && long > 1.5) { way.y -= .55*(1 - Math.abs(n.y)); way.addScaledVector(n, -way.dot(n)).normalize() }
+      if ((kind.lithe || mane && !p.tail) && !free && !b.young && long > 1.5) { way.y -= (b.layered ? .9 : .55)*(1 - Math.abs(n.y)); way.addScaledVector(n, -way.dot(n)).normalize() }
       if (worn && !free && !p.tail && at.y > b.trunk.at(-1)[2]) {
         const on = ahead(at.x, at.y, at.z)
         if (on > .55 - strap.wide && on < strap.wide + .12) return
@@ -540,7 +548,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
         } else if (on < 0 && at.z > nk.o[2]) { const tag = bump(at.x, 1.8)*bump(Math.max(0, -on - 3*S), 2*S); up *= 1 - .9*tag; l *= 1 - .55*tag }
         if (l < .4) return
       }
-      l = Math.min(l, 4.2/Math.sin(up))
+      l = Math.min(l, (layer > 1.2 ? 6.5 : 4.2)/Math.sin(up))
       wide.crossVectors(n, way)
       const root = at.clone().addScaledVector(n, -.05)
       if (mane && Math.abs(inside(root.x, root.y, root.z)) > .5) return // a large triangle that bridges a hollow
@@ -805,7 +813,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
     if (spent()) yield
     rig.pose({ hips: 0, chest: 0, curl: 1 })
     low.curl += rests - lowest('all')
-    for (const way of ['climb', 'held']) { rig.pose({ hips: way === 'held' ? 0 : 1, [way]: 1 }); low[way] += rests + (long > 1 ? long : 0) - lowest('whole') }
+    for (const way of ['climb', 'held']) { rig.pose({ hips: way === 'held' ? 0 : 1, [way]: 1 }); low[way] += rests + (long > 1 ? long*(b.layered && !b.young ? 3.4 : 1) : 0) - lowest('whole') }
   }
   if (kind.lithe) for (let i = 1; i < 8; i++) {
     if (spent()) yield
@@ -854,7 +862,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   const hairs = tuft.geometry.attributes.position.count/3, strand = tuft.geometry.attributes.position, upright = tuft.geometry.attributes.normal
   function* below(among) {
     const found = new Set()
-    for (const way of Object.values(grounded)) {
+    for (const way of [...Object.values(grounded), ...b.layered ? [{ eat: 1 }, { eat: 1, hips: 0 }] : []]) {
       rig.pose(way)
       for (const i of among) {
         if (spent()) yield

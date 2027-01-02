@@ -261,6 +261,20 @@ test('the long coat of a Persian leaves its eyes free and hides its throat', () 
   assert.ok(behind < .06, `the bib lies ${behind} behind the nose`)
 })
 
+test('a Maine Coon has a coat in layers: short on the back and long on the belly and the tail', () => {
+  const lengths = breed => {
+    const { root, withers } = cat({ breed, meshes: 'parts' }), { position } = root.getObjectByName('Fur').geometry.attributes, at = i => new Vector3().fromBufferAttribute(position, i), found = { back: [], belly: [], tail: [] }
+    for (let i = 0; i < position.count; i += 3) {
+      const a = at(i), y = a.y/withers, z = a.z/withers, place = z < -1 ? 'tail' : Math.abs(z) > .3 ? '' : y > .9 ? 'back' : y > .35 && y < .55 && Math.abs(a.x) < .2*withers ? 'belly' : ''
+      if (place) found[place].push(a.distanceTo(at(i + 2))/withers)
+    }
+    return Object.fromEntries(Object.entries(found).map(([name, list]) => [name, list.sort((a, b) => a - b)[list.length >> 1]]))
+  }
+  const layered = lengths('maine-coon'), even = lengths('norwegian')
+  assert.ok(layered.belly > 1.35*layered.back && layered.tail > 1.5*layered.back, JSON.stringify(layered))
+  assert.ok(even.belly < 1.1*even.back, JSON.stringify(even))
+})
+
 test('each measured breed has the body that was read from photographs', () => {
   for (const [breed, profile] of Object.entries(profiles)) {
     const side = sideOf({ breed })

@@ -57,8 +57,9 @@ export const breeds = {
   // After photographs: low and sturdy, with full jowls that rest on a short neck, a small muzzle and blunt ears wide apart.
   british: shaped(stocky, { legs: .9, long: .9, wide: 1.24, deep: 1.12, coat: 'blue', hair: 1.15, plush: .62, lie: 1.05, bone: 1.2, muscle: .96, foot: 1.02,
     head: { size: 1.25, width: 1.06, muzzle: .62, drop: .62, set: 1.06, cheek: 1.6, jowl: 1, slim: .82, nose: .72, chin: .4, shut: 1.5, whiskers: .72, eye: .88, open: [.74, .8], tilt: .08, dome: .6, brow: 1.1 }, ear: { length: .6, width: .9, apart: 1.1, out: .2, round: .18 }, tail: { length: 23, r: [2.1, 1.7] } }),
-  'maine-coon': shaped(grown(cat, 1.2), { long: 1.13, wide: 1.08, coat: 'brown-tabby-and-white', hair: 2.6, loose: 1.3, lie: .5, ruff: 1, bone: 1.12, foot: 1.14,
-    head: { size: 1.38, width: .99, muzzle: 1.2, cheek: .75, pads: 1.13, eye: .96, tilt: .24 }, ear: { length: 1, width: 1.1, tuft: 1, apart: .97, out: .06 }, tail: { length: 40, r: [2, 1.9] } }),
+  // After photographs: a square muzzle with a deep chin, broad ears full of pale hair, a coat in layers and a plume of a tail.
+  'maine-coon': shaped(grown(cat, 1.2), { legs: .96, long: 1.1, wide: 1.14, deep: 1.34, sunk: 1, coat: 'brown-tabby', hair: 2.6, loose: 1.3, lie: .5, ruff: 1, fluff: .95, layered: 1, bone: 1.45, foot: 1.2,
+    head: { size: 1.38, width: .99, muzzle: 1.05, drop: .78, cheek: 1, pads: 1.13, chin: .42, eye: .96, tilt: .24 }, ear: { length: .62, width: 1.2, tuft: 1.3, apart: .97, out: .34, round: .1, firm: 1.15 }, tail: { length: 38, r: [3, 3] } }),
   norwegian: shaped(grown(cat, 1.1), { wide: 1.05, coat: 'tuxedo', hair: 2.5, loose: 1.3, lie: .55, ruff: 1, bone: 1, foot: 1,
     head: { size: 1.28, width: .96, muzzle: 1.1, cheek: .55, eye: 1, tilt: .32, open: [.64, .48] }, ear: { length: .88, width: 1.12, tuft: .7, apart: 1.02, out: .14 }, tail: { length: 35, r: [1.9, 1.8] } }),
   persian: shaped(cat, { legs: .7, long: .92, wide: 1.45, deep: 1.6, sunk: 1.8, coat: 'cream', hair: 2.9, loose: 1.3, lie: .5, ruff: 1, fluff: 1, bone: 1.3, foot: 1.02,
