@@ -6258,9 +6258,17 @@ grey and `leaves.material.color` tints it, so an instance colour can vary them.
 - `crown` gives `bottom`, `top` and the `radius` that nine tenths of the leaves are within.
 - `leafLight(material, amount)` lets light through the leaves. `tree` has done it already. Use it on
   a material of your own after any change to its shader. A GLB has no such light, so its leaves are plainer.
+- `savedLeaves(root)` in `leaf-light.js` gives a copy to save as a GLB, also of grass and weeds. A plain two-sided
+  material turns the light around on the back of a leaf, and a treetop seen from below goes black. The copy has each leaf twice,
+  with a front on either side. `npm run make` and the Studio's download do this. Only one of the two is ever drawn.
 - `weepingBirch` and `willow` hang in long shoots, the willow's almost to the ground. They are in the leaves' mesh, except near by where
   the bare shoots are in the wood. `skeleton` holds the limbs only.
 - Wind is the host's. Move the leaves and the twigs a little, and the trunk hardly.
+
+Side twigs of uneven length with air between them fray the crown's edge, and leaves deep in the crown are darker. Both were compared
+with eight photographs of whole trees in Open Images V7. In a crown 300 pixels high, the length of its edge over the root of its area
+is 14 to 58 in them, and 27 to 41 here at 12 m, from 17 to 24 before. The darkest tenth of the crown has 0.1 to 0.4 of its mean light in them and
+0.3 here. The light of the photographs is unknown, so this says how the light spreads, not how bright a leaf is.
 
 Crown forms, bark, leaves and heights are estimates of ordinary trees, not measured ones. A twig with
 its leaves is one curved card, so look at single leaves from half a metre or more.

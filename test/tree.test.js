@@ -2,10 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Worker } from 'node:worker_threads'
-import { Box3 } from 'three'
+import { Box3, DoubleSide, FrontSide, Group } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
 import { climber, leafLight, levels, seasons, shrub, tree, treeSteps } from '../src/tree.js'
+import { savedLeaves } from '../src/leaf-light.js'
+import { treeParts } from '../src/tree-parts.js'
 import { climbers, kinds } from '../src/tree-shape.js'
 import { drain } from '../src/steps.js'
 
@@ -158,6 +160,28 @@ test('the saved trees reload with their bark and leaves', async () => {
     assert.equal(meshes.length, 2, name)
     near(box(scene).min.y, 0, 1e-4, name)
   }
+})
+
+test('a twig of a tree has air between its side twigs', () => {
+  for (const species of trees.filter(s => !['willow', 'weepingBirch'].includes(s))) {
+    const { pixels, size } = drain(treeParts({ species, height: 8, detail: 'light' })).twigs, half = size/2, on = (x, y) => pixels[4*(y*size + x) + 3] > 90
+    let filled = 0, edge = 0
+    for (let y = 1; y < half; y++) for (let x = 1; x < half; x++) { filled += on(x, y); edge += (on(x, y) !== on(x - 1, y)) + (on(x, y) !== on(x, y - 1)) }
+    // A twig without air reads as one large leaf from a few metres. Maple, linden and cherry then had 19 to 27, and covered a third or more.
+    assert.ok(edge/Math.sqrt(filled) > 25 && filled/half**2 < .32, `${species} ${edge/Math.sqrt(filled)} ${filled/half**2}`)
+  }
+})
+
+test('a saved plant has leaves with a front on both sides, and its own are left alone', () => {
+  const { root, leaves, wood } = tree({ species: 'linden', height: 8, detail: 'far' }), many = leaves.geometry.index.count, copy = savedLeaves(root), saved = copy.getObjectByName('Leaves'), a = saved.geometry.index.array
+  assert.equal(saved.material.side, FrontSide)
+  assert.equal(saved.geometry.index.count, 2*many)
+  for (let i = 0; i < many; i += 3) assert.deepEqual([a[i], a[i + 1], a[i + 2]], [a[many + i], a[many + i + 2], a[many + i + 1]])
+  assert.equal(leaves.geometry.index.count, many)
+  assert.equal(leaves.material.side, DoubleSide)
+  assert.equal(copy.getObjectByName('Wood').geometry, wood.geometry)
+  const bare = new Group()
+  assert.equal(savedLeaves(bare), bare)
 })
 
 const climbing = Object.keys(climbers)

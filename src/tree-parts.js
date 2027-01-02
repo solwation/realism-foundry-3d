@@ -121,7 +121,7 @@ export function* leafSteps(crown, sprays, level, season, size, spent) {
     const under = at[1] + min(0, along[1])*long - Math.abs(side[1])*half - .15*long
     at[1] += max(0, crown.hem - under)
     // Light falls off into the crown and towards its underside.
-    const shade = lerp(1, .62, smooth(.05, .8, deep))*lerp(.84, 1.04, smooth(0, .8, high)), warm = season.vary*(hue*2 - 1)
+    const shade = lerp(1, .45, smooth(.05, .8, deep))*lerp(.84, 1.04, smooth(0, .8, high)), warm = season.vary*(hue*2 - 1)
     const out = away ?? unit([at[0], (at[1] - low - tall*.32)*.9, at[2]])
     for (let k = 0; k <= folds; k++) {
       const t = k/folds, centre = at.map((v, j) => v + along[j]*long*t + face[j]*sag*(t*.6 - t*t)), bow = folds > 1 ? .1*long*sin(PI*min(1, t + .2)) : 0

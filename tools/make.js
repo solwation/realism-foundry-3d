@@ -64,6 +64,7 @@ import { duck } from '../src/duck.js'
 import { squirrel } from '../src/squirrel.js'
 import { dog } from '../src/dog.js'
 import { cat } from '../src/cat.js'
+import { savedLeaves } from '../src/leaf-light.js'
 
 installCanvas()
 const [kind, path, json = '{}'] = process.argv.slice(2)
@@ -73,7 +74,7 @@ if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
 }
 const options = JSON.parse(json)
 validate(catalog,kind,options)
-const { root } = factory[kind](options)
+const root = savedLeaves(factory[kind](options).root)
 const bytes = await new GLTFExporter().parseAsync(root, { binary: true, animations: root.animations })
 await writeFile(path, new Uint8Array(bytes), { flag: 'wx' })
 console.log(path, bytes.byteLength, 'bytes')

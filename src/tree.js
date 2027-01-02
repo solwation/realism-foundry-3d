@@ -90,7 +90,7 @@ function dressed(made, species, season, detail) {
     ...(bark.width < 256 ? {} : { normalMap: texture(bark.normal, bark.width, bark.height, false, true) })
   }))
   const leaves = new Mesh(geometryOf(made.leaves), leafLight(new MeshStandardMaterial({
-    name: 'Leaves', vertexColors: true, color: colour, roughness: .82, side: DoubleSide, alphaTest: dress.bare ? .36 : detail === 'full' ? .45 : .35, map: texture(twigs.pixels, twigs.size, twigs.size, true)
+    name: 'Leaves', vertexColors: true, color: colour, roughness: .82, side: DoubleSide, alphaTest: dress.bare ? .36 : detail === 'full' ? .4 : .35, map: texture(twigs.pixels, twigs.size, twigs.size, true)
   }), .55, !!dress.bare))
   leaves.material.shadowSide = DoubleSide
   wood.name = 'Wood'

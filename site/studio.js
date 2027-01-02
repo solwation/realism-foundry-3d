@@ -51,6 +51,7 @@ import { mussel } from './src/mussel.js'
 import { grass } from './src/grass.js'
 import { hedge } from './src/hedge.js'
 import { weeds } from './src/weeds.js'
+import { savedLeaves } from './src/leaf-light.js'
 import { climber, shrub, tree } from './src/tree.js'
 import { tracks } from './src/tracks.js'
 import { butterfly } from './src/butterfly.js'
@@ -1047,7 +1048,7 @@ $('download').onclick = async () => {
       blob = await response.blob()
     } else {
       const temporary = mounted.fileOptions ? factories[kind](mounted.fileOptions).root : null
-      const file = temporary ?? (kind === 'drink' ? drink(params).root : root)
+      const file = temporary ?? (kind === 'drink' ? drink(params).root : savedLeaves(root))
       try {
         const bytes = await new GLTFExporter().parseAsync(file, { binary: true, animations: file.animations })
         blob = new Blob([bytes], { type: 'model/gltf-binary' })

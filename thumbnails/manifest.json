@@ -143,19 +143,19 @@
     },
     "examples/climber-creeper.glb": {
       "thumbnail": "thumbnails/climber-creeper.webp",
-      "hash": "a2faf1b6fd3f40524b7d7ec67055ce84"
+      "hash": "f7d5abf8d76e913d44d04f951724027a"
     },
     "examples/climber-hydrangea.glb": {
       "thumbnail": "thumbnails/climber-hydrangea.webp",
-      "hash": "2bb1d8ee98fd88a875767164bde8fc7e"
+      "hash": "e2bf37cc5ee103f96531a178e78968b4"
     },
     "examples/climber-ivy.glb": {
       "thumbnail": "thumbnails/climber-ivy.webp",
-      "hash": "19ad59282115b464be49584d9310eec2"
+      "hash": "a89aeb2a89d27adc68fd8256a75ce882"
     },
     "examples/climber-wisteria.glb": {
       "thumbnail": "thumbnails/climber-wisteria.webp",
-      "hash": "d3a57e66f30c291643020b0d6b9882f1"
+      "hash": "9c5cc504f488dd892f930b304f18b612"
     },
     "examples/clock.glb": {
       "thumbnail": "thumbnails/clock.webp",
@@ -267,23 +267,23 @@
     },
     "examples/grass-lawn.glb": {
       "thumbnail": "thumbnails/grass-lawn.webp",
-      "hash": "aeb13d9a92c1a0d2f77587821ce99369"
+      "hash": "8385d05b93ca662b080cf813579e12ac"
     },
     "examples/grass-long.glb": {
       "thumbnail": "thumbnails/grass-long.webp",
-      "hash": "8bfc8bfc85c733bb3255bbe177649b16"
+      "hash": "c3cfef51c264a1c485f2ed99c6d1ca6a"
     },
     "examples/grass-meadow.glb": {
       "thumbnail": "thumbnails/grass-meadow.webp",
-      "hash": "2e839d4bafd375ca46bf5622fb9d479d"
+      "hash": "196dcdcde9a4f000a8847252c89f3be3"
     },
     "examples/grass-pasture.glb": {
       "thumbnail": "thumbnails/grass-pasture.webp",
-      "hash": "b5e6c4d36ad09a5b0c5fcf11ba57586c"
+      "hash": "b8a85d538b928884a8adf649dca2005c"
     },
     "examples/grass-spring.glb": {
       "thumbnail": "thumbnails/grass-spring.webp",
-      "hash": "095dc841d4166969557330b79410d442"
+      "hash": "3283e2b4e779573d7325aff14ff64bbb"
     },
     "examples/grinder.glb": {
       "thumbnail": "thumbnails/grinder.webp",
@@ -551,43 +551,43 @@
     },
     "examples/shrub-barberry.glb": {
       "thumbnail": "thumbnails/shrub-barberry.webp",
-      "hash": "945a207b2a7a81ea61dfa2ddf6edb18a"
+      "hash": "af19987abb94912b60754929d496be4b"
     },
     "examples/shrub-bramble.glb": {
       "thumbnail": "thumbnails/shrub-bramble.webp",
-      "hash": "d458fa9eea363d4f1087a6ea0a0681d2"
+      "hash": "60164093749a99bea9725d54b7e8d17a"
     },
     "examples/shrub-dogwood.glb": {
       "thumbnail": "thumbnails/shrub-dogwood.webp",
-      "hash": "85bee88b4b479245b5badd581ba5c474"
+      "hash": "7a24a746a7a947ac228fe83d3d8f2e50"
     },
     "examples/shrub-hazel.glb": {
       "thumbnail": "thumbnails/shrub-hazel.webp",
-      "hash": "eaa6a5167195e3b8d6048aa44e759217"
+      "hash": "a1413efbd30ca02cd67242fcc680c453"
     },
     "examples/shrub-raspberry.glb": {
       "thumbnail": "thumbnails/shrub-raspberry.webp",
-      "hash": "276eae1e293fd6a49c4a829da7737b63"
+      "hash": "f598897ca10364ce0d38138c8f709986"
     },
     "examples/shrub-rhododendron.glb": {
       "thumbnail": "thumbnails/shrub-rhododendron.webp",
-      "hash": "c08a2ee7d9123dff7bdb0aba46b2f649"
+      "hash": "d77f98beccf275938abd6a0be96507a5"
     },
     "examples/shrub-sallow.glb": {
       "thumbnail": "thumbnails/shrub-sallow.webp",
-      "hash": "353b3944a4c2b3f3149147f2e2a4deee"
+      "hash": "104af26c587125f769710b109b1aed65"
     },
     "examples/shrub-spirea.glb": {
       "thumbnail": "thumbnails/shrub-spirea.webp",
-      "hash": "74e9101d38bd2ca1bb00fd2abf3c905d"
+      "hash": "8a09bf13e635511d964572e53f070843"
     },
     "examples/shrub-young-aspen.glb": {
       "thumbnail": "thumbnails/shrub-young-aspen.webp",
-      "hash": "b2b3f8f4bee4d7aa3001a3ebae7c8729"
+      "hash": "de0b057f5cb8500dd5d59b15f181b6f2"
     },
     "examples/shrub-young-birch.glb": {
       "thumbnail": "thumbnails/shrub-young-birch.webp",
-      "hash": "e84f3ee0af5bfecf7ee5a5df4ae6f6ac"
+      "hash": "b20fea9221dfdc92e2374875ed63d8a6"
     },
     "examples/sideboard.glb": {
       "thumbnail": "thumbnails/sideboard.webp",
@@ -671,35 +671,35 @@
     },
     "examples/tree-bare.glb": {
       "thumbnail": "thumbnails/tree-bare.webp",
-      "hash": "08d6976d2bd2bd84ede3e529b1ec5314"
+      "hash": "6868c111ba05496ed099d776185d9cd8"
     },
     "examples/tree-birch.glb": {
       "thumbnail": "thumbnails/tree-birch.webp",
-      "hash": "74f0b78232dc89411ff33d95c033967e"
+      "hash": "1fdf90b3108be7c6e4babe11f70ac002"
     },
     "examples/tree-cherry.glb": {
       "thumbnail": "thumbnails/tree-cherry.webp",
-      "hash": "2d7cce1f0f99313e288131ba1810566f"
+      "hash": "0e78dc496c20f638f3f4b5cb96b704de"
     },
     "examples/tree-linden.glb": {
       "thumbnail": "thumbnails/tree-linden.webp",
-      "hash": "e9fa7368b6d932267377a0c424124503"
+      "hash": "b6cc0771f1605c589b1963c9f89fda61"
     },
     "examples/tree-maple.glb": {
       "thumbnail": "thumbnails/tree-maple.webp",
-      "hash": "29680faa65234ead07730692f12f18dc"
+      "hash": "ce654b6e8ca5b6743931851985b53450"
     },
     "examples/tree-oak.glb": {
       "thumbnail": "thumbnails/tree-oak.webp",
-      "hash": "d182ab9b13ca17af0d3df75c044c79fb"
+      "hash": "7675c6ca23c5db15c27ab710e2cd6f0b"
     },
     "examples/tree-weeping-birch.glb": {
       "thumbnail": "thumbnails/tree-weeping-birch.webp",
-      "hash": "2b30ee6d10bc054ab5a3a00eaa315267"
+      "hash": "44ac1dfd0072370cfcfad1287fcc0f92"
     },
     "examples/tree-willow.glb": {
       "thumbnail": "thumbnails/tree-willow.webp",
-      "hash": "3765c92f212dae8ae36152f5e3f79000"
+      "hash": "aa04eafec1ab1ae319d232ca98771ff3"
     },
     "examples/triangular-bottle.glb": {
       "thumbnail": "thumbnails/triangular-bottle.webp",
@@ -731,19 +731,19 @@
     },
     "examples/weeds-fence.glb": {
       "thumbnail": "thumbnails/weeds-fence.webp",
-      "hash": "a88af72309333876cc26d9f65e373e0e"
+      "hash": "e176afe0c194a57238334d367b9cda07"
     },
     "examples/weeds-gravel.glb": {
       "thumbnail": "thumbnails/weeds-gravel.webp",
-      "hash": "8c17e9cebf9dbafc1ad40cfadf63f74a"
+      "hash": "207fe45a3d6533f27d795007663ac704"
     },
     "examples/weeds-nettles.glb": {
       "thumbnail": "thumbnails/weeds-nettles.webp",
-      "hash": "81b2d153696449dc31cf7e1b17d0a1e9"
+      "hash": "0dc3f85b92b0092bd624ff3a3029ca31"
     },
     "examples/weeds-winter.glb": {
       "thumbnail": "thumbnails/weeds-winter.webp",
-      "hash": "dfd02f735169bc984cde6c4bd89993c5"
+      "hash": "73d51ddbe370eea46e3354535ce39f50"
     },
     "examples/whisky.glb": {
       "thumbnail": "thumbnails/whisky.webp",

@@ -37,24 +37,25 @@ halves.weepingBirch = halves.youngBirch = halves.birch
 
 // One twig, in the width of its picture: leaves per twig, their length, how they sit, and the stalk.
 const twigs = {
-  maple: { leaves: 24, size: .23, stalk: .06, turn: 1, side: .22 },
-  youngMaple: { leaves: 22, size: .25, stalk: .06, turn: 1, side: .2 },
-  linden: { leaves: 40, size: .165, stalk: .035, turn: .95, side: .26 },
-  oak: { leaves: 38, size: .2, stalk: .008, turn: .9, side: .24 },
-  birch: { leaves: 80, size: .088, stalk: .02, turn: .85, side: .3 },
-  cherry: { leaves: 34, size: .2, stalk: .035, turn: .9, side: .24 },
+  // `sprigs` of a tree's twig are side twigs of uneven length with air between them, so that the crown frays at its edge.
+  maple: { leaves: 40, size: .155, stalk: .045, turn: 1, side: .3, sprigs: 7 },
+  youngMaple: { leaves: 36, size: .17, stalk: .045, turn: 1, side: .28, sprigs: 7 },
+  linden: { leaves: 62, size: .115, stalk: .03, turn: .95, side: .32, sprigs: 8 },
+  oak: { leaves: 60, size: .135, stalk: .008, turn: .9, side: .3, sprigs: 8 },
+  birch: { leaves: 105, size: .078, stalk: .02, turn: .85, side: .34, sprigs: 10 },
+  cherry: { leaves: 52, size: .14, stalk: .03, turn: .9, side: .3, sprigs: 8 },
   willow: { leaves: 74, size: .2, stalk: .01, turn: .5, side: .16 },
-  hazel: { leaves: 26, size: .26, stalk: .03, turn: .95, side: .22 },
+  hazel: { leaves: 34, size: .2, stalk: .03, turn: .95, side: .28, sprigs: 6 },
   // `blooms` are heads of flowers among the leaves: how many, their radius, a flower's, and their colours.
-  dogwood: { leaves: 36, size: .21, stalk: .02, turn: .8, side: .22, blooms: { many: 5, wide: .07, flower: .017, petal: [.97, .96, .88], heart: [.85, .84, .6] } },
-  spirea: { leaves: 90, size: .09, stalk: .008, turn: .8, side: .24, blooms: { many: 20, wide: .05, flower: .016, petal: [.98, .98, .97], heart: [.86, .9, .6] } },
-  barberry: { leaves: 92, size: .09, stalk: .006, turn: 1, side: .2, blooms: { many: 22, wide: .02, flower: .014, petal: [.95, .8, .3], heart: [.85, .5, .2] } },
-  youngAspen: { leaves: 26, size: .17, stalk: .08, turn: .9, side: .26 },
-  sallow: { leaves: 34, size: .24, stalk: .02, turn: .8, side: .2 },
+  dogwood: { leaves: 44, size: .165, stalk: .02, turn: .8, side: .28, sprigs: 7, blooms: { many: 5, wide: .07, flower: .017, petal: [.97, .96, .88], heart: [.85, .84, .6] } },
+  spirea: { leaves: 105, size: .08, stalk: .008, turn: .8, side: .28, sprigs: 9, blooms: { many: 20, wide: .05, flower: .016, petal: [.98, .98, .97], heart: [.86, .9, .6] } },
+  barberry: { leaves: 105, size: .08, stalk: .006, turn: 1, side: .25, sprigs: 9, blooms: { many: 22, wide: .02, flower: .014, petal: [.95, .8, .3], heart: [.85, .5, .2] } },
+  youngAspen: { leaves: 34, size: .14, stalk: .07, turn: .9, side: .3, sprigs: 7 },
+  sallow: { leaves: 44, size: .175, stalk: .02, turn: .8, side: .26, sprigs: 7 },
   // `three`: leaves of three leaflets.
   bramble: { leaves: 13, size: .25, stalk: .07, turn: .95, side: .24, three: true, blooms: { many: 7, wide: .035, flower: .03, petal: [.97, .9, .93], heart: [.8, .78, .5] } },
   raspberry: { leaves: 14, size: .25, stalk: .06, turn: .9, side: .24, three: true, blooms: { many: 6, wide: .03, flower: .018, petal: [.95, .96, .9], heart: [.75, .78, .45] } },
-  rhododendron: { leaves: 30, size: .3, stalk: .02, turn: .95, side: .2, blooms: { many: 4, wide: .1, flower: .05, petal: [.88, .48, .68], heart: [.96, .78, .84] } },
+  rhododendron: { leaves: 32, size: .27, stalk: .02, turn: .95, side: .24, sprigs: 6, blooms: { many: 4, wide: .1, flower: .05, petal: [.88, .48, .68], heart: [.96, .78, .84] } },
   ivy: { leaves: 30, size: .22, stalk: .07, turn: 1, side: .22, blooms: { many: 7, wide: .035, flower: .013, petal: [.72, .78, .42], heart: [.5, .58, .25] } },
   creeper: { leaves: 20, size: .28, stalk: .1, turn: 1, side: .22, blooms: { many: 5, wide: .03, flower: .012, petal: [.74, .8, .5], heart: [.5, .58, .3] } },
   hydrangea: { leaves: 28, size: .25, stalk: .07, turn: .95, side: .24, blooms: { many: 3, wide: .11, flower: .026, petal: [.96, .96, .9], heart: [.82, .86, .6] } },
@@ -137,7 +138,7 @@ export const cells = 4
  */
 export function* twigPixels(kind, size, fine, flowers, spent) {
   const blooms = flowers && twigs[kind].blooms, dye = blooms ? rgb(flowers) : [1, 1, 1]
-  const sheet = new Sheet(size), next = random(kind.length*977 + 41), plain = twigs[kind], t = { ...plain, leaves: round(plain.leaves/fine**1.65), size: plain.size*fine, stalk: plain.stalk*fine }, shape = outline(kind), veins = halves[kind].veins, half = size
+  const sheet = new Sheet(size), next = random(kind.length*977 + 41), plain = twigs[kind], t = { ...plain, leaves: round(plain.leaves/fine**(plain.sprigs ? 1.4 : 1.65)), size: plain.size*fine, stalk: plain.stalk*fine }, shape = outline(kind), veins = halves[kind].veins, half = size
   const wood = blooms ? [.4, .32, .25] : flowers ? [.2, .15, .1] : [.5, .42, .36]
   for (let cell = 0; cell < cells; cell++) {
     const ox = (cell & 1)*half, oy = (cell >> 1)*half, m = 4, clip = [ox + m, oy + m, ox + half - m, oy + half - m], at = (x, y) => [ox + x*half, oy + (.5 + y)*half]
@@ -204,13 +205,15 @@ export function* twigPixels(kind, size, fine, flowers, spent) {
       continue
     }
     // Side twigs with leaves along them, and leaves at the end of the stem.
-    const list = [], sides = round(9/fine)
+    const list = [], sides = round(t.sprigs ? t.sprigs/sqrt(fine) : 9/fine), each = t.sprigs && Array.from({ length: sides }, () => ({ long: .55 + .75*next(), turn: .7 + .6*next(), tone: .55 + .5*next(), bend: .9*(next() - .5), at: .6*(next() - .5) }))
+    // From further away a side twig is a bough: its leaves spread out from its line.
+    const loose = t.sprigs ? .55*(1 - fine)**2 : 0
     for (let k = 0; k < t.leaves; k++) {
       const twig = k % sides, last = twig === sides - 1, part = (floor(k/sides) + .5 + .4*(next() - .5))/ceil(t.leaves/sides), side = twig % 2 ? 1 : -1
-      const x = last ? .8 + .2*part : .12 + .86*twig/sides, open = side*(t.turn*(1 - .35*x)), [sx, sy] = stem(x), out = last ? 0 : (t.side + .1)*(1.15 - .6*x)*part
-      const p = [sx + cos(open)*out, sy + sin(open)*out], on = k % 2 ? 1 : -1
+      const own = each?.[twig], x = last ? .8 + .2*part : .12 + .86*(twig + (own?.at ?? 0)*(twig > 0))/sides, open = side*(t.turn*(1 - .35*x))*(own?.turn ?? 1), [sx, sy] = stem(x), out = last ? 0 : (t.side + .1)*(1.15 - .6*x)*(own ? own.long*lerp(.3, 1, part) : part)
+      const way = open + (own ? own.bend*part : 0), p = [sx + cos(way)*out + loose*part*(next() - .5), sy + sin(way)*out + loose*part*(next() - .5)], on = k % 2 ? 1 : -1
       if (!last) sheet.line(at(sx, sy), at(...p), width*.6, width*.35, clip, wood)
-      list.push([...p, (last ? 0 : open) + on*(.75 - .4*part) + .5*(next() - .5), t.size*(.78 + .4*next()), (.7 + .3*next())*(1 - .1*(k % 3 === 0)), next() < .18])
+      list.push([...p, (last ? 0 : open) + on*(.75 - .4*part) + (.5 + 4*loose)*(next() - .5), t.size*(.78 + .4*next()), (.7 + .3*next())*(1 - .1*(k % 3 === 0))*(last ? 1 : own?.tone ?? 1), next() < .18])
     }
     // The leaves beneath are laid first, and are darker.
     list.sort((a, b) => a[4] - b[4])
@@ -219,7 +222,7 @@ export function* twigPixels(kind, size, fine, flowers, spent) {
       const small = flowers && !blooms ? .42 : 1, p = [x + cos(angle)*t.stalk*small, y + sin(angle)*t.stalk*small]
       sheet.line(at(x, y), at(...p), width*.42, width*.34, clip, flowers ? [.45, .5, .2] : [.72, .66, .5])
       if (!flowers || blooms) { if (t.three) for (const s of [-1, 1]) leaf(p[0] - cos(angle)*long*.06, p[1] - sin(angle)*long*.06, angle + s*1.15, long*.8, tone*.94, pale); leaf(...p, angle, long, tone, pale); continue }
-      if (kind === 'cherry') { for (let k = 0; k < 4; k++) bloom(p[0] + .1*(next() - .5), p[1] + .1*(next() - .5), .036 + .01*next(), [.98, .88 + .06*next(), .91], [.66, .36, .3]) }
+      if (kind === 'cherry') { for (let k = 0; k < 3; k++) bloom(p[0] + .08*(next() - .5), p[1] + .08*(next() - .5), .026 + .008*next(), [.98, .88 + .06*next(), .91], [.66, .36, .3]) }
       else if (['oak', 'birch', 'weepingBirch', 'youngBirch', 'youngAspen', 'sallow', 'willow', 'hazel'].includes(kind)) { const egg = kind === 'sallow', wide = width*fine**.65*(egg ? 2.6 : 1), step = .013*fine; let q = p; for (let k = 0; k < (egg ? 4 : 9); k++) { const e = [q[0] + step*cos(angle), q[1] + step*sin(angle) + .003*(next() - .5)]; sheet.line(at(...q), at(...e), wide*(1 + next()), wide*(1 + next()), clip, [.62 + .2*next(), .6 + .12*next(), .22]); q = e } }
       else for (let k = 0; k < 6; k++) bloom(p[0] + .1*(next() - .5), p[1] + .1*(next() - .5), .019, [.74, .8, .25 + .1*next()], [.5, .55, .12])
     }
