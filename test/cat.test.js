@@ -13,7 +13,7 @@ import { dog } from '../src/dog.js'
 import { breeds as dogs } from '../src/dog-body.js'
 import { bodySteps } from '../src/four-legs-body.js'
 import { drain } from '../src/steps.js'
-import { faceOf, portraits } from '../tools/cat-face.js'
+import { faceOf, portraits, profile, sideOf } from '../tools/cat-face.js'
 
 const light = { detail: 'light' }, kinds = Object.keys(breeds).flatMap(breed => Object.keys(ages).map(age => ({ breed, age })))
 const near = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`)
@@ -246,6 +246,11 @@ test('each measured breed has the face that was read from photographs', () => {
     const face = faceOf({ breed })
     for (const [name, want] of Object.entries(portrait)) assert.ok(Math.abs(face[name]/want - 1) < .1, `${breed}: ${name} is ${face[name]}, not ${want}`)
   }
+})
+
+test('a shorthair has the body that was measured on photographs', () => {
+  const side = sideOf()
+  for (const [name, want] of Object.entries(profile)) assert.ok(Math.abs(side[name]/want - 1) < .1, `${name} is ${side[name]}, not ${want}`)
 })
 
 test('a Siamese is dark at the face, ears, legs and tail, and its kitten has a smaller and paler mask', () => {

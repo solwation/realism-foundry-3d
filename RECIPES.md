@@ -5111,7 +5111,7 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 
 | Breed | Height at the withers | Usual coat | Build |
 | --- | --- | --- | --- |
-| `shorthair` | 25 cm | `brown-tabby` | The ordinary house cat |
+| `shorthair` | 25 cm | `brown-tabby` | The ordinary house cat, with short round ears, a deep belly and a full neck |
 | `siamese` | 26 cm | `sealpoint` | Slim, with a long wedge of a head, slanting eyes, large ears set low and a thin tail |
 | `british` | 24 cm | `blue` | Round all over: full cheeks, round eyes, small ears far apart, a thick tail and a dense coat that stands |
 | `maine-coon` | 30 cm | `brown-tabby-and-white` | Large and long, with a square muzzle, tall ears with lynx tufts, a ruff and a bushy tail |
@@ -5134,12 +5134,12 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 
 | Adult, in triangles | `full` | `light` | `distant` |
 | --- | ---: | ---: | ---: |
-| Short coat | 61,300–64,100 | 16,900–17,300 | 4,200–5,900 |
+| Short coat | 58,400–64,100 | 16,900–17,300 | 4,100–5,900 |
 | `british` | 78,300 | 20,800 | 5,800 |
 | Long coat | 62,400–73,300 | 17,700–20,900 | 4,900–6,100 |
 | `sphynx` | 56,700 | 16,200 | 5,800 |
 
-A kitten has about 10,600 to 16,100 at `light` and 3,100 to 6,200 at `distant`. A light or distant cat is at most two draws, a full
+A kitten has about 10,600 to 16,100 at `light` and 2,700 to 6,200 at `distant`. A light or distant cat is at most two draws, a full
 one is three, and `"meshes":"parts"` takes 17 or 18. The coat uses two small textures of 256 pixels. A light shorthair is 1.2 MB as
 a GLB, or 1.6 MB with all clips. In full it is 4.3 MB, and a maine coon 6.5 MB, so use `light` unless the camera comes close.
 
@@ -5152,9 +5152,17 @@ between the pupils, the measured breeds match averages that were read from publi
 | Measure | Portraits | `shorthair` | Portraits | `siamese` |
 | --- | ---: | ---: | ---: | ---: |
 | Width of an open eye | 0.44 | 0.45 | 0.38 | 0.40 |
-| Width of the face below the eyes | 2.31 | 2.46 | 2.24 | 2.33 |
-| Between the tips of the ears | 2.56 | 2.48 | 2.43 | 2.51 |
-| The nose below the line of the eyes | 0.69 | 0.68 | 0.70 | 0.73 |
+| Width of the face below the eyes | 2.31 | 2.47 | 2.24 | 2.33 |
+| Between the tips of the ears | 2.56 | 2.78 | 2.43 | 2.51 |
+| The tips of the ears above the line of the eyes | 1.47 | 1.58 | – | – |
+| The nose below the line of the eyes | 0.69 | 0.69 | 0.70 | 0.73 |
+
+The body was read from four ordinary cats that stand with their side to the camera, in heights of the back:
+
+| Measure | Photographs | `shorthair` |
+| --- | ---: | ---: |
+| Depth of the trunk, halfway between the legs | 0.62 | 0.62 |
+| Width of the middle of the forearm | 0.135 | 0.13 |
 
 `node tools/cat-face.js siamese british` reads the same numbers from the geometry of any breed, and a test keeps these two within a tenth.
 In [cat-body.js](src/cat-body.js) the `head` of a breed is that head with other numbers:

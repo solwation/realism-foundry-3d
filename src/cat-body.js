@@ -4,7 +4,8 @@ import { ease, torsoOf } from './four-legs-body.js'
 // The anatomy of a cat, in centimetres, standing, front along +Z and ground at y = 0.
 // Trunk rows are [z, top, bottom, half width]. Joints are [x, y, z] of the left side.
 // Sizes are typical adults of each breed, with proportions described in RECIPES.md.
-const shorthair = {
+/** What the other breeds are shaped from. */
+const cat = {
   withers: 25, coat: 'brown-tabby', build: .72, bone: .84, muscle: .76, foot: .8, claw: .5, upright: 1, keel: .78,
   trunk: [[-16.6, 21.8, 16.4, 3], [-13.8, 24.4, 14.2, 4.2], [-9, 25.5, 12.6, 4.8], [-4, 25.1, 11.6, 5.1], [1, 24.5, 11.8, 5], [5.5, 24.4, 11.5, 4.9], [9.5, 25, 11.6, 4.5], [12.4, 24.4, 13, 3.7], [14.4, 22.4, 15.4, 2.6]],
   neck: { base: [20, 12.6], joint: [27.6, 17.8], from: [3.9, 5], to: [3.4, 3.6] },
@@ -38,25 +39,31 @@ function grown(b, k) {
 }
 
 export const breeds = {
-  shorthair,
-  siamese: shaped(shorthair, { legs: 1.1, blade: 1.2, wide: .84, deep: .88, coat: 'sealpoint', bone: .72, muscle: .68, foot: .7,
+  // The ordinary house cat, after photographs of cats of no breed: short round ears wide apart, a full neck, a round rump and furry legs.
+  shorthair: shaped({ ...cat,
+    trunk: [[-16.6, 20.6, 15.2, 3.1], [-13.8, 24, 12.6, 4.5], [-9, 25.9, 10.7, 5.1], [-4, 25.7, 10.1, 5.4], [1, 25.1, 10.3, 5.3], [5.5, 24.9, 10.3, 5.1], [9.5, 24.9, 10.9, 4.7], [12.4, 24.1, 12.5, 4], [14.4, 22.4, 15, 2.8]],
+    neck: { base: [19.8, 12.2], joint: [27.6, 17.8], from: [4.5, 5.8], to: [3.9, 4.2] },
+    fore: { ...cat.fore, scapula: [2.1, 23, 8.2] },
+    tail: { ...cat.tail, base: [21.6, -15.6] } },
+  { bone: 1, muscle: .84, foot: .84, loose: 1.13, ear: { length: .62, width: 1.04, apart: 1.02, out: .42, round: .17 }, tail: { length: 27, r: [1.55, 1.05] } }),
+  siamese: shaped(cat, { legs: 1.1, blade: 1.2, wide: .84, deep: .88, coat: 'sealpoint', bone: .72, muscle: .68, foot: .7,
     head: { size: 1.08, width: .88, muzzle: 1.2, drop: .1, cheek: .36, eye: .875, pads: .92, tuck: .35, tilt: .26, open: [.68, .54], brow: .6, dome: -.25 }, ear: { length: .8, width: 1.3, apart: 1.02, out: .1, firm: 1.2 }, tail: { length: 33, r: [1.2, .6] } }),
-  british: shaped(shorthair, { legs: .9, wide: 1.2, deep: 1.1, coat: 'blue', hair: 1.15, plush: .62, lie: .9, bone: 1.02, muscle: .88, foot: .94,
+  british: shaped(cat, { legs: .9, wide: 1.2, deep: 1.1, coat: 'blue', hair: 1.15, plush: .62, lie: .9, bone: 1.02, muscle: .88, foot: .94,
     head: { size: 1.25, width: 1.13, muzzle: .64, cheek: 1.75, eye: 1.02, open: [.74, .6], tilt: .1, dome: .35 }, ear: { length: .6, width: .94, apart: 1.08, out: .14 }, tail: { length: 24, r: [2, 1.5] } }),
-  'maine-coon': shaped(grown(shorthair, 1.2), { long: 1.13, wide: 1.08, coat: 'brown-tabby-and-white', hair: 2.6, loose: 1.3, lie: .5, ruff: 1, bone: 1.12, foot: 1.14,
+  'maine-coon': shaped(grown(cat, 1.2), { long: 1.13, wide: 1.08, coat: 'brown-tabby-and-white', hair: 2.6, loose: 1.3, lie: .5, ruff: 1, bone: 1.12, foot: 1.14,
     head: { size: 1.38, width: .99, muzzle: 1.2, cheek: .75, pads: 1.13, eye: .96, tilt: .24 }, ear: { length: 1, width: 1.1, tuft: 1, apart: .97, out: .06 }, tail: { length: 40, r: [2, 1.9] } }),
-  norwegian: shaped(grown(shorthair, 1.1), { wide: 1.05, coat: 'tuxedo', hair: 2.5, loose: 1.3, lie: .55, ruff: 1, bone: 1, foot: 1,
+  norwegian: shaped(grown(cat, 1.1), { wide: 1.05, coat: 'tuxedo', hair: 2.5, loose: 1.3, lie: .55, ruff: 1, bone: 1, foot: 1,
     head: { size: 1.28, width: .96, muzzle: 1.1, cheek: .55, eye: 1, tilt: .32, open: [.64, .48] }, ear: { length: .88, width: 1.12, tuft: .7, apart: 1.02, out: .14 }, tail: { length: 35, r: [1.9, 1.8] } }),
-  persian: shaped(shorthair, { legs: .74, long: .92, wide: 1.22, deep: 1.1, coat: 'cream', hair: 2.9, loose: 1.3, lie: .6, ruff: 1, bone: .98, foot: .92,
+  persian: shaped(cat, { legs: .74, long: .92, wide: 1.22, deep: 1.1, coat: 'cream', hair: 2.9, loose: 1.3, lie: .6, ruff: 1, bone: .98, foot: .92,
     head: { size: 1.26, width: 1.12, muzzle: .34, drop: .3, set: 1.12, cheek: 1.5, eye: 1.16, open: [.86, .7], tilt: .04, dome: .7, brow: .5 }, ear: { length: .46, width: .84, apart: 1.14, out: .24 }, tail: { length: 20, r: [1.9, 1.9] } }),
-  sphynx: shaped(shorthair, { legs: 1.04, wide: .96, deep: 1, coat: 'bare', hair: 0, bone: .7, muscle: .76, foot: .74,
+  sphynx: shaped(cat, { legs: 1.04, wide: .96, deep: 1, coat: 'bare', hair: 0, bone: .7, muscle: .76, foot: .74,
     head: { size: 1.08, width: .92, muzzle: .96, cheek: .8, eye: 1.06, tilt: .3, open: [.68, .54], brow: .8 }, ear: { length: 1.1, width: 1.36, apart: 1, out: .12 }, tail: { length: 29, r: [1, .42] } })
 }
 
 /** A kitten of about eight weeks: short legs, a round belly, a large head with large eyes and a short pointed tail. */
 function kitten(b) {
   const small = grown(b, .5), legs = shaped(small, { legs: .74, wide: 1.16, deep: 1.1 }), h = b.head, hair = b.hair > 1 ? 1 + (b.hair - 1)*.5 : b.hair
-  return { ...legs, ...hair !== undefined && { hair }, young: 1, bone: small.bone*1.12, foot: small.foot*1.14, head: { ...h, size: h.size*.72, width: 1 + (h.width - 1)*.6, muzzle: Math.min(.3 + h.muzzle*.4, h.muzzle), cheek: .6 + .25*h.cheek, eye: 1.16, dome: .8, brow: .35, low: .22, drop: .6*(h.drop ?? 1), set: 1.04*(h.set ?? 1), tilt: (h.tilt ?? .17)*.5, open: [.8, .64] },
+  return { ...legs, ...b.loose < 1.2 && { loose: 1.2 }, ...hair !== undefined && { hair }, young: 1, bone: small.bone*1.12, foot: small.foot*1.14, head: { ...h, size: h.size*.72, width: 1 + (h.width - 1)*.6, muzzle: Math.min(.3 + h.muzzle*.4, h.muzzle), cheek: .6 + .25*h.cheek, eye: 1.16, dome: .8, brow: .35, low: .22, drop: .6*(h.drop ?? 1), set: 1.04*(h.set ?? 1), tilt: (h.tilt ?? .17)*.5, open: [.8, .64] },
     neck: { ...legs.neck, joint: [legs.neck.joint[0] + .6, legs.neck.joint[1] - .8], from: legs.neck.from.map(v => v*1.12), to: legs.neck.to.map(v => v*1.3) },
     ear: { ...b.ear, length: b.ear.length*.86, width: b.ear.width*.9, apart: b.ear.apart*1.1, out: (b.ear.out ?? .1) + .12 }, tail: { ...legs.tail, length: small.tail.length*.8, r: [small.tail.r[0]*1.15, Math.max(.26, small.tail.r[1]*.6)], up: [.25, .7, .95, 1.05, 1.1, 1] } }
 }
@@ -127,7 +134,7 @@ export function partsOf(b, thicker = 1) {
   const E = ear.length*H, F = ear.width*H, A = ear.apart*W, L = ear.out ?? .1, root = 2.05, lean = .3 + L, u = [-1, .3 + L, .5]
   // A coarse skin would break through a short, wide ear of the usual thickness, so `firm` makes that one thicker.
   const row = (x, up, z, half, thick, cup) => ({ at: [x*A + up*E*lean, y(root) + up*E, zc(z)], across: u, half: half*F, thick, cup })
-  const shell = shellOf([row(2.4, -.8, 3.1, 1.62, 2, .7), row(2.45, .8, 3, 1.66, 1.25, 1), row(2.45, 2.3, 2.95, 1.25, 1, 1.05), row(2.42, 3.6, 2.95, .74, .85, .9), row(2.4, 4.7, 3, .06, .5, .4)], .19*(thicker > 1 ? thicker*(ear.firm ?? 1) : 1)*H, .62)
+  const shell = shellOf([row(2.4, -.8, 3.1, 1.62, 2, .7), row(2.45, .8, 3, 1.66, 1.25, 1), row(2.45, 2.3, 2.95, 1.25, 1, 1.05), row(2.42, 3.6, 2.95, .74 + .35*(ear.round ?? 0), .85, .9), row(2.4, 4.7, 3, .06 + (ear.round ?? 0), .5, .4)], .19*(thicker > 1 ? thicker*(ear.firm ?? 1) : 1)*H, .62)
   on(shell, .5, thicker > 1 ? .095 : .085, { region: 'ear', bone: (x, py, z) => {
     const v = py - o[1], w = z - o[2], up = (Math.cos(pitch)*v - Math.sin(pitch)*w - y(root))/E, a = ease(up, .1, 1.1), e = ease(up, 1.6, 3.2)
     return [['Head', 1 - a], ['Ear', a*(1 - e)], ['EarTip', a*e]]

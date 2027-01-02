@@ -3,14 +3,14 @@ import { bump, clamp, ease, noise } from './fur.js'
 // Colours of the cats' coats. Stripes and points are worked out at every vertex and hair, so no coat needs a picture.
 const dark = { nose: 0x2a2120, eye: 0x9c9a3c, claw: 0xb9aa9c, rim: 0x1d1615, pinna: 0xb58a7e }
 const pink = { nose: 0xa87c74, eye: 0xa9a648, claw: 0xd9cabf, rim: 0x8a5a52, pinna: 0xc99c8f }
-const brick = { nose: 0x805449, eye: 0x9d9042, claw: 0xb9aa9c, rim: 0x2c201c, pinna: 0xbd9081 }
-const brown = [['under', 0xb59b77, .8], ['stripes', 0x2a211b, .86], ['cheeks', 0xcdbb9c, .7], ['lips', 0xe6dccb, .9], ['freckles', 0x2a211b, .6]]
+const brick = { nose: 0x805449, eye: 0x8e8a4c, claw: 0xb9aa9c, rim: 0x2c201c, pinna: 0xa68678 }
+const brown = [['under', 0xb39a78, .75], ['bridge', 0x94664a, .6], ['stripes', 0x241d18, .9], ['cheeks', 0xbca98a, .5], ['lips', 0xe6dccb, .9], ['freckles', 0x2a211b, .6]]
 const white = ['belly', 'chest', 'socks', 'muzzle', 'blaze'].map(name => [name, 0xf1ede5])
 /** Each coat is a ground colour with layers on top. `eye` is the eye colour that usually goes with it. */
 export const coats = {
-  'brown-tabby': { ...brick, base: 0x7f6950, layers: brown },
-  'brown-tabby-and-white': { ...brick, base: 0x7f6950, layers: [...brown, ...white] },
-  'silver-tabby': { ...brick, eye: 0x7f9a52, base: 0xa3a19c, layers: [['under', 0xcfccc5, .8], ['stripes', 0x1f1e1f, .92], ['cheeks', 0xdedbd4, .7], ['lips', 0xeeebe4, .9], ['freckles', 0x1f1e1f, .6]] },
+  'brown-tabby': { ...brick, ticked: 1, base: 0x8d7a61, layers: brown },
+  'brown-tabby-and-white': { ...brick, ticked: .8, base: 0x7b6852, layers: [...brown, ...white] },
+  'silver-tabby': { ...brick, ticked: 1, eye: 0x7f9a52, base: 0xb0aea9, layers: [['under', 0xcfccc5, .8], ['stripes', 0x1f1e1f, .92], ['cheeks', 0xdedbd4, .7], ['lips', 0xeeebe4, .9], ['freckles', 0x1f1e1f, .6]] },
   'red-tabby': { ...pink, eye: 0xb98a2c, base: 0xb98353, layers: [['under', 0xdcae78, .8], ['stripes', 0x8d5029, .8], ['cheeks', 0xe6c79c, .7], ['lips', 0xf1e2cb, .9]] },
   'red-tabby-and-white': { ...pink, eye: 0xb98a2c, base: 0xb98353, layers: [['under', 0xdcae78, .8], ['stripes', 0x8d5029, .8], ...white] },
   black: { ...dark, eye: 0xc0982a, base: 0x141213, layers: [['belly', 0x1c1818, .6]] },
@@ -32,26 +32,28 @@ const edge = (v, soft) => ease(v, -soft, soft)
 /** One dark band for every step of t, `share` of it wide. */
 const band = (t, share, soft = .16) => edge(Math.cos(2*Math.PI*t) - Math.cos(Math.PI*share), soft*2)
 const body = p => p.trunk + p.arm + p.thigh - p.arm*p.trunk - p.thigh*p.trunk
-/** A mackerel tabby: a dark line along the back, ribs down the sides, rings on legs and tail, an M on the brow.
- * Long hair draws the lines out, so there they are broader and fewer. */
+/** An ordinary tabby: a dark line along the back, thin broken lines down the sides that fade on the flank, bold bars on
+ * shoulder, thigh and legs, open rings round the chest, a ringed tail with a dark tip, and an M with fine lines on the brow.
+ * Long hair draws the lines out, and a coarse skin cannot hold thin ones, so there they are broader and fewer. */
 function stripes(p) {
-  const [x, y, z] = p.at, wave = .2*noise(x/5, y/5, z/5) + .06*p.n, side = Math.abs(x), far = p.long > 1.5 ? 1.4 : 1, more = p.long > 1.5 ? .16 : 0
-  const flank = clamp(body(p)), h = p.height
-  const spine = Math.max(flank, p.neck)*ease(h, .88, .99)*(1 - ease(side + .25*p.n, .55, 1.1))
-  const gaps = .5 + .5*ease(noise(x/3 + 7, y/3, z/2.2), -.4, -.15)
-  const ribs = flank*band((z + .16*(y - 20))/2.7/far + wave/far, .44 + more - .14*ease(1 - h, .2, .9), .1)*ease(h + .05*p.n, .16, .4)*gaps
-  const rings = p.leg*band(y/2.4/far + .6*wave, .4 + more, .1)*ease(p.knee, .12, .35)*(1 - .8*p.inside)*gaps
-  const tail = p.tail*Math.max(band(p.tailAt*6.5/far + .3*wave, .45 + .5*more, .1), ease(p.tailAt, .86, .93), .75*ease(p.up, .2, .8))
-  const collar = p.neck*(1 - p.trunk*.6)*band((p.hz + .4*p.hy)/2.5/far + wave/far, .38 + more, .1)*ease(p.hy, -4, -1)*ease(side + .4*p.n, 1.2, 2.2)
-  const X = side/p.face, Y = p.hy/p.face, Z = p.hz/p.face, line = (d, r) => 1 - ease(Math.abs(d), .55*r, 1.25*r), n = .07*p.n
+  const [x, y, z] = p.at, side = Math.abs(x), long = p.long > 1.5 || p.broad, far = long ? 1.4 : 1, more = long ? .16 : 0, h = p.height
+  const wave = .32*noise(x/6 + 2, y/6, z/6) + .08*p.n, flank = clamp(body(p)), limb = clamp(p.arm + p.thigh)
+  const spine = Math.max(flank, p.neck)*ease(h, .84, .98)*(1 - ease(side + .35*p.n, .5, 1.5))*(.75 + .25*p.n)
+  // Each line breaks into pieces, so that it reads as a row of dashes, and it is faintest in the middle of the side.
+  const broken = ease(noise(x/3 + 7, y/2.4, z/1.9) + .25*p.fine, -.34, .12), strength = long ? .95 : .62 + .2*ease(h, .6, .9) + .38*limb
+  const ribs = flank*band((z + (.16 + .22*limb)*(y - 20))/2.3/far + wave/far, .42 + more - .1*ease(1 - h, .2, .9), .13)*ease(h + .05*p.n, .12, .38)*(.12 + .88*broken)*strength
+  const rings = p.leg*band(y/1.9/far + .8*wave + .05*z, .44 + more, .12)*ease(p.knee, .1, .32)*(1 - .85*p.inside)*(.35 + .65*broken)
+  const tail = p.tail*Math.max(.8*band(p.tailAt*7.5/far + .3*wave, .45 + .5*more, .14), ease(p.tailAt, .84, .92), .8*ease(p.up, .2, .8))
+  const collar = p.neck*(1 - p.trunk*.6)*band((p.hz + .55*p.hy)/3/far + .8*wave/far, .34 + more, .1)*ease(p.hy, -3, -1)*ease(side + .4*p.n, .8, 1.8)
+  const X = side/p.face, Y = p.hy/p.face, Z = p.hz/p.face, line = (d, r) => 1 - ease(Math.abs(d), .5*r, 1.3*r), n = .1*p.n + .04*p.fine
   // A line from (x0, y0) to (x1, y1) as seen from the front.
   const drawn = (x0, y0, x1, y1, r) => { const dx = x1 - x0, dy = y1 - y0, t = clamp(((X - x0)*dx + (Y - y0)*dy)/(dx*dx + dy*dy)); return line(Math.hypot(X - x0 - t*dx, Y - y0 - t*dy) + n, r) }
-  // The M stands on the brow: a leg above each eye and a V down between them. From its tops, lines run back between the ears.
-  const back = ease(5.9 - Z, .2, 1.3), mark = Math.max(drawn(1.3, 2.05, 1.12, 2.95, .17), drawn(1.12, 2.95, .16, 2.2, .16))
-  const crown = back*Math.max(line(X - .34 + n, .2), line(X - .98 + n, .2), .8*line(X - 1.66 + n, .17))*ease(Y, 2.2, 2.7)
-  const brow = p.head*Math.max(mark*ease(Z, 2.5, 3.6), crown)*(1 - ease(X, 2.3, 2.8))*ease(Z, .2, 1.4)
+  // Above each eye stands a leg of the M. Between them two pairs of fine lines run up from the brow and back over the crown.
+  const back = ease(5.9 - Z, .2, 1.3), mark = Math.max(drawn(1.7, 1.75, 1.4, 2.75, .25), drawn(1.4, 2.75, .8, 2.1, .22), drawn(.28, 1.6, .32, 3.1, .2), drawn(.8, 1.35, .95, 3.1, .24))
+  const crown = back*Math.max(line(X - .32 + n, .22), line(X - .97 + n, .25), .85*line(X - 1.65 + n, .22))*ease(Y, 2.2, 2.7)
+  const brow = p.head*Math.max(mark*ease(Z, 2.5, 3.6), crown)*(1 - ease(X, 2.3, 2.8))*ease(Z, .2, 1.4)*(.75 + .25*ease(noise(x*1.4, y*1.4, z*1.4 + 3), -.3, .1))
   // Two lines from the corner of the eye across the cheek, and a short dark one from the inner corner down beside the nose.
-  const cheek = p.head*Math.max(ease(X, 2.2, 2.6)*(1 - ease(Z, 5.3, 5.9))*Math.max(line(Y - .62 + .14*(5.4 - Z) + n, .17), line(Y + .75 - .02*(5.4 - Z) + n, .18), .8*line(Y + 1.75 + n, .2)*ease(4 - Z, 0, 1)), .55*drawn(.78, .55, .6, -.15, .12)*ease(Z, 5.8, 6.6))
+  const cheek = p.head*Math.max(ease(X, 2.1, 2.5)*(1 - ease(Z, 5.3, 5.9))*Math.max(line(Y - .62 + .14*(5.4 - Z) + n, .27), line(Y + .75 - .02*(5.4 - Z) + n, .25), .8*line(Y + 1.75 + n, .22)*ease(4 - Z, 0, 1)), .55*drawn(.78, .55, .6, -.15, .12)*ease(Z, 5.8, 6.6))
   return Math.max(spine, ribs, rings, tail, collar, brow, cheek, .55*p.ear)
 }
 /** The dark of a Siamese: ears, tail and legs, a stripe down the bridge, a ring round each eye, and the whole muzzle. */
@@ -71,8 +73,10 @@ export const masks = {
   under: p => Math.max(p.trunk*(1 - ease(p.height + .08*p.n, .1, .45)), p.inside*p.leg, p.throat, .6*p.inner),
   back: p => Math.max(p.trunk*ease(p.height + .08*p.n, .55, .95), .6*p.thigh, .8*p.tail),
   cheeks: p => p.head*ease(p.hz/p.face, 3.2, 5.6)*(1 - ease(p.hy/p.face + .1*p.n, .2, .9)),
-  // Lips and chin, and a pale ring around the eyes.
-  lips: p => Math.max(p.head*ease(p.hz/p.face, 6.6, 7.3)*(1 - ease(p.hy/p.face + .1*p.n, -.75, -.25)), .4*p.head*p.socket*(1 - ease(p.hz/p.face, 6.9, 7.4))),
+  // The edge of the upper lip, the chin, and a pale ring around the eyes.
+  lips: p => Math.max(p.head*ease(p.hz/p.face, 5.6, 6.9)*(1 - ease(p.hy/p.face + .12*p.n + .05*p.fine, -1.5, -.75)), .45*p.head*p.socket*(1 - ease(p.hz/p.face, 6.9, 7.4))),
+  // A warmer bridge of the nose.
+  bridge: p => p.head*ease(p.hz/p.face, 5.9, 7)*(1 - ease(Math.abs(p.at[0])/p.face + .1*p.n, .4, .85))*(1 - ease(-p.hy/p.face, .5, 1)),
   // Dark spots in rows where the whiskers grow.
   freckles: p => { const X = Math.abs(p.at[0])/p.face, Y = p.hy/p.face, Z = p.hz/p.face; return p.head*ease(X, .95, 1.15)*ease(Z, 6.4, 6.9)*ease(-Y, 1.15, 1.35)*(1 - ease(-Y, 2, 2.2))*ease(Math.cos(2*Math.PI*(Y + 1.4)/.27), .1, .8)*ease(Math.cos(2*Math.PI*Z/.36), -.5, .5) },
   ears: p => p.ear,

@@ -1,14 +1,18 @@
-// Reads a cat's face from its geometry the way it was read from photographs: from in front and a little above,
-// in distances between the pupils. Usage: node tools/cat-face.js [breed …]
+// Reads a cat's face and body from its geometry the way they were read from photographs: the face from in front and a
+// little above, in distances between the pupils, and the standing body from the side, in heights of its back. Usage: node tools/cat-face.js [breed …]
 import { pathToFileURL } from 'node:url'
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { cat } from '../src/cat.js'
 
-/** Averages over upright portraits in the Oxford-IIIT Pet set, as measured for issues #433 and #436. */
+/** Averages over upright portraits in the Oxford-IIIT Pet set, as measured for issues #433 and #436. `rise` is the height of the
+ * ear tips over the eyes of four house cats (COCO 2017: 1.41, 1.43, 1.44 and 1.58), as measured for issue #435. */
 export const portraits = {
-  shorthair: { eye: .44, face: 2.31, ears: 2.56, nose: .69 },
+  shorthair: { eye: .44, face: 2.31, ears: 2.56, rise: 1.47, nose: .69 },
   siamese: { eye: .38, face: 2.24, ears: 2.43, nose: .7 }
 }
+/** Averages over four standing house cats from the side (COCO 2017, issue #435): the depth of the trunk halfway between the
+ * legs (.55, .60, .64 and .70) and the width of the middle of the forearm (.12, .13, .13 and .16). */
+export const profile = { depth: .62, forearm: .135 }
 
 // Only the triangles round the eye, as plain points in the world, so that the rays have little to meet.
 function patch(m, at) {
@@ -20,7 +24,7 @@ function patch(m, at) {
   return Object.assign(new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(P, 3)), new MeshBasicMaterial({ side: DoubleSide })), { name: m.name })
 }
 
-/** The widths of an open eye, the face below the eyes and the ear tips, and the nose below the line of the eyes, all in pupil distances. `pupils` is that distance in centimetres. */
+/** The widths of an open eye, the face below the eyes and the ear tips, how high the ear tips stand, and the nose below the line of the eyes, all in pupil distances. `pupils` is that distance in centimetres. */
 export function faceOf(options = {}, above = 22, far = 1.5) {
   const { root, joints } = cat({ ...options, detail: 'full', meshes: 'parts' }), get = name => root.getObjectByName(name), v = new Vector3()
   root.updateMatrixWorld(true)
@@ -52,7 +56,18 @@ export function faceOf(options = {}, above = 22, far = 1.5) {
     ray.setFromCamera(new Vector2(lx + i*step*P, ly + j*.03*P), camera)
     if (ray.intersectObjects(near, false)[0]?.object.name === 'EyeLeft') [from, to] = [Math.min(from, i), Math.max(to, i)]
   }
-  return { pupils: 100*left.distanceTo(right), eye: (to - from + 1)*step, face: 2*face/P, ears: 2*tip/P, nose: (ly - nose/count)/P }
+  return { pupils: 100*left.distanceTo(right), eye: (to - from + 1)*step, face: 2*face/P, ears: 2*tip/P, rise: (top - ly)/P, nose: (ly - nose/count)/P }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) for (const breed of process.argv.length > 2 ? process.argv.slice(2) : ['shorthair']) console.log(breed, Object.entries(faceOf({ breed })).map(([name, x]) => `${name} ${x.toFixed(2)}`).join(', '))
+/** The depth of the standing trunk and the width of the forearm, both in heights of the back. */
+export function sideOf(options = {}) {
+  const { root, joints } = cat({ ...options, detail: 'full', meshes: 'parts' }), coat = root.getObjectByName('Coat'), v = new Vector3(), points = []
+  root.updateMatrixWorld(true)
+  for (let i = 0; i < coat.geometry.attributes.position.count; i++) points.push(coat.getVertexPosition(i, v).applyMatrix4(coat.matrixWorld).toArray())
+  const at = name => joints[name].getWorldPosition(new Vector3()), elbow = at('ForearmLeft'), wrist = at('WristLeft'), z = (wrist.z + at('HockLeft').z)/2, y = (elbow.y + wrist.y)/2
+  const range = (list, k) => { const all = list.map(p => p[k]); return [Math.min(...all), Math.max(...all)] }
+  const [bottom, top] = range(points.filter(p => Math.abs(p[2] - z) < .008), 1), [back, front] = range(points.filter(p => p[0] > 0 && Math.abs(p[1] - y) < .006 && Math.abs(p[2] - (elbow.z + wrist.z)/2) < .04), 2)
+  return { depth: (top - bottom)/top, forearm: (front - back)/top }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) for (const breed of process.argv.length > 2 ? process.argv.slice(2) : ['shorthair']) console.log(breed, Object.entries({ ...faceOf({ breed }), ...sideOf({ breed }) }).map(([name, x]) => `${name} ${x.toFixed(2)}`).join(', '))

@@ -9,7 +9,7 @@ import { never } from './steps.js'
 const mix = (a, b, t) => a + (b - a)*t, unit = v => { const l = Math.hypot(...v); return v.map(x => x/l) }
 
 /** Where a point lies in the animal's own proportions, for the pattern and the hair. */
-function surveyor(b, frame) {
+function surveyor(b, frame, broad = false) {
   const { S, W, N, D } = frame.size, T = b.build, { o, pitch } = frame, c = Math.cos(pitch), s = Math.sin(pitch), rows = b.trunk, first = rows[0][0], last = rows.at(-1)[0], { fore, hind } = b, C = T/.72 // a cat of ordinary size measures its stripes in centimetres
   const at = (z, k) => { let i = 0; while (i < rows.length - 2 && z > rows[i + 1][0]) i++; return mix(rows[i][k], rows[i + 1][k], clamp((z - rows[i][0])/(rows[i + 1][0] - rows[i][0]))) }
   const jawC = Math.cos(frame.open), jawS = Math.sin(frame.open), stop = frame.zz(9.6), tip = frame.zz(18.6), near = b.head.size ? .74*frame.R : 1
@@ -17,7 +17,7 @@ function surveyor(b, frame) {
     const v = y - o[1], w = z - o[2]
     let hy = c*v - s*w, hz = s*v + c*w
     if (region === 'jaw') { const a = hy - frame.jawLocal[1], d = hz - frame.jawLocal[2]; hy = frame.jawLocal[1] + jawC*a - jawS*d; hz = frame.jawLocal[2] + jawS*a + jawC*d }
-    const n = noise(x/2.4/T, y/2.4/T, z/2.4/T)*.7 + noise(x/T + 9, y/T, z/T)*.4, p = { x: x/(7*T), n, fine: noise(x*2.6/T, y*2.6/T + 5, z*2.6/T), at: [x/C, y/C, z/C], face: b.head.size ?? S, long: b.hair ?? 1, inside: 0, trunk: 0, neck: 0, head: 0, ear: 0, arm: 0, thigh: 0, leg: 0, tail: 0, tailAt: 0, inner: 0, throat: 0, socket: 0, brow: 0 }
+    const n = noise(x/2.4/T, y/2.4/T, z/2.4/T)*.7 + noise(x/T + 9, y/T, z/T)*.4, p = { x: x/(7*T), n, fine: noise(x*2.6/T, y*2.6/T + 5, z*2.6/T), at: [x/C, y/C, z/C], face: b.head.size ?? S, long: b.hair ?? 1, broad, inside: 0, trunk: 0, neck: 0, head: 0, ear: 0, arm: 0, thigh: 0, leg: 0, tail: 0, tailAt: 0, inner: 0, throat: 0, socket: 0, brow: 0 }
     const isFore = z > (first + last)/2, limb = isFore ? fore : hind
     p.height = (y - at(z, 2))/(at(z, 1) - at(z, 2))
     p.along = (z - first)/(last - first)
@@ -189,16 +189,19 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   if (made && (made.detail !== detail || kind.skinOf({ ...o, ...made }) !== which)) throw RangeError(`Expected the skin of a ${which} in ${detail} detail`)
   const { position, normal, index, lists, from: starts, joints, weights } = made ?? (yield* skinFor(kind, b, which, detail, spent)), { parts, frame } = kind.partsOf(b, coarse(detail)), scale = .01*size, count = starts.length - 1
   const rig = rigOf(b, frame, scale, kind.lithe), T = b.build
-  const survey = surveyor(b, frame), paint = painter(colours, kind.masks), rgb = new Float32Array(count*3), owner = new Array(count), places = new Array(count), dim = new Float32Array(count), bareAt = new Float32Array(count)
+  const survey = surveyor(b, frame, light), paint = painter(colours, kind.masks), rgb = new Float32Array(count*3), owner = new Array(count), places = new Array(count), dim = new Float32Array(count), bareAt = new Float32Array(count)
   const rim = new Color(colours.rim).toArray(), leather = new Color(colours.nose).toArray(), gum = new Color(0x7d4341).toArray(), pinna = new Color(colours.pinna ?? 0xb98472).toArray()
   const gumPart = parts.find(p => p.region === 'gum'), nosePart = parts.find(p => p.region === 'nose'), muzzlePart = parts.find(p => p.region === 'muzzle'), holePart = parts.find(p => p.hole), jawPart = nosePart?.shield && parts.find(p => p.region === 'jaw'), black = [.006, .004, .004]
+  const thin = far && colours.layers.some(([mask]) => mask === 'stripes'), step = T/.72
+  const meanOf = (x, y, z, region, middle) => [[step, 0], [-step, 0], [0, step], [0, -step]].map(([v, w]) => paint(survey(x, y + v, z + w, region))).reduce((sum, c) => sum.map((v, j) => v + c[j]/5), middle.map(v => v/5)).map(v => v*(colours.ticked ? .8 : 1)) // the banded hair map it lacks is darker
   for (let i = 0; i < count; i++) {
     if (spent()) yield
     const x = position[3*i], y = position[3*i + 1], z = position[3*i + 2], ax = Math.abs(x)
     let best = Infinity, part
     for (let q = starts[i]; q < starts[i + 1]; q++) { const d = Math.abs(parts[lists[q]].d(ax, y, z)); if (d < best) { best = d; part = parts[lists[q]] } }
     const region = owner[i] = part.region, p = places[i] = survey(x, y, z, region)
-    let c = paint(p)
+    // A coarse skin carries the mean of the thin lines around each vertex, not whichever it happens to hit.
+    let c = thin ? meanOf(x, y, z, region, paint(p)) : paint(p)
     const over = (to, k) => { if (k > 0) c = c.map((v, n) => mix(v, to[n], clamp(k))) }
     const nosy = nosePart.shield ? ease(-nosePart.d(ax, y, z), -.1*frame.R, -.03*frame.R) : /nose|muzzle/.test(region) ? ease(muzzlePart.d(ax, y, z) - nosePart.d(ax, y, z), -.1, .22) : 0
     if (region === 'nose') { over(rim, .5); over(leather, nosy); if (holePart) over(black, ease(-holePart.d(ax, y, z), -.09*frame.R, .01)) }
@@ -322,7 +325,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   root.add(rig.joints.Hips)
   // Three.js draws the material made first, first. Long hair hides most of the skin, which then costs nothing to draw.
   const fur = new MeshPhysicalMaterial({ name: 'Fur', vertexColors: true, roughness: mix(.7, .55, gloss), specularIntensity: mix(.28, .34, gloss) })
-  const hair = new MeshPhysicalMaterial({ name: 'Coat', vertexColors: true, roughness: long > 1 ? .8 : mix(.6, .48, sheen), specularIntensity: long > 1 ? .28 : mix(.28, kind.sleek ? .42 : .34, sheen), anisotropy: long > 1 ? 0 : .8*sheen, ...(bald ? skinMaps() : hairMaps()) })
+  const hair = new MeshPhysicalMaterial({ name: 'Coat', vertexColors: true, roughness: long > 1 ? .8 : mix(.6, .48, sheen), specularIntensity: long > 1 ? .28 : mix(.28, kind.sleek ? .42 : .34, sheen), anisotropy: long > 1 ? 0 : .8*sheen, ...(bald ? skinMaps() : hairMaps(colours.ticked === 1)) })
   hair.normalScale.setScalar(long > 1 ? .4 : .75)
   if (bald) Object.assign(hair, { roughness: .58, specularIntensity: .5 }).normalScale.setScalar(.28)
   const coatMesh = yield* build(true, 'Coat', hair, !far), skin = yield* build(false, 'Skin', new MeshStandardMaterial({ name: 'Bare skin', vertexColors: true, roughness: .45 }))
@@ -459,7 +462,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       const l = lengthOf*long*Math.sqrt(T)*(.6 + .7*next()), lift = .07 + .11*next()
       wide.crossVectors(n, flow).multiplyScalar(mix(kind.lithe ? .045 : .065, .04, gloss)*Math.sqrt(T)*(far ? 3.5 : light ? 1.5 : 1)*(.7 + .6*next()))
       flow.addScaledVector(wide, (next() - .5)*3)
-      const tone = (kind.lithe ? .7 : .82) + (kind.lithe ? .6 : .36)*next(), root = at.clone().addScaledVector(n, -.05)
+      const mark = next(), ticked = colours.ticked && which !== 'head' ? colours.ticked*(1 - ease(Math.min(...own), .3, .6)) : 0, tone = mix((kind.lithe ? .7 : .82) + (kind.lithe ? .6 : .36)*mark, mark < .4 ? .35 + .5*mark : 1.05 + .9*mark, ticked), root = at.clone().addScaledVector(n, -.05)
       // A coarse triangle can bridge a hollow at a joint or cut through a corner.
       // Skip strands whose roots would miss the smooth skin there.
       if (Math.abs(whole(root.x, root.y, root.z, lists.subarray(starts[v], starts[v + 1]))) > (light ? .5 : .2)) continue

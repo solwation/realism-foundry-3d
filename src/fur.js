@@ -19,26 +19,28 @@ export function painter(coat, masks) {
 }
 
 /** One hair over those that already lie there. */
-function lay(s, height, tone, n) {
+function lay(s, height, tone, n, ticked) {
   for (let j = 0; j < s.l; j++) {
     const t = j/s.l, x = s.x + s.lean*j + s.bow*t*t, w = s.w*(1 - .85*t*t)*Math.min(1, 6*t + .3), row = (Math.floor(s.y + j) % n + n) % n*n, least = s.top*(.72 + .28*t)
     for (let i = Math.floor(x - w - 1); i <= x + w + 1; i++) {
       const d = Math.abs(i - x)/w
       if (d >= 1) continue
       const k = row + (i % n + n) % n, h = least + .16*Math.sqrt(1 - d*d) - .14*t*t
-      if (h > height[k]) { height[k] = h; tone[k] = .56 + .36*(s.t*.5 + .5*t) + .1*(1 - d) }
+      if (h > height[k]) { height[k] = h; tone[k] = ticked ? (.5 + .42*ease(t, .36, .5) - .78*ease(t, .66, .82)) + .22*s.t + .08*(1 - d) : .56 + .36*(s.t*.5 + .5*t) + .1*(1 - d) }
     }
   }
 }
 
-let maps, folds
-/** Lying hairs, as a tile that repeats: a shade map and a relief. Hairs run along V. */
-export function hairMaps() {
-  if (maps) return maps
+const maps = {}
+let folds
+/** Lying hairs, as a tile that repeats: a shade map and a relief. Hairs run along V.
+ * `ticked` hairs are banded, pale below a dark tip, as on a wild coat. */
+export function hairMaps(ticked = false) {
+  if (maps[ticked]) return maps[ticked]
   const n = 256, next = random(2801), height = new Float32Array(n*n), tone = new Float32Array(n*n).fill(.5)
   const strands = Array.from({ length: 2600 }, (_, i) => ({ x: next()*n, y: next()*n, l: 45 + 60*next(), w: 1.2 + 1.5*next(), lean: (next() - .5)*.34, bow: (next() - .5)*9, top: .25 + .75*i/2600, t: next() }))
-  for (const s of strands) lay(s, height, tone, n)
-  return maps = tiles(n, height, tone, 'Hair')
+  for (const s of strands) lay(s, height, tone, n, ticked)
+  return maps[ticked] = tiles(n, height, tone, ticked ? 'Ticked hair' : 'Hair', ticked)
 }
 /** Bare skin as a tile that repeats: soft folds across the body, with fine pores and down. */
 export function skinMaps() {
@@ -55,13 +57,13 @@ export function skinMaps() {
   for (let i = 0; i < n*n; i++) height[i] = clamp(.95 + .5*height[i] - .05*next())
   return folds = tiles(n, height, tone, 'Skin')
 }
-function tiles(n, height, tone, name) {
+function tiles(n, height, tone, name, ticked) {
   const colour = new Uint8Array(n*n*4), relief = new Uint8Array(n*n*4)
   for (let j = 0; j < n; j++) {
     const up = (j + n - 1) % n*n, down = (j + 1) % n*n
     for (let i = 0; i < n; i++) {
       const k = j*n + i, to = 4*k, dx = (height[j*n + (i + n - 1) % n] - height[j*n + (i + 1) % n])*1.5, dy = (height[up + i] - height[down + i])*.8, l = Math.hypot(dx, dy, 1)
-      colour[to] = colour[to + 1] = colour[to + 2] = Math.round(255*(.62 + .38*clamp(1.15*height[k]*tone[k]*1.5 - .22)))
+      colour[to] = colour[to + 1] = colour[to + 2] = Math.round(255*(ticked ? .34 + .66*clamp(.25 + .75*tone[k])*clamp(.5 + .6*height[k]) : .62 + .38*clamp(1.15*height[k]*tone[k]*1.5 - .22)))
       relief[to] = Math.round(127.5 + 127.5*dx/l); relief[to + 1] = Math.round(127.5 + 127.5*dy/l); relief[to + 2] = Math.round(127.5 + 127.5/l)
       colour[to + 3] = relief[to + 3] = 255
     }
