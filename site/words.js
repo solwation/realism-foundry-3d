@@ -634,7 +634,7 @@ right-classic: Höger, klassisk | right-square: Höger, fyrkantig | right-sport:
 two-tone: Tvåfärgad | colour-block: Färgfält | rolled: Uppkavlade | elbow: Till armbågen | zip: Dragkedja | jacket: Som jackan | waistcoat: Som västen | tie: Som slipsen | peaked: Spetsiga | wing: Snibbkrage | buttons: Knappar | loop: Ögla | trousers: Byxor | wide: Vida | shorts: Shorts
 skirt: Kjol | dress: Klänning | cloth: Tyg | crossed: Korslagda | mascara: Mascara | liner: Eyeliner | mascara-liner: Mascara och eyeliner | strong: Kraftig | trainers: Gymnastikskor | heels: Klackskor | boots: Kängor | sandals: Sandaler | ramp: Ramp | step: Trappsteg | seat: Sits
 apart: Isär | left-knee: Vänster ben över | right-knee: Höger ben över | left-ankle: Vänster fotled på knät | right-ankle: Höger fotled på knät | floor: På golvet | left-mug: Mugg i vänster | right-mug: Mugg i höger | humanoid: Människa | live: Levande
-jacket.blazer: Kavaj | stand.bar: Bar | tie.bow: Fluga | tie.tie: Slips | legs.crossed: Korslagda | hands.brass: Mässing | pose.perch: Sitter | pose.rest: Vilar | pose.walk: Går | waistcoat.peaked: Spetsiga slag | style.plain: Enkel | word.default: Standard | liquid.wine: Vin | shape.beer: Ölflaska
+jacket.blazer: Kavaj | cushion.plain: Släta | cushion.tufted: Rutsydda | stand.bar: Bar | tie.bow: Fluga | tie.tie: Slips | legs.crossed: Korslagda | hands.brass: Mässing | pose.perch: Sitter | pose.rest: Vilar | pose.walk: Går | waistcoat.peaked: Spetsiga slag | style.plain: Enkel | word.default: Standard | liquid.wine: Vin | shape.beer: Ölflaska
 `)
 
 /** What each kind of model is called when it has no name of its own. */

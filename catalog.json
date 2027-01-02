@@ -361,6 +361,7 @@
         "chaiseDepth":{"min":1.2,"max":1.9,"default":1.58,"when":{"chaise":["left","right"]}},
         "fabric":{"enum":["sage","sand","white","cream","greige","taupe","lightGrey","grey","blueGrey","olive","wine","charcoal","black"],"default":"sage"},
         "legs":{"enum":["oak","walnut","black"],"default":"oak"},
+        "cushion":{"enum":["plain","tufted"],"default":"plain"},
         "seam":{"enum":["piped","stitched"],"default":"piped"},
         "detail":{"enum":["low","high"],"default":"high"}
       }
@@ -1521,7 +1522,7 @@
     {"name":"Tufted banquette","path":"examples/banquette.glb","kind":"banquette","tags":["brass","seating"],"aliases":["booth","bench"],"options":{}},
     {"name":"Lounge table","path":"examples/lounge-table.glb","kind":"loungeTable","tags":["brass","walnut"],"options":{}},
     {"name":"Sofa with a chaise","path":"examples/sofa.glb","kind":"sofa","tags":["seating"],"aliases":["couch","settee"],"options":{}},
-    {"name":"Armchair","path":"examples/armchair.glb","kind":"sofa","tags":["seating"],"aliases":["chair","easy chair"],"options":{"width":0.89,"chaise":"none","fabric":"wine","legs":"walnut"}},
+    {"name":"Armchair","path":"examples/armchair.glb","kind":"sofa","tags":["seating"],"aliases":["chair","easy chair"],"options":{"width":0.89,"chaise":"none","fabric":"wine","legs":"walnut","cushion":"tufted","seam":"stitched"}},
     {"name":"Archipelago ferry","path":"examples/ferry.glb","kind":"waterfront","aliases":["boat","ship"],"options":{}},
     {"name":"Evening harbour","path":"examples/harbour.glb","kind":"waterfront","aliases":["harbor","boats"],"options":{"item":"harbour","motion":"passing","size":1.75}},
     {"name":"Jacket over a back","path":"examples/laid-jacket.glb","kind":"belongings","aliases":["blazer","suit jacket","draped jacket"],"options":{"item":"blazer"}},

@@ -119,3 +119,49 @@ test('stitched and piped edges share the cut, seat positions and low detail budg
     if (seam === 'stitched') assert.notDeepEqual(cloth.geometry.attributes.position.array, piped.children[0].geometry.attributes.position.array)
   }
 })
+
+test('the arms run down to the legs and meet the back without notches', () => {
+  for (const detail of ['high', 'low']) for (const chaise of ['none', 'right', 'left']) {
+    const { root } = sofa({ chaise, detail }), from = (x, y, z, way) => new Raycaster(new Vector3(x, y, z), new Vector3(...way)).intersectObject(root)[0]
+    for (let y = .18; y < .62; y += .02) {
+      // The side of each arm and the rear of the sofa are flat all the way up.
+      for (const s of [-1, 1]) near(from(3 * s, y, 0, [-s, 0, 0]).point.x, 1.41 * s, .001)
+      for (const x of [-1.38, -1.31, -1.2, 0, 1.2, 1.31, 1.38]) near(from(x, y, -2, [0, 0, 1]).point.z, -.443, .0035)
+    }
+  }
+})
+
+test('tufted cushions are sewn in squares and keep every measure', () => {
+  assert.deepEqual(catalog.recipes.sofa.parameters.cushion.enum, ['plain', 'tufted'])
+  assert.throws(() => sofa({ cushion: 'loose' }), RangeError)
+  for (const detail of ['high', 'low']) for (const options of [{}, { chaise: 'left' }, { chaise: 'none', width: .7 }, { chaise: 'none', width: .89 }, { width: 3.6, seats: 4, chaiseDepth: 1.9, depth: 1.1 }]) {
+    const [plain, { root }] = ['plain', 'tufted'].map(cushion => sofa({ ...options, cushion, detail })), a = box(plain.root), b = box(root)
+    assert.deepEqual(root.userData, plain.root.userData)
+    for (const axis of ['x', 'y', 'z']) { near(a.min[axis], b.min[axis], .002); near(a.max[axis], b.max[axis], .006) }
+    const down = (x, z) => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(root)[0]?.point.y
+    for (const { seat: [x, y, z] } of root.userData.seats) near(down(x, z), y, .02)
+  }
+  // Seen along the middle of a seat: two seams lie well below the squares between them.
+  const { root } = sofa({ chaise: 'none', width: .89, cushion: 'tufted' }), down = z => new Raycaster(new Vector3(0, 2, z), new Vector3(0, -1, 0)).intersectObject(root)[0].point.y
+  const line = Array.from({ length: 84 }, (_, i) => down(-.05 + i * .0055)), low = line.filter((y, i) => i > 7 && i < 76 && y === Math.min(...line.slice(i - 7, i + 8)) && y < Math.max(...line.slice(i - 7, i + 8)) - .003)
+  assert.equal(low.length, 2)
+  for (const y of low) assert.ok(Math.max(...line) - y > .006 && Math.max(...line) - y < .025, 'seam ' + (Math.max(...line) - y))
+  assert.ok(triangles(sofa({ cushion: 'tufted' }).root) < 26000)
+  assert.ok(triangles(sofa({ cushion: 'tufted', detail: 'low' }).root) < 10500)
+})
+
+test('the weave is as fine along the arms as it is across the seat', () => {
+  for (const cushion of ['plain', 'tufted']) {
+    const { attributes: { position, uv1 }, index: { array } } = sofa({ cushion }).root.getObjectByName('Upholstery').geometry
+    const p = [0, 1, 2].map(() => new Vector3()), scale = .38 / .012
+    let all = 0, drawn = 0
+    for (let i = 0; i < array.length; i += 3) {
+      p.forEach((v, k) => v.fromBufferAttribute(position, array[i + k]))
+      const area = p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).length(), [u, v] = [0, 1].map(k => [1, 2].map(n => uv1.array[2 * array[i + n] + k] - uv1.array[2 * array[i] + k]))
+      all += area
+      if (Math.abs(Math.abs(u[0] * v[1] - u[1] * v[0]) / area / scale ** 2 - 1) > .15) drawn += area
+    }
+    // What is left is the cords and the strip that turns in under each piece. Ribs on the sides made it a third.
+    assert.ok(drawn < .15 * all, cushion + ' ' + drawn / all)
+  }
+})

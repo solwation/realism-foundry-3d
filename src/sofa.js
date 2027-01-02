@@ -2,12 +2,13 @@ import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { finish, part } from './loft-parts.js'
-import { textile } from './finishes.ts'
+import { textile, textileTangents } from './finishes.ts'
 
 // Lunden's living room sofa and armchair. One seat without a chaise is the armchair.
 const SEAT = .44, LEG = .15, ARM = .12, ARM_TOP = .64, BASE = SEAT - .14
 const BACK = .28 // from the rear edge to the front of the back cushion
 const WELT = .0032
+const FRAME = .016 // the round of an upholstered edge with a seam along it
 
 export const sofaFabrics = {
   sage: 0xa7b39a, sand: 0xc9bca8, white: 0xf1efea, cream: 0xebe2cf, greige: 0xb3aa9c, taupe: 0x8a7d71,
@@ -28,6 +29,18 @@ function contour(w, d, radius, steps) {
   return points
 }
 
+// Lay the weave as the cloth lies: flat over the top and folded down every side, in metres. A projection through
+// the whole sofa draws it out into ribs on the arms.
+function laid(geometry, top) {
+  const { position, normal } = geometry.attributes, cloth = new Float32Array(position.count * 2)
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), z = position.getZ(i), flat = Math.hypot(normal.getX(i), normal.getZ(i))
+    const down = normal.getY(i) < -.35 || flat < .05 ? 0 : (top - position.getY(i)) * Math.min(1, 1.5 * flat) / flat
+    cloth.set([x + normal.getX(i) * down, z + normal.getZ(i) * down], 2 * i)
+  }
+  return geometry.setAttribute('cloth', new T.BufferAttribute(cloth, 2))
+}
+
 // Lay a thread repeat along the seam. The rest of the upholstery samples the
 // white margin. The shared textile finish carries its weave on the second UV set.
 function stitches() {
@@ -44,16 +57,17 @@ function stitches() {
 
 // Sample the actual cut, including every corner. Equal steps along the total
 // length miss the corners on a long chaise and run the piping through the foam.
-function seamLoop(points, { low, piped, thread }) {
-  const n = points.length, sides = low ? 3 : 4
+function seamLoop(points, { low, piped, thread }, closed = true) {
+  const n = points.length, sides = low ? 3 : 4, last = closed ? n : n - 1
   const position = [], normal = [], uv = [], index = [], run = [0]
-  for (let i = 0; i < n; i++) run.push(run[i] + points[i].distanceTo(points[(i + 1) % n]))
-  const count = Math.round(run[n] / .004)
+  for (let i = 0; i < last; i++) run.push(run[i] + points[i].distanceTo(points[(i + 1) % n]))
+  const count = Math.round(run[last] / .004)
   const radius = piped ? WELT : .001
-  for (let i = 0; i <= n; i++) {
-    const p = points[i % n]
-    const along = p.clone().sub(points[(i + n - 1) % n]).normalize()
-    along.add(points[(i + 1) % n].clone().sub(p).normalize()).normalize()
+  for (let i = 0; i <= last; i++) {
+    const p = points[i % n], along = new T.Vector3()
+    if (closed || i) along.add(p.clone().sub(points[(i + n - 1) % n]).normalize())
+    if (closed || i < last) along.add(points[(i + 1) % n].clone().sub(p).normalize())
+    along.normalize()
     const out = new T.Vector3(-along.z, 0, along.x)
     const up = new T.Vector3().crossVectors(out, along).normalize()
     for (let j = 0; j <= sides; j++) {
@@ -61,7 +75,7 @@ function seamLoop(points, { low, piped, thread }) {
       const dir = out.clone().multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle))
       position.push(...p.clone().addScaledVector(dir, radius))
       normal.push(...dir)
-      uv.push(run[i] * (thread ? count : 1) / run[n], j / sides)
+      uv.push(run[i] * (thread ? count : 1) / run[last], j / sides)
       const a = i * (sides + 1) + j
       if (i && j) index.push(a - sides - 2, a - 1, a, a - sides - 2, a, a - sides - 1)
     }
@@ -71,7 +85,7 @@ function seamLoop(points, { low, piped, thread }) {
   geo.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geo.setIndex(index)
-  return geo
+  return laid(geo, 0)
 }
 
 // A soft centre surrounded by firmer filling, pinched at the four sewn corners.
@@ -125,6 +139,7 @@ function cushion(w, h, d, { crown, radius, bulge = 0 }, style) {
   if (thread) shell.attributes.uv.array.fill(0)
   shell.setIndex(index)
   shell.computeVertexNormals()
+  laid(shell, h / 2)
   const edges = low ? [upper] : [upper, lower]
   return mergeGeometries([shell, ...edges.map(loop =>
     seamLoop(loop.map(i => new T.Vector3().fromBufferAttribute(shell.attributes.position, i)), style))])
@@ -134,37 +149,120 @@ function block(x0, x1, y0, y1, z0, z1, radius, { low, thread }) {
   const w = x1 - x0, h = y1 - y0, d = z1 - z0
   const box = new RoundedBoxGeometry(w, h, d, low ? 1 : 3, Math.min(radius, w / 2, h / 2, d / 2))
   if (thread) box.attributes.uv.array.fill(0)
+  // Each face has its own piece of cloth.
+  const { position, normal } = box.attributes, cloth = new Float32Array(position.count * 2)
+  for (let i = 0; i < position.count; i++) {
+    const k = i - i % 3, [a, b, c] = ['X', 'Y', 'Z'].map(n => Math.abs(normal['get' + n](k) + normal['get' + n](k + 1) + normal['get' + n](k + 2)))
+    cloth.set(a > b && a > c ? [position.getZ(i), position.getY(i)] : b > c ? [position.getX(i), position.getZ(i)] : [position.getX(i), position.getY(i)], 2 * i)
+  }
+  box.setAttribute('cloth', new T.BufferAttribute(cloth, 2))
   return mergeVertices(box).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
 }
 
-// The cord follows the rounded front of the arm, not a flat loop in front of it.
-function armFront(style) {
-  const h = ARM_TOP - LEG, r = .055
-  const bend = (v, half) => Math.max(0, Math.abs(v) - (half - r))
-  const points = contour(ARM - .012, h - .016, .035, style.low ? 3 : 6).map(([x, y]) =>
-    new T.Vector3(x, r - .001 - Math.sqrt(Math.max(0, r * r - bend(x, ARM / 2) ** 2 - bend(y, h / 2) ** 2)), y))
-  return seamLoop(points, style).rotateX(-Math.PI / 2)
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), bell = (v, width) => Math.exp(-((v / width) ** 2))
+
+// Padding under cloth: a box with its upper edges and standing corners rounded. `xs` and `zs` are the places that need
+// points of their own, `sink` says how far the cloth is pulled down at x and z, and `swell` how far the sides stand out.
+function padded({ w, h, d, r, xs = [], zs = [], sink = () => 0, swell = [0, 0], tuck = .01 }, { low, thread }) {
+  const turn = (low ? [0, 45] : r <= FRAME ? [0, 22.5, 45] : [0, 15, 30, 45]).map(a => Math.tan(a * Math.PI / 180) * r)
+  const axis = (half, inner) => {
+    const end = half - r, own = [...new Set(inner)].filter(v => Math.abs(v) < end - .003).sort((a, b) => a - b)
+    return [...turn.map(v => -end - v).reverse(), ...own, ...turn.map(v => end + v)]
+  }
+  const X = axis(w / 2, xs), Z = axis(d / 2, zs), top = h / 2, position = [], index = []
+  const point = (x, y, z, pull = 1, arch = 0, draw = 0) => {
+    const inner = new T.Vector3(clamp(x, r - w / 2, w / 2 - r), Math.min(y, top - r), clamp(z, r - d / 2, d / 2 - r)), p = new T.Vector3(x, y, z).sub(inner)
+    if (p.lengthSq() > 0) p.setLength(r)
+    p.add(inner)
+    const u = 2 * p.x / w, v = 2 * p.z / d
+    position.push(p.x + u * (arch * swell[0] - draw), p.y - pull * sink(p.x, p.z), p.z + v * (arch * swell[1] - draw))
+    return position.length / 3 - 1
+  }
+  const grid = Z.map(z => X.map(x => point(x, top, z)))
+  for (let k = 1; k < Z.length; k++) for (let i = 1; i < X.length; i++) {
+    const [a, b, c, e] = [grid[k - 1][i - 1], grid[k - 1][i], grid[k][i - 1], grid[k][i]]
+    index.push(a, c, b, b, c, e)
+  }
+  // Round the edge, down the sides and in under. The pull of the seams fades on the way.
+  const rim = [...X.map(x => [x, Z[0]]), ...Z.slice(1).map(z => [X.at(-1), z]), ...X.slice(0, -1).reverse().map(x => [x, Z.at(-1)]), ...Z.slice(1, -1).reverse().map(z => [X[0], z])]
+  const at = ([x, z]) => grid[Z.indexOf(z)][X.indexOf(x)]
+  const drops = [...turn.slice(0, -1).reverse().map(v => r - v), ...(swell[1] ? [.5] : []).map(f => r + (h - r) * f), h]
+  const loops = [rim.map(at), ...drops.map(drop => rim.map(([x, z]) => point(x, top - drop, z, Math.max(0, 1 - drop / (r * 2)), Math.sin(Math.PI * Math.min(1, drop / h)))))]
+  loops.push(rim.map(([x, z]) => point(x, -top, z, 0, 0, tuck)))
+  const n = rim.length, under = point(0, -top, 0, 0)
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    for (let k = 1; k < loops.length; k++) {
+      const [a, b, c, e] = [loops[k - 1][i], loops[k - 1][j], loops[k][i], loops[k][j]]
+      index.push(a, b, c, b, e, c)
+    }
+    index.push(loops.at(-1)[i], loops.at(-1)[j], under)
+  }
+  const shell = new T.BufferGeometry()
+  shell.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+  shell.setAttribute('uv', new T.Float32BufferAttribute(thread ? new Float32Array(position.length / 3 * 2) : position.flatMap((v, i) => i % 3 === 1 ? [] : [v / (i % 3 ? d : w) + .5]), 2))
+  shell.setIndex(index)
+  shell.computeVertexNormals()
+  laid(shell, h / 2)
+  const spot = (x, z) => new T.Vector3().fromBufferAttribute(shell.attributes.position, grid[Z.indexOf(z)][X.indexOf(x)])
+  return { shell, edge: loops[0].map(i => new T.Vector3().fromBufferAttribute(shell.attributes.position, i)).reverse(), across: z => { const k = Z.reduce((a, b) => Math.abs(b - z) < Math.abs(a - z) ? b : a); return X.map(x => spot(x, k)) } }
+}
+
+// A cushion sewn in squares: thin seams across it, softer creases along, and a pull where they meet.
+function tufted(w, h, d, { crown, radius, rows, bulge = 0, edged = false }, style) {
+  const { low } = style, cells = Math.max(2, Math.round(w / .205)), columns = Array.from({ length: cells - 1 }, (_, i) => w * ((i + 1) / cells - .5))
+  const around = (lines, steps) => lines.flatMap(v => steps.flatMap(s => s ? [v - s, v + s] : [v]))
+  const middle = (lines, half) => [-half, ...lines, half].slice(1).map((v, i) => (v + [-half, ...lines][i]) / 2)
+  const sorted = [...rows].sort((a, b) => a - b)
+  const xs = [...around(columns, low ? [0, .03] : [0, .012, .03]), ...middle(columns, w / 2)], zs = [...around(sorted, low ? [0, .02] : [0, .005, .022]), ...middle(sorted, d / 2)]
+  const sink = (x, z) => {
+    const u = 2 * x / w, v = 2 * z / d, near = Math.max(...columns.map(c => bell(x - c, .024)), 0)
+    const seam = Math.max(...rows.map(r => .0045 * bell(z - r, .005) + (.004 + .006 * near) * bell(z - r, .026)))
+    // The creases along run out before the front and back edges.
+    const fade = clamp((d / 2 - Math.abs(z)) / .11, 0, 1)
+    const crease = Math.max(...columns.map(c => .003 * bell(x - c, .008) + .005 * bell(x - c, .03))) * fade * fade * (3 - 2 * fade)
+    return Math.max(seam, crease) + .35 * Math.min(seam, crease) - crown * (1 - u * u) * (1 - v * v)
+  }
+  const { shell, edge, across } = padded({ w, h, d, r: radius, xs, zs, sink, swell: [.003, bulge || .006] }, style)
+  const thin = { ...style, piped: false }
+  return mergeGeometries([shell, ...rows.map(z => seamLoop(across(z), thin, false)), ...(edged ? [seamLoop(edge, style)] : [])])
+}
+
+// A square arm with a flat top, upholstered in one piece over the top with a side panel sewn on along both edges.
+function arm(x0, x1, z0, z1, style) {
+  const w = x1 - x0, h = ARM_TOP - LEG, d = z1 - z0, cut = FRAME * (1 - Math.SQRT1_2), quarter = d / 4
+  const crown = (x, z) => -.003 * (1 - (2 * x / w) ** 2) * (1 - (2 * z / d) ** 8)
+  const { shell } = padded({ w, h, d, r: FRAME, xs: [0], zs: style.low ? [0] : [-1.7 * quarter, -quarter, 0, quarter, 1.7 * quarter], sink: crown }, style)
+  // Turn a loop that lies in X and Z up on its side: along the arm, over the top and down the front.
+  const side = new T.Matrix4().makeBasis(new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0))
+  const loop = contour(d - 2 * cut, h - 2 * cut, FRAME, 2).map(([x, z]) => new T.Vector3(x, 0, z))
+  const seams = [-1, 1].map(s => seamLoop(loop, style).applyMatrix4(side).translate(s * (w / 2 - cut), 0, 0))
+  return mergeGeometries([shell, ...seams]).translate((x0 + x1) / 2, (ARM_TOP + LEG) / 2, (z0 + z1) / 2)
 }
 
 // One upholstered section from x0 to x1. A short arm, on a chaise, leaves the seat its full width beyond it.
-function section({ x0, x1, back, front, armFrontZ, seats, left, right }, style) {
+function section({ x0, x1, back, front, armFrontZ, seats, left, right, cushions }, style) {
   const { low } = style
+  // The arms run down to the legs, and the frame and the back stand between them.
+  const inner = [x0 + (right ? ARM : 0), x1 - (left ? ARM : 0)], short = armFrontZ < front
   const cloth = [
-    block(x0, x1, LEG, BASE, back, front, .02, style),
-    block(x0, x1, BASE, BASE + .3, back, back + .14, .03, style),
+    block(...inner, LEG, BASE, back + .004, short ? armFrontZ + .03 : front - .004, .012, style),
+    block(...inner, BASE - .02, ARM_TOP - .004, back + .002, back + .14, .016, style),
   ]
-  const short = armFrontZ < front, a = x0 + (right && !short ? ARM : 0), b = x1 - (left && !short ? ARM : 0)
+  // In front of a short arm the frame is as wide as the chaise.
+  if (short) cloth.push(block(x0, x1, LEG, BASE, armFrontZ, front - .004, .012, style))
+  const a = x0 + (right && !short ? ARM : 0), b = x1 - (left && !short ? ARM : 0)
   const width = (b - a) / seats, length = front - back - BACK + .08
-  const seat = cushion(width - .01, .15, length, { crown: .014, radius: .045, bulge: short ? .012 : .008 }, style)
-  const rest = cushion(width - .01, .19, .42, { crown: .016, radius: .05 }, style).rotateX(Math.PI / 2 - .16)
+  const sewn = cushions === 'tufted', free = length - .08, rows = Math.max(2, Math.round(free / .2))
+  const seat = sewn ? tufted(width - .01, .15, length, { crown: .016, radius: .036, rows: Array.from({ length: rows - 1 }, (_, i) => length / 2 - free * (i + 1) / rows), bulge: .008 }, style) : cushion(width - .01, .15, length, { crown: .014, radius: .045, bulge: short ? .012 : .008 }, style)
+  const rest = (sewn ? tufted(width - .01, .19, .42, { crown: .014, radius: .034, rows: [-.07, .07], edged: true }, style) : cushion(width - .01, .19, .42, { crown: .016, radius: .05 }, style)).rotateX(Math.PI / 2 - .16)
   for (let i = 0; i < seats; i++) {
     const x = a + width * (i + .5)
     cloth.push(seat.clone().translate(x, BASE + .061, front - length / 2 + .01))
     cloth.push(rest.clone().translate(x, SEAT + .19, back + .235))
   }
   for (const x of [right && x0 + ARM / 2, left && x1 - ARM / 2]) if (x !== false) {
-    cloth.push(block(x - ARM / 2, x + ARM / 2, LEG, ARM_TOP, back, armFrontZ, .055, style))
-    cloth.push(armFront(style).translate(x, (ARM_TOP + LEG) / 2, armFrontZ))
+    cloth.push(arm(x - ARM / 2, x + ARM / 2, back, armFrontZ, style))
   }
   const legs = []
   for (const x of [x0 + .06, x1 - .06]) for (const z of [back + .06, front - .06]) {
@@ -196,7 +294,7 @@ export function sofaSeats({ width = 2.82, chaise = 'right', chaiseWidth = .9, se
 /** The sitter faces +Z and has the left arm at +X. `host` can bring its own cloth and wood. */
 export function sofa({
   width = 2.82, depth = .89, seats = 'auto', chaise = 'right', chaiseWidth = .9, chaiseDepth = 1.58,
-  fabric = 'sage', legs = 'oak', seam = 'piped', detail = 'high'
+  fabric = 'sage', legs = 'oak', seam = 'piped', cushion: cushions = 'plain', detail = 'high'
 } = {}, host = {}) {
   range(width, .7, 3.6, 'width')
   range(depth, .75, 1.1, 'depth')
@@ -206,6 +304,7 @@ export function sofa({
   if (!['high', 'low'].includes(detail)) throw RangeError('Check detail')
   if (!['auto', 1, 2, 3, 4].includes(seats)) throw RangeError('Check seats')
   if (!['piped', 'stitched'].includes(seam)) throw RangeError('Check seam')
+  if (!['plain', 'tufted'].includes(cushions)) throw RangeError('Check cushion')
   const size = sofaSeats({ width, chaise, chaiseWidth, seats })
   if (!(size.inner / size.seats > .44)) throw RangeError('Check width per seat')
   const color = choose(sofaFabrics, fabric, 'fabric'), wood = choose(sofaLegs, legs, 'legs')
@@ -220,14 +319,18 @@ export function sofa({
     main[chaise] = false
   }
   const style = { low, piped: seam === 'piped', thread: !low && !host.cloth }
-  const built = parts.map(p => section(p, style))
+  const built = parts.map(p => section({ ...p, cushions }, style))
 
   const root = new T.Group()
   root.name = 'Sofa'
-  const cover = part(root, 'Upholstery', mergeGeometries(built.flatMap(b => b.cloth)), host.cloth ?? finish('Fabric', color, .95))
+  const shape = mergeGeometries(built.flatMap(b => b.cloth)), weave = shape.attributes.cloth
+  shape.deleteAttribute('cloth')
+  const cover = part(root, 'Upholstery', shape, host.cloth ?? finish('Fabric', color, .95))
   if (style.thread) {
     cover.material.map = stitches()
     textile(cover, 'plain', .38)
+    cover.geometry.setAttribute('uv1', new T.BufferAttribute(weave.array.map(v => v * .38 / .012), 2))
+    textileTangents(cover.geometry, 1)
   }
   part(root, 'Legs', mergeGeometries(built.flatMap(b => b.legs)), host.wood ?? finish('Legs', wood, .55))
 

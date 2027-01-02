@@ -1530,7 +1530,7 @@ armchair. Select the `sofa` module.
 ```sh
 npm run make -- sofa corner.glb '{"chaise":"left","fabric":"blueGrey"}'
 npm run make -- sofa two-seater.glb '{"width":1.9,"chaise":"none","legs":"walnut"}'
-npm run make -- sofa chair.glb '{"width":0.89,"chaise":"none","seam":"stitched"}'
+npm run make -- sofa chair.glb '{"width":0.89,"chaise":"none","cushion":"tufted","seam":"stitched"}'
 ```
 
 | Option | Default | Allowed | |
@@ -1542,10 +1542,13 @@ npm run make -- sofa chair.glb '{"width":0.89,"chaise":"none","seam":"stitched"}
 | chaiseWidth, chaiseDepth | 0.9, 1.58 m | 0.7–1.1, 1.2–1.9 | |
 | fabric | sage | 13 plain colours | |
 | legs | oak | oak, walnut, black | |
+| cushion | plain | plain, tufted | Smooth, or sewn in squares of about 20 cm |
 | seam | piped | piped, stitched | Raised cord or a fine seam along the cushions and arms |
 | detail | high | high, low | Low keeps the upper seam and omits the weave and individual stitches |
 
-The default is 12,360 triangles in two meshes, `Upholstery` and `Legs`. Low has 3,784.
+The default is 12,332 triangles in two meshes, `Upholstery` and `Legs`. Low has 4,060.
+Tufted cushions take it to 25,476 and 10,140, and an armchair to 7,656 and 3,032.
+The arms are square blocks that run down to the legs, with a seam along their edges.
 The soft dip, pressed sides and corner creases are part of the shape. They stay
 in place when someone sits down.
 
