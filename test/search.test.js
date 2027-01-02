@@ -48,7 +48,7 @@ test('every saved model has a Swedish name that finds it, and every kind a saved
 test('Swedish words, materials and plurals', () => {
   assert.deepEqual(names('stol').sort(), ['Armchair', 'Bar stool', 'Shell desk chair'], 'and no pistol')
   assert.deepEqual(names('stolar'), names('stol'))
-  assert.deepEqual(names('katt'), ['Tabby cat', 'Sleeping maine coon', 'Kitten'])
+  assert.deepEqual(names('katt'), ['Tabby cat', 'Cat tracks in snow', 'Sleeping maine coon', 'Kitten'])
   assert.deepEqual(names('wooden chair'), ['Bar stool', 'Armchair'])
   assert.deepEqual(names('stol i trä'), names('wooden chair'))
   assert.deepEqual(names('djur'), names('animals'))
