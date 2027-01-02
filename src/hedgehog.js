@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ball, cone, place, skinSteps, solid } from './implicit.js'
 import { drain, never } from './steps.js'
 import { random } from './fur.js'
+import { noise } from './noise.js'
 import { ages, bodyOf, conditions } from './hedgehog-body.js'
 import { colours, furOf, mantleOf, painter, spineColours, spinesOf, whiskersOf } from './hedgehog-coat.js'
 
@@ -84,9 +85,9 @@ export function* hedgehogSteps({ age = 'adult', condition = 'normal', detail = '
 
   // The ball that the mantle closes into. Its seam looks forward and down.
   const R = 5.75*b.fat**.8, tilt = -.62, centre = [0, mid, -1]
-  const ballAt = ({ t, phi }) => {
-    // Evenly spread, so that the back stays as dense as it was.
-    const a = Math.acos(max(-.9995, 1 - 2*min(1, t)**1.75)), x = sin(a)*sin(phi), y = cos(a), z = sin(a)*cos(phi)
+  const ballAt = w => {
+    // Evenly spread, so that the spines stand as densely everywhere.
+    const { share, phi } = mantle.even(w), a = Math.acos(max(-.9995, 1 - 2*share)), x = sin(a)*sin(phi), y = cos(a), z = sin(a)*cos(phi)
     return [x*R*1.05, mid + (y*cos(tilt) - z*sin(tilt))*R*.93, -1 + (y*sin(tilt) + z*cos(tilt))*R*1.06]
   }
   ballAt.centre = centre
@@ -132,7 +133,7 @@ export function* hedgehogSteps({ age = 'adult', condition = 'normal', detail = '
   }
   for (const h of yield* furOf(b, skin, regions, where, paint, next, Math.round(level.fur), spent)) {
     if (spent()) yield
-    strand(index[h.face], h.at, h.d, h.n, h.length, level.hair*(h.length > .6 ? 1.25 : .8), h.colour.map(v => v*h.tone*.72), h.colour.map(v => v*h.tone*1.3))
+    strand(index[h.face], h.at, h.d, h.n, h.length, level.hair*(light ? 1 : h.wide)*(h.length > .6 ? 1.25 : .8), h.colour.map(v => v*h.tone*.72), h.colour.map(v => v*h.tone*1.3))
   }
   const nearest = p => { let best = 0, least = Infinity; for (let i = 0; i < count; i++) { const d = (position[3*i] - p[0])**2 + (position[3*i + 1] - p[1])**2 + (position[3*i + 2] - p[2])**2; if (d < least) { least = d; best = i } } return best }
   if (b.fur) for (const w of whiskersOf(b, next, level.whiskers)) { const i = nearest(w.at); strand(i, [...position.subarray(3*i, 3*i + 3)], w.d, [0, 1, 0], w.length, .01, colours.dark, colours.dark) }
@@ -310,6 +311,11 @@ function* noseOf({ nose, H, o, pitch }, spent) {
     { d: cone([0, y + .1*H, z + .5*H], [0, y - .45*H, z + .42*H], .05*H, .05*H), k: .06*H, cell: .06*H, cut: true }
   ].map(p => ({ ...p, d: place(o, pitch, p.d) }))
   const { position, normal, index } = yield* skinSteps(parts, { centre: [0, o[1] + y, o[2] + z], size: 2*H, levels: 6 }, spent), g = new BufferGeometry()
+  // The leather is moist but grainy, so that its shine breaks up.
+  for (let i = 0; i < normal.length; i += 3) {
+    const n = [0, 1, 2].map(k => normal[i + k] + .55*noise(...[0, 1, 2].map(a => position[i + a]*9/H + 31*k))), l = Math.hypot(...n)
+    for (let k = 0; k < 3; k++) normal[i + k] = n[k]/l
+  }
   g.setAttribute('position', new BufferAttribute(Float32Array.from(position), 3))
   g.setAttribute('normal', new BufferAttribute(normal, 3))
   g.setAttribute('uv', new BufferAttribute(new Float32Array(position.length/3*2), 2))

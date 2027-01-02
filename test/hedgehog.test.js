@@ -4,7 +4,11 @@ import { AnimationMixer, Box3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { readFileSync } from 'node:fs'
 import { hedgehog, hedgehogSteps } from '../src/hedgehog.js'
-import { drain } from '../src/steps.js'
+import { drain, never } from '../src/steps.js'
+import { bodyOf } from '../src/hedgehog-body.js'
+import { mantleOf, painter, scatter, spineColours } from '../src/hedgehog-coat.js'
+import { skinSteps } from '../src/implicit.js'
+import { random } from '../src/fur.js'
 
 const size = root => new Box3().setFromObject(root, true).getSize(new Vector3())
 const walks = ['walk', 'run', 'sniff', 'listen', 'eat', 'freeze', 'curl', 'ball', 'uncurl', 'rest']
@@ -60,6 +64,35 @@ test('hedgehogs of every age keep their size, their pace and their skin whole', 
   assert.ok(wide('slim') + .008 < wide('normal') && wide('normal') + .008 < wide('round'))
   assert.deepEqual(hedgehog({ detail: 'light' }).mesh.geometry.attributes.position.array, hedgehog({ detail: 'light' }).mesh.geometry.attributes.position.array)
   for (const bad of [{ detail: 'mini' }, { age: 'old' }, { condition: 'fat' }, { pose: 'fly' }, { pose: 'squirm' }]) assert.throws(() => hedgehog(bad), RangeError, JSON.stringify(bad))
+})
+
+// Measured beside photographs, see issue 477 and RECIPES.md.
+test('the face, the ears and the spines follow photographs', () => {
+  const b = bodyOf('adult', 'normal', false), { eye, R, H, world } = b.head, flat = (p, q) => Math.hypot(p[1] - q[1], p[2] - q[2])
+  const ears = b.parts.find(p => p.region === 'ear'), snout = flat(eye, world([0, -.66, 6.5])), paint = painter(b), light = c => .21*c[0] + .72*c[1] + .07*c[2]
+  // The ear in profile, between its lowest and its highest point.
+  const inEar = []
+  for (let y = 4; y < 12; y += .05) for (let z = 5; z < 11; z += .05) for (let x = 1.5; x < 4; x += .05) if (ears.d(x, y, z) < 0) inEar.push([x, y, z])
+  const mean = list => list.reduce((t, v) => t + v, 0)/list.length, high = inEar.map(p => p[1]), ear = [0, mean(high), mean(inEar.map(p => p[2]))]
+  const tall = Math.max(...high) - Math.min(...high)
+  for (const [name, value, low, top] of [['eye', 2*R/snout, .19, .27], ['ear', tall/snout, .45, .62], ['from eye to ear', flat(eye, ear)/snout, .72, 1.05]]) assert.ok(value > low && value < top, name + ' ' + value)
+  // Darker round the eyes and along the nose than on the brow.
+  const tone = points => mean(points.map(p => light(paint(...world(p), 'head', 2))))
+  const mask = tone([[.7, .3, 4], [.5, 0, 4.6], [1.1, -.3, 3.8]]), brow = tone([[.3, 2, 2], [.8, 1.9, 1.8], [0, 2, 2.3], [1, 1.7, 2]])
+  assert.ok(mask/brow > .3 && mask/brow < .7, 'mask ' + mask/brow)
+  // Dark below the tip, and pale at it.
+  const [, shaft, band, tip] = spineColours({ tone: 1 }, 0, false).map(light)
+  assert.ok(band < .1*tip && shaft < .5*tip, [shaft, band, tip].join())
+})
+
+test('the mantle spreads evenly round the ball', () => {
+  for (const age of ['juvenile', 'adult']) {
+    const b = bodyOf(age, 'normal', false), mantle = drain(mantleOf(b, never)), skin = drain(skinSteps(b.parts, { centre: [0, 5, 1], size: 32, levels: 8 }, never)), { position: p, index } = skin
+    const t = Array.from({ length: p.length/3 }, (_, i) => mantle(p[3*i], p[3*i + 1], p[3*i + 2]).t), shares = Array(8).fill(0), rounds = Array(8).fill(0)
+    const spots = drain(scatter(skin, random(3), 4000, i => t[index[i]] + t[index[i + 1]] + t[index[i + 2]] < 3 ? 1 : 0, 0))
+    for (const [, at] of spots) { const e = mantle.even(mantle(...at)); shares[Math.min(7, Math.floor(e.share*8))]++; rounds[Math.min(7, Math.floor(Math.abs(e.phi)/Math.PI*8))]++ }
+    for (const n of [...shares, ...rounds]) assert.ok(n > 380 && n < 640, age + ' ' + shares + ' | ' + rounds)
+  }
 })
 
 test('a hedgehog made in steps is the same hedgehog', () => {

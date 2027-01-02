@@ -12,11 +12,12 @@ const linear = hex => new Color(hex).toArray(), mix = (a, b, t) => a.map((v, i) 
 const unit = v => { const l = hypot(...v) || 1; return v.map(x => x/l) }
 const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2], cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]]
 const colours = Object.fromEntries(Object.entries({
-  fur: 0x7d6750, pale: 0xa89070, dark: 0x4a392c, belly: 0x86735a, skirt: 0x6d5946, under: 0x3a2e25, ear: 0x54443a, foot: 0x42352d, toe: 0x382d28, claw: 0x9a8871,
-  nose: 0x161214, lid: 0x1d1613, mouth: 0x1f1210, pink: 0xe2a291, flush: 0xd17f72, bare: 0x77604f, cream: 0xd8c59c, band: 0x2f2219, tip: 0xb89f77, white: 0xf7f1e6
+  fur: 0x5f5042, pale: 0x74675b, dark: 0x453b35, belly: 0x77685a, skirt: 0x5e4e40, under: 0x3a2e25, ear: 0x54443a, foot: 0x42352d, toe: 0x382d28, claw: 0x9a8871,
+  nose: 0x161214, lid: 0x1d1613, mouth: 0x1f1210, pink: 0xe2a291, flush: 0xd17f72, bare: 0x77604f, cream: 0xd8c8a6, band: 0x231a15, tip: 0xb89f77, white: 0xf7f1e6
 }).map(([name, hex]) => [name, linear(hex)]))
 
-/** In steps: a function that tells where a point lies on the mantle: `t` from 0 on the back to 1 at the edge of the spines, and the heading round it. */
+/** In steps: a function that tells where a point lies on the mantle: `t` from 0 on the back to 1 at the edge of the spines, and the heading round it.
+ * `even` gives the share of the mantle inside that point, and the heading that spreads it evenly round a ball. */
 export function* mantleOf(b, spent) {
   const f = solid(b.parts), list = b.parts.map((_, i) => i), c = [0, b.mid, -1], turns = 96
   const skinAt = d => { let near = 0, far = 16; for (let i = 0; i < 22; i++) { const r = (near + far)/2; if (f(c[0] + d[0]*r, c[1] + d[1]*r, c[2] + d[2]*r, list) < 0) near = r; else far = r } return near }
@@ -28,10 +29,29 @@ export function* mantleOf(b, spent) {
     for (let k = 0; k < 14; k++) { const a = (low + high)/2, d = [sin(a)*sin(phi), cos(a), sin(a)*cos(phi)], r = skinAt(d); if (c[1] + d[1]*r > rim(b, c[2] + d[2]*r)) low = a; else high = a }
     edge.push(low)
   }
-  return (x, y, z) => {
+  // The area of the left half in strips from the back to the edge. The flanks are longer than the nape, so neither direction is even by itself.
+  const strips = 24, rings = 16, line = k => { const phi = k/strips*PI, far = edge[Math.round(k/strips*turns/2) % turns]; return Array.from({ length: rings + 1 }, (_, i) => { const a = far*i/rings, d = [sin(a)*sin(phi), cos(a), sin(a)*cos(phi)], r = skinAt(d); return d.map(v => v*r) }) }
+  const inside = [], round = [0]
+  let last = line(0)
+  for (let k = 1; k <= strips; k++) {
+    if (spent()) yield
+    const now = line(k), sum = [0], less = (p, q) => p.map((v, a) => v - q[a])
+    for (let i = 0; i < rings; i++) sum.push(sum[i] + hypot(...cross(less(now[i + 1], last[i]), less(last[i + 1], now[i])))/2)
+    inside.push(sum.map(v => Math.sqrt(v/sum[rings])))
+    round.push(round[k - 1] + sum[rings])
+    last = now
+  }
+  const between = (list, at) => { const i = Math.min(list.length - 2, Math.max(0, Math.floor(at))); return list[i] + (list[i + 1] - list[i])*clamp(at - i) }
+  const even = ({ t, phi }) => {
+    const at = Math.min(1, Math.abs(phi)/PI)*strips, near = clamp(at - .5, 0, strips - 1), i = Math.min(strips - 2, Math.floor(near)), ring = clamp(t)*rings
+    const a = between(inside[i], ring), share = a + (between(inside[i + 1], ring) - a)*(near - i)
+    return { share: share*share, phi: Math.sign(phi)*between(round, at)/round[strips]*PI }
+  }
+  const mantle = (x, y, z) => {
     const d = [x - c[0], y - c[1], z - c[2]], phi = Math.atan2(d[0], d[2]), at = (phi/(2*PI) + 1) % 1*turns, i = Math.floor(at), k = at - i
     return { t: Math.acos(clamp(d[1]/(hypot(...d) || 1), -1, 1))/(edge[i % turns]*(1 - k) + edge[(i + 1) % turns]*k), phi }
   }
+  return Object.assign(mantle, { even })
 }
 
 /** In steps: points spread over the triangles that `dense` picks, as [triangle, position, normal]. None lies closer to another than `gap` allows. */
@@ -80,15 +100,17 @@ export function painter(b) {
     let hue = mix(c.belly, c.skirt, ease(y, b.mid - 3.4, b.mid - 1.6))
     hue = mix(hue, c.fur, ease(z, oz - 2, oz + .5))
     // Darker from the eye to the nose, paler over the brow and on the cheek.
-    hue = mix(hue, c.pale, ease(ahead, .2, 1.6)*(1 - ease(ahead, 2.6, 3.8))*.75)
-    hue = mix(hue, c.dark, (ease(ahead, 2.9, 5.4)*(.35 + .5*ease(y, oy - 1.5*H, oy - .3*H)) + .5*(1 - ease(far, .5*H, 1.15*H))*ease(ahead, 2.4, 3.2))*clamp(b.old))
-    if (region === 'ear') hue = mix(c.ear, c.fur, .3*ease(ahead, 1.2, 1.5))
+    hue = mix(hue, c.pale, ease(ahead, .2, 1.6)*(1 - ease(ahead, 2.4, 3.5))*(.35 + .45*ease(y, oy - .4*H, oy + 1.1*H)))
+    hue = mix(hue, c.dark, Math.min(1, ease(ahead, 2.5, 4.2)*(.5 + .4*ease(y, oy - 1.5*H, oy - .5*H)) + .85*(1 - ease(far, .5*H, 1.3*H))*ease(ahead, 2.1, 3))*clamp(b.old))
+    if (region === 'ear') hue = mix(c.ear, c.pale, .45*ease(y, oy + 1.2*H, oy + 2*H))
     if (region === 'leg') hue = mix(hue, c.foot, 1 - ease(y, 1, 3))
     if (region === 'foot') hue = c.foot
     if (region === 'toe') hue = mix(c.toe, c.flush, .03)
-    hue = hue.map(v => v*(1 + .16*grain))
+    // Strands lie dark and pale beside each other, most on the brow and the cheek.
+    const strands = region === 'leg' || region === 'foot' || region === 'toe' ? 0 : .55*b.fur*noise(x*6, y*6, z*1.6 + 21)*(1 - .5*ease(ahead, 3.4, 4.6))
+    hue = hue.map(v => v*(1 + .16*grain + strands))
     // Between the spines lies their own shade, so that no bare patch shows.
-    if (t < 1) hue = mix(hue, mix(c.under, c.fur, .35 + .6*noise(x*5, y*5, z*5 + 3)), ease(1 - t, 0, .06))
+    if (t < 1) hue = mix(hue, mix(c.under, c.fur, .1 + .5*noise(x*5, y*5, z*5 + 3)), ease(1 - t, 0, .06))
     if (b.old < 1) {
       const skin = mix(mix(c.pink, c.flush, .35 + .3*grain + (region === 'toe' || region === 'ear' ? .5 : 0)), c.bare, clamp(b.old*1.25))
       hue = mix(hue, skin, 1 - b.old**.6)
@@ -105,7 +127,7 @@ export function painter(b) {
 /** In steps: every spine as { face, at, state } where state(name) gives its root, direction, upper side and length: lying or on the ball, where they stand as `steep` as that many radians. */
 export function* spinesOf(b, skin, regions, where, next, count, ballAt, steep, spent) {
   const { head } = b, H = head.H, crown = head.world([0, 2, 2.15]), index = skin.index
-  const part = (x, z) => Math.exp(-((x/(.34*H))**2))*ease(z, crown[2] - 2.6*H, crown[2] - 1.2*H)
+  const part = (x, z) => Math.exp(-((x/(.2*H))**2))*ease(z, crown[2] - 2.2*H, crown[2] - 1.2*H)
   const spots = yield* scatter(skin, next, count, i => { const t = (where[index[i]].t + where[index[i + 1]].t + where[index[i + 2]].t)/3, x = (skin.position[3*index[i]] + skin.position[3*index[i + 1]])/2, z = skin.position[3*index[i] + 2]; return t < 1 && part(x, z) < .5 && [0, 1, 2].every(k => regions[index[i + k]] !== 'ear') ? 1 : 0 }, .72, spent)
   return yield* mapped(spots, ([face, p, n]) => {
     const w = where.of(...p), r = [next(), next(), next(), next(), next()], clump = noise(p[0]*.55, p[1]*.55, p[2]*.55 + 40), cross1 = noise(p[0]*1.3 + 9, p[1]*1.3, p[2]*1.3)
@@ -115,21 +137,22 @@ export function* spinesOf(b, skin, regions, where, next, count, ballAt, steep, s
     const slip = dot(flow, n)
     flow = unit(flow.map((v, i) => v - n[i]*slip))
     const across = cross(n, flow), lean = (turn, rise) => { const c = cos(turn)*cos(rise), s = sin(turn)*cos(rise), u = sin(rise); return [0, 1, 2].map(i => flow[i]*c + across[i]*s + n[i]*u) }
-    const length = b.spine*(.8 + .32*r[0])*(1 - .3*brow - .22*edge), turn = (clump*.75 + cross1*.35 + (r[1] - .5)*.8)*(1 - .6*brow)
-    const states = { lying: { at: p, n, d: lean(turn, .36 + .16*brow + .3*(r[2] - .5) + .2*Math.max(0, clump)) } }
+    const length = b.spine*(.8 + .32*r[0])*(1 - .3*brow - .22*edge), turn = (clump*.75 + cross1*.35 + (r[1] - .5)*1.1)*(1 - .5*brow)
+    const states = { lying: { at: p, n, d: lean(turn, .44 + .1*brow + .36*(r[2] - .5) + .2*Math.max(0, clump)) } }
     const q = ballAt(w, 0), m = unit(q.map((v, i) => v - ballAt.centre[i])), a = unit(cross(Math.abs(m[1]) > .95 ? [1, 0, 0] : [0, 1, 0], m)), e = cross(m, a), around = r[3]*2*PI + clump*3, rise = steep*(.5 + r[2])
     states.ball = { at: q, n: m, d: [0, 1, 2].map(i => (a[i]*cos(around) + e[i]*sin(around))*cos(rise) + m[i]*sin(rise)) }
-    return { face, length, states, white: r[4] < b.white, dark: r[4] > .62, tone: .74 + .42*r[1], band: .66 + .14*(r[0] - .5) }
+    return { face, length, states, white: r[4] < b.white, dark: r[4] > .62, tone: .74 + .42*r[1], band: .62 + .16*(r[0] - .5) }
   }, spent)
 }
 /** The colours of a spine at the root, in the pale middle, in the dark band and at the tip. */
 export function spineColours(s, young, coarse) {
   const c = colours
-  if (s.white) return [c.pink, c.white, c.white, c.white].map((v, i) => i ? v.map(x => x*s.tone) : v)
-  const pale = mix(c.cream, c.tip, .25).map(v => v*s.tone)
-  // A coarse spine has no room for a band, so some are dark all over instead.
-  if (coarse) return [pale.map(v => v*.4), s.dark ? mix(pale, c.band, .8) : mix(pale, c.band, .12), c.band, c.band]
-  return [pale.map(v => v*.5), pale, c.band.map(v => v*s.tone), mix(c.band, c.tip, .45 + .3*young).map(v => v*s.tone)]
+  if (s.white) return [c.pink, ...Array(3).fill(mix(c.cream, c.white, .2 + .8*young))].map((v, i) => i ? v.map(x => x*s.tone) : v)
+  // The shaft is cream too, but stands in the shade of its neighbours: from above one sees dark bands with pale tips.
+  const pale = mix(c.cream, c.tip, .25).map(v => v*s.tone), shaft = pale.map(v => v*(s.dark ? .07 : .26))
+  // A coarse spine has no room for a band, so most are dark with a pale tip and the rest pale.
+  if (coarse) return [pale.map(v => v*.1), pale.map(v => v*(s.dark ? .24 : .07)), pale.map(v => v*.62), pale]
+  return [pale.map(v => v*.15), shaft, c.band.map(v => v*s.tone), pale.map(v => v*(s.dark ? .75 : 1.25))]
 }
 
 /** In steps: every hair as { face, at, n, d, length, wide, colour }. Short on the face, long and coarse where the flank meets the spines. */
@@ -139,12 +162,14 @@ export function* furOf(b, skin, regions, where, paint, next, count, spent) {
   const spots = yield* scatter(skin, next, count, i => {
     const k = index[i], region = regions[k], z = (skin.position[3*k + 2] - oz)/H, y = skin.position[3*k + 1]
     if (bare[region] || where[k].t < .965 || region === 'foot' && y > 3) return 0
-    return region === 'ear' ? .7 : region === 'foot' ? .5 : z > .4 ? 2.1 + 1.2*ease(z, 2.5, 4.5) : where[k].t < 1.25 ? 1.5 : .8
+    return region === 'ear' ? .7 : region === 'foot' ? .5 : z > .2 ? 4.2 : where[k].t < 1.25 ? 1.5 : .8
   }, .35, spent)
   return yield* mapped(spots, ([face, p, n]) => {
     const region = regions[index[face]], w = where.of(...p), ahead = (p[2] - oz)/H, r = [next(), next(), next(), next()], front = ease(ahead, -.4, .8), side = Math.sign(p[0]) || 1
-    const skirt = (1 - ease(w.t, 1, 1.3))*(1 - ease(ahead, .2, 2)), muzzle = ease(ahead, 2.4, 4.6)
-    let length = (1.05 + 1.5*skirt)*(1 - front) + front*(.75*(1 - muzzle) + .17*muzzle + .5*(1 - ease(w.t, 1, 1.12)))
+    const skirt = (1 - ease(w.t, 1, 1.3))*(1 - ease(ahead, .2, 2)), muzzle = ease(ahead, 2.2, 4)
+    let length = (1.05 + 1.8*skirt)*(1 - front) + front*(1.5*(1 - muzzle) + .3*muzzle + .55*(1 - ease(w.t, 1, 1.15)))
+    // Short under the chin, so that the mouth reaches the ground.
+    if (region === 'jaw' || n[1] < 0 && ahead > 1) length *= 1 - .8*ease(ahead, .8, 2)*(region === 'jaw' ? 1 : ease(-n[1], .1, .6))
     if (region === 'foot') length = .2
     if (region === 'ear') length = .22
     if (region === 'leg') length *= .55
@@ -157,8 +182,9 @@ export function* furOf(b, skin, regions, where, paint, next, count, spent) {
     const colour = paint(...p, region, 2), least = b.walks ? 1.2 : .06
     length *= b.fur*(.7 + .6*r[2])
     // Under the belly it ends above the ground, also when the animal crouches.
-    if (region !== 'foot' && region !== 'leg' && d[1] < 0) length = Math.min(length, Math.max(.05, (p[1] - least)/-d[1]))
-    return { face, at: p, n, d, length, colour: mix(colour, colours.pale, .22*r[3] + .15*skirt), tone: .8 + .45*r[3] }
+    if (region !== 'foot' && d[1] < 0) length = Math.min(length, Math.max(region === 'leg' ? .15 : .05, (p[1] - least)/-d[1]))
+    // The last factor is the shade under the animal.
+    return { face, at: p, n, d, length, wide: 1 + .7*front*(1 - muzzle), colour: mix(colour, colours.cream, (.06 + .2*front*(1 - muzzle) + .1*skirt)*r[3]), tone: ((.8 + .45*r[3])*(1 - .22*front*b.fur) - .3*front*b.fur*(1 - r[3]))*(1 - .6*ease(-n[1], 0, .6)) }
   }, spent)
 }
 /** Stiff hairs beside the nose: roots and directions in the skin's own units. */

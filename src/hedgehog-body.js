@@ -2,7 +2,7 @@ import { ball, cone, leaf, loft, place, placed } from './implicit.js'
 
 // The anatomy of a European hedgehog in centimetres: feet at y = 0, nose toward +Z, left side at +X.
 // RECIPES.md tells which numbers are measured and which are estimates.
-const adult = { size: 1, fat: 1, head: 1, snout: 1, eye: 1, ear: 1, drop: 0, limb: 1, open: 1, fur: 1, spine: 2.2, spines: 1, white: .04, old: 1, walks: true }
+const adult = { size: 1, fat: 1, head: 1, snout: 1, eye: 1, ear: 1, drop: 0, limb: 1, open: 1, fur: 1, spine: 2.2, spines: 1, white: .015, old: 1, walks: true }
 export const ages = {
   // Born blind, with pale spines in pink skin. It lies on its belly and can only paddle.
   newborn: { ...adult, size: .285, fat: .84, head: 1.2, snout: .62, eye: .9, ear: .42, drop: 1.75, limb: .82, open: 0, fur: 0, spine: 2.5, spines: .09, white: 1, old: 0, walks: false },
@@ -32,7 +32,7 @@ export function bodyOf(age, condition, light) {
   on(ball(at([1.3, -.62, 2.1]), [1.25*H, 1.2*H, 1.5*H]), .9, .3)
   // The upper lip swells on both sides behind the nose.
   on(ball(at([.3, -.95, 5.2]), [.38*H, .36*H, .75*H]), .3, .15, { region: 'muzzle' })
-  const R = .43*H*a.eye, eye = [1.36*H, .22*H, tip(3.35)], yaw = .82, out = [Math.sin(yaw), .12, Math.cos(yaw)]
+  const R = .41*H*a.eye, eye = [1.36*H, .22*H, tip(3.35)], yaw = .82, out = [Math.sin(yaw), .12, Math.cos(yaw)]
   const off = (k, p = eye) => p.map((v, i) => v + out[i]*k)
   on(ball([eye[0]*.98, eye[1] + .8*R, eye[2] - .1*H], [.5*H, .3*H, .55*H]), .5, .2)
   on(ball(off(-.08*R), [R*1.2, R*1.2, R*1.2]), .3, .13, { region: 'lid' })
@@ -43,8 +43,8 @@ export function bodyOf(age, condition, light) {
   const nose = { at: at([0, -.66, 6.02]), r: .5*H }
   if (light) on(ball(nose.at, [.5*H, .42*H, .42*H]), .1, .2, { region: 'nose' })
   // Ears: low and round, in the fringe between the face and the spines.
-  const E = a.ear*H, ear = (x, up, z, half, cup = 1) => ({ at: [(1.95 + x*a.ear)*H, 1.35*H + up*E, z*H], across: [-.55, .1, .83], half: half*E, thick: 1, cup })
-  on(leaf([ear(0, -.35, 1.35, .6, .4), ear(.16, .3, 1.3, .78), ear(.3, .85, 1.2, .66), ear(.38, 1.24, 1.12, .24)], .1*thick*H, -.4), .16, .13, { region: 'ear' })
+  const E = a.ear*H, ear = (x, up, z, half, cup = 1) => ({ at: [(2.2 + x*a.ear)*H, .95*H + up*E, z*H], across: [-.3, .1, .95], half: half*E, thick: 1, cup })
+  on(leaf([ear(0, -.35, 1.1, .5, .4), ear(.16, .3, 1.03, .66), ear(.28, .9, .93, .6), ear(.36, 1.34, .83, .26)], .1*thick*H, -.4), .16, .13, { region: 'ear' })
 
   // Legs. Most of them hides in the fur of the flank.
   const spread = D*.5, limbs = {}
@@ -69,6 +69,6 @@ export function bodyOf(age, condition, light) {
 
 /** How high the lower edge of the spines lies at z: along the flank, then up behind the ear and over the brow. */
 export function rim(b, z) {
-  const low = b.mid - 2.1, [, oy, oz] = b.head.o, H = b.head.H, top = oy + 1.9*H
+  const low = b.mid - 2.6, [, oy, oz] = b.head.o, H = b.head.H, top = oy + 1.9*H
   return z > oz + 2.15*H ? Infinity : low + (top - low)*ease(z, oz - 1.2*H, oz + 2.15*H)
 }

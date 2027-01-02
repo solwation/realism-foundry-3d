@@ -299,23 +299,23 @@
     },
     "examples/hedgehog-ball.glb": {
       "thumbnail": "thumbnails/hedgehog-ball.webp",
-      "hash": "4bbb3919c6e81dfac8fc6db3cd3d04bb"
+      "hash": "30ae70de185843392cf2b8fcbd622f57"
     },
     "examples/hedgehog-juvenile.glb": {
       "thumbnail": "thumbnails/hedgehog-juvenile.webp",
-      "hash": "dc75f18ceace62e68d6f2daf2819d280"
+      "hash": "77a84a702655732725d7cdf0627cc0e0"
     },
     "examples/hedgehog-nestling.glb": {
       "thumbnail": "thumbnails/hedgehog-nestling.webp",
-      "hash": "c947dafbb326893fcc414acf889c328c"
+      "hash": "bd4200c574be6e5c1d87cdc17e1caa13"
     },
     "examples/hedgehog-newborn.glb": {
       "thumbnail": "thumbnails/hedgehog-newborn.webp",
-      "hash": "3afb7bbfa80c03471d580085d40c296c"
+      "hash": "9df1258552ed0dfa9c92aa7feb43a590"
     },
     "examples/hedgehog.glb": {
       "thumbnail": "thumbnails/hedgehog.webp",
-      "hash": "2a8b3708ee7f3195cbef895768bb5d84"
+      "hash": "be9d1990691a08068e8eea9af423dc24"
     },
     "examples/herringbone.glb": {
       "thumbnail": "thumbnails/herringbone.webp",

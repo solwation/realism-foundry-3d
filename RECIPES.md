@@ -6379,8 +6379,8 @@ and the jaw closes. The host owns the worm and its disappearance.
 
 | Adult | Spines | Triangles | Draws | GLB bytes |
 | --- | ---: | ---: | ---: | ---: |
-| full | 3,900 | 65,310 | 2 | 4,453,368 |
-| light | 1,500 | 12,812 | 1 | 1,090,392 |
+| full | 3,900 | 64,962 | 2 | 4,440,256 |
+| light | 1,500 | 12,752 | 1 | 1,088,876 |
 
 One continuous skin lies on the same 13 bones at every age, and one relative morph closes the
 mantle into a ball. Vertex colours, without maps. In full the eyes and nose are a mesh of their
@@ -6388,5 +6388,22 @@ own, so that they shine.
 
 Lengths, the spines' length and bands, the parting on the crown and the changes by age follow the
 sources in issue #347, read as search summaries. Estimates are the proportions of the young,
-the shade of a nestling's skin, the darker fur round the eye and nose, and the gaits. A real
-adult has 5,000 to 7,000 spines, so each of these is a little thicker.
+the shade of a nestling's skin and the gaits. A real adult has 5,000 to 7,000 spines, so each of
+these is a little thicker.
+
+For issue #477 the head and the tones were measured in photographs of wild hedgehogs in Open
+Images V7 and iNaturalist 2021, studied only. Lengths are parts of the distance from the eye to
+the tip of the nose, seen from the side, in five heads. The heads are turned a little, so the
+spread is wide. The tones come from four photographs, each in its own light.
+
+| Adult | Photographs | Model |
+| --- | ---: | ---: |
+| eye, across | 0.20–0.25 | 0.25 |
+| ear, tall | 0.50–0.55 | 0.58, partly in the fur |
+| from eye to ear | 0.77–1.03 | 0.80 |
+| dark face against pale brow, in light | 0.36–0.65, once 1.1 | 0.25 |
+| spines against pale brow, in light | 0.57–1.28 | 0.64 |
+
+Each spine is dark below a pale tip, so the back looks dark with pale specks. The fur is long on
+the brow and the cheek, where it half hides the ears, and short on the nose and under the chin.
+Under the animal it is darker, as it lies in shade. On the ball the spines stand evenly.
