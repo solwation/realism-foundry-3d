@@ -274,3 +274,24 @@ test('feathers fray along the edge and at the foot, end blunt, and the quill sta
   const down = filled(0, width / 4, 0, Math.round(.12 * height)), vane = filled(0, width, Math.round(.4 * height), Math.round(.8 * height))
   assert.ok(down < .4 && vane > .72, `${down} ${vane}`)
 })
+
+test('the outline of a painted egg turns evenly, also at its bands', () => {
+  const { root } = summer({ piece: 'egg' }), rows = new Map(), p = new Vector3()
+  root.updateMatrixWorld(true)
+  root.traverse(mesh => {
+    if (!mesh.isMesh) return
+    const { position } = mesh.geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld)
+      const key = Math.round(p.y * 1e6)
+      rows.set(key, Math.max(rows.get(key) ?? 0, Math.hypot(p.x, p.z)))
+    }
+  })
+  const line = [...rows].sort((a, b) => a[0] - b[0]).map(([y, r]) => [r, y / 1e6])
+  // Away from the small caps the outline never turns more than 12 degrees at once.
+  for (let i = 1; i < line.length - 1; i++) {
+    if (line[i][1] < .004 || line[i][1] > .038) continue
+    const [a, b] = [0, 1].map(k => Math.atan2(line[i + k][1] - line[i + k - 1][1], line[i + k][0] - line[i + k - 1][0]))
+    assert.ok(Math.abs(b - a) < 12 * Math.PI / 180, `${line[i][1]}: ${(b - a) * 180 / Math.PI}`)
+  }
+})

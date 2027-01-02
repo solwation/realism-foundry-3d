@@ -347,13 +347,13 @@ function egg(compact, room) {
   // boundaries using the same eleven intervals, then refine only the caps.
   const heights = Array.from({ length: 12 }, (_, i) => i / 11)
   if (!room) heights.splice(3, 5, .3, .41, 5 / 11, .53, .64)
-  if (!compact && !room) heights.push(.005, .02, .05, .95, .98, .995)
+  if (!compact && !room) heights.push(.005, .02, .05, .14, .24, .355, .43, .49, .585, .68, .77, .865, .95, .98, .995)
   for (const t of heights.sort((a, b) => a - b)) {
     // Round at both ends (an ellipse), fuller below the middle.
     const r = .017 * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) * (1.08 - .2 * t)
     profile.push(new THREE.Vector2(r, .042 * t))
   }
-  return new THREE.LatheGeometry(profile, compact ? 9 : room ? 14 : 48)
+  return new THREE.LatheGeometry(profile, compact ? 9 : room ? 14 : 36)
 }
 
 /** meadow flowers built from real petals, facing +Z, or turned `turn` about the vertical.

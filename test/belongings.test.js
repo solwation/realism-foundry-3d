@@ -367,3 +367,26 @@ test('the six umbrella panels open around a fixed shaft, live and after export',
     assert.deepEqual(...both)
   }
 })
+
+test('the stripe on the napkin has a clean edge and follows each folded leaf', () => {
+  for (const detail of ['high', 'low']) {
+    const { root } = belongings({ item: 'napkin', detail }), edges = []
+    root.updateMatrixWorld(true)
+    root.traverse(mesh => {
+      if (!mesh.isMesh) return
+      const { position, color } = mesh.geometry.attributes, { index } = mesh.geometry
+      const wine = i => color.getX(i) > 1.6 * color.getY(i)
+      const a = new Vector3(), b = new Vector3()
+      // Each side of a triangle from cloth to stripe is a step between the two colours.
+      for (let i = 0; i < index.count; i += 3) for (const [j, k] of [[0, 1], [1, 2], [2, 0]]) {
+        const [p, q] = [index.getX(i + j), index.getX(i + k)]
+        if (wine(p) === wine(q)) continue
+        a.fromBufferAttribute(position, p); b.fromBufferAttribute(position, q)
+        edges.push(1000 * Math.abs(a.x - b.x))
+      }
+    })
+    assert.ok(edges.length > 20)
+    // A leaf turned by .03 radians shifts a little along a diagonal.
+    assert.ok(Math.max(...edges) < 2.2, `${detail}: ${Math.max(...edges)} mm`)
+  }
+})

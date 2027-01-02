@@ -2076,8 +2076,8 @@ The Swedish flag uses a 16 by 10 field and a two-unit cross.
 
 | Piece | Default reference | Triangles high / low |
 | --- | --- | ---: |
-| egg | 42 mm painted shell | 1,632 / 198 |
-| hangingEgg | 100 mm thread | 1,644 / 210 |
+| egg | 42 mm painted shell | 1,872 / 198 |
+| hangingEgg | 100 mm thread | 1,884 / 210 |
 | twigs | 132 mm vase with dyed feathers | 30,540 / 2,748 |
 | daffodils | 108 mm pot diameter | 9,072 / 1,010 |
 | wreath | 150 mm ring radius with ribbon tails | 16,756 / 1,488 |

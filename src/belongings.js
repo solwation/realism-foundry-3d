@@ -420,25 +420,31 @@ function bowl(shape, tint, compact) {
 }
 /** A linen napkin folded in four, a wine stripe along its edge: the leaves lie a little open. */
 function napkin(shape, accent, simple) {
+  // Millimetres across, with a narrow step at each edge of the stripe: woven in, not painted over.
+  const cuts = simple ? [-61, -20, 15, 37.7, 38.4, 48.7, 49.4, 55, 61] : [-61, -45, -30, -15, 0, 14, 27, 37.7, 38.4, 48.7, 49.4, 61 * 6 / 7, 61]
+  const cols = cuts.length - 1
   for (let leaf = 0; leaf < 3; leaf++) {
     const from = shape.count, skew = 0.03 * (leaf - 1)
     const sheet = (u, v) => {
-      const s = 2 * u - 1, t = 2 * v - 1
+      const s = cuts[Math.round(u * cols)] / 61, t = 2 * v - 1
       const x = 61 * s, z = 61 * t
       // Loose at the open corner, pressed along the folds, its rim down on the leaf under it.
       const loose = Math.max(0, s + t) ** 2 * (0.6 + 0.9 * leaf), rim = Math.max(Math.abs(s), Math.abs(t)) === 1
       return [x * Math.cos(skew) - z * Math.sin(skew), rim ? 2.1 * leaf + loose * 0.6 : 2.1 * leaf + 2.2 + loose, x * Math.sin(skew) + z * Math.cos(skew), 0.84 + 0.06 * leaf]
     }
-    shape.patch(accent, simple ? 8 : 14, simple ? 4 : 8, sheet)
+    shape.patch(accent, cols, simple ? 4 : 8, sheet)
     if (!simple) for (let side = 0; side < 4; side++) {
-      shape.patch(accent, 36, 4, (u, v) => {
+      shape.patch(accent, side < 2 ? cols : 36, 4, (u, v) => {
         const [x, y, z] = side < 2 ? sheet(u, side) : sheet(side - 2, u)
         const roll = 1 - .006 * Math.sin(Math.PI * v)
         return [x * roll, y + v * 1.25, z * roll, .54 + .23 * v]
       })
     }
     const stripe = new Color(WINE)
-    shape.tone(from, (x, _y, _z, colour) => { if (x > 38 && x < 49) colour.lerp(stripe, 0.8) })
+    shape.tone(from, (x, _y, z, colour) => {
+      const across = x * Math.cos(skew) + z * Math.sin(skew)
+      if (across > 38.05 && across < 49.05) colour.lerp(stripe, 0.8)
+    })
   }
 }
 function umbrellaShape(outfit, simple) {
