@@ -353,6 +353,59 @@ bash tools/voice.sh approved-take.wav line.mp3
 echo 'Good morning' | bash tools/voice.sh /path/to/authorized.onnx line-two.mp3
 ```
 
+### Playing them
+
+Sync `voicePlayer` to play recorded lines in a room and to move a mouth with them. It needs no Three.js and no
+catalogue. The host says which clip, from where, and who says it.
+
+```js
+import { createVoicePlayer } from './realism-foundry-3d/voice-player.js'
+
+const voices = createVoicePlayer(audioContext, { output: speechVolume, limit: 2 })
+const turn = voices.play('/voices/hello.mp3', { position: { x: 1, y: 1.6, z: -2 }, pitch: -2, size: 1.1, room: .2 })
+// each frame
+face.set({ speech: turn.speech() })
+turn.move(mouthPosition)
+// when it is over: 'ended', 'stopped', 'failed' (see turn.error) or 'refused'
+await turn.ended
+```
+
+Each of these changes one thing of the recording and leaves the others. **They never add or change a word.**
+What was said, the mood, the age and the dialect are in the recording.
+
+| Setting | From, usual, to | What it does |
+| --- | --- | --- |
+| `pitch` | −8, 0, 8 semitones | a lower or higher voice. The further off, the more it sounds processed |
+| `size` | 0.8, 1, 1.25 | the speaker's throat and mouth: a small, bright voice or a large, dark one |
+| `pace` | 0.6, 1, 1.6 | slower or faster |
+| `warmth` | −1, 0, 1 | thin and crisp, or full and soft |
+| `strength` | −1, 0, 1 | a low voice or a raised one, 6 dB either way. Peaks are turned down, never cut off |
+| `room` | 0, 0, 1 | none, a small room at 0.1, a hall at 1 |
+
+An unknown name or a number out of bounds throws. `rate`, from 0.5 to 2, is a plain faster playback, with pitch,
+size and pace together.
+
+- **Untouched by default.** Without settings the browser plays the decoded recording itself, sample for sample.
+- **At once or soon.** An AudioBuffer without changes starts in the call. A URL is fetched only when it is played. To
+  have a line ready, keep the buffer from `await voices.prepare(url, settings)` and play that.
+- **Cost.** Changing one second of speech takes some 5 to 20 ms on a desktop computer, once per play. It is done 6 ms at a
+  time, so the picture keeps moving. Warmth and strength alone take 2 ms. `room` costs a ConvolverNode while the line
+  plays. A second in memory is about 190 kB.
+- **Turns.** At most `limit` run at once, those still loading included. One more is refused, or takes the oldest one's
+  place with `replace: true`. `turn.stop()`, an AbortSignal as `signal`, `voices.stop()` and `voices.close()` stop also
+  what is still loading. Nothing stays connected afterwards.
+- **Place.** `position` is in metres, where the context's AudioListener is. Leave it out for a voice in both ears.
+  `space` in createVoicePlayer takes other values for the [PannerNode](https://developer.mozilla.org/en-US/docs/Web/API/PannerNode).
+  The room's answer comes from everywhere.
+- **The mouth.** `turn.speech()` goes from 0 to 1 with the loudness of the next 40 ms on the audio clock, so it
+  follows any pace and closes in a pause.
+- **Silence.** A browser plays nothing before the visitor has tapped or pressed a key. A line played before that waits and is
+  heard when the context starts, so check `context.state` first. Volume, mute, subtitles and when somebody speaks
+  are the host's.
+
+`voice-shape.js` has the same settings as plain numbers, for tools and export:
+`shapeVoice(samples, sampleRate, { pitch: 3 })` returns new samples, and `voiceSettings` holds the bounds for sliders.
+
 Check the rights to each voice, dataset and output before sharing. The
 [license](LICENSE) covers this project's own contributions. See
 [provenance](PROVENANCE.md) and [instructions for coding assistants](AGENTS.md).
