@@ -515,7 +515,7 @@ banquette: Häftad väggsoffa | loungeTable: Loungebord | sofa: Soffa eller fåt
 wardrobe: Garderob | chest: Byrå | curtain: Gardin | secretary: Sekretär | loftBed: Loftsäng | bicycle: Cykel | escooter: Elsparkcykel | belongings: Tillhörigheter
 palm: Krukpalm | winter: Vinterpynt | summer: Vår- och sommarpynt | oktoberfest: Oktoberfest | newYear: Nyårspynt | board: Bräda | slab: Golv eller skiva
 counterFront: Barfront | cofferedCeiling: Kassettak | blaster: Skumpilsvapen | blasterGear: Pil, bandolär och glasögon | lightSabre: Ljussabel | sandToys: Sandleksaker
-waterfront: Vid vattnet | dugTurf: Uppgrävd gräsmatta | human: Människa | child: Barn | fish: Fisk | shark: Haj | pony: Ponny | mussel: Mussla | butterfly: Fjäril
+waterfront: Vid vattnet | tree: Lövträd | dugTurf: Uppgrävd gräsmatta | human: Människa | child: Barn | fish: Fisk | shark: Haj | pony: Ponny | mussel: Mussla | butterfly: Fjäril
 hedgehog: Igelkott | earthworm: Daggmask | bird: Fågel | squirrel: Ekorre | dog: Hund | cat: Katt | duck: And
 `)
 
@@ -534,7 +534,7 @@ drawn: Fördragen | sweep: Undansvept | rod: Stång | frame: Ram | post: Stolpe 
 chainguard: Kedjeskydd | lights: Lampor | stand: Stöd | steer: Styrutslag | crank: Vev | grips: Handtag | stem: Stam | display: Skärm | hatch: Lucka | flap: Klaff | door: Dörr | computer: Dator
 power: Påslagen | mattress: Madrass | bedding: Sängkläder | duvetCover: Påslakan | pillowcase: Örngott | lamp: Lampa | books: Böcker | headphones: Hörlurar | piece: Del | ribbon: Band | sag: Häng
 scatter: Spridning | bell: Klocka | flutes: Räfflor | turn: Vridning | track: Spår | lift: Lyft | wood: Trä | horn: Tratt | label: Etikett | travel: Knappens väg | press: Intryckt | foot: Fot
-slate: Skiffer | border: Kant | dust: Kritdamm | chalk: Krita | food: Mat | serving: Servering | fill: Fyllning | word: Ord | fronds: Blad | spread: Spridning | pot: Kruka | tone: Ton | gloss: Glans
+slate: Skiffer | border: Kant | dust: Kritdamm | chalk: Krita | food: Mat | serving: Servering | fill: Fyllning | word: Ord | fronds: Blad | girth: Stammens tjocklek | tree.spread: Kronans bredd | spread: Spridning | pot: Kruka | tone: Ton | gloss: Glans
 coffer: Kassett | paint: Målning | tip: Spets | foam: Skum | trigger: Avtryckare | slide: Mantel | meshes: Separata delar | darts: Pilar | strap: Rem | lens: Lins | button: Knapp | blade: Klinga
 reach: Räckvidd | species: Art | form: Form | jaw: Käke | dorsal: Ryggfena | build: Kroppsbyggnad | season: Årstid | coat: Päls | blanket: Täcke | soil: Jord | grass: Gräs | beside: Bredvid | age: Ålder
 condition: Skick | breed: Ras | collar: Halsband | mouth: Mun | bird: Fågel | eyes: Ögonfärg | pupils: Pupiller | motions: Alla rörelser i filen | haze: Dis | fizz: Bubblor | bead: Kulor | top: Topp
@@ -582,6 +582,7 @@ dart: Pil | bandolier: Bandolär | goggles: Glasögon | worn: Sliten | stout: St
 tumbler: Tumbler | highball: Highball | nosing: Provning | shot: Shot | mixing: Blandning | perch: Abborre | roach: Mört | bream: Braxen | pike: Gädda | trout: Öring | eel: Ål | swim: Simmar | hang: Hänger | flap: Sprattlar | swimmer: Simmande | fin: Bara fenan | trophy: Trofé | skeleton: Skelett
 ashore: Strandad | closed: Stängd | open: Öppen | whole: Hel | cut: Avskuren | gotland: Gotlandsruss | shetland: Shetlandsponny | riding: Ridponny | foal: Föl | summer: Sommar | winter: Vinter | bay: Brun | small: Liten | large: Stor | look: Tittar upp | graze: Betar | walk: Går | trot: Travar
 rest: Vilar | river: Från älven | shut: Stängd | ajar: På glänt | peacock: Påfågelöga | brimstone: Citronfjäril | tortoiseshell: Nässelfjäril | spade: Spade | bucket: Hink | sieve: Sil | rake: Kratta | mould: Form | fish: Fisk | lying: Ligger | hanging: Hänger | loam: Mylla | sandy: Sandig
+maple: Lönn | linden: Lind | birch: Björk | species.cherry: Körsbär | youngMaple: Ung lönn | bud: Knoppar | blossom: Blommar | spring: Vår | species.oak: Ek | season.bare: Kal
 lush: Frodigt | dry: Torrt | sod: Grästorva | newborn: Nyfödd | nestling: Unge i boet | juvenile: Ung | autumn: Höst | run: Springer | sniff: Nosar | listen: Lyssnar | eat: Äter | freeze: Stelnar till | curl: Rullar ihop sig | ball: Hoprullad | uncurl: Rullar ut sig
 gull: Mås | crow: Kråka | jackdaw: Kaja | magpie: Skata | sparrow: Gråsparv | blueTit: Blåmes | glide: Glidflyger | land: Landar | hop: Hoppar | standing: Står | sitting: Sitter | holding: Håller något | ascending: Klättrar upp | descending: Klättrar ned
 beagle: Beagle | labrador: Labrador | dachshund: Tax | whippet: Whippet | spitz: Spets | tricolour: Trefärgad | black-and-tan: Svart och tan | chocolate: Choklad | fawn: Fawn | sleeping: Sover | leather: Läder | distant: Långt håll | drake: Hane | hen: Hona | duckling: Ankunge
@@ -621,7 +622,7 @@ export const kindNames = {
   escooter: 'E-scooter', belongings: 'Belongings', palm: 'Potted palm', winter: 'Winter decorations', summer: 'Spring and summer decorations',
   oktoberfest: 'Oktoberfest', newYear: 'New Year decorations', board: 'Timber board', slab: 'Floor or slab', counterFront: 'Counter front',
   cofferedCeiling: 'Coffered ceiling', blaster: 'Foam-dart blaster', blasterGear: 'Dart, bandolier and goggles', lightSabre: 'Light sabre',
-  sandToys: 'Sandpit toys', waterfront: 'Waterfront', dugTurf: 'Dug-up turf', human: 'Human', child: 'Child', fish: 'Fish', shark: 'Shark',
+  sandToys: 'Sandpit toys', waterfront: 'Waterfront', tree: 'Broadleaf tree', dugTurf: 'Dug-up turf', human: 'Human', child: 'Child', fish: 'Fish', shark: 'Shark',
   pony: 'Pony', mussel: 'Mussel', butterfly: 'Butterfly', hedgehog: 'Hedgehog', earthworm: 'Earthworm', bird: 'Bird', squirrel: 'Squirrel', dog: 'Dog',
   cat: 'Cat', duck: 'Duck'
 }

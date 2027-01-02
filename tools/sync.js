@@ -63,6 +63,7 @@ const catalog = {
   hedgehog: ['hedgehog.js', 'hedgehog-body.js', 'hedgehog-coat.js', 'implicit.js', 'fur.js', 'noise.js', 'steps.js'],
   sandToys: ['sand-toys.js', 'moulded.js', 'metalwork.js', 'finishes.ts'],
   earthworm: ['earthworm.js', 'noise.js'],
+  tree: ['tree.js', 'tree-shape.js', 'tree-paint.js', 'noise.js', 'fur.js', 'steps.js'],
   dugTurf: ['dug-turf.js', 'noise.js'],
   bird: ['bird.js'],
   duck: ['duck.js', 'duck-body.js', 'duck-plumage.js', 'duck-rig.js', 'noise.js', 'steps.js'],
@@ -71,6 +72,8 @@ const catalog = {
   cat: ['cat.js', 'cat-skin.js', 'cat-body.js', 'cat-coat.js', 'four-legs.js', 'four-legs-body.js', 'four-legs-skin.js', 'four-legs-rig.js', 'fur.js', 'noise.js', 'implicit.js', 'steps.js', 'materials.js', 'finishes.ts'],
   // Recorded lines in a room. No model, and no recordings.
   voicePlayer: ['voice-player.js', 'voice-shape.js', 'steps.js'],
+  // Sounds made from settings and a seed. No model, and no recordings.
+  sounds: ['sounds.js', 'short-sounds.js', 'sound-parts.js', 'steps.js'],
   // Hosts chose this name when it also held a mannequin. The people replaced that figure.
   mannequin: ['body-shape.js', 'foot-contact.js'],
   objects: ['objects.js', 'rubber-mat.js', 'bar-tools.js', 'metalwork.js', 'spoon.js', 'bottle.js', 'clock-detail.js', 'numerals.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']

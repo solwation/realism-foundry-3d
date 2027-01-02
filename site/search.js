@@ -10,7 +10,7 @@ const groups = [
   ['Bar', 'Bar tools', 'shaker jigger strainer scoop corkscrew coaster toolMat'],
   ['Bar', 'Equipment', 'fridge glassShelf taps bell chalkboard'],
   ['Exterior', 'Waterfront', 'waterfront'],
-  ['Exterior', 'Garden', 'dugTurf'],
+  ['Exterior', 'Garden', 'tree dugTurf'],
   ['Exterior', 'Vehicles', 'bicycle escooter'],
   ['Interior', 'Furniture', 'sofa stool banquette loungeTable desk deskChair secretary bookcase cabinet wardrobe chest loftBed belongings'],
   ['Interior', 'Plants', 'palm'],

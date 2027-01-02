@@ -29,6 +29,12 @@ sand-sieve: Sandsil, sil sikt leksak
 sand-star: Sandform stjärna, stjärna form leksak
 sand-fish: Sandform fisk, form leksak
 sand-heart: Sandform hjärta, hjärta form leksak
+tree-maple: Lönn, träd lövträd natur
+tree-linden: Lind, träd lövträd natur
+tree-oak: Ek, träd lövträd natur
+tree-birch: Björk på hösten, björk träd lövträd höst natur
+tree-cherry: Körsbärsträd i blom, körsbär träd blommor vår natur
+tree-bare: Ek på vintern, ek träd vinter kal natur
 dug-turf: Uppgrävd grästorva, gräs jord hål torva
 perch: Abborre, fisk
 trout: Hängande öring, fisk forell

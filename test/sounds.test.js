@@ -1,0 +1,133 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { shorts } from '../src/short-sounds.js'
+import { doorShut, sound, soundRecipe, sounds, soundSheet, soundSheetSteps, soundSteps } from '../src/sounds.js'
+
+const kinds = Object.keys(sounds), loud = samples => Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length)
+const every = kind => Object.entries(sounds[kind].settings)
+/** How bright it is: the second difference grows with the square of the frequency. */
+function bright(samples) {
+  let bend = 0, all = 0
+  for (let i = 2; i < samples.length; i++) { bend += (samples[i] - 2 * samples[i - 1] + samples[i - 2]) ** 2; all += samples[i] ** 2 }
+  return bend / all
+}
+
+// What UntappdBolaget's bar played before its sounds moved here, at seed 7: the length, how loud each tenth is, and seven samples.
+const before = {
+  pour: { length: 90240, tenths: [0.0735198, 0.0410381, 0.064218, 0.0654957, 0.0752632, 0.053377, 0.0595782, 0.0683579, 0.0661668, 0.0439605], seven: [-0.0079131, -0.0560563, -0.0180806, 0.0199178, -0.0070065, 0.0092258, 0.009925] },
+  tap: { length: 90240, tenths: [0.0364333, 0.0396029, 0.0411498, 0.0389727, 0.0401536, 0.0360858, 0.0394704, 0.0348525, 0.0374409, 0.0359869], seven: [-0.0608285, -0.0083383, -0.0476592, 0.0812948, -0.0658593, -0.0604277, -0.0245597] },
+  fizz: { length: 86400, tenths: [0.0054881, 0.0039789, 0.0027186, 0.0018616, 0.0013302, 0.0009534, 0.0007565, 0.0004291, 0.000383, 0.000087], seven: [-0.0000333, -0.0017989, 0.0003536, 0.0008859, 0.0009027, 0.0002111, -0.0000426] },
+  rinse: { length: 18000, tenths: [0.0159989, 0.0173692, 0.0186969, 0.0176726, 0.01886, 0.0178228, 0.0179379, 0.0066746, 0.0002362, 0], seven: [0.0043778, -0.0180596, -0.0123276, -0.0045245, 0.027994, 0.0002572, 0] },
+  murmur: { length: 312000, tenths: [0.047324, 0.0652968, 0.0613173, 0.0609668, 0.0667958, 0.0672184, 0.0502997, 0.0626014, 0.0569167, 0.0518827], seven: [0.0955262, -0.0907751, 0.0334401, 0.1636838, 0.0973495, -0.0665698, -0.0065707] },
+  glasses: { length: 447600, tenths: [0.0002743, 0.0000683, 0, 0, 0.0170735, 0, 0, 0.011278, 0.0002361, 0], seven: [0, 0, 0, 0, 0, 0, 0] },
+  weather: { length: 276000, tenths: [0.0279686, 0.0264094, 0.026023, 0.02515, 0.024727, 0.0258671, 0.0231834, 0.0270114, 0.0239488, 0.0251734], seven: [-0.0151446, -0.0209727, 0.0481312, -0.0268349, -0.0181423, 0.0343757, 0.0007985] },
+  sheet: { length: 619680, tenths: [0.0301596, 0.0230997, 0.0230242, 0.0211748, 0.0261701, 0.0246448, 0.0288414, 0.0425381, 0.046252, 0.0358005], seven: [-0.0053791, -0.0343395, -0.0000076, -0.0138748, 0, -0.0531108, -0.0026358] }
+}
+const taken = { pour: ['pour', { vessel: 'bottle', seconds: 2.5 }], tap: ['pour', { vessel: 'tap', seconds: 2.5, fizz: false }], fizz: ['fizz'], rinse: ['rinse'], murmur: ['murmur'], glasses: ['glasses'], weather: ['weather', { rain: .6, wind: .5 }] }
+const bar = [['step', 4], ['glass', 2], ['vessel', 2], ['lever-open'], ['lever-close'], ['cap-pop', 2], ['tab-hiss', 2], ['creak', 2], ['door', 2], ['fridge-open', 2], ['fridge-shut', 2], ['lift-bottle', 2], ['lift-can', 2], ['clink', 3], ['stopper', 2], ['ice', 3], ['cork'], ['sigh'], ['shake', 3], ['spoon', 3], ['bell'], ['woof', 3], ['tick', 2], ['grind'], ['espresso'], ['milk-steam']]
+const marks = samples => ({
+  length: samples.length,
+  tenths: Array.from({ length: 10 }, (_, i) => loud(samples.subarray(Math.floor(samples.length * i / 10), Math.floor(samples.length * (i + 1) / 10)))),
+  seven: Array.from({ length: 7 }, (_, i) => samples[Math.floor(samples.length * (i + .5) / 7)])
+})
+test('the bar sounds as it did before the move', () => {
+  for (const [name, was] of Object.entries(before)) {
+    const now = marks(name === 'sheet' ? soundSheet(bar, 7).samples : sound(...taken[name], ...taken[name].length < 2 ? [{}] : [], 7).channels.at(-1))
+    assert.equal(now.length, was.length, name)
+    for (const part of ['tenths', 'seven']) now[part].forEach((x, i) => assert.ok(Math.abs(x - was[part][i]) < 2e-6, `${name} ${part} ${i}: ${x}, was ${was[part][i]}`))
+  }
+})
+
+test('every sound is heard, never clips and is the same again for a seed', () => {
+  for (const kind of kinds) {
+    const { channels, rate, loop } = sound(kind), again = sound(kind), other = sound(kind, {}, 2)
+    assert.equal(rate, sounds[kind].rate)
+    for (const [c, samples] of channels.entries()) {
+      assert.ok(samples.every(Number.isFinite), kind)
+      const peak = samples.reduce((most, x) => Math.max(most, Math.abs(x)), 0)
+      assert.ok(peak > .01 && peak < 1, `${kind} peaks at ${peak}`)
+      assert.deepEqual(samples, again.channels[c], kind)
+      assert.notDeepEqual(samples, other.channels[c], kind)
+    }
+    assert.equal(!!loop, !!sounds[kind].loops, kind)
+    if (loop) assert.ok(loop[0] >= 0 && loop[1] > loop[0] && loop[1] * rate <= channels[0].length + .5, kind)
+    // What does not loop begins and ends in silence.
+    else assert.ok(Math.abs(channels[0][0]) < .02 && Math.abs(channels[0].at(-1)) < .001, `${kind} is cut off`)
+    if (sounds[kind].length) assert.ok(Math.abs(channels[0].length / rate - sounds[kind].length) < 1 / rate, kind)
+  }
+})
+
+test('a loop has no seam', () => {
+  for (const [kind, options] of [['murmur'], ['weather', { rain: 0, wind: 1 }], ['pour', { fizz: false }]]) {
+    const { channels, rate, loop } = sound(kind, options), from = Math.round(loop[0] * rate), to = Math.round(loop[1] * rate)
+    for (const samples of channels) {
+      let steepest = 0
+      for (let i = from + 1; i < to; i++) steepest = Math.max(steepest, Math.abs(samples[i] - samples[i - 1]))
+      assert.ok(Math.abs(samples[from] - samples[to - 1]) <= steepest, kind)
+    }
+  }
+})
+
+test('every setting works from end to end and changes the sound', () => {
+  for (const kind of kinds) for (const [name, { min, max, choices, default: usual }] of every(kind)) {
+    const same = sound(kind).channels[0]
+    for (const value of choices ?? [min, max]) {
+      const { channels: [samples] } = sound(kind, { [name]: value })
+      assert.ok(samples.every(Number.isFinite), `${kind} ${name} ${value}`)
+      assert.ok(samples.reduce((most, x) => Math.max(most, Math.abs(x)), 0) < 1, `${kind} ${name} ${value} clips`)
+      if (value !== usual) assert.notDeepEqual(samples, same, `${kind} ${name} ${value}`)
+    }
+  }
+})
+
+test('the settings do what they say', () => {
+  const pour = options => sound('pour', options)
+  assert.deepEqual(pour({ seconds: 5 }).loop.map(t => +t.toFixed(3)), [5.06, 6.26])
+  const still = pour({ fizz: false }), fizzy = pour({ fizz: true })
+  assert.ok(bright(fizzy.channels[0]) > 1.4 * bright(still.channels[0]))
+  // The glugs of a bottle come and go. A tap runs evenly.
+  const swing = ({ channels: [x] }) => { const parts = Array.from({ length: 40 }, (_, i) => loud(x.subarray(12000 + i * 1200, 13200 + i * 1200))); return Math.max(...parts) / Math.min(...parts) }
+  assert.ok(swing(pour({ vessel: 'bottle', fizz: false })) > 1.5 * swing(still))
+  const weather = (rain, wind) => loud(sound('weather', { rain, wind }).channels[0])
+  assert.equal(weather(0, 0), 0)
+  assert.ok(weather(1, 0) > 1.5 * weather(.25, 0) && weather(0, 1) > 3 * weather(0, .3))
+  assert.ok(loud(sound('fizz', { amount: 2 }).channels[0]) > 1.6 * loud(sound('fizz').channels[0]))
+  assert.equal(sound('murmur', { seconds: 10 }).channels[0].length, 120000)
+  assert.equal(sound('grind', { seconds: 4 }).channels[0].length, 96000)
+})
+
+test('what is not known or out of bounds is refused', () => {
+  for (const [kind, options] of [['toString'], ['quack'], ['pour', { vessel: 'bucket' }], ['pour', { seconds: 0 }], ['pour', { seconds: NaN }], ['pour', { seconds: '3' }], ['pour', { colour: 'red' }], ['murmur', { people: 2.5 }], ['step', { seconds: 1 }]]) {
+    assert.throws(() => soundRecipe(kind, options), Error, kind + JSON.stringify(options))
+  }
+  assert.deepEqual(soundRecipe('pour', { seconds: 2 }), { vessel: 'tap', seconds: 2, fizz: true })
+  for (const list of [[['murmur']], [['step', 0]], [['step', 1.5]], [['step'], ['step']]]) assert.throws(() => soundSheet(list), Error)
+})
+
+test('a sheet holds each take where it says, with silence between them', () => {
+  const { samples, rate, shots } = soundSheet([['cork'], ['ice', 3], ['grind', 1, { seconds: 1 }]], 3)
+  assert.deepEqual(Object.values(shots).map(takes => takes.length), [1, 3, 1])
+  assert.equal(shots.grind[0][1], 1)
+  for (const takes of Object.values(shots)) for (const [at, seconds] of takes) {
+    const from = Math.round(at * rate), to = Math.round((at + seconds) * rate)
+    assert.ok(loud(samples.subarray(from, to)) > .001)
+    assert.ok(samples.subarray(to, to + Math.round(.03 * rate)).every(x => !x))
+  }
+  const [a, b] = shots.ice.map(([at, seconds]) => samples.slice(Math.round(at * rate), Math.round((at + seconds) * rate)))
+  assert.notDeepEqual(a, b)
+  // Every short sound fits in a sheet, and the door shuts within its own.
+  assert.deepEqual(Object.keys(shorts).filter(kind => !sounds[kind]), [])
+  assert.ok(doorShut < sounds.door.length)
+})
+
+test('the work can be spread over many short moments with the same result', () => {
+  const run = steps => { let turns = 0; for (;;) { const { done, value } = steps.next(); if (done) return { turns, value }; turns++ } }
+  for (const kind of ['pour', 'fizz', 'rinse', 'murmur', 'glasses', 'weather', 'grind']) {
+    const { turns, value } = run(soundSteps(kind, {}, 5, () => true))
+    // At least once in some 8000 samples, and not at all unless asked to.
+    assert.ok(turns >= (kind === 'glasses' ? 6 : value.channels[0].length / 8192), `${kind} pauses ${turns} times`)
+    assert.deepEqual(value, sound(kind, {}, 5))
+    assert.equal(run(soundSteps(kind, {}, 5)).turns, 0)
+  }
+  assert.ok(run(soundSheetSteps(bar, 1, () => true)).turns > 300)
+})

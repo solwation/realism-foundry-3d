@@ -48,6 +48,7 @@ import { shark } from './src/shark.js'
 import { pony } from './src/pony.js'
 import { blaster, blasterGear, lightSabre } from './src/toys.js'
 import { mussel } from './src/mussel.js'
+import { tree } from './src/tree.js'
 import { butterfly } from './src/butterfly.js'
 import { hedgehog } from './src/hedgehog.js'
 import { sandToys } from './src/sand-toys.js'
@@ -78,7 +79,7 @@ const $ = id => document.getElementById(id)
 /** What a saved model is called. */
 const modelName = entry => language === 'sv' && swedish[entry.path?.match(/([^/]+)\.glb$/i)?.[1]]?.name || entry.name
 const canvas = document.querySelector('#stage canvas'), status = $('status')
-const factories = {clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {tree,clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null, places = null
 // A model starts from a saved one, its origin. It is active for as long as nothing in it has been changed.
 let catalog, kind, params, root, active, origin = null, renderer, close = false, photoSkin = null, contextLost = false
@@ -161,9 +162,11 @@ const adviseSegments = segmentPanel(() => ({ catalog, kind, params, root, make: 
 
 function draw() {
   if (contextLost || document.hidden || !renderer) return
-  const near = kind === 'clock' ? controls.getDistance() * .2 : .001
-  if (camera.near !== near) {
+  // A tall tree is seen from far away, and its leaves need the precision of a near plane that follows.
+  const near = kind === 'clock' ? controls.getDistance() * .2 : kind === 'tree' ? controls.getDistance() * .01 : .001, far = Math.max(80, controls.maxDistance * 1.5)
+  if (camera.near !== near || camera.far !== far) {
     camera.near = near
+    camera.far = far
     camera.updateProjectionMatrix()
   }
   if (root) renderer.render(scene, camera)

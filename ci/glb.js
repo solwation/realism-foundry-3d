@@ -42,6 +42,7 @@ export async function inspect(bytes) {
   })
   if (!meshes.length) problems.push('no meshes')
   const bounds = new Box3().setFromObject(scene, true), size = bounds.getSize(new Vector3())
-  if (!size.toArray().every(n => n > .001 && n < 10)) problems.push('unlikely size in metres: ' + size.toArray())
+  // A tree may be 30 m tall, and is wide too.
+  if (!size.toArray().every(n => n > .001 && n < 50)) problems.push('unlikely size in metres: ' + size.toArray())
   return { problems, meshes, bounds, size, scene, animations }
 }

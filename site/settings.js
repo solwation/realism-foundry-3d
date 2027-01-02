@@ -13,7 +13,7 @@ const things = {
     grain fade wear wearWidth roughness gloss seed`),
   Size: list(`size width diameter length depth height seatHeight thickness radius taper bowl wall floor tube attachment well drop
     shelves rows heights step plinth coffer seats chaise chaiseWidth chaiseDepth bays count spots groups post grips reach mattress
-    backThickness backLean behind fronds stem spread pot darts scatter bell flutes travel foot cloth`),
+    backThickness backLean behind fronds stem spread girth pot darts scatter bell flutes travel foot cloth`),
   Use: list(`hour minute second pose jaw mouth motion light stand hanging fit open left right flap door drawn sweep sag steer crank
     hatch blade lift trigger slide turn track press drive shaft compression wet level fill`),
   Export: list('detail segments sides optics motions meshes')

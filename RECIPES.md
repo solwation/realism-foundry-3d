@@ -353,6 +353,35 @@ bash tools/voice.sh approved-take.wav line.mp3
 echo 'Good morning' | bash tools/voice.sh /path/to/authorized.onnx line-two.mp3
 ```
 
+### Recording a batch
+
+Keep a host's dialogue, approved inputs and outputs outside this checkout.
+Use Node 24, Bash, FFmpeg with libmp3lame and FFprobe. For synthesis also
+install Piper locally, with the approved model's matching .onnx.json beside it.
+Save a UTF-8 JSON array in lines.json, for example
+`[{"id":"welcome-1","text":"Good morning!"}]`. Use either of these commands.
+
+```sh
+bash tools/voice.sh --batch /private/lines.json /private/takes /private/new-clips
+bash tools/voice.sh --batch /private/lines.json /private/approved.onnx /private/new-speech
+```
+
+The first reads welcome-1.wav from the takes directory. Check by ear that
+the recording matches the text. The second sends each line to Piper on stdin.
+Use 1–1000 entries in at most 1 MiB. Each has only a unique id (1–64 lowercase
+ASCII letters, digits, underscores or hyphens, starting with a letter or digit,
+excluding Windows device names) and nonblank single-line text (up to 2000
+UTF-16 units, no control characters).
+
+Choose a fresh output directory under an existing parent. Use the batch only
+when manifest.json exists. On error, partial files remain for diagnosis.
+Each id gets one mono 24 kHz, 64 kb/s MP3. The manifest records the recipe,
+SHA-256 hashes, bytes and measured levels after encoding. We allow 2 LU
+either side of −19 LUFS and a true peak up to −1 dBTP. Very short clips
+can lack a measurable integrated level. Check the take and FFmpeg version
+before retrying in another directory. Listen before using the clips and
+verify distribution rights separately.
+
 ### Playing them
 
 Sync `voicePlayer` to play recorded lines in a room and to move a mouth with them. It needs no Three.js and no
@@ -405,6 +434,44 @@ size and pace together.
 
 `voice-shape.js` has the same settings as plain numbers, for tools and export:
 `shapeVoice(samples, sampleRate, { pitch: 3 })` returns new samples, and `voiceSettings` holds the bounds for sliders.
+
+## Sounds
+
+Sync `sounds` for sounds that are made from settings and a seed: no recordings, no download and no Three.js. The same
+settings and seed give the same samples in a browser, a test and a file.
+
+```js
+import { sound, sounds } from './realism-foundry-3d/sounds.js'
+
+const { channels, rate, loop } = sound('pour', { vessel: 'bottle', seconds: 4 }, 7)
+const buffer = audioContext.createBuffer(channels.length, channels[0].length, rate)
+channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
+```
+
+| Sound | Settings | What is heard |
+| --- | --- | --- |
+| `pour` | `vessel` tap, can, bottle or measure, `seconds` 0.3–60, `fizz` | a drink poured, higher as the glass fills. A can and a bottle glug. Then a full glass, to loop if the stream goes on |
+| `fizz` | `amount` 0.2–2 | the head of a beer as it settles |
+| `rinse` | `seconds` 0.2–5 | spray inside an upturned glass |
+| `murmur` | `people` 1–12, `seconds` 5–60, `laughter` | a full room, too far off to be understood. Stereo loop |
+| `glasses` | | glasses that touch now and then, far off. Stereo loop |
+| `weather` | `rain` 0–1, `wind` 0–1 | rain on a window and the wind in its frame. Loop |
+| `grind`, `espresso`, `milk-steam` | `seconds` | the machines of a coffee bar |
+| `bell` | `note` 1000–3000 Hz | a small brass bell on a counter |
+| `woof` | `pitch` 0.7–1.4 | one bark of a dog |
+| `step`, `creak`, `door`, `tick` | | a sole on a wooden floor, a sprung seat, the street door, a small clock |
+| `glass`, `vessel`, `clink`, `ice`, `spoon`, `shake` | | a glass or a can set down, two glasses together, ice, a bar spoon, one stroke of a shaker |
+| `cap-pop`, `tab-hiss`, `cork`, `sigh`, `stopper` | | a bottle or a can opened, a cork drawn, a sparkling wine opened quietly, a decanter's stopper |
+| `lever-open`, `lever-close`, `fridge-open`, `fridge-shut`, `lift-bottle`, `lift-can` | | a tap's lever, a fridge, and a bottle or can taken out of it |
+
+`sounds` holds the bounds and defaults of every setting, for sliders. An unknown name or a number out of bounds throws.
+
+- **Many short sounds.** `soundSheet([['step', 4], ['ice', 3]], seed)` puts them in one buffer, each take a little
+  different. `shots.step[0]` is where the first lies and how long it is, in seconds, for `source.start(0, at, seconds)`.
+- **Without a stall.** A murmur takes some 0.2 seconds to make on a desktop computer. `soundSteps` and `soundSheetSteps` are generators
+  that pause wherever `spent()` says so. Call `next()` for a few milliseconds at a time.
+- **The host's own.** Where a sound comes from, when it is heard, how loud it is, and mute. The levels in the samples are
+  not evened out between sounds, so give each its own gain.
 
 Check the rights to each voice, dataset and output before sharing. The
 [license](LICENSE) covers this project's own contributions. See
@@ -5467,6 +5534,52 @@ skirt and trousers. The quilted parka has its hood down the back. For a child's
 jacket use 0.68 to 0.8. Supply an sRGB integer, a scale from 0.55 to 1.1 and low or high
 detail. The default scale is 1 and detail is high. The low setting keeps
 the same cuts with fewer folds and simpler hardware.
+
+## Broadleaf trees
+
+Sync `tree` and import `tree` from `tree.js`. The origin is the middle of the trunk's foot, on the
+ground. Saved examples are `examples/tree-maple.glb`, `tree-linden.glb`, `tree-oak.glb`,
+`tree-birch.glb`, `tree-cherry.glb` and `tree-bare.glb`.
+
+```js
+const { root, wood, leaves, skeleton, crown } = tree({ species: 'oak', season: 'autumn', height: 11, detail: 'light' })
+```
+
+| Option | Choices |
+| --- | --- |
+| `species` | `maple` (default), `linden`, `oak`, `birch`, `cherry`, `youngMaple` |
+| `season` | `bud`, `blossom`, `spring`, `summer` (default), `autumn`, `bare` |
+| `height` | 2–30 m, 9 by default. The crown's width follows it |
+| `spread`, `girth` | The crown's width and the trunk's thickness beside the usual |
+| `seed` | Another tree of the same species |
+| `detail` | `full` (default) near the viewer, `light` from about 15 m, `far` from about 50 m |
+
+Every level and season of a seed has the same limbs, so one can take over from another and a tree
+only changes its clothes through the year. Each tree is two draws.
+
+| A 10 m maple | Wood | Leaves | Pictures, leaves and bark |
+| --- | ---: | ---: | --- |
+| full | about 12,000 triangles | 16,000 | 1024² and 512 × 1024 |
+| light | 1,700 | 3,800 | 512² and 256 × 512 |
+| far | 130 | 680 | 256² and 128 × 256 |
+
+An oak has the most wood: 18,000, 3,900 and 520. The first tree of a species also paints its pictures
+and takes one to two seconds at full, half a second at light. The next ones take 0.05–0.25 seconds.
+`treeSteps(options, spent)` spreads that over frames and returns the same tree, as [for a dog](#move-a-dog).
+
+For a street or a wood, make a few seeds of each species once and place them as instances of
+`wood.geometry` and `leaves.geometry`, turned and scaled a little. The leaves' picture is almost
+grey and `leaves.material.color` tints it, so an instance colour can vary them.
+
+- `skeleton` lists the limbs as `{ from, to, r0, r1, trunk }` in metres, from the ground up. Use it for
+  animals that climb or perch, and for collision with the trunk.
+- `crown` gives `bottom`, `top` and the `radius` that nine tenths of the leaves are within.
+- `leafLight(material, amount)` lets light through the leaves. `tree` has done it already. Use it on
+  a material of your own after any change to its shader. A GLB has no such light, so its leaves are plainer.
+- Wind is the host's. Move the leaves and the twigs a little, and the trunk hardly.
+
+Crown forms, bark, leaves and heights are estimates of ordinary trees, not measured ones. A twig with
+its leaves is one curved card, so look at single leaves from half a metre or more.
 
 ## European hedgehog
 

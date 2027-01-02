@@ -1,0 +1,231 @@
+import { Filter, knock, machine, puff, rattle, ring, smooth, suck, TAU } from './sound-parts.js'
+
+// Sounds that are over in a moment, and the machines of a coffee bar. Each is written into `samples` from `at` seconds.
+// `vary()` is a number near 1, so that no two takes of a sound are quite the same.
+
+/** Seconds from the latch of the street door to when it is shut again. */
+export const doorShut = .72
+
+export const shorts = {
+  /** A soft sole on a wooden floor: the heel, then the toe. */
+  step(samples, rate, random, at, vary) {
+    const boards = 105 * vary()
+    for (const [delay, level] of [[0, 1], [.065 + random() * .025, .45]]) {
+      knock(samples, rate, random, at + delay, 320 * vary(), .02, .5 * level)
+      ring(samples, rate, at + delay, boards, .028, .16 * level, .003)
+      ring(samples, rate, at + delay, 480 * vary(), .01, .04 * level, .002)
+    }
+  },
+  /** A glass set down on a cardboard coaster, its ring damped at once. */
+  glass(samples, rate, random, at, vary) {
+    knock(samples, rate, random, at, 900 * vary(), .006, .35)
+    ring(samples, rate, at, 230 * vary(), .018, .2, .0015)
+    ring(samples, rate, at, 1750 * vary(), .006, .05, .0008)
+  },
+  /** A can or a bottle set down: lower and duller. */
+  vessel(samples, rate, random, at, vary) {
+    knock(samples, rate, random, at, 650 * vary(), .007, .35)
+    ring(samples, rate, at, 165 * vary(), .022, .22, .0015)
+    ring(samples, rate, at, 1100 * vary(), .008, .04, .0008)
+  },
+  /** A tap's lever as it reaches its stop: a wooden handle heard through the metal. */
+  'lever-open'(samples, rate, random, at) {
+    knock(samples, rate, random, at, 1400, .004, .3)
+    ring(samples, rate, at, 135, .04, .2, .002)
+    ring(samples, rate, at, 640, .022, .07, .001)
+  },
+  /** The lever back at rest, a little harder, with a small rebound. */
+  'lever-close'(samples, rate, random, at) {
+    for (const [delay, level] of [[0, 1], [.028, .35]]) {
+      knock(samples, rate, random, at + delay, 1600, .004, .34 * level)
+      ring(samples, rate, at + delay, 160, .045, .22 * level, .002)
+      ring(samples, rate, at + delay, 720, .022, .08 * level, .001)
+    }
+  },
+  /** A crown cap levered off: the gas, and the cap against the opener. */
+  'cap-pop'(samples, rate, random, at, vary) {
+    puff(samples, rate, random, at, 1800 * vary(), 1.1, .012, .5, .08)
+    knock(samples, rate, random, at + .003, 2400 * vary(), .0025, .22)
+    ring(samples, rate, at + .005, 2950 * vary(), .03, .07, .0005)
+    ring(samples, rate, at + .005, 4050 * vary(), .016, .035, .0005)
+  },
+  /** A can opened: the lid cracks, and the gas dies away. */
+  'tab-hiss'(samples, rate, random, at, vary) {
+    knock(samples, rate, random, at, 1800 * vary(), .002, .3)
+    ring(samples, rate, at, 1300 * vary(), .007, .05, .0005)
+    puff(samples, rate, random, at + .004, 2200 * vary(), 1.4, .06, .5, .26)
+  },
+  /** A sprung seat that takes somebody's weight: the stuffing, and a few slow ticks of its frame. */
+  creak(samples, rate, random, at, vary) {
+    knock(samples, rate, random, at, 260 * vary(), .035, .85)
+    const wood = 210 * vary()
+    for (let tick = 0, on = .03; tick < 5; tick++, on += .022 + .012 * tick) {
+      ring(samples, rate, at + on, wood * (1 + .06 * tick), .016, .12 * (1 - .13 * tick), .002)
+      ring(samples, rate, at + on, 2.7 * wood * (1 + .05 * tick), .007, .03, .001)
+    }
+  },
+  /** The street door: the latch, a breath of the street, and the door shut again. */
+  door(samples, rate, random, at, vary) {
+    knock(samples, rate, random, at, 1100 * vary(), .006, .5)
+    ring(samples, rate, at, 540 * vary(), .016, .13, .001)
+    const street = new Filter(rate, 'lowpass', 520 * vary(), .6), from = Math.round(at * rate)
+    for (let i = 0; i < .95 * rate; i++) {
+      const t = i / rate
+      samples[from + i] += .2 * street.step(random() * 2 - 1) * smooth(t / .25) * smooth((.95 - t) / .45)
+    }
+    knock(samples, rate, random, at + doorShut, 240 * vary(), .03, .5)
+    ring(samples, rate, at + doorShut, 88 * vary(), .045, .16, .003)
+  },
+  /** A fridge opened: its seal lets go, and the bottles rattle as the door swings. */
+  'fridge-open'(samples, rate, random, at, vary) {
+    const free = .075 + random() * .02
+    suck(samples, rate, random, at, free + .02, .38)
+    ring(samples, rate, at + free, 125 * vary(), .022, .13, .003)
+    knock(samples, rate, random, at + free, 420 * vary(), .012, .2)
+    rattle(samples, rate, random, at + free + .07, .34, 5, .05)
+  },
+  /** A fridge shut: a muffled thump on its rubber, and the bottles behind it. */
+  'fridge-shut'(samples, rate, random, at, vary) {
+    knock(samples, rate, random, at, 260 * vary(), .03, .46)
+    ring(samples, rate, at, 82 * vary(), .045, .2, .004)
+    ring(samples, rate, at, 190 * vary(), .02, .08, .003)
+    rattle(samples, rate, random, at + .02, .28, 5, .03)
+  },
+  /** A full bottle lifted off its shelf, against its neighbour on the way. */
+  'lift-bottle'(samples, rate, random, at, vary) {
+    for (const [delay, level] of [[0, 1], [.055 + random() * .03, .45]]) {
+      const hz = 2150 * vary()
+      ring(samples, rate, at + delay, hz, .036, .11 * level, .0008)
+      ring(samples, rate, at + delay, hz * 1.71, .016, .05 * level, .0008)
+      knock(samples, rate, random, at + delay, 1200, .004, .12 * level)
+    }
+  },
+  /** A full can lifted: thin metal, damped by what is in it. */
+  'lift-can'(samples, rate, random, at, vary) {
+    for (const [delay, level] of [[0, 1], [.045 + random() * .02, .4]]) {
+      const hz = 1150 * vary()
+      ring(samples, rate, at + delay, hz, .013, .12 * level, .0008)
+      ring(samples, rate, at + delay, hz * 2.17, .009, .06 * level, .0008)
+      knock(samples, rate, random, at + delay, 1500, .004, .22 * level)
+    }
+  },
+  /** Two full glasses that touch, each with a note of its own. */
+  clink(samples, rate, random, at, vary) {
+    for (const [delay, level] of [[0, 1], [.004 + .004 * random(), .7]]) {
+      const note = 1950 * vary()
+      ring(samples, rate, at + delay, note, .045, .15 * level, .0008)
+      ring(samples, rate, at + delay, note * 2.32, .018, .05 * level, .0008)
+    }
+  },
+  /** A stopper out of a decanter or back in: cork on glass, and the neck's hollow note. */
+  stopper(samples, rate, random, at, vary) {
+    const free = .05 + .02 * random()
+    puff(samples, rate, random, at, 1500 * vary(), 6, .03, .3, free)
+    ring(samples, rate, at + free, 420 * vary(), .014, .2, .0012)
+    knock(samples, rate, random, at + free, 900 * vary(), .005, .2)
+  },
+  /** A lump of ice on the bottom of a glass, and its small bounce. */
+  ice(samples, rate, random, at, vary) {
+    for (const [delay, level] of [[0, 1], [.05 + .03 * random(), .4]]) {
+      const note = 1500 * vary()
+      knock(samples, rate, random, at + delay, 1900 * vary(), .004, .24 * level)
+      ring(samples, rate, at + delay, note, .022, .12 * level, .0008)
+      ring(samples, rate, at + delay, note * 2.7, .01, .05 * level, .0006)
+    }
+  },
+  /** A cork drawn: it creaks up the neck and comes with a round pop. */
+  cork(samples, rate, random, at, vary) {
+    const free = .045 + .012 * random()
+    puff(samples, rate, random, at, 1100 * vary(), 5, .06, .2, free)
+    ring(samples, rate, at + free, 310 * vary(), .026, .2, .0015)
+    ring(samples, rate, at + free, 640 * vary(), .012, .09, .001)
+    knock(samples, rate, random, at + free, 700 * vary(), .006, .14)
+  },
+  /** A sparkling wine opened with a hand held over the cork: a soft pop, and the gas after it. */
+  sigh(samples, rate, random, at, vary) {
+    ring(samples, rate, at + .01, 380 * vary(), .018, .2, .002)
+    puff(samples, rate, random, at + .012, 3600 * vary(), .8, .5, .16, .02)
+  },
+  /** One stroke of a shaker: the ice against one end of the steel. */
+  shake(samples, rate, random, at, vary) {
+    for (let i = 0; i < 4; i++) {
+      const late = at + .004 + .011 * i + .006 * random(), level = .5 / (1 + .5 * i)
+      knock(samples, rate, random, late, 1900 * vary(), .004, .32 * level)
+      ring(samples, rate, late, 2700 * vary(), .012, .17 * level, .0008)
+    }
+    puff(samples, rate, random, at, 2300 * vary(), 1.2, .07, .17, .012)
+  },
+  /** A spoon along the inside of a glass, past the ice. */
+  spoon(samples, rate, random, at, vary) {
+    ring(samples, rate, at + .004, 3600 * vary(), .024, .13, .0008)
+    ring(samples, rate, at + .03 + .02 * random(), 2300 * vary(), .014, .1, .0008)
+    knock(samples, rate, random, at + .032, 1500 * vary(), .005, .12)
+  },
+  /** A small brass bell on a counter. Two near notes beat slowly against each other, as in a cast bell. */
+  bell(samples, rate, random, at, vary, { note }) {
+    knock(samples, rate, random, at, 3200, .002, .07)
+    ring(samples, rate, at, note, .42, .095, .0008)
+    ring(samples, rate, at, note * 1.0024, .36, .05, .0008)
+    ring(samples, rate, at, note * 2.41, .15, .032, .0006)
+    ring(samples, rate, at, note * 3.93, .05, .018, .0005)
+  },
+  /** One bark of a middle-sized dog: uneven pulses of the throat through a muzzle that opens and shuts. */
+  woof(samples, rate, random, at, vary, { pitch }) {
+    const throat = new Filter(rate), mouth = new Filter(rate), air = new Filter(rate, 'bandpass', 2650 * vary(), 2)
+    const voice = vary() * pitch, length = vary(), start = Math.round(at * rate)
+    let phase = 0, jitter = 1, weight = 1
+    for (let i = 0; i < .3 * rate; ++i) {
+      const t = i / rate / length, open = smooth(t / .035) * smooth((.19 - t) / .129)
+      if (i % 24 === 0) {
+        throat.set('bandpass', voice * (435 + 360 * open), 3)
+        mouth.set('bandpass', voice * (940 + 430 * open), 4)
+      }
+      const hz = voice * (185 + 225 * smooth(t / .029) * smooth((.145 - t) / .117))
+      phase += hz * jitter / rate
+      if (phase >= 1) {
+        phase--
+        jitter = .86 + .28 * random()
+        weight = .38 + random() * .62
+      }
+      const pulse = weight * Math.exp(-phase * 11) * smooth((.19 - t) / .09)
+      const breath = (random() - .5) * (.22 + .36 * smooth((t - .08) / .09)), x = pulse + breath
+      const bark = throat.step(x) + .58 * mouth.step(x) + .25 * air.step(x)
+      samples[start + i] += .9 * bark * smooth(t / .016) * smooth((.266 - t) / .195)
+    }
+  },
+  /** One tick of a small clock. */
+  tick(samples, rate, random, at, vary) {
+    ring(samples, rate, at, 1730 * vary(), .006, .22, .001)
+    ring(samples, rate, at + .005, 2840 * vary(), .004, .12, .001)
+  },
+  /** A coffee grinder: the growl of the burrs under the crackle of the beans, thinner as they run out. */
+  grind(samples, rate, random, at, vary, { seconds }) {
+    const burr = new Filter(rate, 'bandpass', 1250, .8), body = new Filter(rate, 'lowpass', 420, .8)
+    let bean = 0
+    machine(samples, rate, at, seconds, .03, (t, s) => {
+      if (random() < 130 * (1 - .6 * s) / rate) bean = .5 + random()
+      bean *= 1 - 260 / rate
+      const noise = random() * 2 - 1, growl = .72 + .28 * Math.sin(TAU * 96 * t)
+      return .2 * growl * body.step(noise) + .44 * burr.step(noise * (.24 + .6 * bean)) + .016 * Math.sin(TAU * 192 * t)
+    })
+  },
+  /** An espresso machine: the hum of its pump, and thin streams into a cup, duller as it fills. */
+  espresso(samples, rate, random, at, vary, { seconds }) {
+    const trickle = new Filter(rate, 'bandpass', 2300, .9), hum = new Filter(rate, 'lowpass', 260, .7)
+    let drop = 0
+    machine(samples, rate, at, seconds, .04, (t, s) => {
+      if (random() < 45 / rate) drop = .4 + .6 * random()
+      drop *= 1 - 90 / rate
+      const noise = random() * 2 - 1, run = smooth((s - .06) / .15)
+      return .05 * Math.sin(TAU * 100 * t) + .022 * Math.sin(TAU * 200 * t) + .24 * hum.step(noise) + run * (1 - .45 * s) * trickle.step(noise * (.06 + .2 * drop))
+    })
+  },
+  /** Milk steamed: the wand tears at it, then sinks into it, and the hiss gives way to a low rumble. */
+  'milk-steam'(samples, rate, random, at, vary, { seconds }) {
+    const hiss = new Filter(rate, 'bandpass', 3000, 1.1), roll = new Filter(rate, 'bandpass', 380, .9)
+    machine(samples, rate, at, seconds, .035, (t, s) => {
+      const noise = random() * 2 - 1, tearing = 1 - smooth(s / .4)
+      return .7 * hiss.step(noise) * (.13 + .2 * tearing * (.7 + .3 * Math.sin(TAU * 23 * t))) + roll.step(noise) * (.07 + .24 * smooth((s - .2) / .5))
+    })
+  }
+}

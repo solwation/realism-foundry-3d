@@ -843,6 +843,19 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "tree": {
+      "origin":"the middle of the trunk's foot, on Y=0",
+      "example":{"species":"birch","season":"autumn","height":11,"detail":"light"},
+      "parameters":{
+        "species":{"enum":["maple","linden","oak","birch","cherry","youngMaple"],"default":"maple"},
+        "season":{"enum":["bud","blossom","spring","summer","autumn","bare"],"default":"summer"},
+        "height":{"unit":"m","min":2,"max":30,"default":9},
+        "spread":{"unit":"ratio","min":0.6,"max":1.6,"default":1},
+        "girth":{"unit":"ratio","min":0.6,"max":1.8,"default":1},
+        "seed":{"integer":true,"min":0,"max":9999,"default":1},
+        "detail":{"enum":["full","light","far"],"default":"full"}
+      }
+    },
     "dugTurf": {
       "origin":"the middle of the hole at X=0 and Z=0, its edge on Y=0",
       "example":{"grass":"dry","soil":"sandy"},
@@ -1248,6 +1261,12 @@
     {"name":"Star sand mould","path":"examples/sand-star.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould"}},
     {"name":"Fish sand mould","path":"examples/sand-fish.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould","shape":"fish","colour":"teal"}},
     {"name":"Heart sand mould","path":"examples/sand-heart.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould","shape":"heart","colour":"pink"}},
+    {"name":"Maple","path":"examples/tree-maple.glb","kind":"tree","aliases":["leaves","nature"],"options":{"height":10}},
+    {"name":"Linden","path":"examples/tree-linden.glb","kind":"tree","aliases":["lime","leaves","nature"],"options":{"species":"linden","height":12,"detail":"light"}},
+    {"name":"Oak","path":"examples/tree-oak.glb","kind":"tree","aliases":["leaves","nature"],"options":{"species":"oak","height":11,"detail":"light"}},
+    {"name":"Silver birch in autumn","path":"examples/tree-birch.glb","kind":"tree","aliases":["leaves","nature"],"options":{"species":"birch","season":"autumn","height":11,"detail":"light"}},
+    {"name":"Cherry in blossom","path":"examples/tree-cherry.glb","kind":"tree","aliases":["flowers","nature"],"options":{"species":"cherry","season":"blossom","height":6,"detail":"light"}},
+    {"name":"Oak in winter","path":"examples/tree-bare.glb","kind":"tree","aliases":["twigs","nature"],"options":{"species":"oak","season":"bare","height":11,"seed":2,"detail":"light"}},
     {"name":"Dug-up turf","path":"examples/dug-turf.glb","kind":"dugTurf","aliases":["hole","soil","grass","lawn"],"options":{}},
     {"name":"River perch","path":"examples/perch.glb","kind":"fish","options":{}},
     {"name":"Hanging trout","path":"examples/trout.glb","kind":"fish","options":{"species":"trout","pose":"hang"}},
