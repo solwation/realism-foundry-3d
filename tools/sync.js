@@ -54,7 +54,7 @@ const catalog = {
   hair: ['hair.js', 'human-colours.js', 'steps.js', 'patches.js'],
   // For a host that closes the hands of its own rigged figures.
   grip: ['grip.js', 'skeleton.js', 'steps.js'],
-  fish: ['fish.js', 'swim.js'],
+  fish: ['fish.js', 'fish-skin.js', 'swim.js', 'noise.js', 'steps.js'],
   shark: ['shark.js', 'swim.js'],
   pony: ['pony.js', 'pony-blanket.js', 'pony-blanket-data.js', 'cloth.js', 'four-legs-skin.js', 'four-legs-body.js', 'fur.js', 'noise.js', 'implicit.js', 'steps.js'],
   toys: ['toys.js', 'moulded.js', 'metalwork.js'],
