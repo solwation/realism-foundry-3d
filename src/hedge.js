@@ -2,6 +2,7 @@ import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshSt
 import { noise, random } from './noise.js'
 import { swaying } from './sway.js'
 import { hedgeMap } from './hedge-paint.js'
+import { drain, never } from './steps.js'
 
 const { abs, ceil, cos, max, min, PI, sin } = Math
 const up = new Vector3(0, 1, 0)
@@ -50,8 +51,10 @@ function path(points, radius) {
 }
 
 /** Combine all runs of one species and level in a single draw. Points are [x,z] in metres. */
-export function hedge({ species = 'box', layout = 'straight', length = 3, width = .6, height = 1.1,
-  month = 7, snow = 0, seed = 1, detail = 'near', runs, ...other } = {}) {
+export function hedge(options) { return drain(hedgeSteps(options)) }
+/** The same in steps. `spent()` says when a frame's time is used up. */
+export function* hedgeSteps({ species = 'box', layout = 'straight', length = 3, width = .6, height = 1.1,
+  month = 7, snow = 0, seed = 1, detail = 'near', runs, ...other } = {}, spent = never) {
   if (Object.keys(other).length) throw Error('Unknown hedge option ' + Object.keys(other)[0])
   const level = levels[detail]
   if (!['box', 'beech', 'privet'].includes(species) || !Object.hasOwn(levels, detail)
@@ -107,7 +110,7 @@ export function hedge({ species = 'box', layout = 'straight', length = 3, width 
 
   // Wrap at tile boundaries. Shift interior UVs to break up repeated patches.
   // Place sprays on the actual triangles so dents cannot detach the shoots.
-  function grid(nx, ny, sample, facing, surface = 'leaves') {
+  function* grid(nx, ny, sample, facing, surface = 'leaves') {
     const rows = min(level.rows, nx), cols = min(level.rows, ny)
     const wrap = (i, n, offset, end) => {
       const k = i%n
@@ -117,6 +120,7 @@ export function hedge({ species = 'box', layout = 'straight', length = 3, width 
     for (let j = 0; j <= ny; j++) {
       const row = []
       for (let i = 0; i <= nx; i++) {
+        if (spent()) yield
         const { p, n, tint } = sample(i/nx, j/ny)
         const white = surface === 'snow'
         const c = white ? new Color(0xe8eff3).multiplyScalar(.94 + .06*n.y)
@@ -173,7 +177,7 @@ export function hedge({ species = 'box', layout = 'straight', length = 3, width 
         const tint = (.94 + .29*field + .26*clump)*(.65 + .35*y)*(1 - .6*foot)
         return { p, n: n.normalize(), tint }
       }
-      for (const sign of [-1, 1]) grid(nx, ny, (t, y) => point(t, sign, y), sign > 0)
+      for (const sign of [-1, 1]) yield* grid(nx, ny, (t, y) => point(t, sign, y), sign > 0)
       if (detail === 'near') for (const sign of [-1, 1]) {
         const outward = lateral.clone().multiplyScalar(sign)
         for (let x = .04; x < span; x += .08 + next()*.16) {
@@ -188,19 +192,19 @@ export function hedge({ species = 'box', layout = 'straight', length = 3, width 
           }
         }
       }
-      function cap(t, sign) {
-        grid(nz, ny, (u, y) => {
+      function* cap(t, sign) {
+        yield* grid(nz, ny, (u, y) => {
           const pt = point(t, 2*u - 1, y)
           pt.n.copy(axis).multiplyScalar(sign)
           return pt
         }, sign < 0)
       }
-      if (!i) cap(0, -1)
-      if (i === segments.length - 1) cap(1, 1)
-      if (!snow) grid(nx, nz, (t, u) => point(t, 2*u - 1, 1), false)
+      if (!i) yield* cap(0, -1)
+      if (i === segments.length - 1) yield* cap(1, 1)
+      if (!snow) yield* grid(nx, nz, (t, u) => point(t, 2*u - 1, 1), false)
       if (snow) {
         // A low drift runs to a feathered edge on both sides and cut ends.
-        grid(nx, nz, (t, u) => {
+        yield* grid(nx, nz, (t, u) => {
           const pt = point(t, 2*u - 1, 1)
           const edge = min(u*width, (1 - u)*width, i ? Infinity : t*span,
             i === segments.length - 1 ? (1 - t)*span : Infinity)
@@ -214,7 +218,7 @@ export function hedge({ species = 'box', layout = 'straight', length = 3, width 
   for (const [key, values, n] of [['position', position, 3], ['normal', normal, 3], ['color', color, 3], ['uv', uv, 2], ['sway', sway, 2]])
     geo.setAttribute(key, new Float32BufferAttribute(values, n))
   const wind = { time: { value: 0 }, strength: { value: 0 } }
-  const material = swaying(new MeshStandardMaterial({ map: hedgeMap(species), vertexColors: true,
+  const material = swaying(new MeshStandardMaterial({ map: yield* hedgeMap(species, spent), vertexColors: true,
     roughness: species === 'box' ? .74 : .85, side: DoubleSide, alphaTest: .39 }), wind)
   const root = new Mesh(geo, material)
   root.name = species + ' hedge'

@@ -6421,6 +6421,10 @@ scene.add(garden.root)
 garden.sway(seconds, .8)
 ```
 
+`hedgeSteps(options, spent)` is the same hedge as a generator. It yields when
+`spent()` says that the frame's time is used up. The leaf sheet takes most of it,
+once for each species.
+
 The result has a mesh, the total centre-line length in `garden.length` and
 the same sway controls as the palm. Stems stay rooted. The exported GLB
 is still. Use one batch for each species and level with matching settings.

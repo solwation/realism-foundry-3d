@@ -3,11 +3,13 @@
 // overlapping pairs. A beech carries alternate leaves on a zigzag stem.
 import { Sheet } from './tree-paint.js'
 import { random } from './noise.js'
+import { never } from './steps.js'
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three'
 
 const { PI, cos, sin, abs } = Math
 const sheets = new Map()
-export function hedgeMap(species) {
+/** The sheet of a species, in steps. It is painted once. */
+export function* hedgeMap(species, spent = never) {
   const size = 512, s = size, next = random(496), beech = species === 'beech', box = species === 'box'
   if (!sheets.has(species)) {
     const sheet = new Sheet(size)
@@ -40,6 +42,7 @@ export function hedgeMap(species) {
     }
     const scale = box ? 28 : beech ? 64 : 48
     for (let i = 0; i < 1980000/(scale*scale); i++) {
+      if (spent()) yield
       const x = next()*s, y = next()*s, a = next()*2*PI, l = scale*(.68 + .57*next()), v = .48 + .5*next()
       for (const dx of [-s, 0, s]) for (const dy of [-s, 0, s]) {
         if (x + dx < -l || x + dx > s + l || y + dy < -l || y + dy > s + l) continue
@@ -49,9 +52,10 @@ export function hedgeMap(species) {
 
     for (const [ox, oy] of [[s, 0], [0, s]]) {
       const clip = [ox + 5, oy + 5, ox + s - 5, oy + s - 5]
-      function shoot(x, y, angle, length) {
+      function* shoot(x, y, angle, length) {
         const count = beech ? 5 : box ? 6 : 4
         for (let i = 0; i < count; i++) {
+          if (spent()) yield
           const a = angle + (next() - .5)*.24 + (beech ? .18*(-1)**i : 0)
           const u = x + length*cos(a)/count, v = y + length*sin(a)/count
           sheet.line([x, y], [u, v], 5 - 3*i/count, 4 - 3*i/count, clip, [.52, .43, .32])
@@ -62,10 +66,10 @@ export function hedgeMap(species) {
           x = u; y = v
         }
       }
-      for (const sign of [-1, 1]) shoot(ox + 10, oy + s*.5, sign*(.45 + .22*next()), 240)
-      shoot(ox + 10, oy + s*.5, next()*.32 - .16, 368)
+      for (const sign of [-1, 1]) yield* shoot(ox + 10, oy + s*.5, sign*(.45 + .22*next()), 240)
+      yield* shoot(ox + 10, oy + s*.5, next()*.32 - .16, 368)
     }
-    sheets.set(species, sheet.pixels([.55, .55, .55]))
+    sheets.set(species, yield* sheet.pixelSteps([.55, .55, .55], spent))
   }
   const map = new DataTexture(sheets.get(species), size, size)
   map.colorSpace = SRGBColorSpace
