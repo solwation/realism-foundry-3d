@@ -1,7 +1,7 @@
 import { DoubleSide, Group, IcosahedronGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from './noise.js'
-import { across, blade, facing, fan, near, outline, Sprout, stalk, towards, veined } from './houseplant-parts.js'
+import { across, blade, facing, fleshy, fan, near, outline, Sprout, stalk, torn, towards, veined } from './houseplant-parts.js'
 import { finishes, material } from './materials.js'
 import { turn } from './mug.js'
 import { clamp, lerp, mix, mottle, shade, skin, smooth, tone, v } from './surface.js'
@@ -22,13 +22,17 @@ export const houseplants = {
   pothos: { pot: .14, reach: .22, gloss: .36 },
   fern: { pot: .15, reach: .34, gloss: .68 },
   olive: { pot: .16, reach: .17, gloss: .6 },
-  zz: { pot: .2, reach: .36, gloss: .28 }
+  zz: { pot: .2, reach: .36, gloss: .28 },
+  agave: { pot: .3, reach: .36, gloss: .62 },
+  banana: { pot: .28, reach: .5, gloss: .42 },
+  yucca: { pot: .24, reach: .38, gloss: .5 },
+  fanpalm: { pot: .32, reach: .6, gloss: .58 }
 }
 /** Petals, and what is at their middle: an eye, a lip or a shade. `natural` is the species' own and `none` leaves the plant out of bloom. */
 export const flowerColours = {
   red: [0xc8171f, 0x8c0d18], pink: [0xe4659a, 0xb02a68], coral: [0xee6a48, 0xc23a2a], white: [0xf6f2ee, 0xc9397f], purple: [0x6a3aa8, 0x4a2380], magenta: [0xb82f86, 0x7c1560]
 }
-const limits = { size: [.6, 1.6], pot: [.08, .4], wall: [.04, 2], ledge: [.04, 2], drop: [0, 1.2] }
+const limits = { size: [.6, 1.6], pot: [.08, .7], wall: [.04, 2], ledge: [.04, 2], drop: [0, 1.2] }
 const known = new Set(['species', 'flower', 'finish', 'base', 'seed', 'detail', ...Object.keys(limits)])
 const TIERS = { full: { fine: true, share: 1, sides: 56, stem: 6 }, medium: { fine: true, share: .45, sides: 24, stem: 5 }, light: { fine: false, share: 1, sides: 14, stem: 3 } }
 const SOIL = [tone(0x1c120b), tone(0x38261a)]
@@ -86,6 +90,9 @@ const shapes = {
   wing: outline([[0, .12], [.16, .7], [.45, 1], [.75, .9], [.94, .5], [1, .12]]),
   broad: outline([[0, .62], [.06, .92], [.28, 1], [.55, .88], [.8, .56], [.93, .24], [1, 0]]),
   glossy: outline([[0, .12], [.15, .62], [.45, 1], [.75, .78], [.92, .34], [1, 0]]),
+  paddle: outline([[0, .3], [.05, .7], [.25, .98], [.6, 1], [.84, .78], [.95, .42], [1, 0]]),
+  sword: outline([[0, .9], [.06, .62], [.4, 1], [.7, .8], [.92, .28], [1, 0]]),
+  segment: outline([[0, .06], [.3, .62], [.48, 1], [.72, .72], [.92, .3], [1, .06]]),
   pinna: outline([[0, .9], [.12, 1], [.55, .82], [.88, .44], [1, 0]])
 }
 
@@ -314,6 +321,80 @@ const grow = {
         }
       }
       blade(leaves, facing(stem.at(1), stem.way(1), v(0, 0, 1)), { long: .05, wide: .02, shape: shapes.glossy, rows: fine ? 6 : 3, columns: fine ? across.some : across.few, fold: .3, paint: veined(mix(body, fresh, max(.3, young)), {}), stir: [.009, .009], phase })
+    }
+  },
+
+  // A rosette of thick leaves, the oldest flat and the youngest still rolled into a spike.
+  agave(g) {
+    const { r, fine, leaves } = g, body = tone(0x7b9a92), pale = tone(0xa9bdb0), horn = tone(0x3a2217), many = fine ? 27 : 19
+    for (let i = 0; i < many; i++) {
+      const age = 1 - i / (many - 1), a = g.away(i * GOLDEN + .12 * (r() - .5)), rise = lerp(1.5, .2, age ** .8) + .08 * (r() - .5), long = lerp(.2, .34, sin(PI * min(1, .18 + .62 * age))) * lerp(.94, 1.06, r()), wide = lerp(.032, .086, smooth(0, .45, age)), phase = TAU * r(), c = near(r, body, .08)
+      const foot = lerp(.004, .03, age), at = v(foot * cos(a), .004 + .05 * (1 - age), foot * sin(a))
+      fleshy(leaves, towards(at, a, rise), { long, wide, thick: lerp(.012, .021, age), bow: lerp(.05, .42, age) * lerp(.7, 1.3, r()), curl: lerp(.9, .34, smooth(0, .5, age)), twist: .25 * (r() - .5), fine, phase, stir: .0025, teeth: fine ? leaves.share < 1 ? 9 : 15 : 0, horn,
+        // The leaf outside pressed its own edge into this one while both were in the bud.
+        paint: (t, s, under) => { const print = fine ? .3 * exp2((abs(s) - lerp(.62, .2, t)) / .05) * smooth(.1, .25, t) * smooth(.85, .6, t) : 0; return mix(mix(mix(shade(c, (under ? .86 : 1) * lerp(.86, 1.08, t)), pale, print + .35 * smooth(.12, 0, t)), horn, .55 * smooth(.9, .97, abs(s)) * !under), horn, smooth(.93, .97, t)) } })
+    }
+  },
+
+  // A stem of leaf sheaths, rolled round each other, and leaves that the wind tears along their veins.
+  banana(g) {
+    const { r, fine, leaves } = g, body = tone(0x4f8a34), fresh = tone(0x8fbf52), rib = tone(0xb9cf86), dry = tone(0x8d6b3c), flush = tone(0x6b2f2a), high = .34, sheath = [tone(0x7d9a4e), tone(0x6a4a34)]
+    const trunk = stalk(leaves, [v(0, -.01, 0), v(.004, high * .35, .002), v(.002, high * .7, -.003), v(0, high, 0)], { from: t => lerp(.027, .015, t) * (1 + .12 * exp2(t / .08)), sides: fine ? 14 : 6, steps: fine ? 22 : 5, stir: t => .002 * t,
+      paint: (t, a) => { const line = smooth(.75, 1, cos(3 * a + 9 * t)), spot = smooth(.56, .74, mottle(a * .022 + 4, t * .36, .016)); return shade(mix(mix(...sheath, .75 * spot + .2 * (1 - t)), dry, .7 * smooth(.16, 0, t) + .35 * line), lerp(.8, 1.05, t)) } })
+    const many = fine ? 8 : 7
+    for (let i = 0; i < many; i++) {
+      const age = 1 - i / (many - 1), a = g.away(i * 2.6 + .3 * (r() - .5)), foot = trunk.at(lerp(1, .78, age)), rise = lerp(1.36, .74, age), long = lerp(.44, .36, age) * lerp(.93, 1.07, r()), reach = lerp(.1, .15, age), phase = TAU * r(), d = towards(foot, a, rise), c = mix(near(r, body, .1), fresh, .55 * smooth(.25, 0, age))
+      const end = foot.clone().addScaledVector(d.d, reach).add(v(0, -.006 * age, 0))
+      const held = stalk(leaves, [trunk.at(lerp(.9, .6, age)), foot, foot.clone().lerp(end, .5), end], { from: .0085, to: .0055, sides: g.stem + 1, steps: fine ? 7 : 2, paint: t => mix(tone(0x86a552), rib, t), stir: t => .003 + .003 * t, phase })
+      const way = facing(end, held.way(1))
+      torn(leaves, way, { long, wide: long * .44, shape: shapes.paddle, bow: lerp(.55, 1.5, age), fold: lerp(.5, .12, age), tears: Math.round(age * (fine ? 7 : 4) * lerp(.5, 1.2, r())), droop: .5 * age, r, fine, phase, rib,
+        paint: (t, s, groove) => mix(mix(mix(shade(c, (1 + .07 * groove) * lerp(.92, 1.06, t)), rib, .5 * smooth(.09, .02, abs(s))), flush, i > many - 3 ? .28 * smooth(.62, .74, mottle(t * .3 + i, s * .09, .03)) : 0), dry, smooth(.95 - .22 * age * mottle(t * .4, s + i, .05), 1, abs(s)) * (.3 + .6 * age)) })
+    }
+    // The next leaf, still rolled up.
+    const top = trunk.at(1), tip = top.clone().add(v(.012, .27, .006))
+    stalk(leaves, [top.clone().add(v(0, -.02, 0)), top.clone().lerp(tip, .5).add(v(-.004, 0, .002)), tip], { from: t => lerp(.009, .0035, t ** 1.5), sides: fine ? 9 : 5, steps: fine ? 12 : 3, paint: (t, a) => shade(mix(fresh, rib, .3 + .3 * smooth(.6, 1, cos(a + 14 * t))), lerp(.85, 1, t)), stir: t => .003 + .003 * t })
+  },
+
+  // Sawn canes with cracked bark, and a head or two of stiff leaves near the top of each.
+  yucca(g) {
+    const { r, fine, leaves } = g, bark = [tone(0x6b5a47), tone(0xa08c72)], scar = tone(0x463a2e), body = tone(0x3f6a35), edge = tone(0x8aa860), straw = tone(0xb19a62)
+    for (const [x, z, high, thick] of [[-.022, -.012, .44, .021], [.034, .016, .24, .018]]) {
+      const lean = .03 * (r() - .5), phase = TAU * r(), out = t => thick * lerp(1.14, .94, t)
+      const ring = (t, a) => mottle(a * thick * .5 + x, t * high * .22, .0035), cane = stalk(leaves, [v(x, -.01, z), v(x + lean * .4, high * .5, z), v(x + lean, high, z)], { from: out, sides: fine ? 16 : 7, steps: fine ? leaves.share < 1 ? 40 : 64 : 5, stir: () => 0, hold: undefined,
+        paint: (t, a) => t === 1 ? straw : mix(shade(mix(...bark, ring(t, a)), lerp(.82, 1.05, t)), scar, .75 * smooth(.5, .95, cos(TAU * t * high / .017 + 1.5 * cos(a + phase))) * (.5 + .5 * mottle(a * .02, t * 3, .02))) })
+      for (let h = 0; h < (high > .3 ? 2 : 1); h++) {
+        const a0 = phase + h * 2.7, t = .9 - .13 * h, from = cane.at(t), heart = from.clone().add(v(cos(a0) * (thick + .016), .05, sin(a0) * (thick + .016)))
+        const arm = stalk(leaves, [from, from.clone().lerp(heart, .6).add(v(cos(a0) * .008, -.008, sin(a0) * .008)), heart], { from: .0105, to: .012, sides: fine ? 10 : 5, steps: fine ? 8 : 2, paint: t => mix(bark[1], straw, t), stir: () => 0 }), many = fine ? 30 : 17, scale = h ? .8 : 1
+        for (let i = 0; i < many; i++) {
+          const age = 1 - i / (many - 1), a = g.away(i * GOLDEN + phase), rise = lerp(1.45, -.12, age ** 1.15) + .1 * (r() - .5), long = scale * lerp(.2, .33, sin(PI * min(1, .15 + .6 * age))) * lerp(.92, 1.08, r()), c = near(r, body, .12), old = age > .9 ? .55 * r() : 0
+          const at = arm.at(lerp(1, .45, age)).addScaledVector(v(cos(a), 0, sin(a)), .009 * age)
+          blade(leaves, towards(at, a, rise), { long, wide: .03 * lerp(.7, 1, smooth(0, .3, age)), shape: shapes.sword, rows: fine ? 9 : 4, columns: fine ? across.some : across.few, bow: lerp(.05, .6, age) * lerp(.5, 1.4, r()), fold: .34, twist: .3 * (r() - .5), stir: [0, .006], phase: TAU * r(),
+            paint: (q, s) => mix(mix(mix(shade(c, lerp(.9, 1.06, q) * (1 + .05 * cos(s * 19))), straw, .7 * smooth(.09, 0, q)), edge, .6 * smooth(.8, 1, abs(s))), straw, max(old * smooth(.4, 1, q), .8 * smooth(.965, 1, q))) })
+        }
+      }
+    }
+  },
+
+  // A windmill palm: a trunk wrapped in brown fibre, and fans on thin stalks that hang more the older they are.
+  fanpalm(g) {
+    const { r, fine, leaves } = g, loose = random(g.r() * 1e6), body = tone(0x3d6a34), fresh = tone(0x6f9a4a), stem = tone(0x6f8a48), fibre = [tone(0x3b2a1c), tone(0x8a6c49)], straw = tone(0xa98f58), high = .5
+    const wrapped = t => lerp(.036, .046, smooth(0, .75, t)) * (1 - .55 * smooth(.9, 1, t))
+    const trunk = stalk(leaves, [v(0, -.01, 0), v(.006, high * .35, -.004), v(.002, high * .7, .003), v(0, high, 0)], { from: wrapped, sides: fine ? 16 : 7, steps: fine ? leaves.share < 1 ? 24 : 40 : 5, stir: () => 0, paint: (t, a) => mix(...fibre, mottle(a * .04 + t * .5, t * .5 - a * .012, .006) * .8 + .15 * cos(6 * a + 30 * t)) })
+    // The feet of leaves that were cut off, and loose fibre between them.
+    const stubs = fine ? 22 : 7
+    for (let i = 0; i < stubs; i++) { const t = .2 + .74 * i / (stubs - 1), a = i * GOLDEN, at = trunk.at(t).addScaledVector(v(cos(a), 0, sin(a)), wrapped(t) * .8), f = towards(at, a, 1.05); blade(leaves, f, { long: .05 + .02 * loose(), wide: .026, shape: shapes.stub, rows: 2, columns: fine ? across.few : across.flat, cup: -.3, paint: q => mix(fibre[1], straw, q) }) }
+    for (let i = 0; i < (fine ? leaves.share < 1 ? 60 : 260 : 0); i++) { const t = .08 + .88 * loose(), a = TAU * loose(), at = trunk.at(t).addScaledVector(v(cos(a), 0, sin(a)), wrapped(t) * .96); blade(leaves, towards(at, a + (loose() - .5), loose() < .2 ? .5 - loose() : 1.45 - .25 * loose() - 2.7 * (loose() < .5)), { long: .025 + .035 * loose(), wide: .0017, shape: shapes.stub, rows: 2, columns: across.flat, bow: .4 * loose(), paint: () => near(loose, mix(...fibre, loose()), .2) }) }
+    const many = 15, parts = fine ? leaves.share < 1 ? 20 : 30 : 11
+    for (let i = 0; i < many; i++) {
+      const age = 1 - i / (many - 1), a = g.away(i * GOLDEN + .2 * r()), rise = lerp(1.42, -.05, age ** 1.1) + .12 * (r() - .5), long = lerp(.2, .36, sin(PI * min(1, .2 + .5 * age))), phase = TAU * r(), foot = trunk.at(lerp(.99, .9, age)), d = towards(foot, a, rise), c = mix(near(r, body, .14), fresh, .6 * smooth(.25, 0, age))
+      const end = foot.clone().addScaledVector(d.d, long).add(v(0, -.05 * age, 0)), line = stalk(leaves, [foot, foot.clone().lerp(end, .5).add(v(0, .018, 0)), end], { from: .0058, to: .0034, sides: g.stem, steps: fine ? 7 : 2, paint: t => mix(mix(fibre[1], stem, smooth(0, .2, t)), fresh, .3 * t), stir: t => .002 + .003 * t, phase })
+      const way = line.way(1), tilt = facing(line.at(1), way.clone().add(v(0, -.35 * age, 0)).normalize()), w = v().crossVectors(tilt.n, tilt.d), open = lerp(1.15, 2.75, smooth(0, .3, age)), size = lerp(.24, .32, smooth(0, .4, age)) * lerp(.93, 1.07, r()), tired = age > .88 ? .5 * r() : 0
+      for (let k = 0; k < parts; k++) {
+        const s = 2 * k / (parts - 1) - 1, angle = s * open, dir = tilt.d.clone().multiplyScalar(cos(angle)).addScaledVector(w, sin(angle)), cone = .16 + .1 * s * s, f = { at: tilt.at, d: dir.clone().multiplyScalar(cos(cone)).addScaledVector(tilt.n, sin(cone)), n: tilt.n.clone().multiplyScalar(cos(cone)).addScaledVector(dir, -sin(cone)) }, length = size * lerp(1, .72, s * s) * lerp(.95, 1.05, loose()), broad = 2 * .48 * length * Math.tan(open / (parts - 1)) * 1.04
+        // Each finger is folded, and joined to the next one as far as its widest place.
+        blade(leaves, f, { long: length, wide: broad, shape: shapes.segment, rows: fine ? 8 : 3, columns: fine ? across.few : across.flat, bow: lerp(.1, .75, age) * lerp(.7, 1.3, loose()), fold: -.42, twist: .2 * (loose() - .5), stir: [.005, .011], phase,
+          paint: (t, q) => mix(mix(shade(c, lerp(.82, 1.06, t) * (q ? 1.06 : .86)), fresh, .35 * smooth(.14, 0, t)), straw, max((fine && leaves.share === 1 ? .75 : .35) * smooth(.95, 1, t), tired * smooth(.45, 1, t))) })
+      }
     }
   }
 }

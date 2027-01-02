@@ -2687,9 +2687,9 @@ scene loads, not while it runs. Select the `snacks` module.
 
 ### Houseplants
 
-Eleven plants for a windowsill, a shelf or a floor, each with its own leaves, soil and pot:
+Fifteen plants for a windowsill, a shelf, a floor or a terrace, each with its own leaves, soil and pot:
 pelargonium, moth orchid, African violet, cactus, ivy, basil, monstera, golden pothos, Boston
-fern, olive tree and ZZ plant. The centre of the pot's base is at the origin, +Y is up, the room
+fern, olive tree, ZZ plant, agave, dwarf banana, yucca and windmill palm. The centre of the pot's base is at the origin, +Y is up, the room
 is toward +Z and a wall or a window toward -Z.
 
 ```sh
@@ -2699,10 +2699,10 @@ npm run make -- houseplant shelf.glb '{"species":"ivy","finish":"celadon","base"
 
 | Option | Default | Range | Meaning |
 | --- | --- | --- | --- |
-| species | pelargonium | the eleven names in catalog.json | What grows in the pot |
+| species | pelargonium | the fifteen names in catalog.json | What grows in the pot |
 | flower | natural | natural, none, red, pink, coral, white, purple, magenta | Colour of the petals. Pelargonium, orchid, violet and cactus can bloom. Any other species rejects a colour |
 | size | 1 | 0.6–1.6 | How large the plant is, apart from its pot |
-| pot | by species, 0.11–0.2 m | 0.08–0.4 | Width of the pot at its rim or belly |
+| pot | by species, 0.11–0.3 m | 0.08–0.7 | Width of the pot at its rim or belly |
 | finish | terracotta | terracotta, copper, or a finish for hard goods | Terracotta has a collar, metals a round belly and glazes straight sides |
 | base | saucer | saucer, none | A saucer under the pot, in the same finish |
 | wall | none | 0.04–2 m | From the pot's centre to a wall or a pane behind it. Leaves turn along it and never pass it |
