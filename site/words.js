@@ -9,6 +9,7 @@ What’s new = Nyheter
 Realism Foundry 3D · Asset Library & Studio = Realism Foundry 3D · Modellbibliotek och studio
 Menu = Meny
 What is new = Nyheter
+Local build = Lokal version
 Resources = Länkar
 Agent guide ↗ = Guide för agenter ↗
 Language = Språk
