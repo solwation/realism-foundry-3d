@@ -229,7 +229,7 @@ function* kitchen({ appliance }, random, rate, spent) {
     if (dishwasher) samples[i] = .48 * (.05 * cycle[i % period] + x * (.07 + .05 * Math.sin(TAU * .35 * t)))
     else if (microwave) samples[i] = .019 * cycle[i % period]
     else if (hob) samples[i] = .008 * (Math.sin(TAU * 1180 * t + phase) + .6 * x)
-    else samples[i] = x * (toaster ? .02 : .0864)
+    else samples[i] = x * (toaster ? .02 : .0756)
   }, spent)
   if (toaster) {
     const { noise } = calls(samples, rate, random, 0, .4)
@@ -248,7 +248,7 @@ function* brew({ seconds }, random, rate, spent) {
   for (let t = 2.5; t < seconds - .6; t += .35 + random() * .5) tone(t, .05, 1500 + random() * 700, 700, .03)
   yield* each(samples.length, i => {
     const t = i / rate, envelope = Math.min(1, t / 1.5, (seconds - t) / 1.5)
-    samples[i] = .67 * envelope * (samples[i] + .08 * heater.step(random() * 2 - 1))
+    samples[i] = .61 * envelope * (samples[i] + .08 * heater.step(random() * 2 - 1))
   }, spent)
   return { channels: [samples] }
 }

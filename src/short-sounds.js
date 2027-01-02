@@ -229,7 +229,7 @@ export const shorts = {
     const scale = pitch * (kitten ? 1.21 : rasp ? .89 : 1), offset = Math.round(at * rate)
     const chest = new Filter(rate, 'bandpass', 132 * scale, 1.6)
     const throat = new Filter(rate, 'bandpass', (rasp ? 345 : 232) * scale, 2)
-    const gain = rasp ? .126 : kitten ? .056 : .074
+    const gain = .8 * (rasp ? .126 : kitten ? .056 : .074)
     let start = 0, end = .7 + .05 * random(), outward = false
     let phase = 0, speed = 25, target = speed, force = 1
     let coo = 0, chirp = 0
@@ -320,7 +320,7 @@ export const shorts = {
       const pressure = smooth(t / .009) * smooth((1 - u) / .48)
       const rush = .26 + 1.36 * Math.exp(-t / .026)
       const flow = 2 * random() - 1
-      samples[offset + i] += pressure * rush * pulse * (.38 * chest.step(flow) + .32 * air.step(flow))
+      samples[offset + i] += .882 * pressure * rush * pulse * (.38 * chest.step(flow) + .32 * air.step(flow))
     }
   },
   'pony-step'(samples, rate, random, at, vary, { pitch }) {
@@ -344,7 +344,7 @@ export const shorts = {
     }
   },
   'pony-tear'(samples, rate, random, at) {
-    calls(samples, rate, random, at).noise(0, .12, 2200, 1.6, .22, .01)
+    calls(samples, rate, random, at, .95).noise(0, .12, 2200, 1.6, .22, .01)
   },
   'pony-nicker'(samples, rate, random, at, vary, { pitch }) {
     const offset = Math.round(at * rate), duration = .69 + .15 * random()

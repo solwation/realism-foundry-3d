@@ -564,6 +564,30 @@ test('kitchen motors loop at steady state and events keep time separately', () =
   assert.ok(loud(coffee.subarray(0, 2400)) < .1 * loud(coffee.subarray(48000, 50400)))
 })
 
+test('noise-heavy calls and kitchen sounds stay within dry 48 kHz playback levels', () => {
+  // Lunden 9f1a3d001 in Chromium 161 at 48 kHz, without the host mix.
+  // Compare the conservative source levels before browser resampling.
+  for (const [kind, options, rms, peak] of [
+    ['cat-purr', { voice: 'ordinary' }, .024430, .186624],
+    ['cat-purr', { voice: 'kitten' }, .018658, .146319],
+    ['cat-purr', { voice: 'rasp' }, .046258, .361408],
+    ['cat-purr', { voice: 'trill' }, .024754, .186624],
+    ['pony-snort', {}, .015840, .203319], ['pony-tear', {}, .009197, .087813],
+    ['kitchen', { appliance: 'hood' }, .014015, .059431], ['brew', { seconds: 6 }, .009035, .090665]
+  ]) {
+    const seeds = kind === 'kitchen' || kind === 'brew' ? 4 : 16
+    let level = 0, top = 0
+    for (let seed = 1; seed <= seeds; seed++) {
+      const { channels: [samples], rate } = sound(kind, options, seed)
+      // The reference fan takes 1.2 seconds to reach its steady speed.
+      const x = kind === 'kitchen' ? samples.subarray(2 * rate) : samples
+      level += loud(x) / seeds
+      top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0) / seeds
+    }
+    assert.ok(level > rms * .75 && level <= rms * 1.03 && top <= peak * 1.1, kind + JSON.stringify(options))
+  }
+})
+
 test('the sounds from Lunden keep their levels and are never louder', () => {
   // Mean RMS and peak from Lunden 2da21d120 rendered in Chromium 161 at 48 kHz, as browsers play it, before the host's distance
   // and volume. White noise spreads over twice the band there, so a render at 24 kHz would be up to 3 dB louder.
