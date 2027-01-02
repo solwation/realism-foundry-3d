@@ -335,6 +335,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   root.name = kind.name
   root.add(rig.joints.Hips)
   // Three.js draws the material made first, first. Long hair hides most of the skin, which then costs nothing to draw.
+  const wool = colours.wool && new Color(colours.wool).toArray()
   const fur = new MeshPhysicalMaterial({ name: 'Fur', vertexColors: true, roughness: mix(.7, .55, gloss), specularIntensity: mix(.28, .34, gloss) })
   const hair = new MeshPhysicalMaterial({ name: 'Coat', vertexColors: true, roughness: long > 1 ? .8 : mix(.6, .48, sheen), specularIntensity: long > 1 ? .28 : mix(.28, kind.sleek ? .42 : .34, sheen), anisotropy: long > 1 ? 0 : .8*sheen, ...(bald ? skinMaps(light ? 512 : 1024) : hairMaps(colours.ticked === 1 && long < 1.5)) })
   hair.normalScale.setScalar(long > 1 ? .4 : .75)
@@ -426,7 +427,9 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       total += Math.max(c.sub(a).cross(d.sub(a)).length(), ...stretched.map(at => areaOf(at, t)))/2*(share[owner[t[0]]] ?? 1)*(long > 1 ? 1 + 5*ease(places[t[0]].tailAt, .82, 1) : 1)*(long > 1 && worn && /neck|trunk|fore/.test(owner[t[0]]) && position[3*t[0] + 1] > b.trunk.at(-1)[2] ? 1 + 3*bump(Math.abs(ahead(...position.subarray(3*t[0], 3*t[0] + 3))) - strap.wide - .5, 1.4) : 1)
       areas.push(total); tris.push(t)
     }
-    const amount = bald || far && long === 1 ? 0 : Math.round((far ? 400 : light ? kind.sleek && long === 1 ? 1050 : 1400 : kind.lithe ? long > 1 ? 7500 : 9500 : 6500)*(long > 1 ? kind.lithe ? 3 : 2.2 : 1)), n = new Vector3(), at = new Vector3(), flow = new Vector3(), wide = new Vector3()
+    // Where wool below the hairs fills the outline, a breed needs fewer `strands`, above all further away.
+    const strands = Math.min(1, (b.strands ?? 1) + (light ? 0 : .25))
+    const amount = bald || far && long === 1 ? 0 : Math.round(strands*(far ? 400 : light ? kind.sleek && long === 1 ? 1050 : 1400 : kind.lithe ? long > 1 ? 7500 : 9500 : 6500)*(long > 1 ? kind.lithe ? 3 : 2.2 : 1)), n = new Vector3(), at = new Vector3(), flow = new Vector3(), wide = new Vector3()
     const put = (e, normal, colour, v, u = v) => {
       P.push(e.x*scale, e.y*scale, e.z*scale); N.push(normal.x, normal.y, normal.z); C.push(...colour.map(q => clamp(q)))
       if (u === v) { for (let j = 0; j < 4; j++) { J.push(joints[4*v + j]); W.push(weights[4*v + j]) } return }
@@ -558,6 +561,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       if (pressed && ahead(tip.x, tip.y, tip.z) < strap.wide + .3) tip.addScaledVector(n, Math.max(0, strap.puff*.6 + strap.thick + .15 + .4*next() - inside(tip.x, tip.y, tip.z)))
       // The markings are those at the middle of the hair, so that long hairs do not smear the stripes.
       if (long > 1.5 && !p.head) tint(at.clone().addScaledVector(way, .55*l*Math.cos(up)))
+      if (wool && !over) { const dark = 1 - ease(Math.max(...own), .03, .12); wool.forEach((c, j) => { own[j] = mix(own[j], c, .5*dark*(.4 + .6*next())) }) }
       const roll = (next() - .5)*(1.2 + 2*outward)
       wide.multiplyScalar(Math.cos(roll)).addScaledVector(n, Math.sin(roll)).multiplyScalar((b.plush ? .042 : kind.lithe ? .054 : .068)*S*(light ? 1.5 : 1)*(.7 + .6*next())*broad)
       // Lit like the skin below it, and a little more from above, as light passes through the tips.

@@ -13,6 +13,9 @@ export const portraits = {
   // A long coat hides the width of the face.
   'maine-coon': { eye: .41, ears: 2.63, nose: .69 },
   persian: { eye: .37, ears: 2.54, nose: .28 },
+  // Six cats in YFCC100M whose owners call them Norwegian Forest Cats, for issue #439: eye .385 .42 .43 .36 .35 .38, nose .57 .51 .61 .84 .73 .68,
+  // and five of them: ears 2.61 2.53 2.57 2.34 2.42, rise 1.32 1.18 1.45 1.77 1.52, wedge .77 .79 .78 .86 .83. The ruff hides the width of the face.
+  norwegian: { eye: .39, ears: 2.49, rise: 1.45, nose: .66, wedge: .8 },
   // Sphynx 82, 116, 173, 252, 125 and 40 of that set, for issue #441: eye .39 .36 .37 .42 .40 .41, face 1.64 1.69 1.65 1.84 1.79 1.69,
   // ears 2.72 2.41 2.55 2.17 – 2.27, rise 1.49 1.72 1.41 1.56 – 1.52, nose .63 .74 .53 .49 .59 .62.
   sphynx: { eye: .39, face: 1.72, ears: 2.42, rise: 1.54, nose: .6 }
@@ -21,6 +24,8 @@ export const portraits = {
  * legs (.55, .60, .64 and .70) and the width of the middle of the forearm (.12, .13, .13 and .16). */
 export const profiles = {
   shorthair: { depth: .62, forearm: .135 },
+  // Four standing cats in YFCC100M, issue #439, with the coat: .71, .64, .66 and .77.
+  norwegian: { furred: .7 },
   // Sphynx 3, 237, 243, 192 and 233 of the Oxford-IIIT Pet set, issue #441: .45, .52, .51, .45 and .47. The forearm of four: .125, .135, .11 and .105.
   sphynx: { depth: .48, forearm: .12 }
 }
@@ -35,7 +40,8 @@ function patch(m, at) {
   return Object.assign(new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(P, 3)), new MeshBasicMaterial({ side: DoubleSide })), { name: m.name })
 }
 
-/** The widths of an open eye, the face below the eyes and the ear tips, how high the ear tips stand, and the nose below the line of the eyes, all in pupil distances. `pupils` is that distance in centimetres. */
+/** The widths of an open eye, the face below the eyes and the ear tips, how high the ear tips stand, and the nose below the line of the eyes, all in pupil distances.
+ * `wedge` is the triangle of the head: from the outer base of an ear to the chin, in distances between those bases. `pupils` is that distance in centimetres. */
 export function faceOf(options = {}, above = 22, far = 1.5) {
   const { root, joints } = cat({ ...options, detail: 'full', meshes: 'parts' }), get = name => root.getObjectByName(name), v = new Vector3()
   root.updateMatrixWorld(true)
@@ -53,12 +59,16 @@ export function faceOf(options = {}, above = 22, far = 1.5) {
   const seen = p => { const { x, y } = p.clone().project(camera); return [x, y] }, [lx, ly] = seen(left), P = lx - seen(right)[0]
   const share = (m, i, bones) => { const { skinIndex: index, skinWeight: weight } = m.geometry.attributes; let sum = 0; for (let k = 0; k < 4; k++) if (bones.test(names[index.getComponent(i, k)])) sum += weight.getComponent(i, k); return sum }
   const each = (m, use) => { for (let i = 0; i < m.geometry.attributes.position.count; i++) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); use(...seen(v), i) } }
-  let face = 0, top = -Infinity, tip = 0, nose = 0, count = 0
+  let face = 0, top = -Infinity, tip = 0, nose = 0, count = 0, chin = Infinity
+  const edge = []
   for (const m of [coat, get('Fur')]) if (m) each(m, (x, y, i) => {
     const ear = share(m, i, /^Ear/), up = (y - ly)/P
     if (m === coat && ear > .5 && x > 0 && y > top) [top, tip] = [y, x]
+    if (m === coat && ear > .5 && x > 0) edge.push([x, y])
+    if (m === coat && Math.abs(x) < .2*P && share(m, i, /Jaw/) > .5) chin = Math.min(chin, y)
     if (ear < .02 && share(m, i, /Head|Jaw/) > .6 && up < .15 && up > -1.3) face = Math.max(face, x)
   })
+  const low = Math.min(...edge.map(p => p[1])), base = edge.filter(p => p[1] < low + .3*(top - low)).reduce((a, p) => p[0] > a[0] ? p : a)
   // The leather of the nose: well in front of the eyes, or the foremost skin on a flat face.
   const skin = get('Skin')
   let tipOf = -Infinity
@@ -71,10 +81,10 @@ export function faceOf(options = {}, above = 22, far = 1.5) {
     ray.setFromCamera(new Vector2(lx + i*step*P, ly + j*.03*P), camera)
     if (ray.intersectObjects(near, false)[0]?.object.name === 'EyeLeft') [from, to] = [Math.min(from, i), Math.max(to, i)]
   }
-  return { pupils: 100*left.distanceTo(right), eye: (to - from + 1)*step, face: 2*face/P, ears: 2*tip/P, rise: (top - ly)/P, nose: (ly - nose/count)/P }
+  return { pupils: 100*left.distanceTo(right), eye: (to - from + 1)*step, face: 2*face/P, ears: 2*tip/P, rise: (top - ly)/P, nose: (ly - nose/count)/P, wedge: Math.hypot(base[0], base[1] - chin)/(2*base[0]) }
 }
 
-/** The depth of the standing trunk and the width of the forearm, both in heights of the back. */
+/** The depth of the standing trunk without (`depth`) and with its hair (`furred`), and the width of the forearm, in heights of the back. */
 export function sideOf(options = {}) {
   const { root, joints } = cat({ ...options, detail: 'full', meshes: 'parts' }), coat = root.getObjectByName('Coat'), v = new Vector3(), points = []
   root.updateMatrixWorld(true)
@@ -82,7 +92,12 @@ export function sideOf(options = {}) {
   const at = name => joints[name].getWorldPosition(new Vector3()), elbow = at('ForearmLeft'), wrist = at('WristLeft'), z = (wrist.z + at('HockLeft').z)/2, y = (elbow.y + wrist.y)/2
   const range = (list, k) => { const all = list.map(p => p[k]); return [Math.min(...all), Math.max(...all)] }
   const [bottom, top] = range(points.filter(p => Math.abs(p[2] - z) < .008), 1), [back, front] = range(points.filter(p => p[0] > 0 && Math.abs(p[1] - y) < .006 && Math.abs(p[2] - (elbow.z + wrist.z)/2) < .04), 2)
-  return { depth: (top - bottom)/top, forearm: (front - back)/top }
+  // A long coat is measured with its hair, as on a photograph. The last hairs stand alone and do not count.
+  const hair = root.getObjectByName('Fur'), heights = []
+  if (hair) for (let i = 0; i < hair.geometry.attributes.position.count; i++) { hair.getVertexPosition(i, v).applyMatrix4(hair.matrixWorld); if (Math.abs(v.z - z) < .008) heights.push(v.y) }
+  heights.sort((a, b) => a - b)
+  const low = heights[Math.floor(.03*heights.length)] ?? bottom, high = heights[Math.floor(.97*heights.length)] ?? top
+  return { depth: (top - bottom)/top, forearm: (front - back)/top, furred: (Math.max(top, high) - Math.min(bottom, low))/Math.max(top, high) }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) for (const breed of process.argv.length > 2 ? process.argv.slice(2) : ['shorthair']) console.log(breed, Object.entries({ ...faceOf({ breed }), ...sideOf({ breed }) }).map(([name, x]) => `${name} ${x.toFixed(2)}`).join(', '))

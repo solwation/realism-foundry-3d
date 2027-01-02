@@ -14,7 +14,8 @@ export const coats = {
   'red-tabby': { ...pink, eye: 0xb98a2c, base: 0xb98353, layers: [['under', 0xdcae78, .8], ['stripes', 0x8d5029, .8], ['cheeks', 0xe6c79c, .7], ['lips', 0xf1e2cb, .9]] },
   'red-tabby-and-white': { ...pink, eye: 0xb98a2c, base: 0xb98353, layers: [['under', 0xdcae78, .8], ['stripes', 0x8d5029, .8], ...white] },
   black: { ...dark, eye: 0xc0982a, base: 0x141213, layers: [['belly', 0x1c1818, .6]] },
-  tuxedo: { ...pink, rim: 0x2a1f1d, eye: 0x94a33c, base: 0x151314, layers: white },
+  // `wool` is the undercoat of a long coat, which shows between the dark hairs that lie over it.
+  tuxedo: { ...pink, rim: 0x2a1f1d, eye: 0x94a33c, base: 0x1b1615, wool: 0x5a4438, layers: white },
   grey: { ...dark, nose: 0x4b474b, eye: 0x9aa348, base: 0x70757b, layers: [['belly', 0x868a8e, .6], ['stripes', 0x5d6268, .25]] },
   'grey-and-white': { ...pink, eye: 0xa7a041, base: 0x70757b, layers: [['stripes', 0x5d6268, .3], ...white] },
   blue: { ...dark, nose: 0x4b4b55, eye: 0xc47722, pinna: 0x8f7b7a, base: 0x70757d, tips: 1.5, tuft: [.26, .26, .28], layers: [['belly', 0x858a91, .5], ['cheeks', 0x888d94, .5], ['lips', 0x91959b, .5]] },

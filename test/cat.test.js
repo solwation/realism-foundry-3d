@@ -248,6 +248,11 @@ test('each measured breed has the face that was read from photographs', () => {
   }
 })
 
+test('a Norwegian is shorter and higher on its legs than a Maine Coon', () => {
+  const long = breed => { const { trunk, withers } = bodyOf({ breed }); return (trunk.at(-1)[0] - trunk[0][0])/withers }
+  assert.ok(long('norwegian') < .85*long('maine-coon'), `${long('norwegian')} and ${long('maine-coon')}`)
+})
+
 test('the long coat of a Persian leaves its eyes free and hides its throat', () => {
   const { root, joints } = cat({ breed: 'persian', meshes: 'parts' }), ray = new Raycaster(), fur = root.getObjectByName('Fur'), coat = root.getObjectByName('Coat'), v = new Vector3()
   root.updateMatrixWorld(true)

@@ -5115,7 +5115,7 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 | `siamese` | 26 cm | `sealpoint` | Slim, with a long wedge of a head, slanting eyes, large ears set low and a thin tail |
 | `british` | 24 cm | `blue` | Sturdy and low, with a short thick neck, full cheeks and jowls, round eyes, blunt ears far apart, a thick tail and an even plush coat with silvery tips |
 | `maine-coon` | 30 cm | `brown-tabby` | Large and long, about a metre from the nose to the tip of the tail, with a square muzzle and a deep chin, broad ears full of pale hair with lynx tufts, a ruff, long hair below the belly and a bushy tail |
-| `norwegian` | 28 cm | `tuxedo` | Large, with a triangular head, slanting eyes, a ruff and smaller ear tufts |
+| `norwegian` | 28 cm | `tuxedo` | Large but shorter and higher on its legs than the Maine Coon, with a triangular head, a straight profile, slanting eyes, low tufted ears, a full ruff and a bushy tail. Dark hair shows a brown undercoat. |
 | `persian` | 22 cm | `cream` | Low and heavy on short legs, with a short nose under a crease between the eyes, small round ears, and the longest coat, with a full ruff |
 | `sphynx` | 26 cm | `bare` | No hair, folded skin, very large ears |
 
@@ -5149,22 +5149,23 @@ All breeds share one head: a domed skull, widest across the bow of the cheek bon
 two whisker pads over a small chin, and ears that stand on the corners of the skull. Seen from in front and 22° above, in distances
 between the pupils, the measured breeds match averages that were read from public portraits:
 
-| Measure | Portraits | `shorthair` | Portraits | `siamese` | Portraits | `persian` | Portraits | `sphynx` | Portraits | `british` | Portraits | `maine-coon` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Width of an open eye | 0.44 | 0.45 | 0.38 | 0.40 | 0.37 | 0.38 | 0.39 | 0.40 | 0.36 | 0.38 | 0.41 | 0.43 |
-| Width of the face below the eyes | 2.31 | 2.47 | 2.24 | 2.33 | – | – | 1.72 | 1.83 | 2.57 | 2.76 | – | – |
-| Between the tips of the ears | 2.56 | 2.78 | 2.43 | 2.51 | 2.54 | 2.49 | 2.42 | 2.38 | 2.38 | 2.39 | 2.63 | 2.61 |
-| The tips of the ears above the line of the eyes | 1.47 | 1.58 | – | – | – | – | 1.54 | 1.61 | – | – | – | – |
-| The nose below the line of the eyes | 0.69 | 0.69 | 0.70 | 0.75 | 0.28 | 0.30 | 0.60 | 0.61 | 0.49 | 0.50 | 0.69 | 0.73 |
+| Measure | Portraits | `shorthair` | Portraits | `siamese` | Portraits | `persian` | Portraits | `sphynx` | Portraits | `british` | Portraits | `maine-coon` | Portraits | `norwegian` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Width of an open eye | 0.44 | 0.45 | 0.38 | 0.40 | 0.37 | 0.38 | 0.39 | 0.40 | 0.36 | 0.38 | 0.41 | 0.43 | 0.39 | 0.38 |
+| Width of the face below the eyes | 2.31 | 2.47 | 2.24 | 2.33 | – | – | 1.72 | 1.83 | 2.57 | 2.76 | – | – | – | – |
+| Between the tips of the ears | 2.56 | 2.78 | 2.43 | 2.51 | 2.54 | 2.49 | 2.42 | 2.38 | 2.38 | 2.39 | 2.63 | 2.61 | 2.49 | 2.48 |
+| The tips of the ears above the line of the eyes | 1.47 | 1.58 | – | – | – | – | 1.54 | 1.61 | – | – | – | – | 1.45 | 1.53 |
+| The nose below the line of the eyes | 0.69 | 0.69 | 0.70 | 0.75 | 0.28 | 0.30 | 0.60 | 0.61 | 0.49 | 0.50 | 0.69 | 0.73 | 0.66 | 0.69 |
 
-The coat hides the width of the face of a Maine Coon and a Persian, so that is not compared.
+The coat hides the width of the face of a Maine Coon, a Persian and a Norwegian, so that is not compared. The head of a Norwegian is a wedge:
+in five photographs the way from the outer base of an ear to the chin is 0.80 of the distance between those bases, and in the model 0.86.
 
-The body was read from four ordinary cats and five Sphynxes (the forearm from four of them) that stand with their side to the camera, in heights of the back:
+The body was read from four ordinary cats, five Sphynxes (the forearm from four of them) and four Norwegians in their coats that stand with their side to the camera, in heights of the back:
 
-| Measure | Photographs | `shorthair` | Photographs | `sphynx` |
-| --- | ---: | ---: | ---: | ---: |
-| Depth of the trunk, halfway between the legs | 0.62 | 0.62 | 0.48 | 0.52 |
-| Width of the middle of the forearm | 0.135 | 0.13 | 0.12 | 0.11 |
+| Measure | Photographs | `shorthair` | Photographs | `sphynx` | Photographs | `norwegian` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Depth of the trunk, halfway between the legs | 0.62 | 0.62 | 0.48 | 0.52 | 0.70 | 0.69 |
+| Width of the middle of the forearm | 0.135 | 0.13 | 0.12 | 0.11 | – | – |
 
 Bare skin has one map for the whole body, 1024 pixels in `full` and 512 in `light`. It has folds on the brow, neck, shoulders and groin and
 round the joints, and is smooth elsewhere. The folds stay as they are when the cat bends.
@@ -5179,6 +5180,7 @@ In [cat-body.js](src/cat-body.js) the `head` of a breed is that head with other 
 | `drop` | How far the nose and mouth hang below the eyes. 1 is a shorthair and about 0 a flat face. |
 | `jowl`, `chin`, `slim` | 1 for full jowls that run into the neck, a stronger chin from 0, and how wide the mouth and its pads are |
 | `nose`, `whiskers` | The size of the nose and the length of the whiskers |
+| `straight` | 1 fills the dip between the brow and the nose, so that the profile is one line |
 | `crease` | How deep the skin folds between the eyes of a flat face, under a forehead that stands out |
 | `eye`, `set`, `low` | The size of the eyes, how far apart they are and how low they sit |
 | `open`, `tilt`, `brow` | How far the lids open above and below in radians, how the eyes slant and how heavy the brow is |
@@ -5187,8 +5189,9 @@ The points of `sealpoint` and `bluepoint` cover the ears, the muzzle, the bridge
 and the back is darker than the belly. A kitten has the same points paler and a smaller mask.
 
 `fluff` on a breed gives it a body of dense wool below its hairs: a ruff that hides the neck, a bib over the chest and a level back. The Persian
-has most of it and the Maine Coon a little less. `layered` makes the hair short on the back and long on the belly, the breeches and the tail, gathers it in
-locks and fills the ears. The short-nosed show type is not made, as this is the moderate one whose nose still stands out in profile.
+has most of it, and the Maine Coon and the Norwegian a little less. `layered` makes the hair short on the back and long on the belly, the breeches and the tail, gathers it in
+locks and fills the ears. `wool` in a coat is the colour of the undercoat between long dark hairs.
+The short-nosed show type is not made, as this is the moderate one whose nose still stands out in profile.
 
 In `full` the iris lies behind a clear cornea and has fibres, so the eye gets depth and reflections from the side as well.
 

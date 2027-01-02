@@ -60,8 +60,9 @@ export const breeds = {
   // After photographs: a square muzzle with a deep chin, broad ears full of pale hair, a coat in layers and a plume of a tail.
   'maine-coon': shaped(grown(cat, 1.2), { legs: .96, long: 1.1, wide: 1.14, deep: 1.34, sunk: 1, coat: 'brown-tabby', hair: 2.6, loose: 1.3, lie: .5, ruff: 1, fluff: .95, layered: 1, bone: 1.45, foot: 1.2,
     head: { size: 1.38, width: .99, muzzle: 1.05, drop: .78, cheek: 1, pads: 1.13, chin: .42, eye: .96, tilt: .24 }, ear: { length: .62, width: 1.2, tuft: 1.3, apart: .97, out: .34, round: .1, firm: 1.15 }, tail: { length: 38, r: [3, 3] } }),
-  norwegian: shaped(grown(cat, 1.1), { wide: 1.05, coat: 'tuxedo', hair: 2.5, loose: 1.3, lie: .55, ruff: 1, bone: 1, foot: 1,
-    head: { size: 1.28, width: .96, muzzle: 1.1, cheek: .55, eye: 1, tilt: .32, open: [.64, .48] }, ear: { length: .88, width: 1.12, tuft: .7, apart: 1.02, out: .14 }, tail: { length: 35, r: [1.9, 1.8] } }),
+  // After photographs: a straight profile, low wide ears, a full ruff over dense wool and a tail as thick as the neck.
+  norwegian: shaped(grown(cat, 1.1), { legs: 1.08, long: .88, wide: 1.28, deep: 1.46, coat: 'tuxedo', hair: 2.7, loose: 1.3, lie: .5, ruff: 1, fluff: .95, strands: .8, bone: 1.15, foot: 1.08,
+    head: { size: 1.28, width: 1, muzzle: .92, drop: .8, straight: 1, chin: .25, cheek: .6, eye: .88, tilt: .32, open: [.66, .5], brow: .7 }, ear: { length: .55, width: 1.24, tuft: .6, apart: 1.04, out: .28, firm: 1.2 }, tail: { length: 35, r: [3, 3] } }),
   persian: shaped(cat, { legs: .7, long: .92, wide: 1.45, deep: 1.6, sunk: 1.8, coat: 'cream', hair: 2.9, loose: 1.3, lie: .5, ruff: 1, fluff: 1, bone: 1.3, foot: 1.02,
     head: { size: 1.26, width: 1.1, muzzle: .42, drop: -.08, set: .98, cheek: 1.5, eye: .83, open: [.8, .62], tilt: .02, dome: .6, brow: .9, crease: 1 }, ear: { length: .38, width: .84, apart: 1.2, out: .36, round: .45, firm: 1.2 }, tail: { length: 20, r: [3, 3] } }),
   sphynx: shaped(cat, { legs: 1.06, blade: 1.2, wide: .98, deep: .95, coat: 'bare', hair: 0, bone: .83, muscle: .76, foot: .74,
@@ -71,7 +72,7 @@ export const breeds = {
 /** A kitten of about eight weeks: short legs, a round belly, a large head with large eyes and a short pointed tail. */
 function kitten(b) {
   const small = grown(b, .5), legs = shaped(small, { legs: .74, wide: 1.16, deep: b.fluff ? .9 : 1.1 }), h = b.head, hair = b.hair > 1 ? 1 + (b.hair - 1)*.5 : b.hair
-  return { ...legs, ...b.loose < 1.2 && { loose: 1.2 }, ...hair !== undefined && { hair }, young: 1, bone: small.bone*1.12, foot: small.foot*1.14, head: { ...h, jowl: 0, size: h.size*.72, width: 1 + (h.width - 1)*.6, muzzle: Math.min(.3 + h.muzzle*.4, h.muzzle), cheek: .6 + .25*h.cheek, eye: 1.16, dome: .8, brow: h.crease ? .75 : .35, ...h.crease && { crease: .5 }, low: .22, drop: .6*(h.drop ?? 1), set: 1.04*(h.set ?? 1), tilt: (h.tilt ?? .17)*.5, open: [.8, .64] },
+  return { ...legs, ...b.loose < 1.2 && { loose: 1.2 }, ...hair !== undefined && { hair }, ...b.strands && { strands: b.strands*.76 }, young: 1, bone: small.bone*1.12, foot: small.foot*1.14, head: { ...h, jowl: 0, size: h.size*.72, width: 1 + (h.width - 1)*.6, muzzle: Math.min(.3 + h.muzzle*.4, h.muzzle), cheek: .6 + .25*h.cheek, eye: 1.16, dome: .8, brow: h.crease ? .75 : .35, ...h.crease && { crease: .5 }, low: .22, drop: .6*(h.drop ?? 1), set: 1.04*(h.set ?? 1), tilt: (h.tilt ?? .17)*.5, open: [.8, .64] },
     neck: { ...legs.neck, joint: [legs.neck.joint[0] + .6, legs.neck.joint[1] - .8], from: legs.neck.from.map(v => v*1.12), to: legs.neck.to.map(v => v*1.3) },
     ear: { ...b.ear, length: b.ear.length*.86, width: b.ear.width*.9, apart: b.ear.apart*1.1, out: (b.ear.out ?? .1) + .12 }, tail: { ...legs.tail, length: small.tail.length*.8, r: [small.tail.r[0]*1.15, Math.max(.26, small.tail.r[1]*.6)], up: [.25, .7, .95, 1.05, 1.1, 1] } }
 }
@@ -108,7 +109,11 @@ export function partsOf(b, thicker = 1) {
   // Full jowls carry the cheek down and back into the neck.
   if (h.jowl) on(ball([1.72*W, y(-1.75), zc(4.5)], [1.55*W, 1.55*H, 2.3*H]), 1.5, .34, { region: 'head' })
   // The bridge: a ridge with a flat top and steep sides, a dip at the stop, and a straight back down to the nose.
-  const ridge = [[5.4, 2.1, .2, 1.05], [6.5, 1.5, -.5, .72], [7.4, .86 - .3*fall, -.9, .6], [8.35, .55 - fall, -.9 - fall, .52]].map(([z, t, u, w]) => [z <= front ? zc(z) : tip(z), y(t), y(u), w*W])
+  const ridge = [[5.4, 2.1, .2, 1.05], [6.5, 1.5, -.5, .72], [7.4, .86 - .3*fall, -.9, .6], [8.35, .55 - fall, -.9 - fall, .52]].map(([z, t, u, w]) => {
+    // `straight` fills the dip at the stop, so that one line runs from the brow to the nose.
+    const at = z <= front ? zc(z) : tip(z), from = zc(5), share = (at - from)/(tip(8.35) - from), line = 3 + (.5 - fall - 3)*share
+    return [at, y(t + Math.max(0, line - t)*(h.straight ?? 0)), y(u), w*W]
+  })
   on(loft(ridge, { power: 2.5, egg: -.12, soft: .5*H }), .85, .24, { region: 'head' })
   // On a flat face the skin is drawn into a crease between the eyes, under a forehead that stands out.
   if (h.crease) {
