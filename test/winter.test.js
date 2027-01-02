@@ -198,6 +198,33 @@ test('every bauble finish keeps the sphere smooth and the hook at the same heigh
   }
 })
 
+test('moss stands in many small shoots, clear of the candles and within its budget', () => {
+  const { root } = winter({ piece: 'candlestick' }), { position: p, color: c } = root.getObjectByName('Fir').geometry.attributes
+  const count = meshes(root).reduce((sum, m) => sum + (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3, 0)
+  assert.ok(count <= 11096, `${count}`)
+  // Each leaf is a triangle of its own after the cushion's 105 corners. Its point is darker than its foot.
+  let leaves = 0, high = 0
+  for (let i = 105; i < p.count; i += 3) {
+    const a = new Vector3().fromBufferAttribute(p, i), b = new Vector3().fromBufferAttribute(p, i + 1), tip = new Vector3().fromBufferAttribute(p, i + 2), foot = a.clone().add(b).multiplyScalar(.5)
+    leaves++
+    assert.ok(foot.distanceTo(tip) < .009 && a.distanceTo(b) < .004, `leaf ${leaves}`)
+    assert.ok(c.getY(i + 2) < c.getY(i) * 1.1 + .1)
+    assert.ok(b.sub(a).cross(tip.clone().sub(a)).y > 0, 'faces up')
+    for (let k = 0; k < 4; k++) assert.ok(Math.hypot(foot.x - (k - 1.5) * .054, foot.z) > .012)
+    if (tip.y > foot.y + .001) high++
+  }
+  assert.ok(leaves > 2400 && high > .1 * leaves, `${high} of ${leaves}`)
+})
+
+test('the candle bridge has even paint without a grain', () => {
+  const { map, roughnessMap } = winter({ piece: 'bridge' }).root.getObjectByName('Painted wood').material
+  for (const [{ image: { data } }, k, most] of [[map, 0, 10], [roughnessMap, 1, 26]]) {
+    let low = 255, high = 0
+    for (let i = k; i < data.length; i += 4) { low = Math.min(low, data[i]); high = Math.max(high, data[i]) }
+    assert.ok(high - low <= most, `${low} to ${high}`)
+  }
+})
+
 test('the wax has a recessed pool, its flame core fades, and bridge paint survives export', async () => {
   installCanvas()
   for (const piece of ['candlestick', 'bridge']) {

@@ -214,6 +214,19 @@ export function lacquerDetail(size: number) {
   })())
 }
 
+/** Brushed paint on wood: an even colour, and a gloss that varies a little. */
+export function paintDetail(size: number) {
+  return pair('paint', size, 4361, (() => {
+    let film: ((u: number, v: number) => number) | undefined
+    let fine: ((u: number, v: number) => number) | undefined
+    return (u: number, v: number, random: () => number) => {
+      film ??= lattice(5, random)
+      fine ??= lattice(48, random)
+      return [.96 + .03 * film(u, v), .29 + .05 * film(u, v) + .04 * fine(u, v)]
+    }
+  })())
+}
+
 /** Brushed, slightly worn brass: streaks along U, darker tarnish blooms. */
 export function brassDetail(size: number) {
   return pair('brass', size, 4352, (() => {

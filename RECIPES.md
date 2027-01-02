@@ -2186,7 +2186,7 @@ inspection of an ornament. They are not measurements of products.
 | `garland`, `lights` | One to four 1.2 m bays, two by default, with 70 mm of sag per bay |
 | `bow`, `bauble` | 44 mm satin ribbon tied 227 mm across the loops, with notched tails, or a 70 mm ball with a fluted cap and hook |
 | `paperStar` | Eight folds across 260 mm, ready for a hanging wire |
-| `candlestick` | Four wax candles on a 236 mm brass tray with moss and berries |
+| `candlestick` | Four wax candles on a 236 mm brass tray with star moss and lingonberries. At `low` the moss is a plain cushion |
 | `bridge` | Seven lights on a stepped 350 mm painted wood base |
 
 ```sh

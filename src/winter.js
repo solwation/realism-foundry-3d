@@ -1,6 +1,6 @@
 import { DecorBatch, surface, sections, pointAt, supportsFor } from './decor.js'
 import { clothPanel } from './cloth.js'
-import { textile, lacquerDetail, noise } from './finishes.ts'
+import { textile, paintDetail, noise } from './finishes.ts'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { candleFlame } from './lamp.js'
@@ -436,6 +436,29 @@ function candle(decor, x, base, radius, height, wick, lit, phase) {
   decor.place(thread.translate(x, (top + bottom) / 2, 0), decor.ceramic, lit ? 0x241814 : 0x907453)
 }
 
+/** Moss as shoots seen from above: stars of leaves, pale in the middle and dark where they meet. They stand closer at the long edges, whose slope is seen from the side. None stands at a `berry` or under a candle's cup. */
+function mossShoots(random, moss, cup, berries) {
+  const along = 51, across = 10, leaves = 6, size = .0058, positions = [], normals = [], colors = []
+  const deep = new THREE.Color(0x3c5218), mid = new THREE.Color(0x7d9a2e), pale = new THREE.Color(0xb4bf52), tone = new THREE.Color()
+  for (let i = 0; i < along; i++) for (let j = 0; j < across; j++) {
+    const x = .22 * ((i + .5 + .8 * (random() - .5)) / along - .5), row = 2 * (j + .5 + .8 * (random() - .5)) / across - 1, z = .0335 * Math.sign(row) * Math.abs(row) ** .62, reach = size * (.75 + .5 * random()), turn = 6.28 * random(), fresh = random(), lift = random()
+    const k = Math.max(0, Math.min(3, Math.round(x / .054 + 1.5)))
+    if (Math.hypot(x - cup(k), z) < .0125 || berries.some(b => Math.hypot(x - b[0], z - b[1]) < .0052)) continue
+    const y = moss(x, z) + reach * (.7 * lift - .15)
+    for (let l = 0; l < leaves; l++) {
+      const a = turn + (l + .3 * random()) * 6.283 / leaves, c = Math.cos(a), s = Math.sin(a), wide = .25 * reach, fall = reach * (.65 * random() - .3), out = reach * (.85 + .3 * random())
+      positions.push(x + s * wide, y, z - c * wide, x - s * wide, y, z + c * wide, x + c * out, y + fall, Math.max(-.0345, Math.min(.0345, z + s * out)))
+      for (const up of [.97, .97, .8]) normals.push(c * Math.sqrt(1 - up * up), up, s * Math.sqrt(1 - up * up))
+      const light = (.42 + .5 * lift) * (.8 + .35 * random())
+      tone.copy(mid).lerp(pale, fresh * fresh).multiplyScalar(light)
+      colors.push(...tone.toArray(), ...tone.toArray(), ...tone.lerp(deep, .7).toArray())
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  for (const [name, list] of [['position', positions], ['normal', normals], ['color', colors]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, 3))
+  return g
+}
+
 function candlestick(decor, lit) {
   const { compact } = decor, apart = .054, around = compact ? 6 : 32
   const at = k => (k - 1.5) * apart
@@ -452,17 +475,17 @@ function candlestick(decor, lit) {
     const swell = .012 + .002 * Math.sin(142 * x + 36 * z) + .002 * Math.cos(204 * z - 58 * x)
     return .023 + Math.sqrt(edge) * (swell + .0012 * Math.sin(397 * x - 277 * z + 2 * Math.sin(243 * z + 119 * x)) * Math.sin(341 * z + 153 * x))
   }
-  const pad = new THREE.PlaneGeometry(.23, .066, compact ? 20 : 60, compact ? 4 : 16).rotateX(-Math.PI / 2)
+  const many = compact ? 5 : 11, berries = Array.from({ length: many }, (_, i) => [.206 * ((i + .5) / many - .5), .014 * (i % 3 - 1) + .009])
+  // Simple moss is a cushion in the same greens. Under the shoots it is the shade between them.
+  const pad = new THREE.PlaneGeometry(.23, .066, 20, 4).rotateX(-Math.PI / 2)
   const p = pad.attributes.position
-  for (let i = 0; i < p.count; i++) p.setY(i, moss(p.getX(i), p.getZ(i)))
+  for (let i = 0; i < p.count; i++) p.setY(i, moss(p.getX(i), p.getZ(i)) - (compact ? 0 : .002))
   pad.computeVertexNormals()
-  decor.place(pad, decor.foliage, 0x698838, p =>
-    .36 + 46 * (p.y - .023) + .38 * (decor.random() - .5))
-  const berries = compact ? 5 : 11
-  for (let i = 0; i < berries; i++) {
-    const x = .206 * ((i + .5) / berries - .5), z = .014 * (i % 3 - 1) + .009
+  decor.place(pad, decor.foliage, compact ? 0x7d9a2e : 0x2f4112, compact ? p => .34 + 30 * (p.y - .023) + .5 * (decor.random() - .5) : undefined)
+  if (!compact) decor.place(mossShoots(noise(decor.seed), moss, at, berries), decor.foliage, null)
+  for (const [x, z] of berries) {
     const berry = new THREE.IcosahedronGeometry(.0048, compact ? 0 : 1)
-    decor.place(berry.translate(x, moss(x, z) + .002, z), decor.ceramic, 0xb01320)
+    decor.place(berry.translate(x, moss(x, z) + (compact ? .002 : .0035), z), decor.ceramic, 0xb01320)
   }
   for (let k = 0; k < 4; k++) {
     // Successively shorter candles starting at the left.
@@ -478,7 +501,7 @@ function candlestick(decor, lit) {
 }
 
 function paintedStep(decor, x, h) {
-  decor.paint ??= surface('Painted wood', 1, 0, lacquerDetail(128))
+  decor.paint ??= surface('Painted wood', 1, 0, paintDetail(128))
   decor.paint.metalnessMap = decor.paint.roughnessMap
   const profile = new THREE.Shape()
   profile.moveTo(-.0235, 0).lineTo(.0235, 0).lineTo(.0235, h - .003).lineTo(-.0235, h - .003).closePath()
