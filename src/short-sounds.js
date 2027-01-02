@@ -583,11 +583,17 @@ export const shorts = {
   },
   /** A full bottle lifted off its shelf, against its neighbour on the way. */
   'lift-bottle'(samples, rate, random, at, vary) {
-    for (const [delay, level] of [[0, 1], [.055 + random() * .03, .45]]) {
-      const hz = 2150 * vary()
-      ring(samples, rate, at + delay, hz, .036, .11 * level, .0008)
-      ring(samples, rate, at + delay, hz * 1.71, .016, .05 * level, .0008)
-      knock(samples, rate, random, at + delay, 1200, .004, .12 * level)
+    // Keep two knocks on the sheet's random stream even when the grip stops a rebound.
+    const grip = random(), delay = .019 + .07 * grip, decay = .039 - .021 * grip
+    for (const [time, level] of [[at, 1], [at + delay, grip < .65 ? .55 - .5 * grip : 0]]) {
+      const note = 1840 * vary()
+      knock(samples, rate, random, time, 6800, .004, .28 * level)
+      if (!level) continue
+      // The hand damps the upper partials of the lifted bottle more than the neighbour's.
+      ring(samples, rate, time, note, decay, (.053 + .041 * grip) * level, .0004)
+      ring(samples, rate, time, note * 1.53, decay * .84, .083 * level, .0004)
+      ring(samples, rate, time, note * 1.86, decay * .69, .067 * level, .0005)
+      ring(samples, rate, time, note * 2.89, decay * .58, (.105 - .058 * grip) * level, .0003)
     }
   },
   /** A full can lifted: thin metal, damped by what is in it. */
