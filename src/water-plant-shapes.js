@@ -24,7 +24,7 @@ export const waterSpecies = {
   loosestrife: { way: 'stand', layer: 'edge', height: [.7, 1.4], depth: [-.55, .08], best: -.12, bank: 2.4, many: 15, wide: .25, months: [7, 8, 9], share: .8 },
   meadowsweet: { way: 'stand', layer: 'edge', height: [.7, 1.3], depth: [-.9, -.02], best: -.3, bank: 4, many: 13, wide: .3, months: [6, 7, 8], share: .9 },
   willowherb: { way: 'stand', layer: 'edge', height: [.9, 1.6], depth: [-.8, .03], best: -.22, bank: 3.2, many: 20, wide: .25, months: [7, 8, 9], share: .7 },
-  butterbur: { way: 'stand', layer: 'edge', height: [.4, .8], depth: [-.9, -.05], best: -.3, bank: 3.5, many: 4.5, wide: .5, months: [3, 4, 5], share: .6 },
+  butterbur: { way: 'stand', layer: 'edge', height: [.4, .8], depth: [-.9, -.05], best: -.3, bank: 3.5, many: 7, wide: .5, months: [3, 4, 5], share: .6 },
   yellowLily: { way: 'float', layer: 'top', height: [1, 1], depth: [.45, 2.6], best: 1.2, bank: 0, many: .8, wide: .8, months: [6, 7, 8], share: 1 },
   whiteLily: { way: 'float', layer: 'top', height: [1, 1], depth: [.4, 2.1], best: .9, bank: 0, many: .9, wide: .75, months: [6, 7, 8, 9], share: .8 },
   duckweed: { way: 'float', layer: 'film', height: [1, 1], depth: [.02, 3], best: .3, bank: 0, many: 26, wide: .2, months: [], share: 1, still: true },
@@ -250,28 +250,43 @@ export function waterShape(name, detail = 'full', form = 'green', month = 7) {
       for (let j = 0; j < [1, 5, 17][q]; j++) { const b = TAU*r(), e = (q > 1 ? .027 : .018)*sqrt(r()); petal(x + e*cos(b), y + .024*r() - .004, z + e*sin(b), h, b, .35 + .8*r(), [.07, .026, .0115][q], [.034, .012, .0055][q], times(shade, .85 + .3*r()), times(cream, .9 + .15*r())) }
     }
   } else if (name === 'butterbur') {
-    const green = dry ? rust : linear(0x54823a), vein = linear(0x8fae5e), edge = linear(0x6a9346), rod = linear(0x9a8f6a), n = [2, 3, 4][q], out = month < 4 ? .2 : month < 5 ? .4 : month < 6 ? .75 : 1
-    // Leaves like umbrellas with a deep notch, each on its own stalk. They come when the flowers are over.
+    const green = dry ? rust : linear(0x325f27), vein = dry ? bark : linear(0x8fab62), rim = dry ? bark : linear(0x48762f), foot = dry ? bark : linear(0x7d5a58), rod = dry ? bark : linear(0x8a9a5c), out = month < 4 ? .2 : month < 5 ? .4 : month < 6 ? .75 : 1
+    // Round leaves with a deep notch where the stalk meets them. They come when the flowers are over, and stand at every
+    // height, each turned its own way, so that they hide the ground.
+    const early = month < 6 && !dry, n = [3, 4, 6][q] - early*(q ? q : 1), turns = early ? [7, 12, 16][q] : [7, 12, 28][q], rings = [[1], [.55, 1], [.3, .7, 1]][q]
     for (let i = 0; i < n; i++) {
-      const a = TAU*i/n + .5*r(), d = (.16 + .16*r())*(.4 + .6*out), h = (.62 + .36*r())*(.3 + .7*out)*(month < 6 ? .8 : 1), x = d*cos(a), z = d*sin(a), R = (.2 + .09*r())*out, turns = [6, 14, 22][q], rings = q ? [.5, 1] : [1]
-      stem([[0, 0, 0, 0], [x*.45, 0, z*.45, h*.6], [x, -.02, z, h]], .0065, rod, { thin: .6 })
-      const mid = put([x, -.02, z], [0, 1, 0], vein, h)
+      const low = (i + .3*r())/n, a = i*2.4 + .5*r(), h = (.94 - .62*low)*(.3 + .7*out)*(month < 6 ? .8 : 1), d = (.05 + .25*low + .06*r())*(.4 + .6*out), R = (.27 + .07*r())*(1 - .25*low)*out*(dry ? .7 : 1)*(q ? 1 : 1.1)
+      const tilt = dry ? 1.2 : .25 + .6*low + .25*r(), way = a + .9*(r() - .5), turn = TAU*r(), tone = .88 + .24*r()
+      // The blade lies along `to` and `side`, and `up` is its upper face.
+      const to = [cos(tilt)*cos(way), -sin(tilt), cos(tilt)*sin(way)], up = [sin(tilt)*cos(way), cos(tilt), sin(tilt)*sin(way)], side = [-sin(way), 0, cos(way)]
+      const x = d*cos(a) - .25*R*to[0], z = d*sin(a) - .25*R*to[2], y = .25*R*sin(tilt)
+      stem((q ? [0, .35, .7, 1] : [0, 1]).map(t => [x*t**1.5, y*t**3, z*t**1.5, h*t]), .0095, foot, { thin: .6, tip: rod })
+      // A shallow funnel whose rim bends out and waves. Main veins run out from the stalk.
+      const mid = put([x, y, z], up, times(q > 1 ? vein : mix(green, vein, .5), dim(h)), h)
       let last
       rings.forEach((k, ring) => {
         const row = Array.from({ length: turns + 1 }, (_, j) => {
-          const u = j/turns, b = a + PI + .22 + (TAU - .44)*u, lobe = 1 + .28*abs(2*u - 1)**3, wave = q > 1 && ring ? .018*sin(j*2.4) : 0, e = R*k*lobe*(q > 1 && ring ? 1 + .035*(j % 2) : 1)
-          return put([x + e*cos(b), .02*k - .075*k*k*R/.25 + wave, z + e*sin(b)], [.45*k*cos(b), 1, .45*k*sin(b)], times(mix(green, j % 4 ? edge : vein, ring ? .55 : .3), .9 + .2*r()), h)
+          const b = (2*j/turns - 1)*(PI - .14), edge = k === 1, e = R*k*(.56 + .44*max(0, cos(b/2))**.8)*(q > 1 && edge ? 1 + .03*(j % 2 ? 1 : -1) : 1), wave = .085*R*k*k*(sin(5*b + turn) + .5*sin(9*b - turn)), lift = R*(.3*k - .2*k**3) + wave
+          const slope = (.3 - .6*k*k)*.9, roll = .5*k*cos(5*b + turn), f = [0, 1, 2].map(c => up[c] - slope*(cos(b)*to[c] + sin(b)*side[c]) - roll*(cos(b)*side[c] - sin(b)*to[c])*.6)
+          const main = q > 1 ? j % 4 === 2 : j % 3 === 0, c = times(mix(edge ? rim : green, vein, main ? edge ? .04 : ring ? .26 : q > 1 ? .36 : .2 : 0), (q > 1 && !main && !edge ? .94 : 1)*tone*dim(h)*(.95 + .1*r()))
+          return put([0, 1, 2].map(m => [x, y, z][m] + e*(cos(b)*to[m] + sin(b)*side[m]) + lift*up[m]), [f[0], f[1] + .25, f[2]], c, h)
         })
-        for (let j = 0; j < turns; j++) last ? quad(last[j], row[j], last[j + 1], row[j + 1]) : tri(mid, row[j + 1], row[j])
+        for (let j = 0; j < turns; j++) last ? quad(row[j], last[j], row[j + 1], last[j + 1]) : tri(mid, row[j + 1], row[j])
         last = row
       })
     }
-    // In spring it flowers on scaly stalks, before the leaves are out.
-    if (month < 6 && !dry) for (let i = 0; i < [1, 1, 2][q]; i++) {
-      const x = .07*i, z = .05 - .1*i, scale = linear(0xb08a7c), pink = linear(0xb98492), pale = linear(0xdcbcc0), high = .95 - .2*i
-      stem([[x, 0, z, 0], [x, 0, z, high]], .009, scale, { top: 1, thin: .7 })
-      for (let k = 0; k < (q > 1 ? 5 : 0); k++) petal(x, 0, z, high*(.08 + .1*k), k*2.4, .9, .07, .012, scale, linear(0x9a9a5c))
-      for (let k = 0, all = [7, 16, 34][q]; k < all; k++) { const t = k/all, a = k*2.4, d = .024*(1.1 - .6*t); for (let j = 0; j < (q > 1 ? 4 : 1); j++) petal(x + d*cos(a), .01, z + d*sin(a), high*(.52 + .48*t), a + j*PI/2, q > 1 ? .7 : .3, q > 1 ? .011 : q ? .024 : .045, q > 1 ? .005 : q ? .011 : .022, times(pink, .8 + .3*r()), pale) }
+    // In spring it flowers on thick scaly stalks, before the leaves are out: blunt heads that grow longer as they open.
+    if (early) for (let i = 0; i < [1, 1, 2][q]; i++) {
+      const x = .11*i, z = .05 - .12*i, scale = linear(0x8a4a56), crimson = linear(0x6a1e42), pale = linear(0xb5748f), high = .95 - .2*i, from = month < 4 ? .62 : .54, wide = month < 5 ? .052 : .044
+      stem([[x, 0, z, 0], [x, 0, z, high*.9]], .013, scale, { top: 1, thin: .8 })
+      for (let k = 0, all = [0, 4, 9][q]; k < all; k++) petal(x, 0, z, high*(.03 + (from - .03)*k/all), k*2.4, 1.3 - .4*r(), .12 - .04*k/all, .03, scale, linear(0xa07a62))
+      for (let k = 0, all = [6, 14, 30][q]; k < all; k++) {
+        const t = (k + .5)/all, a = k*2.4, d = wide*min(1, .75 + 1.2*t)*sqrt(max(0, 1 - t**2.6)), at = high*(from + (1 - from)*t), face = [cos(a), .25 + .9*t*t, sin(a)], p = [x + d*.8*cos(a), 0, z + d*.8*sin(a)], tone = .8 + .35*r(), size = [.06, .04, .027][q]
+        if (q < 2) { flake(p.map((v, c) => v - (c === 1 ? size*.6 : 0)), face, PI/2, size*1.3, size*.7, times(crimson, tone), times(mix(crimson, pale, .5), tone), at); continue }
+        // Each small head is a cup of crimson scales round pale flowers.
+        for (let j = 0; j < 3; j++) flake(p, face, TAU*(j + .3*r())/3, size, size*.62, times(crimson, tone), times(mix(crimson, pale, .25), tone), at, .3)
+        flake(p.map((v, c) => v + .006*face[c] - (c === 1 ? size*.4 : 0)), face, PI/2, size*.8, size*.34, times(pale, tone), times(mix(crimson, pale, .6), tone), at)
+      }
     }
   } else if (name === 'yellowLily' || name === 'whiteLily') {
     const yellow = name === 'yellowLily', top = linear(yellow ? 0x4c7a30 : 0x3f6f38), light = linear(yellow ? 0x83a548 : 0x6c9450), below = linear(yellow ? 0x8a9a4e : 0x8a4a4c), rod = linear(0x6b7a3c), n = [5, 7, 10][q], spots = []

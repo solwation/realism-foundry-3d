@@ -6129,7 +6129,7 @@ const { root, count } = waterPlants({ season: 'autumn', flow: .3 })
 | `iris` (yellow iris) | −0.25 to 0.3 m | 0.65–1.1 m | 6–7, then pods |
 | `loosestrife` (purple loosestrife) | −0.55 to 0.08 m | 0.7–1.4 m | 7–9 |
 | `meadowsweet`, `willowherb` (great willowherb) | on the bank, up to 0.9 and 0.8 m above the water | 0.7–1.6 m | 6–8, 7–9 |
-| `butterbur` | on the bank, up to 0.9 m above the water | 0.4–0.8 m | 3–5, before its leaves are full |
+| `butterbur` | on the bank, up to 0.9 m above the water, where its leaves hide the ground | 0.4–0.8 m | 3–5, before its leaves are full |
 | `yellowLily`, `whiteLily` | 0.45–2.6 m, 0.4–2.1 m | as the water is deep | 6–8, 6–9 |
 | `duckweed` | any depth, where the water stands still | on the surface | |
 | `ribbonweed`, `pondweed` | 0.25–2.4 m, 0.3–3 m | 0.9–2 m and 0.45–1.3 m long | |

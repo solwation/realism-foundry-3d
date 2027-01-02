@@ -45,6 +45,35 @@ test('a reed plume sweeps to one side in fine threads, a loosestrife spike is de
   assert.ok(froth.at.length > 1500 && part(ys, .95) - part(ys, .05) > 1.1*(part(wide, .95) - part(wide, .05)), 'higher than wide')
 })
 
+test('butterbur hides the ground under cupped leaves at every height, and flowers in blunt heads', () => {
+  const most = { full: 1100, light: 260, far: 40 }, tall = .6
+  for (const [detail, limit] of Object.entries(most)) for (const month of [3, 7]) for (const form of ['green', 'dry']) { const n = waterShape('butterbur', detail, form, month).index.length/3; assert.ok(n <= limit, `${detail} ${form} ${month}: ${n}`) }
+  for (const detail of ['full', 'light']) {
+    const s = waterShape('butterbur', detail, 'green', 7), at = i => [s.offset[3*i], s.offset[3*i + 1] + s.on[i]*tall, s.offset[3*i + 2]], faces = []
+    for (let k = 0; k < s.index.length; k += 3) {
+      const three = [...s.index.slice(k, k + 3)], [a, b, c] = three.map(at), u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), n = [u[1]*w[2] - u[2]*w[1], u[2]*w[0] - u[0]*w[2], u[0]*w[1] - u[1]*w[0]], big = Math.hypot(...n)/2
+      // Only the blades are this large and all at one height on their stalk.
+      if (big > 2e-4 && three.every(i => s.on[i] === s.on[three[0]])) faces.push({ a, b, c, on: s.on[three[0]], up: n[1]/big/2 })
+    }
+    // Seen from above, the blades cover most of the ground within a third of a metre.
+    let hit = 0, all = 0
+    for (let x = -.33; x <= .33; x += .03) for (let z = -.33; z <= .33; z += .03) if (Math.hypot(x, z) < .33) {
+      const side = (p, q) => (q[0] - p[0])*(z - p[2]) - (q[2] - p[2])*(x - p[0])
+      all++
+      if (faces.some(({ a, b, c }) => { const d = [side(a, b), side(b, c), side(c, a)]; return d.every(v => v >= 0) || d.every(v => v <= 0) })) hit++
+    }
+    assert.ok(hit > .8*all, `${detail}: ${hit} of ${all}`)
+    const heights = [...new Set(faces.map(f => f.on))]
+    assert.ok(Math.min(...heights) < .55 && Math.max(...heights) > .85, `${detail}: leaves at ${heights.map(h => h.toFixed(2))}`)
+    // Each has a slope of its own.
+    const level = heights.map(h => { const mine = faces.filter(f => f.on === h); return mine.reduce((n, f) => n + f.up, 0)/mine.length })
+    assert.ok(level.every(v => v > .2) && Math.max(...level) - Math.min(...level) > .2 && Math.max(...level) > .8, `${detail}: ${level.map(v => v.toFixed(2))}`)
+  }
+  const s = waterShape('butterbur', 'full', 'green', 3), flowers = [...s.head.keys()].filter(i => s.head[i] && s.on[i] > .62 && s.offset[3*i] < .055), across = flowers.map(i => s.offset[3*i]), high = flowers.map(i => s.on[i]*tall*.55)
+  const long = Math.max(...high) - Math.min(...high), wide = (Math.max(...across) - Math.min(...across))*.55
+  assert.ok(wide > .35*long && wide < .8*long, `${wide} m wide and ${long} m long`)
+})
+
 test('plants stand where the depth and the distance to the edge suit them', () => {
   const field = river(), seen = {}
   for (const p of field.plants) {
