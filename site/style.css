@@ -374,11 +374,11 @@ h1 {
 }
 #more { display: none; }
 
-@container stage (max-width: 900px) {
+@container stage (max-width: 1040px) {
   .stage-btn { padding-inline: var(--space-10); }
   .stage-btn .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@container stage (max-width: 620px) {
+@container stage (max-width: 720px) {
   .stage-top { gap: var(--space-8); }
   #title { font-size: var(--body); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   #source > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -526,7 +526,7 @@ kbd {
 #parts { flex: 1; min-width: 96px; }
 #part-buttons { display: flex; gap: var(--space-6); overflow-x: auto; margin-block: -3px; padding: var(--space-3); scrollbar-width: none; }
 #part-buttons button { font-size: var(--compact); border-radius: var(--radius-pill); white-space: nowrap; }
-@container stage (max-width: 620px) {
+@container stage (max-width: 720px) {
   .stage-bottom { gap: var(--space-8); }
   #animations { gap: var(--space-6); }
   #play span, #stop span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -850,8 +850,8 @@ aside {
 }
 
 /* Generator / Customizer */
-#source { font-size: var(--compact); font-weight: 600; color: var(--copper); white-space: nowrap; }
-#reset-params { min-height: 30px; padding: 0 var(--space-10); font: inherit; border-color: var(--copper-border); border-radius: var(--radius-pill); }
+#source { font-size: var(--compact); font-weight: 600; color: var(--copper); }
+#reset-params { white-space: nowrap; min-height: 30px; padding: 0 var(--space-10); font: inherit; border-color: var(--copper-border); border-radius: var(--radius-pill); }
 #title:focus { outline: none; }
 .subtle-btn {
   padding: var(--space-6) var(--space-10);

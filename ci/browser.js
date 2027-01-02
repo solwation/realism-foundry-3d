@@ -785,7 +785,7 @@ async function check(browser, base, view) {
       }
     } else if (await page.locator('#face:not([hidden])').count()) note('a face button without a face')
     step = kind + ' buttons'
-    for (const problem of await covered(page, view === 'phone' ? [[320, 568], [393, 659]] : [[768, 900], [1440, 900]])) note(problem)
+    for (const problem of await covered(page, view === 'phone' ? [[320, 568], [393, 659]] : [[768, 900], [1040, 900], [1440, 900]])) note(problem)
     step = kind + ' after all controls'
     await download()
     lap(kind)
