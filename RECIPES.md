@@ -5959,6 +5959,7 @@ const { root, length, refresh } = grass({ type: 'meadow', season: 'spring', bloo
 
 A turf has three or four draws. One square metre in full is about 11,000 triangles of lawn and up to 28,000 of rough grass.
 Light has a fifth of that and far has at most 900. The ground below is a picture of the same blades from above.
+Clover has loose round heads, with the old florets hanging on the white one. Red clover has oval leaflets with a pale mark.
 
 ### Grass in a running app
 

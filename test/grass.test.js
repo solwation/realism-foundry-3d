@@ -90,6 +90,26 @@ test('every flower is whole, has leaves, and its stem and head are apart', () =>
   }
 })
 
+test('a clover head is a ball without tiers, and petals have the colours of their photographs', () => {
+  for (const name of ['whiteClover', 'redClover']) {
+    const { offset, on, head } = flowerShape(name, true), R = flowers[name].size, tips = []
+    for (let i = 0; i < on.length; i++) if (head[i] && Math.hypot(offset[3*i], offset[3*i + 1] - R*.9, offset[3*i + 2]) > R*.9) tips.push(offset[3*i + 1])
+    tips.sort((a, b) => a - b)
+    const gap = Math.max(...tips.slice(1).map((y, i) => y - tips[i]))
+    assert.ok(tips.length > 40 && gap < R*.2, `${name}: ${tips.length} tips with ${gap/R} of the radius between two heights`)
+    assert.ok(tips.at(-1) > R*1.8 && tips[0] < R*.2, `${name} is round: ${tips[0]/R} to ${tips.at(-1)/R}`)
+  }
+  // What is on the head, as the eye sees it: blue as a share of red.
+  const blue = name => {
+    const { colour, head } = flowerShape(name, true), sum = [0, 0, 0]
+    for (let i = 0; i < head.length; i++) if (head[i] && colour[3*i] > colour[3*i + 1]) for (let k = 0; k < 3; k++) sum[k] += colour[3*i + k]
+    const c = new Color(...sum.map(v => v/head.length)).convertLinearToSRGB()
+    return c.b/c.r
+  }
+  assert.ok(blue('buttercup') < .1 && blue('dandelion') < .2, `${blue('buttercup')} ${blue('dandelion')}`)
+  assert.ok(blue('redClover') > .85 && blue('redClover') < .98, `${blue('redClover')}`)
+})
+
 test('flowers follow the month, the type and the number asked for', () => {
   const mix = options => flowerMix({ type: 'meadow', season: 'summer', flowers: 'mixed', ...options }), sum = o => Object.values(o).reduce((a, b) => a + b, 0)
   assert.ok('cowParsley' in mix({ season: 'spring' }) && !('cowParsley' in mix({})))

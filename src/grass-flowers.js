@@ -5,6 +5,7 @@ import { random } from './noise.js'
 // like a blade. Metres.
 
 const { PI, cos, hypot, max, min, sin } = Math, TAU = 2*PI
+const lerp = (a, b, t) => a + (b - a)*t
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v)*t)
 
 /**
@@ -16,7 +17,7 @@ export const flowers = {
   daisy: { height: [.035, .09], months: [4, 5, 6, 7, 8, 9], size: .0105, dot: 0xf1eee4, share: { lawn: 6, meadow: .5 } },
   whiteClover: { height: [.05, .2], months: [6, 7, 8, 9], size: .0105, dot: 0xe9e2d4, share: { lawn: 5, meadow: 2 } },
   buttercup: { height: [.14, .58], months: [5, 6, 7, 8], size: .0115, dot: 0xf4cf10, share: { lawn: .6, meadow: 5 } },
-  redClover: { height: [.1, .34], months: [6, 7, 8, 9], size: .0135, dot: 0xb0527f, share: { lawn: .4, meadow: 4 } },
+  redClover: { height: [.1, .34], months: [6, 7, 8, 9], size: .0135, dot: 0xb664a1, share: { lawn: .4, meadow: 4 } },
   cowParsley: { height: [.3, .98], months: [5, 6], size: .052, dot: 0xefeee2, share: { lawn: 0, meadow: 1.6 } }
 }
 /** Flowers per square metre of each kind, from a name, `mixed` with a total, or `{ daisy: 12, buttercup: 4 }`. */
@@ -61,6 +62,14 @@ export function flowerShape(name, full) {
       if (blunt) { const a1 = put(p(q, wide*.55, lift), n, dye(tip, 1), at, top), b1 = put(p(q, -wide*.55, lift), n, dye(tip, 1), at, top); tri(foot, left, right); tri(left, a1, right); tri(right, a1, b1) } else { const end = put(p(q, 0, lift), n, dye(tip, 1), at, top); tri(foot, left, right); tri(left, end, right) }
     }
   }
+  /** Round petals that overlap in a cup, glossy towards their edge. */
+  const round = (count, long, wide, lift, c, tip, { at = 1, x = 0, z = 0, turn = 0 } = {}) => {
+    for (let i = 0; i < count; i++) {
+      const a = turn + TAU*(i + .15*r())/count, q = long*(.94 + .12*r()), tone = .92 + .12*r(), p = (d, s) => [x + q*d*cos(a) - s*wide*sin(a), lift*d*d + .12*wide*(i % 2), z + q*d*sin(a) + s*wide*cos(a)]
+      const ring = [[.07, 0], [.42, .74], [.72, 1], [.95, .58], [.95, -.58], [.72, -1], [.42, -.74]].map(([d, s]) => put(p(d, s), [-.5*cos(a)*d, 1, -.5*sin(a)*d], mix(c, tip, d).map(v => min(1, v*tone*(.78 + .22*d))), at, 1))
+      for (let k = 1; k < ring.length - 1; k++) tri(ring[0], ring[k + 1], ring[k])
+    }
+  }
   const dome = (radius, high, sides, c, tip, { at = 1, y = 0, x = 0, z = 0, top = 1, under } = {}) => {
     const mid = put([x, y + high, z], [0, 1, 0], tip, at, top), ring = Array.from({ length: sides }, (_, i) => { const a = TAU*i/sides; return put([x + radius*cos(a), y, z + radius*sin(a)], [cos(a), .6, sin(a)], c, at, top) })
     for (let i = 0; i < sides; i++) tri(mid, ring[(i + 1) % sides], ring[i])
@@ -76,10 +85,11 @@ export function flowerShape(name, full) {
       last = row
     }
   }
-  const trefoil = (at, x, z, size, a0) => {
+  /** Three leaflets with a pale mark, oval or round. */
+  const trefoil = (at, x, z, size, a0, oval) => {
     for (let i = 0; i < 3; i++) {
-      const a = a0 + TAU*i/3, wide = size*.42, p = (d, s, h) => [x + d*cos(a) - s*sin(a), h, z + d*sin(a) + s*cos(a)], n = [-.2*cos(a), 1, -.2*sin(a)]
-      const foot = put(p(.001, 0, 0), n, deep, at, 0), l = put(p(size*.55, wide, size*.12), n, green, at, 0), m = put(p(size*.55, 0, 0), n, green.map(v => v*1.5), at, 0), q = put(p(size*.55, -wide, size*.12), n, green, at, 0), end = put(p(size, 0, size*.05), n, deep.map(v => v*1.15), at, 0)
+      const a = a0 + TAU*i/3, wide = size*(oval ? .31 : .42), p = (d, s, h) => [x + d*cos(a) - s*sin(a), h, z + d*sin(a) + s*cos(a)], n = [-.2*cos(a), 1, -.2*sin(a)]
+      const foot = put(p(.001, 0, 0), n, deep, at, 0), l = put(p(size*.55, wide, size*.12), n, green, at, 0), m = put(p(size*.55, 0, 0), n, oval ? green.map((v, k) => v*[1.55, 1.3, 2.4][k]) : green.map(v => v*1.5), at, 0), q = put(p(size*.55, -wide, size*.12), n, green, at, 0), end = put(p(size, 0, size*.05), n, deep.map(v => v*1.15), at, 0)
       const wideAt = (s, d, k) => put(p(size*d, s*wide*k, size*.1), n, green, at, 0), l2 = wideAt(1, .85, .72), q2 = wideAt(-1, .85, .72), l0 = wideAt(1, .25, .66), q0 = wideAt(-1, .25, .66)
       for (const [u, v] of [[foot, l0], [l0, l], [l, l2], [l2, end], [end, q2], [q2, q], [q, q0], [q0, foot]]) tri(u, v, m)
     }
@@ -91,7 +101,7 @@ export function flowerShape(name, full) {
     tri(a, b, c); tri(b, d, c)
     petals(6, .1, 1, .42, .12, [.8, .8, .8], [1, 1, 1])
   } else if (name === 'dandelion') {
-    const gold = linear(0xf0b500), lemon = linear(0xfbd92a)
+    const gold = linear(0xe9a400), lemon = linear(0xf5bf08)
     stem(0, 1, .0016, linear(0xa8a86a))
     dome(.0075, .002, 8, green, gold, { y: -.001, under: .009 })
     petals(21, .002, kind.size, .0019, .0012, gold, lemon, { blunt: true })
@@ -106,29 +116,33 @@ export function flowerShape(name, full) {
     dome(.0034, .0019, 8, linear(0xd39a10), yolk, { y: .0008, under: .002 })
     for (let i = 0; i < 6; i++) leaf(TAU*(i + .5*r())/6, .024 + .012*r(), [.0015, .002, .0055, .006, 0], .004)
   } else if (name === 'buttercup') {
-    const wax = linear(0xf6d012), pale = linear(0xffe44a)
+    const wax = linear(0xc0a000), pale = linear(0xccb200)
     stem(0, 1, .0009, rod)
     // Two side stems with a flower and a bud.
     const arms = [[.62, .93, .05, .9], [.5, .8, -.045, 2.3]]
     for (const [from, until, out, a] of arms) stem(from, until, .0007, rod, [0, 0], [out*cos(a), out*sin(a)], 1, 1)
-    const cup = (at, x, z, size) => { petals(5, .0008, size, size*.52, size*.5, wax, pale, { at, x, z, turn: at*5, blunt: true }); dome(size*.3, size*.28, 6, linear(0xc99c0c), linear(0xe6c52c), { at, x, z, y: .0008, under: .002 }) }
+    const cup = (at, x, z, size) => { round(5, size, size*.46, size*.5, wax, pale, { at, x, z, turn: at*5 }); dome(size*.3, size*.28, 6, linear(0xc99c0c), linear(0xe6c52c), { at, x, z, y: .0008, under: .002 }) }
     cup(1, 0, 0, kind.size)
     cup(.93, .05*cos(.9), .05*sin(.9), kind.size*.85)
     dome(.003, .004, 5, green, wax, { at: .8, x: -.045*cos(2.3), z: -.045*sin(2.3), under: .003 })
     for (let i = 0; i < 4; i++) { const a = TAU*(i + .4*r())/4; for (let k = -2; k < 3; k++) leaf(a + k*.4, .05 + .02*r() - .006*Math.abs(k), [.0007, .001, .0042, .0052, .003, 0], .028) }
     for (let k = 0; k < 3; k++) leaf(1.2 + k*.45, .045, [.0008, .003, .002, 0], .008, { at: .55 })
   } else if (name === 'whiteClover' || name === 'redClover') {
-    const red = name === 'redClover', light = linear(red ? 0xd07aa4 : 0xf3eee4), dark = linear(red ? 0x9a3b6e : 0xcdb99a), R = kind.size
+    const red = name === 'redClover', light = linear(red ? 0xcc86bd : 0xf3eee4), dark = linear(red ? 0x984789 : 0xcdb99a), R = kind.size
     stem(0, 1, red ? .0011 : .0009, rod)
-    dome(R*.62, R*1.35, 7, dark.map(v => v*.5), light.map(v => v*.7), { y: R*.12, under: R*.3 })
-    // A round head of many small florets, pale above and browner below where they are older.
-    for (const [ring, count] of [[-.45, 11], [.02, 14], [.45, 12], [.85, 7]]) for (let i = 0; i < count; i++) {
-      const a = TAU*(i + .5*ring + .3*r())/count, c0 = cos(ring*1.35), s0 = sin(ring*1.35), p = (q, s, up) => { const d = R*c0*q; return [d*cos(a) - s*sin(a), R*(.75 + .95*s0*q) + up, d*sin(a) + s*cos(a)] }, n = [c0*cos(a), s0 + .35, c0*sin(a)], tone = smooth(-.7, .5, ring), c = mix(dark, light, tone).map(v => v*(.85 + .3*r()))
-      const b1 = put(p(.5, R*.16, 0), n, c.map(v => v*.6), 1, 1), b2 = put(p(.5, -R*.16, 0), n, c.map(v => v*.6), 1, 1), e1 = put(p(1, R*.1, R*.16), n, c, 1, 1), e2 = put(p(1, -R*.1, R*.16), n, c, 1, 1)
-      tri(b1, e1, b2); tri(b2, e1, e2)
+    // A ball of narrow florets, each a turn of the golden angle from the last. Its foot lies along the ball, so that none shows an
+    // edge only, and its tip stands out and a little up. The oldest are darker, and hang at the foot of a white one.
+    const many = 44, high = R*(red ? .95 : .9)
+    dome(R*.66, high*.95, 7, dark.map(v => v*.6), light.map(v => v*.62), { y: high*.75, under: high*.6 })
+    for (let i = 0; i < many; i++) {
+      const t = (i + .5)/many, up = 1 - 1.84*t, out = Math.sqrt(1 - up*up), a = 2.39996*i + .25*r(), old = smooth(red ? .8 : .7, .98, t), c = mix(light, dark, clamp(old + .3*r()*t)).map(v => v*(.82 + .3*r())), c0 = cos(a), s0 = sin(a), wide = R*(red ? .17 : .155)*(.85 + .3*r())
+      // `d` metres from the middle, `q` towards the top along the ball, `s` to the side.
+      const p = (d, q, s) => { const x = d*out - q*up; return [x*c0 - s*s0, high*(.9 + (d*up + q*out)/R*.95), x*s0 + s*c0] }, n = [out*c0, up + .3, out*s0], hang = red ? old*.3 : old, lift = R*lerp(.34, -.42, hang), way = R*(1 - 2*hang)
+      const foot = put(p(R*.68, -.3*way, 0), n, c.map(v => v*.6), 1, 1), left = put(p(R*.82, .08*way, wide), n, c.map(v => v*.9), 1, 1), right = put(p(R*.82, .08*way, -wide), n, c.map(v => v*.9), 1, 1), end = put(p(R*(1.06 + .12*r()), lift, 0), n, c, 1, 1)
+      tri(foot, left, right); tri(left, end, right)
     }
-    if (red) trefoil(.94, 0, 0, .03, .5)
-    for (let i = 0; i < 6; i++) { const a = TAU*(i + .5*r())/6, d = red ? .018 + .02*r() : .025 + .035*r(), at = (red ? .35 : .5) + .3*r(); stem(0, at, .0005, rod, [0, 0], [d*cos(a), d*sin(a)], 2); trefoil(at, d*cos(a), d*sin(a), (red ? .027 : .017)*(.85 + .3*r()), a) }
+    if (red) trefoil(.94, 0, 0, .034, .5, true)
+    for (let i = 0; i < 6; i++) { const a = TAU*(i + .5*r())/6, d = red ? .018 + .02*r() : .025 + .035*r(), at = (red ? .35 : .5) + .3*r(); stem(0, at, .0005, rod, [0, 0], [d*cos(a), d*sin(a)], 2); trefoil(at, d*cos(a), d*sin(a), (red ? .031 : .017)*(.85 + .3*r()), a, red) }
   } else {
     // Cow parsley: umbels of small umbels on a few side stems, and leaves like a fern's.
     const white = linear(0xf3f2e8), cream = linear(0xdcdcc4)
