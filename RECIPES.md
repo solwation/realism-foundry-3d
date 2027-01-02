@@ -5118,7 +5118,7 @@ Taking it away as the grass grows back belongs to the host.
 | Bucket | 6,892 / 2 | 488 / 2 |
 | Sieve | 4,752 / 1 | 580 / 1 |
 | Mould | 2,824–3,804 / 1 | 536–592 / 1 |
-| Earthworm | 4,200 / 1 | 240 / 1 |
+| Earthworm | 4,368 / 1 | 240 / 1 |
 | Turf with its sod | 18,232 / 1 | 812 / 1 |
 | Turf alone | 12,412 / 1 | 576 / 1 |
 

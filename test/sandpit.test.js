@@ -103,6 +103,38 @@ test('an earthworm lies on the ground, moves there and digs itself down head fir
   }
 })
 
+test('an earthworm has a pointed head, a soft saddle, rings that break its shine and round bends', () => {
+  const rows = worm => {
+    const { position, normal, color } = worm.mesh.geometry.attributes, list = new Map()
+    for (let i = 0; i < position.count; i++) {
+      const z = position.getZ(i).toFixed(7), row = list.get(z) ?? { z: +z, r: 0, slopes: [], red: 0, green: 0, n: 0 }
+      row.r = Math.max(row.r, Math.hypot(position.getX(i), position.getY(i))); row.slopes.push(normal.getZ(i))
+      row.red += color.getX(i); row.green += color.getY(i); row.n++
+      list.set(z, row)
+    }
+    return [...list.values()].sort((a, b) => a.z - b.z)
+  }
+  for (const detail of ['full', 'light']) {
+    const length = .1, body = rows(earthworm({ length, detail })), near = t => {
+      const i = body.findIndex(b => b.z/length + .5 >= t), [a, b] = [body[i - 1], body[i]], f = ((t - .5)*length - a.z)/(b.z - a.z)
+      return { r: a.r + f*(b.r - a.r), red: a.red/a.n + f*(b.red/b.n - a.red/a.n) }
+    }
+    // Five millimetres from the end, the head is much thinner than the part behind it and the tail is not.
+    assert.ok(near(.95).r < .8*near(.82).r, `${detail}: ${near(.95).r/near(.82).r}`)
+    assert.ok(near(.05).r > .82*near(.12).r, `${detail}: ${near(.05).r/near(.12).r}`)
+    const saddle = near(.69), beside = near(.6)
+    assert.ok(saddle.r > beside.r && saddle.r < 1.16*beside.r, `${detail}: ${saddle.r/beside.r}`)
+    assert.ok(saddle.red < 1.7*beside.red, detail)
+  }
+  const body = rows(earthworm()), middle = body.filter(r => r.z > -.03 && r.z < .01), tilt = middle.map(r => r.slopes.reduce((a, b) => a + b, 0)/r.slopes.length)
+  for (let i = 1; i < tilt.length; i++) assert.ok(tilt[i]*tilt[i - 1] < 0, 'each ring faces both ways')
+  for (let i = 1; i < body.length; i++) assert.ok(Math.abs(body[i].r - body[i - 1].r) < .00045 || i < 6 || i > body.length - 6, 'no step in the body')
+  // Over a finger the back of the worm turns a little at a time.
+  const { mesh } = earthworm({ pose: 'hanging' }), p = new Vector3(), line = []
+  for (let i = 0; i < 157; i++) line.push(mesh.getVertexPosition(15*i, p).clone())
+  const spine = line.filter((_, i) => i % 4 === 0)
+  for (let i = 3; i < spine.length - 3; i++) assert.ok(spine[i].clone().sub(spine[i - 1]).angleTo(spine[i + 1].clone().sub(spine[i])) < .5, `bend ${i}`)
+})
 test('a hanging worm has both ends below its middle', () => {
   const worm = earthworm({ pose: 'hanging' }), points = skin(worm), top = Math.max(...points.map(p => p.y))
   const { finger } = worm.places
