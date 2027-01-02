@@ -193,22 +193,24 @@ test('a pony snort holds one breath through the pulses and varies its release', 
   }
 })
 
+// Energy in a 40 ms window, sampled at the 25 Hz Fourier bins.
+function band(x, rate, at, lo, hi) {
+  const start = Math.round(at * rate), length = Math.round(rate * .04)
+  let power = 0
+  for (let hz = lo; hz <= hi; hz += 25) {
+    let re = 0, im = 0
+    for (let i = 0; i < length; i++) {
+      const phase = 2 * Math.PI * hz * i / rate
+      re += x[start + i] * Math.cos(phase)
+      im += x[start + i] * Math.sin(phase)
+    }
+    power += re ** 2 + im ** 2
+  }
+  return power / length ** 2
+}
+
 test('a pony whinny has a high whistle and lower voice together, then releases the whistle', () => {
   // Compare energy at the two pitches within the same 40 ms of the call.
-  function band(x, rate, at, lo, hi) {
-    const start = Math.round(at * rate), length = Math.round(rate * .04)
-    let power = 0
-    for (let hz = lo; hz <= hi; hz += 25) {
-      let re = 0, im = 0
-      for (let i = 0; i < length; i++) {
-        const phase = 2 * Math.PI * hz * i / rate
-        re += x[start + i] * Math.cos(phase)
-        im += x[start + i] * Math.sin(phase)
-      }
-      power += re ** 2 + im ** 2
-    }
-    return power / length ** 2
-  }
   for (const seed of [1, 7, 16]) {
     const { channels: [x], rate } = sound('pony-whinny', {}, seed)
     const high = band(x, rate, .48, 1700, 2300)
@@ -374,6 +376,29 @@ test('a robin can drop from a high cluster into a lower whistle or stay low', ()
   }
   const low = pitches(7)
   assert.ok(low.length > 0 && Math.max(...low) < 5100)
+})
+
+test('corvid calls occupy different bands and magpie chatter breaks the fixed beat', () => {
+  for (const [call, lo, hi] of [['crow', 1200, 1900], ['jackdaw', 1900, 2600], ['magpie', 2400, 3500]]) {
+    let own = 0, lower = 0
+    for (const seed of [1, 4, 7, 16]) {
+      const { channels: [x], rate } = sound('bird', { call }, seed)
+      own += band(x, rate, .025, lo, hi)
+      lower += band(x, rate, .025, lo - 700, lo - 25)
+      if (call === 'magpie') {
+        const onsets = []
+        let last = -rate
+        for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > .001) {
+          if (i - last > .005 * rate) onsets.push(i)
+          last = i
+        }
+        assert.ok(onsets.length >= 5 && onsets.length <= 8)
+        const gaps = onsets.slice(1).map((t, i) => t - onsets[i])
+        assert.ok(Math.max(...gaps) - Math.min(...gaps) > .003 * rate)
+      }
+    }
+    assert.ok(own > lower, call)
+  }
 })
 
 test('bird calls keep their phrase length and the level differences between species', () => {

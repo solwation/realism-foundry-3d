@@ -20,7 +20,7 @@ const birdVoices = {
   blackbird: [2200, .8, .2, 'sine'], greatTit: [3500, 1.2, .2, 'sine'],
   chaffinch: [4200, 1, .2, 'triangle'], robin: [5000, 1.5, .2, 'sine'],
   'gull-call': [1600, 1.3, .3, 'saw'], 'gull-laugh': [1600, 1.3, .3, 'saw'], 'gull-alarm': [1500, 1.3, .4, 'saw'],
-  jackdaw: [2100, 1.3, .35, 'saw'], crow: [1100, .9, .35, 'saw'], magpie: [2600, 1.8, .35, 'square']
+  jackdaw: [2200, 1.3, .32, 'saw'], crow: [1480, 1.2, .32, 'saw'], magpie: [2950, 1.8, .35, 'square']
 }
 
 function birdPhrase(call, random) {
@@ -79,15 +79,21 @@ function birdPhrase(call, random) {
     note(.12, 1000, 1700, .8, .02)
     note(range(.45, .65), 1700, 800, 1, 0)
   } else if (call === 'jackdaw') {
-    for (let n = count(1, 3), f = range(1500, 1900); n > 0; n--) {
-      note(range(.07, .11), f, f * range(.6, .75), range(.8, 1), range(.12, .3))
+    for (let n = count(1, 3), f = range(2080, 2500); n > 0; n--) {
+      note(range(.07, .11), f, f * range(.66, .8), range(.8, 1), range(.12, .3))
     }
   } else if (call === 'crow') {
     for (let n = count(2, 2), f = range(480, 600); n > 0; n--) {
       note(range(.25, .4), f, f * range(.75, .9), range(.8, 1), range(.2, .4))
     }
   } else {
-    for (let n = count(5, 4), f = range(2200, 2600); n > 0; n--) note(.05, f, f * .85, range(.6, .9), .045)
+    const length = count(5, 4), centre = range(2700, 3100)
+    for (let i = 0; i < length; i++) {
+      const f = centre * range(.94, 1.08)
+      note(range(.052, .068), f, f * range(.8, .96), range(.6, .9), 0)
+      // Let the chatter bunch and spread inside the original phrase slot.
+      seconds = (i + 1) * .095 + (i + 1 < length ? range(-.011, .011) : 0)
+    }
   }
   return { notes, seconds: seconds + .07 }
 }
@@ -99,7 +105,9 @@ function* bird({ call }, random, rate, spent) {
   for (const { start, duration, from, to, gain } of notes) {
     const offset = Math.round(start * rate), attack = Math.min(.012, duration * .3)
     const filter = new Filter(rate, 'bandpass', hz, q)
-    const harmonics = Math.floor(rate / (2 * Math.max(from, to)))
+    const corvid = call === 'magpie' || call === 'crow' || call === 'jackdaw'
+    const harmonics = Math.floor(rate / (2 * Math.max(from, to) * (corvid ? 1.12 : 1)))
+    const shake = corvid ? 32 + 28 * random() : 0
     let phase = 0
     yield* each(Math.round(duration * rate), i => {
       const t = i / rate, envelope = t < attack ? t / attack : (duration - t) / (duration - attack)
@@ -107,8 +115,23 @@ function* bird({ call }, random, rate, spent) {
       if (wave === 'saw') x = sawWave(phase, harmonics)
       if (wave === 'square') x = squareWave(phase, harmonics)
       if (wave === 'triangle') x = 8 / Math.PI ** 2 * (x - (harmonics >= 3 ? Math.sin(3 * phase) / 9 : 0))
+      let pitch = lerp(from, to, t / duration)
+      if (corvid) {
+        const flutter = Math.sin(TAU * shake * t)
+        const air = 2 * random() - 1
+        if (call === 'crow') {
+          pitch *= 1 + .047 * flutter + .055 * air
+          x = x * (.88 + .12 * flutter) + .2 * Math.sin(3 * phase) + .23 * air
+        } else if (call === 'jackdaw') {
+          pitch *= 1 + .09 * Math.sin(Math.PI * t / duration)
+          x = .89 * x + .28 * air * (1 - t / duration)
+        } else {
+          pitch *= 1 + .05 * flutter
+          x = .77 * x + .64 * air
+        }
+      }
       samples[offset + i] = filter.step(x) * envelope * gain * level * .8
-      phase += TAU * lerp(from, to, t / duration) / rate
+      phase += TAU * pitch / rate
     }, spent)
   }
   return { channels: [samples] }
