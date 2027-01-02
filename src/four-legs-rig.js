@@ -159,7 +159,7 @@ export function rigOf(b, frame, scale, nimble = false) {
     // The neck takes up what the chest does, so that the head glides ahead. A cat turns its head first, and then more and more of its neck.
     const level = .75*(bobFore + (bobFore - bobHind)*(b.neck.base[1] - S0.z)/(S0.z - H0.z))/(b.neck.joint[1] - b.neck.base[1]), upon = nimble ? rest.Neck.clone().sub(rest.Chest).applyQuaternion(world.Chest).add(place.Chest).x/(b.neck.joint[0] - b.neck.base[0]) : 0
     const sweep = .12*fast*walking*Math.cos(2*Math.PI*(step - .2))
-    const stretch = .34*fast*walking + .5*p.crouch - .18*climb - .3*upright*sit
+    const stretch = .34*fast*walking + .85*p.crouch*(1 - .5*Math.max(eat, pounce)) - .18*climb - .3*upright*sit
     const bow = a => {
       set('Neck', aside(yaw*mix(.1, .4, far), turnX(lean*.35 + down*low.neck*.95 + stretch + level + sweep + .25*p.nod + a), upon))
       set('Nape', aside(yaw*mix(.35, .75, far), turnX(lean*.1 + down*low.neck + stretch*.8 + level - .5*sweep + .25*groom + .6*p.nod + a), upon))
