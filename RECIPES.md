@@ -2229,7 +2229,7 @@ npm run make -- drink irish.glb '{"glass":"irish","colour":"#1a0a05","top":"crea
 | coarse | 0.4 | 0–1 | From fine, even foam to large bubbles |
 | age | 0 | integer 0–600 | Seconds that a `head` has stood. It sinks to 40% at the least and leaves lacing on the glass. |
 | ice, iceSize | 0, 0.025 | 0–5, 0.015–0.045 | Blocks of ice. A RangeError says when they do not fit. |
-| garnish | none | limeWheel, orangeSlice, limeTwist, lemonTwist, orangeTwist, cherry, berries, beans | Citrus sits on the rim of a glass, not of a cup. The beans are the shared [bean](#espresso-machine-grinder-and-milk-jug). |
+| garnish | none | limeWheel, orangeSlice, limeTwist, lemonTwist, orangeTwist, cherry, berries, beans, brownSugar | Citrus sits on the rim of a glass, not of a cup. Brown sugar needs cream, foam or milk to lie on. The beans are the shared [bean](#espresso-machine-grinder-and-milk-jug). |
 | frost | 0 | 0–1 | Dew on the outside of a glass |
 | segments | 64 | 12–256 | Steps around. Under 48 the foam, garnish, ice and textures are lighter too: use 32 on a phone. |
 
@@ -2268,10 +2268,12 @@ update(seconds, { level: .8 })
   independent motion. For a highball with four cubes, lime and `vessel: 'hidden'`,
   this reduces six visible meshes to three. Leave it off for separate `Ice-1`,
   `Ice-2` and so on. Use the update function from the latest call to `live`.
-- With `garnish: 0` the garnish is off the drink. Set 1 to put citrus on the rim, or run from 0 to 1 to drop fruit or beans.
+- With `garnish: 0` the garnish is off the drink. Set 1 to put citrus on the rim, or run from 0 to 1 to drop fruit or beans,
+  or to sprinkle brown sugar grain by grain. Give that about a second and a half.
   Call `inHand()` on the result of `drink()` to carry it. This returns null for no garnish, otherwise
   `{ root, at }`. Attach this separate root to the hand, then hide it at `at` (a point in the drink's local metres)
   as you show the garnish on the drink. They share materials and geometry.
+  Of brown sugar you get a pinch, for between two fingers. Keep it at `at` and make it smaller while you sprinkle.
 - For a first pour try `mix: { colour: '#bc6b16', haze: .2, share: 1 }`. Bring `share` down to 0 as the rest goes in.
   Both fractions are 0–1. Haze defaults to 0. For a float, bring `foam` from 0 to 1 last.
 - On a milk coffee `milk` runs from 0 for crema to 1 for the finished design. It controls the drawing independently
