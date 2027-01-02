@@ -56,7 +56,7 @@ const catalog = {
   grip: ['grip.js', 'skeleton.js', 'steps.js'],
   fish: ['fish.js', 'fish-skin.js', 'swim.js', 'noise.js', 'steps.js'],
   shark: ['shark.js', 'swim.js'],
-  pony: ['pony.js', 'pony-blanket.js', 'pony-blanket-data.js', 'cloth.js', 'strands.js', 'four-legs-skin.js', 'four-legs-body.js', 'fur.js', 'noise.js', 'implicit.js', 'steps.js'],
+  pony: ['pony.js', 'pony-hair.js', 'pony-blanket.js', 'pony-blanket-data.js', 'cloth.js', 'strands.js', 'four-legs-skin.js', 'four-legs-body.js', 'fur.js', 'noise.js', 'implicit.js', 'steps.js'],
   toys: ['toys.js', 'moulded.js', 'metalwork.js'],
   mussel: ['mussel.js'],
   butterfly: ['butterfly.js', 'butterfly-wings.js', 'noise.js'],

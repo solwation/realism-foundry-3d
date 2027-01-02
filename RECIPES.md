@@ -4681,13 +4681,19 @@ metres per loop (also root.userData.stride). A medium Gotland walks
 and stay put. Match travel to animation time to keep the feet planted.
 The host supplies terrain adjustment, sound and behaviour.
 
-Full (default) uses two draws and two 256 px square hair maps. Adults
-cost 18,922 triangles and the foal 17,622. Light uses two draws without
-textures and 4,738 or 4,510 triangles respectively. Four light adults
-total 18,952 triangles and eight draws. A blanket adds one draw, and
-6,068 triangles with a 256 px quilting map in full or 680 triangles in
-light. Its live sway takes about 0.3 ms a frame in full while it moves and
-nothing at rest. The saved walk with a blanket takes 1.48 MB.
+The mane falls over the side of the neck and hangs down when the pony
+grazes. A Shetland has the longest mane and forelock, on both sides, and a
+foal a short crest that stands up. A grey coat is dappled.
+
+Full (default) uses two draws and two 256 px square hair maps, and a
+grey one a 512 px map of dapples. Adults cost 18,928 triangles and the
+foal 15,656. Light uses two draws without textures, but for a 256 px map
+of dapples on a grey one, and 4,636 or 4,336 triangles respectively.
+Four light adults total 18,544 triangles and eight draws. A blanket adds
+one draw, and 6,068 triangles with a 256 px quilting map in full or 680
+triangles in light. Its live sway takes about 0.3 ms a frame in full
+while it moves and nothing at rest. The saved walk with a blanket takes
+1.56 MB.
 
 ## Shark
 

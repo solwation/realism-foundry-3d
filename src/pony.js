@@ -3,17 +3,19 @@
 import * as T from 'three'
 import { ball, cone, loft, skinSteps } from './implicit.js'
 import { edgesOf } from './four-legs-skin.js'
-import { bump, clamp, ease, hairMaps, random } from './fur.js'
+import { bump, clamp, ease, hairMaps, noise, random } from './fur.js'
 import { drain } from './steps.js'
+import { layHair } from './pony-hair.js'
 import { blanketGeometry, blanketMaps, blanketTracks, buckles, layBlanket, liveBlanket, weaveTangents } from './pony-blanket.js'
 
-const coats = { bay: [0x824528, 0x241914], grey: [0xd4d0c8, 0x676567], chestnut: [0xa4522d, 0xc98b54] }
+const coats = { bay: [0x6a4532, 0x1f1917], grey: [0xe2dfd9, 0x8b8a8b], chestnut: [0x875639, 0xb9946a] }
 const heights = { small: 1.12, medium: 1.32, large: 1.46 }
+// `height` is at the withers. `deep` is the belly and `neck` its thickness.
 const builds = {
-  gotland: { height: 1.32, width: 1, leg: 1, length: 1, reach: 1, face: 1 },
-  shetland: { height: 1.02, width: 1.16, leg: 0.86, length: 1.08, reach: 0.89, face: 1.04 },
-  riding: { height: 1.44, width: 0.89, leg: 1.08, length: 0.99, reach: 1.1, face: 0.97 },
-  foal: { height: 0.96, width: 0.78, leg: 1.26, length: 0.86, reach: 0.94, face: 1.08 },
+  gotland: { height: 1.32, width: 1, leg: 1, length: 1, reach: 1, face: 1, deep: 1, neck: 1 },
+  shetland: { height: 1.02, width: 1.22, leg: 0.81, length: 1.03, reach: 0.86, face: 1.07, deep: 1.02, neck: 1.2 },
+  riding: { height: 1.44, width: 0.89, leg: 1.08, length: 0.99, reach: 1.1, face: 0.97, deep: 0.97, neck: 0.95 },
+  foal: { height: 0.96, width: 0.78, leg: 1.26, length: 0.86, reach: 0.94, face: 1.08, deep: 0.86, neck: 0.84 },
 }
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const tau = 2 * Math.PI
@@ -37,6 +39,10 @@ const legs = (label) =>
 // Vary the length of the cannon and depth of the barrel independently.
 function proportions(b) {
   return (x, y, z) => {
+    // Across the line from the chest to the poll, and the underline between the legs.
+    const off = 0.75 * (z - 48) - 0.66 * (y - 107), thick = (b.neck - 1) * off * ease(y, 104, 126) * ease(z, 96, 78) * ease(z, 34, 52)
+    y += -0.66 * thick - (b.deep - 1) * (128 - y) * ease(Math.abs(z + 6), 46, 18) * ease(y, 30, 62)
+    z += 0.75 * thick
     const neck = ease(z, 41, 88) * ease(y, 95, 140),
       head = ease(z, 76, 96)
     const rise = (b.leg - 1) * Math.min(y, 60) * ease(y, 132, 60)
@@ -117,6 +123,54 @@ function hide(light, winter) {
   return skin
 }
 
+/** The palest and flattest place in the tile of hairs, for hooves, eyes and ears. */
+function palest() {
+  const { map, normalMap } = hairMaps(), { data, width } = map.image, relief = normalMap.image.data
+  const worth = (i) => data[i] + 2 * relief[i + 2]
+  let best = 0
+  for (let i = 0; i < data.length; i += 4) if (worth(i) > worth(best)) best = i
+  return [((best / 4) % width + 0.5) / width, (Math.floor(best / 4 / width) + 0.5) / width]
+}
+/** Tangents for the hair, and any that fit where a part has no hairs to follow. */
+function tangents(geometry) {
+  geometry.computeTangents()
+  const { tangent, normal } = geometry.attributes, n = V(0, 0, 0), t = V(0, 0, 0)
+  for (let i = 0; i < tangent.count; i++) {
+    if (t.fromBufferAttribute(tangent, i).length() > 0.5) continue
+    n.fromBufferAttribute(normal, i)
+    t.set(Math.abs(n.x) < 0.9 ? 1 : 0, 0, Math.abs(n.x) < 0.9 ? 0 : 1).addScaledVector(n, -(Math.abs(n.x) < 0.9 ? n.x : n.z)).normalize()
+    tangent.setXYZW(i, t.x, t.y, t.z, 1)
+  }
+}
+
+const grey = {}
+/** Round pale spots in a darker net, over the lying hairs. One tile is six of theirs, 48 cm on the sculpt. */
+function dapples(light) {
+  if (grey[light]) return grey[light]
+  const n = light ? 256 : 512, cells = 9, next = random(77), data = new Uint8Array(4 * n * n)
+  const hairs = light ? null : hairMaps().map.image
+  const spots = Array.from({ length: cells * cells }, () => [0.2 + 0.6 * next(), 0.2 + 0.6 * next(), 0.26 + 0.3 * next(), 0.35 + 0.65 * next()])
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const u = (i * cells) / n, v = (j * cells) / n
+      let pale = 0
+      for (let b = -1; b < 2; b++)
+        for (let a = -1; a < 2; a++) {
+          const cu = Math.floor(u) + a, cv = Math.floor(v) + b
+          const [x, y, r, full] = spots[((cv + cells) % cells) * cells + ((cu + cells) % cells)]
+          pale = Math.max(pale, full * ease(Math.hypot(u - cu - x, v - cv - y), r * 1.6, r * 0.35))
+        }
+      const hair = hairs ? hairs.data[4 * ((Math.floor((j * 6 * hairs.height) / n) % hairs.height) * hairs.width + (Math.floor((i * 6 * hairs.width) / n) % hairs.width))] / 255 : 0.9
+      const k = 4 * (j * n + i), tone = Math.round(255 * hair * (0.87 + 0.13 * pale))
+      data[k] = data[k + 1] = data[k + 2] = tone
+      data[k + 3] = 255
+    }
+  const map = new T.DataTexture(data, n, n)
+  Object.assign(map, { name: 'Dapples', wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, colorSpace: T.SRGBColorSpace, needsUpdate: true })
+  map.repeat.setScalar(1 / 6)
+  return (grey[light] = map)
+}
+
 function rig(point) {
   const bones = [],
     ids = {}
@@ -151,14 +205,15 @@ function rig(point) {
   return { bones, ids, root, body }
 }
 
-function surface() {
+/** `still` is the place on a map for parts that it should leave alone. */
+function surface(still = [0, 0]) {
   const xyz = [],
     rgb = [],
     index = [],
     joints = [],
     weights = [],
     uv = []
-  function add(p, colour, mix, u = 0, v = 0) {
+  function add(p, colour, mix, u = still[0], v = still[1]) {
     const i = xyz.length / 3
     xyz.push(0.01 * p.x, 0.01 * p.y, 0.01 * p.z)
     rgb.push(clamp(colour.r), clamp(colour.g), clamp(colour.b))
@@ -212,9 +267,8 @@ function bind(ids, x, y, z) {
   return blend(ids, 'Hoof_' + label, knee, ease(y, 10, 23))
 }
 
-function coatGeometry(point, ids, coat, light, winter) {
-  const { position, index } = hide(light, winter),
-    out = surface()
+function coatGeometry(point, ids, coat, light, winter, { position, index }) {
+  const out = surface()
   const [base, dark] = coats[coat].map((c) => new T.Color(c)),
     pale = new T.Color(0xf3ece2)
   // Smooth the joint influences over the same neighbours on either side of the hide.
@@ -246,12 +300,12 @@ function coatGeometry(point, ids, coat, light, winter) {
     const sum = mix.reduce((t, [, w]) => t + w, 0)
     for (const entry of mix) entry[1] /= sum
     const dye = base.clone()
-    const shade = 0.72 + 0.35 * ease(y, 60, 125) + 0.065 * Math.sin(0.28 * z + 0.09 * y)
-    dye.lerp(dark, ease(y, 64 + 4 * Math.sin(x), 26) * (coat === 'chestnut' ? 0.22 : 0.91))
+    // Darker along the spine and under the belly, paler on the flank and the quarter, in soft and uneven fields.
+    const field = noise(x * 0.06 + 9, y * 0.055, z * 0.05) + 0.5 * noise(x * 0.14, y * 0.13 + 7, z * 0.12)
+    const shade = 0.76 + 0.3 * ease(y, 58, 104) - 0.17 * ease(y, 112, 131) * ease(z, 62, 34) + 0.05 * field
+    dye.lerp(dark, ease(y, 64 + 4 * Math.sin(x), 26) * (coat === 'chestnut' ? 0.18 : coat === 'grey' ? 0.8 : 0.93))
     dye.lerp(new T.Color(0x302525), ease(z - y * 0.5, 46, 66) * 0.9)
     dye.lerp(pale, bump(x, 3.8) * bump(y - 155, 5.6) * ease(z, 106, 112))
-    if (coat === 'grey')
-      dye.multiplyScalar(0.87 + 0.18 * Math.cos(y * 0.68 + Math.sin(z * 0.45)) * Math.cos(z * 0.75 + 0.4 * x))
     dye.multiplyScalar(shade)
     // The pastern narrows inside the coronet, under the first dark ring.
     const inset = ease(y, 14, 6),
@@ -270,8 +324,8 @@ function coatGeometry(point, ids, coat, light, winter) {
 
 // Small surfaces share one indexed draw. Each ring has the same number
 // of samples as the next. The caps close the walls above and below.
-function details(point, ids, coat, light, build, rug) {
-  const out = surface(),
+function details(point, ids, coat, light, build, rug, winter, position, fall) {
+  const out = surface(light ? [0, 0] : palest()),
     next = random(183)
   const colour = (c) => new T.Color(c)
   const hair = colour(coats[coat][1]),
@@ -422,73 +476,7 @@ function details(point, ids, coat, light, build, rug) {
         cord([at(5, y, z), at(8 + next() * 2, y - 2, z + 1)], [0.065, 0.017], hair, head, 3)
       }
   }
-  // Overlapping tapered locks. A foal's short crest stands upright.
-  const young = build === 'foal',
-    shaggy = build === 'shetland'
-  const locks = light ? 19 : 65
-  for (let i = 0; i < locks; i++) {
-    const t = i / (locks - 1),
-      z = 37 + 53 * t,
-      y = 130 + 38 * t + 2 * Math.sin(Math.PI * t)
-    const sign = i % 5 ? 1 : -1,
-      w = light ? 2.7 : 1.65
-    const l = (shaggy ? 35 : 25) * (next() * 0.48 + 0.66)
-    const path = young
-      ? [
-          [0, y - 4, z],
-          [0, y + 1, z],
-          [sign * 2, y + 5 + next() * 3, z - 3],
-        ]
-      : [
-          [0, y - 10, z],
-          [sign * 3, y + 1, z - 1],
-          [sign * 9, y - 4, z - 3],
-          [sign * 14, y - l * 0.66, z - 6],
-          [sign * 17, y - l, z - 8 - next() * 5],
-        ]
-    const radii = young ? [w, w, 0.07] : [w, w, w, w * 0.69, 0.09]
-    const mix = bind(ids, 0, y - 3, z)
-    cord(path, radii, hair.clone().multiplyScalar(0.69 + next() * 0.73), mix, light ? 3 : 5)
-  }
-  for (let i = 0; i < (light ? 6 : 24); i++) {
-    const x = (next() - 0.5) * 10,
-      l = (shaggy ? 19 : 11) * next()
-    cord(
-      [
-        [x, 164, 94],
-        [x, 170, 98],
-        [x + 1, 167, 105],
-        [x + 3, 163 - l, 111 + l * 0.54],
-      ],
-      [1.4, 1.6, 1.4, 0.09],
-      hair.clone().multiplyScalar(0.74 + 0.64 * next()),
-      head,
-      light ? 3 : 4,
-    )
-  }
-  for (let i = 0; i < (light ? 10 : 42); i++) {
-    const a = next() * tau,
-      x = Math.cos(a),
-      z = Math.sin(a),
-      w = light ? 3.4 : 2
-    const path = [
-      [0, 118, -66],
-      [3 * x, 114, -78 + z * 2],
-      [5 * x, 94, -84 + z * 4],
-      [6 * x, 69, -85 + z * 6],
-      [7 * x, 44, -85 + z * 7],
-      [10 * x, 14 + next() * 20, -86 + z * 9],
-    ]
-    if (young) for (const p of path) p[1] = 119 - (119 - p[1]) * 0.57
-    cord(
-      path,
-      [w, w, w, w, w * 0.78, 0.14],
-      hair.clone().multiplyScalar(0.68 + next() * 0.7),
-      (j) =>
-        j < 3 ? blend(ids, 'Tail_Base', 'Tail_Mid', ease(j, 0, 3)) : blend(ids, 'Tail_Mid', 'Tail_Tip', ease(j, 3, 5)),
-      light ? 3 : 5,
-    )
-  }
+  layHair({ out, point, bind, ids, position, colour: hair, build, winter, light, next, fall })
   if (rug) buckles(rug, out)
   return out.geometry()
 }
@@ -617,17 +605,20 @@ export function pony({
     vertexColors: true,
     roughness: winter ? 0.84 : 0.64,
     ...(light ? {} : { ...hairMaps(), normalScale: new T.Vector2(0.29, 0.29) }),
+    ...(coat === 'grey' && { map: dapples(light) }),
   })
-  const body = new T.SkinnedMesh(coatGeometry(point, ids, coat, light, winter), material)
+  const skin = hide(light, winter)
+  const body = new T.SkinnedMesh(coatGeometry(point, ids, coat, light, winter, skin), material)
   body.name = 'PonyMesh'
   if (!light) body.geometry.computeTangents()
   const weave = surface()
   if (rug) blanketGeometry(rug, weave)
   const trim = new T.SkinnedMesh(
-    details(point, ids, coat, light, build, rug),
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.43 }),
+    details(point, ids, coat, light, build, rug, winter, skin.position, pose === 'graze' ? 1.15 : 0),
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, ...(light ? {} : { ...hairMaps(), normalScale: new T.Vector2(0.9, 0.9) }) }),
   )
   trim.name = 'PonyDetails'
+  if (!light) tangents(trim.geometry)
   root.add(body, trim, base)
   root.updateMatrixWorld(true)
   const skeleton = new T.Skeleton(bones),

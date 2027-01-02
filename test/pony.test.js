@@ -168,6 +168,59 @@ test('each build has one closed hide with no exposed boundary at shoulders or hi
     }
 })
 
+test('a Shetland has short legs and a deep barrel, a foal the other way round', () => {
+  // The height of the belly behind the elbow, as a share of the height at the withers.
+  const clear = (build) => {
+    const { body } = pony({ build }), { position } = body.geometry.attributes, at = new Vector3()
+    let belly = Infinity, withers = 0
+    for (let i = 0; i < position.count; i++) {
+      at.fromBufferAttribute(position, i)
+      if (Math.abs(at.x) < 0.05 && Math.abs(at.z - 0.1) < 0.06) belly = Math.min(belly, at.y)
+      if (Math.abs(at.x) < 0.05 && Math.abs(at.z - 0.3) < 0.06) withers = Math.max(withers, at.y)
+    }
+    const tall = withers * pony({ build }).root.scale.y, meant = { shetland: 1.02, gotland: 1.32, foal: 0.96 }[build]
+    assert.ok(Math.abs(tall - meant) < 0.03, `${build} stands ${tall} m at the withers`)
+    return belly / withers
+  }
+  const [shetland, gotland, foal] = ['shetland', 'gotland', 'foal'].map(clear)
+  assert.ok(shetland < 0.45 && shetland > 0.39, `Shetland ${shetland}`)
+  assert.ok(gotland > 0.5 && gotland < 0.56, `Gotland ${gotland}`)
+  assert.ok(foal > 0.58 && foal < 0.68, `foal ${foal}`)
+})
+
+test('the mane covers the side of the neck and the tail is one bundle, without gaps', () => {
+  for (const detail of ['full', 'light'])
+    for (const build of ['gotland', 'shetland', 'riding']) {
+      const { root } = pony({ build, detail }), { geometry } = root.getObjectByName('PonyDetails')
+      const { position, skinIndex } = geometry.attributes, names = root.getObjectByName('PonyMesh').skeleton.bones.map((b) => b.name)
+      // What of a side view, in cells of 1.5 cm, lies behind hair.
+      const cell = 0.015, seen = new Set(), tail = new Set()
+      const a = new Vector3(), b = new Vector3(), c = new Vector3(), p = new Vector3()
+      for (let i = 0; i < geometry.index.count; i += 3) {
+        const ids = [0, 1, 2].map((k) => geometry.index.getX(i + k)), joint = names[skinIndex.getX(ids[0])]
+        ;[a, b, c].forEach((v, k) => v.fromBufferAttribute(position, ids[k]))
+        const out = joint.startsWith('Joint_Tail') ? tail : ['Joint_Neck', 'Joint_Body'].includes(joint) && a.x > 0.02 ? seen : null
+        if (out) for (let u = 0; u <= 12; u++) for (let v = 0; v <= 12 - u; v++) {
+          p.copy(a).multiplyScalar(1 - (u + v) / 12).addScaledVector(b, u / 12).addScaledVector(c, v / 12)
+          out.add(`${Math.round(p.y / cell)},${Math.round(p.z / cell)}`)
+        }
+      }
+      // From the first to the last hair of every row or column nothing shows through.
+      const holes = (cells, axis) => {
+        const lines = new Map()
+        for (const key of cells) { const at = key.split(',').map(Number); lines.set(at[axis], [...(lines.get(at[axis]) ?? []), at[1 - axis]]) }
+        let gaps = 0, all = 0
+        for (const line of lines.values()) { const own = new Set(line), low = Math.min(...line), high = Math.max(...line); all += high - low + 1; gaps += high - low + 1 - own.size }
+        return gaps / all
+      }
+      assert.ok(holes(seen, 1) < 0.08, `${detail} ${build} mane ${holes(seen, 1)}`)
+      assert.ok(holes(tail, 0) < 0.08, `${detail} ${build} tail ${holes(tail, 0)}`)
+      // How much of the side of the neck lies under it, in square metres at the size of the sculpt.
+      const area = seen.size * cell * cell
+      assert.ok(area > { gotland: 0.16, shetland: 0.2, riding: 0.145 }[build] * (detail === 'light' ? 0.86 : 1), `${detail} ${build} mane covers ${area}`)
+    }
+})
+
 test('hoof contact follows host travel at keys and between keys', () => {
   for (const build of ['gotland', 'shetland', 'riding', 'foal'])
     for (const pose of ['walk', 'trot']) {
