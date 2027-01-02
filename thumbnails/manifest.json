@@ -19,7 +19,7 @@
     },
     "examples/alpine.glb": {
       "thumbnail": "thumbnails/alpine.webp",
-      "hash": "97d1592d27474319920b51d5b8c663e1"
+      "hash": "7cc3ab6778ad2016b549cf570b8bb99e"
     },
     "examples/armchair.glb": {
       "thumbnail": "thumbnails/armchair.webp",
@@ -763,7 +763,7 @@
     },
     "examples/waistcoat.glb": {
       "thumbnail": "thumbnails/waistcoat.webp",
-      "hash": "96eb903e4a6f23a8342c50eef8e3e673"
+      "hash": "c8dcd003949492df938b2bcd7659fe46"
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
