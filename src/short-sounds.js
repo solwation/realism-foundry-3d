@@ -1,4 +1,4 @@
-import { Filter, knock, lerp, machine, puff, rattle, ring, sawWave, smooth, squareWave, suck, TAU } from './sound-parts.js'
+import { Filter, knock, lerp, machine, puff, rattle, ring, sawWave, seeded, smooth, squareWave, suck, TAU } from './sound-parts.js'
 
 // Sounds that are over in a moment, and the machines of a coffee bar. Each is written into `samples` from `at` seconds.
 // `vary()` is a number near 1, so that no two takes of a sound are quite the same.
@@ -196,8 +196,13 @@ export const shorts = {
     const peak = (kitten ? 1.28 : trill ? 1.1 : 1.01) + .17 * random()
     const end = (rise || trill ? 1.04 : .73) + .25 * random()
     const offset = Math.round(at * rate), wobble = 4 + random() * 5, roll = 23 + random() * 9
-    const gain = kitten ? .064 : rasp ? .106 : trill ? .043 : .068
+    const gain = kitten ? .064 : rasp ? .101 : trill ? .043 : .068
     const air = new Filter(rate, 'bandpass', 2400 * pitch, 1.5)
+    // Give the rasp its own stream so a catch never retimes the next take.
+    const texture = rasp && seeded(Math.floor(seconds * 1e8))
+    const catchAt = rasp && .18 + .56 * texture(), edge = rasp && texture()
+    const width = rasp && .052 + .072 * texture(), depth = rasp && .25 + .75 * texture()
+    const fourth = rasp ? .94 + .41 * edge : .86, fifth = rasp ? .7 : .48
     let phase = 0, drift = 0, jitter = 0
     for (let i = 0; i < seconds * rate; i++) {
       const t = i / rate, u = t / seconds
@@ -207,18 +212,22 @@ export const shorts = {
       drift += .039 * (jitter - drift)
       const tremor = Math.sin(TAU * (wobble * t + .7 * t * t))
       const flutter = Math.sin(TAU * roll * t)
-      phase += TAU * base / rate * (tune + drift + .009 * tremor + (trill ? .055 * flutter : 0))
+      const dip = rasp ? depth * smooth(1 - Math.abs(u - catchAt) / width) : 0
+      phase += TAU * base / rate * (tune - .16 * dip + drift + .009 * tremor + (trill ? .055 * flutter : 0))
       // At first the lips are together. The bright centre of the vowel gives
       // way to lower harmonics as the mouth closes again.
       const open = smooth(u / .21) * smooth((1 - u) / .42)
-      const bright = open * smooth((.83 - u) / .49)
+      const bright = rasp ? open * smooth((.77 + .26 * edge - u) / .28) : open * smooth((.83 - u) / .49)
       const breath = air.step(2 * random() - 1)
       const first = Math.sin(phase), second = Math.sin(2 * phase + .6), third = Math.sin(3 * phase + .2)
       let cry = first * (.9 - .48 * open) + second * (.12 + .52 * open - .35 * bright)
         + third * (.06 + .66 * open)
-      if (!kitten) cry += bright * (.86 * Math.sin(4 * phase - .7) + .48 * Math.sin(5 * phase))
+      if (!kitten) cry += bright * (fourth * Math.sin(4 * phase - .7) + fifth * Math.sin(5 * phase))
       if (trill) cry = (.7 * first + .38 * second + .36 * third + .24 * breath) * (.58 + .42 * flutter)
-      if (rasp) cry = cry * (.75 + .23 * Math.sin(.5 * phase) + drift * 3) + 1.03 * breath
+      if (rasp) {
+        const grit = .18 * Math.sin(phase * .5) + 3 * drift
+        cry = cry * (.63 + grit + .075 * tremor) * (1 - .8 * dip) + (.97 + .34 * dip) * breath
+      }
       const level = smooth(t / .042) * smooth((1 - u) / .19) * (.87 + .09 * tremor + .04 * flutter)
       samples[offset + i] += gain * level * (cry + breath * (.07 + .24 * (1 - open)))
     }

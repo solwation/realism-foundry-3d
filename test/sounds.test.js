@@ -322,6 +322,24 @@ test('cat calls keep their timing and stay below the mean levels of the original
   }
 })
 
+test('the hoarse meow varies in level through the vowel', () => {
+  // Adjacent 40 ms windows, 20 ms apart. Ignore quiet tails. This
+  // full-band check is cheaper than the spectral comparison in #481.
+  const changes = []
+  for (let seed = 1; seed <= 16; seed++) {
+    const { channels: [x], rate } = sound('cat-meow', { voice: 'rasp' }, seed)
+    const power = []
+    for (let i = 0; i + rate / 25 <= x.length; i += rate / 50) power.push(loud(x.subarray(i, i + rate / 25)) ** 2)
+    const floor = .08 * Math.max(...power)
+    for (let i = 1; i < power.length; i++) {
+      if (Math.min(power[i], power[i - 1]) > floor) changes.push(10 * Math.abs(Math.log10(power[i] / power[i - 1])))
+    }
+  }
+  changes.sort((a, b) => a - b)
+  const median = changes[Math.floor(changes.length / 2)]
+  assert.ok(median > .7 && median < 1.5)
+})
+
 test('purring swells and recedes between breaths without dropping out', () => {
   // 200 ms RMS every 50 ms. The two recordings in #466 span about
   // 11 and 22 dB between the 10th and 90th percentiles over eight seconds.
