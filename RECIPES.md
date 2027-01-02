@@ -3464,8 +3464,12 @@ face.add(bristles)
 The position targets keep the skin's order, names and absolute or relative
 convention. The base normals shade the strands throughout each expression.
 `grid: true` takes sampling areas and initial tangents from the template.
-Keep that same rest geometry, landmarks, detail, cut and brow settings
+Keep that same rest geometry, landmarks, detail, cut and `browHeight`
 when blending head shapes. Without a grid, a larger cheek can grow more hairs.
+
+With `grid: true` the brows also have the same hairs, in the same order, for every `brows` and `figure`. All are rooted
+where the thickest brow has them, and those outside a thinner one shrink to nothing at their root. So the thickness
+can be a morph target between `brows: -1` and `1`.
 The result also gives `regions` and `roots`, the region name and first skin
 triangle vertex for each strand in order. Inputs stay untouched.
 
@@ -3475,6 +3479,13 @@ appears. Choose any key of `beardStyles`, including `none` for brows alone.
 `eyebrowColour`, `beardColour` and `moustacheColour` default to `colour`.
 Supply Three.js colours or hex values. `grey` and `figure` range from 0 to 1,
 defaulting to 0 and 1. `brows` and `browHeight` range from −1 to 1 around 0.
+
+`together`, a whole number from 1 to 16, is how many hairs of the beard one stands for. It is as much wider as it
+replaces. The default is 1 at `high` and 8 at `low`. On the ellipsoid below a full beard at high detail has 12,027 triangles,
+with `together: 3` 4,878 and with 8 2,616, brows included. They keep their own hairs.
+
+`growBristlesSteps(beard, options, spent)` makes the same a little at a time, as `growHairSteps` does, so that a player
+can change their beard without the picture stopping.
 
 On a 64 × 48 ellipsoid with a full beard and both brows, high detail
 made 11,589 triangles versus 4,266 with Lunden's three-hair bundles.

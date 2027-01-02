@@ -1,5 +1,5 @@
 import { Color, DataTexture, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from 'three'
-import { jitter, normalsOf, surfaceGeometry } from './patches.js'
+import { jitter, normalSteps, surfaceSteps } from './patches.js'
 import { drain, mapped, never } from './steps.js'
 
 export { jitter }
@@ -775,6 +775,8 @@ export function* bristleSteps(faces, index, { at, eyeX, seam, gridNormals }, o, 
   const pattern = beard?.pattern ?? beard
   if (beard?.pattern) out.dyeOrder = []
   let skipped = 0
+  // On a grid every thickness has the hairs of the widest brow, so that one can turn into another. Those outside shrink to nothing.
+  const full = browsOf(o), widest = gridNormals ? 1 : full
   const patches = [], lipPatches = [], rise = 4*o.browHeight
   const [{ points }] = faces, placeOn = points => i => [points[3*i], points[3*i+1], points[3*i+2]].map(v => v*1000/ratio), place = placeOn(points)
   for (let t = 0; t < index.length; t += 3) {
@@ -783,7 +785,7 @@ export function* bristleSteps(faces, index, { at, eyeX, seam, gridNormals }, o, 
     if (rise && home[1] > 0 && home[1] < 42 && home[2] > -50) patches.push([ids, ...ids.map(i => at[i - offset])])
     if (home[1] < -135 || home[1] > 32 || home[2] < -92) continue
     const [a, b, c] = ids.map(gridNormals ? i => at[i] : place), n = cross(sub(b, a), sub(c, a)), area = Math.hypot(...n)/2
-    const brow = Math.max(...ids.map(i => browAt(at[i - offset], eyeX, browsOf(o))))
+    const brow = Math.max(...ids.map(i => browAt(at[i - offset], eyeX, widest)))
     // A coarse host triangle can span the whole brow between its corners.
     const spansBrow = o.host && ids.some(i => at[i][1] > 6) && ids.some(i => at[i][1] < 26) && ids.some(i => at[i][2] > -40)
     if (brow > .02 || spansBrow) cells.brow.push([ids, area])
@@ -799,7 +801,7 @@ export function* bristleSteps(faces, index, { at, eyeX, seam, gridNormals }, o, 
     const room = o.detail === 'low'
     // Vertex shading alone loses the fine points on the cheeks.
     // Group eight there as in Lunden, with finer bundles for the brows.
-    const group = room ? (list === cells.brow ? 3 : o.host ? 8 : beard.stands ? 16 : 12) : 1
+    const group = list === cells.brow ? (room ? 3 : 1) : o.together ?? (room ? (o.host ? 8 : beard.stands ? 16 : 12) : 1)
     every *= group
     let left = 0, n = 0
     for (const [cell, area] of list) for (left += area/every; left > 0; left--, n++) {
@@ -846,7 +848,9 @@ export function* bristleSteps(faces, index, { at, eyeX, seam, gridNormals }, o, 
     // Follow the skin under the whole strand. A straight tangent from the
     // middle would leave the ends in the air as the cheeks draw in.
     const room = o.detail === 'low', { end, height } = beard.comb, scale = 2*eyeX
-    const rows = Math.ceil(height*scale/(room ? 1.28 : .54)), steps = Math.ceil(end*scale/(room ? 2.8 : 1.7))
+    // A wider hair for several, and as much more skin to each.
+    const wider = Math.sqrt((o.together ?? 1)/(room && o.together ? 8 : 1))
+    const rows = Math.ceil(height*scale/(room ? 1.28 : .54)/wider), steps = Math.ceil(end*scale/(room ? 2.8 : 1.7)/wider)
     const path = room ? [0, 1] : [0, .5, 1]
     let n = 0
     for (const sign of [-1, 1]) for (let j = 0; j < steps; j++) for (let i = 0; i < rows; i++, n++) {
@@ -873,7 +877,7 @@ export function* bristleSteps(faces, index, { at, eyeX, seam, gridNormals }, o, 
           const side = unit(cross(tangent, normal))
           const lift = (room ? .27 : .1) + (.7 + jitter(n, 81))*(t === .5 ? 1.55 : t)
           for (const edge of t === 1 ? [0] : [-1, 1]) {
-            const p = add(add(curve[k], normal, lift), side, edge*(room ? .8 : .225)*(1 - .4*t))
+            const p = add(add(curve[k], normal, lift), side, edge*(room ? .8 : .225)*wider*(1 - .4*t))
             to.position.push(...p.map(v => v/1000))
             if (!f) { out.normal.push(...unit(add(normal, side, edge*.45))); out.tones.push(tone*(.84 + .3*t)) }
           }
@@ -892,9 +896,10 @@ export function* bristleSteps(faces, index, { at, eyeX, seam, gridNormals }, o, 
     return { region: 'beard', flow: [across(p)*(.12 + .3*d) + lean, -1, -.7*side], long, wide: .56, lift: (beard.stands ? .42 : .2)*long, curl: .55, tone }
   })
   yield* grow(cells.brow, 1.6, 70, (p, n) => {
-    if (browAt(p, eyeX, browsOf(o)) < .25 + .5*jitter(n, 81)) return null
+    const needed = .25 + .5*jitter(n, 81), size = gridNormals ? ease(browAt(p, eyeX, full), needed - .06, needed + .06) : 1
+    if (browAt(p, eyeX, widest) < needed) return null
     const t = clamp((Math.abs(p[0]) - eyeX + 16)/40), angle = 1.15*(1 - t)**2 - .42*t + .3*(jitter(n, 82) - .5)
-    return { region: 'eyebrow', flow: [across(p)*Math.cos(angle), Math.sin(angle), 0], long: (5.5 - 1.5*t)*(.7 + .5*jitter(n, 83)), wide: .42, lift: .5, curl: .4, tone: .7 + .4*jitter(n, 84) }
+    return { region: 'eyebrow', flow: [across(p)*Math.cos(angle), Math.sin(angle), 0], long: size*(5.5 - 1.5*t)*(.7 + .5*jitter(n, 83)), wide: size*.42, lift: size*.5, curl: .4, tone: .7 + .4*jitter(n, 84) }
   })
   return out
 }
@@ -902,17 +907,23 @@ export function* bristleSteps(faces, index, { at, eyeX, seam, gridNormals }, o, 
 /** Grow a beard and both brows on indexed or unindexed Three.js skin.
  * Geometry is in metres relative to the eyes. eyeX and seam locate the
  * right eye and mouth on the rest shape in mm. Keep rest and grid:true
- * across shapes for the same roots, directions and vertex order. */
-export function growBristles(beard, {
+ * across shapes for the same roots, directions and vertex order. Then the
+ * brows have the same hairs at every thickness too. `together` is how many
+ * hairs of the beard one stands for, by default 1 at high detail and 8 at low. */
+export const growBristles = (beard, options) => drain(growBristlesSteps(beard, options))
+
+/** The same in steps. It pauses wherever `spent()` says that the time is up. */
+export function* growBristlesSteps(beard, {
   skin, rest = skin, eyeX, seam, grid = false, brows = 0, browHeight = 0,
-  figure = 1, detail = 'high', grey = 0, skinColour, colour,
+  figure = 1, detail = 'high', together, grey = 0, skinColour, colour,
   beardColour = colour, eyebrowColour = colour, moustacheColour = colour
-}) {
+}, spent = never) {
   const count = skin?.attributes?.position?.count
   const between = (x, a, b) => Number.isFinite(x) && x >= a && x <= b
   if (!count || !Object.hasOwn(beardStyles, beard) || !['high', 'low'].includes(detail) ||
       !between(grey, 0, 1) || !between(figure, 0, 1) || !between(brows, -1, 1) || !between(browHeight, -1, 1) ||
       !Number.isFinite(eyeX) || eyeX <= 0 || !Number.isFinite(seam) || colour == null || skinColour == null ||
+      (together !== undefined && !(Number.isInteger(together) && between(together, 1, 16))) ||
       typeof grid !== 'boolean') throw RangeError('Check bristle options')
   const index = skin.index?.array ?? Array.from({ length: count }, (_, i) => i)
   if (index.length % 3 || index.length !== (rest.index?.count ?? count) ||
@@ -925,26 +936,31 @@ export function growBristles(beard, {
   }
   const points = read(skin.attributes.position), reference = rest === skin ? points : read(rest.attributes.position)
   const at = Array.from({ length: count }, (_, i) => [0, 1, 2].map(k => reference[3*i+k]*1000))
-  const gridNormals = grid && normalsOf(reference, index, true)
-  const normals = skin.attributes.normal ? read(skin.attributes.normal) : normalsOf(points, index, true)
+  const gridNormals = grid && (yield* normalSteps(reference, index, true, spent))
+  const normals = skin.attributes.normal ? read(skin.attributes.normal) : yield* normalSteps(points, index, true, spent)
   const relative = skin.morphTargetsRelative, targets = skin.morphAttributes.position ?? []
   const absolute = (target, base) => relative ? read(target).map((v, i) => base[i] + v) : read(target)
-  const faces = targets.map((target, i) => {
+  const faces = []
+  for (const [i, target] of targets.entries()) {
+    if (spent()) yield
     const moved = absolute(target, points), n = skin.morphAttributes.normal?.[i]
-    return { points: moved, normals: n ? absolute(n, normals) : normalsOf(moved, index, true) }
-  })
-  const o = { beard, brows, browHeight, figure, detail, grey, host: true }
-  const hair = drain(bristleSteps([{ points, normals }, ...faces], index, { at, eyeX, seam, gridNormals }, o))
+    faces.push({ points: moved, normals: n ? absolute(n, normals) : yield* normalSteps(moved, index, true, spent) })
+  }
+  const o = { beard, brows, browHeight, figure, detail, together, grey, host: true }
+  const hair = yield* bristleSteps([{ points, normals }, ...faces], index, { at, eyeX, seam, gridNormals }, o, spent)
   const facialHair = { beard: new Color(beardColour), moustache: new Color(moustacheColour), eyebrow: new Color(eyebrowColour) }
-  const geometry = surfaceGeometry({ ...hair, colours: drain(dyeSteps(hair, { facialHair, grey })) })
+  const colours = yield* dyeSteps(hair, { facialHair, grey }, spent)
+  if (spent()) yield
+  const geometry = yield* surfaceSteps({ ...hair, colours }, 1, spent)
   geometry.morphTargetsRelative = relative
-  if (targets.length) geometry.morphAttributes.position = hair.moved.map(({ position }, i) => {
+  if (targets.length) geometry.morphAttributes.position = yield* mapped(hair.moved, ({ position }, i) => {
     const data = relative ? position.map((v, k) => v - hair.position[k]) : position
     return Object.assign(new Float32BufferAttribute(data, 3), { name: targets[i].name })
-  })
+  }, spent)
   const paint = shadeUnder(o, new Color(skinColour), facialHair, eyeX, seam)
   const shade = new Float32Array(3*count)
   for (const [i, p] of at.entries()) {
+    if (!(i % 256) && spent()) yield
     const { cover, ratio } = paint(p)
     for (let k = 0; k < 3; k++) shade[3*i+k] = 1 + (ratio[k] - 1)*min(1, cover)
   }

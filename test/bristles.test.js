@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Float32BufferAttribute, SphereGeometry } from 'three'
-import { growBristles, growHair, hairColours, hairDye, hairHold } from '../src/hair.js'
+import { Float32BufferAttribute, SphereGeometry, Triangle, Vector3 } from 'three'
+import { growBristles, growBristlesSteps, growHair, hairColours, hairDye, hairHold } from '../src/hair.js'
 
 // An invented head with the eyes at y = z = 0. No body or photo is needed.
 const egg = () => new SphereGeometry(1, 64, 48).scale(.077, .116, .100).translate(0, -.006, -.077)
@@ -78,6 +78,69 @@ test('light grouping, stubble on the skin and grey in both hair and shadow', () 
   assert.throws(() => grow('missing'), RangeError)
   assert.throws(() => grow('full', { rest:new SphereGeometry() }), RangeError)
   assert.throws(() => grow('short', { grey:2 }), RangeError)
+})
+
+test('one hair of a beard can stand for several, and the brows stay as fine', () => {
+  const grow = opts => growBristles('full', { ...options, skin:rest, ...opts })
+  const count = opts => grow(opts).geometry.index.count/3
+  const one = grow(), three = grow({ together:3 }), brow = r => r.regions.filter(r => r === 'eyebrow').length
+  const beard = r => r.regions.length - brow(r)
+  assert.equal(brow(one), brow(three))
+  assert.ok(Math.abs(beard(one)/beard(three) - 3) < .3, `${beard(one)} and ${beard(three)}`)
+  // As much skin is covered: each is as much wider as it has fewer beside it.
+  const area = ({ geometry:{ attributes:{ position:p }, index } }) => {
+    let sum = 0
+    const [a,b,c] = [0,1,2].map(() => new Vector3())
+    for (let i = 0; i < index.count; i += 3) sum += new Triangle(...[a,b,c].map((v,k) => v.fromBufferAttribute(p, index.getX(i + k)))).getArea()
+    return sum
+  }
+  assert.ok(area(three)/area(one) > .5 && area(three)/area(one) < .75)
+  assert.equal(count({ together:1 }), count())
+  assert.equal(count({ detail:'low', together:8 }), count({ detail:'low' }))
+  const handlebar = opts => growBristles('handlebar', { ...options, skin:rest, ...opts }).geometry.index.count
+  assert.ok(handlebar({ together:3 }) < handlebar() && handlebar({ detail:'low', together:8 }) === handlebar({ detail:'low' }))
+  for (const together of [0, 1.5, 17, '3', null]) assert.throws(() => grow({ together }), RangeError)
+})
+
+test('a beard grown in steps is the same, and no step is long', () => {
+  const given = { ...options, skin:egg().scale(1.1, 1, 1), grey:.3 }, steps = growBristlesSteps('full', given, () => true), once = growBristles('full', given)
+  let turns = 0, step
+  while (!(step = steps.next()).done) turns++
+  assert.ok(turns > 1000)
+  for (const key of ['position','normal','color']) assert.deepEqual(step.value.geometry.attributes[key].array, once.geometry.attributes[key].array)
+  assert.deepEqual([step.value.shade, step.value.roots, step.value.regions], [once.shade, once.roots, once.regions])
+  assert.equal(growBristlesSteps('full', given).next().done, true)
+  assert.throws(() => growBristlesSteps('missing', given).next(), RangeError)
+})
+
+test('on a grid the brows have the same hairs at every thickness', () => {
+  for (const detail of ['high','low']) {
+    const size = detail === 'low' ? 3 : 5
+    const grow = (brows, figure) => growBristles('none', { ...options, skin:rest, detail, brows, figure, grey:.5 })
+    // How long each hair is, in mm.
+    const long = ({ geometry:{ attributes:{ position:p } }, roots }) => roots.map((_, i) => 1000*new Vector3().fromBufferAttribute(p, size*i).distanceTo(new Vector3().fromBufferAttribute(p, size*i + size - 1)))
+    const widest = grow(1, 1)
+    for (const figure of [0, .5, 1]) {
+      let before
+      for (const brows of [-1, -.5, 0, .5, 1]) {
+        const brow = grow(brows, figure)
+        assert.deepEqual([brow.roots, brow.regions], [widest.roots, widest.regions])
+        assert.deepEqual(brow.geometry.index.array, widest.geometry.index.array)
+        assert.deepEqual(brow.geometry.attributes.color.array, widest.geometry.attributes.color.array)
+        for (const attr of Object.values(brow.geometry.attributes)) assert.ok(attr.array.every(Number.isFinite))
+        // A thicker brow only adds: no hair is shorter than in the thinner one.
+        const now = long(brow)
+        before?.forEach((l, i) => assert.ok(now[i] >= l - 1e-3))
+        before = now
+      }
+    }
+    const seen = brow => long(brow).filter(l => l > 1).length
+    assert.ok(seen(grow(-1, 1)) < .5*seen(widest))
+    assert.ok(seen(grow(-1, 0)) > 20)
+  }
+  // Without a grid each thickness grows only the hairs it needs.
+  const free = brows => growBristles('none', { ...options, grid:false, skin:rest, brows }).roots.length
+  assert.ok(free(-1) < free(0) && free(0) < free(1))
 })
 
 test('the host oval holds the crown, leaves the ends free and keeps the grid', () => {
