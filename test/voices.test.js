@@ -12,7 +12,10 @@ const files = voices.flatMap(v => v.takes.map(t => t.file))
 test('Swedish dialogue has fixed IDs, transcripts, recipes and intact audio frames', () => {
   const sources = new Set(), hashes = new Set()
   assert.equal(voices.length, 10)
-  assert.equal(files.length, 52)
+  assert.equal(files.length, 57)
+  assert.equal(voices.flatMap(v => v.takes).reduce((sum, take) => sum + take.bytes, 0), 875274)
+  assert.deepEqual(voices.find(v => v.id === 'sv-m5').takes.map(t => t.id),
+    ['cheers', 'ask', 'like', 'try', 'hi', 'bye', 'thanks', 'laugh', 'ouch'])
   assert.deepEqual(readdirSync(new URL('src/', root)).filter(f => /^sv-.*\.mp3$/.test(f)).sort(), files.slice().sort())
   for (const voice of voices) {
     assert.equal(voice.language, 'sv-SE')

@@ -70,7 +70,12 @@ export const voices = [
     ['cheers', 'Skål!', 12106, '67ff9dd2acc0da8818990aa5a681e36150ff8cd369207bf73897391681fd77bc', -18.5, -4.4],
     ['ask', 'Vill du ha min rekommendation?', 16748, 'f6c57b66abf5fa0771db28769d5873775ca499ea3447c2f1621a8a89a9ab5d46', -19.4, -1.1],
     ['like', 'Den här tyckte jag var riktigt bra.', 17708, 'e997b822f067306b5ef72bea285e00b25e139a2187ce008514669bfe0b8c03a8', -21.6, 0.5],
-    ['try', 'Den här får du inte missa!', 17708, '15cb82b087fb86e19f2e0bd1b4a957e3e7c6709bd39257126e90e4d1aeabd0b1', -20.7, 0.5]
+    ['try', 'Den här får du inte missa!', 17708, '15cb82b087fb86e19f2e0bd1b4a957e3e7c6709bd39257126e90e4d1aeabd0b1', -20.7, 0.5],
+    ['hi', 'Hej! Vad kul att se dig.', 16749, '28ed995b42168a3c64809ecbc98d5f61b7dc29db4b8b39205346a860189d14a7', -18.9, -2.0],
+    ['bye', 'Hej då, vi ses snart igen.', 17517, '390894c4015c9e50d140c5d28ab72cf36feb37a9c3bd9f1b80eab1034ad6c644', -19.0, -1.7],
+    ['thanks', 'Tack så mycket.', 14637, '3f8e7f4b03d068ea2b3ae47f764eaf556c8547a4c06cb81a412c237833eb693d', -20.9, -1.1],
+    ['laugh', '[skratt]', 7917, '00e74f68ef2faa1734577c5d58f46ebdfb704c5d2673c185c854a6aad8f41fb6', -19.0, -2.7],
+    ['ouch', 'Aj!', 10413, '651524e5d5e53d3807842aab2e5c443b473cabd5ec49a4a00e38d65270262112', -19.0, -4.1]
   ]),
   voice('sv-host', 'Courteous Swedish host', piper, [
     ['hi', 'Hej!', 5996, '77cc35bc2a3f3aa125aab46e00152f03fa7db1ef98a6ea8b156d2160e1d2d183', -19.0, -4.0],

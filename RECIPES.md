@@ -533,7 +533,11 @@ actual take. Changing its spelling does not produce new speech. Give each
 character a stable voice ID in the host. A role, a real name and dialogue
 specific to an application stay there.
 
-These 52 takes total 808,041 bytes. For a dry single voice start at a
+These 57 takes total 875,274 bytes. The additional sv-m5 lines are
+`hi`, `bye`, `thanks`, `laugh` and `ouch`. Select takes by ID to keep the
+same lines and download size when the catalogue grows.
+
+For a dry single voice start at a
 linear gain of 0.38, lower for a crowd. See [origins and measured
 levels](PROVENANCE.md#swedish-speech). The host can drive a figure's
 `speech` with the RMS of the next 40 ms on the audio clock multiplied by

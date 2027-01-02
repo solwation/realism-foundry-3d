@@ -321,8 +321,26 @@ claimed. No personal recording, voice clone, name, music or model is supplied.
   Output may be non-unique. The separate [Service Terms, section 8](https://openai.com/policies/service-terms/)
   restrict redistributing Voice Conversations audio. These takes came from
   text-prompted Sound generation. No Voice Conversations audio was used.
-  The original prompts and seeds are unavailable. The audio files preserve
+  The original bar prompts and seeds are unavailable. The audio files preserve
   the performances, including the two-take edit in sv-m4's longer greeting.
+
+Issue 382 adds five takes using the saved fictional sv-m5 Sound voice.
+One 16-second Swedish take (seed 38205) used quiet conversation, falling
+intonation and a beat between lines. We checked the voice against the
+original recommendations by ear. The transcript for each cut is in the
+catalogue. The laugh is a short chuckle. The final unused cue is omitted.
+Trim the stereo source at the times below in seconds, then use FFmpeg
+`highpass=f=82,acompressor=ratio=2,volume=GdB` with these gains before
+downmixing and encoding with libmp3lame. No private source files or voice
+credentials are needed for playback.
+
+| Take | Start | End | Gain (dB) |
+| --- | ---: | ---: | ---: |
+| hi | 0.24 | 2.24 | 18.6 |
+| bye | 2.76 | 4.86 | 13.5 |
+| thanks | 5.57 | 7.30 | 17.3 |
+| laugh | 7.78 | 8.67 | 20.1 |
+| ouch | 10.36 | 11.57 | 14.6 |
 
 All takes are mono MP3 at 24 kHz and 64 kb/s with an 82 Hz high-pass filter.
 The files retain their original audio frames. Both title tags were stripped
