@@ -4,7 +4,7 @@ import { material, steelUV } from './materials.js'
 import { sign, hangTags } from './tap-signs.js'
 
 const PITCH = .214, PIVOT = .247, KNOB = .43
-const SPOUT_TIP = { y: .184, z: -.091 }, SPOUT_LENGTH = .068, TILT = .28
+const SPOUT_TIP = { y: .184, z: -.091 }, TILT = .28
 function turned(profile, sides) {
   const g = new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), sides)
   // At a pole half of every quad has zero area. Spend those triangles on the pulls.
@@ -40,14 +40,50 @@ function crossbar(sides, count) {
   ].map(([r, x]) => [r, x + Math.sign(x) * extra]), sides), [1, 1, .73, 1, 1, .84, .84, 1, 1, .73, 1, 1]).rotateZ(Math.PI / 2).translate(0, .242, 0)
 }
 
-// Back through the crossbar to the server. Give the open tip a lip and an inner wall.
+// Back through the crossbar to the server: a fitting, and one tube bent down from it. A turn-down spout is 78 mm high, 26 mm
+// over its fitting and 12 mm wide (Beaumont CZ516). Ours ends a little wider, in an open tip with a lip and an inner wall.
+const FITTING = .013, BEND = .018, LIP = .0068, BORE = .0052
 function outletParts(sides) {
+  const close = sides >= 40, down = new THREE.Vector3(0, -Math.cos(TILT), -Math.sin(TILT)), tip = new THREE.Vector3(0, SPOUT_TIP.y, SPOUT_TIP.z)
+  // The corner where the way out of the crossbar meets the way through the tip, rounded to an arc.
+  const corner = tip.clone().addScaledVector(down, (SPOUT_TIP.y - PIVOT) / Math.cos(TILT)), turn = Math.PI / 2 - TILT
+  const reach = BEND * Math.tan(turn / 2), start = corner.z + reach, straight = corner.distanceTo(tip) - reach
+  const rows = [], row = (z, y, angle, r) => rows.push({ z, y, angle, r })
+  row(-.05, PIVOT, 0, .0085)
+  const steps = close ? 10 : sides >= 24 ? 5 : 4
+  for (let i = 0; i <= steps; i++) {
+    const a = turn * i / steps
+    row(start - BEND * Math.sin(a), PIVOT - BEND * (1 - Math.cos(a)), a, .0085 - .0008 * i / steps)
+  }
+  // Along the tube to its tip, `back` metres from it, round the lip and up inside.
+  const end = (back, r) => row(tip.z - back * down.z, tip.y - back * down.y, turn, r)
+  end(.3 * straight, .0071)
+  if (close) end(.0016, LIP)
+  end(.0007, LIP); end(0, LIP - .0006); end(0, BORE + .0003); end(.0008, BORE); end(.03, BORE); end(.031, 0)
+  const position = [], index = []
+  for (const { z, y, angle, r } of rows) for (let j = 0; j <= sides; j++) {
+    // Across the tube at `angle` down from the horizontal.
+    const a = 2 * Math.PI * j / sides, up = r * Math.cos(a)
+    position.push(r * Math.sin(a), y + up * Math.cos(angle), z - up * Math.sin(angle))
+  }
+  for (let i = 1; i < rows.length; i++) for (let j = 0; j < sides; j++) {
+    const a = (i - 1) * (sides + 1) + j, b = a + sides + 1
+    index.push(a, a + 1, b)
+    if (rows[i].r) index.push(a + 1, b + 1, b)
+  }
+  const tube = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(position, 3)).setIndex(index)
+  tube.setAttribute('uv', new THREE.Float32BufferAttribute(rows.flatMap((_, i) => Array.from({ length: sides + 1 }, (_, j) => [j / sides, i / (rows.length - 1)]).flat()), 2))
+  tube.computeVertexNormals()
+  // Close the seam, where the first and the last of a ring are one place.
+  const n = tube.attributes.normal, sum = new THREE.Vector3(), other = new THREE.Vector3()
+  for (let i = 0; i < rows.length; i++) {
+    const a = i * (sides + 1), b = a + sides
+    sum.fromBufferAttribute(n, a).add(other.fromBufferAttribute(n, b)).normalize()
+    for (const k of [a, b]) n.setXYZ(k, sum.x, sum.y, sum.z)
+  }
   return [
-    turned([[.02, .03], [.02, .046], [.012, .052], [.012, .074], [.009, .08], [0, .08]], sides).rotateX(-Math.PI / 2).translate(0, PIVOT, 0),
-    turned([
-      [0, .042], [.007, .04], [.007, .002], [.008, 0], [.01, 0], [.011, .006],
-      [.011, .046], [.018, .062], [.018, .069], [.015, .072], [.016, .076], [.016, .13], [.014, .145], [.009, .154], [0, .158],
-    ], sides).scale(1, SPOUT_LENGTH / .132, 1).rotateX(TILT).translate(0, SPOUT_TIP.y, SPOUT_TIP.z),
+    turned([[.018, .03], [.018, .0415], [.0165, .043], [FITTING, .043], [FITTING, .0515], [.0085, .053]], sides).rotateX(-Math.PI / 2).translate(0, PIVOT, 0),
+    tube,
   ]
 }
 

@@ -31,9 +31,10 @@ function inspectTower(root, count, height) {
     let rim = 0
     for (let j = 0; j < faucets.count; j++) {
       const v = new Vector3().fromBufferAttribute(faucets, j).sub(tip).applyAxisAngle(new Vector3(1, 0, 0), -.28)
-      if (Math.abs(v.y) > 1e-6 || v.length() > .011) continue
-      assert.ok(v.length() > .0079)
-      if (Math.abs(v.length() - .01) < 1e-6) rim++
+      if (Math.abs(v.y) > 1e-6 || v.length() > .0125) continue
+      // A turn-down spout is 12 mm wide. Nothing of it reaches into a stream 3.3 mm in radius.
+      assert.ok(v.length() > .005 && v.length() < .007)
+      if (Math.abs(v.length() - .0062) < 1e-6) rim++
     }
     assert.ok(rim >= 10)
   }
@@ -170,7 +171,7 @@ test('one outlet for a close view is the tower\'s own, with a stream clear of it
     for (let i = 0; i < p.count; i++) {
       const v = new Vector3().fromBufferAttribute(p, i).sub(from), along = v.dot(down)
       past = Math.max(past, along)
-      if (Math.abs(along) < 1e-6 && Math.abs(v.length() - .01) < 1e-6) rim++
+      if (Math.abs(along) < 1e-6 && Math.abs(v.length() - .0062) < 1e-6) rim++
     }
     assert.ok(rim >= segments && past < 1e-6)
     // Looking up the middle of the outlet one sees its own bore, and nothing is in the stream's way below.
