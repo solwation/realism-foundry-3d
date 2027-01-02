@@ -23,6 +23,25 @@ test('every species has a shape for each distance, lighter further away', () => 
     assert.ok(count[0] > 2*count[1] && count[1] > 2*count[2] && count[2] <= 60, `${name} ${form} ${count}`)
   }
 })
+test('a reed plume sweeps to one side in fine threads, a loosestrife spike is dense, and meadowsweet froths', () => {
+  const heads = (name, detail, month) => { const s = waterShape(name, detail, 'green', month); return { s, at: [...s.head.keys()].filter(i => s.head[i]) } }
+  for (const detail of ['full', 'light', 'far']) {
+    const { s, at } = heads('reed', detail, 9), ahead = at.filter(i => s.offset[3*i] > .03).length, behind = at.filter(i => s.offset[3*i] < 0).length
+    assert.ok(ahead > .3*at.length && behind < .1*at.length, `${detail}: ${ahead} of ${at.length} ahead, ${behind} behind`)
+  }
+  // Threads are far longer than wide: corners 1 to 4 of each are its two sides.
+  const reed = heads('reed', 'full', 9), width = []
+  for (let k = 0; k + 4 < reed.at.length; k += 5) { const [a, b] = [reed.at[k] + 2, reed.at[k] + 3], p = reed.s.offset; width.push(Math.hypot(p[3*a] - p[3*b], p[3*a + 1] - p[3*b + 1], p[3*a + 2] - p[3*b + 2])) }
+  assert.ok(width.length > 80 && Math.max(...width) < .009, `${width.length} threads, ${Math.max(...width)} m wide`)
+  // Every part of the spike has flowers, and its tip is green.
+  const { s, at } = heads('loosestrife', 'full', 7), pink = at.filter(i => s.colour[3*i] > 1.5*s.colour[3*i + 1]), steps = Array(20).fill(0), tall = 1.05
+  for (const i of pink) { const h = s.on[i] + s.offset[3*i + 1]/tall; steps[Math.min(19, Math.max(0, Math.floor((h - .65)/.25*20)))]++ }
+  assert.ok(Math.min(...steps) > 12, steps.join())
+  assert.ok(at.some(i => s.on[i] === 1 && s.colour[3*i + 1] > s.colour[3*i]), 'the tip is green')
+  const froth = heads('meadowsweet', 'full', 7), ys = froth.at.map(i => froth.s.offset[3*i + 1]).sort((a, b) => a - b), wide = froth.at.map(i => froth.s.offset[3*i]).sort((a, b) => a - b), part = (v, t) => v[Math.floor(t*(v.length - 1))]
+  assert.ok(froth.at.length > 1500 && part(ys, .95) - part(ys, .05) > 1.1*(part(wide, .95) - part(wide, .05)), 'higher than wide')
+})
+
 test('plants stand where the depth and the distance to the edge suit them', () => {
   const field = river(), seen = {}
   for (const p of field.plants) {
