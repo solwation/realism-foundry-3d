@@ -3,6 +3,7 @@
 // The voice player is run here too, in the browser's own Web Audio.
 // To cover another module, add a function to cases. It runs inside the page, gets the
 // tools below and returns [what, measured, limit] rows. A row above its limit fails.
+// Say what a case waits for with console.debug(), so that a stop can name it.
 import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
@@ -240,15 +241,21 @@ async function fine({ T, gpu, against, difference, drawn }) {
   return rows
 }
 
+// Every case together takes about 20 seconds in CI.
+const patience = 60
 const names = process.argv[2] ? [process.argv[2]] : Object.keys(cases)
 if (!names.every(name => Object.hasOwn(cases, name))) throw Error('Choose ' + Object.keys(cases).join(', '))
 await preview(names, async (browser, base, name) => {
   const page = await browser.newPage(), problems = []
+  let last = 'the page'
+  page.on('console', m => { if (m.type() === 'debug') last = m.text() })
   listen(page, text => problems.push(name + ': ' + text))
   // The page supplies the import map. The studio itself is not needed.
   await page.route(url => url.pathname.endsWith('/studio.js'), route => route.fulfill({ contentType: 'text/javascript', body: '' }))
   await page.goto(base)
-  const rows = await page.evaluate(`{ ${exampleBody}; (${tools})().then(${cases[name]}) }`)
+  let clock
+  const late = new Promise((_, reject) => { clock = setTimeout(() => reject(Error(`${name} gave no answer in ${patience} seconds. It waited for ${last}.`)), patience * 1000) })
+  const rows = await Promise.race([page.evaluate(`{ ${exampleBody}; (${tools})().then(${cases[name]}) }`), late]).finally(() => clearTimeout(clock))
   assert.ok(rows.length)
   for (const [what, measured, limit] of rows) {
     console.log(`${name}: ${what}: ${measured.toExponential(1)} (limit ${limit})`)
@@ -590,6 +597,20 @@ async function voice() {
     if (await turn.ended !== 'ended') throw Error('Turn ' + turn.state)
     return [out.getChannelData(0), out.getChannelData(1)]
   }
+  // Chrome measures direction with tables that it loads on a thread of their own. An offline
+  // context that is the first to need them can wait for ever when the processor is busy (#445).
+  // So a running context asks for them first, and keeps them until the end.
+  console.debug('the tables for direction')
+  const context = new AudioContext({ sampleRate: rate }), tables = new PannerNode(context, { panningModel: 'HRTF', positionX: 1 }), probe = new AnalyserNode(context), tone = new ConstantSourceNode(context), look = new Float32Array(probe.fftSize)
+  tone.connect(tables).connect(probe)
+  tone.start()
+  await context.resume()
+  do {
+    await new Promise(resolve => setTimeout(resolve, 5))
+    probe.getFloatTimeDomainData(look)
+  } while (!look.some(x => x))
+  tone.stop()
+  console.debug('the offline renderings')
   const rows = [], [plain] = await heard({})
   rows.push(['The recording as it is', off(hum, plain), 1e-6])
   rows.push(['The same from a file', off(hum, (await heard({}, url))[0]), 1e-4])
@@ -606,8 +627,8 @@ async function voice() {
   for (let i = 0; i < rate / 2; i++) echo += hum[i] * (clap[after - i] ?? 0) * level
   rows.push(['The room after the last word, against the numbers', Math.abs(wet[after] - echo), 1e-4], ['Silence there without a room', loud(plain, after), 1e-9])
   // On the clock of a context that runs: the mouth, a stop, and nothing left behind.
-  const context = new AudioContext({ sampleRate: rate }), player = createVoicePlayer(context)
-  await context.resume()
+  console.debug('a voice on the clock')
+  const player = createVoicePlayer(context)
   const turn = player.play(url, { rate: 2 }), open = []
   while (turn.state === 'loading') await new Promise(resolve => setTimeout(resolve, 2))
   const from = context.currentTime
@@ -618,6 +639,7 @@ async function voice() {
   const level40 = Math.min(1, 6 * loud(hum, 2400, 2400 + rate / 10)), early = open.filter(([t]) => t > .02 && t < .18), late = open.filter(([t]) => t > .3)
   if (early.length < 5 || late.length < 5) throw Error(`Only ${early.length} and ${late.length} looks at the mouth`)
   rows.push(['The mouth while the voice sounds, at twice the rate', Math.max(...early.map(([, o]) => Math.abs(o - level40))), .05], ['The mouth in the pause', Math.max(...late.map(([, o]) => o)), 0])
+  console.debug('a voice that is stopped')
   const long = player.play(url), began = performance.now()
   while (long.state === 'loading') await new Promise(resolve => setTimeout(resolve, 2))
   long.stop()
