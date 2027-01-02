@@ -204,7 +204,7 @@ export function waterShape(name, detail = 'full', form = 'green', month = 7) {
           else { const s = flake, c = times(mix(pink, rose, .6), tone); s(p.map((v, j) => v - (j === 1 ? size : 0)), n, PI/2, size*2, size*.95, c, c, h) }
         }
       }
-      stem([[.03*.9*.9, 0, 0, .9], [.03, 0, 0, .96], [.03, 0, 0, 1]], [.009, .0065, .0055][q], linear(0x6f8a4c), { sides: 4, top: 1, thin: .2, tip: linear(0xa4b768) })
+      stem([[.03*.9*.9, 0, 0, .9], [.03, 0, 0, .96], [.03, 0, 0, 1]], [.009, .0065, .0055][q], linear(0x6f8a4c), { sides: q > 1 ? 4 : 3, top: 1, thin: .2, tip: linear(0xa4b768) })
     } else {
       const pink = linear(0xc24a8e), pale = linear(0xe9a6cb), n = [4, 8, 13][q]
       for (let i = 0; i < n; i++) {

@@ -24,6 +24,9 @@ test('every species has a shape for each distance, lighter further away', () => 
   }
 })
 test('a reed plume sweeps to one side in fine threads, a loosestrife spike is dense, and meadowsweet froths', () => {
+  // At most a tenth more than before issue 501, at every level.
+  const before = { reed: [504, 70, 11], loosestrife: [1194, 154, 46], meadowsweet: [1122, 207, 21], whiteLily: [2396, 228, 50] }
+  for (const [name, counts] of Object.entries(before)) ['full', 'light', 'far'].forEach((detail, i) => { const n = waterShape(name, detail, 'green', 7).index.length/3; assert.ok(n <= 1.1*counts[i], `${name} ${detail}: ${n}`) })
   const heads = (name, detail, month) => { const s = waterShape(name, detail, 'green', month); return { s, at: [...s.head.keys()].filter(i => s.head[i]) } }
   for (const detail of ['full', 'light', 'far']) {
     const { s, at } = heads('reed', detail, 9), ahead = at.filter(i => s.offset[3*i] > .03).length, behind = at.filter(i => s.offset[3*i] < 0).length
