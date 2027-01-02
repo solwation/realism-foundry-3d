@@ -151,3 +151,16 @@ test('the layer inside long hair is darker and uses the matt rows of the strands
   assert(inside.length > 100 && mean(inside) < .6*mean(outside), mean(inside) + ' ' + mean(outside))
   assert(growHair('loose', { ...head, detail: 'low' }).uv.every((v, i) => i%2 === 0 || v > .045))
 })
+
+test('light falls softly over hair at low detail, not on each flat lock by itself', () => {
+  for (const hair of ['bob', 'loose', 'waves', 'side-bob', 'over-ears', 'tousled', 'combed-back']) {
+    const { index, attributes: { position, normal } } = human({ detail: 'low', hair, figure: 0 }).root.getObjectByName('Hair').geometry
+    let hard = 0
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => new Vector3().fromBufferAttribute(position, index.getX(i + k))), flat = b.sub(a).cross(c.sub(a)).normalize(), lit = new Vector3().fromBufferAttribute(normal, index.getX(i))
+      if (flat.lengthSq() && Math.abs(flat.dot(lit)) > .995) hard++
+    }
+    const share = hard/(index.count/3)
+    assert(share < .1, `${hair}: ${(100*share).toFixed()} % of the hair shades as flat boards`)
+  }
+})
