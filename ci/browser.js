@@ -536,6 +536,8 @@ async function check(browser, base, view) {
     await page.keyboard.press('Tab')
     assert.equal(await page.evaluate(() => document.activeElement.id), 'search-clear')
     await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'open-sounds')
+    await page.keyboard.press('Tab')
     assert.equal(await page.evaluate(() => document.activeElement.parentElement.id), 'category-chips')
     await pick('Beagle')
     await showBrowse()
