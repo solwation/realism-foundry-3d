@@ -1,0 +1,105 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, PerspectiveCamera } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { pixelRows } from '../ci/pixels.js'
+import { waterPlantField, waterPlants, waterSeasons, waterSpecies } from '../src/water-plants.js'
+import { waterShape } from '../src/water-plant-shapes.js'
+
+const names = Object.keys(waterSpecies), finite = list => list.every(Number.isFinite)
+// A river 12 m wide along X: a bank at 30 cm a metre, and a bed down to 1.6 m.
+const ground = (x, z) => { const t = Math.abs(z) - 6; return t > 0 ? .3*t : Math.max(-1.6, .55*t) }
+const outline = [[-20, -11], [20, -11], [20, 11], [-20, 11]], river = options => waterPlantField({ outline, ground, flow: [.2, 0], ...options })
+
+test('every species has a shape for each distance, lighter further away', () => {
+  for (const name of names) for (const form of ['green', 'dry']) {
+    const count = ['full', 'light', 'far'].map(detail => {
+      const s = waterShape(name, detail, form), what = `${name} ${detail} ${form}`
+      assert.ok(finite(s.offset) && finite(s.normal) && finite(s.colour) && finite(s.on), what)
+      assert.ok(Math.max(...s.index) < s.on.length && Math.max(...s.on) <= 1.02 && Math.min(...s.on) >= 0, what)
+      return s.index.length/3
+    })
+    assert.ok(count[0] > 2*count[1] && count[1] > 2*count[2] && count[2] <= 60, `${name} ${form} ${count}`)
+  }
+})
+test('plants stand where the depth and the distance to the edge suit them', () => {
+  const field = river(), seen = {}
+  for (const p of field.plants) {
+    const { depth: [low, deep], bank, way } = waterSpecies[p.name], depth = -ground(p.x, p.z)
+    assert.ok(depth > low - .03 && depth < deep + .03, `${p.name} in ${depth} m`)
+    assert.ok(Math.abs(p.z) - 6 < bank + .8, `${p.name} ${Math.abs(p.z) - 6} m from the water`)
+    if (way !== 'stand') assert.ok(p.y + p.height < .005, `${p.name} is above the surface`)
+    if (way === 'float') assert.ok(p.y + p.height > -.01, 'a floating leaf is on the surface')
+    seen[p.name] = (seen[p.name] ?? 0) + 1
+  }
+  assert.deepEqual(names.filter(n => n !== 'duckweed' && !seen[n]), [], 'every species has a place by this river')
+  assert.ok(!(seen.duckweed > 2000), 'duckweed keeps to still water')
+})
+test('the host decides the level, the current and the mixture', () => {
+  const still = river({ species: 'duckweed', flow: [0, 0] }).plants.length, fast = river({ species: 'duckweed', flow: [.5, 0] }).plants.length
+  assert.ok(still > 3*fast, `duckweed in still water ${still}, in a current ${fast}`)
+  const weed = flow => { const { plants } = river({ species: 'ribbonweed', flow }); return plants.reduce((s, p) => s + p.height, 0)/plants.length }
+  assert.ok(weed([.4, 0]) < .7*weed([0, 0]), 'weed lies over in a current')
+  const raised = river({ level: .5, species: 'whiteLily' })
+  for (const p of raised.plants) assert.ok(Math.abs(p.y + p.height - .5) < .01)
+  assert.deepEqual([...new Set(river({ species: { reed: 1, iris: .5 } }).plants.map(p => p.name))].sort(), ['iris', 'reed'])
+  const many = density => river({ species: 'sedge', density }).plants.length
+  assert.ok(many(2) > 1.8*many(1))
+  const calls = river({ flow: x => x < 0 ? [0, 0] : [.5, 0], species: 'duckweed' }).plants
+  assert.ok(calls.filter(p => p.x < 0).length > 3*calls.filter(p => p.x > 0).length, 'a current by place')
+})
+test('each season has its plants: dry reed and no lilies in winter', () => {
+  const winter = river({ season: 'winter' }).plants, of = (list, name) => list.filter(p => p.name === name)
+  for (const name of ['yellowLily', 'whiteLily', 'duckweed']) assert.equal(of(winter, name).length, 0, name)
+  assert.ok(of(winter, 'reed').length > 100 && of(winter, 'reed').every(p => p.form === 'dry' && p.height > 1))
+  const spring = of(river({ season: 'spring' }).plants, 'reed').filter(p => p.form === 'green'), summer = of(river().plants, 'reed').filter(p => p.form === 'green'), mean = l => l.reduce((s, p) => s + p.height, 0)/l.length
+  assert.ok(mean(spring) < .6*mean(summer))
+  assert.deepEqual(Object.keys(waterSeasons), names)
+})
+test('the same settings give the same plants, and another seed others', () => {
+  const at = seed => JSON.stringify(river({ seed }).plants.slice(0, 50))
+  assert.equal(at(1), at(1)); assert.notEqual(at(1), at(2))
+  const piece = options => waterPlants({ detail: 'far', ...options }).plants.geometry.attributes.position.array
+  assert.deepEqual(piece(), piece()); assert.notDeepEqual(piece(), piece({ seed: 3 }))
+})
+test('a field draws what the camera sees, and less of it far away', () => {
+  const field = river(), camera = new PerspectiveCamera(50, 1.6, .05, 300)
+  camera.position.set(0, 1.7, 9); camera.lookAt(0, 0, 0); field.update(camera)
+  const near = field.cost()
+  camera.position.set(0, 20, 60); camera.lookAt(0, 0, 0); field.update(camera)
+  const away = field.cost()
+  camera.position.set(0, 1.7, 30); camera.lookAt(0, 1, 90); field.update(camera)
+  assert.ok(near.triangles > 3*away.triangles && away.triangles > 1000 && away.draws < near.draws, JSON.stringify([near, away]))
+  assert.deepEqual(field.cost(), { triangles: 0, draws: 0 })
+  const light = river({ detail: 'light' })
+  camera.position.set(0, 1.7, 9); camera.lookAt(0, 0, 0); light.update(camera)
+  assert.ok(light.cost().triangles < .6*near.triangles)
+  field.dispose()
+})
+test('the plants carry what a host needs for wind and current', () => {
+  const field = river({ push: 'return vec3(gust*height, 0., 0.);', pars: 'uniform float gust;', uniforms: { gust: { value: .2 } } }), { material, geometry } = field.root.children[0]
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <uv_vertex>\n#include <color_vertex>\n#include <beginnormal_vertex>\n#include <begin_vertex>', fragmentShader: '' }
+  material.onBeforeCompile(shader)
+  assert.equal(shader.uniforms.gust.value, .2)
+  assert.match(shader.vertexShader, /uniform float gust;[^]*return vec3\(gust\*height/)
+  for (const name of ['part', 'plant', 'habit', 'dye']) assert.ok(geometry.attributes[name], name)
+})
+test('a stretch is inside its measures and has no NaN, at every detail and season', () => {
+  for (const season of ['spring', 'summer', 'autumn', 'winter']) for (const detail of ['full', 'light', 'far']) {
+    const { root, plants } = waterPlants({ season, detail, size: 2 }), box = new Box3().setFromObject(root), what = season + ' ' + detail
+    assert.ok(finite(plants.geometry.attributes.position.array) && plants.geometry.index.count > 300, what)
+    assert.ok(box.min.y < -1 && box.max.y > 1 && box.max.y < 4 && box.max.x < 2 && box.min.x > -2, what)
+  }
+  assert.ok(!waterPlants({ water: false, detail: 'far' }).root.getObjectByName('Water'))
+})
+test('bad options are refused', () => {
+  for (const bad of [{ species: 'moss' }, { species: { moss: 1 } }, { season: 'dry' }, { month: 13 }, { density: 5 }, { height: 3 }, { seed: 1.5 }, { size: 20 }, { flow: 2 }, { detail: 'tiny' }, { colour: 1 }]) assert.throws(() => waterPlants(bad), RangeError, JSON.stringify(bad))
+  for (const bad of [{ outline: [[0, 0]] }, { ground: 0 }, { ground: () => NaN }, { level: NaN }, { flow: 1 }, { cell: 9 }, { far: 1 }, { detail: 'far' }]) assert.throws(() => river(bad), RangeError, JSON.stringify(bad))
+})
+test('the saved stretches are whole', async () => {
+  for (const name of ['summer', 'winter', 'lilies', 'reeds', 'iris']) {
+    const b = readFileSync(new URL(`../examples/river-${name}.glb`, import.meta.url)), { scene } = await new GLTFLoader().register(pixelRows).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')
+    for (const part of ['Plants', 'Ground', 'Soil', 'Water']) assert.ok(scene.getObjectByName(part), name + ' ' + part)
+  }
+})

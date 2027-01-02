@@ -52,6 +52,7 @@ import { grass } from '../src/grass.js'
 import { shrub, tree } from '../src/tree.js'
 import { tracks } from '../src/tracks.js'
 import { butterfly } from '../src/butterfly.js'
+import { waterPlants } from '../src/water-plants.js'
 import { hedgehog } from '../src/hedgehog.js'
 import { sandToys } from '../src/sand-toys.js'
 import { earthworm } from '../src/earthworm.js'
@@ -64,7 +65,7 @@ import { cat } from '../src/cat.js'
 
 installCanvas()
 const [kind, path, json = '{}'] = process.argv.slice(2)
-const factory = {grass, tracks, tree, shrub, clock, bookcase, cabinet, desk, deskChair, board, glass, human, child, shaker, jigger, bottle, mug, saucer, fridge, glassShelf, lamp, lampshade, spotlights, taps, espresso, grinder, jug, bean, spoon, strainer, scoop, corkscrew, coaster, toolMat, stool, banquette, loungeTable, sofa, secretary, wardrobe, bicycle, escooter, chest, curtain, loftBed, belongings, winter, summer, gramophone, bell, chalkboard, snacks, palm, fish, shark, pony, mussel, butterfly, hedgehog, bird, squirrel, dog, cat, blaster, blasterGear, lightSabre, sandToys, earthworm, dugTurf, duck, drink, oktoberfest, waterfront, newYear, slab, counterFront, cofferedCeiling }
+const factory = {grass, waterPlants, tracks, tree, shrub, clock, bookcase, cabinet, desk, deskChair, board, glass, human, child, shaker, jigger, bottle, mug, saucer, fridge, glassShelf, lamp, lampshade, spotlights, taps, espresso, grinder, jug, bean, spoon, strainer, scoop, corkscrew, coaster, toolMat, stool, banquette, loungeTable, sofa, secretary, wardrobe, bicycle, escooter, chest, curtain, loftBed, belongings, winter, summer, gramophone, bell, chalkboard, snacks, palm, fish, shark, pony, mussel, butterfly, hedgehog, bird, squirrel, dog, cat, blaster, blasterGear, lightSabre, sandToys, earthworm, dugTurf, duck, drink, oktoberfest, waterfront, newYear, slab, counterFront, cofferedCeiling }
 if (!Object.hasOwn(factory, kind) || !path?.endsWith('.glb')) {
   throw Error('Usage: npm run make -- ' + Object.keys(factory).join('|') + ' output.glb [JSON options]')
 }

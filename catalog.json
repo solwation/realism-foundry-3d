@@ -876,6 +876,21 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "waterPlants": {
+      "origin":"the middle of the stretch at the water's surface, with land towards -Z and the current along +X",
+      "example":{"species":"water","season":"summer"},
+      "parameters":{
+        "species":{"enum":["river","edge","water","reed","bulrush","sedge","rush","iris","loosestrife","meadowsweet","willowherb","butterbur","yellowLily","whiteLily","duckweed","ribbonweed","pondweed"],"default":"river"},
+        "season":{"enum":["spring","summer","autumn","winter"],"default":"summer"},
+        "month":{"integer":true,"min":1,"max":12,"default":"own month of the season"},
+        "flow":{"unit":"m/s","min":0,"max":1,"default":0.15},
+        "density":{"unit":"ratio","min":0.2,"max":2,"default":1},
+        "height":{"unit":"ratio","min":0.5,"max":1.5,"typical":true,"default":1},
+        "size":{"unit":"m","min":1.5,"max":6,"default":3},
+        "seed":{"integer":true,"min":0,"max":9999,"default":1},
+        "detail":{"enum":["full","light","far"],"default":"full"}
+      }
+    },
     "grass": {
       "origin":"the middle of the turf at ground level, with 4 cm of soil below it",
       "example":{"type":"meadow","season":"spring","bloom":16},
@@ -1320,6 +1335,11 @@
     {"name":"Star sand mould","path":"examples/sand-star.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould"}},
     {"name":"Fish sand mould","path":"examples/sand-fish.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould","shape":"fish","colour":"teal"}},
     {"name":"Heart sand mould","path":"examples/sand-heart.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould","shape":"heart","colour":"pink"}},
+    {"name":"River bank in summer","path":"examples/river-summer.glb","kind":"waterPlants","aliases":["reeds","water lily","nature"],"options":{"size":2.4}},
+    {"name":"River bank in winter","path":"examples/river-winter.glb","kind":"waterPlants","aliases":["reeds","nature"],"options":{"season":"winter","size":2.6}},
+    {"name":"Water lilies and pondweed","path":"examples/river-lilies.glb","kind":"waterPlants","aliases":["flowers","pond","nature"],"options":{"species":"water","size":2.6}},
+    {"name":"Reeds in autumn","path":"examples/river-reeds.glb","kind":"waterPlants","aliases":["nature"],"options":{"species":"reed","season":"autumn","size":2}},
+    {"name":"Yellow iris by the water","path":"examples/river-iris.glb","kind":"waterPlants","aliases":["flowers","nature"],"options":{"species":"iris","month":6,"size":2}},
     {"name":"Lawn with daisies and clover","path":"examples/grass-lawn.glb","kind":"grass","aliases":["flowers","nature"],"options":{"flowers":"mixed","bloom":30,"size":0.8}},
     {"name":"Summer meadow","path":"examples/grass-meadow.glb","kind":"grass","aliases":["flowers","nature"],"options":{"type":"meadow","bloom":22,"size":1}},
     {"name":"Spring meadow","path":"examples/grass-spring.glb","kind":"grass","aliases":["cow parsley","dandelion","flowers","nature"],"options":{"type":"meadow","season":"spring","bloom":18,"size":1}},

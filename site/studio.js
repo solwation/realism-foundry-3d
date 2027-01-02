@@ -52,6 +52,7 @@ import { grass } from './src/grass.js'
 import { shrub, tree } from './src/tree.js'
 import { tracks } from './src/tracks.js'
 import { butterfly } from './src/butterfly.js'
+import { waterPlants } from './src/water-plants.js'
 import { hedgehog } from './src/hedgehog.js'
 import { sandToys } from './src/sand-toys.js'
 import { earthworm } from './src/earthworm.js'
@@ -87,7 +88,7 @@ const canvas = document.querySelector('#stage canvas'), status = $('status')
 const passerby = scaleFigure()
 passerby.visible = false
 const metres = value => `${value.toFixed(1).replace('.', language === 'sv' ? ',' : '.')} m`
-const factories = {grass,tracks,tree,shrub,clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {grass,waterPlants,tracks,tree,shrub,clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null, places = null
 // A model starts from a saved one, its origin. It is active for as long as nothing in it has been changed.
 let catalog, kind, params, root, active, origin = null, renderer, close = false, photoSkin = null, contextLost = false
@@ -811,13 +812,14 @@ function fields() {
           fields()
           focusOn(key)
         }
+        if (kind === 'waterPlants' && key === 'season') { delete params.month; fields(); focusOn(key) }
         enable()
-        generate((kind === 'pony' && ['build', 'size', 'pose'].includes(key)) || (kind === 'mussel' && key === 'pose') || (kind === 'shark' && key === 'form') || (['fish', 'bird', 'butterfly'].includes(kind) && ['species', 'pose'].includes(key)) || (kind === 'duck' && ['bird', 'pose'].includes(key)) || natural || newStyle || (['waterfront', 'blasterGear', 'sandToys', 'belongings'].includes(kind) && key === 'item') || (kind === 'blaster' && key === 'style') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass' || kind === 'grass' && key === 'type')
+        generate((kind === 'waterPlants' && key === 'species') || (kind === 'pony' && ['build', 'size', 'pose'].includes(key)) || (kind === 'mussel' && key === 'pose') || (kind === 'shark' && key === 'form') || (['fish', 'bird', 'butterfly'].includes(kind) && ['species', 'pose'].includes(key)) || (kind === 'duck' && ['bird', 'pose'].includes(key)) || natural || newStyle || (['waterfront', 'blasterGear', 'sandToys', 'belongings'].includes(kind) && key === 'item') || (kind === 'blaster' && key === 'style') || (['winter', 'summer', 'oktoberfest', 'newYear'].includes(kind) && ['piece', 'bays'].includes(key)) || (kind === 'lamp' && key === 'style') || (kind === 'snacks' && ['food', 'serving'].includes(key)) || key === 'layout' || key === 'stand' && kind === 'chalkboard' || kind === 'glass' || kind === 'grass' && key === 'type')
       }
     } else {
       const k = p.integer ? 1 : 1000
       input.type = 'range'
-      input.step = kind === 'bottle' && key === 'height' ? .1 : key === 'height' && kind === 'shaker' ? .5 : p.unit === 'ratio' ? 10 : kind === 'mug' && (p.max < .03 || key === 'attachment') ? .1 : ['mug', 'saucer', 'jug', 'bean', 'spoon', 'bell', 'drink'].includes(kind) && !p.integer ? .5 : kind === 'board' && p.max <= .03 ? .5 : 1
+      input.step = kind === 'bottle' && key === 'height' ? .1 : key === 'height' && kind === 'shaker' ? .5 : ['ratio', 'm/s'].includes(p.unit) ? 10 : kind === 'mug' && (p.max < .03 || key === 'attachment') ? .1 : ['mug', 'saucer', 'jug', 'bean', 'spoon', 'bell', 'drink'].includes(kind) && !p.integer ? .5 : kind === 'board' && p.max <= .03 ? .5 : 1
       input.min = shelfSize ? Math.round(shelfHeight(params.shelves, true) * k) : p.min * k
       input.max = p.maxRatioOfDiameter ? (params.diameter ?? defs.diameter.default) * 500 : p.max * k
       if (kind === 'bottle' && (key === 'radius' || key === 'depth')) {
@@ -839,7 +841,7 @@ function fields() {
       label.htmlFor = input.id
       label.append(output)
       host.append(label, input)
-      const show = () => { output.textContent = inactiveDepth ? '—' : input.value === '-1' ? t('Off') : p.unit === 'ratio' ? input.value / 10 + ' %' : p.max >= 10 && !p.integer ? metres(input.value / k) : input.value + (p.integer ? '' : ' mm') }
+      const show = () => { output.textContent = inactiveDepth ? '—' : input.value === '-1' ? t('Off') : p.unit === 'ratio' ? input.value / 10 + ' %' : p.unit === 'm/s' ? (input.value / k).toFixed(2).replace('.', language === 'sv' ? ',' : '.') + ' m/s' : p.max >= 10 && !p.integer ? metres(input.value / k) : input.value + (p.integer ? '' : ' mm') }
       show()
       adjust(input, () => {
         if (kind === 'bottle' && key === 'depth') followWidth = false

@@ -31,6 +31,11 @@ sand-sieve: Sandsil, sil sikt leksak
 sand-star: Sandform stjärna, stjärna form leksak
 sand-fish: Sandform fisk, form leksak
 sand-heart: Sandform hjärta, hjärta form leksak
+river-summer: Å med vass och näckrosor, strandväxter vatten natur sommar
+river-winter: Å på vintern, vass strandväxter natur
+river-lilies: Näckrosor och vattenväxter, vatten blommor natur
+river-reeds: Vass på hösten, strandväxter vatten natur
+river-iris: Gul svärdslilja vid vattnet, iris blommor strandväxter natur
 grass-lawn: Gräsmatta med tusensköna och klöver, gräs blommor natur
 grass-meadow: Sommaräng, äng gräs blommor natur
 grass-spring: Äng på våren, äng gräs hundkäx maskros blommor vår natur

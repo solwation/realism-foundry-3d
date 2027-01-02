@@ -5765,6 +5765,85 @@ last picture. `far` in metres changes the reach. Blades take shadows and cast no
 Heights, leaves, flowers and how common they are are estimates of ordinary Swedish grass, not measured plots. A mown
 lawn really has several times more blades than are drawn, and the picture below stands in for the rest.
 
+## Plants in and along a river
+
+Sync `waterPlants` and import from `water-plants.js`. `waterPlants` makes a stretch of bank to look at or save, and
+`waterPlantField` puts the same plants where the bed and bank of a running app let them grow. Saved examples are
+`examples/river-summer.glb`, `river-winter.glb`, `river-lilies.glb`, `river-reeds.glb` and `river-iris.glb`.
+
+```js
+const { root, count } = waterPlants({ season: 'autumn', flow: .3 })
+```
+
+| Option | Choices |
+| --- | --- |
+| `species` | `river` (default, everything), `edge`, `water`, or one of those below. In code also shares: `{ reed: 2, iris: .5 }` |
+| `season`, `month` | `spring`, `summer` (default), `autumn`, `winter`, and the month, 1–12, that decides what flowers |
+| `flow` | The current in m/s, 0–1, along +X. 0.15 by default |
+| `density`, `height` | Beside the usual, which is 1. `height` is for what stands and for the length of what hangs in the water |
+| `size` | 1.5–6 m along each side |
+| `seed` | Other plants in other places |
+| `detail` | `full` (default), `light` from about 4 m, `far` from about 11 m |
+| `water` | In code: `false` leaves the water itself out |
+
+| Species | Grows in water this deep | Height | Flowers |
+| --- | --- | --- | --- |
+| `reed` | from 0.35 m above the water to 0.85 m deep | 1.7–2.8 m | 8–10, plumes stand all winter |
+| `bulrush` | −0.15 to 0.55 m | 1.4–2.2 m | 7–9, heads stand all winter |
+| `sedge`, `rush` | −0.45 to 0.28 m, −0.6 to 0.12 m | 0.5–1 m | 5–7, 6–9 |
+| `iris` (yellow iris) | −0.25 to 0.3 m | 0.65–1.1 m | 6–7, then pods |
+| `loosestrife` (purple loosestrife) | −0.55 to 0.08 m | 0.7–1.4 m | 7–9 |
+| `meadowsweet`, `willowherb` (great willowherb) | on the bank, up to 0.9 and 0.8 m above the water | 0.7–1.6 m | 6–8, 7–9 |
+| `butterbur` | on the bank, up to 0.9 m above the water | 0.4–0.8 m | 3–5, before its leaves are full |
+| `yellowLily`, `whiteLily` | 0.45–2.6 m, 0.4–2.1 m | as the water is deep | 6–8, 6–9 |
+| `duckweed` | any depth, where the water stands still | on the surface | |
+| `ribbonweed`, `pondweed` | 0.25–2.4 m, 0.3–3 m | 0.9–2 m and 0.45–1.3 m long | |
+
+In winter reed, bulrush, sedge and iris stand dry and pale, and there are no lilies and no duckweed.
+
+### River plants in a running app
+
+```js
+const plants = waterPlantField({
+  outline: [[0, 0], [60, 0], [60, 14], [0, 14]],   // land and water alike
+  ground: (x, z) => heightAt(x, z),                 // bed and bank
+  level: 0, flow: (x, z) => [.2, 0], season: 'summer'
+})
+scene.add(plants.root)
+// every frame
+plants.update(camera)
+```
+
+- `ground` is asked once for every `cell`, 0.5 m by default. `level` is the height of the surface and `flow` the current
+  as `[x, z]` in m/s, for the whole water or by place. Near the bank the plants get less of it than you give.
+- Each species goes where the depth and the distance to the water's edge suit it, in stands that are mostly of one kind.
+  A belt of reeds has gaps. `plants.plants` lists them all with `name`, `form`, `x`, `y`, `z` and `height`, and `depth(x, z)`
+  and `edge(x, z)` give the depth and the metres to the water's edge.
+- Lilies have stems as long as the water is deep, and drift with the current. What hangs in the water lies over in it.
+- Wind, waves and the water are the host's. `push` is the body of `vec3 plantPush(vec2 foot, float height, float phase, int way)`
+  in GLSL and returns how many metres the top moves. `way` is 0 for what stands, 1 for what floats and 2 for what hangs in the
+  water. Lower parts move less. Declare its uniforms in `pars` and pass them in `uniforms`.
+- A new season, level or mixture is a new field. Call `dispose()` on the old one.
+- `far` changes the reach, 90 m and for `light` 45 m. Plants take shadows and cast none.
+
+Triangles per 100 m² of a bank 3 m wide and 7 m of water beside it, with every species, and what one picture takes along
+100 m of it, from 2.2 m above the bank:
+
+| | Plants | 0–3.5 m | 3.5–11 m | Further away | One picture, full | One picture, light |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| spring | 1,270 | 985,000 | 165,000 | 15,000 | 447,000 in 46 draws | 129,000 in 35 |
+| summer | 1,490 | 1,157,000 | 186,000 | 17,000 | 471,000 in 36 | 140,000 in 28 |
+| autumn | 1,380 | 951,000 | 164,000 | 14,000 | 412,000 in 59 | 125,000 in 44 |
+| winter | 750 | 406,000 | 78,000 | 6,000 | 200,000 in 29 | 63,000 in 21 |
+
+Each species takes one draw for each of the three distances that is in view, and one more where dry and green stand
+together. Fewer species are fewer draws: reed, iris, yellow lily and ribbonweed took 10 draws and 130,000 triangles in the
+same summer picture. `plants.cost()` gives the numbers of
+the last picture. No pictures are used. A field of 1,000 m² takes about 0.1–0.2 seconds to make.
+
+Depths, heights, months and how close the plants stand are estimates of ordinary plants in southern Sweden, not a survey.
+`PROVENANCE.md` names what they were compared with.
+
 ## Tracks in snow and grass
 
 Sync `tracks` and import from `tracks.js`. `tracks` makes a piece to look at or save. In a running app `groundTracks`
