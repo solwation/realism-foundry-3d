@@ -501,9 +501,19 @@ export const shorts = {
   },
   /** A can or a bottle set down: lower and duller. */
   vessel(samples, rate, random, at, vary) {
-    knock(samples, rate, random, at, 650 * vary(), .007, .35)
-    ring(samples, rate, at, 165 * vary(), .022, .22, .0015)
-    ring(samples, rate, at, 1100 * vary(), .008, .04, .0008)
+    // The coaster damps the base almost immediately. Keep the low body note
+    // and let a slightly tilted base settle on the opposite edge.
+    const tilt = random()
+    knock(samples, rate, random, at, 2200 + 800 * tilt, .007, .38)
+    const body = 175 * vary(), lip = (900 + 490 * tilt) * vary()
+    ring(samples, rate, at, body, .021, .125, .0015)
+    ring(samples, rate, at, body * 2.64, .014, .135, .0006)
+    ring(samples, rate, at, lip, .009, .098, .0004)
+    if (tilt > .35) {
+      const touch = at + .013 + .034 * tilt
+      knock(samples, rate, seeded(Math.floor(lip * 1e5)), touch, 2100, .005, .32 * tilt)
+      ring(samples, rate, touch, body * 2.64, .01, .115 * tilt, .0006)
+    }
   },
   /** A tap's lever as it reaches its stop: a wooden handle heard through the metal. */
   'lever-open'(samples, rate, random, at) {
