@@ -31,16 +31,28 @@ function birdPhrase(call, random) {
     notes.push({ start: seconds + .02, duration, from, to, gain })
     seconds += duration + gap
   }
-  if (call === 'blackbird' || call === 'robin') {
-    const robin = call === 'robin'
-    let f = robin ? range(4500, 6200) : range(1500, 2300)
-    for (let n = robin ? count(6, 4) : count(3, 3); n > 0; n--) {
-      const to = robin ? Math.min(7000, Math.max(3000, f * range(.7, 1.35))) : Math.min(3000, Math.max(1300, f * range(.8, 1.3)))
-      if (robin) note(range(.06, .14), f, to, range(.5, 1), range(.03, .09))
-      else note(range(.25, .65), f, to, range(.75, 1), range(.08, .25))
+  if (call === 'robin') {
+    // Keep Lunden's four draws per note so each seed still fits its original slot.
+    const register = random(), length = count(6, 4)
+    const highStart = register < .15 ? length : Math.floor(register * (length - 3))
+    const highEnd = highStart + (register < .45 ? 2 : 3)
+    let f = 3800 + register * 900
+    for (let i = 0; i < length; i++) {
+      const high = i >= highStart && i < highEnd
+      if (i === highStart) f = 7300 + register * 900
+      if (i === highEnd) f = 2400 + register * 700
+      const to = high ? range(5900, 8300) : range(2650, 4800)
+      note(range(.06, .14), f, to, range(.74, 1.34), range(.03, .09))
       f = to
     }
-    if (!robin && random() < .5) {
+  } else if (call === 'blackbird') {
+    let f = range(1500, 2300)
+    for (let n = count(3, 3); n > 0; n--) {
+      const to = Math.min(3000, Math.max(1300, f * range(.8, 1.3)))
+      note(range(.25, .65), f, to, range(.75, 1), range(.08, .25))
+      f = to
+    }
+    if (random() < .5) {
       f = 3300
       for (let i = 0; i < 4; i++) { note(.05, f, f * .95, .5, .03); f *= range(.95, 1.05) }
     }

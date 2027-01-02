@@ -355,6 +355,27 @@ test('ducks fade between calls and splash only on the first wing beats', () => {
   }
 })
 
+test('a robin can drop from a high cluster into a lower whistle or stay low', () => {
+  function pitches(seed) {
+    const { channels: [x], rate } = sound('bird', { call: 'robin' }, seed)
+    const hz = [], frame = rate / 100
+    // Count rising zero crossings only in voiced windows clear of note edges.
+    for (let i = frame; i + frame < x.length; i += frame) {
+      if (loud(x.subarray(i, i + frame)) < .015 || !x[i] || !x[i + frame]) continue
+      let rises = 0
+      for (let j = i; j < i + frame; j++) if (x[j] <= 0 && x[j + 1] > 0) rises++
+      hz.push(rises * 100)
+    }
+    return hz
+  }
+  for (const seed of [1, 4, 9]) {
+    const hz = pitches(seed)
+    assert.ok(hz.some((f, i) => f > 7100 && hz.slice(i + 1).some(next => next < 3400)))
+  }
+  const low = pitches(7)
+  assert.ok(low.length > 0 && Math.max(...low) < 5100)
+})
+
 test('bird calls keep their phrase length and the level differences between species', () => {
   // Seed 7 frames and mean RMS and peak for seeds 1–16 from Lunden rendered in Chromium 161.
   const calls = {
