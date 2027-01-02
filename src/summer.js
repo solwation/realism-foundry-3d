@@ -410,6 +410,18 @@ function boundLeaf(decor, at, along, out, lift, size, color) {
 
 /** Birch in full leaf. */
 const SUMMER = [0x4f8f3a, 0x65a043, 0x3d7a2e, 0x79b04e]
+
+/** `full` leaves, fewer and larger at low detail, bound close all round a stem of radius `thick`.
+ *  `line(t)` gives the middle and the direction there, and the first leaf looks `toward` the viewer. */
+function bindLeaves(decor, full, thick, size, toward, line) {
+  const light = decor.compact, count = light ? Math.round(.7 * full) : full
+  for (let i = 0; i < count; i++) {
+    const [middle, along] = line((i + .3) / count), a = 2.4 * i, skew = (i % 2 ? 1 : -1) * (.25 + .4 * decor.random())
+    const side = along.clone().cross(toward).normalize(), out = toward.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)).normalize()
+    const way = along.clone().multiplyScalar(Math.cos(skew)).addScaledVector(out.clone().cross(along), Math.sin(skew)).normalize()
+    boundLeaf(decor, middle.addScaledVector(out, thick), way, out, .2 + .45 * decor.random(), (light ? 1.2 : .76 + .48 * decor.random()) * size, SUMMER[i % SUMMER.length])
+  }
+}
 /** The flag's colours, on the wreaths' ribbons. */
 const FLAG = [0x2a66a8, 0xe6b422]
 
@@ -419,17 +431,12 @@ function flowerRing(decor, side, x, y, z, r, kind, flowers = decor.compact ? 8 :
   const at = (a, out = r, toward = 0) => side
     ? new THREE.Vector3(x - side * toward, y + out * Math.sin(a), z + side * out * Math.cos(a))
     : new THREE.Vector3(x + out * Math.cos(a), y + out * Math.sin(a), z + toward)
-  decor.place(new THREE.TorusGeometry(r, decor.compact ? .011 : .0065, 5, decor.compact ? 18 : 28).rotateY(side ? Math.PI / 2 : 0).translate(x, y, z), decor.foliage, 0x3d6a2c)
-  const leaves = decor.compact ? 26 : 116
-  for (let i = 0; i < leaves; i++) {
-    // Laid along the ring one way, in to the middle and out by turns.
-    const a = i / leaves * 2 * Math.PI
-    const roll = 2.4 * i, light = decor.compact
-    const base = light ? at(a, r + .012 * (i % 3 - 1), .008 + .008 * decor.random())
-      : at(a, r + .005 * Math.cos(roll), .005 * Math.sin(roll))
-    const lean = light ? (i % 2 ? .6 : -.6) : .86 * Math.cos(roll) + .24 * (decor.random() - .5)
-    leaf(decor, base, a + Math.PI / 2 + lean, light ? 1.35 : .87 + .73 * decor.random(), SUMMER[i % SUMMER.length], turn)
-  }
+  const thick = decor.compact ? .008 : .0065
+  decor.place(new THREE.TorusGeometry(r, thick, decor.compact ? 3 : 5, decor.compact ? 18 : 28).rotateY(side ? Math.PI / 2 : 0).translate(x, y, z), decor.foliage, 0x3d6a2c)
+  bindLeaves(decor, 184, thick, 1.05, facingFrom(side), t => {
+    const a = t * 2 * Math.PI
+    return [at(a), at(a + Math.PI / 2).sub(new THREE.Vector3(x, y, z)).normalize()]
+  })
   for (let i = 0; i < flowers; i++) blossom(decor, at((i + .3) / flowers * 2 * Math.PI, r, .026), (i + kind) % 4, i % 2 ? 1.9 : 2.5, turn)
   for (const [k, color] of (decor.colours ?? FLAG).entries()) {
     const from = at(-Math.PI / 2, r, .012), way = (k ? 1 : -1) * .03
@@ -529,20 +536,10 @@ function maypole(decor, side, foot, tall) {
   const base = new THREE.LatheGeometry([[0, 0], [.09, 0], [.092, .02], [.06, .034], [.03, .05], [0, .055]].map(([r, h]) => new THREE.Vector2(r * tall, h * tall)), decor.compact ? 12 : 20)
   decor.place(base.translate(foot.x, foot.y, foot.z), decor.ceramic, 0xf3eee2)
   const bar = .65, reach = .26, ring = .105, light = decor.compact
-  /** `full` leaves, fewer and larger at low detail, bound close all round a stem `thick` wide. `line(t)` gives the middle and the direction there. */
-  const leaves = (full, thick, scale, line) => {
-    const count = light ? Math.round(.7 * full) : full
-    for (let i = 0; i < count; i++) {
-      const [middle, along] = line((i + .3) / count), a = 2.4 * i, skew = (i % 2 ? 1 : -1) * (.25 + .4 * decor.random())
-      const side = along.clone().cross(toward).normalize(), out = toward.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)).normalize()
-      const way = along.clone().multiplyScalar(Math.cos(skew)).addScaledVector(out.clone().cross(along), Math.sin(skew)).normalize()
-      boundLeaf(decor, middle.addScaledVector(out, thick * tall), way, out, .2 + .45 * decor.random(), (light ? 1.2 : .82 + .36 * decor.random()) * scale * size, SUMMER[i % SUMMER.length])
-    }
-  }
   const stemOf = (from, to, count, flowers, kind) => {
     const along = to.clone().sub(from).normalize(), thick = .011
     decor.place(new THREE.TubeGeometry(new THREE.LineCurve3(from, to), 1, thick * tall, 6), decor.foliage, 0x3d6a2c)
-    leaves(count, thick, .62, t => [from.clone().lerp(to, t), along])
+    bindLeaves(decor, count, thick * tall, .62 * size, toward, t => [from.clone().lerp(to, t), along])
     for (let i = 0; i < flowers; i++) {
       // On the pole, flowers look to both sides and back as well.
       const a = light || kind ? 0 : [0, 1.1, -2.2, -.6, 2.4, .5, -1.1][i % 7]
@@ -569,7 +566,7 @@ function maypole(decor, side, foot, tall) {
       const thick = .009, torus = new THREE.TorusGeometry(ring * tall, thick * tall, light ? 3 : 5, light ? 14 : 22)
       decor.place(torus.rotateY(side ? Math.PI / 2 : 0).translate(centre.x, centre.y, centre.z), decor.foliage, 0x3d6a2c)
       const round = (a, t = 0) => centre.clone().addScaledVector(across, ring * tall * Math.cos(a)).addScaledVector(toward, t * tall).add(v(0, ring * tall * Math.sin(a), 0))
-      leaves(56, thick, .5, t => {
+      bindLeaves(decor, 56, thick * tall, .5 * size, toward, t => {
         const a = t * 2 * Math.PI
         return [round(a), across.clone().multiplyScalar(-Math.sin(a)).add(v(0, Math.cos(a), 0))]
       })

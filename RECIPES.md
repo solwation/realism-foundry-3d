@@ -2080,7 +2080,7 @@ The Swedish flag uses a 16 by 10 field and a two-unit cross.
 | hangingEgg | 100 mm thread | 1,884 / 210 |
 | twigs | 132 mm vase with dyed feathers | 30,540 / 2,748 |
 | daffodils | 108 mm pot diameter | 9,072 / 1,010 |
-| wreath | 150 mm ring radius with ribbon tails | 16,756 / 1,488 |
+| wreath | 150 mm ring radius with ribbon tails | 16,308 / 1,466 |
 | maypole | 345 mm nominal pole height | 30,596 / 3,672 |
 | lantern | 105 mm paper radius | 1,360 / 600 |
 | moon | Same radius with painted face | 1,892 / 844 |
@@ -2089,8 +2089,9 @@ The Swedish flag uses a 16 by 10 field and a two-unit cross.
 | flag | 500 mm staff and 230 mm flag | 332 / 228 |
 | flags | Nine 98 mm flags at default sag | 636 / 388 |
 
-The saved high-detail maypole uses nine meshes and 1,280,872 bytes.
-Its leaves are bound all round the pole, the bar and the rings at both levels.
+The saved high-detail maypole uses nine meshes and 1,280,868 bytes.
+Its leaves are bound all round the pole, the bar and the rings at both levels,
+and so are the wreath's round its ring.
 High-detail leaves here and on the hop garland have a pale reverse and
 a two-texel transmission mask. Stems stay opaque in the same mesh.
 Summer petals also have a pale reverse and transmit light. Birch and
@@ -2103,8 +2104,8 @@ Dill uses the same seed head as the crayfish plate.
 
 Both detail levels align the painted egg bands with the shell rings.
 The bar's explicit `eggDetail: 'room'` keeps its existing mesh.
-The denser wreath keeps its tail pivots on the ring. Centring the wider
-bounds moves both pivots about +1.4 mm in X and −2.4 mm in Z at default size.
+The wreath keeps its tail pivots on the ring. Its bounds are centred, so
+the pivots move a few millimetres when the leaves change.
 
 Low detail reduces tessellation, flower and leaf counts and omits fabric
 sheen. Lit paper uses a baked colour gradient and emissive material. Hosts

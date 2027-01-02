@@ -118,6 +118,22 @@ test('leaves cover the maypole from every side at both levels', () => {
   }
 })
 
+test('leaves cover the wreath in front, behind, inside and outside at both levels', () => {
+  for (const detail of ['high', 'low']) {
+    const { root } = summer({ piece: 'wreath', detail }), sides = Array.from({ length: 4 }, () => new Set())
+    const { position } = root.children.find(m => m.name === 'Leaves and paper').geometry.attributes
+    const ends = [0, 1].map(k => { const all = Array.from({ length: position.count }, (_, i) => position.getComponent(i, k)); return (Math.min(...all) + Math.max(...all)) / 2 })
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i) - ends[0], y = position.getY(i) - ends[1], z = position.getZ(i) - root.getObjectByName('Tail-1').position.z + .012
+      const out = Math.hypot(x, y) - .15
+      if (Math.hypot(out, z) < .011) continue
+      sides[Math.round(Math.atan2(out, z) / (Math.PI / 2) + 4) % 4].add(Math.floor((Math.atan2(y, x) / (2 * Math.PI) + 1) * 12) % 12)
+    }
+    // Twelve lengths round the ring.
+    for (const lengths of sides) assert.ok(lengths.size >= 11, detail + ' ' + lengths.size)
+  }
+})
+
 test('invalid summer choices and unsafe point lists are rejected', () => {
   for (const bad of [{ piece: 'tree' }, { size: 0 }, { seed: .1 }, { sag: .26 }, { detail: 'tiny' },
     { colour: 'missing' }, { texture: {} }, { points: [] }]) assert.throws(() => summer(bad), RangeError)
