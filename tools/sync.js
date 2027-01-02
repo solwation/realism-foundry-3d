@@ -82,8 +82,17 @@ const catalog = {
 // The sync CLI also runs on its own, without a checkout of the source modules.
 const voiceFiles = (speaker, lines) => lines.map(line => `sv-${speaker}-${line}.mp3`)
 const speakers = {}
+const guestLines = {
+  f1: ['thanks', 'laugh', 'ouch', 'bye'],
+  f2: ['thanks', 'bye', 'laugh', 'ouch', 'cry'],
+  f3: ['thanks'],
+  f4: ['thanks', 'laugh', 'ouch'],
+  m1: ['thanks', 'ouch', 'bye'],
+  m3: ['bye'],
+  m4: ['bye'],
+}
 for (const id of ['f1', 'f2', 'f3', 'f4', 'm1', 'm2', 'm3', 'm4']) {
-  speakers[id.toUpperCase()] = voiceFiles(id, ['hi', 'hello', 'welcome', 'cheers'])
+  speakers[id.toUpperCase()] = voiceFiles(id, ['hi', 'hello', 'welcome', 'cheers', ...(guestLines[id] ?? [])])
 }
 speakers.M5 = voiceFiles('m5', ['cheers', 'ask', 'like', 'try', 'hi', 'bye', 'thanks', 'laugh', 'ouch'])
 speakers.Host = voiceFiles('host', ['hi', 'evening', 'welcome', 'here', 'served', 'greet', 'order', 'tonight',

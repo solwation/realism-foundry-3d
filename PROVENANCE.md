@@ -346,6 +346,35 @@ credentials are needed for playback.
 | laugh | 7.78 | 8.67 | 20.1 |
 | ouch | 10.36 | 11.57 | 14.6 |
 
+The same processing and Sound terms apply to these guest additions in
+issue 382. Each row is a cut from one 16-second Swedish take per saved
+fictional voice. The direction was quiet conversation with a smile and
+a pause between lines. For sv-f2 the speaker leaves a message, chuckles
+and stubs a toe. For sv-m4 the goodbye ends a message to a friend.
+We checked the cuts by ear against the original greetings and discarded
+voice changes, misread lines and unclear reactions.
+
+| Speaker | Seed | Take | Start (s) | End (s) | Gain (dB) |
+| --- | ---: | --- | ---: | ---: | ---: |
+| sv-f1 | 38211 | thanks | 0.30 | 2.26 | 20.5 |
+| sv-f1 | 38211 | laugh | 6.07 | 7.59 | 29.8 |
+| sv-f1 | 38211 | ouch | 8.67 | 9.73 | 17.1 |
+| sv-f1 | 38211 | bye | 12.90 | 15.36 | 18.3 |
+| sv-f2 | 38212 | thanks | 0.39 | 2.71 | 8.4 |
+| sv-f2 | 38212 | bye | 2.99 | 4.85 | 5.7 |
+| sv-f2 | 38212 | laugh | 4.92 | 6.43 | 8.0 |
+| sv-f2 | 38212 | ouch | 9.40 | 10.63 | 9.9 |
+| sv-f2 | 38212 | cry | 13.10 | 15.37 | 12.8 |
+| sv-f3 | 38213 | thanks | 0.83 | 2.26 | 8.4 |
+| sv-f4 | 38214 | thanks | 0.29 | 2.26 | 21.7 |
+| sv-f4 | 38214 | laugh | 6.10 | 6.90 | 19.3 |
+| sv-f4 | 38214 | ouch | 8.52 | 9.69 | 17.7 |
+| sv-m1 | 38221 | thanks | 0.70 | 2.26 | 9.4 |
+| sv-m1 | 38221 | ouch | 8.57 | 9.73 | 3.1 |
+| sv-m1 | 38221 | bye | 13.04 | 15.36 | 9.6 |
+| sv-m3 | 38223 | bye | 13.00 | 15.41 | 6.2 |
+| sv-m4 | 38224 | bye | 12.31 | 14.13 | 4.7 |
+
 All takes are mono MP3 at 24 kHz and 64 kb/s with an 82 Hz high-pass filter.
 The files retain their original audio frames. Both title tags were stripped
 from sv-m5's toast. Integrated LUFS and true peak (dBTP) were measured after
