@@ -168,9 +168,11 @@ export function rigOf(b, frame, scale, nimble = false) {
     bow(0)
     if (eat) {
       // The neck bends until the mouth is at the ground.
-      const lips = new Vector3(...frame.on([0, frame.mouth.lower ?? -1.95*frame.size.D, frame.mouth.zz(16)])).sub(rest.Head)
-      let least = 0, most = 2.2
-      for (let i = 0; i < 14; i++) { const a = (least + most)/2; bow(a); if (lips.clone().applyQuaternion(world.Head).y + place.Head.y > .05*tall) least = a; else most = a }
+      const reach = [[0, frame.mouth.lower ?? -1.95*frame.size.D, frame.mouth.zz(16)], ...frame.nose ? [[0, ...frame.nose], frame.pad] : []].map(at => new Vector3(...frame.on(at)).sub(rest.Head))
+      // A flat face meets the ground with its nose first, and a kitten with its whisker pads.
+      const above = () => Math.min(...reach.map(at => at.clone().applyQuaternion(world.Head).y)) + place.Head.y - .05*tall
+      let least = frame.nose ? -.6 : 0, most = 2.2
+      for (let i = 0; i < 14; i++) { const a = (least + most)/2; bow(a); if (above() > 0) least = a; else most = a }
       bow(least*eat)
     }
     inside('Jaw', 'Head', turnX(mix(frame.shut ?? frame.open, frame.open + .42, p.jaw)))

@@ -5124,21 +5124,47 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 - **pupils** is `usual`, `slits` for bright light or `round` for the dark and for play.
 - **pose** is `standing`, `sitting`, `lying`, `sleeping` (rolled into a ring), `grooming`, `stalking`, `climbing` or `carried`.
   The climbing cat holds a wall at Z=0. The carried one hangs as if it sits in somebody's arms.
-- **collar**, **mouth** and **size** work as for the dog. **meshes** is `merged`, two draws, unless you ask for `parts` with a named mesh for each eye, lid and claw. A cat has no collar unless you ask for one.
+- **collar**, **mouth** and **size** work as for the dog. **meshes** is `merged`, two draws and a third for the clear corneas in `full`, unless you ask for `parts` with a named mesh for each eye, lid and claw. A cat has no collar unless you ask for one.
 - **motions** set to `all` keeps eighteen clips in the GLB, for an engine that does not run this code.
 - **detail** is `full`, `light` for a phone or a cat across the room, or `distant` for one that is further than about
   seven metres away. A distant cat is always one draw without pictures, on the same skeleton as the others.
 
 | Adult, in triangles | `full` | `light` | `distant` |
 | --- | ---: | ---: | ---: |
-| Short coat | 59,000–65,000 | 17,100–18,400 | 3,900–6,000 |
-| `british` | 74,000 | 20,700 | 5,400 |
-| Long coat | 58,000–68,000 | 17,300–20,600 | 4,900–6,100 |
-| `sphynx` | 58,000 | 17,500 | 5,800 |
+| Short coat | 64,000–65,000 | 17,300–17,600 | 4,200–6,100 |
+| `british` | 78,300 | 20,800 | 5,700 |
+| Long coat | 62,400–73,300 | 17,700–20,900 | 4,900–6,100 |
+| `sphynx` | 56,700 | 16,200 | 5,800 |
 
-A kitten has about 11,100 to 15,800 at `light` and 2,700 to 5,900 at `distant`. Two draws are usual and `"meshes":"parts"` takes 17.
-The coat uses two small textures of 256 pixels. A light shorthair is 1.15 MB as a GLB, or 1.6 MB with all clips. In full it is
-4.0 MB, and a maine coon 6.3 MB, so use `light` unless the camera comes close.
+A kitten has about 10,600 to 16,100 at `light` and 3,100 to 6,200 at `distant`. A light or distant cat is at most two draws, a full
+one is three, and `"meshes":"parts"` takes 17 or 18. The coat uses two small textures of 256 pixels. A light shorthair is 1.2 MB as
+a GLB, or 1.6 MB with all clips. In full it is 4.3 MB, and a maine coon 6.5 MB, so use `light` unless the camera comes close.
+
+### The face of a cat
+
+All breeds share one head: a domed skull, widest across the bow of the cheek bone, a narrow bridge between eyes that look ahead,
+two whisker pads over a small chin, and ears that stand on the corners of the skull. Seen from in front and 22° above, in distances
+between the pupils, the shorthair matches averages that were read from public portraits:
+
+| Measure | Portraits | `shorthair` |
+| --- | ---: | ---: |
+| Width of an open eye | 0.44 | 0.45 |
+| Width of the face below the eyes | 2.31 | 2.46 |
+| Between the tips of the ears | 2.56 | 2.48 |
+| The nose below the line of the eyes | 0.69 | 0.68 |
+
+`node tools/cat-face.js siamese british` reads the same numbers from the geometry of any breed, and a test keeps the shorthair within a tenth.
+In [cat-body.js](src/cat-body.js) the `head` of a breed is that head with other numbers:
+
+| Number | Meaning |
+| --- | --- |
+| `size`, `width`, `dome` | The whole head, how wide it is for its height, and how high the forehead stands |
+| `muzzle`, `cheek`, `pads` | How long the face is from the eyes to the nose, how full the cheeks are and how large the whisker pads |
+| `drop` | How far the nose and mouth hang below the eyes. 1 is a shorthair and .3 a flat face. |
+| `eye`, `set`, `low` | The size of the eyes, how far apart they are and how low they sit |
+| `open`, `tilt`, `brow` | How far the lids open above and below in radians, how the eyes slant and how heavy the brow is |
+
+In `full` the iris lies behind a clear cornea and has fibres, so the eye gets depth and reflections from the side as well.
 
 ### Move a cat
 

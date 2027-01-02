@@ -1,0 +1,55 @@
+// Reads a cat's face from its geometry the way it was read from photographs: from in front and a little above,
+// in distances between the pupils. Usage: node tools/cat-face.js [breed …]
+import { pathToFileURL } from 'node:url'
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
+import { cat } from '../src/cat.js'
+
+/** Averages over upright portraits in the Oxford-IIIT Pet set, as measured for issue #433. */
+export const portrait = { eye: .44, face: 2.31, ears: 2.56, nose: .69 }
+
+// Only the triangles round the eye, as plain points in the world, so that the rays have little to meet.
+function patch(m, at) {
+  const index = m.geometry.index, P = [], v = [0, 1, 2].map(() => new Vector3())
+  for (let i = 0; i < index.count; i += 3) {
+    v.forEach((p, k) => m.getVertexPosition(index.getX(i + k), p).applyMatrix4(m.matrixWorld))
+    if (v[0].distanceTo(at) < .03) v.forEach(p => P.push(...p.toArray()))
+  }
+  return Object.assign(new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(P, 3)), new MeshBasicMaterial({ side: DoubleSide })), { name: m.name })
+}
+
+/** The widths of an open eye, the face below the eyes and the ear tips, and the nose below the line of the eyes, all in pupil distances. `pupils` is that distance in centimetres. */
+export function faceOf(options = {}, above = 22, far = 1.5) {
+  const { root, joints } = cat({ ...options, detail: 'full', meshes: 'parts' }), get = name => root.getObjectByName(name), v = new Vector3()
+  root.updateMatrixWorld(true)
+  const coat = get('Coat'), names = coat.skeleton.bones.map(b => b.name)
+  const pupil = name => {
+    const m = get(name), p = m.geometry.attributes.position, sum = new Vector3(), count = Math.floor(p.count/14) // the first ring
+    for (let i = 0; i < count; i++) sum.add(v.fromBufferAttribute(p, i))
+    return sum.divideScalar(count).applyMatrix4(m.matrixWorld)
+  }
+  const left = pupil('EyeLeft'), right = pupil('EyeRight'), middle = left.clone().add(right).divideScalar(2), a = above*Math.PI/180
+  const camera = new PerspectiveCamera(10, 1, .01, 10)
+  camera.position.set(0, Math.sin(a), Math.cos(a)).multiplyScalar(far).add(middle)
+  camera.lookAt(middle)
+  camera.updateMatrixWorld(true)
+  const seen = p => { const { x, y } = p.clone().project(camera); return [x, y] }, [lx, ly] = seen(left), P = lx - seen(right)[0]
+  const share = (m, i, bones) => { const { skinIndex: index, skinWeight: weight } = m.geometry.attributes; let sum = 0; for (let k = 0; k < 4; k++) if (bones.test(names[index.getComponent(i, k)])) sum += weight.getComponent(i, k); return sum }
+  const each = (m, use) => { for (let i = 0; i < m.geometry.attributes.position.count; i++) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); use(...seen(v), i) } }
+  let face = 0, top = -Infinity, tip = 0, nose = 0, count = 0
+  for (const m of [coat, get('Fur')]) if (m) each(m, (x, y, i) => {
+    const ear = share(m, i, /^Ear/), up = (y - ly)/P
+    if (m === coat && ear > .5 && x > 0 && y > top) [top, tip] = [y, x]
+    if (ear < .02 && share(m, i, /Head|Jaw/) > .6 && up < .15 && up > -1.3) face = Math.max(face, x)
+  })
+  each(get('Skin'), (x, y, i) => { if (share(get('Skin'), i, /Head/) > .5 && v.z > middle.z + .012) { nose += y; count++ } })
+  // The open eye is what a ray from the camera meets first.
+  const ray = new Raycaster(), near = [get('EyeLeft'), coat, ...['UpperLidLeft', 'LowerLidLeft'].flatMap(name => joints[name].children.filter(m => m.isMesh))].map(m => patch(m, left)), step = .018
+  let from = Infinity, to = -Infinity
+  for (let i = -18; i <= 18; i++) for (let j = -8; j <= 8; j++) {
+    ray.setFromCamera(new Vector2(lx + i*step*P, ly + j*.03*P), camera)
+    if (ray.intersectObjects(near, false)[0]?.object.name === 'EyeLeft') [from, to] = [Math.min(from, i), Math.max(to, i)]
+  }
+  return { pupils: 100*left.distanceTo(right), eye: (to - from + 1)*step, face: 2*face/P, ears: 2*tip/P, nose: (ly - nose/count)/P }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) for (const breed of process.argv.length > 2 ? process.argv.slice(2) : ['shorthair']) console.log(breed, Object.entries(faceOf({ breed })).map(([name, x]) => `${name} ${x.toFixed(2)}`).join(', '))

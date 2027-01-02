@@ -59,7 +59,7 @@ const kind = {
   // The eyes of a kitten are still on their way from blue.
   coloursOf: (coat, { eyes, age }) => ({ ...coat, eye: eyes !== 'usual' ? eyeColours[eyes] : age === 'kitten' ? new Color(coat.eye).lerp(new Color(0x50798f), .85).getHex() : coat.eye }),
   eyeOf: o => pupils[o.pupils],
-  eye: { thin: .7, aside: .07, liner: [1, 1, .9, .5, .2, .06, 0] }
+  eye: { thin: .7, aside: .07, liner: [1, 1, 1, .8, .25, .05, 0] }
 }
 
 /** One cat, facing +Z with the paws on Y=0. Returns { root, joints, setPose, withers, nose, box, stride }.

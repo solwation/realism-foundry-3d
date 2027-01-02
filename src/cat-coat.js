@@ -4,13 +4,13 @@ import { bump, clamp, ease, noise } from './fur.js'
 const dark = { nose: 0x2a2120, eye: 0x9c9a3c, claw: 0xb9aa9c, rim: 0x1d1615, pinna: 0xb58a7e }
 const pink = { nose: 0xa87c74, eye: 0xa9a648, claw: 0xd9cabf, rim: 0x8a5a52, pinna: 0xc99c8f }
 const brick = { nose: 0x805449, eye: 0x9d9042, claw: 0xb9aa9c, rim: 0x2c201c, pinna: 0xbd9081 }
-const brown = [['under', 0xb59b77, .8], ['stripes', 0x2a211b, .86], ['cheeks', 0xcdbb9c, .7], ['lips', 0xe6dccb, .9]]
+const brown = [['under', 0xb59b77, .8], ['stripes', 0x2a211b, .86], ['cheeks', 0xcdbb9c, .7], ['lips', 0xe6dccb, .9], ['freckles', 0x2a211b, .6]]
 const white = ['belly', 'chest', 'socks', 'muzzle', 'blaze'].map(name => [name, 0xf1ede5])
 /** Each coat is a ground colour with layers on top. `eye` is the eye colour that usually goes with it. */
 export const coats = {
   'brown-tabby': { ...brick, base: 0x7f6950, layers: brown },
   'brown-tabby-and-white': { ...brick, base: 0x7f6950, layers: [...brown, ...white] },
-  'silver-tabby': { ...brick, eye: 0x7f9a52, base: 0xa3a19c, layers: [['under', 0xcfccc5, .8], ['stripes', 0x1f1e1f, .92], ['cheeks', 0xdedbd4, .7], ['lips', 0xeeebe4, .9]] },
+  'silver-tabby': { ...brick, eye: 0x7f9a52, base: 0xa3a19c, layers: [['under', 0xcfccc5, .8], ['stripes', 0x1f1e1f, .92], ['cheeks', 0xdedbd4, .7], ['lips', 0xeeebe4, .9], ['freckles', 0x1f1e1f, .6]] },
   'red-tabby': { ...pink, eye: 0xb98a2c, base: 0xb98353, layers: [['under', 0xdcae78, .8], ['stripes', 0x8d5029, .8], ['cheeks', 0xe6c79c, .7], ['lips', 0xf1e2cb, .9]] },
   'red-tabby-and-white': { ...pink, eye: 0xb98a2c, base: 0xb98353, layers: [['under', 0xdcae78, .8], ['stripes', 0x8d5029, .8], ...white] },
   black: { ...dark, eye: 0xc0982a, base: 0x141213, layers: [['belly', 0x1c1818, .6]] },
@@ -44,15 +44,17 @@ function stripes(p) {
   const tail = p.tail*Math.max(band(p.tailAt*6.5/far + .3*wave, .45 + .5*more, .1), ease(p.tailAt, .86, .93), .75*ease(p.up, .2, .8))
   const collar = p.neck*(1 - p.trunk*.6)*band((p.hz + .4*p.hy)/2.5/far + wave/far, .38 + more, .1)*ease(p.hy, -4, -1)*ease(side + .4*p.n, 1.2, 2.2)
   const X = side/p.face, Y = p.hy/p.face, Z = p.hz/p.face, line = (d, r) => 1 - ease(Math.abs(d), .55*r, 1.25*r), n = .07*p.n
+  // A line from (x0, y0) to (x1, y1) as seen from the front.
+  const drawn = (x0, y0, x1, y1, r) => { const dx = x1 - x0, dy = y1 - y0, t = clamp(((X - x0)*dx + (Y - y0)*dy)/(dx*dx + dy*dy)); return line(Math.hypot(X - x0 - t*dx, Y - y0 - t*dy) + n, r) }
   // The M stands on the brow: a leg above each eye and a V down between them. From its tops, lines run back between the ears.
-  const back = ease(6.2 - Z, .3, 1.6), legs = line(X - 1.5 + n, .25)*ease(Y, 1.5, 1.8), vee = line((Y - 1.8 - .78*X)*.8 + n, .24)*(1 - ease(X, 1.45, 1.6))
-  const crown = back*Math.max(line(X - .5 + n, .24), line(X - 1.45 + n, .26), .8*line(X - 2.3 + n, .2))
-  const brow = p.head*ease(Y, 1.3, 1.6)*Math.max(legs, vee, crown)*(1 - ease(X, 2.5, 3))*ease(Z, .2, 1.4)
-  // Two lines from the corner of the eye across the cheek.
-  const cheek = p.head*ease(X, 2.3, 2.75)*(1 - ease(Z, 5.2, 5.9))*Math.max(line(Y - .45 - .1*(5.4 - Z) + n, .2), line(Y + .85 - .05*(5.4 - Z) + n, .2), .8*line(Y + 1.9 + n, .2)*ease(4 - Z, 0, 1))
+  const back = ease(5.9 - Z, .2, 1.3), mark = Math.max(drawn(1.3, 2.05, 1.12, 2.95, .17), drawn(1.12, 2.95, .16, 2.2, .16))
+  const crown = back*Math.max(line(X - .34 + n, .2), line(X - .98 + n, .2), .8*line(X - 1.66 + n, .17))*ease(Y, 2.2, 2.7)
+  const brow = p.head*Math.max(mark*ease(Z, 2.5, 3.6), crown)*(1 - ease(X, 2.3, 2.8))*ease(Z, .2, 1.4)
+  // Two lines from the corner of the eye across the cheek, and a short dark one from the inner corner down beside the nose.
+  const cheek = p.head*Math.max(ease(X, 2.2, 2.6)*(1 - ease(Z, 5.3, 5.9))*Math.max(line(Y - .62 + .14*(5.4 - Z) + n, .17), line(Y + .75 - .02*(5.4 - Z) + n, .18), .8*line(Y + 1.75 + n, .2)*ease(4 - Z, 0, 1)), .55*drawn(.78, .55, .6, -.15, .12)*ease(Z, 5.8, 6.6))
   return Math.max(spine, ribs, rings, tail, collar, brow, cheek, .55*p.ear)
 }
-const points = p => Math.max(p.ear, p.tail*ease(p.tailAt + .05*p.n, -.05, .18), p.leg*(1 - ease(p.knee + .08*p.n, .25, 1.05)), p.head*(1 - ease(Math.hypot(p.at[0]/p.face/2.5, (p.hy/p.face + .1)/2.5, (p.hz/p.face - 7.6)/3.3) + .06*p.n, .72, 1.08)))
+const points = p => Math.max(p.ear, p.tail*ease(p.tailAt + .05*p.n, -.05, .18), p.leg*(1 - ease(p.knee + .08*p.n, .25, 1.05)), p.head*(1 - ease(Math.hypot(p.at[0]/p.face/3.4, (p.hy/p.face + .8)/3.3, (p.hz/p.face - 7.6)/3.3) + .06*p.n, .72, 1.08)))
 /** How much of each layer lies at a place. `at` is in centimetres of an ordinary cat. */
 export const masks = {
   stripes, points,
@@ -61,6 +63,8 @@ export const masks = {
   cheeks: p => p.head*ease(p.hz/p.face, 3.2, 5.6)*(1 - ease(p.hy/p.face + .1*p.n, .2, .9)),
   // Lips and chin, and a pale ring around the eyes.
   lips: p => Math.max(p.head*ease(p.hz/p.face, 6.6, 7.3)*(1 - ease(p.hy/p.face + .1*p.n, -.75, -.25)), .4*p.head*p.socket*(1 - ease(p.hz/p.face, 6.9, 7.4))),
+  // Dark spots in rows where the whiskers grow.
+  freckles: p => { const X = Math.abs(p.at[0])/p.face, Y = p.hy/p.face, Z = p.hz/p.face; return p.head*ease(X, .95, 1.15)*ease(Z, 6.4, 6.9)*ease(-Y, 1.15, 1.35)*(1 - ease(-Y, 2, 2.2))*ease(Math.cos(2*Math.PI*(Y + 1.4)/.27), .1, .8)*ease(Math.cos(2*Math.PI*Z/.36), -.5, .5) },
   ears: p => p.ear,
   belly: p => p.trunk*(1 - ease(p.height + .1*p.n, .14, .3)) + p.inner*.9,
   chest: p => (p.trunk + p.neck + .6*p.arm)*ease(p.front + .09*p.n, .66, .86)*(1 - ease(Math.abs(p.at[0]) + .6*p.n, 2.6, 3.6)),

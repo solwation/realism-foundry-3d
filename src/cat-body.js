@@ -40,23 +40,23 @@ function grown(b, k) {
 export const breeds = {
   shorthair,
   siamese: shaped(shorthair, { legs: 1.1, wide: .84, deep: .88, coat: 'sealpoint', bone: .72, muscle: .68, foot: .7,
-    head: { size: 1.08, width: .88, muzzle: 1.2, cheek: .35, eye: .95, tilt: .34, open: [.58, .46], brow: .6, dome: -.25 }, ear: { length: 1.08, width: 1.34, apart: 1.14, out: .3 }, tail: { length: 33, r: [1.2, .6] } }),
+    head: { size: 1.08, width: .88, muzzle: 1.2, cheek: .35, eye: .95, tilt: .34, open: [.58, .46], brow: .6, dome: -.25 }, ear: { length: 1.02, width: 1.26, apart: 1.02, out: .14 }, tail: { length: 33, r: [1.2, .6] } }),
   british: shaped(shorthair, { legs: .9, wide: 1.2, deep: 1.1, coat: 'blue', hair: 1.15, plush: .62, lie: .9, bone: 1.02, muscle: .88, foot: .94,
-    head: { size: 1.25, width: 1.13, muzzle: .78, cheek: 1.75, eye: 1.02, open: [.74, .6], tilt: .1, dome: .35 }, ear: { length: .6, width: .92, apart: 1.16, out: .22 }, tail: { length: 24, r: [2, 1.5] } }),
+    head: { size: 1.25, width: 1.13, muzzle: .64, cheek: 1.75, eye: 1.02, open: [.74, .6], tilt: .1, dome: .35 }, ear: { length: .6, width: .94, apart: 1.08, out: .14 }, tail: { length: 24, r: [2, 1.5] } }),
   'maine-coon': shaped(grown(shorthair, 1.2), { long: 1.13, wide: 1.08, coat: 'brown-tabby-and-white', hair: 2.6, loose: 1.3, lie: .5, ruff: 1, bone: 1.12, foot: 1.14,
     head: { size: 1.38, width: .99, muzzle: 1.2, cheek: .75, pads: 1.13, eye: .96, tilt: .24 }, ear: { length: 1, width: 1.1, tuft: 1, apart: .97, out: .06 }, tail: { length: 40, r: [2, 1.9] } }),
   norwegian: shaped(grown(shorthair, 1.1), { wide: 1.05, coat: 'tuxedo', hair: 2.5, loose: 1.3, lie: .55, ruff: 1, bone: 1, foot: 1,
-    head: { size: 1.28, width: .96, muzzle: 1.1, cheek: .55, eye: 1, tilt: .32, open: [.64, .48] }, ear: { length: .88, width: 1.16, tuft: .7, apart: 1.06, out: .24 }, tail: { length: 35, r: [1.9, 1.8] } }),
+    head: { size: 1.28, width: .96, muzzle: 1.1, cheek: .55, eye: 1, tilt: .32, open: [.64, .48] }, ear: { length: .88, width: 1.12, tuft: .7, apart: 1.02, out: .14 }, tail: { length: 35, r: [1.9, 1.8] } }),
   persian: shaped(shorthair, { legs: .74, long: .92, wide: 1.22, deep: 1.1, coat: 'cream', hair: 2.9, loose: 1.3, lie: .6, ruff: 1, bone: .98, foot: .92,
-    head: { size: 1.26, width: 1.12, muzzle: .34, cheek: 1.7, eye: 1.12, open: [.78, .64], tilt: .04, dome: .7, brow: .7 }, ear: { length: .46, width: .84, apart: 1.24, out: .34 }, tail: { length: 20, r: [1.9, 1.9] } }),
+    head: { size: 1.26, width: 1.12, muzzle: .34, drop: .3, set: 1.12, cheek: 1.5, eye: 1.16, open: [.86, .7], tilt: .04, dome: .7, brow: .5 }, ear: { length: .46, width: .84, apart: 1.14, out: .24 }, tail: { length: 20, r: [1.9, 1.9] } }),
   sphynx: shaped(shorthair, { legs: 1.04, wide: .96, deep: 1, coat: 'bare', hair: 0, bone: .7, muscle: .76, foot: .74,
-    head: { size: 1.08, width: .92, muzzle: .96, cheek: .8, eye: 1.06, tilt: .3, open: [.68, .54], brow: .8 }, ear: { length: 1.16, width: 1.5, apart: 1.1, out: .26 }, tail: { length: 29, r: [1, .42] } })
+    head: { size: 1.08, width: .92, muzzle: .96, cheek: .8, eye: 1.06, tilt: .3, open: [.68, .54], brow: .8 }, ear: { length: 1.1, width: 1.36, apart: 1, out: .12 }, tail: { length: 29, r: [1, .42] } })
 }
 
 /** A kitten of about eight weeks: short legs, a round belly, a large head with large eyes and a short pointed tail. */
 function kitten(b) {
   const small = grown(b, .5), legs = shaped(small, { legs: .74, wide: 1.16, deep: 1.1 }), h = b.head, hair = b.hair > 1 ? 1 + (b.hair - 1)*.5 : b.hair
-  return { ...legs, ...hair !== undefined && { hair }, young: 1, bone: small.bone*1.12, foot: small.foot*1.14, head: { ...h, size: h.size*.72, width: 1 + (h.width - 1)*.6, muzzle: Math.min(.3 + h.muzzle*.4, h.muzzle), cheek: .6 + .25*h.cheek, eye: 1.16, dome: .8, brow: .35, low: .22, tilt: (h.tilt ?? .17)*.5, open: [.8, .64] },
+  return { ...legs, ...hair !== undefined && { hair }, young: 1, bone: small.bone*1.12, foot: small.foot*1.14, head: { ...h, size: h.size*.72, width: 1 + (h.width - 1)*.6, muzzle: Math.min(.3 + h.muzzle*.4, h.muzzle), cheek: .6 + .25*h.cheek, eye: 1.16, dome: .8, brow: .35, low: .22, drop: .6*(h.drop ?? 1), set: 1.04*(h.set ?? 1), tilt: (h.tilt ?? .17)*.5, open: [.8, .64] },
     neck: { ...legs.neck, joint: [legs.neck.joint[0] + .6, legs.neck.joint[1] - .8], from: legs.neck.from.map(v => v*1.12), to: legs.neck.to.map(v => v*1.3) },
     ear: { ...b.ear, length: b.ear.length*.86, width: b.ear.width*.9, apart: b.ear.apart*1.1, out: (b.ear.out ?? .1) + .12 }, tail: { ...legs.tail, length: small.tail.length*.8, r: [small.tail.r[0]*1.15, Math.max(.26, small.tail.r[1]*.6)], up: [.25, .7, .95, 1.05, 1.1, 1] } }
 }
@@ -82,50 +82,61 @@ export function partsOf(b, thicker = 1) {
   const zz = z => zc(z <= 9.8 ? z*front/9.8 : front + (z - 9.8)*.345)
   const on = (d, k, cell, more) => add(place(o, pitch, d), k*soft, cell*soft**.8/(b.loose ?? 1), { bone: 'Head', ...more })
   const rows = (list, at = zc) => list.map(([z, t, u, w]) => [at(z), y(t), y(u), w*W])
-  // A domed skull that is widest low across the cheeks, with a flat face in front.
-  const dome = h.dome ?? 0
-  on(loft(rows([[-1.6, 1.5, -1.5, 2], [.4, 2.8, -2.2, 3.1], [2.5, 3.45 + .5*dome, -2.4, 3.55], [4.5, 3.4 + .6*dome, -2.3, 3.5], [5.9, 2.75 + .5*dome, -2.1, 3.1], [7, 1.5, -1.8, 2.1]]), { power: 2.2, egg: -.06, soft: 1.5*H }), 1, .26, { region: 'head' })
-  on(ball([2.25*W, y(-.85), zc(3.7)], [1.5*W*(.55 + .45*puff), 1.6*H*(.8 + .2*puff), 2.1*H]), 1.5, .34, { region: 'head' })
-  on(ball([2*W, y(-.45), zc(5.1)], [1.1*W, .9*H, 1.1*H]), 1.2, .32, { region: 'head' })
-  // The bridge runs down between the eyes to the nose.
-  on(cone([0, y(1.9), zc(5.7)], [0, y(.32), tip(8.05)], 1.05*W, .66*W), 1, .26, { region: 'head' })
-  // Full whisker pads on both sides of the lip.
+  // The nose and the mouth lie this far below the line of the skull, so that the face is long below the eyes.
+  const dome = h.dome ?? 0, fall = .84*(h.drop ?? 1), lowered = v => y(v - fall)
+  // A domed skull that is widest across the cheek bones, with a flat face in front.
+  on(loft(rows([[-1.6, 1.5, -1.5, 2], [.4, 2.9, -2.2, 3.1], [2.5, 3.5 + .5*dome, -2.5, 3.35], [4.4, 3.45 + .6*dome, -2.55, 3.2], [5.8, 2.75 + .5*dome, -2.45, 2.65], [7, 1.3, -2.1, 1.6]]), { power: 2.15, egg: .02, soft: 1.5*H }), 1, .26, { region: 'head' })
+  // The bow of the cheek bone runs from below the eye to the ear, and the cheek curves in from there to the chin.
+  on(cone([2.1*W, y(-.3), zc(5.3)], [2.7*W, y(-.15), zc(2.6)], .78*H, 1.02*H), 1.3, .32, { region: 'head' })
+  on(ball([2.2*W, y(-1.15), zc(3.6)], [1.5*W*(.55 + .45*puff), 1.5*H*(.8 + .2*puff), 2*H]), 1.5, .34, { region: 'head' })
+  on(ball([1.35*W, lowered(-.75), zc(5.5)], [1.05*W, .95*H, 1.35*H]), 1, .3, { region: 'head' })
+  // The bridge: a ridge with a flat top and steep sides, a dip at the stop, and a straight back down to the nose.
+  const ridge = [[5.4, 2.1, .2, 1.05], [6.5, 1.5, -.5, .72], [7.4, .86 - .3*fall, -.9, .6], [8.35, .55 - fall, -.9 - fall, .52]].map(([z, t, u, w]) => [z <= front ? zc(z) : tip(z), y(t), y(u), w*W])
+  on(loft(ridge, { power: 2.5, egg: -.12, soft: .5*H }), .85, .24, { region: 'head' })
+  // Two whisker pads with a split between them, over a chin that shows below the mouth.
   const pad = (.9 + .1*puff)*(h.pads ?? 1)
-  on(ball([.84*W, y(-.86), tip(7.72)], [1.06*W*pad, .86*H*pad, 1.12*H]), .42, .2, { region: 'muzzle' })
-  on(ball([.8*W, y(-1.22), tip(7)], [.85*W, .62*H, 1.3*H]), .5, .24, { region: 'muzzle' })
-  on(ball([0, y(-.6), tip(7)], [1.6*W, 1.15*H, 1.45*H]), .8, .26, { region: 'muzzle' })
-  const R = .98*H*h.eye, eye = [1.84*W, y(.62 - (h.low ?? 0)), zc(5.72)], yaw = .3, open = h.open ?? [.68, .5], tilt = h.tilt ?? .17
+  on(ball([.78*W, lowered(-.82), tip(7.75)], [.93*W*pad, .8*H*pad, 1.1*H]), .2, .18, { region: 'muzzle' })
+  on(ball([.98*W, lowered(-.78), tip(6.7)], [.95*W*pad, .85*H, 1.5*H]), .6, .24, { region: 'muzzle' })
+  on(ball([0, lowered(-.5), tip(6.9)], [1.35*W, 1.05*H, 1.4*H]), .7, .26, { region: 'muzzle' })
+  const R = .885*H*h.eye, eye = [1.48*(.4*H + .6*W)*(h.set ?? 1), y(.96 - (h.low ?? 0)), zc(5.95)], yaw = .3, open = h.open ?? [.76, .56], tilt = h.tilt ?? .2
   // The skin closes round the eye like a lid, in the shape of an almond with a tear corner towards the nose.
-  const along = .93*R, slit = (x, v) => {
+  const along = .99*R, slit = (x, v) => {
     const u = x*Math.cos(tilt) + v*Math.sin(tilt), s = u/along, w = v*Math.cos(tilt) - x*Math.sin(tilt) + .1*R*ease(-s, .55, 1.05), h = Math.sin(w > 0 ? open[0] : open[1])*R*(w > 0 ? 1 - .14*s : 1 + .08*s) + .04*R, t = Math.abs(w)/h, q = Math.cbrt(t)
     return (q*t + s*s - 1)/Math.hypot(1.333*q/h, 2*s/along, .3/R)
   }
   const look = (x, y, z) => { const c = Math.cos(yaw), n = Math.sin(yaw), u = x - eye[0], w = z - eye[2]; return [c*u - n*w, y - eye[1], n*u + c*w] }
   const socket = place(o, pitch, (x, y, z) => { const [u, v, w] = look(x, y, z); return w < 0 ? R : slit(u, v) })
   // A soft brow, and the lids over the ball of the eye.
-  on(ball([eye[0]*.95, eye[1] + .98*R, eye[2] - .45*H], [1.2*H, .4*H*(h.brow ?? 1), .75*H]), .7, .26, { region: 'head' })
+  on(ball([eye[0]*1.05, eye[1] + .98*R, eye[2] - .45*H], [1.15*H, .4*H*(h.brow ?? 1), .75*H]), .7, .26, { region: 'head' })
   on(ball(eye, [R + .17*H*thicker**1.5, R + .15*H*thicker**1.5, R + .12*H*thicker**1.5]), .5, .15*fine, { region: 'head' })
   on((x, y, z) => { const [u, v, w] = look(x, y, z); return Math.max(slit(u, v) - .02*R*thicker, .2*R - w) }, .08, .085*fine, { region: 'head', cut: true })
+  // Dark skin runs from the inner corner of the eye a little way down towards the nose.
+  const cx = -along*Math.cos(tilt), cy = -along*Math.sin(tilt), tear = place(o, pitch, (x, y, z) => { const [u, v] = look(x, y, z), t = Math.min(1, Math.max(0, ((u - cx)*-.5 + (v - cy)*-.87)/(.7*R))); return 1 - ease(Math.hypot(u - cx + .35*R*t, v - cy + .61*R*t), .03*R, (.17 - .08*t)*R) })
   // The opening of the mouth, and the lower jaw as it hangs open.
-  on(loft(rows([[5.9, -1.5, -3.4, .4], [6.6, -1.4, -3.4, .78], [7.4, -1.36, -3.4, .84], [8.15, -1.45, -3.4, .7]], tip), { power: 3, soft: .25*H }), .2, .17, { region: 'gum', cut: true })
-  const hinge = [0, y(-1), zc(3)], gape = -.34, hz = hinge[2], jawAt = placed(o, pitch, hinge), shy = .5*(1 - Math.min(1, M))*H
-  add(place(jawAt, pitch + gape, loft(rows([[3.9, .3, -1.35, 1.6], [5.2, .15, -1.45, 1.35], [6.6, -.18, -1.56, 1.1], [7.6, -.3, -1.6, .95], [8.35, -.4, -1.3, .66]], chin).map(([z, t, u, w]) => [z - hz, t + shy, u + shy, w]), { power: 2.2, soft: .7*H })), .55*soft, .19*soft**.8, { region: 'jaw', bone: 'Jaw' })
+  on(loft(rows([[5.9, -1.5, -3.6, .4], [6.6, -1.4, -3.6, .78], [7.4, -1.36, -3.6, .84], [8.15, -1.45, -3.6, .7]].map(([z, t, u, w]) => [z, t - fall, u - fall, w]), tip), { power: 3, soft: .25*H }), .2, .17, { region: 'gum', cut: true })
+  const hinge = [0, y(-1), zc(3)], gape = -.34, hz = hinge[2], jawAt = placed(o, pitch, hinge), shy = .5*(1 - Math.min(1, M))*H, hung = (z, v) => v - y(fall)*ease(z, 3.6, 6.4)
+  add(place(jawAt, pitch + gape, loft(rows([[3.9, .3, -1.35, 1.6], [5.2, .15, -1.72, 1.35], [6.6, -.18, -1.62, 1.02], [7.5, -.3, -1.78, .84], [8.25, -.42, -1.55, .66]], z => z).map(([z, t, u, w]) => [chin(z) - hz, hung(z, t) + shy, hung(z, u) + shy, w]), { power: 2.2, soft: .7*H })), .5*soft, .19*soft**.8, { region: 'jaw', bone: 'Jaw' })
+  // The floor of the mouth lies between the lower lips, and the tongue in it.
+  add(place(jawAt, pitch + gape, loft([[4.9, 1, -.25, .5], [6.2, .8, -.72, .64], [7.1, .6, -.78, .56], [7.75, .5, -.6, .34]].map(([z, t, u, w]) => [chin(z) - hz, hung(z, t) + shy, hung(z, u) + shy, w*W]), { power: 2.4, soft: .3*H })), .14*soft, .17, { region: 'gum', bone: 'Jaw', cut: true, floor: true })
   // Nose: a small shield, wide at the top, with the split of the lip below it.
-  on(loft(rows([[8.05, .44, -.3, .56], [8.5, .42, -.34, .64], [8.9, .28, -.26, .5]], tip), { power: 2.2, egg: .3, soft: .3*H }), .16, .085, { region: 'nose', shield: true })
-  on(cone([.3*W, y(-.0), tip(8.95)], [.6*W, y(-.1), tip(8.6)], .085*H, .03*H), .05, .07, { region: 'nose', cut: true, hole: true })
-  on(cone([0, y(-.28), tip(9)], [0, y(-1.5), tip(8.78)], .05*H, .05*H), .16, .12, { region: 'nose', cut: true })
-  // Ears: a cone that is open in front, wide at the root and with a soft point.
-  const E = ear.length*H, F = ear.width*H, A = ear.apart*W, L = ear.out ?? .1, u = [-1, .1 + L, .8], root = 2.05, lean = .1 + L
+  on(loft(rows([[8.05, .38, -.24, .46], [8.45, .36, -.28, .54], [8.8, .24, -.24, .44]].map(([z, t, u, w]) => [z, t - fall, u - fall, w]), tip), { power: 2.3, egg: .6, soft: .3*H }), .14, .085, { region: 'nose', shield: true })
+  on(cone([.25*W, lowered(.0), tip(8.9)], [.56*W, lowered(.02), tip(8.5)], .08*H, .035*H), .05, .07, { region: 'nose', cut: true, hole: true })
+  on(cone([0, lowered(-.3), tip(9)], [0, lowered(-1.5), tip(8.8)], .07*H, .09*H), .22, .12, { region: 'nose', cut: true })
+  // Ears: wide shells on the corners of the skull. They open forward and outward, and the outer edge starts lower than the inner one.
+  const E = ear.length*H, F = ear.width*H, A = ear.apart*W, L = ear.out ?? .1, root = 2.05, lean = .3 + L, u = [-1, .3 + L, .5]
   const row = (x, up, z, half, thick, cup) => ({ at: [x*A + up*E*lean, y(root) + up*E, zc(z)], across: u, half: half*F, thick, cup })
-  const shell = shellOf([row(2.05, -.7, 3, 1.5, 2, .7), row(2.08, .9, 2.9, 1.62, 1.25, 1), row(2.05, 2.3, 2.75, 1.3, 1.05, 1.05), row(2, 3.6, 2.65, .78, 1, .9), row(1.94, 4.6, 2.6, .2, 1, .5)], .2*thicker*H, .62)
+  const shell = shellOf([row(2.4, -.8, 3.1, 1.62, 2, .7), row(2.45, .8, 3, 1.66, 1.25, 1), row(2.45, 2.3, 2.95, 1.25, 1, 1.05), row(2.42, 3.6, 2.95, .74, .85, .9), row(2.4, 4.7, 3, .06, .5, .4)], .19*thicker*H, .62)
   on(shell, .5, thicker > 1 ? .095 : .085, { region: 'ear', bone: (x, py, z) => {
     const v = py - o[1], w = z - o[2], up = (Math.cos(pitch)*v - Math.sin(pitch)*w - y(root))/E, a = ease(up, .1, 1.1), e = ease(up, 1.6, 3.2)
     return [['Head', 1 - a], ['Ear', a*(1 - e)], ['EarTip', a*e]]
   } })
+  // The small double fold at the foot of the outer edge, too small to see from further away.
+  const rim = (up, across, behind) => shell.at((up + .8)/1.6, across, behind*H)
+  if (thicker === 1) on(cone(rim(-.5, -.9, -.3), rim(.9, -.97, -.12), .2*H, .1*H), .1, .085, { region: 'ear', bone: parts.at(-1).bone })
   // Loose skin hangs from the belly to the knee.
   const [kx, ky, kz] = b.hind.stifle, belly = b.trunk[3]
   add(cone([kx*.72, ky + 2.2*T, kz - .4*T], [belly[3]*.42, belly[2] + 1.5*T, belly[0] + 3.4*T], 1.5*T, 1.3*T), 4.2, .85, { region: 'trunk', bone: (x, py, z) => { const t = ease(z, kz - T, belly[0] + 2*T); return [['Hips', .6*(1 - t)], ['Thigh', .4*(1 - t)], ['Loin', t]] } })
-  const earAt = up => placed(o, pitch, [2.05*A + up*E*lean, y(root) + up*E, zc(2.8)]), total = open[0] + open[1] + .14
-  return { parts, frame: { o, pitch, eye, R, yaw, jaw: jawAt, open: gape, shut: gape*(b.young ? 1.8 : 1.3), eyeAt: placed(o, pitch, eye), ear: earAt(.3), earTip: earAt(2.3), lids: [.67*total, .33*total], claws, zz, jawLocal: hinge, whisker: tip(7.9), mouth: { upper: y(-1.32), lower: y(-1.6), zz: z => tip(z*.465) }, on: p => placed(o, pitch, p),
+  const earAt = up => placed(o, pitch, [2.45*A + up*E*lean, y(root) + up*E, zc(3)]), total = open[0] + open[1] + .14
+  return { parts, frame: { o, pitch, eye, R, yaw, jaw: jawAt, open: gape, shut: gape*(b.young ? 1.8 : 1.3), eyeAt: placed(o, pitch, eye), ear: earAt(.3), earTip: earAt(2.3), lids: [.67*total, .33*total], claws, zz, jawLocal: hinge, whisker: tip(7.9), whiskerDrop: y(fall), tear, nose: [lowered(.1), tip(8.5)], pad: [.78*W, lowered(-1.4), tip(7.75)], mouth: { upper: lowered(-1.32), lower: lowered(-1.36) + shy, tongue: lowered(-1.52) + shy, wide: .98, zz: z => tip(z*.465) }, on: p => placed(o, pitch, p),
     eyes: { open, tilt }, socket, shell: place(o, pitch, (x, y, z) => shell.where(x, y, z)), size: { S: .62*H, W: .62*W, N: .5*W, D: .9*H, E }, neck: collar } }
 }

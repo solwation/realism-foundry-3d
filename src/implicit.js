@@ -121,6 +121,11 @@ export function shell(points, thick, cup) {
     return Math.sqrt(off*off + h*h + rest*rest) - row[11]*thick
   }
   shape.where = (x, y, z) => { shape(x, y, z); return [...at] }
+  /** The point at a place `along` in rows and `across` from -1 to 1, and as far out of the hollow as `out`. */
+  shape.at = (along, across, out = 0) => {
+    const r = rows[Math.round(along*steps)], half = r[10], w = across*half, h = out + cup*r[12]*(Math.min(w*w, 1.5*half*half)/half - half*.35)
+    return [0, 1, 2].map(k => r[1 + k] + w*r[4 + k] + h*r[7 + k])
+  }
   return shape
 }
 /** Author a part in a frame that is moved to `o` and pitched about X (front up). */

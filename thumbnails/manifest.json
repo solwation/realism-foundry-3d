@@ -347,7 +347,7 @@
     },
     "examples/kitten.glb": {
       "thumbnail": "thumbnails/kitten.webp",
-      "hash": "76cb7ad32e9caf686ef5d6adcb997cea"
+      "hash": "5c77a194121205680cfa35fa054a0034"
     },
     "examples/lace-curtain.glb": {
       "thumbnail": "thumbnails/lace-curtain.webp",
@@ -583,7 +583,7 @@
     },
     "examples/sleeping-maine-coon.glb": {
       "thumbnail": "thumbnails/sleeping-maine-coon.webp",
-      "hash": "c665ffb4ae352dfac458a46c2f9c381e"
+      "hash": "f78025cc6de5c8d78a1a8890967cc567"
     },
     "examples/sleeping-spitz.glb": {
       "thumbnail": "thumbnails/sleeping-spitz.webp",
@@ -619,7 +619,7 @@
     },
     "examples/tabby-cat.glb": {
       "thumbnail": "thumbnails/tabby-cat.webp",
-      "hash": "08480504242005d8b0d4d07fa8e01723"
+      "hash": "7760509ee05bdf69e594264dfa62c815"
     },
     "examples/taps.glb": {
       "thumbnail": "thumbnails/taps.webp",
