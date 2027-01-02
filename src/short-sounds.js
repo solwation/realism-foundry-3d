@@ -632,10 +632,14 @@ export const shorts = {
   /** A cork drawn: it creaks up the neck and comes with a round pop. */
   cork(samples, rate, random, at, vary) {
     const free = .045 + .012 * random()
-    puff(samples, rate, random, at, 1100 * vary(), 5, .06, .2, free)
-    ring(samples, rate, at + free, 310 * vary(), .026, .2, .0015)
-    ring(samples, rate, at + free, 640 * vary(), .012, .09, .001)
-    knock(samples, rate, random, at + free, 700 * vary(), .006, .14)
+    puff(samples, rate, random, at, 1100 * vary(), 5, .06, .105, free)
+    // The pressure change starts low. The open neck rings on after it.
+    ring(samples, rate, at + free, 310 * vary(), .004, .29, .0005)
+    const neck = 940 * vary()
+    ring(samples, rate, at + free + .002, neck, .018, .19, .002)
+    ring(samples, rate, at + free, neck * .91, .004, .12, .0006)
+    ring(samples, rate, at + free, neck * 2.13, .006, .068, .0007)
+    knock(samples, rate, random, at + free, 3250 * vary(), .006, .41)
   },
   /** A sparkling wine opened with a hand held over the cork: a soft pop, and the gas after it. */
   sigh(samples, rate, random, at, vary) {
