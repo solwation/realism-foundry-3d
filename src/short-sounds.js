@@ -201,9 +201,17 @@ export const shorts = {
       ring(samples, rate, at, 3110 * pitch, .068, .013, .001)
       ring(samples, rate, at, 7640 * pitch, .099, .022, .005)
     } else {
-      const fryer = cue === 'fryer-beep', hz = (fryer ? 2350 : 1650) * (.99 + random() * .02)
+      // The host repeats the first pulse. Let the buzzer settle after switching on and fall silent inside its slice.
+      const fryer = cue === 'fryer-beep', hz = (fryer ? 3920 : 1770) * (.995 + random() * .01)
+      const length = fryer ? .156 : .103, hold = fryer ? .019 : .009
       for (let i = 0; i < (fryer ? 3 : 2); i++) {
-        tone(i * (fryer ? .32 : .18), fryer ? .18 : .12, hz, hz, fryer ? .049 : .03, 'square')
+        const offset = Math.round((at + i * (fryer ? .32 : .18)) * rate)
+        for (let j = 0; j < Math.round(length * rate); j++) {
+          const t = j / rate, phase = TAU * hz * t
+          const level = hold + (fryer ? .025 : .015) * Math.exp(-t / .006)
+          const shape = smooth(t / .001) * smooth((length - t) / .012)
+          samples[offset + j] += level * shape * (Math.sin(phase) + .12 * Math.sin(2 * phase))
+        }
       }
     }
   },

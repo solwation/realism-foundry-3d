@@ -1164,3 +1164,21 @@ test('the oven opens against a rattling stop and shuts against the frame at full
     assert.ok(loud(part(open, .52, .6)) > loud(part(shut, .52, .6)))
   }
 })
+
+test('the fridge and fryer buzzers hold their note and fit the repeated host slices', () => {
+  for (const [cue, period, slice, count] of [['fridge-beep', .18, .14, 2], ['fryer-beep', .32, .2, 3]]) {
+    for (let seed = 1; seed <= 16; seed++) {
+      const { channels: [x], rate } = sound('kitchen-cue', { cue }, seed)
+      const n = Math.round(slice * rate), stride = Math.round(period * rate)
+      const level = t => loud(x.subarray(Math.round(t * rate), Math.round((t + .01) * rate)))
+      assert.ok(level(slice * .6) > .4 * level(0))
+      assert.ok(level(slice - .01) < .00001)
+      for (let i = 1; i < count; i++) {
+        const start = i * stride
+        assert.ok(x.subarray(start, start + n).every((v, j) => v === x[j]))
+        assert.equal(loud(x.subarray(start - stride + n, start)), 0)
+      }
+      assert.equal(loud(x.subarray((count - 1) * stride + n)), 0)
+    }
+  }
+})
