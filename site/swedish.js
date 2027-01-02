@@ -188,6 +188,9 @@ pothos: Gullranka, krukväxt hängväxt växt
 fern: Ormbunke, krukväxt spjutbräken växt
 olive-pot: Olivträd i kruka, krukväxt växt
 zz-plant: Zamiakalla, krukväxt garderobsblomma växt
+agave: Agave, krukväxt suckulent växt
+banana-plant: Bananplanta, krukväxt banan växt
+yucca: Yucca, krukväxt yuccapalm palmlilja växt
 palm: Krukpalm, palm växt krukväxt
 beer: Öl
 whisky: Whisky med is

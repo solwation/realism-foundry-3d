@@ -13,6 +13,10 @@
       "thumbnail": "thumbnails/african-violet.webp",
       "hash": "214850b39c34a6c4e7e2a0a495d7d375"
     },
+    "examples/agave.glb": {
+      "thumbnail": "thumbnails/agave.webp",
+      "hash": "bd085b49b73c1c8d56217930581dfcc9"
+    },
     "examples/alpine.glb": {
       "thumbnail": "thumbnails/alpine.webp",
       "hash": "97d1592d27474319920b51d5b8c663e1"
@@ -24,6 +28,10 @@
     "examples/balloons.glb": {
       "thumbnail": "thumbnails/balloons.webp",
       "hash": "3ee7314dbca6bd6358cb8fa82f316969"
+    },
+    "examples/banana-plant.glb": {
+      "thumbnail": "thumbnails/banana-plant.webp",
+      "hash": "89c8b49f2469651f4e02d04c3bbd9236"
     },
     "examples/banquette.glb": {
       "thumbnail": "thumbnails/banquette.webp",
@@ -796,6 +804,10 @@
     "examples/wreath.glb": {
       "thumbnail": "thumbnails/wreath.webp",
       "hash": "cb392f9c824505c0daf72fc8537a6fed"
+    },
+    "examples/yucca.glb": {
+      "thumbnail": "thumbnails/yucca.webp",
+      "hash": "e2fe98aca533289e126bb9fffe391724"
     },
     "examples/zz-plant.glb": {
       "thumbnail": "thumbnails/zz-plant.webp",

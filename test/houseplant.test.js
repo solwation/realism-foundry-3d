@@ -85,7 +85,7 @@ test('pots are as wide as asked in every finish, and flowers can be left out', (
 })
 
 test('wrong options are refused', () => {
-  for (const bad of [{ species: 'rose' }, { species: 'fern', flower: 'red' }, { flower: 'green' }, { size: 1.7 }, { pot: .5 }, { wall: .05 }, { ledge: .05 }, { drop: 2 }, { finish: 'glass' }, { base: true }, { seed: 1.5 }, { detail: 'far' }, { colour: 1 }]) assert.throws(() => houseplant(bad), RangeError, JSON.stringify(bad))
+  for (const bad of [{ species: 'rose' }, { species: 'fern', flower: 'red' }, { flower: 'green' }, { size: 1.7 }, { pot: .75 }, { wall: .05 }, { ledge: .05 }, { drop: 2 }, { finish: 'glass' }, { base: true }, { seed: 1.5 }, { detail: 'far' }, { colour: 1 }]) assert.throws(() => houseplant(bad), RangeError, JSON.stringify(bad))
   assert.ok(houseplant({ pot: null, wall: null, ledge: null, detail: 'light' }))
 })
 
@@ -94,4 +94,17 @@ test('a draught moves the leaves and stops', () => {
   made.sway(2, 1)
   assert.equal(made.wind.strength.value, 1)
   assert.match(draught.name, /Draught/)
+})
+
+test('an agave is armed, a banana leaf is torn and a yucca stands on bare canes', () => {
+  const plant = (species, detail = 'full') => part(houseplant({ species, detail }), 'Plant').geometry
+  const reds = g => { const c = g.attributes.color.array; let n = 0; for (let i = 0; i < c.length; i += 3) if (c[i] < .06 && c[i] > c[i + 1] * 2) n++; return n }
+  // Teeth and spines are horn brown, and the light plant keeps its spines.
+  assert.ok(reds(plant('agave')) > 27 * 30 * 4 && reds(plant('agave', 'light')) > 19 * 4)
+  // A tear opens the edge of the sheet: more of its edges belong to one triangle only than round a whole leaf.
+  const open = g => { const seen = new Map(), { array: i } = g.index; for (let k = 0; k < i.length; k += 3) for (const [a, b] of [[i[k], i[k + 1]], [i[k + 1], i[k + 2]], [i[k + 2], i[k]]]) { const key = Math.min(a, b) + '/' + Math.max(a, b); seen.set(key, (seen.get(key) ?? 0) + 1) } return [...seen.values()].filter(n => n === 1).length }
+  assert.ok(open(plant('banana')) > 8 * 2 * (2 * 34 + 10) * 1.1)
+  // Between the soil and the lowest head there is only bark near the axis.
+  const p = plant('yucca').attributes.position, low = Array.from({ length: p.count }, (_, i) => [Math.hypot(p.getX(i), p.getZ(i)), p.getY(i)]).filter(([, y]) => y > .01 && y < .05)
+  assert.ok(low.length > 50 && low.filter(([r]) => r < .08).length > low.length * .9)
 })
