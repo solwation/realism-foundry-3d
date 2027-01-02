@@ -488,14 +488,20 @@ export const shorts = {
   },
   /** One bark of a middle-sized dog: uneven pulses of the throat through a muzzle that opens and shuts. */
   woof(samples, rate, random, at, vary, { pitch }) {
-    const throat = new Filter(rate), mouth = new Filter(rate), air = new Filter(rate, 'bandpass', 2650 * vary(), 2)
-    const voice = vary() * pitch, length = vary(), start = Math.round(at * rate)
-    let phase = 0, jitter = 1, weight = 1
+    // Use the same three draws and pulse clock as the bar. The clock and
+    // coffee machine that follow the dog in a sheet must keep their seeds.
+    const edge = random(), voice = vary() * pitch, length = vary()
+    const throat = new Filter(rate), mouth = new Filter(rate)
+    const air = new Filter(rate, 'bandpass', 2050 + 950 * edge, 1.6)
+    const start = Math.round(at * rate), attack = .038 + .015 * edge
+    const shut = .129 + (length - .92) * .26
+    let note = 0, levelChange = 1, phase = 0, jitter = 1, weight = 1
     for (let i = 0; i < .3 * rate; ++i) {
-      const t = i / rate / length, open = smooth(t / .035) * smooth((.19 - t) / .129)
+      const t = i / rate / length
+      const open = smooth(t / attack) * smooth((shut - t) / .068)
       if (i % 24 === 0) {
-        throat.set('bandpass', voice * (435 + 360 * open), 3)
-        mouth.set('bandpass', voice * (940 + 430 * open), 4)
+        throat.set('bandpass', voice * (365 + (215 + 165 * edge) * open), 4.5)
+        mouth.set('bandpass', voice * (830 + (425 + 255 * edge) * open), 3)
       }
       const hz = voice * (185 + 225 * smooth(t / .029) * smooth((.145 - t) / .117))
       phase += hz * jitter / rate
@@ -504,10 +510,19 @@ export const shorts = {
         jitter = .86 + .28 * random()
         weight = .38 + random() * .62
       }
-      const pulse = weight * Math.exp(-phase * 11) * smooth((.19 - t) / .09)
-      const breath = (random() - .5) * (.22 + .36 * smooth((t - .08) / .09)), x = pulse + breath
-      const bark = throat.step(x) + .58 * mouth.step(x) + .25 * air.step(x)
-      samples[start + i] += .9 * bark * smooth(t / .016) * smooth((.266 - t) / .195)
+      const pulse = weight * Math.exp(-phase * 11) * smooth((shut - t) / .063)
+      const breath = (random() - .5) * (.31 + .28 * edge + .22 * (1 - open))
+      const x = pulse + breath
+      // A voiced rise over the rough onset. Some calls close on the
+      // lower note, some keep a bright ring almost to the end.
+      const rise = smooth(t / (attack * 1.8)) * smooth((shut - t) / (.028 + .06 * edge))
+      note += TAU * voice * (320 + 80 * open + (120 + 168 * edge) * rise) * (1 + .85 * (jitter - 1)) / rate
+      levelChange += .05 * (weight - levelChange)
+      const ring = Math.sin(note) + rise * (.35 + edge) * Math.sin(2 * note) + .21 * open * Math.sin(3 * note)
+      const bark = .84 * throat.step(x) + (.18 + .12 * edge) * mouth.step(x) + .1 * air.step(breath)
+        + (.05 + .025 * (1 - edge)) * ring * (.42 + .7 * levelChange)
+      const level = smooth(t / attack) * smooth((shut + .018 - t) / (.059 + .043 * edge))
+      samples[start + i] += .99 * bark * level
     }
   },
   /** One tick of a small clock. */

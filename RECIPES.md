@@ -473,7 +473,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `pony-snort`, `pony-nicker`, `pony-whinny` | `pitch` 0.7–1.4 | a two-part breath, four low chuffs and a sigh, or a whistle joined by a lower pulsing voice that outlasts it |
 | `pony-step` | `pitch` 0.7–1.4 | an unshod hoof on a gritty track |
 | `pony-shuffle`, `pony-tear` | | three scuffs or grass torn off while grazing |
-| `woof` | `pitch` 0.7–1.4 | one bark of a dog |
+| `woof` | `pitch` 0.7–1.4 | one 0.30 s bark. Vary the seed to change the attack, pitch contour and how soon the muzzle closes |
 | `sabre-on`, `sabre-off`, `sabre-sizzle` | | a light sabre lit, put out, or held against something |
 | `sabre-swing`, `sabre-hum` | `speed` 0–1 | the blade through the air, and its hum at that speed. The hum is a loop |
 | `blaster-shot`, `blaster-magazine` | `move` in (default), out or drop | a foam dart let go, and the magazine pressed home, let out or dropped |
