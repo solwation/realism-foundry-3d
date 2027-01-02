@@ -470,7 +470,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `duck-wings` | `water` true or false (default) | a falling whistle and three beats, with an optional splash at the start |
 | `cat-meow`, `cat-purr` | `voice` ordinary (default), kitten, trill or rasp, `pitch` 0.7–1.4, purr `seconds` 0.5–15 (4) | a changing vowel or a low pulse that shifts speed with each breath |
 | `cat-chatter`, `cat-hiss` | `pitch` 0.7–1.4 | two groups of jaw clicks with brief chirps, or a single rough breath |
-| `pony-snort`, `pony-nicker`, `pony-whinny` | `pitch` 0.7–1.4 | one breath with varying nostril pulses, four low chuffs and a sigh, or a whistle joined by a lower pulsing voice that outlasts it |
+| `pony-snort`, `pony-nicker`, `pony-whinny` | `pitch` 0.7–1.4 | one breath with varying nostril pulses, a low continuous greeting with varying pulses and a breathy release, or a whistle joined by a lower pulsing voice that outlasts it |
 | `pony-step` | `pitch` 0.7–1.4 | an unshod hoof on a gritty track |
 | `pony-shuffle`, `pony-tear` | | three scuffs or grass torn off while grazing |
 | `woof` | `pitch` 0.7–1.4 | one 0.30 s bark. Vary the seed to change the attack, pitch contour and how soon the muzzle closes |

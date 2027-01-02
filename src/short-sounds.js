@@ -301,13 +301,24 @@ export const shorts = {
     calls(samples, rate, random, at).noise(0, .12, 2200, 1.6, .22, .01)
   },
   'pony-nicker'(samples, rate, random, at, vary, { pitch }) {
-    const { tone, noise } = calls(samples, rate, random, at)
-    for (let i = 0; i < 4; i++) {
-      tone(i * .12, .11, (310 - i * 12) * pitch, (270 - i * 12) * pitch, .1, 'saw')
-      noise(i * .12, .1, 800, 1.5, .12)
+    const offset = Math.round(at * rate), duration = .69 + .15 * random()
+    const base = (85 + 10 * random()) * pitch, beats = 5 + 2 * random()
+    const throat = new Filter(rate, 'bandpass', 470 * pitch, 1.1)
+    const breath = new Filter(rate, 'bandpass', 980 * pitch, .85)
+    let phase = 0
+    for (let i = 0; i < Math.round(duration * rate); i++) {
+      const t = i / rate, u = t / duration
+      // Keep the vocal folds moving through the softer parts of one greeting.
+      const beat = TAU * beats * u * (1.18 - .18 * u)
+      const pulse = .23 + .77 * (.5 - .5 * Math.cos(beat)) ** 4
+      const hz = base * (1 + .11 * Math.sin(TAU * u) - .13 * u + .035 * Math.sin(beat))
+      phase += TAU * hz / rate
+      const air = random() * 2 - 1
+      const voice = Math.sin(phase) + .42 * Math.sin(2 * phase) + .21 * Math.sin(3 * phase)
+      const pressure = smooth(t / .055) * smooth((1 - u) / .31)
+      const hum = .029 * smooth((1 - u) / .44) * voice
+      samples[offset + i] += pressure * pulse * (hum + .065 * throat.step(air) + .047 * breath.step(air))
     }
-    tone(.5, .35, 400 * pitch, 230 * pitch, .08, 'saw')
-    noise(.5, .3, 600, 1, .1)
   },
   'pony-whinny'(samples, rate, random, at, vary, { pitch }) {
     // A whistle rises first. A lower, independently voiced call joins it and

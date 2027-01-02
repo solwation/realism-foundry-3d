@@ -209,6 +209,24 @@ function band(x, rate, at, lo, hi) {
   return power / length ** 2
 }
 
+test('a pony greeting carries a low voice between uneven chuffs', () => {
+  for (const pitch of [.7, 1, 1.4]) {
+    const ends = []
+    for (const seed of [1, 7, 16, 42]) {
+      const { channels: [x], rate } = sound('pony-nicker', { pitch }, seed)
+      assert.equal(x.length, Math.round(.85 * rate))
+      for (const at of [.09, .23, .36]) {
+        assert.ok(band(x, rate, at, 25, 150) > band(x, rate, at, 250, 375))
+      }
+      for (let i = 1200; i < .55 * rate; i += 240) {
+        assert.ok(loud(x.subarray(i, i + 240)) > .0005)
+      }
+      ends.push(x.findLastIndex(v => Math.abs(v) > .0001) / rate)
+    }
+    assert.ok(Math.max(...ends) - Math.min(...ends) > .03)
+  }
+})
+
 test('a pony whinny has a high whistle and lower voice together, then releases the whistle', () => {
   // Compare energy at the two pitches within the same 40 ms of the call.
   for (const seed of [1, 7, 16]) {
