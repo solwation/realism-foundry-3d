@@ -643,8 +643,15 @@ export const shorts = {
   },
   /** A sparkling wine opened with a hand held over the cork: a soft pop, and the gas after it. */
   sigh(samples, rate, random, at, vary) {
-    ring(samples, rate, at + .01, 380 * vary(), .018, .2, .002)
-    puff(samples, rate, random, at + .012, 3600 * vary(), .8, .5, .16, .02)
+    const note = 148 * vary(), air = 3200 * vary()
+    // Keep the first 20 ms on the sheet stream. The quieter escaping gas
+    // has its own noise so its duration cannot shift the next shot.
+    const leak = seeded(Math.floor(air * 1e5))
+    ring(samples, rate, at + .01, note, .017, .114, .002)
+    knock(samples, rate, leak, at + .009, 630, .012, .55)
+    puff(samples, rate, random, at + .012, air, .8, .006, .19, .02)
+    puff(samples, rate, leak, at + .022, air * .69, .72, .052 + .023 * leak(), .153, .42)
+    knock(samples, rate, leak, at + .07 + .033 * leak(), 1400, .005, .145)
   },
   /** One stroke of a shaker: the ice against one end of the steel. */
   shake(samples, rate, random, at, vary) {
