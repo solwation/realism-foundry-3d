@@ -146,6 +146,6 @@ export function* climberParts({ species = 'ivy', season = 'summer', support = 'p
   const leaves = yield* leafSteps({ low: 0, tall: 1, height: Infinity, hem: 0 }, sprays, level, dress, size, spent), made = { wood: arrays(wood), leaves, skeleton }
   if (!painted) return made
   const bark = yield* picture(`bark ${species} ${level.bark}`, () => barkPixels(species, level.bark, spent))
-  const twigs = yield* picture(`twigs ${species} ${level.picture} ${level.fine} ${!!dress.flowers}`, () => twigPixels(species, level.picture, level.fine, dress.flowers ?? false, spent))
+  const twigs = yield* picture(`twigs ${species} ${level.picture} ${level.fine} ${!!dress.flowers} ${!!dress.tones}`, () => twigPixels(species, level.picture, level.fine, dress.flowers ?? false, spent, dress.tones))
   return { ...made, bark: { ...bark, colour: bark.colour.slice(), normal: bark.normal.slice() }, twigs: { pixels: twigs.slice(), size: level.picture } }
 }

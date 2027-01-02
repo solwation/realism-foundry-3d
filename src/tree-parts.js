@@ -36,6 +36,8 @@ export function dressOf(species, season) {
   if (leafy) return { ...seasons.summer, colour: dress.colour, vary: .05, flowers: summer[species] }
   // Ivy's new shoots are bright. Its old leaves are this much darker.
   if (species === 'ivy') return { ...seasons.summer, old: [.15, .215, .48] }
+  // A creeper turns leaf by leaf, so its picture carries the colours: crimson, scarlet, burgundy, rose, orange and the last green.
+  if (species === 'creeper' && season === 'autumn') return { ...dress, colour: () => 0xffffff, vary: .1, tones: [[42, 0xb81d33, 0xd0243c], [16, 0xd23a2e, 0xdf3838], [17, 0x6b2029, 0x8a2133], [8, 0xc23c4c, 0xd4505e], [10, 0xc98432, 0xd9562c], [6, 0x7d8433, 0xb8622e]] }
   if (evergreen) return seasons.summer
   return dress.towards && young[species] ? { ...dress, towards: young[species] } : dress
 }
@@ -178,6 +180,6 @@ export function* treeParts({ species = 'maple', season = 'summer', height = 9, s
   const out = sprays.map(({ at }) => hypot(at[0], at[2])).sort((a, b) => a - b), made = { wood, leaves, skeleton, crown: { bottom: crown.low, top: height, radius: out[Math.floor(out.length*.9)] } }
   if (!painted) return made
   const bark = yield* picture(`bark ${species} ${level.bark}`, () => barkPixels(species, level.bark, spent))
-  const twigs = yield* picture(`twigs ${species} ${level.picture} ${level.fine} ${!!dress.flowers}`, () => twigPixels(species, level.picture, level.fine, dress.flowers ?? false, spent))
+  const twigs = yield* picture(`twigs ${species} ${level.picture} ${level.fine} ${!!dress.flowers} ${!!dress.tones}`, () => twigPixels(species, level.picture, level.fine, dress.flowers ?? false, spent, dress.tones))
   return { ...made, bark: { ...bark, colour: bark.colour.slice(), normal: bark.normal.slice() }, twigs: { pixels: twigs.slice(), size: level.picture } }
 }

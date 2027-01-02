@@ -5,7 +5,7 @@ import { clamp, lerp, smooth } from './tree-shape.js'
 const { abs, ceil, cos, floor, hypot, max, min, PI, round, sin, sqrt } = Math
 
 // Half a leaf from its stalk (0, 0) to its tip (1, 0). `teeth` cuts small ones along the edge.
-const halves = {
+export const halves = {
   maple: { edge: [[.07, .03], [-.03, .1], [0, .24], [-.07, .4], [.08, .36], [.17, .47], [.2, .37], [.3, .62], [.33, .5], [.45, .56], [.43, .36], [.5, .2], [.6, .3], [.66, .22], [.79, .24], [.82, .11], [1, 0]], veins: [[.78, 0], [.3, .56], [-.02, .36]] },
   linden: { round: true, teeth: 15, edge: [[.05, .01], [-.04, .12], [-.01, .3], [.1, .42], [.27, .47], [.46, .41], [.64, .28], [.8, .13], [.9, .05], [1, 0]] },
   oak: { round: true, edge: [[0, .015], [.1, .06], [.17, .15], [.22, .16], [.27, .1], [.34, .22], [.41, .25], [.46, .15], [.53, .3], [.62, .31], [.66, .18], [.74, .29], [.83, .27], [.86, .16], [.94, .15], [1, .05], [1, 0]] },
@@ -26,9 +26,11 @@ Object.assign(halves, {
   rhododendron: { round: true, edge: [[0, .015], [.1, .08], [.3, .17], [.55, .19], [.78, .14], [.92, .06], [1, 0]] }
 })
 // Climbers. A creeper has five leaflets from one point, and a wisteria pairs of them along a stalk.
+// A leaflet is widest beyond its middle and ends in a long point. First comes its edge towards the stalk, then the other one back.
+const leaflet = (turn, long, wide) => { const side = [[.09, .07], [.24, .3], [.42, .82], [.57, 1], [.7, .78], [.82, .36], [.91, .12], [1, 0]], on = ([t, w], s) => [cos(turn)*t*long - sin(turn)*w*wide*s, sin(turn)*t*long + cos(turn)*w*wide*s]; return [...side.map(p => on(p, 1)), ...side.slice(0, -1).reverse().map(p => on(p, -1))] }
 Object.assign(halves, {
   ivy: { edge: [[.06, .02], [-.05, .12], [-.06, .28], [.06, .34], [.2, .52], [.36, .5], [.4, .32], [.56, .26], [.78, .14], [1, 0]], veins: [[.3, .46], [-.03, .26]] },
-  creeper: { edge: [[.02, .01], [-.06, .1], [-.2, .24], [-.3, .42], [-.28, .52], [-.16, .45], [0, .24], [.05, .1], [.2, .24], [.3, .42], [.44, .58], [.6, .66], [.62, .54], [.5, .32], [.3, .14], [.12, .03], [.35, .08], [.55, .17], [.75, .16], [.9, .07], [1, 0]], veins: [[.58, .62], [-.27, .48]] },
+  creeper: { edge: [...leaflet(1.54, .7, .125), ...leaflet(.76, .9, .15), ...leaflet(0, 1, .17).slice(0, 8)], veins: [[.58, .55], [.02, .6]] },
   hydrangea: { round: true, teeth: 22, edge: [[.03, .01], [-.03, .12], [.04, .28], [.2, .38], [.42, .38], [.64, .28], [.82, .12], [.92, .04], [1, 0]] },
   wisteria: { edge: [[0, .006], [.16, .006], [.15, .07], [.22, .2], [.3, .25], [.27, .1], [.23, .006], [.34, .006], [.33, .08], [.41, .22], [.49, .26], [.46, .1], [.41, .006], [.52, .006], [.51, .08], [.59, .2], [.67, .23], [.64, .09], [.59, .006], [.69, .006], [.69, .07], [.77, .15], [.84, .17], [.8, .06], [.75, .006], [.8, .03], [.9, .05], [1, 0]] }
 })
@@ -57,7 +59,8 @@ const twigs = {
   raspberry: { leaves: 14, size: .25, stalk: .06, turn: .9, side: .24, three: true, blooms: { many: 6, wide: .03, flower: .018, petal: [.95, .96, .9], heart: [.75, .78, .45] } },
   rhododendron: { leaves: 32, size: .27, stalk: .02, turn: .95, side: .24, sprigs: 6, blooms: { many: 4, wide: .1, flower: .05, petal: [.88, .48, .68], heart: [.96, .78, .84] } },
   ivy: { leaves: 30, size: .22, stalk: .07, turn: 1, side: .22, vein: 1.5, blooms: { many: 7, wide: .035, flower: .013, petal: [.72, .78, .42], heart: [.5, .58, .25] } },
-  creeper: { leaves: 20, size: .28, stalk: .1, turn: 1, side: .22, blooms: { many: 5, wide: .03, flower: .012, petal: [.74, .8, .5], heart: [.5, .58, .3] } },
+  // Its leaves droop towards the end of the hanging twig.
+  creeper: { leaves: 20, size: .28, stalk: .1, turn: .75, side: .24, droop: .6, blooms: { many: 5, wide: .03, flower: .012, petal: [.74, .8, .5], heart: [.5, .58, .3] } },
   hydrangea: { leaves: 28, size: .25, stalk: .07, turn: .95, side: .24, blooms: { many: 2, wide: .135, flower: .036, lace: true, petal: [.97, .97, .93], heart: [.84, .87, .62] } },
   // Its flowers hang in long clusters of their own.
   wisteria: { leaves: 15, size: .44, stalk: .02, turn: .95, side: .2, blooms: { many: 0, cluster: true, petal: [.86, .79, .96], heart: [.64, .49, .84] } }
@@ -133,11 +136,13 @@ export class Sheet {
 export const cells = 4
 /**
  * `fine` below 1 draws more and smaller leaves, for a card that stands for more of the crown.
+ * `tones` are colours for single leaves, each [share, its foot, its point], where one colour for all is not enough.
  * Four twigs in a square of two by two. Each starts in the middle of its left edge and points right. The first three
  * carry leaves, or flowers, and the last is bare. Leaves are pale and almost grey: a tree's material gives their colour.
  */
-export function* twigPixels(kind, size, fine, flowers, spent) {
-  const blooms = flowers && twigs[kind].blooms, dye = blooms ? rgb(flowers) : [1, 1, 1]
+export function* twigPixels(kind, size, fine, flowers, spent, tones) {
+  const blooms = flowers && twigs[kind].blooms, plainDye = blooms ? rgb(flowers) : [1, 1, 1], toned = tones && random(kind.length*389 + 7)
+  const pick = () => { let left = toned()*tones.reduce((sum, [share]) => sum + share, 0); return tones.find(([share]) => (left -= share) < 0) ?? tones[0] }
   const sheet = new Sheet(size), next = random(kind.length*977 + 41), plain = twigs[kind], t = { ...plain, leaves: round(plain.leaves/fine**(plain.sprigs ? 1.4 : 1.65)), size: plain.size*fine, stalk: plain.stalk*fine }, shape = outline(kind), veins = halves[kind].veins, half = size
   const wood = blooms ? [.4, .32, .25] : flowers ? [.2, .15, .1] : [.5, .42, .36]
   for (let cell = 0; cell < cells; cell++) {
@@ -159,6 +164,7 @@ export function* twigPixels(kind, size, fine, flowers, spent) {
       continue
     }
     const leaf = (x, y, angle, long, tone, pale) => {
+      const own = tones && pick(), dye = own ? rgb(own[1]) : plainDye, point = own && rgb(own[2])
       const c = cos(angle), s = sin(angle), px = half*long, squeeze = .72 + .28*next(), points = shape.map(([u, v]) => { const [X, Y] = at(x, y); return [X + (u*c - v*squeeze*s)*px, Y + (u*s + v*squeeze*c)*px] })
       const [X, Y] = at(x, y), thin = 1.1/px + .006, fold = next() < .5 ? 1 : -1
       // A darker rim under each leaf tells it from the one behind.
@@ -171,6 +177,8 @@ export function* twigPixels(kind, size, fine, flowers, spent) {
         // One half catches more light than the other, and the surface rises between the veins.
         const g = tone*(1 + .09*fold*(v > 0 ? 1 : -1) + .05*noise(a*.09, b*.09, cell))
         vein *= .6*(t.vein ?? 1)
+        // A turning leaf changes from its points and edges inwards. Its veins are paler, not greener.
+        if (own) { const k = smooth(.15, .7, hypot(u, v) + .25*noise(a*.05, b*.05, cell + 5)); return dye.map((d, j) => clamp(lerp(d, point[j], k)*g*(1 + .12*vein) + .1*vein)) }
         return [dye[0]*lerp(g*.97, g*1.13 + .05, vein), dye[1]*lerp(g, g*1.12 + .05, vein), dye[2]*lerp(g*(pale ? .9 : .78), g*.94, vein)]
       })
     }
@@ -219,7 +227,7 @@ export function* twigPixels(kind, size, fine, flowers, spent) {
       const own = each?.[twig], x = last ? .8 + .2*part : .12 + .86*(twig + (own?.at ?? 0)*(twig > 0))/sides, open = side*(t.turn*(1 - .35*x))*(own?.turn ?? 1), [sx, sy] = stem(x), out = last ? 0 : (t.side + .1)*(1.15 - .6*x)*(own ? own.long*lerp(.3, 1, part) : part)
       const way = open + (own ? own.bend*part : 0), p = [sx + cos(way)*out + loose*part*(next() - .5), sy + sin(way)*out + loose*part*(next() - .5)], on = k % 2 ? 1 : -1
       if (!last) sheet.line(at(sx, sy), at(...p), width*.6, width*.35, clip, wood)
-      list.push([...p, (last ? 0 : open) + on*(.75 - .4*part) + (.5 + 4*loose)*(next() - .5), t.size*(.78 + .4*next()), (.7 + .3*next())*(1 - .1*(k % 3 === 0))*(last ? 1 : own?.tone ?? 1), next() < .18])
+      list.push([...p, (last ? 0 : open) + on*(.75 - .4*part)*(t.droop ?? 1) + (.5 + 4*loose)*(next() - .5), t.size*(.78 + .4*next()), (.7 + .3*next())*(1 - .1*(k % 3 === 0))*(last ? 1 : own?.tone ?? 1), next() < .18])
     }
     // The leaves beneath are laid first, and are darker.
     list.sort((a, b) => a[4] - b[4])
@@ -246,7 +254,7 @@ export function* twigPixels(kind, size, fine, flowers, spent) {
       for (let j = 0; j < n; j++) { const a = 2.4*j + k, d = wide*sqrt((n - j)/n); bloom(c[0] + cos(a)*d, c[1] + sin(a)*d*.85, r, blooms.petal.map(v => v*(.86 + .14*(j/n))), blooms.heart) }
     }
   }
-  return sheet.pixels(flowers ? [.7, .68, .45] : [.72, .76, .6])
+  return sheet.pixels(flowers ? [.7, .68, .45] : tones ? rgb(tones[0][1]) : [.72, .76, .6])
 }
 
 // Bark: how many plates lie round one picture and above each other, how deep its furrows are, and its colours.

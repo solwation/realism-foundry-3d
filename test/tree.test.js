@@ -7,7 +7,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
 import { climber, leafLight, levels, seasons, shrub, tree, treeSteps } from '../src/tree.js'
 import { savedLeaves } from '../src/leaf-light.js'
-import { treeParts } from '../src/tree-parts.js'
+import { dressOf, treeParts } from '../src/tree-parts.js'
+import { halves, twigPixels } from '../src/tree-paint.js'
 import { climbers, kinds } from '../src/tree-shape.js'
 import { drain } from '../src/steps.js'
 
@@ -217,8 +218,10 @@ test('climbers dress by season', () => {
   const look = (species, season) => climber({ species, season, support: 'post', detail: 'light' }).leaves, hex = o => o.material.color.getHex()
   assert.equal(look('ivy', 'bare').name, 'Leaves')
   assert.equal(look('creeper', 'bare').name, 'Twigs')
-  const red = look('creeper', 'autumn').material.color
-  assert.ok(red.r > 3*red.g)
+  // Its picture is red, and the material adds nothing.
+  const { color, map } = look('creeper', 'autumn').material, sum = [0, 0, 0]
+  for (let i = 0; i < map.image.data.length; i += 4) if (map.image.data[i + 3] > 200) for (let k = 0; k < 3; k++) sum[k] += map.image.data[i + k]
+  assert.equal(color.getHex(), 0xffffff); assert.ok(sum[0] > 2*sum[1] && sum[0] > 2*sum[2], sum.join())
   assert.notEqual(hex(look('hydrangea', 'autumn')), hex(look('hydrangea', 'summer')))
   // Wisteria hangs its clusters beside the leaves.
   const d = look('wisteria', 'blossom').material.map.image.data
@@ -238,6 +241,33 @@ test('wisteria flowers in many long clusters that end in a thin tip, before its 
   const { data, width: n } = climber({ species: 'wisteria', season: 'blossom', support: 'post' }).leaves.material.map.image
   const wide = t => { const x = Math.round(n*(.5 + .5*t)); let rows = 0; for (let k = -6; k <= 6; k++) for (let y = n/2; y < n; y++) rows += data[4*(y*n + x + k) + 3] > 128; return rows/13/(n/2) }
   assert.ok(wide(.15) > .12 && wide(.15) > 1.3*wide(.5) && wide(.5) > 1.5*wide(.76), [.15, .5, .76].map(wide).join())
+})
+
+test('a creeper leaf has five pointed leaflets that lean towards its tip', () => {
+  const half = halves.creeper.edge, far = half.map(([x, y]) => Math.hypot(x, y)), tips = half.map((_, i) => i).filter(i => far[i] > (far[i - 1] ?? 0) && far[i] > (far[i + 1] ?? 0) && far[i] > .5)
+  assert.equal(tips.length, 3)
+  for (const i of tips) {
+    const [x, y] = half[i], [a, b] = half[i - 1], [c, d] = half[i + 1] ?? [a, -b], angle = Math.acos(((a - x)*(c - x) + (b - y)*(d - y))/Math.hypot(a - x, b - y)/Math.hypot(c - x, d - y))*180/Math.PI
+    assert.ok(angle < 40, `${i}: ${angle} degrees`); assert.ok(x > 0, `${i} points back`)
+  }
+})
+
+test('a creeper turns leaf by leaf, in crimson with burgundy, orange and green', () => {
+  for (const [size, fine] of [[256, 1], [128, .7]]) {
+    const { tones } = dressOf('creeper', 'autumn'), pixels = drain(twigPixels('creeper', size, fine, false, () => false, tones)), hues = [], dark = []
+    for (let i = 0; i < pixels.length; i += 4) {
+      const [r, g, b] = pixels.slice(i, i + 3), high = Math.max(r, g, b), d = high - Math.min(r, g, b)
+      // The leaves, and not the grey stalks between them or the gaps.
+      if (pixels[i + 3] < 255 || d < .45*high) continue
+      hues.push(60*(high === r ? (g - b)/d : high === g ? 2 + (b - r)/d : 4 + (r - g)/d)); if (high < 140) dark.push(i)
+    }
+    hues.sort((a, b) => a - b)
+    const at = t => hues[Math.floor(t*(hues.length - 1))], share = test => hues.filter(test).length/hues.length
+    assert.ok(at(.5) < 0 && at(.95) - at(.05) > 20, `${size}: ${[.05, .5, .95].map(at)}`)
+    assert.ok(share(h => h > 12) > .05 && share(h => h > 45) > .003 && dark.length > .05*hues.length, `${size}: ${share(h => h > 12)} orange, ${share(h => h > 45)} green, ${dark.length/hues.length} dark`)
+  }
+  // Only this one carries its colours in the picture.
+  for (const species of [...Object.keys(climbers), ...Object.keys(kinds)]) for (const season of Object.keys(seasons)) assert.equal(!!dressOf(species, season).tones, species === 'creeper' && season === 'autumn', `${species} ${season}`)
 })
 
 test('ivy is dark with a few pale new shoots, and a climbing hydrangea has flat heads', () => {
