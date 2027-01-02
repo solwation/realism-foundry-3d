@@ -375,12 +375,26 @@ export const shorts = {
     // draws so that later sounds on a shared sheet keep their takes.
     const offset = Math.round(at * rate), wall = (490 + 180 * random()) * pitch
     const settle = .007 + .009 * random(), grit = new Filter(rate, 'bandpass', 1300 + 800 * random(), 1)
+    // The impact excites a band of hoof wall resonances. Compensate for
+    // the wider passband at higher pitches and soften the loudest hits.
+    const hoof = new Filter(rate, 'bandpass', wall, 3.3), drive = 16 / Math.sqrt(pitch)
     for (let i = 0; i < Math.round(.08 * rate) - 3; i++) {
-      const t = i / rate
-      const weight = .17 * Math.sin(TAU * (110 - 350 * t) * pitch * t) * Math.exp(-39 * t)
-      const contact = .31 * Math.sin(TAU * wall * t * (1 - 1.7 * t)) * Math.exp(-43 * t)
-      const grains = grit.step(2 * random() - 1) * (.22 * Math.exp(-90 * t) + .29 * Math.exp(-200 * Math.abs(t - settle)))
+      const t = i / rate, noise = 2 * random() - 1, decay = Math.exp(-42 * t)
+      const weight = .132 * Math.sin(TAU * (110 - 350 * t) * pitch * t) * decay
+      const strike = hoof.step(noise) * drive
+      const contact = .44 * strike / (1 + Math.abs(strike)) * decay
+      const grains = grit.step(noise) * (.19 * Math.exp(-80 * t) + .23 * Math.exp(-140 * Math.abs(t - settle)))
       samples[offset + i] += smooth(t / .0035) * smooth((.08 - t) / .012) * (weight + contact + grains)
+    }
+    // Loose dirt slides a little further on some steps. Give the scrape
+    // its own random stream so it can outlast the impact.
+    const slide = seeded(Math.floor(settle * 1e8))
+    const start = offset + Math.round(2 * settle * rate), duration = .032 + .072 * slide(), level = .07 + .13 * slide()
+    const crest = .25 + .5 * slide(), dust = new Filter(rate, 'bandpass', 2100 + 800 * slide(), 1)
+    for (let i = 0; i < Math.round(duration * rate); i++) {
+      const u = i / (duration * rate)
+      const scrape = smooth(u / .15) * smooth((1 - u) / .7) * (.45 + smooth(1 - Math.abs(u - crest) / .24))
+      samples[start + i] += level * scrape * dust.step(2 * slide() - 1)
     }
   },
   'pony-shuffle'(samples, rate, random, at) {

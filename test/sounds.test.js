@@ -205,10 +205,22 @@ test('a hoof on dirt has a brief, varying contact above the low thud', () => {
         if (power > strongest) { peak = hz; strongest = power }
       }
       assert.ok(peak >= 400 * pitch && peak <= 700 * pitch)
+      // No single 25 Hz bin should dominate the knock. A little grit
+      // continues into the second 40 ms as the hoof settles.
+      assert.ok(strongest < contact / 3)
+      assert.ok(band(x, rate, .04, 1400, 3200) > contact * .001)
       peaks.push(peak)
     }
     assert.ok(Math.max(...peaks) - Math.min(...peaks) >= 50)
   }
+})
+
+test('loose grit outlasts some hoof strikes on a walk', () => {
+  const tails = Array.from({ length: 9 }, (_, i) => {
+    const { channels: [x], rate } = sound('pony-step', {}, i + 1)
+    return loud(x.subarray(Math.round(.09 * rate)))
+  })
+  assert.ok(Math.max(...tails) > .001 && Math.min(...tails) < .0001)
 })
 
 test('a pony snort holds one breath through the pulses and varies its release', () => {
