@@ -106,7 +106,8 @@ async function use(path) {
     }
     for (const lib of modules) {
       if (!Object.keys(lib).length) throw Error('Empty module')
-      for (const kind of kinds) if (typeof lib[kind] === 'function') {
+      // The Christmas tree's own drawing step is called tree too, and is not the recipe.
+      for (const kind of kinds) if (typeof lib[kind] === 'function' && !lib.addSprays) {
         let meshes = 0
         const { root } = lib[kind]()
         if (kind === 'espresso') {

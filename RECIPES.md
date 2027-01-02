@@ -5535,6 +5535,52 @@ jacket use 0.68 to 0.8. Supply an sRGB integer, a scale from 0.55 to 1.1 and low
 detail. The default scale is 1 and detail is high. The low setting keeps
 the same cuts with fewer folds and simpler hardware.
 
+## Broadleaf trees
+
+Sync `tree` and import `tree` from `tree.js`. The origin is the middle of the trunk's foot, on the
+ground. Saved examples are `examples/tree-maple.glb`, `tree-linden.glb`, `tree-oak.glb`,
+`tree-birch.glb`, `tree-cherry.glb` and `tree-bare.glb`.
+
+```js
+const { root, wood, leaves, skeleton, crown } = tree({ species: 'oak', season: 'autumn', height: 11, detail: 'light' })
+```
+
+| Option | Choices |
+| --- | --- |
+| `species` | `maple` (default), `linden`, `oak`, `birch`, `cherry`, `youngMaple` |
+| `season` | `bud`, `blossom`, `spring`, `summer` (default), `autumn`, `bare` |
+| `height` | 2–30 m, 9 by default. The crown's width follows it |
+| `spread`, `girth` | The crown's width and the trunk's thickness beside the usual |
+| `seed` | Another tree of the same species |
+| `detail` | `full` (default) near the viewer, `light` from about 15 m, `far` from about 50 m |
+
+Every level and season of a seed has the same limbs, so one can take over from another and a tree
+only changes its clothes through the year. Each tree is two draws.
+
+| A 10 m maple | Wood | Leaves | Pictures, leaves and bark |
+| --- | ---: | ---: | --- |
+| full | about 12,000 triangles | 16,000 | 1024² and 512 × 1024 |
+| light | 1,700 | 3,800 | 512² and 256 × 512 |
+| far | 130 | 680 | 256² and 128 × 256 |
+
+An oak has the most wood: 18,000, 3,900 and 520. The first tree of a species also paints its pictures
+and takes one to two seconds at full, half a second at light. The next ones take 0.05–0.25 seconds.
+`treeSteps(options, spent)` spreads that over frames and returns the same tree, as [for a dog](#move-a-dog).
+
+For a street or a wood, make a few seeds of each species once and place them as instances of
+`wood.geometry` and `leaves.geometry`, turned and scaled a little. The leaves' picture is almost
+grey and `leaves.material.color` tints it, so an instance colour can vary them.
+
+- `skeleton` lists the limbs as `{ from, to, r0, r1, trunk }` in metres, from the ground up. Use it for
+  animals that climb or perch, and for collision with the trunk.
+- `crown` gives `bottom`, `top` and the `radius` that nine tenths of the leaves are within.
+- `leafLight(material, amount)` lets light through the leaves. `tree` has done it already. Use it on
+  a material of your own after any change to its shader. A GLB has no such light, so its leaves are plainer.
+- Wind is the host's. Move the leaves and the twigs a little, and the trunk hardly.
+
+Crown forms, bark, leaves and heights are estimates of ordinary trees, not measured ones. A twig with
+its leaves is one curved card, so look at single leaves from half a metre or more.
+
 ## European hedgehog
 
 Sync `hedgehog` and import `hedgehog` from `hedgehog.js`. The origin is on the ground, with

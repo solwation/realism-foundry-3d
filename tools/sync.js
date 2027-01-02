@@ -63,6 +63,7 @@ const catalog = {
   hedgehog: ['hedgehog.js', 'hedgehog-body.js', 'hedgehog-coat.js', 'implicit.js', 'fur.js', 'noise.js', 'steps.js'],
   sandToys: ['sand-toys.js', 'moulded.js', 'metalwork.js', 'finishes.ts'],
   earthworm: ['earthworm.js', 'noise.js'],
+  tree: ['tree.js', 'tree-shape.js', 'tree-paint.js', 'noise.js', 'fur.js', 'steps.js'],
   dugTurf: ['dug-turf.js', 'noise.js'],
   bird: ['bird.js'],
   duck: ['duck.js', 'duck-body.js', 'duck-plumage.js', 'duck-rig.js', 'noise.js', 'steps.js'],

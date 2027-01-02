@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm, drink, fine, fireworks, tights, rain, glass, cycle, voice }
+const cases = { timber, body, palm, drink, fine, fireworks, tights, rain, glass, cycle, voice, leaves }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -446,6 +446,17 @@ async function cycle({ T, gpu, difference, drawn }) {
   return rows
 }
 
+async function leaves({ T, gpu, against }) {
+  const { leafLight } = await import('/src/tree.js'), rows = [], colour = [.3, .5, .2], amount = .55
+  for (const [what, z] of [['behind', -1], ['in front', 1]]) {
+    const sun = new T.DirectionalLight(0xffffff, 2), make = () => new T.MeshStandardMaterial({ color: new T.Color(...colour), roughness: 1, side: T.DoubleSide })
+    sun.position.z = z
+    const draw = m => gpu([sun, new T.Mesh(new T.PlaneGeometry(.15, .08), m)]), plain = draw(make()), lit = draw(leafLight(make(), amount))
+    const through = z < 0 ? [1.05, 1.1, .6].map((k, i) => colour[i]*k*amount*2/Math.PI) : [0, 0, 0]
+    rows.push(['light through a leaf with the sun ' + what, against(lit.map((v, i) => v - plain[i]), .0005, (x, y) => Math.abs(x) < .05 && Math.abs(y) < .03 ? through : null), .002])
+  }
+  return rows
+}
 async function glass({ T, gpu, against }) {
   const { glass } = await import('/src/objects.js')
   const rows = [], pixel = .0005, { root } = glass({ shape: 'beerMug' })
