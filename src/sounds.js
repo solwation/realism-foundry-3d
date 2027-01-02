@@ -1,5 +1,5 @@
 import { calls, doorShut, shorts as moments, stepSurfaces } from './short-sounds.js'
-import { chunk, cyclic, each, Filter, glug, lerp, ring, room, sawWave, seeded, smooth, soften, squareWave, TAU } from './sound-parts.js'
+import { chunk, cyclic, each, Filter, glug, lerp, puff, ring, room, sawWave, seeded, smooth, soften, squareWave, TAU } from './sound-parts.js'
 import { brittle, homely, paperMoves } from './home-sounds.js'
 import { alarm, bangs, engine, fire, fireworkStages, machineLoop, machines } from './machine-sounds.js'
 import { drain, never } from './steps.js'
@@ -562,14 +562,29 @@ const makers = {
   *rinse({ seconds }, random, rate, spent) {
     // The water off the glass as it is lifted.
     const tail = .15, samples = new Float32Array(Math.round((seconds + tail) * rate))
-    const spray = new Filter(rate, 'bandpass', 3200, .7), glass = new Filter(rate, 'bandpass', 1100, 3), spatter = new Filter(rate, 'lowpass', 1600)
-    const drift = random() * TAU
+    const spray = new Filter(rate, 'bandpass', 5600, .85), glass = new Filter(rate, 'bandpass', 1100, 3), spatter = new Filter(rate, 'lowpass', 1600)
+    // The jets hit different parts of the glass as it turns.
+    const interval = Math.round(rate * .02)
+    let strength = 1, target = 1
     yield* each(samples.length, i => {
-      const t = i / rate, envelope = smooth(t / .03) * smooth((seconds + .02 - t) / tail)
-      const x = random() * 2 - 1, wobble = 1 + .08 * Math.sin(TAU * 7 * t + drift)
-      samples[i] = envelope * wobble * (.07 * spray.step(x) + .035 * glass.step(x) + .03 * spatter.step(random() * 2 - 1))
+      const t = i / rate, envelope = smooth(t / .02) * smooth((seconds + .012 - t) / .025)
+      if (i % interval === 0) target = .72 + .56 * random()
+      strength += (target - strength) * .006
+      const x = random() * 2 - 1
+      samples[i] = envelope * strength * (.043 * spray.step(x) + .043 * glass.step(x) + .034 * spatter.step(random() * 2 - 1))
     }, spent)
-    yield* soften(samples, rate, spent)
+    // The valve shuts at lift. Only water already on the glass can fall after that.
+    for (let at = .016; at < seconds; at += .004 + .014 * random()) {
+      ring(samples, rate, at, 720 + 2750 * random() ** 2, .002 + .004 * random(), .068 * random())
+      if (spent()) yield
+    }
+    for (let delay = 0; delay < .1; delay += .001 + (.006 + delay * .12) * random()) {
+      const level = .115 * (1 - delay / .11)
+      const hz = 850 + 3100 * random()
+      puff(samples, rate, random, seconds + delay, hz, 2, .006, level, .039)
+      ring(samples, rate, seconds + delay, hz, .0035, .15 * level)
+      if (spent()) yield
+    }
     return { channels: [samples] }
   },
 
