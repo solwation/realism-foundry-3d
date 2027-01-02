@@ -1244,3 +1244,17 @@ test('the induction hob whistles more softly than its low buzz', () => {
     assert.ok(whistle > .15 * buzz && whistle < .7 * buzz)
   }
 })
+
+test('the toaster timer alternates two mechanical ticks over the same hum', () => {
+  for (const seed of [1, 7, 13, 16]) {
+    const { channels: [x], rate } = sound('kitchen', { appliance: 'toaster' }, seed)
+    for (let side = 0; side < 2; side++) {
+      let high = 0, low = 0
+      for (let t = side / 2; t < 20; t++) {
+        high += band(x, rate, t, 3140, 3140)
+        low += band(x, rate, t, 2810, 2810)
+      }
+      assert.ok(side === 0 ? high > 4 * low : low > 4 * high)
+    }
+  }
+})

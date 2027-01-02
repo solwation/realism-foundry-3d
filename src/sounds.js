@@ -332,7 +332,13 @@ function* kitchen({ appliance }, random, rate, spent) {
   }
   if (toaster) {
     const { noise } = calls(samples, rate, random, 0, .4)
-    for (let t = 0; t < sounds.kitchen.length; t += .5) noise(t, .012, 4000, 1, .07, .001, 'highpass')
+    for (let t = 0; t < sounds.kitchen.length; t += .5) {
+      // The escapement catches on alternate sides, then the case rings briefly.
+      noise(t, .012, 4000, 1, .041, .001, 'highpass')
+      noise(t + .006, .012, 3600, 1, .052, .001)
+      ring(samples, rate, t, Number.isInteger(t) ? 3140 : 2810, .011, .009)
+      ring(samples, rate, t + .003, 1500, .008, .005)
+    }
   }
   return { channels: [samples] }
 }
