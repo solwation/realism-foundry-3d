@@ -134,9 +134,26 @@ export const shorts = {
     const { tone, noise } = calls(samples, rate, random, at)
     const open = cue.endsWith('-open')
     if (cue.startsWith('oven-')) {
-      tone(0, .32, open ? 340 : 260, open ? 220 : 380, .0225, 'saw')
-      noise(.38, .06, 700, 1, .27, .005, 'lowpass')
-      tone(.38, .08, 120, 70, .162)
+      // The bottom hinge turns through 88 degrees in 1 / 2.2 seconds. Take the timing draw from the 60 ms impact to preserve later shots.
+      const first = random(), hinge = seeded(first * 0x100000000)
+      const stop = .455, slide = calls(samples, rate, hinge, at)
+      for (let i = 0; i < 10; i++) {
+        const t = (i + hinge()) / 10
+        slide.noise(.38 * t, .11, 480 + 390 * (open ? 1 - t : t), 1.6, .025 + .04 * hinge(), .014)
+      }
+      const touch = at + (open ? .018 : .33) + .026 * first
+      knock(samples, rate, hinge, touch, 2300, .012, .12)
+      ring(samples, rate, touch, 410, .031, .031)
+      noise(stop, .06 - 1 / rate, open ? 2700 : 920, 1, open ? .092 : .218, .002, 'lowpass')
+      const end = at + stop
+      ring(samples, rate, end, 185 + 20 * hinge(), .033, open ? .035 : .024, .002)
+      ring(samples, rate, end, open ? 285 : 146, .029, open ? .054 : .074)
+      ring(samples, rate, end, open ? 970 : 380, .018, .029)
+      for (let i = 1; i <= 3; i++) {
+        const t = end + .033 * i + .012 * hinge()
+        knock(samples, rate, hinge, t, 3400, .008, (open ? .17 : .077) / i)
+        ring(samples, rate, t, 1460, .022, (open ? .017 : .006) / i)
+      }
     } else if (cue === 'microwave-open' || cue === 'microwave-shut') {
       // The first click releases the hooks. On closing, the host skips up to 420 ms of travel.
       const first = random(), latch = seeded(first * 0x100000000)

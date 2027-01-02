@@ -1150,3 +1150,17 @@ test('the microwave latch moves in stages and the bell rings out inside the host
     assert.equal(loud(part(bell, .72, .9)), 0)
   }
 })
+
+test('the oven opens against a rattling stop and shuts against the frame at full travel', () => {
+  for (let seed = 1; seed <= 16; seed++) {
+    const cue = name => sound('kitchen-cue', { cue: name }, seed).channels[0]
+    const open = cue('oven-open'), shut = cue('oven-shut'), rate = sounds['kitchen-cue'].rate
+    const part = (x, a, b) => x.subarray(Math.round(a * rate), Math.round(b * rate))
+    for (const x of [open, shut]) {
+      assert.ok(loud(part(x, .12, .29)) > .0005)
+      assert.ok(loud(part(x, .455, .49)) > 2 * loud(part(x, .375, .41)))
+    }
+    assert.ok(bright(part(open, .455, .5)) > bright(part(shut, .455, .5)))
+    assert.ok(loud(part(open, .52, .6)) > loud(part(shut, .52, .6)))
+  }
+})
