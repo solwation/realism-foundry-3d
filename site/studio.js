@@ -72,14 +72,14 @@ import { library as browser, newest, readView, sorts, writeView } from './search
 import { arrange, swatchesOf, switchOf } from './site/settings.js'
 import { swedish } from './swedish.js'
 import { choiceName, kindName, language, nameOf, t } from './site/words.js'
-import { changelogDialog, historyOf, recentReleases, recentState, states } from './site/changelog.js'
+import { changelogDialog, historyOf, newestFirst, recentReleases, recentState, states } from './site/changelog.js'
 
 const $ = id => document.getElementById(id)
 /** What a saved model is called. */
 const modelName = entry => language === 'sv' && swedish[entry.path?.match(/([^/]+)\.glb$/i)?.[1]]?.name || entry.name
 const canvas = document.querySelector('#stage canvas'), status = $('status')
 const factories = {clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
-let releases = [], changes = null
+let releases = [], changes = null, places = null
 // A model starts from a saved one, its origin. It is active for as long as nothing in it has been changed.
 let catalog, kind, params, root, active, origin = null, renderer, close = false, photoSkin = null, contextLost = false
 const camera = new T.PerspectiveCamera(36, 1, .001, 80)
@@ -1273,7 +1273,7 @@ async function start() {
   function filter(step = false) {
     const view = { query: search.value, category, section, tags, sort: sort.value, animated: animatedOnly, recent: recent.value }
     const { found, counts, left, wide: all } = browse(view, entry => (!animatedOnly || hasAnimation(entry)) &&
-      (!recent.value || !releases.length || (recent.value === 'any' ? recently.has(entry) : recently.get(entry) === recent.value)), recently)
+      (!recent.value || !releases.length || (recent.value === 'any' ? recently.has(entry) : recently.get(entry) === recent.value)), places)
     sort.options[0].text = t(search.value.trim() ? sorts.best : newest)
     filtered = found.map(lib.get)
     missing = left
@@ -1566,6 +1566,7 @@ async function start() {
     releases = list
     changes = changelogDialog($('changelog'), releases, kindName)
     if (!releases.length) return
+    places = new Map(newestFirst(releases, catalog.saved).map((entry, i) => [entry, i]))
     for (const entry of catalog.saved) {
       const state = recentState(releases, entry)
       if (state) recently.set(entry, state)

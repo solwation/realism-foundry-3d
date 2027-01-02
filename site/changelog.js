@@ -30,6 +30,17 @@ export function recentState(releases, entry) {
   return states[rank[Math.min(...found)]] ? rank[Math.min(...found)] : null
 }
 
+/** The saved models with the new ones first, then the changed, then the rest. The latest comes first, and the order of saved decides between equals. */
+export function newestFirst(releases, saved) {
+  const recent = releases.slice(0, recentReleases), place = new Map(saved.map(entry => {
+    const state = recentState(releases, entry), own = historyOf(recent, entry).filter(({ state }) => states[state])
+    if (!state) return [entry, 2*recentReleases]
+    const { version } = state === 'new' ? own.at(-1) : own[0]
+    return [entry, (state === 'new' ? 0 : recentReleases) + recent.findIndex(release => release.version === version)]
+  }))
+  return saved.toSorted((a, b) => place.get(a) - place.get(b))
+}
+
 /** A commit's title without its prefix and issue, and the number of that issue. */
 export function titleOf(text) {
   const [, title, issue] = /^(?:\w+: )?(.*?)(?: \(#(\d+)\))?$/.exec(text)

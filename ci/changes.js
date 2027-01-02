@@ -50,9 +50,9 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   await page.reload()
   await page.waitForFunction(count => document.querySelectorAll('#saved button').length === count, Math.min(names('jug').length, DEFAULT_PAGE_SIZE))
   await page.click('#clear')
-  // The clock and the jug both count as changed and keep the catalog's order.
-  const place = ({ kind }) => kind === 'bell' ? 0 : ['clock', 'jug'].includes(kind) ? 1 : 2
-  assert.deepEqual(await readPages(page, catalog.saved.length), [0, 1, 2].flatMap(n => catalog.saved.filter(entry => place(entry) === n)).map(({ name }) => name))
+  // The clock changed after the jug.
+  const place = ({ kind }) => ({ bell: 0, clock: 1, jug: 2 })[kind] ?? 3
+  assert.deepEqual(await readPages(page, catalog.saved.length), [0, 1, 2, 3].flatMap(n => catalog.saved.filter(entry => place(entry) === n)).map(({ name }) => name))
   assert.equal(await page.locator('#sort option:checked').textContent(), 'New first')
   await page.fill('#search', 'clock')
   assert.equal(await page.locator('#sort option:checked').textContent(), 'Best match')

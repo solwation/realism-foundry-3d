@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { catalog, choicesOf, studioPart } from './cases.js'
 import { readPages } from './library-pages.js'
 import { DEFAULT_PAGE_SIZE } from '../site/library.js'
-import { recentState } from '../site/changelog.js'
+import { newestFirst } from '../site/changelog.js'
 import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
 import { checkChanges } from './changes.js'
@@ -262,8 +262,7 @@ async function check(browser, base, view) {
     await page.waitForFunction(() => document.getElementById('stage').getAttribute('aria-busy') === 'false')
     assert.equal(initialGlbs.length, 0, 'library browse must make zero .glb requests before selection')
     const releases = await (await fetch(new URL('/changelog.json', base))).json()
-    const rank = entry => ['new', 'added', 'changed'].indexOf(recentState(releases, entry))
-    const ordered = [...catalog.saved.filter(e => rank(e) === 0), ...catalog.saved.filter(e => rank(e) > 0), ...catalog.saved.filter(e => rank(e) < 0)], everything = ordered.map(entry => entry.name)
+    const ordered = newestFirst(releases, catalog.saved), everything = ordered.map(entry => entry.name)
     const allCards = () => readPages(page, everything.length)
     assert.deepEqual(await allCards(), everything, 'the new come first, then the changed, then the rest in catalog order')
     assert.equal(initialGlbs.length, 0, 'paging must not load a model')
