@@ -154,6 +154,37 @@ test('the surface leans, sinks and ages, and the drink never leaves its foam or 
   assert.equal(drink().root.getObjectByName('Foam').geometry.attributes.drinkPart, undefined)
 })
 
+test('pieces of ice lie tumbled and clear of each other, from a full glass to an empty one', () => {
+  for (const [glass, ice, iceSize] of [['highball', 4, .026], ['highball', 5, .022], ['tumbler', 3, .025], ['default', 5, .025], ['mixing', 5, .03]]) {
+    const { root, live } = drink({ glass, ice, iceSize, top: 'none', segments: 24 }), update = live({ detail: 'light' })
+    const blocks = Array.from({ length: ice }, (_, i) => root.getObjectByName('Ice-' + (i + 1)))
+    // How far the face nearest to the sky leans.
+    const lean = m => Math.acos(Math.max(...[0, 1, 2].map(i => Math.abs(new Vector3().setComponent(i, 1).applyQuaternion(m.quaternion).y)))) * 180 / Math.PI
+    const high = blocks.toSorted((a, b) => b.position.y - a.position.y)
+    assert.ok(lean(high[0]) < 7, `${glass}: the top piece floats nearly flat`)
+    if (glass === 'highball') for (const m of high.slice(-2)) assert.ok(lean(m) > 11, `${glass}: a piece held down leans, ${lean(m)}`)
+    for (const level of [1, .6, .3, 0]) {
+      update(0, { tilt: [0, 0], level })
+      for (const m of blocks) m.updateMatrix()
+      for (const a of blocks) for (const b of blocks) if (a !== b) {
+        const to = b.matrix.clone().invert().multiply(a.matrix), at = a.geometry.attributes.position, p = new Vector3()
+        for (let i = 0; i < at.count; i++) {
+          p.fromBufferAttribute(at, i).applyMatrix4(to)
+          assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > .9 * iceSize / 2, `${glass} at ${level}: two pieces share a place`)
+        }
+      }
+    }
+  }
+})
+
+test('the still ice is clear: cloudy in the middle, and without a pale frame', () => {
+  for (const colour of ['#dce6e2', '#a8500a', '#2a0f05']) {
+    const { data, width } = drink({ glass: 'tumbler', colour, top: 'none', ice: 1 }).root.getObjectByName('Ice core 1').material.map.image
+    const light = keep => { let sum = 0, n = 0; for (let i = 0; i < width * width; i++) { const d = Math.max(Math.abs(2 * (i % width + .5) / width - 1), Math.abs(2 * (Math.floor(i / width) + .5) / width - 1)); if (keep(d)) { sum += data[4 * i] + data[4 * i + 1] + data[4 * i + 2]; n++ } } return sum / n }
+    assert.ok(light(d => d < .25) > 1.1 * light(d => d > .85), colour)
+  }
+})
+
 test('ice floats with the surface and rests on the floor of an emptied glass', () => {
   const { root, level, live } = drink({ glass: 'tumbler', top: 'none', ice: 3, garnish: 'cherry' }), update = live(), ice = root.getObjectByName('Ice-1'), high = ice.position.y, cherry = root.getObjectByName('Cherry')
   update(0, { tilt: [0, 0] })

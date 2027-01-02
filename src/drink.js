@@ -247,33 +247,71 @@ function iceBlock(size, fine, seed, mapped = false) {
   return sheets
 }
 
-/** Where each block lies: in rings round a wide glass, one on another in a narrow one. It floats, or rests on the floor. */
+const SIGNS = Array.from({ length: 8 }, (_, k) => new Vector3(k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1))
+/** How far over the middle of block `b` that of `a` must be for them to clear each other, there and any higher. */
+function clearance(a, b) {
+  const x = a.x - b.x, z = a.z - b.z, axes = [...a.axes, ...b.axes]
+  let least = Infinity
+  for (const u of a.axes) for (const v of b.axes) axes.push(new Vector3().crossVectors(u, v))
+  for (const axis of axes) {
+    const size = axis.length()
+    if (size < 1e-4) continue
+    const reach = .95 * a.half * [...a.axes, ...b.axes].reduce((sum, v) => sum + abs(axis.dot(v)), 0), up = axis.y < 0 ? -1 : 1, flat = up * (axis.x * x + axis.z * z)
+    if (abs(axis.y) > 1e-4 * size) least = min(least, max(0, (reach - flat) / abs(axis.y)))
+    else if (abs(flat) >= reach) return 0
+  }
+  return least
+}
+
+/**
+ * Where each block lies, the lowest first: in rings round a wide glass, one over another in a narrow one. The uppermost
+ * float nearly flat, and those that they hold down lean every way against the wall and each other. It floats, or rests on
+ * the floor.
+ */
 function iceSpots(count, size, { floor, rim, radius }, level) {
   const h = size / 2
   // The narrowest place that they reach.
   const low = max(floor + .3 * size, level - size * (.9 + 1.03 * (count - 1))), inner = min(...Array.from({ length: 12 }, (_, i) => radius(mix(low, max(level, floor + size), i / 11))))
   if (sqrt(2) * h > inner) throw RangeError('The ice is too large for this glass. Lower iceSize.')
-  const off = inner - .63 * size, random = chance(57)
+  const off = inner - .63 * size
   let ring = 1
   if (off > h * 1.02) { ring = 2; for (let m = 3; m <= 5; m++) if (2 * (off - h) * Math.tan(PI / m) > size * .98) ring = m }
   ring = min(ring, count)
-  const layers = Math.ceil(count / ring), spots = []
-  for (let i = 0; i < count; i++) {
-    const layer = Math.floor(i / ring), way = ring > 1 ? i % ring * TAU / ring + .5 + layer * PI / ring : 2.4 * i
-    const out = ring > 1 ? off : count === 1 ? min(.0015, inner - sqrt(2) * h) : max(0, inner - .72 * size) * .5, top = layer === layers - 1
-    const lean = top ? .1 : .03, turn = new Quaternion().setFromEuler(new Euler(lean * (random() - .5) * 2, (ring > 1 ? way : .9 * i + .3) + .16 * (random() - .5), lean * (random() - .5) * 2))
-    // Under the surface as it floats, and over the floor as it rests.
-    const under = .75 * h + 2.05 * h * (layers - 1 - layer) + (top ? .16 * h * (i % 3) : 0), x = out * sin(way), z = out * cos(way)
-    let rest = h + .0003 + 2.05 * h * layer
-    // A round bottom holds the lowest ones up: every corner clears the wall.
-    const corners = Array.from({ length: 8 }, (_, k) => new Vector3(k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1).multiplyScalar(.95 * h).applyQuaternion(turn))
-    while (rest < 4 * size && corners.some(c => hypot(x + c.x, z + c.z) > radius(floor + rest + c.y))) rest += .0004
-    if (layer) rest = max(rest, spots[i - ring].rest + 2.05 * h)
-    spots.push({ x, z, under, rest, turn, half: h })
+  const layers = Math.ceil(count / ring)
+  // Leaning blocks take more height. Where the glass has no room for that they lie flatter.
+  for (const ease of [1, .5, 0]) {
+    const random = chance(57), spots = Array(count)
+    for (let i = count - 1; i >= 0; i--) {
+      const layer = Math.floor(i / ring), top = layer === layers - 1, lean = ease * (top ? .03 + .07 * random() : .22 + .2 * random())
+      const base = ring > 1 ? i % ring * TAU / ring + .5 + layer * PI / ring : 2.4 * i, own = .75 * h + (top ? .16 * h * ((count - 1 - i) % 3) : 0)
+      let best = null
+      // Of several ways that it can lie, the one that lets it rise the highest.
+      for (let k = 0; k < 24; k++) {
+        const jitter = k ? random() - .5 : 0, way = base + (ring > 1 ? .24 : 2) * jitter, tip = k || !top ? random() * TAU : 0
+        const turn = new Quaternion().setFromAxisAngle(new Vector3(cos(tip), 0, sin(tip)), lean).multiply(new Quaternion().setFromAxisAngle(UP, (ring > 1 ? way : .9 * i + .3) + (k ? .3 * (random() - .5) : 0)))
+        const corners = SIGNS.map(c => c.clone().multiplyScalar(.95 * h).applyQuaternion(turn)), dx = sin(way), dz = cos(way)
+        const fits = min(...corners.map(c => { const b = c.x * dx + c.z * dz, free = b * b + inner * inner - c.x * c.x - c.z * c.z; return free < 0 ? -1 : sqrt(free) - b })) - .0004
+        if (fits < 0) continue
+        const out = ring > 1 ? min(off, fits) : count === 1 ? min(.0015, fits) : fits * (top ? .5 : .9)
+        const spot = { x: out * dx, z: out * dz, turn, half: h, corners, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(v => new Vector3(...v).applyQuaternion(turn)) }
+        spot.under = max(own, ...spots.slice(i + 1).map(s => s.under + clearance(s, spot)))
+        if (!best || spot.under < best.under - 1e-9) best = spot
+      }
+      if (!best) break
+      best.tall = max(...best.corners.map(c => c.y))
+      best.wide = max(...best.corners.map(c => hypot(best.x + c.x, best.z + c.z)))
+      spots[i] = best
+    }
+    if (!spots[0]) continue
+    for (const [i, s] of spots.entries()) {
+      s.rest = max(s.tall + .0003, ...spots.slice(0, i).map(b => b.rest + clearance(s, b)))
+      // A round bottom holds the lowest ones up: every corner clears the wall.
+      while (s.rest < 4 * size && s.corners.some(c => hypot(s.x + c.x, s.z + c.z) > radius(floor + s.rest + c.y))) s.rest += .0004
+    }
+    const highest = max(...spots.map(s => max(level - s.under, floor + s.rest) + s.tall))
+    if (highest <= rim + .6 * size) return { spots, inner, top: highest, room: ring > 2 ? off - h * 1.08 : 0 }
   }
-  const highest = max(...spots.map(s => max(level - s.under, floor + s.rest))) + h
-  if (highest > rim + .6 * size) throw RangeError('The ice stands too high in this glass. Use fewer or smaller pieces, or a taller glass.')
-  return { spots, inner, top: highest, room: ring > 2 ? off - h * 1.08 : 0 }
+  throw RangeError('The ice stands too high in this glass. Use fewer or smaller pieces, or a taller glass.')
 }
 
 const PEEL = { lime: 0x4f8a1e, lemon: 0xf2c21a, orange: 0xe87a12 }, PITH = 0xf3efd2
@@ -709,7 +747,7 @@ export function drink(options = {}) {
     const share = clamp((now - floor) / (level - floor)), melt = .62 + .38 * share, steep = hypot(x, z)
     let slack = Infinity
     for (const b of blocks) {
-      const y = max(now - b.under * melt, floor + b.rest * melt), reach = (hypot(b.x, b.z) + b.half * 1.25) * melt
+      const y = max(now - b.under * melt, floor + b.rest * melt), reach = b.wide * melt
       slack = min(slack, radius(clamp(y - .6 * b.half * melt, floor, rim)) - reach, radius(clamp(y + .8 * b.half * melt, floor, rim)) - reach)
     }
     const slide = steep > 1e-6 ? min(.04 * steep, max(0, slack)) / steep : 0

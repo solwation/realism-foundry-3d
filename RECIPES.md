@@ -2410,7 +2410,7 @@ npm run make -- drink irish.glb '{"glass":"irish","colour":"#1a0a05","top":"crea
 | foam, foamColour | from `top` | 0–0.04, `#rrggbb` | Its thickness and colour |
 | coarse | 0.4 | 0–1 | From fine, even foam to large bubbles |
 | age | 0 | integer 0–600 | Seconds that a `head` has stood. It sinks to 40% at the least and leaves lacing on the glass. |
-| ice, iceSize | 0, 0.025 | 0–5, 0.015–0.045 | Blocks of ice. A RangeError says when they do not fit. |
+| ice, iceSize | 0, 0.025 | 0–5, 0.015–0.045 | Blocks of ice. The uppermost float nearly flat, those below lean against the wall. Two abreast need `iceSize` under .4 of the inner width: .022 in a highball. A RangeError says when they do not fit. |
 | garnish | none | limeWheel, orangeSlice, limeTwist, lemonTwist, orangeTwist, cherry, berries, beans, brownSugar | Citrus sits on the rim of a glass, not of a cup. Brown sugar needs cream, foam or milk to lie on. The beans are the shared [bean](#espresso-machine-grinder-and-milk-jug). |
 | frost | 0 | 0–1 | Dew on the outside of a glass |
 | segments | 64 | 12–256 | Steps around. Under 48 the foam, garnish, ice and textures are lighter too: use 32 on a phone. |
@@ -2502,8 +2502,8 @@ static details. The live shader has no extra geometry for the waterline.
 | Saved recipe | Triangles | GLB bytes | Build ms |
 | --- | ---: | ---: | ---: |
 | Beer | 9,032 / 23,740 | 298,316 / 855,616 | 16.6 / 30.5 |
-| Whisky on ice | 5,960 / 14,864 | 147,056 / 326,808 | 7.1 / 15.7 |
-| Long drink with lime | 9,808 / 24,204 | 279,156 / 651,632 | 9.8 / 19.2 |
+| Whisky on ice | 5,960 / 14,864 | 146,296 / 326,044 | 6.9 / 10.8 |
+| Long drink with lime | 10,408 / 26,172 | 286,592 / 676,712 | 9.0 / 20.5 |
 | Irish coffee | 8,288 / 20,384 | 238,448 / 630,328 | 6.1 / 18.8 |
 
 `sloshing()`, `headLeft(seconds, coarse)` and `dewed(seconds)` give the motion and the ageing

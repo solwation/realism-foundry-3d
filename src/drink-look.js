@@ -237,9 +237,10 @@ export function iceTexture(tint = new Color()) {
     const d = hypot(x, y), vein = .75 + .25 * sin(x * 11 + 4 * sin(y * 5)) * cos(3 * y)
     const crack = abs(.6 * x + .35 * y + .12 * sin(x * 6) - .25)
     const cloudy = exp(-d * d * 5) * vein + .48 * (1 - smooth(crack, 0, .045)) * (1 - smooth(d, .5, 1))
-    const edge = smooth(max(abs(x), abs(y)), .72, 1)
-    const v = clamp(.13 + .045 * sin(x * 8 + sin(y * 6)) + .44 * cloudy + .29 * edge)
-    through.copy(tint).lerp(clear, clamp(.18 + cloudy + .6 * edge)).multiplyScalar(v).convertLinearToSRGB()
+    // Clear ice has the colour of the drink behind it. Only its cut edges draw a line.
+    const edge = smooth(max(abs(x), abs(y)), .9, 1)
+    const v = clamp(.3 + .03 * sin(x * 8 + sin(y * 6)) + .5 * cloudy - .08 * edge)
+    through.copy(tint).lerp(clear, clamp(.1 + .75 * cloudy + .1 * edge)).multiplyScalar(v).convertLinearToSRGB()
     data.set([round(255 * through.r), round(255 * through.g), round(255 * through.b), 255], i * 4)
   }
   return texture('ice', size, size, data, { colour: true, repeat: false })
