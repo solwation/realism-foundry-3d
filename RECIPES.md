@@ -652,7 +652,7 @@ spoon, glass, jigger and shaker.
 | Recipe | Size and options | Placement |
 | --- | --- | --- |
 | [Mixing glass](examples/mixing.glb) | `glass({ shape: 'mixing' })`, 86 mm body, 3.5 mm wall and 14 mm floor | Stand at X = −0.07 on the mat and turn −1.2 radians about Y |
-| [Strainer](examples/strainer.glb) | `strainer()`, a Hawthorne strainer 89 mm across its ears, with a coil spring round the edge. Choose steel (default) or brass for `finish` | Centre of the spring, grip along +X. Subtract the returned `seat` from rim height to set it on a glass |
+| [Strainer](examples/strainer.glb) | `strainer()`, a Hawthorne strainer 89 mm across its ears, with a coil spring round the edge. At low detail the spring is one ribbed ring with 45 ridges. Choose steel (default) or brass for `finish` | Centre of the spring, grip along +X. Subtract the returned `seat` from rim height to set it on a glass |
 | [Bar spoon](examples/bar-spoon.glb) | `spoon({ style: 'bar' })` has an eleven-turn shaft and a counterweight. See [spoon](#spoon) | Bowl up, handle toward +Z. Turn about Y by π/2 to lie across the mat with 15 mm overhang at either end |
 | [Ice scoop](examples/scoop.glb) | `scoop()`, 105 mm grip welded to a 56 mm wide pan, pressed in one piece with an arched back and a rolled rim. Pan `length` 0.06–0.18 m, default 0.122. Steel (default) or brass `finish` | Open pan toward +Z. Turn about Y by π/2 to lie along the mat |
 | [Corkscrew](examples/corkscrew.glb) | `corkscrew()`, 165 mm tall, with geared arms. Choose walnut (default, with a turned grain at high detail), brass or steel for `handle`. `shaft: 'rack'` makes it work in a cork, see [below](#drawing-a-cork) | Bell on the counter. Rotate the two arms about local Z and the worm about Y |

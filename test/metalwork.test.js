@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3 } from 'three'
+import { Box3, Raycaster, Vector3 } from 'three'
 import { corkscrew, jigger, scoop, shaker, strainer, toolMat } from '../src/objects.js'
 import { TEETH, rounded, turnedMetal } from '../src/metalwork.js'
 
@@ -78,6 +78,17 @@ for (const detail of ['low', 'high']) {
     }
   })
 }
+
+test('the low-detail spring is wound close, with no gap that shows round the plate', () => {
+  const { root } = strainer({ detail: 'low' }), ray = new Raycaster(), spring = root.getObjectByName('Spring')
+  root.updateMatrixWorld(true)
+  // All the way round, apart from the opening for the spoon on the -X side.
+  for (let degrees = -168; degrees <= 168; degrees++) for (const from of [1, -1]) {
+    const a = degrees * Math.PI / 180
+    ray.set(new Vector3(.0378 * Math.cos(a), from, .0378 * Math.sin(a)), new Vector3(0, -from, 0))
+    assert.ok(ray.intersectObject(spring).length, [degrees, from].join())
+  }
+})
 
 // The rack as heights and radii, and the gear beside it as an outline in the plane through both axes.
 function meshing(options) {

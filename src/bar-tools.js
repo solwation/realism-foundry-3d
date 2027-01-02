@@ -143,13 +143,29 @@ export function strainer({ detail = 'high', finish = 'steel' } = {}) {
   }, { power: low ? 3 : 5, dish: (t, u) => low ? 0 : .0007 * Math.max(0, 1 - (u / .62) ** 2) ** 2 * Math.max(0, 1 - ((t - .52) / .36) ** 4) ** 2 })
   add(root, 'Grip', grip.geometry(), surface)
   // The coil is wound through the edge of the sheet, half inside and half outside it. Its ends stay under the ears.
-  const turns = low ? 24 : 62, each = low ? 6 : 11, coil = mesher(), middle = .0355, wound = low ? .0034 : .0031, height = -.00102
-  wire(coil, Array.from({ length: turns * each + 1 }, (_, i) => {
-    const a = gap - Math.PI + (TAU - 2 * gap) * i / (turns * each), t = TAU * i / each + Math.PI, c = Math.cos(t), s = Math.sin(t)
-    const r = middle + wound * c, lean = (TAU - 2 * gap) / turns / TAU * r / wound, l = Math.hypot(1, lean)
-    return [[r * Math.cos(a), height + wound * s, r * Math.sin(a)],
-      [(-s * Math.cos(a) - lean * Math.sin(a)) / l, c / l, (-s * Math.sin(a) + lean * Math.cos(a)) / l], [c * Math.cos(a), s, c * Math.sin(a)]]
-  }), .0006, low ? 3 : 6)
+  const coil = mesher(), middle = .0355, height = -.00102, from = gap - Math.PI, sweep = TAU - 2 * gap
+  if (low) {
+    // Few straight wires would look like thorns. Each turn is a ridge of one closed ring instead, shaded as round wire.
+    const turns = 45, sides = 5, tall = .00346, deep = .0028
+    const ring = (a, r, tilt) => Array.from({ length: sides + 1 }, (_, i) => {
+      const t = TAU * ((i % sides) / sides - .25), c = Math.cos(t), s = Math.sin(t), lean = a + .3 * sweep / turns * s
+      const [x, z] = [Math.cos(lean), Math.sin(lean)]
+      return coil.put([(middle + r * c) * x, height + r * s, (middle + r * c) * z], [c * x - tilt * z, s, c * z + tilt * x])
+    })
+    for (let i = 0; i < turns; i++) {
+      const at = k => from + sweep * (i + k) / turns, crest = ring(at(.5), tall, 0)
+      coil.strip(ring(at(0), deep, -1.6), crest)
+      coil.strip(crest, ring(at(1), deep, 1.6))
+    }
+  } else {
+    const turns = 62, each = 11, wound = .0031
+    wire(coil, Array.from({ length: turns * each + 1 }, (_, i) => {
+      const a = from + sweep * i / (turns * each), t = TAU * i / each + Math.PI, c = Math.cos(t), s = Math.sin(t)
+      const r = middle + wound * c, lean = sweep / turns / TAU * r / wound, l = Math.hypot(1, lean)
+      return [[r * Math.cos(a), height + wound * s, r * Math.sin(a)],
+        [(-s * Math.cos(a) - lean * Math.sin(a)) / l, c / l, (-s * Math.sin(a) + lean * Math.cos(a)) / l], [c * Math.cos(a), s, c * Math.sin(a)]]
+    }), .0006, 6)
+  }
   add(root, 'Spring', coil.geometry(), surface)
   // The axis is the centre of the spring. The plate rests on the glass at Y=seat.
   for (const mesh of root.children) steelUV(mesh.geometry)
