@@ -8,6 +8,7 @@ import { jacketCuts, lapelFlowerColours, pocketSquareStyles } from './jackets.js
 import { bracesColours, bracesStyles, trouserTuck, tuckShirtIntoTrousers } from './outfits.js'
 import { clearArms, cutSkirt, skirtBones, skirtCuts, skirtHanger } from './skirt.js'
 import { poseCloth } from './cloth.js'
+import { hangHair, poseHair } from './strands.js'
 import { fitShoes, lastClassic, shoeStyles } from './footwear.js'
 import { contacts, restPlan, seatProp, surfaceProp } from './body-contact.js'
 import { walk } from './walk.js'
@@ -953,7 +954,7 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
   const torso = parts.find(p => p.name === (shirt ? 'shirt' : chest ? 'chest' : 'sportsTop'))
   const tint = chest && chestDetail(points, torso)
   if (spent()) yield
-  const hair = yield* growHairSteps(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), hood: shirt && o.top === 'hoodie' ? Math.max(...near(torso).flat().map(p => p[1])) : undefined, age: isChild ? 25 : o.age, figure: isChild ? .5 : o.figure, jacket: o.jacket, gathered: o.headphones === 'neck', seed: o.seed, detail: lowDetail ? 'room' : o.hairDetail, length: 1 + o.hairLength*(o.hairLength < 0 ? .5 : .3) }, spent)
+  const hair = yield* growHairSteps(o.hair, { skin: near(skin).filter(t => t.some(p => p[1] > -270 && Math.abs(p[0]) < 120)), shirt: near(torso), hood: shirt && o.top === 'hoodie' ? Math.max(...near(torso).flat().map(p => p[1])) : undefined, age: isChild ? 25 : o.age, figure: isChild ? .5 : o.figure, jacket: o.jacket, gathered: o.headphones === 'neck', pressed: o.headphones === 'over-ear', seed: o.seed, detail: lowDetail ? 'room' : o.hairDetail, length: 1 + o.hairLength*(o.hairLength < 0 ? .5 : .3) }, spent)
   if (spent()) yield
   if (hair) {
     // Bake before splitting the UV seam. The same soft contact survives a GLB round trip.
@@ -1221,12 +1222,13 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
     const position = hair.position.map((v, i) => v/1000 + [0, eyeY, eyeZ][i % 3])
     const normal = yield* normalSteps(position, hair.index, true, spent)
     if (lowDetail) yield* roundSteps(hair, normal, spent)
-    yield* mesh('Hair', { position, uv: hair.uv, index: hair.index, colours: yield* dyeSteps(hair, dye, spent), normal }, { name: 'hair', ...growth }, i => {
+    const locks = yield* mesh('Hair', { position, uv: hair.uv, index: hair.index, colours: yield* dyeSteps(hair, dye, spent), normal }, { name: 'hair', ...growth }, i => {
       // Long hair follows the head down to the neck and lies still on the shoulders.
       const y = position[3*i + 1], [head, neck] = ['head', 'neck'].map(name => body.joints[number(name)][1]/ratio), a = Math.round(255*ease(y, neck, head)), b = Math.round(255*ease(y, neck - .12, neck))
       return a === 255 ? [[number('head'), 0, 0, 0], [255, 0, 0, 0]] : a ? [[number('head'), number('neck'), 0, 0], [a, 255 - a, 0, 0]] : b === 255 ? [[number('neck'), 0, 0, 0], [255, 0, 0, 0]]
         : [[...b ? [number('neck')] : [0], number('upperChest'), 0, 0], [b, 255 - b, 0, 0]]
     }, headScale)
+    hangHair(root, locks, hair, p => p.map((v, i) => (v/1000 + [0, eyeY, eyeZ][i])*headScale), { size: headScale })
   }
   if (spent()) yield
   if (o.hat !== 'none') yield* dressHead(root, mesh, o, clothHex(o.hatColour), eyeY, eyeZ, headScale, spent)
@@ -1394,6 +1396,7 @@ function* takePose(root, bones, o, scale, glass, plan, spent) {
       still.parent = root; mesh.parent = null
     }
     poseCloth(root, p)
+    poseHair(root, p)
     root.remove(all[0])
     delete root.userData.skirt
   }

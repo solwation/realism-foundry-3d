@@ -182,6 +182,14 @@ async function use(path) {
           model.position.x += .03
           if (!cloth.update(1/60)) throw Error('Expected moving ' + kind + ' fabric')
           cloth.reset()
+          if (kind === 'human') {
+            const long = lib.human({ hair: 'loose', detail: 'low', skeleton: 'humanoid' }).root, hair = long.getObjectByName('Hair'), cut = hair.geometry
+            const swing = modules.find(m => m.clothMotion).clothMotion(long)
+            for (let i = 0; i < 3; i++) swing.update(1/60, undefined, { x: 0, y: 0, z: -6 })
+            if (hair.geometry === cut) throw Error('Expected hair in the wind')
+            swing.reset()
+            if (hair.geometry !== cut) throw Error('Expected the cut again')
+          }
         }
         root.traverse(part => {
           if (!part.isMesh) return

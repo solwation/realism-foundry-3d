@@ -2,6 +2,7 @@ import { espressoSteam } from '../src/espresso.js'
 import { waterfrontMotion } from '../src/waterfront.js'
 import { clothMotion } from '../src/cloth.js'
 import { humanActions } from '../src/human-actions.js'
+import { running, walking } from '../src/walk.js'
 import { expressions, gazeRange, humanFace } from '../src/human-face.js'
 import { espressoActions } from '../src/espresso-actions.js'
 import { duckMoves, resting } from '../src/duck.js'
@@ -9,7 +10,7 @@ import { motions, standing } from '../src/cat.js'
 import { grassMoves } from './grass-play.js'
 import { trackMoves } from './track-play.js'
 import { demonstration, movingParts } from './parts.js'
-import { AnimationMixer, Vector3 } from 'three'
+import { AnimationMixer, Quaternion, Vector3 } from 'three'
 import { numbered, t } from './words.js'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
@@ -61,6 +62,8 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
   const parts = movingParts(kind, options, root)
   const swing = (pattern = /./, wait = 0) => parts.filter(part => pattern.test(part.name)).map((part, i) => demonstration(part, i * wait))
   const sin = Math.sin, tau = 2 * Math.PI
+  // The air that meets somebody who moves forward but is shown on one spot, in metres per second.
+  const winds = { Walk: () => walking.stride / walking.duration, Run: () => running.stride / running.duration }
   const matching = pattern => root.getObjectsByProperty('isObject3D', true).filter(node => pattern.test(node.name))
   if (kind === 'waterfront' && options.item !== 'quay') demo('Swell and passage', waterfrontMotion(root))
   if (kind === 'clock') {
@@ -157,6 +160,15 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     }
     demo('Look around', turn('neck', 'rotateY', t => .18 * sin(t)), turn('head', 'rotateY', t => .43 * sin(t)))
     demo('Nod', turn('head', 'rotateX', t => .24 * sin(2 * t)))
+    if (cloth && root.userData.hair) {
+      // Half a turn in half a second, a stop, and back.
+      const start = root.quaternion.clone(), way = new Vector3(0, 1, 0), spin = new Quaternion()
+      const eased = x => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
+      demo('Turn round', t => root.quaternion.copy(start).multiply(spin.setFromAxisAngle(way, t === null ? 0 : Math.PI * (eased((t % 4 - .5) / .5) - eased((t % 4 - 2.5) / .5)))))
+      // From an easy pace on a bicycle to a fast one: 4, 8 and 12 m/s, for three seconds each.
+      demo('Headwind', () => {})
+      winds.Headwind = t => 4 * (1 + Math.floor(t / 3) % 3)
+    }
     const face = humanFace(root)
     if (face) {
       // One expression after the other for two seconds each, then back to those chosen in the recipe.
@@ -232,12 +244,13 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
   if (!cloth) return list
   return list.map(motion => {
     let previous
+    const pace = root.userData.hair && winds[motion.name], wind = new Vector3()
     return {
       ...motion,
       sample(seconds, shift) {
         motion.sample(seconds)
         if (previous == null || seconds < previous) cloth.reset()
-        else cloth.update(seconds - previous, shift)
+        else cloth.update(seconds - previous, shift, pace && wind.set(0, 0, -pace(seconds)).applyQuaternion(root.getWorldQuaternion(new Quaternion())))
         previous = seconds
       },
       reset() {

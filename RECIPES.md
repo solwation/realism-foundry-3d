@@ -3479,6 +3479,12 @@ in vertex colours made from `tones`. Skin shows through by `scalp`, `band` is th
 `light()` tells how much the hair darkens a point of the skin. `length` from .5 to 1.3 cuts or
 lets out any style. Detail `low` has 1,600–5,700 triangles and `room` 550–1,450.
 
+Long hair on that head can [swing](#long-hair-in-motion) too. Make the mesh a direct child of an owner in the
+head's frame, in metres, and call `hangHair(owner, mesh, hair, to, { head, body, size })` from
+[strands.js](src/strands.js). `to` turns a point in the hair's millimetres into the mesh's metres. `head`
+and `body` name the bones, and `size` is the head against an adult's. Then start `clothMotion`
+on the model. Pass `pressed: true` to `growHair` when headphones cover the ears.
+
 For a host's own oval hat, pass an extra `hat` to `growHair`. For example,
 `{ width: 162, depth: 210, z: -77, rim: 28, top: 115 }` gives the full inside
 width and depth, the centre along Z, and rim and ceiling heights in mm.
@@ -4088,6 +4094,18 @@ function tick(seconds) {
 // When stopping, restore the model pose first, then call cloth?.reset().
 ```
 
+Long hair moves with the same controller. To add air, pass its speed past the
+model as a third argument, a world-space `Vector3` in metres per second:
+
+```js
+// Somebody who rides along local +Z, without other wind.
+wind.set(0, 0, -speed).applyQuaternion(actor.quaternion)
+cloth?.update(seconds, undefined, wind)
+```
+
+A model that really moves through the world already meets the air that it goes
+through. Then pass only the weather. See [long hair](#long-hair-in-motion).
+
 Use one controller per instance. Take a `SkeletonUtils.clone` of the original
 scene for each actor. Pass elapsed seconds after posing and before drawing.
 If a viewer pans the camera, `cloth.update(seconds, shift)` can also add
@@ -4095,7 +4113,8 @@ the apparent motion of the object since the previous frame. Pass a world-space
 `Vector3` in metres, opposite the movement of the camera target. Leave out
 zoom and changes already applied to the model.
 Zero pauses. A gap over 200 ms settles the fabric at the new pose, so a hidden
-tab can resume without a kick. After 2.5 seconds at rest, `cloth.sleeping`
+tab can resume without a kick. Hair is then shown as it hangs in the wind.
+After 2.5 seconds at rest, `cloth.sleeping`
 becomes true. Further updates only check the attachments and return false
 until they move. Call `reset()` before export, replay or disposal to discard
 private buffers and restore the original geometry. A rigid object, an old
@@ -4117,6 +4136,38 @@ stitches use their parent edge's weights. Fitted sportswear, upholstery,
 shoe uppers, hat trim, wrapped ribbon, the tree skirt and lamp shades stay
 in place. Outward movement and the cut limit intersections. There is no
 general collision solver for extreme poses, other objects or the floor.
+
+#### Long hair in motion
+
+Choose a long style on **Human** or **Child** in the studio and play **Walk**,
+**Run**, **Turn round** or **Headwind**. The styles `loose`, `waves`, `half-up`,
+`bob`, `side-bob`, `over-ears`, `high-tail`, `low-tail` and `plait` move. Short
+hair and hair close to the skull stay with the head. Only the loose wisps of
+`top-knot` and `chignon` move.
+
+Hair hangs from where it grows or is tied. The roots never leave the head, and
+the ends move most and last. Loose hair follows ten or eleven guides, each with up to eight links
+that keep their length. A tail and a plait have one, and wisps at the ears their own. At rest the
+hair lies exactly as it was cut and its mesh is untouched. It lies on the face,
+the neck, the back and the clothes, scarf and hood included, and holds on
+there by friction. Hair under a hat or headphones stays where they press it.
+
+| Air | 2 m/s | 4 | 6 | 8 | 10 | 14 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Loose hair, from straight down | 9° | 11° | 18° | 28° | 37° | 56° |
+| Ponytail | 6° | 11° | 18° | 28° | 41° | 57° |
+| Plait | 9° | 12° | 15° | 20° | 27° | 45° |
+
+Weight, air drag and stiffness are estimates set by eye. A ponytail
+swings about ±11° to the sides once per stride in Walk, and more in Run.
+In a gale a close-up can show single strands that fold sharply at the shoulder.
+Hands, other people and furniture do not push the hair.
+
+The hair follows bones on the graphics card. One head took .01–.18 ms of script
+per frame in Node on a cloud machine with four virtual cores, and 9–78 ms once
+when the controller starts. After it has settled it costs a check of the head and
+chest. A phone has not been measured. The file grows by a four-byte `_HAIR` attribute per
+hair vertex, 17–87 kB, and the guides in node extras (`hair`). Keep both when optimising.
 
 For a new generator, import `clothPanel` from the same file. Build the
 panel's meshes as direct children of an owner, in its local frame in metres

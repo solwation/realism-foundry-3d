@@ -1,4 +1,5 @@
 import { BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three'
+import { hairMotion, isHair } from './strands.js'
 
 // A panel is the loose end of a piece of fabric, in its owner's coordinates.
 // Its meshes share that frame. Store the attachment and the paint in glTF
@@ -128,10 +129,10 @@ function support(owner, panel) {
 // The exporter in older Three.js, such as r170, writes one more underscore before
 // a name that has one already. Give the paint its own name back, so that a file
 // moves whichever version wrote it and does not gain another one if saved again.
-function painted(geometry) {
-  const name = geometry && Object.keys(geometry.attributes).find(name => /^_+cloth$/.test(name))
-  if (name && name !== '_cloth') {
-    geometry.setAttribute('_cloth', geometry.attributes[name])
+function painted(geometry, kind) {
+  const name = geometry && Object.keys(geometry.attributes).find(name => name.replace(/^_+/, '_') === kind)
+  if (name && name !== kind) {
+    geometry.setAttribute(kind, geometry.attributes[name])
     geometry.deleteAttribute(name)
   }
   return !!name
@@ -152,8 +153,7 @@ function twins({ attributes: { position, normal } }, parts) {
   return first
 }
 
-// Take a private geometry only when motion begins. GLTFLoader instances
-// and SkeletonUtils clones can share geometry, even across two animators.
+/** The painted cloth of a mesh. It moves the vertices of `moving`, a copy of the mesh's geometry. */
 function surface(mesh, states) {
   const original = mesh.geometry, { position, _cloth: map } = original.attributes
   const shift = new Vector3(), twin = twins(original, mesh.userData.parts)
@@ -166,7 +166,6 @@ function surface(mesh, states) {
     if (map.getX(a) || map.getX(b) || map.getX(c)) faces.push(a, b, c)
   }
   const a = new Vector3(), b = new Vector3(), n = new Vector3(), sums = new Float32Array(3*map.count)
-  let moving
   function normals(out, normal) {
     sums.fill(0)
     for (let i = 0; i < faces.length; i += 3) {
@@ -187,33 +186,47 @@ function surface(mesh, states) {
     }
     normal.needsUpdate = true
   }
+  return moving => {
+    const out = moving.attributes.position
+    for (const i of vertices) {
+      const panel = states[map.getX(i)-1]
+      const { offset, spin, fixed, tip } = panel, w = map.getY(i)/255
+      if (tip) shift.copy(offset).multiplyScalar(w)
+      else {
+        // No inward motion through the body. Stitches and their parent
+        // hem use exactly the same normal and falloff, even on a UV split.
+        const x = (map.getZ(i)-128)/127, z = (map.getW(i)-128)/127
+        const flare = .5*Math.abs(x*offset.x + z*offset.z) + .35*Math.abs(spin)
+        shift.set(.5*offset.x + x*flare + z*spin, Math.min(0, offset.y), .5*offset.z + z*flare - x*spin).multiplyScalar(w*w)
+        if (fixed) shift.applyQuaternion(fixed)
+      }
+      out.setXYZ(i, position.getX(i)+shift.x, position.getY(i)+shift.y, position.getZ(i)+shift.z)
+    }
+    out.needsUpdate = true
+    if (moving.attributes.normal) normals(out, moving.attributes.normal)
+  }
+}
+
+// Take a private geometry only when motion begins. GLTFLoader instances
+// and SkeletonUtils clones can share geometry, even across two animators.
+function piece(mesh, cloth, hair) {
+  let original, moving
   return {
-    apply() {
-      if (!moving) {
-        mesh.geometry = moving = original.clone()
+    cloth, hair,
+    open() {
+      if (moving) return
+      original = mesh.geometry
+      mesh.geometry = moving = original.clone()
+      if (cloth) {
         // The narrowest view may still catch the swinging tip.
         if (moving.boundingSphere) moving.boundingSphere.radius += .07
         moving.boundingBox?.expandByScalar(.07)
       }
-      const out = moving.attributes.position
-      for (const i of vertices) {
-        const panel = states[map.getX(i)-1]
-        const { offset, spin, fixed, tip } = panel, w = map.getY(i)/255
-        if (tip) shift.copy(offset).multiplyScalar(w)
-        else {
-          // No inward motion through the body. Stitches and their parent
-          // hem use exactly the same normal and falloff, even on a UV split.
-          const x = (map.getZ(i)-128)/127, z = (map.getW(i)-128)/127
-          const flare = .5*Math.abs(x*offset.x + z*offset.z) + .35*Math.abs(spin)
-          shift.set(.5*offset.x + x*flare + z*spin, Math.min(0, offset.y), .5*offset.z + z*flare - x*spin).multiplyScalar(w*w)
-          if (fixed) shift.applyQuaternion(fixed)
-        }
-        out.setXYZ(i, position.getX(i)+shift.x, position.getY(i)+shift.y, position.getZ(i)+shift.z)
-      }
-      out.needsUpdate = true
-      if (moving.attributes.normal) normals(out, moving.attributes.normal)
+      hair?.start(moving)
     },
+    drape() { cloth(moving) },
     reset() {
+      hair?.reset()
       if (!moving) return
       mesh.geometry = original
       moving.dispose()
@@ -224,35 +237,49 @@ function surface(mesh, states) {
 
 /** Update after posing or moving a model. A zero delta pauses the simulation.
  *  Optional shift adds apparent motion this frame in world metres.
+ *  Optional wind is the air's own speed past the model in metres per second. It takes the hair.
  *  Older files, rigid models and reduced motion require no controller. */
 export function clothMotion(root, { reducedMotion = false } = {}) {
   if (reducedMotion) return null
   const supports = [], pieces = []
   root.traverse(owner => {
-    const panels = owner.userData.cloth
-    if (!Array.isArray(panels) || !panels.length || panels.length > 255) return
-    if (!panels.every(p => p && Object.hasOwn(fit, p.kind) && Array.isArray(p.edge) &&
-      (p.kind !== 'ribbon' || Array.isArray(p.tip)))) return
-    const states = panels.map(panel => support(owner, panel))
-    supports.push(...states)
-    for (const child of owner.children) if (painted(child.geometry)) pieces.push(surface(child, states))
+    const panels = owner.userData.cloth, hangs = isHair(owner.userData.hair)
+    const sewn = Array.isArray(panels) && panels.length > 0 && panels.length < 256 && panels.every(p => p && Object.hasOwn(fit, p.kind) && Array.isArray(p.edge) &&
+      (p.kind !== 'ribbon' || Array.isArray(p.tip)))
+    const states = sewn && panels.map(panel => support(owner, panel))
+    if (sewn) supports.push(...states)
+    for (const child of owner.children) {
+      const cloth = sewn && painted(child.geometry, '_cloth') && surface(child, states), hair = hangs && painted(child.geometry, '_hair') ? hairMotion(owner, child) : undefined
+      if (cloth || hair) pieces.push(piece(child, cloth, hair))
+    }
   })
   if (!pieces.length) return null
   let quiet = 0, sleeping = false
   return {
-    get sleeping() { return sleeping },
-    update(seconds, shift) {
+    get sleeping() { return sleeping && pieces.every(({ hair }) => !hair || hair.asleep) },
+    update(seconds, shift, wind) {
       if (!Number.isFinite(seconds) || seconds < 0) throw RangeError('Check elapsed seconds')
       if (shift != null && !Number.isFinite(shift.x + shift.y + shift.z)) throw RangeError('Check cloth translation')
+      if (wind != null && !Number.isFinite(wind.x + wind.y + wind.z)) throw RangeError('Check wind')
       if (!seconds) return false
       const gap = seconds > .2
       let moved = false
       for (const support of supports) if (support.advance(gap ? 0 : seconds, sleeping, shift)) moved = true
-      if (sleeping && !moved) return false
-      quiet = moved ? 0 : quiet + seconds
-      sleeping = gap || quiet >= 2.5
-      for (const piece of pieces) piece.apply()
-      return true
+      const hangs = !sleeping || moved
+      if (hangs) {
+        quiet = moved ? 0 : quiet + seconds
+        sleeping = gap || quiet >= 2.5
+      }
+      let changed = hangs && supports.length > 0
+      for (const piece of pieces) {
+        const blown = piece.hair?.advance(seconds, shift, wind)
+        if (!blown && !(hangs && piece.cloth)) continue
+        piece.open()
+        if (blown) piece.hair.draw()
+        if (hangs && piece.cloth) piece.drape()
+        changed = true
+      }
+      return changed
     },
     reset() {
       for (const piece of pieces) piece.reset()

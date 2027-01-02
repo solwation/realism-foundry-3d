@@ -616,7 +616,7 @@ async function check(browser, base, view) {
   }
 
   step = 'library'
-  for (const path of ['studio.js', 'studio-light.js', 'framing.js', 'library.js', 'search.js', 'swedish.js', 'site/playback.js', 'src/cloth.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
+  for (const path of ['studio.js', 'studio-light.js', 'framing.js', 'library.js', 'search.js', 'swedish.js', 'site/playback.js', 'src/cloth.js', 'src/strands.js', 'catalog.json', 'tools/share.js']) assert.deepEqual(Buffer.from(await (await fetch(base + '/' + path)).arrayBuffer()), readFileSync(join(root, 'dist', path)))
   if (part.library && !await library()) return
   if (!part.library) {
     await page.goto(base)

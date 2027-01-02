@@ -170,7 +170,7 @@ export function* mergeSteps(root, pieces, spent = never) {
     }
     return new BufferAttribute(data, itemSize, normalized)
   }
-  for (const name of ['position', 'normal', 'skinIndex', 'skinWeight', '_cloth']) {
+  for (const name of ['position', 'normal', 'skinIndex', 'skinWeight', '_cloth', '_hair']) {
     const like = parts.map(p => p.mesh.geometry.attributes[name]).find(Boolean)
     if (spent()) yield
     if (like) geometry.setAttribute(name, gather(g => g.attributes[name], like.itemSize, like.array.constructor, like.normalized))
