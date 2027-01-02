@@ -4535,34 +4535,49 @@ to a cache outside the repository. Improve the shared surface there, the face in
 
 ```sh
 npm run make -- butterfly wings.glb '{"species":"peacock","pose":"flap"}'
+npm run make -- butterfly hen.glb '{"species":"brimstone","sex":"female","pose":"closed"}'
 npm run make -- mussel blue.glb '{"species":"blue","pose":"open"}'
 npm run make -- mussel shell.glb '{"pose":"ajar","detail":"light"}'
 ```
 
 The butterfly and mussel sync modules each return root and mesh. Both start
-at Y = 0. Each uses one opaque draw, vertex colours and no textures. The
-sizes below are estimates for close views. Scale the root for game visibility.
+at Y = 0, and each is one opaque draw. The mussel has vertex colours only. The
+butterfly has one small map too, which all of one kind share.
 
 | Recipe | Size in mm | Full triangles | Light triangles |
 | --- | ---: | ---: | ---: |
-| Peacock butterfly | 60 span | 536 | 274 |
-| Brimstone | 56 span | 368 | 202 |
-| Small tortoiseshell | 50 span | 760 | 370 |
+| Peacock butterfly (`peacock`) | 66 span | 3,132 | 216 |
+| Brimstone (`brimstone`) | 60 span | 3,172 | 244 |
+| Small tortoiseshell (`tortoiseshell`) | 52 span | 3,132 | 216 |
+| Red admiral (`redAdmiral`) | 63 span | 3,132 | 216 |
+| Small white (`smallWhite`) | 48 span | 3,172 | 244 |
+| Common blue (`commonBlue`) | 32 span | 3,172 | 244 |
 | Mussel shut | 75 long | 1,472 | 168 |
 | Mussel ajar or open | 75 before opening | 3,008 | 400 |
 
-Butterfly faces +Z. Choose peacock (default), brimstone or tortoiseshell
-for species and open (default), closed or flap for pose. Call fold with
+Each butterfly has the outline of its kind, with the forewing over the hindwing,
+and its own pattern above and below: the eyes of the peacock over a bark-like
+reverse, the veined leaf of the brimstone, the ringed spots of the common blue.
+It has a furred chest, a ringed abdomen and clubbed feelers. The peacock, the
+tortoiseshell and the admiral stand on four legs, the others on six. For **sex**
+choose `male` (default) or `female`. It changes the brimstone, whose hen is pale
+green, the small white, whose hen has two spots, and the common blue, whose hen
+is brown.
+
+Butterfly faces +Z. Choose open (default), closed or flap for **pose**. Call fold with
 0 for open through 1 for closed. The two relative morph weights are
 cos(angle) − 1 and sin(angle), with angle in radians equal to 1.5 times
 the fold amount. The flap recipe includes the looping Flap clip.
+
+The map is 512 pixels wide at full and 128 at light. It is made by rule on first
+use and kept, so do not dispose of `mesh.material.map` while others of that kind live.
 
 For **species** choose the brown river mussel (`river`, default) or the blue-black
 sea mussel (`blue`). The upper valve turns around the hinge at negative X.
 The **pose** is `shut` (default), `ajar` (0.38 radians) or `open` (0.85 radians).
 The lower valve stays put. For a bed use one InstancedMesh per species and pose with the returned mesh.geometry and mesh.material.
 Use light for groups and full (default) up close. The full saved butterfly
-and ajar mussel take 138 kB and 326 kB respectively.
+and ajar mussel take 503 kB and 326 kB respectively.
 
 ## Pony
 

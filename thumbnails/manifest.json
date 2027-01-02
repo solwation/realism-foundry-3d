@@ -93,9 +93,13 @@
       "thumbnail": "thumbnails/bottle.webp",
       "hash": "9db707f218832a2a101ff8b7703d4fb6"
     },
+    "examples/brimstone.glb": {
+      "thumbnail": "thumbnails/brimstone.webp",
+      "hash": "e11547862273c35070cd26eab3669f5a"
+    },
     "examples/butterfly.glb": {
       "thumbnail": "thumbnails/butterfly.webp",
-      "hash": "cf58c7b843fef445a1fe31728f8b4dd1"
+      "hash": "c8e33992e29ea36d49fbb7301c8866ba"
     },
     "examples/cabinet.glb": {
       "thumbnail": "thumbnails/cabinet.webp",
@@ -132,6 +136,10 @@
     "examples/coaster.glb": {
       "thumbnail": "thumbnails/coaster.webp",
       "hash": "eb53ffed334f0b68288040cad75c77d5"
+    },
+    "examples/common-blue.glb": {
+      "thumbnail": "thumbnails/common-blue.webp",
+      "hash": "e6b5097f26477f14f0749c0cdce53f9b"
     },
     "examples/corkscrew-rack.glb": {
       "thumbnail": "thumbnails/corkscrew-rack.webp",

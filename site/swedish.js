@@ -16,6 +16,8 @@ shark: Grå haj, hajar fisk
 pony: Brun ponny, häst
 mussel: Målarmussla, mussla
 butterfly: Påfågelöga, fjäril insekt
+brimstone: Citronfjäril, fjäril insekt
+common-blue: Puktörneblåvinge, fjäril insekt blåvinge
 hedgehog: Igelkott
 hedgehog-ball: Hoprullad igelkott, boll
 hedgehog-juvenile: Ung igelkott, igelkottunge unge

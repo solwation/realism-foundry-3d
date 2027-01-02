@@ -59,7 +59,7 @@ const catalog = {
   pony: ['pony.js', 'pony-blanket.js', 'pony-blanket-data.js', 'cloth.js', 'four-legs-skin.js', 'four-legs-body.js', 'fur.js', 'noise.js', 'implicit.js', 'steps.js'],
   toys: ['toys.js', 'moulded.js', 'metalwork.js'],
   mussel: ['mussel.js'],
-  butterfly: ['butterfly.js'],
+  butterfly: ['butterfly.js', 'butterfly-wings.js', 'noise.js'],
   hedgehog: ['hedgehog.js', 'hedgehog-body.js', 'hedgehog-coat.js', 'implicit.js', 'fur.js', 'noise.js', 'steps.js'],
   sandToys: ['sand-toys.js', 'moulded.js', 'metalwork.js', 'finishes.ts'],
   earthworm: ['earthworm.js', 'noise.js'],

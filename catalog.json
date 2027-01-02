@@ -814,7 +814,8 @@
       "origin":"lowest point Y=0, head toward +Z",
       "example":{"pose":"flap"},
       "parameters":{
-        "species":{"enum":["peacock","brimstone","tortoiseshell"],"default":"peacock"},
+        "species":{"enum":["peacock","brimstone","tortoiseshell","redAdmiral","smallWhite","commonBlue"],"default":"peacock"},
+        "sex":{"enum":["male","female"],"default":"male","when":{"species":["brimstone","smallWhite","commonBlue"]}},
         "pose":{"enum":["open","closed","flap"],"default":"open"},
         "detail":{"enum":["full","light"],"default":"full"}
       }
@@ -1302,6 +1303,8 @@
     {"name":"Bay pony","path":"examples/pony.glb","kind":"pony","options":{"pose":"walk","blanket":"blue"}},
     {"name":"River mussel","path":"examples/mussel.glb","kind":"mussel","options":{"pose":"ajar"}},
     {"name":"Peacock butterfly","path":"examples/butterfly.glb","kind":"butterfly","options":{"pose":"flap"}},
+    {"name":"Brimstone butterfly","path":"examples/brimstone.glb","kind":"butterfly","options":{"species":"brimstone"}},
+    {"name":"Common blue butterfly","path":"examples/common-blue.glb","kind":"butterfly","options":{"species":"commonBlue","pose":"closed"}},
     {"name":"European hedgehog","path":"examples/hedgehog.glb","kind":"hedgehog","options":{"pose":"walk"}},
     {"name":"Curled-up hedgehog","path":"examples/hedgehog-ball.glb","kind":"hedgehog","aliases":["ball"],"options":{"pose":"ball"}},
     {"name":"Young hedgehog","path":"examples/hedgehog-juvenile.glb","kind":"hedgehog","aliases":["hoglet","juvenile"],"options":{"age":"juvenile","pose":"listen"}},
