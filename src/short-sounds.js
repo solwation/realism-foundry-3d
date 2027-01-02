@@ -52,27 +52,31 @@ function contact(samples, rate, random, at, p) {
   }
 }
 
+const triangle = phase => 2 / Math.PI * Math.asin(Math.sin(phase))
+const bend = (u, a, b, c, turn) => u < turn ? lerp(a, b, u / turn) : lerp(b, c, (u - turn) / (1 - turn))
+function sawWave(phase, harmonics) {
+  let x = Math.sin(phase)
+  for (let k = 2; k <= harmonics; k++) x += (k % 2 ? 1 : -1) * Math.sin(k * phase) / k
+  return x * (2 / Math.PI)
+}
+
 // Exponential pitch and level curves, in seconds from the start of one take.
 // Limit the saw's harmonics before sampling. The shared sound sheet softens the highs.
-function pony(samples, rate, random, at) {
-  function tone(start, seconds, from, to, gain, saw = false) {
+function calls(samples, rate, random, at) {
+  function tone(start, seconds, from, to, gain, wave = 'sine') {
     const offset = Math.round((at + start) * rate), sweep = Math.log(to / from) / seconds
     const harmonics = Math.floor(rate / (2 * Math.max(from, to)))
     let phase = 0
     for (let i = 0; i < Math.round(seconds * rate); i++) {
       const t = i / rate
-      let x = Math.sin(phase)
-      if (saw) {
-        for (let k = 2; k <= harmonics; k++) x += (k % 2 ? 1 : -1) * Math.sin(k * phase) / k
-        x *= 2 / Math.PI
-      }
-      samples[offset + i] += (saw ? .82 : .9) * x * gain * (.0001 / gain) ** (t / seconds)
+      const x = wave === 'triangle' ? triangle(phase) : wave === 'saw' ? sawWave(phase, harmonics) : Math.sin(phase)
+      samples[offset + i] += (wave === 'sine' ? .9 : .82) * x * gain * (.0001 / gain) ** (t / seconds)
       phase += TAU * from * Math.exp(sweep * t) / rate
     }
   }
-  function noise(start, seconds, hz, q, gain, attack = .005, low = false) {
+  function noise(start, seconds, hz, q, gain, attack = .005, type = 'bandpass') {
     const offset = Math.round((at + start) * rate)
-    const filter = low ? new Filter(rate, 'lowpass', hz, 10 ** (q / 20)) : new Filter(rate, 'bandpass', hz, q)
+    const filter = new Filter(rate, type, hz, type === 'bandpass' ? q : 10 ** (q / 20))
     for (let i = 0; i < Math.round(seconds * rate); i++) {
       const t = i / rate
       const level = t < attack ? t / attack : (.0001 / gain) ** ((t - attack) / (seconds - attack))
@@ -83,47 +87,103 @@ function pony(samples, rate, random, at) {
 }
 
 export const shorts = {
+  'cat-meow'(samples, rate, random, at, vary, { voice, pitch }) {
+    const kitten = voice === 'kitten', trill = voice === 'trill', rasp = voice === 'rasp'
+    const seconds = (rasp ? .95 : kitten ? .28 : .55) + random() * (kitten ? .14 : .35)
+    const hz = 480 * pitch * (kitten ? 1.75 : 1), offset = Math.round(at * rate)
+    const gain = rasp ? 1.15 : trill ? .75 : kitten ? .6 : .9
+    const bands = [[350, 900, 550, 6, 1], [2300, 1400, 900, 8, .6], [3200, 2800, 2500, 10, .25]]
+    const filters = bands.map(() => new Filter(rate))
+    const harmonics = Math.floor(rate / (2 * hz * 1.5))
+    let phase = 0
+    for (let i = 0; i < seconds * rate; i++) {
+      const t = i / rate, u = t / seconds
+      const pitchCurve = trill ? bend(u, .7, .85, 1.45, .45) : bend(u, .9, rasp ? 1.15 : 1.3, .75, .3)
+      const vibrato = Math.sin(TAU * (rasp ? 9 : 6) * t) * (rasp ? .05 : .02)
+      const flutter = trill ? .6 + .45 * Math.max(0, 1 - 2 * u) * Math.sin(TAU * 28 * t) : 1
+      const env = .35 * Math.min(1, t / .05) * (.0001 / .35) ** Math.max(0, (u - .6) / .4)
+      const x = flutter * env * (trill ? triangle(phase) : sawWave(phase, harmonics))
+      phase += TAU * hz * (pitchCurve + vibrato) / rate
+      // Three resonances move together from ee through ah to oh.
+      for (let k = 0; k < bands.length; k++) {
+        const [a, b, c, q, weight] = bands[k]
+        if (i % 16 === 0) filters[k].set('bandpass', bend(u, a, b, c, .35) * (kitten ? 1.6 : 1), q)
+        samples[offset + i] += .8 * gain * weight * filters[k].step(x)
+      }
+    }
+    if (rasp) calls(samples, rate, random, at).noise(0, seconds, 2600, 1.5, .12, .05)
+  },
+  'cat-purr'(samples, rate, random, at, vary, { seconds, voice, pitch }) {
+    const rasp = voice === 'rasp', kitten = voice === 'kitten'
+    const scale = pitch * (kitten ? 1.45 : 1), offset = Math.round(at * rate)
+    const filter = new Filter(rate, 'lowpass', (rasp ? 420 : 260) * scale, 10 ** .05)
+    const gain = rasp ? 1.4 : kitten ? .7 : 1.1
+    for (let i = 0; i < Math.round(seconds * rate); i++) {
+      const t = i / rate, b = t % 1.6, phase = t * (rasp ? 21 : 26) * scale
+      const pulse = rasp ? Number(phase % 1 < .5) : (phase + .5) % 1
+      const breath = b < .15 ? lerp(t < 1.6 ? 0 : .35, .5, b / .15)
+        : b < .75 ? lerp(.5, .25, (b - .15) / .6) : b < .95 ? lerp(.25, .9, (b - .75) / .2)
+          : lerp(.9, .35, Math.min(1, (b - .95) / .6))
+      samples[offset + i] += .75 * filter.step(2 * random() - 1) * pulse * breath * gain
+    }
+    if (voice === 'trill') {
+      const { tone } = calls(samples, rate, random, at)
+      for (let t = .6; t < seconds - .3; t += 1.1 + random() * .5) tone(t, .14, 560 * pitch, 880 * pitch, .07, 'triangle')
+    }
+  },
+  'cat-chatter'(samples, rate, random, at, vary, { pitch }) {
+    const { noise } = calls(samples, rate, random, at), count = 7 + Math.floor(random() * 4)
+    for (let i = 0; i < count; i++) {
+      noise(.02 + i * (.062 + .012 * random()), .03, (2300 + 700 * random()) * pitch, 2.2, .65 + .25 * random(), .002)
+    }
+  },
+  'cat-hiss'(samples, rate, random, at, vary, { pitch }) {
+    const { noise, tone } = calls(samples, rate, random, at)
+    noise(0, .9, 2800, 1, .35, .04, 'highpass')
+    noise(0, .7, 5200, 2, .2, .03)
+    tone(.55, .45, 210 * pitch, 160 * pitch, .08, 'saw')
+  },
   'pony-snort'(samples, rate, random, at, vary, { pitch }) {
-    const { tone, noise } = pony(samples, rate, random, at)
+    const { tone, noise } = calls(samples, rate, random, at)
     noise(0, .28, 1500, .8, .34, .012)
-    noise(0, .3, 500, .7, .3, .02, true)
-    tone(0, .22, 190 * pitch, 120 * pitch, .05, true)
+    noise(0, .3, 500, .7, .3, .02, 'lowpass')
+    tone(0, .22, 190 * pitch, 120 * pitch, .05, 'saw')
     noise(.3, .2, 1200, .8, .2, .01)
   },
   'pony-step'(samples, rate, random, at, vary, { pitch }) {
-    const { tone, noise } = pony(samples, rate, random, at)
+    const { tone, noise } = calls(samples, rate, random, at)
     tone(0, .14, 110 * pitch, 55, .5)
-    noise(0, .08, 700, .7, .35, .005, true)
+    noise(0, .08, 700, .7, .35, .005, 'lowpass')
   },
   'pony-shuffle'(samples, rate, random, at) {
-    const { tone, noise } = pony(samples, rate, random, at)
+    const { tone, noise } = calls(samples, rate, random, at)
     for (let i = 0; i < 3; i++) {
       noise(i * .16, .12, 350 + i * 80, .9, .28)
       tone(i * .16, .1, 95, 60, .18)
     }
   },
   'pony-tear'(samples, rate, random, at) {
-    pony(samples, rate, random, at).noise(0, .12, 2200, 1.6, .22, .01)
+    calls(samples, rate, random, at).noise(0, .12, 2200, 1.6, .22, .01)
   },
   'pony-nicker'(samples, rate, random, at, vary, { pitch }) {
-    const { tone, noise } = pony(samples, rate, random, at)
+    const { tone, noise } = calls(samples, rate, random, at)
     for (let i = 0; i < 4; i++) {
-      tone(i * .12, .11, (310 - i * 12) * pitch, (270 - i * 12) * pitch, .1, true)
+      tone(i * .12, .11, (310 - i * 12) * pitch, (270 - i * 12) * pitch, .1, 'saw')
       noise(i * .12, .1, 800, 1.5, .12)
     }
-    tone(.5, .35, 400 * pitch, 230 * pitch, .08, true)
+    tone(.5, .35, 400 * pitch, 230 * pitch, .08, 'saw')
     noise(.5, .3, 600, 1, .1)
   },
   'pony-whinny'(samples, rate, random, at, vary, { pitch }) {
-    const { tone, noise } = pony(samples, rate, random, at)
-    tone(0, .22, 420 * pitch, 900 * pitch, .1, true)
+    const { tone, noise } = calls(samples, rate, random, at)
+    tone(0, .22, 420 * pitch, 900 * pitch, .1, 'saw')
     noise(0, .22, 1800, 1.2, .07)
     for (let i = 0; i < 3; i++) {
       const t = .24 + i * .17
-      tone(t, .16, (880 - i * 90) * pitch, (560 - i * 70) * pitch, .09 - i * .015, true)
+      tone(t, .16, (880 - i * 90) * pitch, (560 - i * 70) * pitch, .09 - i * .015, 'saw')
       noise(t, .14, 1400, 1.2, .06)
     }
-    tone(.75, .3, 520 * pitch, 260 * pitch, .06, true)
+    tone(.75, .3, 520 * pitch, 260 * pitch, .06, 'saw')
   },
   /** A soft sole on a wooden floor: the heel, then the toe. */
   step(samples, rate, random, at, vary, { surface }) {

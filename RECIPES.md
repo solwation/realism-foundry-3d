@@ -462,6 +462,8 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `weather` | `rain` 0–1, `wind` 0–1 | rain on a window and the wind in its frame. Loop |
 | `grind`, `espresso`, `milk-steam` | `seconds` | the machines of a coffee bar |
 | `bell` | `note` 1000–3000 Hz | a small brass bell on a counter |
+| `cat-meow`, `cat-purr` | `voice` ordinary (default), kitten, trill or rasp, `pitch` 0.7–1.4, purr `seconds` 0.5–15 (4) | a moving vowel or a pulsed breath with optional chirps |
+| `cat-chatter`, `cat-hiss` | `pitch` 0.7–1.4 | a burst of 7–10 clicks or a hiss followed by a low growl |
 | `pony-snort`, `pony-nicker`, `pony-whinny` | `pitch` 0.7–1.4 | a two-part breath, four low chuffs and a sigh, or a rising call with three falling notes |
 | `pony-step` | `pitch` 0.7–1.4 | an unshod hoof on a gritty track |
 | `pony-shuffle`, `pony-tear` | | three scuffs or grass torn off while grazing |
@@ -474,6 +476,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 
 `sounds` holds the bounds and defaults of every setting, for sliders. An unknown name or a number out of bounds throws.
 
+- **Cats.** `sound('cat-meow', { voice: 'kitten' }, 7)` returns a short call in a fixed 1.32 s slot. Trailing silence leaves room for the longest raspy call. Schedule repeats and stop purring in the host.
 - **Ponies.** `sound('pony-nicker', { pitch: 1.1 }, 7)` gives a higher greeting.
   Keep the original gain at playback (snort and nicker 1, whinny 1.3, hoof 0.8,
   shuffle 0.6, grass 0.5). The host schedules the calls and sets their position.

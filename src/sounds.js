@@ -12,6 +12,7 @@ const near = 24000, far = 12000
 const between = (min, max, usual, unit) => ({ min, max, default: usual, unit })
 const short = (length, settings = {}) => ({ length, rate: near, settings })
 const pitched = length => short(length, { pitch: between(.7, 1.4, 1, 'ratio') })
+const catVoice = { pitch: between(.7, 1.4, 1, 'ratio'), voice: { choices: ['ordinary', 'kitten', 'rasp', 'trill'], default: 'ordinary' } }
 const running = (usual, max) => ({ length: null, rate: near, settings: { seconds: between(.5, max, usual, 's') } })
 
 /** Every sound, with its settings. `length` is in seconds, and `null` where a setting decides it. `loops` may go round for ever. */
@@ -61,6 +62,8 @@ export const sounds = {
   clink: short(.34), stopper: short(.2), ice: short(.24), cork: short(.3), sigh: short(.7), shake: short(.16), spoon: short(.14),
   bell: short(1.6, { note: between(1000, 3000, 2090, 'Hz') }),
   woof: pitched(.3),
+  'cat-meow': short(1.32, catVoice), 'cat-purr': short(null, { ...catVoice, seconds: between(.5, 15, 4, 's') }),
+  'cat-chatter': pitched(.74), 'cat-hiss': pitched(1),
   'pony-snort': pitched(.55), 'pony-nicker': pitched(.85), 'pony-whinny': pitched(1.1),
   'pony-step': pitched(.18), 'pony-shuffle': short(.5), 'pony-tear': short(.16),
   tick: short(.09), grind: running(1.9, 15), espresso: running(3.2, 40), 'milk-steam': running(2.8, 30)

@@ -172,3 +172,23 @@ test('pony calls and movement retain their soft levels before host gain', () => 
     assert.ok(highest > peak * .7 && highest <= peak, kind)
   }
 })
+
+test('cat calls keep their timing and stay below the mean levels of the original renders', () => {
+  // RMS and peak before the host mix, Chromium 161 at 24 kHz, seeds 1–16.
+  const limits = {
+    meow: { ordinary: [.03115, .18445], kitten: [.01583, .12704], rasp: [.04804, .28079], trill: [.00991, .06939] },
+    purr: { ordinary: [.03447, .25955], kitten: [.02619, .21244], rasp: [.06512, .52956], trill: [.03470, .25955] },
+    chatter: { default: [.02584, .44171] }, hiss: { default: [.05259, .53291] }
+  }
+  for (const [call, voices] of Object.entries(limits)) for (const [voice, [rms, peak]] of Object.entries(voices)) {
+    let level = 0, top = 0
+    for (let seed = 1; seed <= 16; seed++) {
+      const [x] = sound('cat-' + call, voice === 'default' ? {} : { voice }, seed).channels
+      level += loud(x)
+      top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+      if (call === 'meow' && voice === 'kitten') assert.ok(x.subarray(12000).every(v => Math.abs(v) < .0001))
+      if (call === 'purr') assert.ok(loud(x.subarray(22000, 26000)) > loud(x.subarray(15500, 19000)))
+    }
+    assert.ok(level / 16 > rms * .35 && level / 16 <= rms && top / 16 <= peak, call + ' ' + voice)
+  }
+})
