@@ -299,9 +299,9 @@ const grow = {
   zz(g) {
     const { r, fine, leaves, size: big } = g, body = tone(0x1c4a1e), fresh = tone(0x6fae3c), more = max(1, big), many = Math.round(11 * more)
     for (let i = 0; i < many; i++) {
-      const age = 1 - i / (many - 1), a = i * GOLDEN + .3 * r(), out = .018 + .035 * r(), long = lerp(.6, .44, age) * (.86 + .2 * r()), rise = lerp(1.48, 1.05, age), phase = TAU * r(), way = g.away(a), young = i === many - 1 ? .75 : .12 * r()
+      const age = 1 - i / (many - 1), a = i * GOLDEN + .3 * r(), out = .018 + .035 * r(), long = lerp(.6, .44, age) * (.86 + .2 * r()), rise = lerp(1.48, min(1.3, 1.05 + .36 * (more - 1)), age), phase = TAU * r(), way = g.away(a), young = i === many - 1 ? .75 : .12 * r()
       const points = [v(out * cos(a), -.008, out * sin(a))]
-      for (let k = 0; k < 4; k++) points.push(points[k].clone().addScaledVector(towards(points[k], way, rise - .5 * age * ((k + .5) / 4) ** 1.4).d, long / 4))
+      for (let k = 0; k < 4; k++) points.push(points[k].clone().addScaledVector(towards(points[k], way, rise - .5 * age / more ** 2 * ((k + .5) / 4) ** 1.4).d, long / 4))
       // Stalks as thick as a finger at the soil, with thick glossy leaves in pairs.
       const stem = stalk(leaves, points, { from: t => .0095 * (1 - t) ** 1.5 + lerp(.0042, .002, t), sides: g.stem + 2, steps: fine ? 14 : 5, paint: (t, q) => shade(mix(tone(0x4e7a34), tone(0x83a95a), .5 * smooth(.2, 0, t)), (.9 + .25 * mottle(q * .01, t * .5, .008)) * lerp(.85, 1, t)), stir: t => .009 * t * t, phase })
       // A taller plant has more leaflets, and hardly larger ones.
