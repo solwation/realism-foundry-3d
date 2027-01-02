@@ -74,38 +74,74 @@ function crisp(random, light, _index, { packing } = {}) {
 // ---- Nuts ----
 
 const NUT = {
-  almond: [tone(0x9a5a2b), tone(0x5f3115)], hazelnut: [tone(0xa9652f), tone(0x6d3a18)], cashew: [tone(0xe8c48a), tone(0xc08a45)], peanut: [tone(0xd9a659), tone(0xa86a2a)],
-  cap: tone(0xd8b98c)
+  almond: [tone(0xa5623a), tone(0x6b3519)], hazelnut: [tone(0x9c5a2c), tone(0x5d2f16)], cashew: [tone(0xebc383), tone(0xc27f35)], peanut: [tone(0xe6bb72), tone(0xb97a33)],
+  cap: tone(0xdcc19a), flesh: tone(0xf0dcb4), bare: tone(0xd6a770)
 }
-/** An almond, hazelnut, cashew or peanut. */
+const KINDS = ['almond', 'peanut', 'hazelnut', 'cashew']
+// How a dent along a nut looks across it, 1 in its middle. Angles go round from the nut's side.
+const dent = (a, at, wide) => exp(-((sin((a - at) / 2) / wide) ** 2))
+// Round at the start and pointed at the end, 1 at its widest.
+const tear = t => (t ** .5 * (1 - t) ** .74) / .4333
+/** Half width and half height along each nut, in metres, and how far its middle line bends. */
+const NUTS = {
+  almond: { length: .0235, size: t => [.0062 * tear(t), .0041 * tear(t) ** .9], rows: [0, .05, .16, .32, .5, .68, .83, .94, 1], light: [0, .12, .55, 1], sides: [16, 6] },
+  // A globe drawn out to a low point, flat where it sat in its cup.
+  hazelnut: { length: .0147, size: t => { const r = sqrt(max(0, 1 - abs(2 * t - 1) ** (t < .5 ? 2.5 : 1.75))); return [.0065 * r, .0063 * r] }, rows: [0, .04, .14, .3, .5, .7, .86, .96, 1], light: [0, .18, .7, 1], sides: [16, 6] },
+  peanut: { length: .0168, size: t => { const r = ends(t, .42, .5) * lerp(1, .9, t); return [.005 * r, .0047 * r] }, rows: [0, .05, .17, .34, .55, .75, .9, .97, 1], light: [0, .2, .76, 1], sides: [12, 5] },
+  // Curled like a kidney, thick at one end and drawn in at the other.
+  cashew: { length: .0288, bend: 2.3, size: t => { const r = ends(t, .2, .3) * lerp(1.12, .8, smooth(.1, .95, t)); return [.0055 * r, .0047 * r] }, rows: [0, .025, .08, .17, .28, .4, .52, .64, .76, .87, .95, 1], light: [0, .1, .34, .66, .93, 1], sides: [14, 5] }
+}
+/** An almond, peanut, hazelnut or cashew, split in two now and then. In full detail its skin is mapped and it may carry salt. */
 function nut(random, light, i) {
-  const kind = ['almond', 'peanut', 'hazelnut', 'cashew'][i % 4], k = lerp(1, 1.16, random()), turn = TAU * random(), [fresh, dark] = NUT[kind]
-  const warm = lerp(.86, 1.12, random())
-  const kinds = {
-    almond: { length: .023, size: t => { const r = sin(Math.PI * t ** .78) ** .72; return [.0066 * r, .0042 * r] } },
-    hazelnut: { length: .0148, size: t => { const r = sqrt(max(0, 1 - (2 * t - 1) ** 2)) * (1 - .1 * t); return [.0074 * r, .0072 * r] } },
-    peanut: { length: .0165, size: t => { const r = sin(Math.PI * t) ** .55 * (1 - .12 * t); return [.0049 * r, .0046 * r] } },
-    // Bent like a kidney, thicker at one end.
-    cashew: { length: .031, bend: 2.5, size: t => { const r = ends(t, .22, .3) * lerp(1.12, .8, t); return [.0052 * r, .0049 * r] } }
-  }
-  const { length, bend = 0, size } = kinds[kind], R = bend && length / bend
-  return sweep({
+  const kind = KINDS[i % 4], [fresh, dark] = NUT[kind], { length, bend = 0, size, rows, light: few, sides } = NUTS[kind]
+  const k = lerp(1, 1.16, random()), turn = TAU * random(), warm = lerp(.84, 1.1, random()), roast = random(), bare = random()
+  // Peanuts and cashews come apart along their seam, each half a little hollow.
+  const half = random() < ({ peanut: .35, cashew: .12 }[kind] ?? 0), R = bend && length / bend
+  const lump = (t, a) => mottle(t * .03 + turn, (1 + cos(a)) * .006 + i, .005) - .5
+  const body = {
     line: (p, t) => bend ? p.set(R * sin(bend * (t - .5)), 0, R * (cos(bend * (t - .5)) - .75)) : p.set(length * (t - .5), 0, 0),
     size: (t, a) => {
-      const ridge = light ? 1 : kind === 'almond' ? 1 + .035 * cos(9 * a + turn) * sin(Math.PI * t) : 1 + .05 * (mottle(t * .03 + i, a * .004, .003) - .5)
-      // Two halves meet along a peanut.
-      const seam = light || kind !== 'peanut' ? 1 : 1 - .1 * exp(-((sin(a) / .13) ** 2))
-      return size(t).map(r => r * k * ridge * seam)
+      // Few sides would take from its girth.
+      let r = light ? 1.08 : 1 + .09 * lump(t, a)
+      if (!light) {
+        if (kind === 'almond') r += .03 * cos(5 * a + turn) * sin(Math.PI * t)
+        // Two halves meet along both sides, deepest in the hollow of a cashew.
+        else if (kind === 'peanut') r -= .1 * (dent(a, 0, .1) + dent(a, Math.PI, .1))
+        else if (kind === 'cashew') r -= .24 * dent(a, Math.PI, .16) * smooth(0, .15, t) * smooth(1, .8, t) + .05 * dent(a, 0, .1)
+      }
+      const [w, h] = size(t)
+      return [w * k * r, h * k * r * (half && sin(a) < 0 ? light ? .1 : -.16 : 1)]
     },
-    rows: light ? kind === 'cashew' ? [0, .3, .7, 1] : kind === 'almond' ? [0, .46, 1] : [0, .2, .8, 1] : domed(kind === 'cashew' ? 14 : 10), sides: light ? kind === 'almond' ? 6 : 4 : 14,
-    paint: (t, a) => {
-      const streak = kind === 'almond' ? .5 + .5 * cos(9 * a + turn + 2 * t) : 0
-      let c = mix(fresh, dark, clamp(.25 * streak + .6 * mottle(t * .02 + i * .07, a * .003 + i, .004) + .35 * (1 - ends(t, .25))))
-      if (kind === 'hazelnut') c = mix(c, NUT.cap, smooth(.2, .08, t))
+    rows: light ? few : rows, sides: sides[+light],
+    paint: (t, a, p, n) => {
+      const spot = mottle(p.x + i * .07 + 1, p.z + .5 * p.y + turn, .0045), streak = kind === 'almond' ? .5 + .5 * cos(5 * a + turn + 2 * t) : 0
+      let c = mix(fresh, dark, clamp(.3 * streak + .55 * spot + .5 * roast - .15 + .4 * (1 - ends(t, .22))))
+      if (kind === 'hazelnut') {
+        c = mix(c, NUT.cap, smooth(.19, .1, t))
+        // Roasted skin comes off in flakes, from a few to nearly all of it.
+        const skin = smooth(-.04, .04, mottle(p.x + 3 + turn, p.z + 1.3 * p.y + i, .0075) - lerp(.05, .8, bare))
+        c = mix(mix(NUT.flesh, NUT.bare, .25 + .6 * spot), c, skin)
+      }
+      if (kind === 'cashew') c = mix(c, dark, .5 * dent(a, Math.PI, .25))
+      if (half && sin(a) < -.2) c = mix(mix(c, NUT.flesh, .5), dark, .3 * smooth(-.5, -1, sin(a)))
       return shade(c, warm)
     }
-  })
+  }
+  if (light) return rolled(sweep(body), half)
+  // The map has three bands: a furrowed skin, a thin streaked one and a roasted kernel.
+  const g = mapped(body, .03, turn), { uv, position, normal } = g.attributes, widest = max(...uv.array.filter((_, j) => j % 2)), from = { almond: .03, hazelnut: .36 }[kind] ?? .7
+  for (let j = 0; j < uv.count; j++) uv.setY(j, from + .27 * uv.getY(j) / widest)
+  const parts = [g]
+  for (let n = kind === 'hazelnut' ? 0 : Math.floor(3 + 5 * random()); n > 0; n--) {
+    const j = Math.floor(position.count * random()), s = lerp(.00024, .0006, random() ** 2), spin = TAU * random()
+    const at = v().fromBufferAttribute(position, j).addScaledVector(v().fromBufferAttribute(normal, j), .25 * s)
+    const grain = skin((p, t, a) => p.set(s * sin(t * Math.PI) * cos(spin - a), .8 * s * cos(t * Math.PI), s * sin(t * Math.PI) * sin(spin - a)).add(at), [0, .5, 1], 4, () => SALT)
+    parts.push(grain.setAttribute('uv', new Float32BufferAttribute(Array(grain.attributes.position.count).fill([.5, .84]).flat(), 2)))
+  }
+  return rolled(mergeGeometries(parts), half)
 }
+// A half lies on its back as often as on its face.
+const rolled = (g, half) => half ? g.rotateX(Math.PI) : g
 
 // ---- Bread ----
 
@@ -177,33 +213,49 @@ function crystal(r, random, light) {
   return g.setAttribute('uv', new Float32BufferAttribute(new Float32Array(2 * count), 2)).setAttribute('uv1', new Float32BufferAttribute(Array(count).fill([.5, .5]).flat(), 2))
 }
 
-const BUN = { crown: tone(0xc26d14), side: tone(0xe6a01f), fold: tone(0xf2c04a), raisin: tone(0x24120e) }
-/** A saffron bun: an S of risen dough curled in at both ends, with a raisin pressed into each curl. */
+const BUN = { crown: tone(0x9c430e), burnt: tone(0x6d260a), side: tone(0xdc9420), fold: tone(0xf0bd45), raisin: tone(0x1d0f0c) }
+/** A saffron bun: an S of risen dough rolled up at both ends, brown where it stands highest, with a raisin sunk into each roll. */
 function bun(random, light) {
-  const wide = .0172, thick = .0098, k = lerp(1.04, 1.14, random()), turn = TAU * random()
-  const arm = Array.from({ length: 14 }, (_, i) => {
-    const s = (i + 1) / 14, a = Math.PI * (1 - 2.25 * s), r = wide * (1 - .64 * s)
-    return [wide + r * cos(a), .0015 * s, r * sin(a) * 1.06]
-  })
-  const line = path([...arm.map(([x, y, z]) => [-x, y, -z]).toReversed(), [0, 0, 0], ...arm])
-  const dough = sweep({
+  const wide = .0185, thick = .0118, k = lerp(.95, 1.05, random()), turn = TAU * random(), baked = lerp(-.12, .16, random())
+  // Each roll is its own: how far in it goes, and how high its middle has risen.
+  const arm = () => {
+    const curl = lerp(2.2, 2.55, random()), rise = lerp(.002, .005, random())
+    return Array.from({ length: 14 }, (_, i) => {
+      const s = (i + 1) / 14, a = Math.PI * (1 - curl * s), r = wide * (1 - .93 * s)
+      return [wide + r * cos(a), rise * s * s, r * sin(a) * 1.04]
+    })
+  }
+  const right = arm(), left = arm(), middle = list => [list.at(-1)[0] - .0004, list.at(-1)[1] + thick * .66, list.at(-1)[2]]
+  const line = path([...left.map(([x, y, z]) => [-x, y, -z]).toReversed(), [0, 0, 0], ...right]), matt = []
+  const body = {
     line, up: v(0, 1, 0),
     size: (t, a) => {
-      const r = thick * lerp(.62, 1.08, sin(Math.PI * t) ** .8) * ends(t, .05)
-      return [r, r * (sin(a) < 0 ? .72 : 1) * (light ? 1 : 1 + .04 * (mottle(t * .2 + turn, a * .004, .01) - .5))]
+      const r = thick * lerp(.74, 1.02, sin(Math.PI * t) ** .7) * ends(t, .05), lump = light ? 0 : .11 * (mottle(t * .2 + turn, (1 + cos(a)) * .008, .012) - .5)
+      // It sits flat on the tray, and has risen more in height than in width.
+      return [r * (1 + lump), r * (sin(a) < 0 ? .62 : 1.08) * (1 + lump)]
     },
-    rows: light ? even(13) : even(72), sides: light ? 5 : 16,
+    // The few rows lie closer in the rolls, where the line turns most.
+    rows: light ? even(16).map(t => lerp(t, (1 - cos(Math.PI * t)) / 2, .62)) : even(78), sides: light ? 5 : 16,
     paint: (t, a, p, n) => {
-      // Brown where the oven reached it, yellow down in the folds.
-      const c = mix(BUN.fold, BUN.side, smooth(-.3, .35, n.y))
-      return mix(c, BUN.crown, .85 * smooth(.45, 1, n.y + .5 * (mottle(p.x + 1 + turn, p.z + 1, .012) - .5)))
+      const spot = mottle(p.x + 1 + turn, p.z + 1, .013) - .5, fine = mottle(p.x + 4 + turn, p.z + 4, .0032) - .5, high = p.y / thick
+      const brown = smooth(.5, 1.02, .8 * n.y + .3 * high + .45 * spot + baked), c = mix(BUN.fold, BUN.side, smooth(-.35, .45, n.y + .3 * fine))
+      matt.push(clamp(.78 - .74 * brown + .3 * fine, .04, .96), .5)
+      return mix(mix(c, BUN.crown, .94 * brown), BUN.burnt, .7 * smooth(.72, 1, brown) * smooth(-.1, .35, spot + .5 * fine + baked))
     }
+  }
+  const dough = light ? sweep(body) : mapped(body, .03, turn).setAttribute('uv1', new Float32BufferAttribute(matt, 2))
+  const raisins = [right, left].map((list, i) => {
+    const [x, y, z] = middle(list), s = i ? -1 : 1, way = TAU * random(), lean = lerp(-.25, .25, random())
+    const raisin = sweep({
+      line: (p, t) => { const d = .0092 * (t - .5); return p.set(s * x + d * cos(way), y + d * lean, s * z + d * sin(way)) },
+      size: (t, a) => [.0034, .0027].map(r => r * sqrt(max(0, 1 - (2 * t - 1) ** 2)) * (light ? 1 : 1 + .14 * cos(4 * a + 7 * t + turn))),
+      rows: light ? [0, .5, 1] : domed(7), sides: light ? 4 : 12, paint: () => BUN.raisin
+    })
+    // Few sides leave a gap in the roll, so a knob of dough fills it.
+    if (light) return mergeGeometries([raisin, skin((p, t, a) => p.set(s * x + .009 * (1 - t) * cos(a), y - .0085 * (1 - t), s * z + .009 * (1 - t) * sin(a)), [0, 1], 5, () => mix(BUN.side, BUN.fold, .3))])
+    const { count } = raisin.attributes.position
+    return raisin.setAttribute('uv', new Float32BufferAttribute(new Float32Array(2 * count), 2)).setAttribute('uv1', new Float32BufferAttribute(Array(count).fill([.35, .5]).flat(), 2))
   })
-  const raisins = [-1, 1].map(s => sweep({
-    line: (p, t) => p.set(s * wide * 1.02 + .0085 * (t - .5), .0094 + (light ? 0 : .0006 * sin(9 * t)), 0),
-    size: (t, a) => [.0036, .0028].map(r => r * sqrt(max(0, 1 - (2 * t - 1) ** 2)) * (light ? 1 : 1 + .13 * cos(5 * a + 7 * t + turn))),
-    rows: light ? [0, .5, 1] : domed(9), sides: light ? 4 : 15, paint: () => BUN.raisin
-  }))
   return mergeGeometries([dough, ...raisins]).rotateY(turn).scale(k, k, k)
 }
 

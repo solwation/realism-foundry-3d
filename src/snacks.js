@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { bakedSheen, beechDetail, crispDetail, crustDetail, noise, shellDetail, textileTangents } from './finishes.ts'
+import { bakedSheen, beechDetail, crispDetail, crustDetail, noise, nutDetail, shellDetail, textileTangents } from './finishes.ts'
 import { material } from './materials.js'
 import { arc, turn } from './mug.js'
 import { HEART, dillCrown, icingText, pegOf, ribbon, shapes } from './snack-shapes.js'
@@ -211,6 +211,12 @@ export function snacks(options = {}) {
     Object.assign(coat, crustDetail(), bakedSheen())
     coat.roughnessMap.channel = 1
   }
+  if (food === 'buns' && !bare) {
+    Object.assign(coat, crustDetail(), bakedSheen())
+    coat.normalScale.setScalar(.4)
+    coat.roughnessMap.channel = 1
+  }
+  if (food === 'nuts' && !bare) Object.assign(coat, nutDetail())
   // The light crisp is one sheet.
   if (food === 'crisps') {
     if (light) coat.side = DoubleSide
@@ -225,7 +231,7 @@ export function snacks(options = {}) {
   // Each piece has its own shape, the same one in the bowl, in the hand and for either detail.
   const piece = (i, small = light, packing = false) => {
     const geometry = shape(noise((seed + 1) * 7919 + i * 104729), small, i, { word, packing })
-    if (['crisps', 'crayfish', 'pretzels'].includes(food) && !small) textileTangents(geometry, 0)
+    if (food !== 'heart' && !small) textileTangents(geometry, 0)
     return geometry
   }
   const boxed = g => { g.computeBoundingBox(); return g.boundingBox }

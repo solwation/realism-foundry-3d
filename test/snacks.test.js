@@ -14,7 +14,7 @@ const triangles = root => root.children.reduce((n, m) => n + m.geometry.index.co
 const drawn = mesh => Math.min(mesh.geometry.index.count, mesh.geometry.drawRange.count)
 
 test('every food stands on its base at a real size, with few draws', () => {
-  const sizes = { crisps: [.12, .06], nuts: [.094, .031], pretzels: [.225, .238], heart: [.2, .279], buns: [.18, .067], crayfish: [.24, .137] }
+  const sizes = { crisps: [.12, .06], nuts: [.094, .037], pretzels: [.225, .238], heart: [.2, .279], buns: [.18, .067], crayfish: [.24, .137] }
   for (const food of FOODS) for (const detail of ['full', 'light']) for (const size of [1, .5]) {
     const { root } = snacks({ food, detail, size }), { min, max } = box(root)
     near(min.y, 0)
@@ -31,8 +31,8 @@ test('every food stands on its base at a real size, with few draws', () => {
 })
 
 test('the light version keeps the parts, pieces and places within a phone budget', () => {
-  // At most 1.2 times the triangles that the bar gave a phone.
-  const budget = { crisps: 720, nuts: 864, pretzels: 1968, heart: 1440, buns: 1315, crayfish: 7358 }
+  // At most 1.2 times the triangles that the bar gave a phone. Nuts and buns have more, to be round and told apart (#458).
+  const budget = { crisps: 720, nuts: 1400, pretzels: 1968, heart: 1440, buns: 1600, crayfish: 7358 }
   for (const food of FOODS) {
     const full = snacks({ food }), light = snacks({ food, detail: 'light' })
     assert.deepEqual(light.root.children.map(m => [m.name, m.material.name]), full.root.children.map(m => [m.name, m.material.name]))
@@ -91,6 +91,47 @@ test('crayfish differ in colour, size and bend, and only full detail is wet and 
   }
   assert.ok(Math.max(...hues) > 1.2 * Math.min(...hues), 'dark red to orange')
   assert.ok(Math.max(...longs) > 1.1 * Math.min(...longs), 'large and small')
+})
+
+test('mixed nuts keep the proportions of photographed ones, in both details', () => {
+  for (const detail of ['full', 'light']) {
+    const { food, left } = snacks({ food: 'nuts', detail })
+    assert.equal(left, 40)
+    assert.ok(triangles(food) <= 11180)
+    // Alone and unturned, the seed picks the kind. Sides in order, averaged over eight of each, as their sizes vary.
+    const mean = kind => {
+      const all = Array.from({ length: 8 }, (_, i) => box(snacks({ food: 'nuts', detail, serving: 'piece', seed: kind + 4 * i }).root).getSize(new Vector3()))
+      return ['x', 'z'].map(k => all.reduce((sum, d) => sum + d[k], 0) / 8)
+    }
+    const [almond, , hazelnut, cashew] = [0, 1, 2, 3].map(mean), slack = detail === 'full' ? .1 : .16
+    const close = (a, b, what) => assert.ok(Math.abs(a / b - 1) < slack, `${detail} ${what}: ${a} for ${b}`)
+    close(almond[0] / almond[1], 1.91, 'almond')
+    close(hazelnut[0] / hazelnut[1], 1.15, 'hazelnut')
+    close(hazelnut[0] / almond[0], .62, 'hazelnut beside an almond')
+    close(cashew[0] / almond[0], 1.15, 'cashew beside an almond')
+  }
+})
+
+test('a bun is glossy where it browned and matt in its folds, and nuts have a skin in full detail alone', () => {
+  const { material, geometry: { attributes: { color, uv1 } } } = snacks({ food: 'buns' }).food
+  assert.equal(material.roughnessMap.channel, 1)
+  const gloss = [], matt = []
+  for (let i = 0; i < color.count; i++) {
+    const [r, g] = [color.getX(i), color.getY(i)]
+    // Raisins are darker than any crust.
+    if (r < .1) continue
+    if (g / r < .25) gloss.push(uv1.getX(i))
+    else if (g / r > .55) matt.push(uv1.getX(i))
+  }
+  const mean = list => list.reduce((a, b) => a + b) / list.length
+  assert.ok(gloss.length > 500 && matt.length > 500, `${gloss.length} ${matt.length}`)
+  assert.ok(mean(gloss) < .3 && mean(matt) > .6, `${mean(gloss)} ${mean(matt)}`)
+  for (const food of ['nuts', 'buns']) {
+    const full = snacks({ food }).food, light = snacks({ food, detail: 'light' }).food
+    for (const map of ['normalMap', 'roughnessMap']) { assert.equal(full.material[map].image.width, map === 'roughnessMap' && food === 'buns' ? 16 : 128); assert.equal(light.material[map], null) }
+    assert.ok(full.geometry.attributes.tangent.array.every(Number.isFinite))
+    assert.deepEqual(Object.keys(light.geometry.attributes).sort(), ['color', 'normal', 'position'])
+  }
 })
 
 test('a pretzel shines on its crust and is matt in its cut, with salt of every size', () => {

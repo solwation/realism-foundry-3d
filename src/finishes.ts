@@ -141,6 +141,23 @@ export function crustDetail() {
     return 2.2 * swell(u, v) ** 2 + .5 * grain(u, v) - .9 * Math.max(0, 1 - line / .035) * Math.max(0, bend(v, u) - .45)
   }, .34) }
 }
+/** 30 mm of nuts along U, in three bands of V: a dry skin in furrows, a thin skin with faint lines, and a roasted kernel with pits and oil. */
+export function nutDetail() {
+  const size = 128, random = noise(458), lines = lattice(64, random), bend = lattice(6, random), grain = lattice(56, random), pits = lattice(22, random), oil = lattice(11, random)
+  const furrow = (u: number, v: number) => lines(.37 + .05 * bend(v, u), v + .03 * bend(u, v))
+  const bands = [
+    (u: number, v: number) => [.85 * furrow(u, v) + .15 * grain(u, v), .74, .36, .84],
+    (u: number, v: number) => [.2 * furrow(u, v) + .12 * grain(u, v) + .2 * pits(u, v), .84, .34, .62],
+    (u: number, v: number) => [.24 * grain(u, 2 * v) + .5 * Math.min(1, pits(u, 2 * v) / .42), .86, .17, .64]
+  ]
+  const sample = (x: number, y: number) => bands[Math.min(2, Math.floor(3 * y / size))](x / size, y / size)
+  const roughnessMap = texture(size, (x, y) => { const [h, , , rough] = sample(x, y); return [0, rough - .6 * Math.max(0, oil(x / size, y / size) - .5) - .1 * h, 0] }, false)
+  return {
+    map: texture(size, (x, y) => { const [h, low, more] = sample(x, y), k = low + more * h; return [k, k * (.93 + .07 * h), k * (.88 + .12 * h)] }, true),
+    normalMap: relief(size, (x, y) => sample(x, y)[0], 1.3), roughnessMap, metalnessMap: roughnessMap, roughness: 1
+  }
+}
+
 /** What is baked, from shine to matt: U 0 is the glossy crust, U 1 torn crumb. */
 export function bakedSheen() {
   const roughnessMap = texture(16, x => [0, .27 + .68 * x / 15, 0], false)

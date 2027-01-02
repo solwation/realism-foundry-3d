@@ -2631,10 +2631,10 @@ npm run make -- snacks heart.glb '{"food":"heart","word":"Skål vän!","ribbon":
 | Food | Pieces | Size | Triangles, full | Light | GLB, full | Light |
 | --- | --- | --- | --- | --- | --- | --- |
 | crisps | 22 | bowl 120 mm | 25,568 | 718 | 0.96 MB | 0.03 MB |
-| nuts | 40 | bowl 94 mm | 15,100 | 860 | 0.37 MB | 0.03 MB |
+| nuts | 40 | bowl 94 mm | 14,100 | 1,340 | 0.56 MB | 0.04 MB |
 | pretzels | 2 | 100 mm wide, stand 218 mm high | 22,000 | 1,340 | 0.97 MB | 0.04 MB |
 | heart | 1 | 200 mm wide | 17,000 | 830 | 0.42 MB | 0.03 MB |
-| buns | 7 | dish 180 mm | 23,200 | 1,270 | 0.57 MB | 0.04 MB |
+| buns | 7 | dish 180 mm | 23,200 | 1,550 | 0.91 MB | 0.05 MB |
 | crayfish | 9 | dish 200 mm | 54,500 | 4,330 | 1.93 MB | 0.14 MB |
 
 All pieces are one mesh, so a dish is two draw calls and the crayfish with their dill three.
@@ -2647,7 +2647,11 @@ sheet without the maps or salt. Each crayfish has its own colour, from dark red 
 size and its own bend, in both details. In full detail the shell is bumpy under a wet coat
 (`KHR_materials_clearcoat`), which shows pale skin in the joints. A pretzel's lye crust shines and
 the torn crumb in its cut is matt, by `TEXCOORD_1`. The stand is beech with the grain along each
-turned part. Light detail keeps the colours and leaves out the maps. The default bowl uses 955,752 bytes in full
+turned part. Almonds have furrowed skins, hazelnuts have lost some or nearly all of theirs, and some
+peanuts and cashews are split in two. Full-detail nuts carry salt and share three 128 × 128 maps in
+`TEXCOORD_0`: colour, relief and roughness. Saffron buns are brown and glossy where they stand
+highest and matt in their folds, by `TEXCOORD_1`. A host that drops the maps keeps the shapes
+and these colours. Light detail keeps the colours and leaves out the maps. The default bowl uses 955,752 bytes in full
 detail and 26,620 bytes in light detail.
 
 ```js
