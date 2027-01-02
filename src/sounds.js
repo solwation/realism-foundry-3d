@@ -611,12 +611,12 @@ const makers = {
     // Far off, in a soft room, and slowly louder and quieter.
     const swell = random() * TAU
     for (const [c, channel] of out.entries()) {
-      const high = new Filter(rate, 'highpass', 140), low = new Filter(rate, 'lowpass', 1700, .6), lower = new Filter(rate, 'lowpass', 2600)
+      const high = new Filter(rate, 'highpass', 140), low = new Filter(rate, 'lowpass', 3500, .7), lower = new Filter(rate, 'lowpass', 4400)
       yield* cyclic(channel, rate, x => lower.step(low.step(high.step(x))), .1, spent)
       yield* each(n, i => { channel[i] *= .85 + .15 * Math.sin(TAU * i / n + swell) }, spent)
-      const walls = room(rate, c ? [31.7, 37.9, 42.3, 46.1] : [29.7, 35.3, 40.9, 44.3], .8, .35), dry = channel.slice()
+      const walls = room(rate, c ? [31.7, 37.9, 42.3, 46.1] : [29.7, 35.3, 40.9, 44.3], .69, .35), dry = channel.slice()
       yield* cyclic(channel, rate, walls, 2, spent)
-      yield* each(n, i => { channel[i] = .55 * dry[i] + 1.4 * channel[i] }, spent)
+      yield* each(n, i => { channel[i] = .65 * dry[i] + 1.15 * channel[i] }, spent)
     }
     // Always as loud, unless a laugh would then stand out too much.
     let energy = 0, peak = 0
@@ -690,21 +690,27 @@ const makers = {
 
 // Tables keep the many voices free of sines. A round pulse of the throat over 40% of its time, and a syllable's swell and fall.
 const table = 1024
-const pulse = Float32Array.from({ length: table }, (_, i) => (i < .4 * table ? (1 - Math.cos(TAU * i / (.4 * table))) / 2 : 0) - .2)
-const syllables = Float32Array.from({ length: table + 1 }, (_, i) => Math.sin(Math.PI * i / table) ** 1.5)
+const throat = Float32Array.from({ length: table }, (_, i) => (i < .4 * table ? (1 - Math.cos(TAU * i / (.4 * table))) / 2 : 0) - .2)
+// Emphasise changes in airflow to excite the higher vowel resonances.
+const pulse = throat.map((x, i) => x - .85 * throat[(i + table - 33) % table])
+const syllables = Float32Array.from({ length: table + 1 }, (_, i) => Math.sin(Math.PI * i / table) ** .9)
 
 /** A phrase that means nothing, or a laugh, from sample `start` and round the end of the loop. */
 function* babble([left, right], rate, voice, random, start, length, laugh, spent) {
-  const n = left.length, r1 = Math.exp(-Math.PI * 110 / rate), r2 = Math.exp(-Math.PI * 150 / rate), y = voice.y
+  const n = left.length, r1 = Math.exp(-Math.PI * 165 / rate), r2 = Math.exp(-Math.PI * 225 / rate), y = voice.y
   for (let i = 0, beat = 0; i < length; beat++) {
-    const syllable = Math.floor((laugh ? .15 : .11 + random() * .16) * rate)
-    const f1 = (laugh ? 760 : 300 + random() * 430) * voice.formant, f2 = (laugh ? 1250 : 900 + random() * 1150) * voice.formant
-    const stress = laugh ? 1 - beat * .08 : .5 + random() * .5, accent = laugh ? 1.45 * (1 - beat * .04) : 1 + (random() - .5) * .16
-    const breath = laugh ? .5 : random() < .4 ? .25 : 0, from1 = voice.f1, from2 = voice.f2, fade = Math.exp(-1 / (.18 * syllable))
-    let c1 = 0, c2 = 0, air = breath
+    const syllable = Math.floor((laugh ? .15 : .08 + random() * .205) * rate)
+    const f1 = (laugh ? 760 : 300 + random() * 430) * voice.formant, f2 = (laugh ? 1250 : 920 + random() * 1320) * voice.formant
+    const stress = laugh ? 1 - beat * .08 : .3 + random() * .7, accent = laugh ? 1.45 * (1 - beat * .04) : 1 + (random() - .5) * .25
+    // Some syllables start with a short hiss, others with an open vowel.
+    const hiss = !laugh && random() < .4, breath = laugh ? .6 : hiss ? .46 : .09
+    const attack = hiss ? .18 + .24 * random() : .08, bend = .93 + .14 * random()
+    const from1 = voice.f1, from2 = voice.f2, fade = Math.exp(-1 / (.18 * syllable))
+    let c1 = 0, c2 = 0, air = breath, previous = 0, pitch = 0
     for (let j = 0; j < syllable && i + j < length; j++) {
       const s = j / syllable
       if (j % 32 === 0) {
+        pitch = voice.base * accent * lerp(bend, 1, s) * (laugh ? 1 : lerp(1.1, .88, (i + j) / length)) / rate
         // From the last vowel to this one.
         const glide = smooth(s / .35)
         voice.f1 = lerp(from1, f1, glide)
@@ -712,17 +718,21 @@ function* babble([left, right], rate, voice, random, start, length, laugh, spent
         c1 = 2 * r1 * Math.cos(TAU * voice.f1 / rate)
         c2 = 2 * r2 * Math.cos(TAU * voice.f2 / rate)
       }
-      voice.phase += voice.base * accent * (laugh ? 1 : lerp(1.1, .88, (i + j) / length)) / rate
+      voice.phase += pitch
       if (voice.phase >= 1) voice.phase -= 1
-      // A consonant, or the h of a laugh, begins with breath.
-      let x = pulse[Math.floor(voice.phase * table)]
-      if (breath) {
-        x += air * (random() * 2 - 1)
-        air *= fade
-      }
+      const noise = random() * 2 - 1
+      const voiced = smooth(s / attack)
+      const index = Math.floor(voice.phase * table)
+      const x = voiced * pulse[index] + (.155 + air) * noise
+      const friction = hiss ? (noise - .6 * previous) * breath * (1 - voiced) : 0
+      previous = noise
+      air *= fade
       const y1 = (1 - r1) * x + c1 * y[0] - r1 * r1 * y[1], y2 = (1 - r2) * x + c2 * y[2] - r2 * r2 * y[3]
       y[1] = y[0]; y[0] = y1; y[3] = y[2]; y[2] = y2
-      const v = syllables[Math.floor(s * table)] * stress * (y1 + .5 * y2), at = (start + i + j) % n
+      // Taper the last syllable too, even where a phrase ends mid-vowel.
+      const edge = Math.min(1, j / (.016 * rate), (length - i - j - 1) / (.01 * rate))
+      const vowel = syllables[Math.floor(s * table)] * (y1 + 1.65 * y2)
+      const v = edge * stress * (vowel + .135 * friction), at = (start + i + j) % n
       left[at] += v * voice.left
       right[at] += v * voice.right
     }
