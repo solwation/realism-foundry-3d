@@ -435,6 +435,10 @@ Ring the bell = Ring på klockan
 Draught · 3× = Vinddrag · 3×
 Graze and grow back = Beta, och växa upp igen
 Mow and grow back = Klipp, och växa upp igen
+Walk across = Gå över
+New snow = Nysnö
+Thaw = Tö
+The grass rises again = Gräset reser sig igen
 Pull the trigger = Tryck av
 Trigger = Avtryckare
 Prime = Ladda
@@ -523,7 +527,7 @@ banquette: Häftad väggsoffa | loungeTable: Loungebord | sofa: Soffa eller fåt
 wardrobe: Garderob | chest: Byrå | curtain: Gardin | secretary: Sekretär | loftBed: Loftsäng | bicycle: Cykel | escooter: Elsparkcykel | belongings: Tillhörigheter
 palm: Krukpalm | winter: Vinterpynt | summer: Vår- och sommarpynt | oktoberfest: Oktoberfest | newYear: Nyårspynt | board: Bräda | slab: Golv eller skiva
 counterFront: Barfront | cofferedCeiling: Kassettak | blaster: Skumpilsvapen | blasterGear: Pil, bandolär och glasögon | lightSabre: Ljussabel | sandToys: Sandleksaker
-waterfront: Vid vattnet | tree: Lövträd | shrub: Buske | grass: Gräs och äng | dugTurf: Uppgrävd gräsmatta | human: Människa | child: Barn | fish: Fisk | shark: Haj | pony: Ponny | mussel: Mussla | butterfly: Fjäril
+waterfront: Vid vattnet | tree: Lövträd | shrub: Buske | grass: Gräs och äng | tracks: Spår i snö och gräs | dugTurf: Uppgrävd gräsmatta | human: Människa | child: Barn | fish: Fisk | shark: Haj | pony: Ponny | mussel: Mussla | butterfly: Fjäril
 hedgehog: Igelkott | earthworm: Daggmask | bird: Fågel | squirrel: Ekorre | dog: Hund | cat: Katt | duck: And
 `)
 
@@ -542,6 +546,7 @@ drawn: Fördragen | sweep: Undansvept | rod: Stång | frame: Ram | post: Stolpe 
 chainguard: Kedjeskydd | lights: Lampor | stand: Stöd | steer: Styrutslag | crank: Vev | grips: Handtag | stem: Stam | display: Skärm | hatch: Lucka | flap: Klaff | door: Dörr | computer: Dator
 power: Påslagen | mattress: Madrass | bedding: Sängkläder | duvetCover: Påslakan | pillowcase: Örngott | lamp: Lampa | books: Böcker | headphones: Hörlurar | piece: Del | ribbon: Band | sag: Häng
 scatter: Spridning | bell: Klocka | flutes: Räfflor | turn: Vridning | track: Spår | lift: Lyft | wood: Trä | horn: Tratt | label: Etikett | travel: Knappens väg | press: Intryckt | foot: Fot
+tracks.surface: Mark | by: Spår av | passes: Antal gånger | bend: Sväng | snow: Snödjup | fallen: Nysnö efteråt | melted: Smält efteråt | tracks.wet: Blöt mark | hours: Timmar sedan dess | tracks.size: Bitens storlek
 type: Sort | grass.flowers: Blommor | bloom: Blommor per m² | month: Månad | tufts: Tuvor | grass.dry: Torra strån | grass.density: Täthet | grass.width: Stråens bredd | grass.lean: Lutning | bitten: Betat | grass.size: Bitens storlek
 slate: Skiffer | border: Kant | dust: Kritdamm | chalk: Krita | food: Mat | serving: Servering | fill: Fyllning | word: Ord | fronds: Blad | girth: Stammens tjocklek | pruned: Uppstammat | tree.spread: Kronans bredd | shrub.spread: Bredd | shrub.girth: Stammarnas tjocklek | spread: Spridning | pot: Kruka | tone: Ton | gloss: Glans
 coffer: Kassett | paint: Målning | tip: Spets | foam: Skum | trigger: Avtryckare | slide: Mantel | meshes: Separata delar | darts: Pilar | strap: Rem | lens: Lins | button: Knapp | blade: Klinga
@@ -591,6 +596,7 @@ dart: Pil | bandolier: Bandolär | goggles: Glasögon | worn: Sliten | stout: St
 tumbler: Tumbler | highball: Highball | nosing: Provning | shot: Shot | mixing: Blandning | perch: Abborre | roach: Mört | bream: Braxen | pike: Gädda | trout: Öring | eel: Ål | swim: Simmar | hang: Hänger | flap: Sprattlar | swimmer: Simmande | fin: Bara fenan | trophy: Trofé | skeleton: Skelett
 ashore: Strandad | closed: Stängd | open: Öppen | whole: Hel | cut: Avskuren | gotland: Gotlandsruss | shetland: Shetlandsponny | riding: Ridponny | foal: Föl | summer: Sommar | winter: Vinter | bay: Brun | small: Liten | large: Stor | look: Tittar upp | graze: Betar | walk: Går | trot: Travar
 rest: Vilar | river: Från älven | shut: Stängd | ajar: På glänt | peacock: Påfågelöga | brimstone: Citronfjäril | tortoiseshell: Nässelfjäril | spade: Spade | bucket: Hink | sieve: Sil | rake: Kratta | mould: Form | fish: Fisk | lying: Ligger | hanging: Hänger | loam: Mylla | sandy: Sandig
+surface.snow: Snö | surface.long: Högt gräs | by.boots: Kängor | by.trainers: Löparskor | by.sneakers: Gymnastikskor | by.shoes: Finskor | childBoots: Barnkängor | bareFeet: Bara fötter | by.cat: Katt | by.dog: Hund | by.hedgehog: Igelkott | by.squirrel: Ekorre | by.duck: And | by.bird: Fågel | by.pony: Ponny | by.bicycle: Cykel | by.escooter: Elsparkcykel | by.car: Bil
 lawn: Gräsmatta | rough: Oklippt | type.long: Högt gräs | pasture: Betesmark | meadow: Äng | season.dry: Torka | dandelion: Maskros | daisy: Tusensköna | whiteClover: Vitklöver | redClover: Rödklöver | buttercup: Smörblomma | cowParsley: Hundkäx
 maple: Lönn | linden: Lind | birch: Björk | species.cherry: Körsbär | youngMaple: Ung lönn | weepingBirch: Hängbjörk | willow: Pil | hazel: Hassel | dogwood: Kornell | spirea: Spirea | barberry: Berberis | rhododendron: Rododendron | bud: Knoppar | blossom: Blommar | spring: Vår | species.oak: Ek | season.bare: Kal
 lush: Frodigt | dry: Torrt | sod: Grästorva | newborn: Nyfödd | nestling: Unge i boet | juvenile: Ung | autumn: Höst | run: Springer | sniff: Nosar | listen: Lyssnar | eat: Äter | freeze: Stelnar till | curl: Rullar ihop sig | ball: Hoprullad | uncurl: Rullar ut sig
@@ -632,13 +638,13 @@ export const kindNames = {
   escooter: 'E-scooter', belongings: 'Belongings', palm: 'Potted palm', winter: 'Winter decorations', summer: 'Spring and summer decorations',
   oktoberfest: 'Oktoberfest', newYear: 'New Year decorations', board: 'Timber board', slab: 'Floor or slab', counterFront: 'Counter front',
   cofferedCeiling: 'Coffered ceiling', blaster: 'Foam-dart blaster', blasterGear: 'Dart, bandolier and goggles', lightSabre: 'Light sabre',
-  sandToys: 'Sandpit toys', waterfront: 'Waterfront', tree: 'Broadleaf tree', shrub: 'Shrub', grass: 'Grass and meadow', dugTurf: 'Dug-up turf', human: 'Human', child: 'Child', fish: 'Fish', shark: 'Shark',
+  sandToys: 'Sandpit toys', waterfront: 'Waterfront', tree: 'Broadleaf tree', shrub: 'Shrub', grass: 'Grass and meadow', tracks: 'Tracks in snow and grass', dugTurf: 'Dug-up turf', human: 'Human', child: 'Child', fish: 'Fish', shark: 'Shark',
   pony: 'Pony', mussel: 'Mussel', butterfly: 'Butterfly', hedgehog: 'Hedgehog', earthworm: 'Earthworm', bird: 'Bird', squirrel: 'Squirrel', dog: 'Dog',
   cat: 'Cat', duck: 'Duck'
 }
 const names = {
   seed: 'Variation', ticks: 'Minute marks', detail: 'Level of detail', meshes: 'Separate parts', motions: 'All movements in the file', shaft: 'In its rack',
-  sides: 'Sides around', eyes: 'Eye colour', lit: 'Lit', glow: 'Glow', bare: 'Open bays'
+  sides: 'Sides around', eyes: 'Eye colour', lit: 'Lit', glow: 'Glow', bare: 'Open bays', by: 'Tracks of', passes: 'Times across', snow: 'Depth of snow', fallen: 'Fallen since', melted: 'Melted since', hours: 'Hours since'
 }
 const personal = {
   detail: 'Whole figure detail', bottom: 'Lower garment', shoeEU: 'Shoe size (EU)', shoeSize: 'Relative shoe size', shirt: 'Shirt colour', trousers: 'Trouser colour',

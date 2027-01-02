@@ -7,13 +7,14 @@ import { espressoActions } from '../src/espresso-actions.js'
 import { duckMoves, resting } from '../src/duck.js'
 import { motions, standing } from '../src/cat.js'
 import { grassMoves } from './grass-play.js'
+import { trackMoves } from './track-play.js'
 import { demonstration, movingParts } from './parts.js'
 import { AnimationMixer, Vector3 } from 'three'
 import { numbered, t } from './words.js'
 
 // A saved file supplies gltf.animations. A recipe can attach clips to its root.
 // Studio demonstrations live only here and never enter either animation list.
-export function animations(kind, options, { root, clips, setPose, twinkle, setTime, withers, sway, refresh, length, settings }, reduced = false, cloth = clothMotion(root, { reducedMotion: reduced })) {
+export function animations(kind, options, { root, clips, setPose, twinkle, setTime, withers, sway, refresh, length, settings, log, walk }, reduced = false, cloth = clothMotion(root, { reducedMotion: reduced })) {
   const list = (clips ?? root.animations).map((clip, i) => {
     const mixer = new AnimationMixer(root)
     return {
@@ -80,6 +81,13 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     const { graze, mow } = grassMoves({ refresh, length, settings })
     demo('Graze and grow back', graze)
     demo('Mow and grow back', mow)
+  }
+  if (kind === 'tracks' && walk) {
+    const { cross, fall, thaw, rise } = trackMoves({ log, refresh, walk, settings })
+    demo('Walk across', cross)
+    demo('New snow', fall)
+    demo('Thaw', thaw)
+    demo('The grass rises again', rise)
   }
   if (kind === 'chest') demo('Drawers', ...swing(/./, .3))
   if (kind === 'fridge') demo('Open door', ...swing())

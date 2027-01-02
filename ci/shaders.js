@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm, drink, fine, fireworks, tights, rain, glass, cycle, voice, leaves, meadow }
+const cases = { timber, body, palm, drink, fine, fireworks, tights, rain, glass, cycle, voice, leaves, meadow, trodden }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -457,6 +457,58 @@ async function leaves({ T, gpu, against }) {
   }
   return rows
 }
+// Snow and grass that somebody has crossed: the running app's shaders against the map that feet read.
+async function trodden({ T, gpu, against, drawn }) {
+  const { grass, grassField } = await import('/src/grass.js'), { groundTracks, snowField, trail } = await import('/src/tracks.js'), { drift, driftOf } = await import('/src/snow-look.js')
+  const camera = new T.PerspectiveCamera(70, 1, .01, 10), outline = [[-.6, -.4], [.6, -.4], [.6, .4], [-.6, .4]], rows = []
+  const cross = (log, x = 0, z = 0) => { for (const [by, points] of [['shoe', [[-.1, -1], [0, 0], [.1, 1]]], ['bicycle', [[.3, -1], [.25, 0], [.3, 1]]]]) for (const [, mark] of trail({ by, points: points.map(p => [p[0] + x, p[1] + z]) })) mark(log) }
+  const look = y => { camera.position.set(0, y, .5); camera.lookAt(0, y - .7, 0) }
+  for (const detail of ['full', 'light']) {
+    const ground = groundTracks({ snow: .06, detail }), { log, near } = ground, slope = x => 1 + .1 * x, snow = snowField({ tracks: ground, outline, ground: slope }), flat = new T.Group(), build = snow.material.onBeforeCompile
+    look(1.7)
+    snow.material.onBeforeCompile = shader => { build(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = vec4(snowNow, snowM.w, snowHere.y, 1.);') }
+    // Seen straight from above, so that up on the picture is -Z.
+    flat.rotation.x = Math.PI / 2
+    const view = () => { flat.remove(snow.root); snow.update(camera); flat.add(snow.root); return gpu([new T.AmbientLight(0xffffff, 1), flat], .0025) }
+    const inside = (x, y) => Math.abs(x) < .45 && Math.abs(y) < .28, deep = (x, z) => { const [h, , , worn] = near.at(x, z), d = log.deepAt(x, z); return [Math.max(0, d + Math.max(h, -d) + driftOf(d) * drift(x, z) * (1 - worn)), worn] }
+    rows.push([detail + ' snow that nobody has crossed: its height', against(view(), .0025, (x, y) => inside(x, y) ? [...deep(x, -y), slope(x) + deep(x, -y)[0]] : null), 1e-3])
+    cross(log)
+    rows.push([detail + ' snow with tracks: how deep and how packed', against(view(), .0025, (x, y) => inside(x, y) ? deep(x, -y) : null), 5e-3])
+    log.change({ melt: .1 })
+    if (drawn(view())) throw Error('Snow is drawn where it has melted')
+    snow.dispose(); ground.dispose()
+  }
+  // The square metre that the case below compares.
+  camera.position.set(.5, .6, 1.6)
+  camera.lookAt(.5, .2, .5)
+  for (const type of ['lawn', 'long']) {
+    const ground = groundTracks(), edge = .03
+    cross(ground.log, .45, .5)
+    const field = grassField({ type, flowers: 'none', outline: [[edge, edge], [1 - edge, edge], [1 - edge, 1 - edge], [edge, 1 - edge]], cell: .02, ...ground.grass() })
+    const piece = grass({ type, flowers: 'none', size: 2, lay: (x, z) => ground.near.at(x, z).slice(1) }), plain = grass({ type, flowers: 'none', size: 2 })
+    ground.update(camera); field.update(camera)
+    const scale = type === 'lawn' ? .0008 : .0016, view = object => { const g = new T.Group(); g.add(object); g.rotation.x = .9; g.position.set(-.62, .37, -1); return gpu([new T.AmbientLight(0xffffff, 2), new T.DirectionalLight(0xffffff, 1), g], scale) }
+    // The same square of both, as in the case above.
+    const square = ({ blades }) => {
+      const { index, attributes: { position } } = blades.geometry, kept = []
+      let inside = false
+      for (let i = 0; i < index.count; i += 6) {
+        const [a, b] = [index.getX(i), index.getX(i + 1)]
+        if (position.getY(a) === 0) inside = ['X', 'Z'].every(k => { const at = (position['get' + k](a) + position['get' + k](b)) / 2; return at > edge && at < 1 - edge })
+        if (inside) for (let k = 0; k < 6; k++) kept.push(index.getX(i + k))
+      }
+      blades.geometry.setIndex(kept)
+      return blades
+    }
+    const cells = data => { const sum = new Float32Array(50 * 30 * 4); for (let i = 0; i < data.length; i++) { const p = i >> 2; sum[((p / 400 | 0) / 8 | 0) * 200 + (p % 400 / 8 | 0) * 4 + (i & 3)] += data[i] / 64 } return sum }
+    const apart = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.reduce((s, v) => s + v, 0)
+    const expected = cells(view(square(piece))), untouched = apart(expected, cells(view(square(plain))))
+    rows.push([`trodden ${type}: the field against the piece`, apart(expected, cells(view(field.root))), .03], [`trodden ${type}: how little the tracks show`, .1 / untouched, 1])
+    field.dispose(); ground.dispose()
+  }
+  return rows
+}
+
 async function meadow({ T, gpu, drawn }) {
   const { grass, grassField } = await import('/src/grass.js'), rows = [], edge = .03
   const camera = new T.PerspectiveCamera(70, 1, .01, 10), lights = () => [new T.AmbientLight(0xffffff, 2), new T.DirectionalLight(0xffffff, 1)]

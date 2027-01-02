@@ -130,3 +130,32 @@ export function grassPicture(settings, tile, size) {
   }
   return { pixels, size, mean, side: side.map(v => v/seen*(mown ? .71 : season === 'winter' ? .56 : .62)*lightAt(.6, 1, shade)) }
 }
+
+/**
+ * A blade that something has laid down. (px, pz) is which way and how much, 0–1. Returns how far its point at `t`, which
+ * stands `up` high, goes along X and Z and how high it is now. It keeps its length.
+ */
+export const laidDown = (up, t, px, pz) => { const p = Math.hypot(px, pz); if (p < 1e-4) return [0, 0, up]; const a = Math.min(1, p)*1.5*(.84 + .16*t); return [px/p*up*Math.sin(a), pz/p*up*Math.sin(a), up*Math.cos(a)] }
+export const laidGLSL = 'vec3 grassLaid(float up, float t, vec2 lay) { float p = length(lay); if (p < 1e-4) return vec3(0., 0., up); float a = min(1., p)*1.5*(.84 + .16*t); return vec3(lay/p*up*sin(a), up*cos(a)); }'
+/** What is left of a blade where many have walked, and the earth that shows there. */
+export const wornLeft = worn => 1 - .8*worn
+export const mud = [.052, .037, .024]
+/**
+ * What a blade of this height does where `lay` says what has been trodden down. Long grass is also dragged along by what
+ * lies beside it, and by the legs that went through it.
+ */
+export function trodden(lay, x, z, height) {
+  const own = lay(x, z), r = .36*height
+  if (height < .09) return own
+  let [lx, lz] = own, most = Math.hypot(lx, lz)
+  for (const [a, b] of beside) { const [px, pz] = lay(x + a*r, z + b*r), p = .8*Math.hypot(px, pz); if (p > most) { lx = .8*px; lz = .8*pz; most = p } }
+  return [lx, lz, own[2]]
+}
+const beside = [[1, 0], [-1, 0], [0, 1], [0, -1], [.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]
+export const troddenGLSL = `vec3 grassTrodden(vec2 foot, float height) {
+      vec3 own = grassLay(foot); float r = .36*height;
+      if (height < .09) return own;
+      float most = length(own.xy);
+      ${beside.map(([a, b]) => `{ vec2 q = .8*grassLay(foot + r*vec2(${a.toFixed(1)}, ${b.toFixed(1)})).xy; float p = length(q); if (p > most) { own.xy = q; most = p; } }`).join('\n      ')}
+      return own;
+    }`

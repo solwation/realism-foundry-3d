@@ -4,19 +4,19 @@ import { clothColours, eyeColours, hairColours, skinTones } from '../src/human-c
 // and last what concerns the file. Keys that no kind lacks a place for are kept once. A test compares this with the catalog.
 const list = text => text.trim().split(/\s+/)
 const things = {
-  Look: list(`type piece item food serving style species breed bird build form dorsal shape age condition coat season frame print layout base
+  Look: list(`surface by type piece item food serving style species breed bird build form dorsal shape age condition coat season frame print layout base
     colour body panel finish board tone paint wood horn rim face hands accent glass liquid closure top handle glaze interior upholstery
     fabric soil grass material metal fittings front legs seam look opening doors hinges shares bare drawers grip button glow foam
     tip trim label lining cord lever tags hopper roast leather mudguards bars rack basket chainguard stem display strap lens lenses
     cushion backs rod panels contents computer power lamp books headphones bedding duvetCover pillowcase ribbon lights lit numbers ticks
     eyes pupils blanket collar text word slate border chalk dust beside garnish ice iceSize haze fizz bead foamColour coarse frost
-    flowers bloom month tufts dry density lean bitten
+    passes bend snow fallen melted wet hours flowers bloom month tufts dry density lean bitten
     grain fade wear wearWidth roughness gloss seed`),
   Size: list(`size width diameter length depth height seatHeight thickness radius taper bowl wall floor tube attachment well drop
     shelves rows heights step plinth coffer seats chaise chaiseWidth chaiseDepth bays count spots groups post grips reach mattress
     backThickness backLean behind fronds stem spread girth pruned pot darts scatter bell flutes travel foot cloth`),
   Use: list(`hour minute second pose jaw mouth motion light stand hanging fit open left right flap door drawn sweep sag steer crank
-    hatch blade lift trigger slide turn track press drive shaft compression wet level fill`),
+    hatch blade lift trigger slide turn track press drive shaft compression level fill`),
   Export: list('detail segments sides optics motions meshes')
 }
 // Keys that belong to another group for one recipe, or come first in theirs.

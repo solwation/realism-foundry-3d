@@ -34,6 +34,12 @@ grass-meadow: Sommaräng, äng gräs blommor natur
 grass-spring: Äng på våren, äng gräs hundkäx maskros blommor vår natur
 grass-long: Högt gräs, gräs natur
 grass-pasture: Betad hage, gräs bete hage natur
+tracks-boots: Kängspår i snö, fotspår skospår vinter
+tracks-bicycle: Cykelspår i snö, däckspår hjulspår vinter
+tracks-cat: Kattspår i snö, tassavtryck vinter
+tracks-thaw: Fotspår i smältande snö, tö tövär vinter
+tracks-path: Upptrampad stig i våt gräsmatta, lera stig gräs
+tracks-long: Väg genom högt gräs, nedtrampat fotspår
 tree-maple: Lönn, träd lövträd natur
 tree-linden: Lind, träd lövträd natur
 tree-oak: Ek, träd lövträd natur

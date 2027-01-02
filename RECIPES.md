@@ -5712,7 +5712,8 @@ last picture. `far` in metres changes the reach. Blades take shadows and cast no
   Cut grass is blunt, has no flowers and is paler from afar.
 - `field.length` is the map: one byte per `cell`, 0.25 m by default. Save or send `field.length.bytes`, and give them
   back as `bytes` or with `field.length.load(bytes)`. `at(x, z)` reads it, 0–1.
-- Wind and feet are the host's. `push` is the body of `vec2 grassPush(vec2 foot, float height, float phase)` in GLSL and
+- Tracks of feet and wheels come from `groundTracks`: see [Tracks in snow and grass](#tracks-in-snow-and-grass).
+- Wind is the host's. `push` is the body of `vec2 grassPush(vec2 foot, float height, float phase)` in GLSL and
   returns how many metres the top of a blade moves. Lower parts move less, and a cut blade is shorter and stiffer.
   Declare its uniforms in `pars` and pass them in `uniforms`.
 - A new season is a new field with the same `bytes`. Call `dispose()` on the old one.
@@ -5720,6 +5721,90 @@ last picture. `far` in metres changes the reach. Blades take shadows and cast no
 
 Heights, leaves, flowers and how common they are are estimates of ordinary Swedish grass, not measured plots. A mown
 lawn really has several times more blades than are drawn, and the picture below stands in for the rest.
+
+## Tracks in snow and grass
+
+Sync `tracks` and import from `tracks.js`. `tracks` makes a piece to look at or save. In a running app `groundTracks`
+remembers what has pressed the ground, `snowField` lays snow with the tracks in it, and `grassField` lies down where they
+say. Saved examples are `examples/tracks-boots.glb`, `tracks-bicycle.glb`, `tracks-cat.glb`, `tracks-thaw.glb`,
+`tracks-path.glb` and `tracks-long.glb`.
+
+```js
+const { root, log, refresh, walk } = tracks({ by: 'bicycle', snow: .035 })
+```
+
+| Option | Choices |
+| --- | --- |
+| `surface` | `snow` (default), `lawn`, `long`, `meadow` |
+| `by` | `boots` (default), `trainers`, `sneakers`, `shoes`, `childBoots`, `bareFeet`, `cat`, `dog`, `hedgehog`, `squirrel`, `duck`, `bird`, `pony`, `bicycle`, `escooter`, `car` |
+| `passes`, `bend` | How many times they went across, 0–40, and how much the way turns |
+| `snow`, `fallen`, `melted` | In snow: how deep it lay, what has fallen since and what has melted since, in metres |
+| `wet`, `hours` | In grass: how soft the ground was, 0–1, and how many hours ago it was |
+| `size`, `seed` | Metres along each side, and other steps in other places |
+| `detail` | `full` (default) or `light` |
+
+`log` is the same as below, so stamp in it and call `refresh()` to see it. `walk(0.5)` lays half of the steps.
+
+### Tracks in a running app
+
+```js
+const ground = groundTracks({ snow: .06, rise: 1800, cover: (x, z) => isPloughed(x, z) ? 0 : 1 })
+const snow = snowField({ tracks: ground, outline, ground: heightAt })
+const field = grassField({ type: 'lawn', outline, ground: heightAt, ...ground.grass() })
+scene.add(snow.root, field.root)
+
+// when a foot comes down, and for each wheel as it rolls
+ground.log.stamp({ by: 'shoe', x, z, heading, side: 1, length: shoeLength(42), tread: 'boot' })
+ground.log.roll('anna-front', { by: 'bicycle', x, z })
+ground.log.lift('anna-front')
+
+// every frame
+ground.log.tick(seconds)
+snow.update(camera)     // also updates the tracks. Without snow, call ground.update(camera)
+field.update(camera)
+```
+
+Coordinates are the metres of the world. Heading 0 faces +Z and π/2 faces +X. (x, z) is the middle of a print, and `side`
+is 1 for a right foot and −1 for a left one.
+
+- `stamp` takes `shoe`, `bareFoot`, `cat`, `dog`, `hedgehog`, `hedgehogHind`, `squirrel`, `squirrelHind`, `duck`, `bird`,
+  `pony`, and `ball`, `lying` (somebody who has lain down) and `stand` (a kickstand). Shoes have the treads `trainer`,
+  `boot`, `sneaker` and `dress`. `shoeLength` and `footLength` turn a European size into metres.
+- `roll` takes `bicycle`, `escooter`, `car` and `drag` (something pulled along). Call it with an id for each wheel.
+  Points with the same id make one unbroken track, whatever the distance between them. A car has four, and a bicycle two.
+- `change({ snow, melt, wet })` lets snow fall and melt, in metres, and sets how wet bare ground is. New snow fills the
+  marks, and a thaw widens them until the ground shows. Where no snow is left nothing is drawn.
+- `tick(seconds)` is the host's clock. After `rise` seconds a third of a blade's lean is left. Give a function of (x, z)
+  where grass differs: `surfaces` in `tracks.js` has 30 minutes for a lawn and 4 hours for long grass.
+- `cover(x, z)` is how much of the snow lies at a point: 0 under a roof or where it is ploughed. After a change, call
+  `snow.survey()`.
+- `snow.root` takes shadows, and its holes shade themselves. `ground.surface(x, z)` is how high the snow stands at a
+  point, for feet: see `foot-contact.js`.
+- `trail({ by, points })` gives the steps along a way, as `[metres, apply(log)]`, for tracks that nobody is seen making.
+- After a lost graphics context call `ground.resend()`. Call `dispose()` on all three when done.
+
+**Sharing.** The log is what the host keeps and sends. `log.save()` gives bytes, about 11 for each mark, and
+`log.load(bytes)` gives somebody who comes later the same ground. Between players, send each call to `stamp`, `roll` and
+`change` in the same order. A wheel's stretches are joined where it goes nearly straight, so after loading its track can lie
+a few millimetres aside. The newest 6,000 marks are kept: `most` changes that.
+
+**Cost.** One map follows the viewer closely and another reaches further. They keep their size however large the area is.
+
+| | Full | Light, for phones |
+| --- | ---: | ---: |
+| Close map | 6.1 m wide, 6 mm a point | 5.1 m, 10 mm |
+| Far map | 20 m, 40 mm | 18 m, 35 mm |
+| Memory, and as much on the graphics card | 10 MB | 4 MB |
+| Snow | 163,000 triangles in 1 draw | 36,000 in 1 draw |
+| A shoe print, both maps | 1.0 ms | 0.3 ms |
+| A cat's print | 0.2 ms | 0.1 ms |
+
+Only what has changed is sent to the graphics card, where Three.js can do that. Version 0.170 cannot, and sends the whole
+close map, 8 MB in full, each time something presses it. Times are from Node on a server processor. The first use of each shape takes 5–7 ms more. Beyond the far map snow and
+grass lie untouched, so prints further away than 9 m are not seen.
+
+How deep each foot sinks, how long grass stays down and how fast a print fills are estimates, not measurements. Snow is
+one kind, between powder and wet snow. Tracks do not turn to ice, and nothing falls in from the sides of a deep hole.
 
 ## Broadleaf trees
 

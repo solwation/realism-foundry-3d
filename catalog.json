@@ -857,6 +857,24 @@
         "detail":{"enum":["full","light","far","distant"],"default":"full"}
       }
     },
+    "tracks": {
+      "origin":"the middle of the piece, with the ground at zero height: snow lies on it, and a lawn has 4 cm of soil below it",
+      "example":{"by":"bicycle","snow":0.035},
+      "parameters":{
+        "surface":{"enum":["snow","lawn","long","meadow"],"default":"snow"},
+        "by":{"enum":["boots","trainers","sneakers","shoes","childBoots","bareFeet","cat","dog","hedgehog","squirrel","duck","bird","pony","bicycle","escooter","car"],"default":"boots"},
+        "passes":{"integer":true,"min":0,"max":40,"default":1},
+        "bend":{"unit":"ratio","min":0,"max":1,"default":0.15},
+        "snow":{"unit":"m","min":0.004,"max":0.3,"default":0.07,"when":{"surface":["snow"]}},
+        "fallen":{"unit":"m","min":0,"max":0.1,"default":0,"when":{"surface":["snow"]}},
+        "melted":{"unit":"m","min":0,"max":0.1,"maxWith":{"snow":0.15},"default":0,"when":{"surface":["snow"]}},
+        "wet":{"unit":"ratio","min":0,"max":1,"default":0.3,"when":{"surface":["lawn","long","meadow"]}},
+        "hours":{"integer":true,"min":0,"max":48,"default":0,"when":{"surface":["lawn","long","meadow"]}},
+        "size":{"unit":"m","min":0.5,"max":2,"default":1.4},
+        "seed":{"integer":true,"min":0,"max":9999,"default":1},
+        "detail":{"enum":["full","light"],"default":"full"}
+      }
+    },
     "grass": {
       "origin":"the middle of the turf at ground level, with 4 cm of soil below it",
       "example":{"type":"meadow","season":"spring","bloom":16},
@@ -1302,6 +1320,12 @@
     {"name":"Spring meadow","path":"examples/grass-spring.glb","kind":"grass","aliases":["cow parsley","dandelion","flowers","nature"],"options":{"type":"meadow","season":"spring","bloom":18,"size":1}},
     {"name":"Long grass","path":"examples/grass-long.glb","kind":"grass","aliases":["nature"],"options":{"type":"long","size":1}},
     {"name":"Grazed pasture","path":"examples/grass-pasture.glb","kind":"grass","aliases":["bitten","nature"],"options":{"type":"pasture","bitten":0.45,"size":1}},
+    {"name":"Boot prints in snow","path":"examples/tracks-boots.glb","kind":"tracks","aliases":["footprints","winter"],"options":{}},
+    {"name":"Bicycle tracks in snow","path":"examples/tracks-bicycle.glb","kind":"tracks","aliases":["tyre","winter"],"options":{"by":"bicycle","snow":0.035,"bend":0.4}},
+    {"name":"Cat tracks in snow","path":"examples/tracks-cat.glb","kind":"tracks","aliases":["paw prints","winter"],"options":{"by":"cat","snow":0.025,"size":0.7}},
+    {"name":"Footprints in melting snow","path":"examples/tracks-thaw.glb","kind":"tracks","aliases":["thaw","winter"],"options":{"passes":4,"melted":0.05}},
+    {"name":"Worn path in a wet lawn","path":"examples/tracks-path.glb","kind":"tracks","aliases":["mud","grass"],"options":{"surface":"lawn","passes":40,"wet":0.9,"size":1.1}},
+    {"name":"Way through long grass","path":"examples/tracks-long.glb","kind":"tracks","aliases":["footprints","trodden"],"options":{"surface":"long","by":"trainers","passes":7,"bend":0.3,"size":1.8}},
     {"name":"Maple","path":"examples/tree-maple.glb","kind":"tree","aliases":["leaves","nature"],"options":{"height":10}},
     {"name":"Linden","path":"examples/tree-linden.glb","kind":"tree","aliases":["lime","leaves","nature"],"options":{"species":"linden","height":12,"detail":"light"}},
     {"name":"Oak","path":"examples/tree-oak.glb","kind":"tree","aliases":["leaves","nature"],"options":{"species":"oak","height":11,"detail":"light"}},
