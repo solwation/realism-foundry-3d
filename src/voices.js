@@ -93,7 +93,9 @@ export const voices = [
     ['bye', 'Hej då, vi ses snart igen.', 17517, '390894c4015c9e50d140c5d28ab72cf36feb37a9c3bd9f1b80eab1034ad6c644', -19.0, -1.7],
     ['thanks', 'Tack så mycket.', 14637, '3f8e7f4b03d068ea2b3ae47f764eaf556c8547a4c06cb81a412c237833eb693d', -20.9, -1.1],
     ['laugh', '[skratt]', 7917, '00e74f68ef2faa1734577c5d58f46ebdfb704c5d2673c185c854a6aad8f41fb6', -19.0, -2.7],
-    ['ouch', 'Aj!', 10413, '651524e5d5e53d3807842aab2e5c443b473cabd5ec49a4a00e38d65270262112', -19.0, -4.1]
+    ['ouch', 'Aj!', 10413, '651524e5d5e53d3807842aab2e5c443b473cabd5ec49a4a00e38d65270262112', -19.0, -4.1],
+    ['cry', '[snyftningar]', 24044, '818fc3f0f4c60077bb66966c17dd059016d4db135d6163c2d9dc8bb0871c2783', -20.5, -1.8],
+    ['scream', '[skrik]', 16556, '4e67e03a6f0a03b4029a019a02ab40952f9fb0107513b7da72737dd2c89b8bb4', -19.0, -10.1]
   ]),
   voice('sv-host', 'Courteous Swedish host', piper, [
     ['hi', 'Hej!', 5996, '77cc35bc2a3f3aa125aab46e00152f03fa7db1ef98a6ea8b156d2160e1d2d183', -19.0, -4.0],

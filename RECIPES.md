@@ -576,11 +576,11 @@ actual take. Changing its spelling does not produce new speech. Give each
 character a stable voice ID in the host. A role, a real name and dialogue
 specific to an application stay there.
 
-These 78 takes total 1,159,992 bytes. The host also has `bye`, `thanks` and `cheers`. Guests keep their first four
+These 80 takes total 1,200,592 bytes. The host also has `bye`, `thanks` and `cheers`. Guests keep their first four
 lines. Look up available reactions in each speaker's `takes` before
 offering one. For example, sv-f2 has a sob (`cry`), while sv-m2 still has
 just the original four lines. The additional sv-m5 lines are
-`hi`, `bye`, `thanks`, `laugh` and `ouch`. Select takes by ID to keep the
+`hi`, `bye`, `thanks`, `laugh`, `ouch`, `cry` and `scream`. Select takes by ID to keep the
 same lines and download size when the catalogue grows.
 
 For a dry single voice start at a

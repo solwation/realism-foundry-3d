@@ -402,6 +402,20 @@ voice changes, misread lines and unclear reactions.
 | sv-m3 | 38223 | bye | 13.00 | 15.41 | 6.2 |
 | sv-m4 | 38224 | bye | 12.31 | 14.13 | 4.7 |
 
+Two more sv-m5 reactions use the same fictional Sound speaker and terms.
+We compared the greeting in each source with the existing greeting by ear.
+The first scene moves from quiet conversation to tears. The second moves
+from a question to a sudden fright. Only the wordless reactions remain.
+
+| Take | Seed | Source (s) | Cut (s) | Gain before compression (dB) | Attack (ms) | Gain after (dB) |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| cry | 38206 | 18 | 12.85–15.76 | 30 | 1 | 6.1 |
+| scream | 38207 | 12 | 5.26–7.24 | 0 | 20 | −3.8 |
+
+Trim first, then use FFmpeg 7.0.2 with the gains and attack above in
+`highpass=f=82,volume=PREdB,acompressor=ratio=2:attack=MS,volume=POSTdB,aresample=24000,aformat=channel_layouts=mono,alimiter=limit=0.72:level=0:latency=1`.
+Encode with libmp3lame. The limiter controls short peaks in the sobs.
+
 All takes are mono MP3 at 24 kHz and 64 kb/s with an 82 Hz high-pass filter.
 The files retain their original audio frames. Both title tags were stripped
 from sv-m5's toast. Integrated LUFS and true peak (dBTP) were measured after

@@ -12,7 +12,7 @@ const files = voices.flatMap(v => v.takes.map(t => t.file))
 test('Swedish dialogue has fixed IDs, transcripts, recipes and intact audio frames', () => {
   const sources = new Set(), hashes = new Set()
   assert.equal(voices.length, 10)
-  assert.equal(files.length, 78)
+  assert.equal(files.length, 80)
   assert.deepEqual(voices.find(v => v.id === 'sv-host').takes.slice(16, 19).map(t => t.id), ['bye', 'thanks', 'cheers'])
   for (const guest of voices.filter(v => /^sv-[fm][1-4]$/.test(v.id))) {
     assert.deepEqual(guest.takes.slice(0, 4).map(t => t.id), ['hi', 'hello', 'welcome', 'cheers'])
@@ -20,9 +20,13 @@ test('Swedish dialogue has fixed IDs, transcripts, recipes and intact audio fram
       assert.ok(Math.abs(take.lufs + 19) <= 2 && take.peakDbtp <= -1, take.file)
     }
   }
-  assert.equal(voices.flatMap(v => v.takes).reduce((sum, take) => sum + take.bytes, 0), 1159992)
+  for (const id of ['cry', 'scream']) {
+    const take = voiceTake('sv-m5', id)
+    assert.ok(Math.abs(take.lufs + 19) <= 2 && take.peakDbtp <= -1, take.file)
+  }
+  assert.equal(voices.flatMap(v => v.takes).reduce((sum, take) => sum + take.bytes, 0), 1200592)
   assert.deepEqual(voices.find(v => v.id === 'sv-m5').takes.map(t => t.id),
-    ['cheers', 'ask', 'like', 'try', 'hi', 'bye', 'thanks', 'laugh', 'ouch'])
+    ['cheers', 'ask', 'like', 'try', 'hi', 'bye', 'thanks', 'laugh', 'ouch', 'cry', 'scream'])
   assert.deepEqual(readdirSync(new URL('src/', root)).filter(f => /^sv-.*\.mp3$/.test(f)).sort(), files.slice().sort())
   for (const voice of voices) {
     assert.equal(voice.language, 'sv-SE')
