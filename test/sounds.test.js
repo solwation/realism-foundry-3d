@@ -122,7 +122,7 @@ test('a sheet holds each take where it says, with silence between them', () => {
 
 test('the work can be spread over many short moments with the same result', () => {
   const run = steps => { let turns = 0; for (;;) { const { done, value } = steps.next(); if (done) return { turns, value }; turns++ } }
-  for (const kind of ['pour', 'fizz', 'rinse', 'murmur', 'glasses', 'weather', 'grind', 'bird']) {
+  for (const kind of ['pour', 'fizz', 'rinse', 'murmur', 'glasses', 'weather', 'grind', 'bird', 'kitchen', 'brew']) {
     const { turns, value } = run(soundSteps(kind, {}, 5, () => true))
     // At least once in some 8000 samples, and not at all unless asked to.
     assert.ok(turns >= (kind === 'glasses' ? 6 : value.channels[0].length / 8192), `${kind} pauses ${turns} times`)
@@ -259,4 +259,30 @@ test('outdoor weather loops keep the window intact and change rain and wind inde
     for (let i = 1; i < x.length; i++) max = Math.max(max, Math.abs(x[i] - x[i - 1]))
     assert.ok(Math.abs(x.at(-1) - x[0]) <= max, setting)
   }
+})
+
+test('kitchen motors loop at steady state and events keep time separately', () => {
+  for (const appliance of sounds.kitchen.settings.appliance.choices) {
+    const { channels: [x], loop, rate } = sound('kitchen', { appliance })
+    assert.deepEqual(loop, [0, 20])
+    assert.equal(x.length, rate * 20)
+    let steepest = 0
+    for (let i = 1; i < x.length; i++) steepest = Math.max(steepest, Math.abs(x[i] - x[i - 1]))
+    assert.ok(Math.abs(x.at(-1) - x[0]) <= steepest, appliance)
+    if (appliance === 'toaster') {
+      for (let i = 0; i < x.length; i += rate / 2) {
+        assert.ok(loud(x.subarray(i, i + 100)) > loud(x.subarray(i + 1000, i + 1100)))
+      }
+    }
+  }
+  const cue = name => sound('kitchen-cue', { cue: name }).channels[0]
+  assert.equal(loud(cue('microwave-shut').subarray(0, .42 * 24000)), 0)
+  assert.ok(loud(cue('microwave-open').subarray(0, 400)) > 0)
+  for (const [name, times] of [['fridge-beep', [0, .18]], ['fryer-beep', [0, .32, .64]]]) {
+    const x = cue(name)
+    for (const t of times) assert.ok(loud(x.subarray(t * 24000, t * 24000 + 200)) > .01)
+  }
+  const coffee = sound('brew', { seconds: 6 }).channels[0]
+  assert.equal(coffee.length, 6 * 24000)
+  assert.ok(loud(coffee.subarray(0, 2400)) < .1 * loud(coffee.subarray(48000, 50400)))
 })

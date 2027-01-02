@@ -463,6 +463,9 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `grind`, `espresso`, `milk-steam` | `seconds` | the machines of a coffee bar |
 | `bell` | `note` 1000–3000 Hz | a small brass bell on a counter |
 | `bird` | `call` blackbird (default), greatTit, chaffinch, robin, gull-call, gull-laugh, gull-alarm, jackdaw, crow or magpie | a single phrase with a duration determined by its seed |
+| `kitchen` | `appliance` dishwasher (default), hob, hood, microwave or toaster | steady 20 s loop |
+| `kitchen-cue` | `cue` toaster-pop (default), toaster-down, microwave-ding, microwave-open, microwave-shut, oven-open, oven-shut, fridge-beep or fryer-beep | one 0.9 s slot |
+| `brew` | `seconds` 4–60 (18) | filter coffee with a heater, bubbles and drips |
 | `duck-call` | `voice` female (default) or male, `pitch` 0.7–1.4 | four fading quacks or two low rasps in a 0.96 s slot |
 | `duck-wings` | `water` true or false (default) | a falling whistle and three beats, with an optional splash at the start |
 | `cat-meow`, `cat-purr` | `voice` ordinary (default), kitten, trill or rasp, `pitch` 0.7–1.4, purr `seconds` 0.5–15 (4) | a moving vowel or a pulsed breath with optional chirps |
@@ -479,6 +482,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 
 `sounds` holds the bounds and defaults of every setting, for sliders. An unknown name or a number out of bounds throws.
 
+- **Kitchen.** Fade `sound('kitchen', { appliance: 'toaster' }, 7)` in and out in the host. The ticks repeat every half second. Play the lever and pop separately. The microwave latch sounds 420 ms after closing starts. The fridge and fryer alerts have two and three pulses. The microwave ding is one pulse.
 - **Weather.** `sound('weather', { setting: 'leaves', rain: .6, wind: .3 }, 7)` mixes rain and rustling leaves. Choose `branches` for bare twigs. The outdoor filters run at 24 kHz before a low-pass filter and conversion to 12 kHz. Wind is normalized power. The host chooses surroundings and crossfades between loops.
 - **Birds.** `sound('bird', { call: 'robin' }, 7)` renders one call at 24 kHz. Read the duration from `channels[0].length / rate`. The output includes the relative species level, 20 ms of lead time and a 50 ms tail after the phrase. Use `soundSteps` for incremental rendering. The host chooses species, perches, timing and distance.
 - **Cats.** `sound('cat-meow', { voice: 'kitten' }, 7)` returns a short call in a fixed 1.32 s slot. Trailing silence leaves room for the longest raspy call. Schedule repeats and stop purring in the host.

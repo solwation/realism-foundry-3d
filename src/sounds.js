@@ -1,5 +1,5 @@
-import { doorShut, shorts, stepSurfaces } from './short-sounds.js'
-import { chunk, cyclic, each, Filter, glug, lerp, ring, room, sawWave, seeded, smooth, soften, TAU } from './sound-parts.js'
+import { calls, doorShut, shorts, stepSurfaces } from './short-sounds.js'
+import { chunk, cyclic, each, Filter, glug, lerp, ring, room, sawWave, seeded, smooth, soften, squareWave, TAU } from './sound-parts.js'
 import { drain, never } from './steps.js'
 
 // Synthesised sounds from settings and a seed. The same settings and seed always give the same samples. The host decides
@@ -88,10 +88,7 @@ function* bird({ call }, random, rate, spent) {
       const t = i / rate, envelope = t < attack ? t / attack : (duration - t) / (duration - attack)
       let x = Math.sin(phase)
       if (wave === 'saw') x = sawWave(phase, harmonics)
-      if (wave === 'square') {
-        for (let k = 3; k <= harmonics; k += 2) x += Math.sin(k * phase) / k
-        x *= 4 / Math.PI
-      }
+      if (wave === 'square') x = squareWave(phase, harmonics)
       if (wave === 'triangle') x = 8 / Math.PI ** 2 * (x - (harmonics >= 3 ? Math.sin(3 * phase) / 9 : 0))
       samples[offset + i] = filter.step(x) * envelope * gain * level * .8
       phase += TAU * lerp(from, to, t / duration) / rate
@@ -156,6 +153,56 @@ function* outdoors(samples, rate, random, spent, rain, wind, setting) {
   return { channels: [samples] }
 }
 
+// Twenty seconds hold seven turns of the spray arm and whole cycles of the motors.
+// Hosts can start and stop a steady loop independently of a catch, pop or alert.
+function* kitchen({ appliance }, random, rate, spent) {
+  const n = rate * sounds.kitchen.length, samples = new Float32Array(n)
+  const dishwasher = appliance === 'dishwasher', microwave = appliance === 'microwave'
+  const hob = appliance === 'hob', toaster = appliance === 'toaster'
+  const motor = dishwasher || microwave
+  const filter = dishwasher ? new Filter(rate, 'bandpass', 900, .6) : hob ? new Filter(rate, 'bandpass', 3000, 2)
+    : toaster ? new Filter(rate, 'bandpass', 180, 3) : new Filter(rate, 'lowpass', 700, 10 ** .05)
+  const period = rate / (dishwasher ? 96 : 100)
+  const phase = random() * TAU
+  let cycle
+  if (motor) {
+    cycle = Float32Array.from({ length: period }, (_, i) => sawWave(phase + TAU * i / period, period / 2 - 1))
+    const low = new Filter(rate, 'lowpass', dishwasher ? 260 : 420, 10 ** .05)
+    yield* cyclic(cycle, rate, v => low.step(v), .01, spent)
+  }
+  if (!microwave) {
+    yield* each(n, i => { samples[i] = random() * 2 - 1 }, spent)
+    yield* cyclic(samples, rate, x => filter.step(x), .2, spent)
+  }
+  yield* each(n, i => {
+    const t = i / rate, x = samples[i]
+    if (dishwasher) samples[i] = .48 * (.05 * cycle[i % period] + x * (.07 + .05 * Math.sin(TAU * .35 * t)))
+    else if (microwave) samples[i] = .019 * cycle[i % period]
+    else if (hob) samples[i] = .008 * (Math.sin(TAU * 1180 * t + phase) + .6 * x)
+    else samples[i] = x * (toaster ? .02 : .0864)
+  }, spent)
+  if (toaster) {
+    const { noise } = calls(samples, rate, random, 0, .4)
+    for (let t = 0; t < sounds.kitchen.length; t += .5) noise(t, .012, 4000, 1, .07, .001, 'highpass')
+  }
+  return { channels: [samples] }
+}
+
+function* brew({ seconds }, random, rate, spent) {
+  const samples = new Float32Array(Math.round(seconds * rate)), heater = new Filter(rate, 'lowpass', 900, 10 ** .05)
+  const { tone } = calls(samples, rate, random, 0)
+  for (let t = .6; t < seconds - .4; t += .05 + random() * .22) {
+    tone(t, .035, 180 + random() * 260, 90 + random() * 80, .05 + random() * .06)
+    if (spent()) yield
+  }
+  for (let t = 2.5; t < seconds - .6; t += .35 + random() * .5) tone(t, .05, 1500 + random() * 700, 700, .03)
+  yield* each(samples.length, i => {
+    const t = i / rate, envelope = Math.min(1, t / 1.5, (seconds - t) / 1.5)
+    samples[i] = .67 * envelope * (samples[i] + .08 * heater.step(random() * 2 - 1))
+  }, spent)
+  return { channels: [samples] }
+}
+
 const between = (min, max, usual, unit) => ({ min, max, default: usual, unit })
 const short = (length, settings = {}) => ({ length, rate: near, settings })
 const pitched = length => short(length, { pitch: between(.7, 1.4, 1, 'ratio') })
@@ -210,6 +257,15 @@ export const sounds = {
   clink: short(.34), stopper: short(.2), ice: short(.24), cork: short(.3), sigh: short(.7), shake: short(.16), spoon: short(.14),
   bell: short(1.6, { note: between(1000, 3000, 2090, 'Hz') }),
   woof: pitched(.3),
+  kitchen: {
+    length: 20, rate: near, loops: true,
+    settings: { appliance: { choices: ['dishwasher', 'hob', 'hood', 'microwave', 'toaster'], default: 'dishwasher' } }
+  },
+  brew: { length: null, rate: near, settings: { seconds: between(4, 60, 18, 's') } },
+  'kitchen-cue': short(.9, { cue: {
+    choices: ['toaster-pop', 'toaster-down', 'microwave-ding', 'microwave-open', 'microwave-shut',
+      'oven-open', 'oven-shut', 'fridge-beep', 'fryer-beep'], default: 'toaster-pop'
+  } }),
   bird: { length: null, rate: near, settings: { call: { choices: Object.keys(birdVoices), default: 'blackbird' } } },
   'duck-call': short(.96, { pitch: between(.7, 1.4, 1, 'ratio'), voice: { choices: ['female', 'male'], default: 'female' } }),
   'duck-wings': short(.63, { water: { choices: [false, true], default: false } }),
@@ -253,6 +309,7 @@ function* bubbles(samples, rate, random, from, to, level, pops, spent) {
 const full = 1.2, seam = .06
 
 const makers = {
+  kitchen, brew,
   bird,
   *pour({ vessel, seconds, fizz }, random, rate, spent) {
     const loopStart = seconds + seam, loopEnd = loopStart + full, samples = new Float32Array(Math.round(loopEnd * rate))

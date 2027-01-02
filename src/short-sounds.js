@@ -1,4 +1,4 @@
-import { Filter, knock, lerp, machine, puff, rattle, ring, sawWave, smooth, suck, TAU } from './sound-parts.js'
+import { Filter, knock, lerp, machine, puff, rattle, ring, sawWave, smooth, squareWave, suck, TAU } from './sound-parts.js'
 
 // Sounds that are over in a moment, and the machines of a coffee bar. Each is written into `samples` from `at` seconds.
 // `vary()` is a number near 1, so that no two takes of a sound are quite the same.
@@ -56,14 +56,15 @@ const triangle = phase => 2 / Math.PI * Math.asin(Math.sin(phase))
 const bend = (u, a, b, c, turn) => u < turn ? lerp(a, b, u / turn) : lerp(b, c, (u - turn) / (1 - turn))
 // Exponential pitch and level curves, in seconds from the start of one take.
 // Limit the saw's harmonics before sampling. The shared sound sheet softens the highs.
-function calls(samples, rate, random, at, volume = 1) {
+export function calls(samples, rate, random, at, volume = 1) {
   function tone(start, seconds, from, to, gain, wave = 'sine') {
     const offset = Math.round((at + start) * rate), sweep = Math.log(to / from) / seconds
     const harmonics = Math.floor(rate / (2 * Math.max(from, to)))
     let phase = 0
     for (let i = 0; i < Math.round(seconds * rate); i++) {
       const t = i / rate
-      const x = wave === 'triangle' ? triangle(phase) : wave === 'saw' ? sawWave(phase, harmonics) : Math.sin(phase)
+      const x = wave === 'triangle' ? triangle(phase) : wave === 'square' ? squareWave(phase, harmonics)
+        : wave === 'saw' ? sawWave(phase, harmonics) : Math.sin(phase)
       samples[offset + i] += (wave === 'sine' ? .9 : .82) * x * gain * (.0001 / gain) ** (t / seconds) * volume
       phase += TAU * from * Math.exp(sweep * t) / rate
     }
@@ -81,6 +82,37 @@ function calls(samples, rate, random, at, volume = 1) {
 }
 
 export const shorts = {
+  'kitchen-cue'(samples, rate, random, at, vary, { cue }) {
+    const { tone, noise } = calls(samples, rate, random, at)
+    const open = cue.endsWith('-open')
+    if (cue.startsWith('oven-')) {
+      tone(0, .32, open ? 340 : 260, open ? 220 : 380, .0225, 'saw')
+      noise(.38, .06, 700, 1, .27, .005, 'lowpass')
+      tone(.38, .08, 120, 70, .162)
+    } else if (cue === 'microwave-open' || cue === 'microwave-shut') {
+      const t = open ? 0 : .42
+      noise(t, .025, 2200, 1, .28, .005, 'highpass')
+      tone(t, .04, open ? 1400 : 900, 600, .04, 'square')
+    } else if (cue === 'toaster-down') {
+      noise(0, .06, 1800, 1.5, .2)
+      tone(0, .08, 700, 300, .064, 'triangle')
+      noise(.07, .03, 2500, 1, .28, .005, 'highpass')
+      tone(.07, .05, 1900, 1500, .07)
+    } else if (cue === 'toaster-pop') {
+      noise(0, .05, 1200, 1, .315, .002)
+      tone(0, .12, 260, 520, .108, 'triangle')
+      tone(.08, .6, 1760, 1760, .054)
+      tone(.08, .5, 2640, 2640, .0225)
+    } else if (cue === 'microwave-ding') {
+      const hz = 1760 * (.99 + random() * .02)
+      tone(0, .7, hz, hz, .072)
+    } else {
+      const fryer = cue === 'fryer-beep', hz = (fryer ? 2350 : 1650) * (.99 + random() * .02)
+      for (let i = 0; i < (fryer ? 3 : 2); i++) {
+        tone(i * (fryer ? .32 : .18), fryer ? .18 : .12, hz, hz, fryer ? .049 : .03, 'square')
+      }
+    }
+  },
   'duck-call'(samples, rate, random, at, vary, { voice, pitch }) {
     const female = voice === 'female'
     const { noise, tone } = calls(samples, rate, random, at, female ? .32 : .19)

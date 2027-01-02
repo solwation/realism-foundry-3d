@@ -9,6 +9,12 @@ export const chunk = 2048
 export const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)
 export const lerp = (a, b, t) => a + (b - a) * t
 
+export function squareWave(phase, harmonics) {
+  let x = Math.sin(phase)
+  for (let k = 3; k <= harmonics; k += 2) x += Math.sin(k * phase) / k
+  return x * (4 / Math.PI)
+}
+
 export function sawWave(phase, harmonics) {
   let x = Math.sin(phase)
   for (let k = 2; k <= harmonics; k++) x += (k % 2 ? 1 : -1) * Math.sin(k * phase) / k
