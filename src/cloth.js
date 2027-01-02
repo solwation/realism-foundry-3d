@@ -29,9 +29,10 @@ export function poseCloth(root, p) {
 }
 
 // Estimated natural frequency (radians/s), damping ratio and maximum
-// lateral travel (metres). The closer the cut, the less slack it has.
+// lateral travel (metres). The closer the cut, the less slack it has. Cloth that was
+// laid by a simulation already hangs in its own weight, and sinks no further (last).
 const fit = {
-  hem: [17, .46, .016], sleeve: [22, .52, .0065], trouser: [26, .6, .005], ribbon: [10, .39, .061],
+  hem: [17, .46, .016], sleeve: [22, .52, .0065], trouser: [26, .6, .005], ribbon: [10, .39, .061], rug: [7.5, .32, .045, 0],
 }
 
 // Solve x'' + 2ζω x' + ω² x = 0 relative to the moving equilibrium.
@@ -60,7 +61,7 @@ function spring(omega, damping) {
 
 function support(owner, panel) {
   const { kind, joint, turn } = panel
-  const [omega, damping, limit] = fit[kind], fall = spring(omega, damping), twist = spring(omega, damping)
+  const [omega, damping, limit, sag = 9.81/(omega*omega)] = fit[kind], fall = spring(omega, damping), twist = spring(omega, damping)
   const edge = new Vector3(...panel.edge), tip = panel.tip && new Vector3(...panel.tip).sub(edge)
   const skeleton = joint && owner.children.find(m => m.isSkinnedMesh)?.skeleton
   const bone = skeleton && skeleton.getBoneByName(joint)
@@ -97,7 +98,7 @@ function support(owner, panel) {
     if (sleeping && !changed) return false
     if (velocity.lengthSq() > .25) dt = 0 // teleported
     velocity.multiplyScalar(dt ? 1/dt : 0)
-    target.set(0, -9.81/(omega*omega), 0)
+    target.set(0, -sag, 0)
     if (tip) {
       // The folded ribbon keeps some of its set, even hanging at rest.
       target.set(0, -tip.length(), 0).addScaledVector(offset.copy(tip).applyQuaternion(rotation), -1).multiplyScalar(.45*scale.y)

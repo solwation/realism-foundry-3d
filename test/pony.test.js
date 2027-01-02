@@ -1,10 +1,68 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { AnimationMixer, Box3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
+import { clothMotion } from '../src/cloth.js'
 import { pony } from '../src/pony.js'
+
+/** Every corner of a mesh in the pose it stands in, in metres. */
+function posed(mesh) {
+  const { count } = mesh.geometry.attributes.position,
+    out = new Float32Array(3 * count),
+    v = new Vector3()
+  for (let i = 0; i < count; i++) mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).toArray(out, 3 * i)
+  return out
+}
+/** How far the hide reaches out through the cloth, in metres. */
+function through(hide, rug) {
+  const skin = posed(hide),
+    cloth = posed(rug),
+    index = rug.geometry.index.array,
+    cell = 0.03,
+    grid = new Map()
+  const at = (v) => Math.round(v / cell),
+    key = (x, y, z) => (x * 512 + y) * 512 + z
+  for (let i = 0; i < skin.length; i += 3) {
+    const k = key(at(skin[i]), at(skin[i + 1]), at(skin[i + 2]))
+    if (!grid.has(k)) grid.set(k, [])
+    grid.get(k).push(i)
+  }
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3(),
+    n = new Vector3(),
+    q = new Vector3()
+  let worst = 0
+  // The cloth comes first in the mesh. Its tape and straps follow.
+  const faces = rug.geometry.index.count > 4000 ? 48 * 45 * 2 : 16 * 15 * 2
+  for (let t = 0; t < faces; t++) {
+    a.fromArray(cloth, 3 * index[3 * t])
+    b.fromArray(cloth, 3 * index[3 * t + 1]).sub(a)
+    c.fromArray(cloth, 3 * index[3 * t + 2]).sub(a)
+    n.crossVectors(b, c).normalize()
+    const r = Math.ceil(Math.max(b.length(), c.length()) / cell),
+      bb = b.dot(b),
+      bc = b.dot(c),
+      cc = c.dot(c),
+      area = bb * cc - bc * bc
+    for (let x = -r; x <= r; x++)
+      for (let y = -r; y <= r; y++)
+        for (let z = -r; z <= r; z++)
+          for (const i of grid.get(key(at(a.x) + x, at(a.y) + y, at(a.z) + z)) ?? []) {
+            q.fromArray(skin, i).sub(a)
+            const out = q.dot(n)
+            if (out <= worst || out > 0.03) continue
+            const u = (q.dot(b) * cc - q.dot(c) * bc) / area,
+              v = (q.dot(c) * bb - q.dot(b) * bc) / area
+            if (u >= 0 && v >= 0 && u + v <= 1) worst = out
+          }
+  }
+  return worst
+}
 
 test('pony sizes and coats use one rig and the muzzle reaches grazing height', () => {
   let names
@@ -59,13 +117,24 @@ test('the exported winter rug follows the body and the walk drives the knees', a
   )
   const rug = scene.getObjectByName('WinterBlanket')
   assert.equal(scene.getObjectByName('PonyMesh').parent.userData.stride, 0.84)
-  assert.equal(rug.parent, scene.getObjectByName('Joint_Body'))
+  assert.equal(rug.skeleton.bones.length, 34)
+  const before = posed(rug)
   const knee = scene.getObjectByName('Joint_Knee_Front_L')
   const q = knee.quaternion.clone()
   const mixer = new AnimationMixer(scene)
   mixer.clipAction(animations[0]).play()
   mixer.update(0.3)
   assert.ok(knee.quaternion.angleTo(q) > 0.3)
+  // From the file alone, the hem swings while the cloth over the back lies still.
+  scene.updateMatrixWorld(true)
+  const after = posed(rug),
+    moved = (i) => Math.hypot(...[0, 1, 2].map((k) => after[3 * i + k] - before[3 * i + k]))
+  let most = 0
+  for (let j = 10; j < 40; j++) {
+    assert.ok(moved(49 * j + 24) < 0.002)
+    most = Math.max(most, moved(49 * j), moved(49 * j + 48))
+  }
+  assert.ok(most > 0.01 && most < 0.12, most)
 })
 
 test('each build has one closed hide with no exposed boundary at shoulders or hips', () => {
@@ -123,4 +192,67 @@ test('hoof contact follows host travel at keys and between keys', () => {
         }
       }
     }
+})
+
+test('the rug clears the hide in every clip, build, season and detail', () => {
+  for (const build of ['gotland', 'shetland', 'riding', 'foal'])
+    for (const season of ['summer', 'winter'])
+      for (const pose of ['look', 'walk', 'trot', 'graze', 'rest'])
+        for (const detail of ['light', 'full']) {
+          // Full takes its turn with each build and season.
+          if (detail === 'full' && (season === 'summer') === (build === 'foal' || build === 'riding')) continue
+          const { root, body } = pony({ build, season, pose, detail, blanket: 'wine' }),
+            [clip] = root.animations,
+            mixer = new AnimationMixer(root)
+          const rug = root.getObjectByName('WinterBlanket')
+          mixer.clipAction(clip).play()
+          for (const u of detail === 'full' ? [0.15, 0.65] : [0, 0.2, 0.4, 0.6, 0.8]) {
+            mixer.setTime(clip.duration * u)
+            root.updateMatrixWorld(true)
+            const out = through(body, rug)
+            assert.ok(out < 0.002, [build, season, pose, detail, u, out].join(' '))
+          }
+        }
+})
+
+test('wind lifts the hem, then it settles, and reduced motion keeps it still', () => {
+  for (const detail of ['full', 'light']) {
+    const { root } = pony({ detail, blanket: 'blue' }),
+      rug = root.getObjectByName('WinterBlanket'),
+      rest = rug.geometry
+    root.updateMatrixWorld(true)
+    const before = posed(rug),
+      gap = (to) => {
+        let most = 0
+        for (let i = 0; i < before.length; i++) most = Math.max(most, Math.abs(to[i] - before[i]))
+        return most
+      }
+    assert.equal(clothMotion(root, { reducedMotion: true }), null)
+    const cloth = clothMotion(root)
+    for (let i = 0; i < 20; i++) cloth.update(1 / 60, new Vector3(0.02, 0, 0))
+    const blown = gap(posed(rug))
+    assert.ok(blown > 0.01 && blown < 0.06, blown)
+    assert.ok(through(root.getObjectByName('PonyMesh'), rug) < 0.003)
+    for (let i = 0; i < 600; i++) cloth.update(1 / 60)
+    assert.ok(gap(posed(rug)) < 0.001)
+    assert.ok(cloth.sleeping)
+    cloth.reset()
+    assert.equal(rug.geometry, rest)
+  }
+})
+
+test('the saved fall of the cloth is what its tool makes', () => {
+  execFileSync(process.execPath, [fileURLToPath(new URL('../tools/pony-blanket.js', import.meta.url)), '--check'])
+})
+
+test('a pony without a rug has neither its joints nor its draw', () => {
+  const bare = pony(),
+    dressed = pony({ blanket: 'blue' })
+  assert.equal(bare.skeleton.bones.length, 22)
+  assert.equal(bare.root.getObjectByName('WinterBlanket'), undefined)
+  assert.ok(!bare.root.animations[0].tracks.some((t) => t.name.includes('Blanket')))
+  assert.deepEqual(
+    dressed.skeleton.bones.slice(0, 22).map((b) => b.name),
+    bare.skeleton.bones.map((b) => b.name),
+  )
 })

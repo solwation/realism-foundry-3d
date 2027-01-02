@@ -4572,7 +4572,7 @@ npm run make -- pony pony.glb '{"pose":"walk","blanket":"blue"}'
 
 Import pony from the pony sync module. It returns root, body (PonyMesh),
 skeleton and stride. Add root to the scene so PonyDetails shares the same
-22 joints. The nose points along +Z and the hooves start at Y = 0.
+22 joints, or 34 with a blanket. The nose points along +Z and the hooves start at Y = 0.
 
 Choose build for proportions. Estimated medium withers are 1.32 m for
 gotland (default, retaining the original scale), 1.02 m for shetland,
@@ -4581,8 +4581,19 @@ not breed standards. Size small and large multiply those by 1.12/1.32
 and 1.46/1.32. For a Gotland type around 1.25 m, scale the medium root
 and its travel by 1.25/1.32. Choose bay (default), grey or chestnut for
 coat. Season winter adds coat depth and softens reflections. Summer is
-the default. The optional blue or wine blanket follows Joint_Body as a
-rigid garment. It defaults to none.
+the default.
+
+Blanket puts a quilted winter rug on the pony, blue or wine. It defaults
+to none. The cloth was cut flat and left to fall over the hide, so it lies
+on the withers, back and croup and hangs in soft folds from there. It has a
+taped edge, two straps with buckles over the breast and two that cross
+under the belly. Twelve more joints, `Joint_Blanket_L0` to `L5` and `R0` to
+`R5`, come with it. In every clip they let the legs push the hanging sides
+out and the cloth swing back a little late, and the front opens round the
+neck when the pony grazes. All of that is ordinary skinning, so it plays
+from a saved GLB. For turns, starts, stops and wind, also run
+[clothMotion](#cloth-motion) on the scene. Wind is its `shift`: a few
+millimetres a frame, sideways. Under reduced motion it stays as it lies.
 
 Choose look (default), graze, walk, trot or rest for pose. Each GLB starts
 in that pose with the matching loop. Advance along local +Z by stride
@@ -4594,8 +4605,10 @@ The host supplies terrain adjustment, sound and behaviour.
 Full (default) uses two draws and two 256 px square hair maps. Adults
 cost 18,922 triangles and the foal 17,622. Light uses two draws without
 textures and 4,738 or 4,510 triangles respectively. Four light adults
-total 18,952 triangles and eight draws. A blanket adds one draw and
-3,072 triangles in full or 936 in light. The saved walk takes 1.18 MB.
+total 18,952 triangles and eight draws. A blanket adds one draw, and
+6,068 triangles with a 256 px quilting map in full or 680 triangles in
+light. Its live sway takes about 0.3 ms a frame in full while it moves and
+nothing at rest. The saved walk with a blanket takes 1.48 MB.
 
 ## Shark
 

@@ -5,6 +5,7 @@ import { ball, cone, loft, skinSteps } from './implicit.js'
 import { edgesOf } from './four-legs-skin.js'
 import { bump, clamp, ease, hairMaps, random } from './fur.js'
 import { drain } from './steps.js'
+import { blanketGeometry, blanketMaps, blanketTracks, buckles, layBlanket, liveBlanket, weaveTangents } from './pony-blanket.js'
 
 const coats = { bay: [0x824528, 0x241914], grey: [0xd4d0c8, 0x676567], chestnut: [0xa4522d, 0xc98b54] }
 const heights = { small: 1.12, medium: 1.32, large: 1.46 }
@@ -48,7 +49,8 @@ function proportions(b) {
   }
 }
 
-function hide(light, winter) {
+/** The soft solids under the hide. tools/pony-blanket.js lays the rug over them. */
+export function hideParts(light) {
   const parts = []
   const add = (d, k, cell = 4) => parts.push({ d, k, cell: light ? cell * 2 : cell })
   const muscle = (a, b, r, s, k, cell, flat = 1) => add(cone(a, b, r, s, { flat: [[1, 0, 0], flat] }), k, cell)
@@ -101,7 +103,11 @@ function hide(light, winter) {
   muscle([0, 146, 101], [0, 122, 119], 7, 4.8, 3, 2, 0.78)
   add(ball([0, 126, 124], [7.6, 7.9, 8]), 2.6, 2)
   add(ball([8.1, 157, 104], [2.4, 3.8, 4.6]), 2, 2)
-  const skin = drain(skinSteps(parts, { centre: [0, 90, 25], size: 320, levels: 7, relax: 3 }))
+  return parts
+}
+
+function hide(light, winter) {
+  const skin = drain(skinSteps(hideParts(light), { centre: [0, 90, 25], size: 320, levels: 7, relax: 3 }))
   if (winter)
     for (let i = 0; i < skin.position.length; i++) {
       const j = i - (i % 3)
@@ -264,7 +270,7 @@ function coatGeometry(point, ids, coat, light, winter) {
 
 // Small surfaces share one indexed draw. Each ring has the same number
 // of samples as the next. The caps close the walls above and below.
-function details(point, ids, coat, light, build) {
+function details(point, ids, coat, light, build, rug) {
   const out = surface(),
     next = random(183)
   const colour = (c) => new T.Color(c)
@@ -483,13 +489,14 @@ function details(point, ids, coat, light, build) {
       light ? 3 : 5,
     )
   }
+  if (rug) buckles(rug, out)
   return out.geometry()
 }
 
 // The planted part of a stride travels backwards at constant speed. The
 // host advances the group by stride metres per loop. Solve the two links
 // to the hoof pivot and cancel their pitch at the flat sole.
-function motion(pose, bones, ids, body, scale) {
+function motion(pose, bones, ids, body, scale, rug) {
   const trot = pose === 'trot',
     moving = trot || pose === 'walk'
   const duration = trot ? 0.76 : moving ? 1.2 : 2.5
@@ -576,86 +583,8 @@ function motion(pose, bones, ids, body, scale) {
         return name === upper ? leg : name === knee ? bend : -leg - bend
       })
   }
+  if (rug) tracks.push(...blanketTracks(rug, { tracks, times, duration, pose }, body.geometry, bones, joint('Body')))
   return { clip: new T.AnimationClip(pose, duration, tracks), stride: stride * scale }
-}
-
-// Lay a double cloth over the fitted sections of the back. A bound end
-// closes each cut and a pair of crossed surcingles follows each side.
-function rugGeometry(point, light, winter) {
-  const out = surface(),
-    ink = new T.Color(0.11, 0.12, 0.14),
-    cotton = new T.Color(0.91, 0.91, 0.91)
-  const sections = light ? 12 : 26,
-    half = light ? 7 : 13
-  const trim = (a, b, c, d) => out.index.push(a, b, c, a, c, d)
-  const rows = []
-  const shape = (s, t, inside = 0) => {
-    const z = -69 + 115 * s,
-      a = Math.abs(t),
-      side = Math.sign(t)
-    const top = 129 + 4 * bump(z + 48, 21) - 4 * bump(z + 71, 9) + 10 * bump(z - 41, 19)
-    const angle = (Math.min(1, a / 0.65) * Math.PI) / 2
-    const width = 26.5 + 6 * bump(z + 54, 20) + 2.4 * bump(z - 40, 13) + (winter ? 1.5 : 0)
-    const folds = a * (1.1 * Math.sin(32 * s + 3 * a) + 0.52 * Math.cos(55 * s - 2 * a))
-    const y =
-      top +
-      (winter ? 1.6 : 0) -
-      26 * (1 - Math.cos(angle)) -
-      39 * ease(a, 0.6, 1) +
-      a * a * (5 * Math.cos(tau * s) + 2 * Math.sin(12 * s)) -
-      inside * Math.cos(angle)
-    return point(side * (width + folds - inside) * Math.sin(angle), y, z + 18 * a * a * s ** 5)
-  }
-  for (let j = 0; j <= sections; j++) {
-    const row = []
-    for (let i = -half; i <= half; i++) {
-      const t = i / half,
-        s = j / sections,
-        edge = Math.abs(i) === half || !j || j === sections
-      row.push([0, 0.85].map((inset) => out.add(shape(s, t, inset), edge ? ink : cotton, [])))
-      const k = i + half
-      if (j && k) {
-        const [a, b] = [rows[j - 1][k - 1], rows[j - 1][k]],
-          [c, d] = [row[k], row[k - 1]]
-        trim(a[0], b[0], c[0], d[0])
-        trim(a[1], d[1], c[1], b[1])
-      }
-      if ((!j || j === sections) && k) trim(...row[k - 1], row[k][1], row[k][0])
-      if (j && Math.abs(i) === half) trim(...rows[j - 1][k], row[k][1], row[k][0])
-    }
-    rows.push(row)
-  }
-  for (const sign of [-1, 1])
-    for (const dir of [-1, 1]) {
-      let last
-      for (let i = 0; i <= 12; i++) {
-        const u = i / 12,
-          row = [-1, 1].map((side) => {
-            const p = shape(0.52 + dir * (u - 0.5) * 0.51 + side * 0.019, sign * (0.54 + 0.46 * u))
-            p.x += sign * (dir > 0 ? 1.18 : 0.82)
-            return out.add(p, i === 4 ? cotton : ink, [])
-          })
-        if (last) trim(...last, row[1], row[0])
-        last = row
-      }
-    }
-  for (const t of [0.72, 0.85]) {
-    let last
-    for (let j = 0; j <= 16; j++) {
-      const a = (Math.PI * j) / 16
-      const row = [-1, 1].map((side) => {
-        const p = shape(1, t + side * 0.016)
-        p.z += Math.sin(a) * 14
-        p.x *= Math.cos(a) * 1.01
-        return out.add(p, j === 7 || j === 9 ? cotton : ink, [])
-      })
-      if (last) trim(...last, row[1], row[0])
-      last = row
-    }
-  }
-  const g = out.geometry()
-  for (const name of ['skinWeight', 'skinIndex', 'uv']) g.deleteAttribute(name)
-  return g
 }
 
 export function pony({
@@ -682,6 +611,7 @@ export function pony({
     light = detail === 'light',
     winter = season === 'winter'
   const { bones, ids, root: base, body: trunk } = rig(point)
+  const rug = blanket !== 'none' && layBlanket({ parts: hideParts(light), point, bones, ids, body: trunk, light, winter, graze: pose === 'graze' })
   const root = new T.Group()
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -691,31 +621,37 @@ export function pony({
   const body = new T.SkinnedMesh(coatGeometry(point, ids, coat, light, winter), material)
   body.name = 'PonyMesh'
   if (!light) body.geometry.computeTangents()
+  const weave = surface()
+  if (rug) blanketGeometry(rug, weave)
   const trim = new T.SkinnedMesh(
-    details(point, ids, coat, light, build),
+    details(point, ids, coat, light, build, rug),
     new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.43 }),
   )
   trim.name = 'PonyDetails'
   root.add(body, trim, base)
   root.updateMatrixWorld(true)
-  const skeleton = new T.Skeleton(bones)
-  for (const mesh of [body, trim]) mesh.bind(skeleton)
-  if (blanket !== 'none') {
-    const rug = new T.Mesh(
-      rugGeometry(point, light, winter),
+  const skeleton = new T.Skeleton(bones),
+    meshes = [body, trim]
+  if (rug) {
+    const cloth = new T.SkinnedMesh(
+      weave.geometry(),
       new T.MeshStandardMaterial({
         color: blanket === 'blue' ? 0x315b75 : 0x843e50,
         vertexColors: true,
         roughness: 0.94,
         side: T.DoubleSide,
+        ...blanketMaps(light),
       }),
     )
-    rug.name = 'WinterBlanket'
-    rug.position.copy(trunk.position).negate()
-    trunk.add(rug)
+    cloth.name = 'WinterBlanket'
+    if (!light) weaveTangents(cloth.geometry)
+    liveBlanket(rug, root, cloth)
+    root.add(cloth)
+    meshes.push(cloth)
   }
+  for (const mesh of meshes) mesh.bind(skeleton)
   root.scale.setScalar((heights[size] / 1.32) * (b.height / 1.32))
-  const { clip, stride } = motion(pose, bones, ids, body, root.scale.x)
+  const { clip, stride } = motion(pose, bones, ids, body, root.scale.x, rug)
   root.animations = [clip]
   root.userData.stride = stride
   root.updateMatrixWorld(true)
