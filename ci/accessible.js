@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { withReleaseHistory } from './changes.js'
-import { listen, openKind, revealNavigation, tool } from './preview.js'
+import { covered, listen, openKind, revealNavigation, tool } from './preview.js'
 import { choiceWords, phrases, settingWords } from '../site/words.js'
 
 const axe = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
@@ -69,7 +69,16 @@ export async function checkAccessible(browser, base, options, shoot = async () =
       await openKind(page, kind)
       await page.evaluate(() => document.querySelectorAll('details').forEach(node => { node.open = true }))
       await look(kind)
-      if (kind === 'human') for (const tab of await page.locator('#setting-tabs button').all()) { await tab.click(); await look(kind + '-' + await tab.getAttribute('data-group')) }
+      if (kind === 'human') {
+        // Undo all shares a row with Reset view only after an edit.
+        await page.click('#random-skin')
+        await page.locator('#reset-params').waitFor()
+        const sizes = options.hasTouch ? [[320, 568], [393, 659]] : [[768, 900], [1024, 768], [1440, 900], [1536, 864]]
+        problems.push(...await covered(page, sizes))
+        await page.click('#reset-params')
+        await page.locator('#source').waitFor({ state: 'hidden' })
+        for (const tab of await page.locator('#setting-tabs button').all()) { await tab.click(); await look(kind + '-' + await tab.getAttribute('data-group')) }
+      }
     }
     await tool(page, '#help-toggle')
     await look('help')

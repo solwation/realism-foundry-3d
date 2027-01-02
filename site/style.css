@@ -332,6 +332,7 @@ body.viewer #stage[aria-busy=true] ~ aside,
   border-bottom: 1px solid var(--border);
 }
 .caption {
+  container: caption / inline-size;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -374,14 +375,20 @@ h1 {
 }
 #more { display: none; }
 
-@container stage (max-width: 1040px) {
+/* Keep Undo all beside the model name even when the tools need most of the row. */
+@container caption (max-width: 220px) {
+  #source > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container stage (max-width: 1120px) {
+  .stage-btn { padding-inline: var(--space-6); }
+}
+@container stage (max-width: 940px) {
   .stage-btn { padding-inline: var(--space-10); }
   .stage-btn .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @container stage (max-width: 720px) {
   .stage-top { gap: var(--space-8); }
   #title { font-size: var(--body); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  #source > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #model-version { min-height: 24px; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 3px; }
   #more { display: inline-flex; }
   #tools:not(:popover-open) { display: none; }
