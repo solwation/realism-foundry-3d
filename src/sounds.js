@@ -57,15 +57,25 @@ function birdPhrase(call, random) {
       for (let i = 0; i < 4; i++) { note(.05, f, f * .95, .5, .03); f *= range(.95, 1.05) }
     }
   } else if (call === 'greatTit') {
-    const hi = range(4000, 4500), lo = hi * range(.72, .8)
+    const hi = range(4070, 4590), lo = hi * range(.78, .85)
     for (let n = count(3, 3); n > 0; n--) {
-      note(.1, hi, hi * .97, .9, .06)
-      note(.12, lo, lo * .98, 1, .2)
+      // Keep the 480 ms pair, giving the leading whistle more of the breath.
+      const lead = range(.13, .155), reply = range(.08, .1)
+      note(lead, hi, hi * range(.982, 1.01), range(.84, .96), .21 - lead)
+      note(reply, lo, lo * range(.975, 1.01), range(.86, 1), .27 - reply)
     }
   } else if (call === 'chaffinch') {
-    let f = range(5000, 5500)
-    for (let n = count(11, 5); n > 0; n--) { note(.03, f, f * .96, .8, .03); f *= .968 }
-    note(.14, 3400, 5000, 1, 0)
+    const high = range(4200, 4950), length = count(9, 5)
+    for (let i = 0; i < length; i++) {
+      const f = high * (1 - .27 * i / length)
+      const duration = range(.029, .042)
+      note(duration, f, f * range(.74, .94), range(.74, .9), .06 - duration)
+    }
+    // A rising whistle, a quick turn down and a separate final accent.
+    const top = range(4420, 5270)
+    note(.09, range(2250, 2750), top, .97, .024)
+    note(.047, top, range(2450, 3050), .87, .014)
+    note(.085, range(3820, 4370), range(3940, 4710), .94, 0)
   } else if (call === 'gull-alarm') {
     for (let n = count(6, 4); n > 0; n--) note(.2, range(1300, 1600), range(900, 1100), range(.8, 1), .07)
   } else if (call === 'gull-laugh') {

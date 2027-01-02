@@ -401,6 +401,24 @@ test('corvid calls occupy different bands and magpie chatter breaks the fixed be
   }
 })
 
+test('great tits lead with a longer whistle and chaffinches turn before the final accent', () => {
+  for (const seed of [1, 7, 16]) {
+    const { channels: [tit], rate } = sound('bird', { call: 'greatTit' }, seed)
+    const slice = (x, t, seconds) => x.subarray(Math.round(rate * t), Math.round(rate * (t + seconds)))
+    for (let t = .02; t < tit.length / rate - .1; t += .48) {
+      assert.ok(loud(slice(tit, t + .11, .01)) > .003)
+      assert.equal(loud(slice(tit, t + .16, .04)), 0)
+      assert.ok(loud(slice(tit, t + .22, .04)) > .02)
+      assert.equal(loud(slice(tit, t + .32, .1)), 0)
+    }
+    const [finch] = sound('bird', { call: 'chaffinch' }, seed).channels
+    const end = finch.length / rate - .05
+    assert.ok(loud(slice(finch, end - .13, .02)) > .01)
+    assert.equal(loud(slice(finch, end - .097, .01)), 0)
+    assert.ok(band(finch, rate, end - .075, 3700, 4800) > .0001)
+  }
+})
+
 test('bird calls keep their phrase length and the level differences between species', () => {
   // Seed 7 frames and mean RMS and peak for seeds 1–16 from Lunden rendered in Chromium 161.
   const calls = {
