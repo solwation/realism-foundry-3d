@@ -363,6 +363,26 @@ test('cats refuse what they do not know and take every coat', () => {
   for (const coat of Object.keys(coats)) cat({ coat, ...light })
 })
 
+test('the distant cat covers its pupils when it blinks', () => {
+  const ray = new Raycaster()
+  for (const kind of kinds) {
+    const made = cat({ ...kind, detail: 'distant' }), { frame } = partsOf(bodyOf(kind), 1.6), { eye, yaw, R } = frame
+    for (const eyes of [0, 1]) {
+      made.setPose({ eyes })
+      made.root.updateMatrixWorld(true)
+      // The eye and lids share one mesh. Identify the first surface by the joint it rides on.
+      for (const side of [-1, 1]) for (const x of [-.3*R, 0, .3*R]) for (const y of [-.15*R, 0, .15*R]) {
+        const point = z => new Vector3(...frame.on([side*(eye[0] + Math.cos(yaw)*x + Math.sin(yaw)*z), eye[1] + y, eye[2] - Math.sin(yaw)*x + Math.cos(yaw)*z])).multiplyScalar(.01)
+        const from = point(2*R)
+        ray.set(from, point(0).sub(from).normalize())
+        const { object, face } = ray.intersectObject(made.root)[0]
+        const joint = object.skeleton.bones[object.geometry.attributes.skinIndex.getX(face.a)].name
+        assert.match(joint, eyes ? /^Head$/ : /Lid/, JSON.stringify({ ...kind, side, eyes, x, y, joint }))
+      }
+    }
+  }
+})
+
 test('closed lids cover the whole eye, and open ones leave it free', () => {
   const ray = new Raycaster()
   for (const breed of Object.keys(breeds)) for (const detail of ['full', 'light']) {

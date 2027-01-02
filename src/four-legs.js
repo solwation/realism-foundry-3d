@@ -623,7 +623,8 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
         const P = [], C = [], I = [], across = far ? 4 : light ? 8 : clear ? 24 : 16, reach = (soft ? 70 : 66)*Math.PI/180
         const near = survey(s*eye[0], ...place([0, up*R*1.3, R*.5]).slice(1), 'head'), fur = paint({ ...near, socket: soft ? .3 : 1 })
         // A thin lid goes on far enough to cover the eye when it is shut, and its edge is dark.
-        const deep = [[-.02, 1.0], [-.02, 1.045], [.03, 1.1], [.12, 1.115], [.3, 1.115], ...(soft && !far ? [[.5, 1.115]] : []), [.7, 1.11], ...(soft && !far ? [[1.02, 1.11]] : []), [soft ? Math.max(1.3, .9*(above + beneath + .14)) : 1.3, 1.1]].filter((_, j) => !far || j % 2 === 0)
+        // Four widely spaced rows lose the curvature between vertices. Keep the chords outside the iris.
+        const deep = far && soft ? [[-.02, 1.22], [.28, 1.235], [.85, 1.235], [1.48, 1.25]] : [[-.02, 1.0], [-.02, 1.045], [.03, 1.1], [.12, 1.115], [.3, 1.115], ...(soft && !far ? [[.5, 1.115]] : []), [.7, 1.11], ...(soft && !far ? [[1.02, 1.11]] : []), [soft ? Math.max(1.3, .9*(above + beneath + .14)) : 1.3, 1.1]].filter((_, j) => !far || j % 2 === 0)
         deep.forEach(([back, r], j) => { for (let i = 0; i <= across; i++) {
           const a = (i/across*2 - 1)*reach, e = (i/across*2 - 1), arch = frame.socket ? (1 - e*e)**.75 : Math.sqrt(1 - e*e), rimAt = (up > 0 ? above*arch*(1 - .18*e) + .02 : beneath*arch) + .02*e*up, t = up*(rimAt + back), q = R*(1 + (r - 1)*thin + (up > 0 ? soft ? .022 : .012 : 0) - (soft ? .07*ease(back, 1.05, 1.3) : 0))
           const u = Math.sin(a)*q, v = Math.cos(a)*Math.sin(t)*q
