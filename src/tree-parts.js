@@ -14,8 +14,8 @@ export const levels = {
   far: { leaves: 340, cover: 4.8, open: 2.2, folds: 1, fine: .42, thin: .05, sides: [5, 3, 3, 3], picture: 256, bark: 128 },
   distant: { leaves: 110, cover: 4.6, open: 2.6, folds: 1, fine: .42, thin: .09, sides: [4, 3, 3, 3], picture: 256, bark: 128 }
 }
-const summer = { maple: 0x6b8f3a, youngMaple: 0x789b40, linden: 0x76983c, oak: 0x64843a, birch: 0x7e9b46, cherry: 0x6a8c3e }
-const autumn = { maple: 0xe39a2e, youngMaple: 0xe8862c, linden: 0xe0bc45, oak: 0xa87436, birch: 0xe6bf3c, cherry: 0xd2622f }
+const summer = { maple: 0x6b8f3a, youngMaple: 0x789b40, linden: 0x76983c, oak: 0x64843a, birch: 0x7e9b46, cherry: 0x6a8c3e, weepingBirch: 0x7e9b46, willow: 0x8a9f50 }
+const autumn = { maple: 0xe39a2e, youngMaple: 0xe8862c, linden: 0xe0bc45, oak: 0xa87436, birch: 0xe6bf3c, cherry: 0xd2622f, weepingBirch: 0xe6bf3c, willow: 0xd9c04a }
 /** How a season dresses the twigs: leaf colour, leaf size, the share of twigs with leaves, and how much leaves differ. */
 export const seasons = {
   bud: { size: .5, share: .75, colour: () => 0xb4bf52, vary: .12 },
@@ -39,18 +39,21 @@ const arrays = ({ P, N, U, C, I, T }) => ({ position: new Float32Array(P), norma
 
 /** Trunk and branches as tubes that start inside what they grow from. */
 function* woodSteps(crown, nodes, level, thin, kind, seed, spent) {
+  const white = kind === 'birch' || kind === 'weepingBirch'
   const P = [], N = [], U = [], C = [], I = [], T = level.bark > 128 ? [] : null, { trunk, wide, low, tall } = crown, full = level.fine === 1
   for (const { run, own } of branchesOf(nodes)) {
     if (spent()) yield
-    const thick = nodes[run[own]].r
-    if (own && thick < thin) continue
+    const thick = nodes[run[own]].r, hangs = nodes[run[own]].hangs
+    // The shoots of a weeping tree are drawn near by only. From further away their leaves and twigs show them.
+    if (own && (hangs ? !full : thick < thin)) continue
     // Places along the run: smoothed, and closer together at the foot of the trunk.
     let line = run.map((i, k) => {
       const n = nodes[i], a = nodes[run[max(own ? 1 : 0, k - 1)]].p, b = nodes[run[min(run.length - 1, k + 1)]].p
       return { p: k && k < run.length - 1 && !(own && k === 1) ? n.p.map((v, j) => v*.5 + (a[j] + b[j])*.25) : n.p, r: own && !k ? thick*1.25 : n.r }
     })
     for (let k = line.length - 2; k > 1; k--) line[k].p = line[k].p.map((v, j) => v*.5 + (line[k - 1].p[j] + line[k + 1].p[j])*.25)
-    if (own) {
+    if (hangs) line = line.filter((n, k) => k < 2 || k % 4 === 0 || k === line.length - 1)
+    else if (own) {
       const keep = line.findIndex((n, k) => k > 1 && n.r < thin)
       if (keep > 0) line = line.slice(0, keep + 1)
       // A limb swells where it joins.
@@ -62,7 +65,7 @@ function* woodSteps(crown, nodes, level, thin, kind, seed, spent) {
       if (tip > 0) line = line.slice(0, tip + 1)
       if (!full && level.thin > .03) line = line.filter((n, k) => k < 2 || k % 3 === 0 || k === line.length - 1)
     }
-    const r0 = own ? thick : trunk*1.3, sides = level.sides[r0 > .09 ? 0 : r0 > .035 ? 1 : r0 > .014 ? 2 : 3], turns = max(1, round(2*PI*thick/.42)), first = P.length/3
+    const r0 = own ? thick : trunk*1.3, sides = hangs ? 3 : level.sides[r0 > .09 ? 0 : r0 > .035 ? 1 : r0 > .014 ? 2 : 3], turns = max(1, round(2*PI*thick/.42)), first = P.length/3
     let side = null, along = own ? .37*run[1] : 0, last = null
     for (const [k, { p, r }] of line.entries()) {
       const a = line[max(0, k - 1)].p, b = line[min(line.length - 1, k + 1)].p, way = unit(b.map((v, j) => v - a[j]))
@@ -84,8 +87,8 @@ function* woodSteps(crown, nodes, level, thin, kind, seed, spent) {
         U.push(s/sides*turns, along/.84)
         T?.push(...side.map((v, j) => up[j]*c - v*d), 1)
         // Young twigs are smooth and brown, also on a birch, whose foot is dark and split.
-        const base = kind === 'birch' ? [lerp(1, .2, twig), lerp(1, .15, twig), lerp(1, .12, twig)] : [lerp(1, .95, twig), lerp(1, .84, twig), lerp(1, .74, twig)]
-        const burnt = kind === 'birch' && !own ? lerp(1, .22, smooth(.1, .5, exp(-y/(trunk*5)) + .25*noise(c*2 + 3, y*3, d*2 + seed))) : 1
+        const base = white ? [lerp(1, .2, twig), lerp(1, .15, twig), lerp(1, .12, twig)] : [lerp(1, .95, twig), lerp(1, .84, twig), lerp(1, .74, twig)]
+        const burnt = white && !own ? lerp(1, .22, smooth(.1, .5, exp(-y/(trunk*5)) + .25*noise(c*2 + 3, y*3, d*2 + seed))) : 1
         C.push(...base.map(v => v*dim*burnt))
       }
       if (k) for (let s = 0; s < sides; s++) { const a = first + (k - 1)*(sides + 1) + s, b = a + sides + 1; I.push(a, a + 1, b, a + 1, b + 1, b) }
@@ -97,15 +100,15 @@ function* woodSteps(crown, nodes, level, thin, kind, seed, spent) {
 /** Leaves as small curved cards, each a twig from the picture. */
 function* leafSteps(crown, sprays, level, season, size, spent) {
   const P = [], N = [], U = [], C = [], I = [], { low, tall } = crown, folds = level.folds
-  for (const { at, along, face, size: own, deep, high, cell, hue } of sprays) {
+  for (const { at, along, face, size: own, stretch = 1, deep, high, cell, hue } of sprays) {
     if (spent()) yield
-    const long = size*own, half = long*.5, side = cross(face, along), sag = .2*long, first = P.length/3
+    const half = size*own*.5/sqrt(stretch), long = size*own*stretch, side = cross(face, along), sag = .2*long, first = P.length/3
     const kind = season.bare ? 3 : cell, u0 = (kind & 1)*.5, v0 = (kind >> 1)*.5, flip = hue < .5 ? 1 : -1
     // The top twigs end at the tree's height,
     at[1] -= max(0, at[1] + max(0, along[1])*long + Math.abs(side[1])*half + .1*long - crown.height)
     // and no twig hangs far below the crown.
     const under = at[1] + min(0, along[1])*long - Math.abs(side[1])*half - .15*long
-    at[1] += max(0, low*.55 - under)
+    at[1] += max(0, crown.hem - under)
     // Light falls off into the crown and towards its underside.
     const shade = lerp(1, .62, smooth(.05, .8, deep))*lerp(.84, 1.04, smooth(0, .8, high)), warm = season.vary*(hue*2 - 1)
     const out = unit([at[0], (at[1] - low - tall*.32)*.9, at[2]])

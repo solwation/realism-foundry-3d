@@ -54,6 +54,14 @@ test('a tree keeps its branches through the year', () => {
   assert.deepEqual(made.map(o => o.leaves.name), ['Leaves', 'Flowers', 'Leaves', 'Leaves', 'Leaves', 'Twigs'])
 })
 
+test('a weeping tree hangs far below its branches, at every level and only there', () => {
+  for (const [species, within] of [['weepingBirch', .2], ['willow', .1]]) for (const detail of Object.keys(levels)) {
+    const { leaves, skeleton } = tree({ species, height: 10, detail }), low = box(leaves).min.y, limb = Math.min(...skeleton.filter(s => !s.trunk).map(s => s.to[1]))
+    assert.ok(low < 10*within && low > .2, `${species} ${detail} hangs to ${low}`)
+    assert.ok(low < limb - .5, `${species} ${detail}: leaves at ${low}, limbs at ${limb}`)
+  }
+})
+
 test('the same seed gives the same tree, also in steps', () => {
   const options = { species: 'birch', detail: 'light', seed: 7 }, whole = dataOf(tree(options))
   let pauses = 0
@@ -112,7 +120,7 @@ test('light through the leaves keeps a host\'s own change of the material', () =
 })
 
 test('the saved trees reload with their bark and leaves', async () => {
-  for (const name of ['maple', 'linden', 'oak', 'birch', 'cherry', 'bare']) {
+  for (const name of ['maple', 'linden', 'oak', 'birch', 'cherry', 'weeping-birch', 'willow', 'bare']) {
     const b = readFileSync(new URL(`../examples/tree-${name}.glb`, import.meta.url))
     const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')
     const meshes = []

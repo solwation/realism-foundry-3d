@@ -525,6 +525,14 @@
       "thumbnail": "thumbnails/tree-oak.webp",
       "hash": "837fe1a96b07f10bd735c5476bb68b54"
     },
+    "examples/tree-weeping-birch.glb": {
+      "thumbnail": "thumbnails/tree-weeping-birch.webp",
+      "hash": "f683606583e243aaf13edf7e6db8758b"
+    },
+    "examples/tree-willow.glb": {
+      "thumbnail": "thumbnails/tree-willow.webp",
+      "hash": "16b75e5b2c93d3a281ccc22b4d5d2348"
+    },
     "examples/triangular-bottle.glb": {
       "thumbnail": "thumbnails/triangular-bottle.webp",
       "hash": "337d0919025b7865a31900df9035df7a"

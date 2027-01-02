@@ -5635,7 +5635,7 @@ the same cuts with fewer folds and simpler hardware.
 
 Sync `tree` and import `tree` from `tree.js`. The origin is the middle of the trunk's foot, on the
 ground. Saved examples are `examples/tree-maple.glb`, `tree-linden.glb`, `tree-oak.glb`,
-`tree-birch.glb`, `tree-cherry.glb` and `tree-bare.glb`.
+`tree-birch.glb`, `tree-weeping-birch.glb`, `tree-willow.glb`, `tree-cherry.glb` and `tree-bare.glb`.
 
 ```js
 const { root, wood, leaves, skeleton, crown } = tree({ species: 'oak', season: 'autumn', height: 11, detail: 'light' })
@@ -5643,7 +5643,7 @@ const { root, wood, leaves, skeleton, crown } = tree({ species: 'oak', season: '
 
 | Option | Choices |
 | --- | --- |
-| `species` | `maple` (default), `linden`, `oak`, `birch`, `cherry`, `youngMaple` |
+| `species` | `maple` (default), `linden`, `oak`, `birch`, `cherry`, `youngMaple`, `weepingBirch`, `willow` |
 | `season` | `bud`, `blossom`, `spring`, `summer` (default), `autumn`, `bare` |
 | `height` | 2–30 m, 9 by default. The crown's width follows it |
 | `spread`, `girth` | The crown's width and the trunk's thickness beside the usual |
@@ -5661,7 +5661,7 @@ only changes its clothes through the year. Each tree is two draws.
 | far | 130 | 680 | 256² and 128 × 256 |
 | distant | 80 | 220 | 256² and 128 × 256 |
 
-An oak has the most wood: 18,000, 3,900, 520 and 150. The first tree of a species also paints its pictures
+An oak has more wood: 18,000, 3,900, 520 and 150. A willow has 25,000 at full, since each hanging shoot is drawn there, then 3,600, 370 and 110. The first tree of a species also paints its pictures
 and takes one to two seconds at full, half a second at light. The next ones take 0.05–0.25 seconds.
 `treeSteps(options, spent)` spreads that over frames and returns the same tree, as [for a dog](#move-a-dog).
 `treeParts(options, spent)` in `tree-parts.js` gives the same tree as plain arrays and pixels. Neither it nor
@@ -5677,6 +5677,8 @@ grey and `leaves.material.color` tints it, so an instance colour can vary them.
 - `crown` gives `bottom`, `top` and the `radius` that nine tenths of the leaves are within.
 - `leafLight(material, amount)` lets light through the leaves. `tree` has done it already. Use it on
   a material of your own after any change to its shader. A GLB has no such light, so its leaves are plainer.
+- `weepingBirch` and `willow` hang in long shoots, the willow's almost to the ground. They are in the leaves' mesh, except near by where
+  the bare shoots are in the wood. `skeleton` holds the limbs only.
 - Wind is the host's. Move the leaves and the twigs a little, and the trunk hardly.
 
 Crown forms, bark, leaves and heights are estimates of ordinary trees, not measured ones. A twig with

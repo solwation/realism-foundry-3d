@@ -847,7 +847,7 @@
       "origin":"the middle of the trunk's foot, on Y=0",
       "example":{"species":"birch","season":"autumn","height":11,"detail":"light"},
       "parameters":{
-        "species":{"enum":["maple","linden","oak","birch","cherry","youngMaple"],"default":"maple"},
+        "species":{"enum":["maple","linden","oak","birch","cherry","youngMaple","weepingBirch","willow"],"default":"maple"},
         "season":{"enum":["bud","blossom","spring","summer","autumn","bare"],"default":"summer"},
         "height":{"unit":"m","min":2,"max":30,"default":9},
         "spread":{"unit":"ratio","min":0.6,"max":1.6,"default":1},
@@ -1267,6 +1267,8 @@
     {"name":"Linden","path":"examples/tree-linden.glb","kind":"tree","aliases":["lime","leaves","nature"],"options":{"species":"linden","height":12,"detail":"light"}},
     {"name":"Oak","path":"examples/tree-oak.glb","kind":"tree","aliases":["leaves","nature"],"options":{"species":"oak","height":11,"detail":"light"}},
     {"name":"Silver birch in autumn","path":"examples/tree-birch.glb","kind":"tree","aliases":["leaves","nature"],"options":{"species":"birch","season":"autumn","height":11,"detail":"light"}},
+    {"name":"Weeping birch","path":"examples/tree-weeping-birch.glb","kind":"tree","aliases":["leaves","nature"],"options":{"species":"weepingBirch","height":11,"detail":"light"}},
+    {"name":"Weeping willow","path":"examples/tree-willow.glb","kind":"tree","aliases":["leaves","nature","river"],"options":{"species":"willow","height":10,"detail":"light"}},
     {"name":"Cherry in blossom","path":"examples/tree-cherry.glb","kind":"tree","aliases":["flowers","nature"],"options":{"species":"cherry","season":"blossom","height":6,"detail":"light"}},
     {"name":"Oak in winter","path":"examples/tree-bare.glb","kind":"tree","aliases":["twigs","nature"],"options":{"species":"oak","season":"bare","height":11,"seed":2,"detail":"light"}},
     {"name":"Dug-up turf","path":"examples/dug-turf.glb","kind":"dugTurf","aliases":["hole","soil","grass","lawn"],"options":{}},
