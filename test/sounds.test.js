@@ -400,6 +400,22 @@ test('cat calls change colour, pulse through a breath and group the jaw strokes'
   }
 })
 
+test('air overlaps between three distinct duck wing strokes', () => {
+  for (const water of [false, true]) for (let seed = 1; seed <= 16; seed++) {
+    const { channels: [x], rate } = sound('duck-wings', { water }, seed)
+    const frame = rate / 100
+    const levels = Array.from({ length: 45 }, (_, i) => loud(x.subarray(i * frame, (i + 1) * frame)))
+    const peak = Math.max(...levels)
+    assert.ok(levels.filter(v => v < .05 * peak).length < 9)
+    for (const start of [0, 16, 32]) {
+      const beat = Math.max(...levels.slice(start, start + 9))
+      assert.ok(beat > 2 * levels[start + 12])
+    }
+    assert.equal(x.length, .63 * rate)
+    assert.equal(loud(x.subarray(.57 * rate)), 0)
+  }
+})
+
 test('ducks fade between calls and splash only on the first wing beats', () => {
   // Upper bounds from Lunden at 24 kHz in Chromium 161, averaged over seeds 1–16.
   for (const [kind, options, rms, peak] of [

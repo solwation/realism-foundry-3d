@@ -182,9 +182,25 @@ export const shorts = {
     }
   },
   'duck-wings'(samples, rate, random, at, vary, { water }) {
-    const { noise, tone } = calls(samples, rate, random, at, .23)
-    tone(0, .58, 1800, 1050, .1)
-    for (let i = 0; i < 3; i++) noise(i * .16, .12, 1600, .7, .4, .018)
+    const { noise } = calls(samples, rate, random, at, .23)
+    // Half-rate air lets adjacent strokes overlap without spending more
+    // random draws and changing the next sound in a sheet.
+    for (let beat = 0; beat < 3; beat++) {
+      const offset = Math.round((at + beat * .16) * rate)
+      const length = Math.round(.12 * rate)
+      let air = 2 * random() - 1
+      const rush = new Filter(rate, 'bandpass', 245 + 60 * air, .9)
+      const feather = new Filter(rate, 'bandpass', 1820 - 290 * beat + 105 * air, 70)
+      const attack = .046 + .014 * air
+      const body = new Filter(rate, 'lowpass', 530, .75)
+      for (let i = 0; i < 2 * length; i++) {
+        if (i && i % 2 === 0) air = 2 * random() - 1
+        const t = i / rate
+        const level = smooth(t / attack) * Math.exp(-t / .068) * smooth((.24 - t) / .064)
+        const edge = (beat ? .004 : .013) * air
+        samples[offset + i] += level * (edge + (.22 - .04 * beat) * body.step(rush.step(air)) + .052 * feather.step(air))
+      }
+    }
     if (water) noise(0, .25, 650, 1, .65, .012, 'lowpass')
   },
   'cat-meow'(samples, rate, random, at, vary, { voice, pitch }) {
