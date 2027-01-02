@@ -483,7 +483,7 @@ function* face(body, o, skinPart, spent) {
     return { at: [x, y, z], ax, socket, ear, below, drop, smile, purse, side }
   }
   const gape = {}, fromEyes = p => [1000*p[0], 1000*(p[1] - eyeY), 1000*(p[2] - eyeZ)]
-  const { lips: lipOf, lids, rest: home } = mouthAndLids(), first = skinPart.first, bent = new Array(skinPart.count)
+  const { lips: lipOf, lids, rest: home, nostrils } = mouthAndLids(), first = skinPart.first, bent = new Array(skinPart.count)
   // For live expressions: the vertices that each one moves, and where it takes them.
   const still = Object.fromEntries(expressions.map(name => [name, 0]))
   const moved = o.expressions === 'live' ? targetNames.map(name => ({ name, ids: [], at: [], face: { ...still, [name]: 1 } })) : []
@@ -511,6 +511,9 @@ function* face(body, o, skinPart, spent) {
   }
   // How far the lips of this face stand apart, and a little more to press them together.
   const apart = Math.max(0, bent[lipMarks.upperEdge - first].at[1] - bent[lipMarks.lowerRidge - first].at[1]) + .5
+  // A nostril goes as far up into the nose as it is long, whatever the face.
+  const nostril = Math.hypot(...[0, 1, 2].map(k => bent[nostrilRim[0] - first].at[k] - bent[nostrilRim[1] - first].at[k]))
+  const ringOf = new Map(nostrils)
   for (let i = first; i < first + skinPart.count; i++) {
     if (!(i & 63) && spent()) yield
     const c = 3*(i - first), found = bent[i - first]
@@ -531,6 +534,15 @@ function* face(body, o, skinPart, spent) {
       }
       shade = (1-.16*socket-.3*seam-.13*ear)*(1-.91*inner)*(1-.52*lash)
       flush += .23*bump(ax-43, 22)*bump(y+33, 22)*ease(z, -30, 5) + .26*bump(ax, 14)*bump(y-noseY, 12)*ease(z, noseZ-20, noseZ) + .28*ear + .05*bump(ax, 22)*bump(y-mouthY+30, 16)
+      // The nostril goes up into the nose, and little light follows. The few vertices left at low detail stay, or they would notch the wing.
+      const ring = ringOf.get(i - first)
+      if (ring !== undefined) {
+        const deep = o.detail === 'low' ? 0 : nostril
+        at[1] += deep*[.9, .72, .36, .04][ring]
+        at[2] -= deep*[.1, .06, 0, 0][ring]
+        shade *= [.03, .06, .2, .72][ring]
+        flush += [.3, .3, .24, .08][ring]
+      }
       // At rest the lips meet: the lower one comes up under the upper one, from corner to corner.
       if (lip >= 0) {
         const along = (1 - .2*ease(wide, 8, 20))*(1 - ease(wide, 21.5, 23.2)), top = 1 - ease(-72.5 - ry, .3, 6), edge = 1 - ease(ry + 71.6, 0, 5)
@@ -649,7 +661,25 @@ function* partFace(spent) {
   const lines = lidLines(lids[1].map(ids => ids.map(i => [rest[i][0] - eyeX, rest[i][1], rest[i][2]])))
   if (spent()) yield
   const lips = yield* lipSides(rest, index, spent)
-  return parted ??= { rest, lips, lids, lines }
+  return parted ??= { rest, lips, lids, lines, nostrils: nostrilRings(rest, index) }
+}
+
+// The roof of the right nostril on the base shape, and two vertices across its rim, front and back.
+const roof = [4783, 4784, 4785, 4786, 4787, 4788], nostrilRim = [4713, 4711]
+// Every vertex of both nostrils: [vertex, edges from the roof, side]. The roof is 0 and the rim 3.
+function nostrilRings(rest, index) {
+  const found = new Map()
+  for (const i of roof) {
+    const [x, y, z] = rest[i]
+    found.set(i, [i, 0, 0])
+    const other = rest.findIndex(p => Math.hypot(p[0] + x, p[1] - y, p[2] - z) < .05)
+    found.set(other, [other, 0, 1])
+  }
+  for (let step = 0; step < 3; step++) for (let t = 0; t < index.length; t += 3) {
+    const ids = [index[t], index[t+1], index[t+2]], from = ids.map(i => found.get(i)).find(one => one?.[1] === step)
+    if (from) for (const i of ids) if (!found.has(i)) found.set(i, [i, step + 1, from[2]])
+  }
+  return [...found.values()]
 }
 
 // The grounds a figure is shown on.
@@ -1002,6 +1032,13 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
     }
     if (!shirt || tank) yield* join('skin', 'arms', 'chest', 'shoulders', 'midriff', 'tuck')
     if (!trousers || shorts) yield* join('legs', classic ? 'ankles' : 'feet')
+    // The walls of a nostril only see its opening. Facing that way they catch no stray light from the side.
+    const { nostrils } = mouthAndLids(), skin = 3*parts.find(part => part.name === 'skin').first
+    for (const side of [0, 1]) {
+      const own = nostrils.flatMap(([i, ring, where]) => where === side ? [[skin + 3*i, ring]] : [])
+      const out = unit([0, 1, 2].map(k => own.reduce((sum, [i, ring]) => sum + (ring === 3)*normals[i+k], 0)))
+      for (const [i, ring] of own) if (ring < 3) normals.set(unit(out.map((v, k) => v*[1, 1, .6][ring] + normals[i+k]*[0, 0, .4][ring])), i)
+    }
     return normals
   }
   if (spent()) yield

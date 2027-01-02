@@ -252,6 +252,29 @@ test('figure shapes the face as well as the body, on the same vertices', () => {
   assert.ok(joined(0) > 20 && joined(0) === joined(.5) && joined(0) === joined(.89), `${joined(0)}, ${joined(.5)} and ${joined(.89)} shared`)
 })
 
+test('the nostrils open dark into the nose and stay inside it on every face', () => {
+  // On the right side: the roof of the nostril, its front and back rim, and the skin that lines it.
+  const roof = [4783, 4784, 4785, 4786, 4787, 4788], rim = [4713, 4711], at = new T.Vector3(), from = new T.Vector3(), up = new T.Vector3(0, 1, 0)
+  const extremes = by => Object.fromEntries(['noseSize', 'noseWidth', 'noseBridge', 'noseTip'].map(key => [key, by]))
+  const faces = [[human, {}], [human, { figure: 0 }], [human, { figure: 0, ...extremes(-1) }], [human, extremes(1)], [human, { skin: 'deep', age: 90 }], [child, { age: 4, ...extremes(-1) }], [child, {}]]
+  for (const [make, options] of faces) {
+    const skin = make(options).root.getObjectByName('Skin'), { position, color } = skin.geometry.attributes, face = new T.Mesh(skin.geometry, new T.MeshBasicMaterial({ side: T.DoubleSide }))
+    const [front, back] = rim.map(i => new T.Vector3().fromBufferAttribute(position, i)), long = front.distanceTo(back)
+    for (const i of roof) {
+      at.fromBufferAttribute(position, i)
+      assert.ok(at.y - Math.max(front.y, back.y) > .6*long, 'as deep as it is long')
+      assert.ok(color.getY(i) < .1*color.getY(513), 'dark inside')
+      const [above] = new T.Raycaster(from.copy(at).addScaledVector(up, 1e-4), up, 0, .03).intersectObject(face)
+      assert.ok(above && above.distance > .003, 'the nose covers it')
+    }
+  }
+  // A face without the finer triangles keeps its shape and gets the dark alone.
+  const low = partOf({ detail: 'low' }, 'Skin').geometry.attributes
+  let darkest = 1
+  for (let i = 0; i < low.position.count; i++) if (Math.abs(low.position.getX(i)) < .012 && low.position.getZ(i) > .15) darkest = Math.min(darkest, low.color.getY(i))
+  assert.ok(darkest < .1)
+})
+
 test('shaping widens or narrows a trunk and never moves what has no weight', () => {
   const { geometry, shape } = exampleBody(T, bodyShape), { position, normal, shapeWeight } = geometry.attributes
   const arrays = { position: position.array, normal: normal.array, weight: shapeWeight.array }

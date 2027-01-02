@@ -2997,6 +2997,8 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   - **noseBridge** arches the bridge up to 4 mm forward at 1 and hollows it up to 2.5 mm at −1.
     **noseTip** lifts the tip up to 5 mm at 1 and lowers it as much at −1. Glasses, a moustache and
     the expressions follow the nose.
+  - The nostrils go as far up into the nose as they are long and get dark inside, on every face. At
+    low detail only the dark remains.
 - **smile**, **speech**, **blink**, **pucker** and **browLift** are expressions from 0 to 1. At rest the lips
   meet and the corners of the mouth are level, so a still face looks calm. A smile takes the
   corners up, out and back, fills out the cheeks and lifts the lower lids. About 0.3 looks
