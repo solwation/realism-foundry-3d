@@ -160,17 +160,52 @@ test('room batches keep the specified pivots, flag direction, colours and paper 
   assert.deepEqual(parts.slice(0, 3).map(p => p.colour), [0x2a6fbd, 0xe8752a, 0xd8321f])
 })
 
-test('all the twigs pass through the translated vase neck', () => {
-  const foot = new Vector3(-.5, 1.25, -1.34)
-  const necks = []
-  summerParts.easterTwigs({
-    compact: true, random: () => .5, place() {},
-    stem(points) { necks.push(points[1].clone().sub(foot)) },
-  }, foot)
-  assert.equal(necks.length, 11)
-  for (const p of necks) {
-    near(p.y, .134)
-    assert.ok(Math.hypot(p.x, p.z) < .026)
+test('all the twigs pass through the translated vase neck and taper to their tips', () => {
+  const foot = new Vector3(-.5, 1.25, -1.34), p = new Vector3(), q = new Vector3()
+  for (const compact of [true, false]) {
+    const stems = []
+    // The stems are the only tubes that start inside the vase.
+    summerParts.easterTwigs({
+      compact, random: () => .5, stem() { assert.fail('a twig of one thickness') },
+      place(g) { if (g.type === 'TubeGeometry' && g.attributes.position.getY(0) < foot.y + .1) stems.push(g) },
+    }, foot)
+    assert.equal(stems.length, compact ? 11 : 14)
+    for (const { attributes: { position }, parameters } of stems) {
+      const n = parameters.radialSegments + 1, rings = position.count / n
+      const ring = i => {
+        q.set(0, 0, 0)
+        for (let j = 0; j < n - 1; j++) q.add(p.fromBufferAttribute(position, i * n + j))
+        return q.divideScalar(n - 1)
+      }
+      const radius = i => ring(i).distanceTo(p.fromBufferAttribute(position, i * n))
+      assert.ok(radius(0) > .002 && radius(rings - 1) < .0013)
+      for (let i = 1; i < rings; i++) {
+        const a = ring(i - 1).clone(), b = ring(i), high = foot.y + .132
+        if (a.y <= high && b.y > high) assert.ok(a.lerp(b, (high - a.y) / (b.y - a.y)).sub(foot).setY(0).length() < .026)
+      }
+    }
+  }
+})
+
+test('a dyed feather is about half as wide as long, with a blunt end, and a tuft sprays to every side', () => {
+  for (const compact of [true, false]) {
+    let step = 0
+    const plumes = [], at = new Vector3(1, 2, 3)
+    summerParts.feathers({ compact, random: () => (step++ * 7 % 17) / 17, place(g) { plumes.push(g) } }, at, Math.PI / 2, 1, 0)
+    const p = new Vector3(), tips = []
+    for (const { attributes: { position } } of plumes) {
+      const all = Array.from({ length: position.count }, (_, i) => p.fromBufferAttribute(position, i).clone())
+      // Along the middle and straight across the widest row.
+      const spine = compact ? [0, 2, 6] : [0, 3, 8, 13, 18, 23, 28], rows = compact ? [[4, 8]] : [[16, 20], [21, 25]]
+      const long = spine.slice(1).reduce((sum, k, i) => sum + all[k].distanceTo(all[spine[i]]), 0) / (compact ? .82 : 1)
+      const wide = Math.max(...rows.map(([a, b]) => all[a].distanceTo(all[b])))
+      assert.ok(wide / long > .3 && wide / long < .68, `${wide / long}`)
+      const end = compact ? all[9].distanceTo(all[12]) : all[26].distanceTo(all[30])
+      assert.ok(end > .5 * wide, `end ${end / wide}`)
+      for (const v of all) assert.ok(v.distanceTo(at) < .1)
+      tips.push(all.at(compact ? -2 : -3).clone().sub(at))
+    }
+    assert.ok(tips.some(t => t.x < -.02) && tips.some(t => t.x > .02) && tips.some(t => t.z > .02))
   }
 })
 
@@ -222,15 +257,20 @@ test('the wreath binds overlapping leaves of several lengths around the same rib
   for (const [, at] of anchors) near(at.distanceTo(new Vector3(0, -.15, .012)), 0)
 })
 
-test('feathers have gaps between barbs and the quill stays continuous', () => {
+test('feathers fray along the edge and at the foot, end blunt, and the quill stays continuous', () => {
   const { root } = summer({ piece: 'twigs' })
   const { material } = root.children.find(m => m.material.name === 'Petals and fabric')
   const { width, height, data } = material.map.image
   const visible = (x, y) => data[(y * width + x) * 4 + 3] >= material.alphaTest * 255
-  let splits = 0
-  for (let y = 0; y < height; y++) {
-    assert.ok(visible(width / 2, y))
-    if (y && visible(20, y) !== visible(20, y - 1)) splits++
+  const filled = (x0, x1, y0, y1) => {
+    let on = 0
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) on += visible(x, y)
+    return on / (x1 - x0) / (y1 - y0)
   }
-  assert.ok(splits > 20)
+  let splits = 0
+  for (let y = 1; y < height; y++) if (visible(6, y) !== visible(6, y - 1)) splits++
+  assert.ok(splits > 12, `${splits} splits`)
+  for (let y = 0; y < .85 * height; y++) assert.ok(visible(width / 2, y))
+  const down = filled(0, width / 4, 0, Math.round(.12 * height)), vane = filled(0, width, Math.round(.4 * height), Math.round(.8 * height))
+  assert.ok(down < .4 && vane > .72, `${down} ${vane}`)
 })

@@ -89,11 +89,15 @@ function bladeMap(kind) {
     const spine = Math.exp(-1800 * r * r)
     let value = 1, alpha = 1
     if (feather) {
-      // Swept barbs separate into smaller wisps towards the edges.
-      const fan = t * 23 - 2.7 * r - .82 * r * r + .21 * Math.sin(17 * t + s)
-      const vane = Math.sin(2 * Math.PI * fan)
-      value = .82 + .18 * vane + .22 * spine
-      alpha = .99 + .42 * vane - r ** 1.4 * (.85 + .32 * Math.sin(fan * 1.6))
+      // Fine barbs sweep up from the quill. The vane splits here and there from its edge, and the foot is loose down.
+      const barb = t - .2 * r - .05 * r * r, side = s < 0 ? 5 : 0
+      const split = Math.sin(barb * 31 + side) + .8 * Math.sin(barb * 53 + 2.6 * side)
+      const cleft = Math.max(0, split - .75) * Math.max(0, r - .2) * 2
+      const down = 1 - THREE.MathUtils.smoothstep(t, .08, .34), wisp = Math.sin(t * 190 - 46 * r + side) * Math.sin(t * 61 - 9 * r)
+      const end = .93 - .05 * Math.sin(9 * s + 1) - .05 * Math.abs(Math.sin(23 * s)) - .16 * r ** 3
+      const line = Math.sin(barb * 165 + 1.5 * Math.sin(barb * 19 + side)), fringe = Math.max(0, r - .42 - .1 * Math.sin(barb * 23 + side)) * (1.1 - 1.3 * line)
+      value = .955 + .045 * line * (1 - down) + .05 * wisp * down + .07 * spine
+      alpha = 1 - cleft - fringe * (1 - down) - down * r * (1.15 - .9 * wisp) - 14 * Math.max(0, t - end) + spine
     } else if (t > .04) {
       const phase = kind === 'strap' ? 3 * s : 6 * t - r * (1.05 - .45 * t) + .09 * s
       const vein = Math.exp(-65 * (phase - Math.round(phase)) ** 2)
@@ -115,32 +119,28 @@ function bladeMap(kind) {
 // Sweep a pointed blade around an arched, slightly twisted centre line.
 // Shared vertices give the two halves a continuous normal at the midrib.
 function blade(compact, kind, length, width, cup, along, phase = 0) {
-  const strap = kind === 'strap', leaf = kind === 'leaf' || strap, feather = kind === 'feather'
+  const strap = kind === 'strap', leaf = kind === 'leaf' || strap
   const columns = compact ? [-1, 0, 1] : [-1, -.42, 0, .42, 1]
-  const rows = compact ? along : feather ? 11 : along === 3 ? 4 : along + 2
+  const rows = compact ? along : along === 3 ? 4 : along + 2
   const positions = [], tones = [], index = [], uv = []
   let previous
   for (let i = 0; i <= rows; i++) {
     const t = !compact && kind === 'petal' && i === rows - 1 ? .96 : i / rows
     const arch = Math.sin(Math.PI * t), pole = !i || i === rows
-    const radius = width * .5 * Math.sin(Math.PI * t ** (leaf ? .78 : 1.15)) ** (feather ? .68 : compact || leaf ? .86 : .48)
+    const radius = width * .5 * Math.sin(Math.PI * t ** (leaf ? .78 : 1.15)) ** (compact || leaf ? .86 : .48)
     const row = []
     for (const s of pole ? [0] : columns) {
-      // Feather barbs sweep away from the quill, with gaps at staggered tips.
-      const edge = Math.abs(s) === 1, barb = feather && edge
-      const notch = barb && !compact && (i + s) % 3 === 0
-      const tooth = leaf && !strap && edge && i % 2 ? .11 : 0
-      const x = s * radius * (compact ? 1 : (notch ? .79 : 1) - tooth)
-      const y = length * t + (barb ? .7 * Math.abs(x) : 0)
+      const tooth = leaf && !strap && Math.abs(s) === 1 && i % 2 ? .11 : 0
+      const x = s * radius * (compact ? 1 : 1 - tooth)
+      const y = length * t
       const z = width * (cup * .46 * s * s * arch + .09 * s * arch * (2 * t - 1) + .17 * arch - .13 * t * t)
       row.push(tones.length)
       const wave = compact ? 0 : width * (.09 * s * arch * Math.sin(phase + 4 * t) +
-        .055 * s * s * Math.sin(phase + 9 * t) * arch + (feather ? .85 : .13) * t * t * Math.sin(phase))
-      const drift = !compact && feather ? width * .85 * t * t * Math.cos(phase) : 0
-      positions.push(x + width * .065 * arch + drift, y, z + wave)
+        .055 * s * s * Math.sin(phase + 9 * t) * arch + .13 * t * t * Math.sin(phase))
+      positions.push(x + width * .065 * arch, y, z + wave)
       if (!compact) uv.push((s + 1) / 2, t)
       const pigment = leaf ? .72 + .35 * t : .52 + .65 * t
-      tones.push(pigment * (s === 0 && kind !== 'petal' ? compact ? 1.52 : 1.19 : notch ? .78 : 1))
+      tones.push(pigment * (s === 0 && kind !== 'petal' ? compact ? 1.52 : 1.19 : 1))
     }
     if (previous) for (let j = 1; j < columns.length; j++) {
       const a = previous[j - 1] ?? previous[0], b = previous[j] ?? previous[0]
@@ -153,8 +153,62 @@ function blade(compact, kind, length, width, cup, along, phase = 0) {
   const g = new THREE.BufferGeometry().setIndex(index)
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   g.computeVertexNormals()
-  if (!compact && (feather || leaf)) g.userData.blade = new THREE.Float32BufferAttribute(leaf ? [...uv, ...uv] : uv, 2)
-  return leafSkin(g, tones, compact || feather ? 0 : leaf ? .00012 : .00007)
+  if (!compact && leaf) g.userData.blade = new THREE.Float32BufferAttribute([...uv, ...uv], 2)
+  return leafSkin(g, tones, compact ? 0 : leaf ? .00012 : .00007)
+}
+
+/** One small dyed feather along +Y from its quill: half as wide as long, with a blunt, split end, rolled over by `curl` radians toward +Z. */
+function plume(compact, length, width, curl, phase) {
+  const columns = [-1, -.5, 0, .5, 1], positions = [], tones = [], uv = [], index = []
+  // A place on the vane: `s` across it and `t` along it.
+  const add = (s, t) => {
+    const vane = .5 * width * (1 - (1 - Math.min(1, t)) ** 2.4) ** .8 * (1 - .22 * t ** 4)
+    const along = t + .17 * Math.abs(s) * t * (1 - t), bend = curl * along
+    const lift = width * (.2 * s * s * t + .1 * s * Math.sin(phase + 5 * t) + .07 * Math.abs(s) * Math.sin(2 * phase + 9 * t + 2 * s))
+    positions.push(s * vane + .12 * width * Math.sin(phase) * t * t, length * Math.sin(bend) / curl - lift * Math.sin(bend),
+      length * (1 - Math.cos(bend)) / curl + lift * Math.cos(bend))
+    uv.push((s + 1) / 2, t)
+    tones.push(.62 + .55 * t ** .8 + .06 * Math.abs(s))
+  }
+  add(0, 0)
+  if (compact) {
+    // Without a map the vane itself frays into four wisps.
+    for (const s of [-1, 0, 1]) add(s, .4)
+    for (const s of columns) add(s * (.94 + .06 * Math.sin(phase + 4 * s)), .8 - .06 * s * s + .05 * Math.sin(2 * phase + 7 * s))
+    for (const s of [-1.12, -.42, .36, 1.08]) add(s, 1 - .1 * s * s + .05 * Math.sin(phase * 3 + 5 * s))
+    index.push(0, 2, 1, 0, 3, 2, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 7, 6, 2, 3, 7, 3, 8, 7, 4, 5, 9, 5, 6, 10, 6, 7, 11, 7, 8, 12)
+  } else {
+    for (let i = 1; i <= 6; i++) {
+      const at = positions.length / 3, n = columns.length
+      // The end splits between the middle and the sides, which then lie at their own angles.
+      for (const [j, s] of columns.entries()) add(s, i / 6 - (i === 6 ? (Math.abs(s) === .5 ? .13 : .07 * Math.abs(s)) + .05 * Math.sin(phase * 3 + 5 * j) : 0))
+      for (let j = 1; j < n; j++) {
+        if (i === 1) index.push(0, at + j, at + j - 1)
+        else index.push(at - n + j - 1, at - n + j, at + j, at - n + j - 1, at + j, at + j - 1)
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry().setIndex(index)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  g.computeVertexNormals()
+  if (!compact) g.userData.blade = new THREE.Float32BufferAttribute(uv, 2)
+  return leafSkin(g, tones, 0)
+}
+
+/** A twig through `points`, tapering from `foot` to `tip` metres thick, as a radius. */
+function twig(decor, points, foot, tip, color, sides = decor.compact ? 3 : 5) {
+  const curve = new THREE.CatmullRomCurve3(points), steps = (decor.compact ? 2 : sides) * (points.length - 1)
+  const g = new THREE.TubeGeometry(curve, steps, 1, sides), { position } = g.attributes, p = new THREE.Vector3(), q = new THREE.Vector3()
+  for (let i = 0; i <= steps; i++) {
+    curve.getPointAt(i / steps, q)
+    for (let j = 0; j <= sides; j++) {
+      const k = i * (sides + 1) + j
+      p.fromBufferAttribute(position, k).sub(q).multiplyScalar(foot + (tip - foot) * i / steps).add(q)
+      position.setXYZ(k, p.x, p.y, p.z)
+    }
+  }
+  decor.place(g, decor.foliage, color)
+  return curve
 }
 
 function vase(decor, foot, color, size = 1) {
@@ -209,17 +263,18 @@ function hangingEgg(decor, from, drop, size, kind) {
   paintedEgg(decor, from.x, from.y - drop - .0415 * size, from.z, size, kind)
 }
 
-/** a tuft of dyed feathers bound to a twig, fanned out round `angle` in the XY plane. */
+/** a tuft of dyed feathers bound to a twig, sprayed out round `angle` in the XY plane, most of them toward +Z. */
 function feathers(decor, at, angle, size, kind) {
   const color = FEATHERS[((kind % FEATHERS.length) + FEATHERS.length) % FEATHERS.length]
-  // Slender, soft and close together, or the tuft reads as a leaf: a few long ones and shorter down before them.
-  const count = decor.compact ? 7 : 11
+  const count = decor.compact ? 5 : 12
   for (let k = 0; k < count; k++) {
-    const across = 2 * (k + .5) / count - 1, down = k % 2
-    const turn = angle - Math.PI / 2 + (down ? .95 : .62) * across + .22 * (decor.random() - .5)
-    const long = size * (down ? .046 : .082 - .02 * across * across) * (.9 + .2 * decor.random())
-    decor.place(blade(decor.compact, 'feather', long, size * (decor.compact ? .0115 : .014), .3, decor.compact ? 3 : 4, turn + k * 2.4).rotateX(.12 + .3 * decor.random() + .2 * down).rotateZ(turn).translate(at.x, at.y, at.z),
-      decor.cloth, color, p => (down ? 1.12 : .8) + .22 * Math.min(1, p.distanceTo(at) / long))
+    // Short ones stand out from the foot, longer ones close round the end.
+    const out = (k + .5) / count, turn = 2.4 * k + .6 * decor.random(), tilt = .12 + 1.35 * out
+    const long = size * (.072 - .022 * out) * (.88 + .24 * decor.random()), wide = long * (.46 + .12 * decor.random())
+    const back = Math.cos(turn) < 0 ? .4 : 1, tone = .9 + .2 * decor.random()
+    decor.place(plume(decor.compact, long, wide, (k % 4 === 2 ? -1 : 1) * (.45 + .95 * decor.random()), k * 1.7 + kind)
+      .rotateY(.8 * (decor.random() - .5)).rotateX(tilt * Math.cos(turn) * back).rotateZ(-tilt * Math.sin(turn))
+      .translate(0, -.012 * size * out, .002).rotateZ(angle - Math.PI / 2).translate(at.x, at.y, at.z), decor.cloth, color, () => tone)
   }
 }
 
@@ -269,17 +324,19 @@ function easterTwigs(decor, foot = v(0, 0, 0), kind = decor.kind ?? 0) {
       mouth.x - lean * t * (.55 + .45 * t), mouth.y - .06 + height * t, mouth.z + depth * t))
     // Gather the stems inside the neck before fanning out above the rim.
     points.splice(1, 0, foot.clone().add(v(-.018 * fan, .134, depth * .16)))
-    decor.stem(points, .0026, i % 2 ? 0x5a2f22 : 0x6b3a28)
-    const twig = new THREE.CatmullRomCurve3(points)
-    // Fork each twig into three shoots with young leaves.
-    for (const [k, t] of [.4, .62, .82].entries()) {
-      const from = twig.getPointAt(t), way = (i + k) % 2 ? 1 : -1
-      const end = from.clone().add(new THREE.Vector3(way * (.012 + .012 * decor.random()), .036, .008))
-      decor.place(new THREE.TubeGeometry(new THREE.LineCurve3(from, end), 1, .0012, 3), decor.foliage, 0x6b3a28)
-      leaf(decor, from.clone().lerp(end, .9), Math.PI / 2 - way * .5, 1.15, SPRING[(i + k) % 3])
+    const bark = i % 2 ? 0x4b2c24 : 0x5d3a2d, stem = twig(decor, points, .0025, .0011, bark)
+    // Shoots fork off to either side, each with a few small leaves just out of the bud.
+    for (const [k, t] of [.42, .6, .8].entries()) {
+      const from = stem.getPointAt(t), way = (i + k) % 2 ? 1 : -1, long = .034 + .03 * decor.random()
+      const end = from.clone().add(v(way * long * .62 - lean * .12, long, .006 + .02 * decor.random()))
+      const shoot = twig(decor, [from, from.clone().lerp(end, .5).add(v(way * .005, -.002, 0)), end], .0011, .0006, bark, 3)
+      for (let j = decor.compact ? 2 : 0; j < 3; j++) {
+        const side = (j + k) % 2 ? 1 : -1, turn = Math.atan2(end.y - from.y, end.x - from.x)
+        leaf(decor, shoot.getPointAt(.45 + .275 * j), turn + side * (j === 2 ? .15 : .75), (decor.compact ? .85 : .5) + .2 * decor.random(), SPRING[(i + k + j) % 3])
+      }
     }
-    feathers(decor, twig.getPointAt(1), Math.atan2(height, -lean), 1.05, i + kind)
-    if (i % 2) feathers(decor, twig.getPointAt(.66), Math.atan2(height, -lean) + .3, .85, i + 3 + kind)
+    feathers(decor, stem.getPointAt(1), Math.atan2(height, -lean), 1.05, i + kind)
+    if (i % 2) feathers(decor, stem.getPointAt(.66), Math.atan2(height, -lean) + .3, .85, i + 3 + kind)
   }
 }
 

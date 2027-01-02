@@ -2078,7 +2078,7 @@ The Swedish flag uses a 16 by 10 field and a two-unit cross.
 | --- | --- | ---: |
 | egg | 42 mm painted shell | 1,632 / 198 |
 | hangingEgg | 100 mm thread | 1,644 / 210 |
-| twigs | 132 mm vase with dyed feathers | 29,868 / 2,750 |
+| twigs | 132 mm vase with dyed feathers | 30,540 / 2,748 |
 | daffodils | 108 mm pot diameter | 9,072 / 1,010 |
 | wreath | 150 mm ring radius with ribbon tails | 16,756 / 1,488 |
 | maypole | 345 mm nominal pole height | 28,820 / 3,676 |
@@ -2094,7 +2094,8 @@ High-detail leaves here and on the hop garland have a pale reverse and
 a two-texel transmission mask. Stems stay opaque in the same mesh.
 Summer petals also have a pale reverse and transmit light. Birch and
 daffodil leaves use a second UV set for branching or parallel veins.
-The feather texture uses alpha cutouts between barbs. All maps are
+The dyed feathers are short and broad with a split end. Their texture
+cuts away the frayed edge and the loose down at the foot. All maps are
 procedural. Renderers supporting transmission may need a separate scene pass.
 Low detail uses one double-sided skin without transmission.
 Dill uses the same seed head as the crayfish plate.
