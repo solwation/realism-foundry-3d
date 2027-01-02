@@ -56,8 +56,8 @@ export const breeds = {
     head: { size: 1.28, width: .96, muzzle: 1.1, cheek: .55, eye: 1, tilt: .32, open: [.64, .48] }, ear: { length: .88, width: 1.12, tuft: .7, apart: 1.02, out: .14 }, tail: { length: 35, r: [1.9, 1.8] } }),
   persian: shaped(cat, { legs: .7, long: .92, wide: 1.45, deep: 1.6, sunk: 1.8, coat: 'cream', hair: 2.9, loose: 1.3, lie: .5, ruff: 1, fluff: 1, bone: 1.3, foot: 1.02,
     head: { size: 1.26, width: 1.1, muzzle: .42, drop: -.08, set: .98, cheek: 1.5, eye: .83, open: [.8, .62], tilt: .02, dome: .6, brow: .9, crease: 1 }, ear: { length: .38, width: .84, apart: 1.2, out: .36, round: .45, firm: 1.2 }, tail: { length: 20, r: [3, 3] } }),
-  sphynx: shaped(cat, { legs: 1.04, wide: .96, deep: 1, coat: 'bare', hair: 0, bone: .7, muscle: .76, foot: .74,
-    head: { size: 1.08, width: .92, muzzle: .96, cheek: .8, eye: 1.06, tilt: .3, open: [.68, .54], brow: .8 }, ear: { length: 1.1, width: 1.36, apart: 1, out: .12 }, tail: { length: 29, r: [1, .42] } })
+  sphynx: shaped(cat, { legs: 1.06, blade: 1.2, wide: .98, deep: .95, coat: 'bare', hair: 0, bone: .83, muscle: .76, foot: .74,
+    head: { size: 1.08, width: .85, muzzle: .96, cheek: .3, set: 1.28, eye: 1.02, tilt: .32, open: [.66, .54], brow: .35, low: .1, flat: 1 }, ear: { length: .77, width: 1.4, apart: 1.1, out: .34, round: .22 }, tail: { length: 29, r: [1, .42] } })
 }
 
 /** A kitten of about eight weeks: short legs, a round belly, a large head with large eyes and a short pointed tail. */
@@ -78,7 +78,7 @@ export function bodyOf({ breed, age = 'adult' }) {
 
 /** Everything the skin is made of. Each part knows its joint, its hair direction and its region. */
 export function partsOf(b, thicker = 1) {
-  const { head: h, ear, neck } = b, { parts, add, claws, neck: collar } = torsoOf(b.young && thicker > 1 ? { ...b, tail: { ...b.tail, r: b.tail.r.map(v => Math.max(v, .9*b.bone)) } } : b), [jy, jz] = neck.joint, T = b.build
+  const { head: h, ear, neck } = b, { parts, add, claws, neck: collar } = torsoOf((b.young || b.hair === 0) && thicker > 1 ? { ...b, tail: { ...b.tail, r: b.tail.r.map(v => Math.max(v, .9*b.bone)) } } : b), [jy, jz] = neck.joint, T = b.build
   // Head, in its own frame: origin at the skull joint, z toward the nose, in centimetres of an ordinary cat times `size`.
   const o = [0, jy, jz], pitch = h.pitch, H = h.size, W = h.width*H, M = h.muzzle, soft = H/T, puff = h.cheek, fine = thicker > 1 ? 1.15 : 1
   // The muzzle shortens from the eyes to the nose, and from the crown to the chin nothing moves.
@@ -119,8 +119,8 @@ export function partsOf(b, thicker = 1) {
   }
   const look = (x, y, z) => { const c = Math.cos(yaw), n = Math.sin(yaw), u = x - eye[0], w = z - eye[2]; return [c*u - n*w, y - eye[1], n*u + c*w] }
   const socket = place(o, pitch, (x, y, z) => { const [u, v, w] = look(x, y, z); return w < 0 ? R : slit(u, v) })
-  // A soft brow, and the lids over the ball of the eye.
-  on(ball([eye[0]*1.05, eye[1] + .98*R, eye[2] - .45*H], [1.15*H, .4*H*(h.brow ?? 1), .75*H]), .7, .26, { region: 'head' })
+  // A soft brow, and the lids over the ball of the eye. `flat` keeps the brow of a bare face from standing out at the temple.
+  on(ball([eye[0]*(h.flat ? .86 : 1.05), eye[1] + .98*R, eye[2] - .45*H], [(h.flat ? .85 : 1.15)*H, .4*H*(h.brow ?? 1), .75*H]), .7, .26, { region: 'head' })
   on(ball(eye, [R + .17*H*thicker**1.5, R + .15*H*thicker**1.5, R + .12*H*thicker**1.5]), .5, .15*fine, { region: 'head' })
   on((x, y, z) => { const [u, v, w] = look(x, y, z); return Math.max(slit(u, v) - .02*R*thicker, .2*R - w) }, .08, .085*fine, { region: 'head', cut: true })
   // Dark skin runs from the inner corner of the eye a little way down towards the nose.

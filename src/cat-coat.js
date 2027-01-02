@@ -24,7 +24,7 @@ export const coats = {
   tortoiseshell: { ...dark, eye: 0xb0902f, base: 0x1b1614, layers: [['mottled', 0x96603a, .85]] },
   sealpoint: { ...dark, nose: 0x1e1513, eye: 0x3f7fc2, base: 0xe3d3b8, pinna: 0x6d4a40, layers: [['back', 0xa88a69, .8], ['belly', 0xeee3cf], ['fading', 0x8a6a52, .8], ['mask', 0x65493a, .9], ['points', 0x2b1d17]], young: [['belly', 0xf1e8d8], ['mask', 0x8d7462, .35], ['points', 0x4a362c, .9]] },
   bluepoint: { ...dark, nose: 0x4a4a54, eye: 0x4a86c4, base: 0xe4e0d8, pinna: 0x8a7776, layers: [['back', 0xb6b6b8, .8], ['fading', 0xa3a5a8, .8], ['mask', 0x888c93, .9], ['points', 0x575c65]], young: [['mask', 0xa9acb1, .35], ['points', 0x737881, .9]] },
-  bare: { ...pink, nose: 0xc07e77, eye: 0x6b9a9a, rim: 0xa8716a, pinna: 0xd39a90, base: 0xc7a596, layers: [['back', 0xa98b80, .7], ['ears', 0xc89a8e, .8], ['socks', 0xcfa194, .6], ['muzzle', 0xd2a89b, .6]] }
+  bare: { ...pink, nose: 0xc07e77, eye: 0x6b9a9a, rim: 0xa8716a, pinna: 0xd98f82, base: 0xd3ac9b, layers: [['back', 0xc0978a, .5], ['pigment', 0x777a84, .72], ['ears', 0xcf9c8f, .8], ['socks', 0xd6a294, .6], ['muzzle', 0xd9a99c, .6]] }
 }
 export const eyeColours = { usual: 1, green: 0x7f9a3e, yellow: 0xc0a32e, amber: 0xc47722, copper: 0x9c5420, blue: 0x3f7fc2, hazel: 0x94803a }
 
@@ -86,6 +86,8 @@ export const masks = {
   muzzle: p => p.head*ease(p.hz/p.face + .25*p.n - .5*Math.max(0, p.hy/p.face), 5.1, 6)*(1 - ease(p.hy/p.face + .12*p.n, -.35, .35)),
   blaze: p => p.head*(1 - ease(Math.abs(p.at[0])/p.face + .15*p.n, .42 + .4*ease(-p.hy, -2.6*p.face, .4*p.face), .88 + .4*ease(-p.hy, -2.6*p.face, .4*p.face)))*ease(p.hz/p.face, 3.6, 5.2),
   patches: p => edge(noise(p.at[0]/6 + 3.3, p.at[1]/7 + 1.1, p.at[2]/7 + .4) + .25*p.n + .05, .1),
+  // A few large soft patches over the back, the crown and one thigh.
+  pigment: p => (p.trunk + p.neck + p.head*ease(p.up, .5, 1) + .8*p.thigh)*edge(noise(p.at[0]/6 + 3.4, p.at[1]/7, p.at[2]/8 + 1.3) + .05*p.n - .24, .05),
   mottled: p => edge(noise(p.at[0]/2.6 + 3, p.at[1]/2.6, p.at[2]/3.2) + .5*p.n - .05, .16),
   saddle: p => body(p)*edge(noise(p.at[0]/7 + 9, p.at[1]/7 + 4, p.at[2]/6) + .2*p.n - .12, .08)
 }

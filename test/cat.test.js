@@ -13,7 +13,7 @@ import { dog } from '../src/dog.js'
 import { breeds as dogs } from '../src/dog-body.js'
 import { bodySteps } from '../src/four-legs-body.js'
 import { drain } from '../src/steps.js'
-import { faceOf, portraits, profile, sideOf } from '../tools/cat-face.js'
+import { faceOf, portraits, profiles, sideOf } from '../tools/cat-face.js'
 
 const light = { detail: 'light' }, kinds = Object.keys(breeds).flatMap(breed => Object.keys(ages).map(age => ({ breed, age })))
 const near = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`)
@@ -261,9 +261,11 @@ test('the long coat of a Persian leaves its eyes free and hides its throat', () 
   assert.ok(behind < .06, `the bib lies ${behind} behind the nose`)
 })
 
-test('a shorthair has the body that was measured on photographs', () => {
-  const side = sideOf()
-  for (const [name, want] of Object.entries(profile)) assert.ok(Math.abs(side[name]/want - 1) < .1, `${name} is ${side[name]}, not ${want}`)
+test('each measured breed has the body that was read from photographs', () => {
+  for (const [breed, profile] of Object.entries(profiles)) {
+    const side = sideOf({ breed })
+    for (const [name, want] of Object.entries(profile)) assert.ok(Math.abs(side[name]/want - 1) < .1, `${breed}: ${name} is ${side[name]}, not ${want}`)
+  }
 })
 
 test('a Siamese is dark at the face, ears, legs and tail, and its kitten has a smaller and paler mask', () => {
@@ -298,6 +300,8 @@ test('both levels share a skeleton, and every cat suits a phone', () => {
   for (const breed of ['shorthair', 'maine-coon']) assert.ok(triangles(cat({ breed })) < 74000)
   const bare = cat({ breed: 'sphynx', ...light })
   assert.ok(!bare.root.getObjectByName('Fur'), 'a hairless cat has no hair')
+  const uv = bare.root.getObjectByName('Coat').geometry.attributes.uv.array
+  assert.ok(uv.every(v => v >= 0 && v <= 1), 'every part of bare skin stays within its one map')
 })
 
 test('a cat made in steps or with a skin from a worker is the same cat', () => {

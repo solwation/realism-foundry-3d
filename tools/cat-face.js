@@ -9,11 +9,18 @@ import { cat } from '../src/cat.js'
 export const portraits = {
   shorthair: { eye: .44, face: 2.31, ears: 2.56, rise: 1.47, nose: .69 },
   siamese: { eye: .38, face: 2.24, ears: 2.43, nose: .7 },
-  persian: { eye: .37, ears: 2.54, nose: .28 } // the coat hides the width of the face
+  persian: { eye: .37, ears: 2.54, nose: .28 }, // the coat hides the width of the face
+  // Sphynx 82, 116, 173, 252, 125 and 40 of that set, for issue #441: eye .39 .36 .37 .42 .40 .41, face 1.64 1.69 1.65 1.84 1.79 1.69,
+  // ears 2.72 2.41 2.55 2.17 – 2.27, rise 1.49 1.72 1.41 1.56 – 1.52, nose .63 .74 .53 .49 .59 .62.
+  sphynx: { eye: .39, face: 1.72, ears: 2.42, rise: 1.54, nose: .6 }
 }
 /** Averages over four standing house cats from the side (COCO 2017, issue #435): the depth of the trunk halfway between the
  * legs (.55, .60, .64 and .70) and the width of the middle of the forearm (.12, .13, .13 and .16). */
-export const profile = { depth: .62, forearm: .135 }
+export const profiles = {
+  shorthair: { depth: .62, forearm: .135 },
+  // Sphynx 3, 237, 243, 192 and 233 of the Oxford-IIIT Pet set, issue #441: .45, .52, .51, .45 and .47. The forearm of four: .125, .135, .11 and .105.
+  sphynx: { depth: .48, forearm: .12 }
+}
 
 // Only the triangles round the eye, as plain points in the world, so that the rays have little to meet.
 function patch(m, at) {

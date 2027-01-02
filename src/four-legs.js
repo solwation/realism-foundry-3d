@@ -1,6 +1,6 @@
 import { AnimationClip, Box3, BufferAttribute, BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, QuaternionKeyframeTrack, Ray, SkinnedMesh, Sphere, Triangle, Uint16BufferAttribute, Uint8BufferAttribute, Vector3, VectorKeyframeTrack } from 'three'
 import { coarse, details, hideSteps, edgesOf, spread } from './four-legs-skin.js'
-import { bump, clamp, ease, hairMaps, noise, painter, random, skinMaps } from './fur.js'
+import { bump, clamp, ease, hairMaps, noise, onSkin, painter, random, skinMaps } from './fur.js'
 import { solid } from './implicit.js'
 import { lithe, resting, rigOf } from './four-legs-rig.js'
 import { material } from './materials.js'
@@ -271,6 +271,14 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
     const a = p.hy - frame.nose[0], c = p.hz - frame.nose[1], l = Math.hypot(x, a, c) + .01, ex = x - Math.sign(x)*frame.eye[0], ey = p.hy - frame.eye[1], ez = p.hz - frame.eye[2] - .5*frame.R, e = Math.hypot(ex, ey, ez) + .01, k = .9*bump(e, 1.9*frame.R)/e
     return [x/l + k*ex, a/l + k*ey + .05, c/l - .35 - (b.fluff ? .9*ease(-c, 1, 3.5) : 0)]
   }
+  // Bare skin has one map for the whole body, where each part has its own place.
+  const shares = { trunk: [-b.trunk.at(-1)[0] - 3*T, -b.trunk[0][0] + 3*T], neck: [-nk.length - 2*T, 5*T], head: [-8.2*b.head.size, 2.4*b.head.size], fore: [-fore.scapula[1] - 2*T, 0], hind: [-hind.hip[1] - 5*T, 0], tail: [-b.tail.base[1] - T, b.tail.length - b.tail.base[1]] }
+  const skinAt = (which, v, un, turn) => {
+    if (which === 'hollow' || which === 'ear') { const [across, along] = frame.shell(Math.abs(position[3*v]), position[3*v + 1], position[3*v + 2]); return onSkin(which === 'ear' ? 'plain' : which, .5*clamp(across, -1, 1), along/4.7) }
+    if (!shares[which]) return onSkin('plain', un[0]/20/T, .5 + un[2]/30/T)
+    const [from, to] = shares[which]
+    return onSkin(which, un[0]/2/Math.PI + turn, (un[2] - from)/(to - from))
+  }
   const flows = {
     trunk: () => [0, -.4, -1], neck: () => [0, -ns, -nc], head: frame.nose ? faceFlow : (x, y, z, p) => [x*.35, .25, -1], fore: kind.lithe ? (x, y) => { const up = ease(y, fore.elbow[1], fore.scapula[1]); return [0, mix(-1, -.45, up), mix(-.22, -1, up)] } : () => [0, -1, -.22], paw: () => [0, -.5, 1],
     hind: (x, y, z) => y > hind.stifle[1] - 1 ? [0, -.8, -.6] : y > hind.hock[1] ? [0, -.8, -.75] : [0, -1, .1], tail: () => [0, .34, -.94], ear: () => [0, -1, -.1]
@@ -299,7 +307,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
           if (un[k][1] !== 1) { const d = un[k][0] - un[0][0]; turn = d > Math.PI ? -1 : d < -Math.PI ? 1 : 0 }
           const key = v*64 + (turn + 1)*16 + ['trunk', 'neck', 'head', 'fore', 'hind', 'paw', 'tail', 'ear', 'hollow'].indexOf(which)
           id = made.get(key)
-          if (id === undefined) { made.set(key, id = P.length/3); add(v, which + Math.sign(position[3*v])); U.push((un[k][0] + turn*2*Math.PI)*un[k][1]/tile, un[k][2]/tile) }
+          if (id === undefined) { made.set(key, id = P.length/3); add(v, which + Math.sign(position[3*v])); U.push(...bald ? skinAt(which, v, un[k], turn) : [(un[k][0] + turn*2*Math.PI)*un[k][1]/tile, un[k][2]/tile]) }
         } else { id = made.get(v); if (id === undefined) { made.set(v, id = P.length/3); add(v) } }
         I.push(id)
       })
@@ -325,9 +333,10 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   root.add(rig.joints.Hips)
   // Three.js draws the material made first, first. Long hair hides most of the skin, which then costs nothing to draw.
   const fur = new MeshPhysicalMaterial({ name: 'Fur', vertexColors: true, roughness: mix(.7, .55, gloss), specularIntensity: mix(.28, .34, gloss) })
-  const hair = new MeshPhysicalMaterial({ name: 'Coat', vertexColors: true, roughness: long > 1 ? .8 : mix(.6, .48, sheen), specularIntensity: long > 1 ? .28 : mix(.28, kind.sleek ? .42 : .34, sheen), anisotropy: long > 1 ? 0 : .8*sheen, ...(bald ? skinMaps() : hairMaps(colours.ticked === 1)) })
+  const hair = new MeshPhysicalMaterial({ name: 'Coat', vertexColors: true, roughness: long > 1 ? .8 : mix(.6, .48, sheen), specularIntensity: long > 1 ? .28 : mix(.28, kind.sleek ? .42 : .34, sheen), anisotropy: long > 1 ? 0 : .8*sheen, ...(bald ? skinMaps(light ? 512 : 1024) : hairMaps(colours.ticked === 1)) })
   hair.normalScale.setScalar(long > 1 ? .4 : .75)
-  if (bald) Object.assign(hair, { roughness: .58, specularIntensity: .5 }).normalScale.setScalar(.28)
+  // Fine down catches the light round the edge of bare skin.
+  if (bald) Object.assign(hair, { roughness: .58, specularIntensity: .5, sheen: .5, sheenRoughness: .45, sheenColor: new Color(look === 'bare' ? 0xf3ddd0 : 0x1c1a19) }).normalScale.setScalar(1)
   const coatMesh = yield* build(true, 'Coat', hair, !far), skin = yield* build(false, 'Skin', new MeshStandardMaterial({ name: 'Bare skin', vertexColors: true, roughness: .45 }))
   if (spent()) yield
   if (!far) along(coatMesh.geometry)
@@ -655,9 +664,11 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
         if (j) for (const a of [0, 1, 2]) { const c = (a + 1) % 3, q = start + 3*j; I.push(q - 3 + a, q - 3 + c, q + c, q - 3 + a, q + c, q + a) }
       }
     }
-    const length = (b.young ? 5 : 7)*H*(bald ? .45 : 1)
+    const length = (b.young ? 5 : 7)*H*(bald ? .32 : 1)
     for (const s of [1, -1]) {
       for (let row = 0; row < (light ? 2 : 4); row++) for (let k = 0; k < (light ? 3 : 4); k++) {
+        // A bare cat has few whiskers, and most of them are broken.
+        if (bald && (row + 2*k) % 3) continue
         const q = light ? row*1.6 : row, jitter = next() - .5
         grow([s*(1.02 + .17*k)*W, (-.62 - .22*q)*H - frame.whiskerDrop, frame.whisker - .24*k*H], unit([s, .22 - .17*q + .1*jitter, .3 - .2*k + .1*jitter]), length*(.72 + .3*next()), .12 + .1*next())
       }
