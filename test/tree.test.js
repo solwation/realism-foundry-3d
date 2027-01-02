@@ -33,6 +33,11 @@ for (const species of Object.keys(kinds)) test(`${species} stands on the ground,
     }
     // Every level has the same limbs, so that they can take over from each other and be climbed.
     if (skeleton) assert.deepEqual(made.skeleton, skeleton)
+    // The wood is drawn round those limbs, the stout ones at every level.
+    const { position } = made.wood.geometry.attributes, { to, r1 } = made.skeleton.find(s => s.trunk && s.to[1] > height*.3)
+    let off = Infinity
+    for (let i = 0; i < position.count; i++) off = Math.min(off, Math.hypot(position.getX(i) - to[0], position.getY(i) - to[1], position.getZ(i) - to[2]))
+    if (detail === 'full' || detail === 'light') assert.ok(off < 1.5*r1 + .02, `${what}: bark ${off} from a limb of ${r1}`)
     skeleton = made.skeleton
   }
   const trunk = skeleton.filter(s => s.trunk), limbs = skeleton.filter(s => !s.trunk)
