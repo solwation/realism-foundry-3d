@@ -34,7 +34,7 @@ const catalog = {
   secretary: ['secretary.js', 'loft-desk.js', 'loft-parts.js', 'lamp.js', 'metalwork.js', 'materials.js', 'finishes.ts', 'timber.js'],
   sofa: ['sofa.js', 'loft-parts.js', 'finishes.ts'],
   waterfront: ['waterfront.js', 'quay.js', 'steps.js'],
-  belongings: ['belongings.js', 'chalk-hand.js', 'outerwear.js', 'laid-jacket.js', 'cloth.js', 'strands.js', 'patches.js', 'finishes.ts'],
+  belongings: ['belongings.js', 'chalk-hand.js', 'outerwear.js', 'handbag.js', 'laid-jacket.js', 'cloth.js', 'strands.js', 'patches.js', 'finishes.ts'],
   bedLinen: ['bedding.js', 'bedding-leaves.js', 'loft-parts.js', 'finishes.ts'],
   loftBed: ['loft-bed.js', 'loft-parts.js', 'bedding.js', 'bedding-leaves.js', 'loft-desk.js', 'lamp.js', 'metalwork.js', 'materials.js', 'finishes.ts', 'timber.js'],
   oktoberfest: ['oktoberfest.js', 'decor.js', 'glaze.js', 'materials.js', 'finishes.ts'],

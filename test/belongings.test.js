@@ -58,7 +58,7 @@ test('the phone can show a supplied portrait texture without changing it', () =>
 
 test('full detail retains the original prop envelopes in millimetres', () => {
   for (const [item, dimensions] of Object.entries({
-    handbag: [280, 253.330, 105.511], umbrella: [89.643, 709.069, 52.756],
+    handbag: [278.768, 253.330, 97.267], umbrella: [89.643, 709.069, 52.756],
     phone: [150, 10.6, 72], napkin: [125.605, 12.599, 125.605], menu: [112, 152, 34]
   })) {
     assert.ok(measure({ item }).size.multiplyScalar(1000).distanceTo(new Vector3(...dimensions)) < .001, item)
@@ -309,8 +309,29 @@ test('menu lettering and an optional lit screen survive GLB export', async () =>
   assert.throws(() => belongings({ item:'phone', lit:true }), RangeError)
 })
 
+test('the flap of the handbag lies on the front, in the proportions of the photographs', () => {
+  for (const detail of details) {
+    const { root } = belongings({ detail }), ray = new Raycaster(), hits = (from, to) => {
+      ray.set(new Vector3(...from), new Vector3(...to))
+      return ray.intersectObject(root, true)
+    }
+    // Through the flap and the front behind it: the flap is a hide thick, and there is no air between them.
+    for (const x of [-.1, -.03, .06, .11]) for (const y of [.1, .13, .16]) {
+      const [flap, front] = hits([x, y, 1], [0, 0, -1])
+      assert.ok(front.distance - flap.distance > .001 && front.distance - flap.distance < .005, [detail, x, y].join())
+    }
+    // Its lower edge, as light falls past it from below: three quarters of the way down in the middle and less at the sides.
+    const edge = x => { for (let y = .01; y < .19; y += .001) { const [a, b] = hits([x, y, 1], [0, 0, -1]); if (b && b.distance - a.distance < .01) return 1 - y / .199 } }
+    assert.ok(Math.abs(edge(.03) - .75) < .03, edge(.03) + '')
+    assert.ok(Math.abs(edge(.125) - .64) < .03, edge(.125) + '')
+    // The side folds in at the top and is flat over the base.
+    const side = y => .14 - hits([1, y, 0], [-1, 0, 0])[0].point.x
+    assert.ok(side(.17) > .018 && side(.05) < .012, [side(.17), side(.05)].join())
+  }
+})
+
 test('default mobile props stay within their original triangle budgets', () => {
-  for (const [item, max] of Object.entries({ umbrella:564, menu:84, phone:378, coat:1459 })) {
+  for (const [item, max] of Object.entries({ umbrella:564, menu:84, phone:378, coat:1459, handbag:620 })) {
     const { root } = belongings({ item, detail:'low' })
     let tris = 0
     root.traverse(m => { if (m.isMesh) tris += m.geometry.index.count / 3 })

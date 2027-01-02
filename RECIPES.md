@@ -5508,7 +5508,7 @@ npm run make -- belongings card.glb '{"item":"menu","text":"Meny\nRäksmörgås 
 
 | Item | Placement at size 1 |
 | --- | --- |
-| handbag | Set the base down or suspend from the handle at 244 mm. |
+| handbag | Set the feet down or suspend from the handle at 244 mm. 279 mm wide, 97 mm deep with its lock and 253 mm to the top of the handle. |
 | umbrella | Hook under the crook, 692.5 mm from grip to tip. Set `hanging` to `no` to lay it down. |
 | coat | Hangs by the loop in its collar, front toward +X, 456 mm long and 341 mm across the sleeves. Set `hanging` to `no` to lay it on a seat with the skirt folded under and the sleeves crossed. |
 | scarf | Hangs over the hook with the shorter end behind, 362 mm long with its fringe. Set `hanging` to `no` for a scarf folded in four. |
@@ -5577,8 +5577,9 @@ precedence. It covers the emissive `Screen` mesh with the top toward the
 camera island.
 Use only cleared imagery for exports. Natural material uses vertex shading
 with rough wool and linen, smoother leather, glazed stoneware and satin.
-At full detail, 128 px tiles add grain to the hide and walnut stand and
-a weave to the folded linen. The phone has a clear coat on the screen.
+At full detail, 128 px tiles add grain to the walnut stand and a weave to
+the folded linen. The hide of the handbag also has a normal map of its
+pebbled grain, laid along each piece in millimetres. The phone has a clear coat on the screen.
 Matte and polished override the body roughness and retain the colour map.
 Low detail skips these tiles and fittings and reduces tessellation, fringe
 count or small print for a phone viewport.
@@ -5594,6 +5595,10 @@ binary export. GLB sizes include generated maps.
 | Menu | 108 / 84 → 900 / 84 | 34,632 / 7,964 → 67,168 / 7,964 | 0.38 / 0.32 → 9.07 / 0.36 |
 | Phone face down | 3,834 / 378 → 6,796 / 378 | 112,400 / 14,268 → 212,900 / 14,268 | 2.80 / 0.40 → 6.82 / 0.54 |
 | Coat | 7,956 / 1,459 unchanged | 322,688 / 44,728 → 322,684 / 44,728 | 30.84 / 6.47 → 29.21 / 5.51 |
+
+The handbag since issue 508 has 6,436 / 544 triangles in three draws, from
+4,716 / 620. Its GLB with maps is 431,612 bytes. Its first build drew the
+grain in about 35 ms and later ones took 8 ms, measured locally with r188.
 
 Face up with the optional lit display, the phone uses 216,124 / 15,932 bytes
 at the same triangle counts and took 13.37 / 1.86 ms to build. The coat

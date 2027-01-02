@@ -337,16 +337,34 @@ export function textileTangents(geometry: THREE.BufferGeometry, channel: number)
   }
 }
 
-/** Pebbled hide and alternating warp/weft. One repeat spans 32 mm. */
+const hides = new Map<number, Uint8Array<ArrayBuffer>>()
+/** A 32 mm tile of grained leather: soft, uneven pebbles of about a millimetre and a half with creases between them. */
 export function hideDetail(size: number) {
-  const grain = lattice(22, noise(174))
-  return pair('hide', size, 335, (u, v, random) => {
-    const crease = Math.abs(grain(u, v) - .5)
-    const raised = Math.min(1, crease * 12)
-    return [.8 + .15 * raised + .05 * random(), .58 - .21 * raised + .08 * random()]
+  const made = hides.get(size)
+  if (made) return { ...pair('hide', size, 335, () => [0, 0]), normalMap: mapOf(made, size, false) }
+  const cells = 22, random = noise(508), spots = Array.from({ length: cells * cells }, () => [random(), random(), random()]), swell = lattice(5, random), bend = lattice(9, random), fine = lattice(61, random)
+  // How far inside its own pebble a point is, and how high that one stands.
+  const heights = Float32Array.from({ length: size * size }, (_, i) => {
+    const u = (i % size) / size, v = Math.floor(i / size) / size, x = u * cells + .9 * bend(u, v), y = v * cells + .9 * bend(v + .37, u)
+    let near = 9, next = 9, tall = 0
+    for (let b = Math.floor(y) - 1; b < y + 2; b++) for (let a = Math.floor(x) - 1; a < x + 2; a++) {
+      const [p, q, h] = spots[(b + cells) % cells * cells + (a + cells) % cells], d = Math.hypot(a + .12 + .76 * p - x, b + .12 + .76 * q - y)
+      if (d < near) { next = near; near = d; tall = h } else if (d < next) next = d
+    }
+    const inside = Math.min(1, (next - near) / .46)
+    return inside * (2 - inside) * (.65 + .35 * tall)
   })
+  const at = (u: number, v: number) => heights[Math.round(v * size) * size + Math.round(u * size)]
+  const maps = pair('hide', size, 335, (u, v, random) => {
+    const h = at(u, v)
+    return [.84 + .12 * h + .05 * (swell(u, v) - .5) + .02 * random(), .6 - .17 * h + .06 * fine(u, v)]
+  })
+  const normalMap = relief(size, (x, y) => heights[y * size + x] + .12 * fine(x / size, y / size), .5)
+  hides.set(size, normalMap.image.data as Uint8Array<ArrayBuffer>)
+  return { ...maps, normalMap }
 }
 
+/** Alternating warp and weft. One repeat spans 32 mm. */
 export function linenDetail(size: number) {
   return pair('linen', size, 736, (u, v, random) => {
     const warp = Math.cos(64 * Math.PI * u), weft = Math.cos(64 * Math.PI * v)

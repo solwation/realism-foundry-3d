@@ -2,9 +2,10 @@ import { Box3, BufferGeometry, CatmullRomCurve3, Color, DataTexture, DoubleSide,
   CylinderGeometry, Group, InstancedMesh, Mesh, Object3D, MeshPhysicalMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector3 } from 'three'
 import { chalkStrokes, chalkText, flatten } from './chalk-hand.js'
 import { Form } from './patches.js'
+import { handbagShape } from './handbag.js'
 import { laidJacketCut } from './laid-jacket.js'
 import { coatCut, cutFrame, scarfCut } from './outerwear.js'
-import { hideDetail, lacquerDetail, linenDetail, textile } from './finishes.ts'
+import { hideDetail, lacquerDetail, linenDetail, textile, textileTangents } from './finishes.ts'
 import { clothPanel } from './cloth.js'
 
 // UntappdBolaget patterns cut in mm. Smooth coincident poles within a patch
@@ -13,10 +14,16 @@ const tau = 2 * Math.PI, WELD = 1e-6
 const UMBRELLA = { length: 640, crook: 27, end: 8, shaft: 6, neck: 34 }
 class Pattern extends Form {
   grids = []
+  cloth = []
   get count() { return this.position.length / 3 }
   patch(tint, cols, rows, vertex) {
     this.grids.push([this.count, cols, rows])
-    super.patch(tint, cols, rows, vertex)
+    super.patch(tint, cols, rows, (u, v) => {
+      const at = vertex(u, v)
+      // Where it lies on the hide or cloth, in mm, for a piece that says so.
+      if (at.length > 4) this.cloth[this.count] = at.slice(4)
+      return at
+    })
   }
   tone(from, paint) {
     const colour = new Color()
@@ -80,7 +87,6 @@ class Pattern extends Form {
   }
 }
 const THINGS = {
-  handbag: { width: 280, height: 196, depth: 100, grip: 244 },
   phone: { length: 150, width: 72, height: 8 },
 }
 function lookOf(looks, count, cloth) {
@@ -95,91 +101,6 @@ const squared = (u, power) => {
 /** `colour`, `by` as light (its own hue). */
 const shade = (colour, by) => new Color(colour).multiplyScalar(by)
 
-/** A leather handbag (mm, its bottom's middle the origin, its front +z): a soft-cornered body, a flap with a brass
- * clasp, and a rolled handle standing up. */
-function handbag({ accent, trim }, simple) {
-  const { width, height, depth } = THINGS.handbag
-  const shape = new Pattern(), looks = []
-  const leather = shade(accent, 0.8), dark = shade(accent, 0.45)
-  const cols = simple ? 16 : 32
-  // Bottom to top: [height, half width, half depth], shares of the bag's.
-  const rings = [[0, 0, 0], [0, 0.93, 0.86], [0.03, 0.985, 0.97], [0.12, 1, 1], [0.45, 0.985, 0.94],
-    [0.8, 0.94, 0.7], [0.95, 0.9, 0.52], [1, 0.86, 0.42], [1, 0, 0]]
-  shape.patch(leather, cols, rings.length - 1, (u, v) => {
-    const [y, w, d] = rings[Math.round(v * (rings.length - 1))]
-    const [x, z] = squared(u, 5)
-    // The sides sag in a little between the corners; darker toward the seat.
-    const sag = 1 - 0.05 * Math.sin(Math.PI * y) * (1 - Math.abs(x))
-    return [x * w * width / 2, y * height, z * d * depth / 2 * sag, 0.62 + 0.42 * Math.min(1, y * 1.6)]
-  })
-  // The flap over the top and down the front, rounded below; its edge stitched in a darker line.
-  const front = (y) => {
-    const t = y / height
-    const at = rings.slice(1, -1).findIndex(([h]) => h >= t)
-    const [a, b] = [rings[Math.max(1, at)], rings[at + 1]]
-    return (a[2] + (b[2] - a[2]) * (b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0)) * depth / 2
-  }
-  const flap = (inset, off, tint, light) => shape.patch(tint, simple ? 8 : 36, simple ? 5 : 16, (u, v) => {
-    const s = 2 * u - 1
-    const half = (0.42 - 0.03 * v) * width - inset
-    // Its lower edge hangs lowest in the middle.
-    const drop = (118 - 34 * Math.abs(s) ** 3 - inset) * Math.max(0, (v - 0.25) / 0.75)
-    const y = height - drop
-    if (v < 0.25) return [s * half, height + off + 1.5 * Math.sin(Math.PI * v * 4) + 1, -0.4 * front(height) + v * 4 * 1.4 * front(height), light]
-    return [s * half, Math.min(height + off, y + off * 0.3), front(y) + off + 0.6, light * (1 - 0.12 * v)]
-  })
-  flap(0, 2.4, dark, 1)
-  flap(5, 3.6, leather, 1.12)
-  if (!simple) {
-    // Roll the flap edge and follow its curved cut with short saddle stitches.
-    const edge = (s, inset) => {
-      const y = height - 118 + 34 * Math.abs(s) ** 3 + inset
-      return [s * (.39 * width - inset), y + 1, front(y) + 4.8]
-    }
-    shape.stroke(dark, Array.from({ length: 25 }, (_, i) => edge(i / 12 - 1, 0)), 1.35, 0, 1, 8)
-    for (let i = 0; i < 44; i++) shape.patch(0xe4b486, 1, 1, (u, v) => {
-      const [x, y, z] = edge((i + .76 * u) / 22 - 1, 8)
-      return [x, y + .85 * v, z + .3]
-    })
-    for (const sign of [-1, 1]) {
-      shape.patch(dark, 12, 1, (u, v) => {
-        const [x, z] = squared(u, 4)
-        return [sign * 64 + 10 * x, height - 9 + 17 * v, 4 + 8 * z]
-      })
-    }
-  }
-  lookOf(looks, shape.count, simple ? 'leather' : 'hide')
-  // The clasp.
-  shape.patch(0xc99a4c, simple ? 10 : 36, 3, (u, v) => {
-    const [x, y] = squared(u, 4)
-    const r = [1, 1, 0.8, 0][Math.round(3 * v)], z = [0, 5, 7, 7][Math.round(3 * v)]
-    return [x * 15 * r, height - 104 + y * 9 * r, front(height - 104) + 3 + z * (simple ? 1 : .68), 0.85 + 0.35 * v]
-  })
-  if (!simple) {
-    // A rotating bar stands proud of the recessed plate within its old depth.
-    shape.patch(0xe6b55e, 24, 3, (u, v) => {
-      const [x, y] = squared(u, 3)
-      const r = [1, 1, .84, 0][Math.round(3 * v)]
-      return [x * 8 * r, 92 + y * 2.4 * r, front(92) + 7.5 + 2.5 * Math.min(1, v * 1.5)]
-    })
-    for (const sign of [-1, 1]) shape.patch(0xd7a352, 24, 8, (u, v) => {
-      const r = 9 + 2.2 * Math.cos(tau * v)
-      return [sign * 64 + r * Math.cos(tau * u), height + 12 + r * Math.sin(tau * u), 4 + 2.2 * Math.sin(tau * v)]
-    })
-  }
-  lookOf(looks, shape.count, simple ? 'satin' : 'brass')
-  // Its handle, from ring to ring over the middle.
-  const top = THINGS.handbag.grip + 4
-  shape.stroke(trimmed(trim, dark), [[-66, height - 14, 4], [-62, height + 18, 3], [-40, top - 8, 1], [0, top, 0], [40, top - 8, 1], [62, height + 18, 3], [66, height - 14, 4]],
-    5.4, 0, simple ? 2 : 3, simple ? 5 : 7)
-  lookOf(looks, shape.count, simple ? 'leather' : 'hide')
-  if (simple) for (const s of [-1, 1]) shape.patch(0xc99a4c, 6, 1, (u, v) => {
-    const [x, z] = squared(u, 2)
-    return [s * 64 + 8 * x, height - 4 + 9 * v, 4 + 8 * z]
-  })
-  lookOf(looks, shape.count, 'satin')
-  return { shape, looks }
-}
 /** A pale trim would make a white handle: only a dark or strong one is the leather's. */
 function trimmed(trim, otherwise) {
   const c = new Color(trim)
@@ -724,10 +645,10 @@ const original = { umbrella: 0x15171c, handbag: 0x783c28, scarf: WINE, coat: 0x2
 function pattern(item, accent, simple, lenses) {
   const outfit = { accent, trim: 0x281e19 }
   if (item === 'umbrella') return umbrellaShape(outfit, simple)
-  if (item === 'handbag') return handbag(outfit, simple)
   if (item === 'phone') return phone(outfit, lenses, simple)
   const shape = new Pattern(), looks = []
   if (item === 'bowl') bowl(shape, accent, simple)
+  if (item === 'handbag') handbagShape(shape, { accent, trim: trimmed(outfit.trim, shade(accent, .45)) }, simple, look => lookOf(looks, shape.count, look))
   if (item === 'menu') menu(shape, accent, simple, looks)
   if (item === 'napkin') napkin(shape, accent, simple)
   lookOf(looks, shape.count, { bowl: 'stoneware', napkin: simple ? 'linen' : 'weave', menu: 'walnut' }[item])
@@ -740,7 +661,7 @@ function surface(name, material, maps) {
   return new MeshStandardMaterial({ name, vertexColors: true, side: DoubleSide,
     metalness: name === 'brass' || name === 'alloy' ? .9 : 0,
     roughness: material === 'matte' ? .95 : material === 'polished' ? .18 : maps ? 1 : roughness,
-    map: maps?.map ?? null, roughnessMap: relief ?? null, metalnessMap: relief ?? null })
+    map: maps?.map ?? null, roughnessMap: relief ?? null, metalnessMap: relief ?? null, normalMap: maps?.normalMap ?? null })
 }
 
 function finish({ shape, looks }, material, text) {
@@ -751,7 +672,8 @@ function finish({ shape, looks }, material, text) {
     const uv = []
     for (let i = 0; i < shape.count; i++) {
       const [x, y, z] = shape.position.slice(i * 3, i * 3 + 3)
-      if (looks[i] === 'grain') uv.push((x + z) / .12, (y + z) / .04)
+      if (shape.cloth[i]) uv.push(...shape.cloth[i].map(mm => mm / 32))
+      else if (looks[i] === 'grain') uv.push((x + z) / .12, (y + z) / .04)
       else uv.push((x + z * .4) / .032, (y + z) / .032)
     }
     geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
@@ -773,6 +695,7 @@ function finish({ shape, looks }, material, text) {
     while (end < shape.index.length && looks[shape.index[end]] === name) end += 3
     geometry.addGroup(start, end - start, names.indexOf(name))
   }
+  if (materials.some(m => m.normalMap)) textileTangents(geometry, 0)
   return new Mesh(geometry, materials.length === 1 ? materials[0] : materials)
 }
 
