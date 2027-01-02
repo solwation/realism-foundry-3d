@@ -193,3 +193,17 @@ test('the hairline runs close over the ear, and the sideburn grows right in fron
     assert(sideburn < temple - 8, `${JSON.stringify(o)}: the sideburn ends ${sideburn.toFixed()} mm from the ear's top, and the temple's hair ${temple.toFixed()}`)
   }
 })
+
+test('a loose strand at low detail is one lock a side that thins out to its end', () => {
+  for (const hair of ['top-knot', 'chignon', 'high-tail']) for (const seed of [1, 4, 9]) {
+    const { root } = human({ hair, seed, detail: 'low', hairDetail: 'low' }), { guides } = root.userData.hair
+    const wisps = guides.flatMap((g, i) => g.kind === 'wisp' ? [i + 1] : [])
+    assert.equal(wisps.length, 2, hair)
+    const { position: p, _hair: map } = root.getObjectByName('Hair').geometry.attributes
+    for (const guide of wisps) {
+      const points = Array.from({ length: p.count }, (_, i) => i).filter(i => map.getX(i) === guide).map(i => [p.getX(i), p.getY(i), p.getZ(i)]).sort((a, b) => b[1] - a[1])
+      const wide = ([a, b]) => 1000*Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), first = wide(points.slice(0, 2)), last = wide(points.slice(-2))
+      assert(first > 4 && last < .3*first, `${hair} ${seed}: ${first.toFixed(1)} mm at the root, ${last.toFixed(1)} at the end`)
+    }
+  }
+})

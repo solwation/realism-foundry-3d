@@ -442,22 +442,24 @@ export function* growHairSteps(name, { skin, shirt, hood, jacket = 'none', gathe
   }
   if (style.wisps) {
     // Strands that have slipped out of hair that is put up: a few curl down beside the face, and short ones at the nape.
-    const sets = [...[-1, 1].flatMap(side => Array.from({ length: style.wisps }, (_, i) => [side*(.98 + .13*i + .05*jitter(i, side + 51)), (64 + 62*jitter(i, side + 53))*(i || style.wisps === 1 ? .8 : 1.25)*length])),
+    // At low detail each side has one lock, which the texture parts into single hairs on the way down.
+    const beside = room ? 1 : style.wisps
+    const sets = [...[-1, 1].flatMap(side => Array.from({ length: beside }, (_, i) => [side*(.98 + .13*i + .05*jitter(i, side + 51)), (64 + 62*jitter(i, side + 53))*(room ? 1.2 : i || beside === 1 ? .8 : 1.25)*length])),
       ...Array.from({ length: room ? 0 : 2 + style.wisps }, (_, i) => [PI + 1.1*((i + .5)/(2 + style.wisps) - .5), (15 + 17*jitter(i, 55))*length])]
     for (const [i, [a, long]] of sets.entries()) {
-      if (i < 2*style.wisps) guides.push({ kind: 'wisp', parts: 2 })
+      if (i < 2*beside) guides.push({ kind: 'wisp', parts: 2 })
       for (let k = 0; k < samples(5, 1, 1); k++) {
-        const face = i < 2*style.wisps, guide = face && guides.length, own = a + .07*(jitter(9*i + k, 56) - .5), root = edge(own) - .09, turn = TAU*jitter(i, 57), reach = long*(.75 + .35*jitter(9*i + k, 58)), wide = (room ? 5 : fine ? 2.6 : 4)*(face ? .8 + .7*jitter(9*i + k, 59) : .5), shift = jitter(9*i + k, 60)
+        const face = i < 2*beside, guide = face && guides.length, own = a + .07*(jitter(9*i + k, 56) - .5), root = edge(own) - (room ? .17 : .09), turn = TAU*jitter(i, 57), reach = long*(.75 + .35*jitter(9*i + k, 58)), wide = (room ? 7 : fine ? 2.6 : 4)*(face ? .8 + .7*jitter(9*i + k, 59) : .5), shift = jitter(9*i + k, 60)
         yield* sheet.patch(1, samples(14, 8, 4), (u, v) => {
           // Over the skin to where it lets go, and from there straight down in an open curl.
           const gone = reach*v, over = max(0, (face ? 1.22 : root + .12) - root)*100, arc = root + min(gone, over)/100, down = max(0, gone - over), bow = ease(v, 0, .35)
           const d = way(own, arc), p = add(centre, d, skull(d) + 2 + (face ? 7 : 3)*sin(PI*min(1, v*1.4)) + 4*bow)
-          const curl = 6*ease(v, .25, .8)*(face ? 1 : .6), phase = turn + 3.4*v + .35*k
-          const x = p[0] + sin(own)*curl*sin(phase) + cos(own)*curl*cos(phase) + cos(own)*(u - .5)*wide*(1 - .8*v*v), y = p[1] - down, z = p[2] + cos(own)*curl*sin(phase) - sin(own)*curl*cos(phase) - sin(own)*(u - .5)*wide*(1 - .8*v*v)
+          const curl = 6*ease(v, .25, .8)*(face ? 1 : .6), phase = turn + 3.4*v + .35*k, thin = wide*(room ? 1 - .8*v : 1 - .8*v*v)
+          const x = p[0] + sin(own)*curl*sin(phase) + cos(own)*curl*cos(phase) + cos(own)*(u - .5)*thin, y = p[1] - down, z = p[2] + cos(own)*curl*sin(phase) - sin(own)*curl*cos(phase) - sin(own)*(u - .5)*thin
           // Never through the cheek or the neck.
           const q = sub([x, y, z], centre), least = y > -105 ? skull(q) + 1.5 : 0, far = hypot(...q)
           return [...(far < least ? add(centre, q, least/far) : [x, y, z]), .9 + .25*shift]
-        }, (u, v) => [shift + .05*u, .08 + .86*v], (u, v) => guide ? [guide, 255*clamp((v - .3)/.7), 0, 0] : undefined)
+        }, (u, v) => room ? [shift + .11*u, .66 + .33*v] : [shift + .05*u, .08 + .86*v], (u, v) => guide ? [guide, 255*clamp((v - .3)/.7), 0, 0] : undefined)
       }
     }
   }
