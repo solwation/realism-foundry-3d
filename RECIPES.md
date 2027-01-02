@@ -5817,7 +5817,7 @@ node tools/make.js deskChair out/chair.glb '{"seatHeight":0.5,"colour":"black","
 - `desk` is a board on four round legs, 120 × 60 × 74 cm, with nothing on it.
   `desk(options)` returns `root`, `top` and `footprint`.
 - `deskChair` is one bent shell with a hole low in the back, on five arms with
-  castors, 67 × 67 × 90 cm. `seatHeight` goes from 45 to 56 cm. Turn the returned
+  castors, 67 × 67 × 90 cm. Its rim runs in one even sweep from the seat to the top. `seatHeight` goes from 45 to 56 cm. Turn the returned
   `seat` group to swivel it. `cushion` is a thin
   felt pad or `none`. `seats[0].seat` is where one sits. The chair faces +Z.
 
@@ -5825,7 +5825,7 @@ node tools/make.js deskChair out/chair.glb '{"seatHeight":0.5,"colour":"black","
 | --- | ---: | ---: |
 | Bookcase | 2,336 | 672 |
 | Desk | 3,180 | 1,164 |
-| Desk chair | 17,052 | 3,284 |
+| Desk chair | 18,252 | 3,604 |
 
 Select the `bookcase`, `desk` or `deskChair` sync module.
 

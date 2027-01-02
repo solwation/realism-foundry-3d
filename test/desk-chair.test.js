@@ -57,6 +57,42 @@ test('the hole goes through the back, and nothing comes up through the seat', ()
   for (let x = -.15; x <= .15; x += .03) for (let z = -.06; z <= .2; z += .03) assert.equal(cast(root, [x, .8, z], [0, -1, 0])[0].object.name, 'Seat-Shell')
 })
 
+test('the rim runs in one even sweep from the front of the seat to the top of the back', () => {
+  for (const detail of ['low', 'high']) {
+    const { root } = deskChair({ detail, cushion: 'none' }); size(root)
+    const { attributes: { position }, index: { array } } = root.getObjectByName('Seat-Shell').geometry
+    // The front of the rim seen from the side, at every 3 cm above the turn at the front of the seat.
+    const reach = Array.from({ length: 10 }, (_, k) => {
+      const y = .13 + k*.03
+      let most = -1
+      for (let i = 0; i < array.length; i++) {
+        const a = array[i], b = array[i % 3 === 2 ? i - 2 : i + 1], t = (y - position.getY(a))/(position.getY(b) - position.getY(a))
+        if (t >= 0 && t <= 1) most = Math.max(most, position.getZ(a) + t*(position.getZ(b) - position.getZ(a)))
+      }
+      return most
+    })
+    // Each height lies between its neighbours. A rim that swings in and out is several millimetres beside them.
+    for (let k = 1; k < reach.length - 1; k++) assert.ok(Math.abs((reach[k - 1] + reach[k + 1])/2 - reach[k]) < .0025, detail + ' at ' + k + ': ' + reach.map(z => z.toFixed(4)))
+  }
+})
+
+test('nothing sticks up through the hood of a castor', () => {
+  const { root } = deskChair(); size(root)
+  // The first arm points to +X, and its castor is turned half a radian from it.
+  const { position } = root.getObjectByName('Base-Frame').geometry.attributes, up = new Vector3(0, 1, 0), turn = Math.PI/2 + .5, pin = new Vector3(.288, 0, 0), p = new Vector3()
+  const wheels = new Vector3(0, .0245, -.012).applyAxisAngle(up, turn).add(pin), axle = new Vector3(1, 0, 0).applyAxisAngle(up, turn)
+  let seen = 0
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i)
+    // The pin that holds the castor is the only part above it.
+    if (Math.abs(Math.hypot(p.x - pin.x, p.z - pin.z) - .006) < 1e-4 || p.y > .0542 || p.x < .24 || Math.abs(p.z) > .06) continue
+    seen++
+    const from = p.clone().sub(wheels); from.addScaledVector(axle, -from.dot(axle))
+    assert.ok(from.length() < .0286, 'out through the hood: ' + p.toArray())
+  }
+  assert.ok(seen > 400, 'saw the castor: ' + seen)
+})
+
 test('they refuse what they cannot build and take every finish', () => {
   for (const options of [{ seatHeight: .4 }, { colour: 'pink' }, { cushion: 'toString' }, { base: 'none' }, { detail: 'x' }]) assert.throws(() => deskChair(options), RangeError)
   for (const options of [{ width: 3 }, { depth: .1 }, { height: 2 }, { thickness: 0 }, { colour: 'match' }, { legs: 'oak' }, { detail: 'x' }]) assert.throws(() => desk(options), RangeError)
