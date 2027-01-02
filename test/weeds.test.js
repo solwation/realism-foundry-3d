@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Box3, PerspectiveCamera } from 'three'
 import { thickets, shrub } from '../src/tree.js'
 import { scatter, weedField, weedKinds, weedMixtures, weeds, weedSeasons } from '../src/weeds.js'
-import { mixtureOf, weedPlant } from '../src/weed-parts.js'
+import { mixtureOf, weedPicture, weedPlant } from '../src/weed-parts.js'
 
 const box = o => new Box3().setFromObject(o, true), names = Object.keys(weedKinds), tris = mesh => mesh.geometry.index.count/3
 const sound = (g, what) => {
@@ -39,11 +39,25 @@ test('flowers have height from every side, and mugwort holds its own along the s
     const umbel = of('groundElder', 'summer', detail).at('umbel')
     assert.ok(span(umbel, 1) > .35*span(umbel, 0), `${detail} umbel ${span(umbel, 1)} of ${span(umbel, 0)}`)
     // No panicle ends further out than it ends up.
-    const P = of('mugwort', 'summer', detail).at('panicle'), [rows, many] = detail === 'full' ? [6, 15] : [4, 8]
+    const P = of('mugwort', 'summer', detail).at('buds'), [rows, many] = detail === 'full' ? [6, 15] : [4, 8]
     for (let k = 0; k < rows*many; k += rows) { const mid = (a, b) => a.map((v, j) => (v + b[j])/2), foot = mid(P[k], P[k + 1]), tip = mid(P[k + rows - 2], P[k + rows - 1]); assert.ok(tip[1] - foot[1] > 1.2*Math.hypot(tip[0] - foot[0], tip[2] - foot[2]), `${detail} panicle ${k/rows}`) }
   }
-  // At most this many triangles more than before issue 503.
-  for (const [species, season, full, light] of [['dandelion', 'spring', 130, 62], ['groundElder', 'summer', 254, 74]]) for (const [detail, was, more] of [['full', full, 60], ['light', light, 20]]) { const n = of(species, season, detail).P.index.length/3; assert.ok(n <= was + more, `${species} ${detail}: ${n}`) }
+  // At most this many triangles more than before issues 503 and 529.
+  for (const [species, season, full, light] of [['dandelion', 'spring', 130, 62], ['groundElder', 'summer', 254, 74], ['mugwort', 'summer', 270, 66], ['mugwort', 'spring', 142, 34]]) for (const [detail, was, more] of [['full', full, 60], ['light', light, 20]]) { const n = of(species, season, detail).P.index.length/3; assert.ok(n <= was + more, `${species} ${detail}: ${n}`) }
+})
+
+test('mugwort has broad lobes, a red-brown stem and yellow-green buds', () => {
+  const drawn = weedPicture(['mugwort', 'buds'], 128, () => false)
+  let step = drawn.next(); while (!step.done) step = drawn.next()
+  const { pixels, size, place } = step.value, at = (name, u, v) => { const [x, y] = place(name, u, v), i = 4*(Math.floor(y*size)*size + Math.floor(x*size)); return pixels.slice(i, i + 4) }
+  // Halfway out from the rib it crosses three broad lobes, and not five narrow ones.
+  const runs = []; let long = 0
+  for (let u = 0; u <= 1.005; u += .005) if (u < 1 && at('mugwort', u, .35)[3] > 110) long++; else if (long) { runs.push(long); long = 0 }
+  assert.ok(runs.length === 3 && runs.every(n => n > 15), `lobes ${runs}`)
+  const mean = [0, 0, 0]; let n = 0
+  for (let u = .6; u < 1; u += .01) for (let v = .005; v < 1; v += .01) { const p = at('buds', u, v); if (p[3] > 110) { n++; for (let c = 0; c < 3; c++) mean[c] += p[c] } }
+  assert.ok(mean[1] > mean[0]*1.03 && mean[0] > mean[2]*1.4, `buds ${mean.map(v => v/n)}`)
+  for (const [season, redder] of [['summer', 1.5], ['winter', 1]]) { const P = weedPlant({ species: 'mugwort', season }), i = P.cells.indexOf('stalk'); assert.ok(P.colour[3*i] > redder*P.colour[3*i + 1], `${season} stem`) }
 })
 
 test('the year changes the tall ones more than the low ones', () => {

@@ -12,7 +12,7 @@ const { abs, cos, ceil, floor, hypot, max, min, PI, round, sin, sqrt } = Math, T
 export const weeds = {
   nettle: { tall: [.6, 1.25], per: 52, leaf: .1, green: 0x3f6b2c, reach: .11 },
   thistle: { tall: [.55, 1.2], per: 20, leaf: .16, green: 0x5c7d4a, reach: .17 },
-  mugwort: { tall: [.8, 1.5], per: 24, leaf: .095, green: 0x58754a, reach: .18 },
+  mugwort: { tall: [.8, 1.5], per: 24, leaf: .135, green: 0x58754a, stem: 0x6a3a30, reach: .18 },
   dock: { tall: [.5, 1.05], per: 9, leaf: .25, green: 0x54803a, reach: .26 },
   groundElder: { tall: [.25, .45], per: 48, leaf: .085, green: 0x5b9138, reach: .2 },
   dandelion: { tall: [.08, .22], per: 16, leaf: .15, green: 0x4f8232, low: true, reach: .14 },
@@ -41,7 +41,7 @@ export const seasons = {
 const blooms = {
   nettle: { summer: 'tassel', dry: 'tassel', autumn: 'tassel', winter: 'tassel' },
   thistle: { summer: 'thistle_head', dry: 'fluff', autumn: 'fluff', winter: 'fluff' },
-  mugwort: { summer: 'panicle', dry: 'panicle', autumn: 'panicle', winter: 'panicle' },
+  mugwort: { summer: 'buds', dry: 'panicle', autumn: 'panicle', winter: 'panicle' },
   dock: { summer: 'docken', dry: 'rust', autumn: 'rust', winter: 'rust' },
   groundElder: { summer: 'umbel', dry: 'umbel' },
   dandelion: { spring: 'gold', summer: 'clock', dry: 'clock', autumn: 'gold' },
@@ -104,7 +104,7 @@ class Plant {
 export function weedPlant({ species, season = 'summer', detail = 'full', growth = 1, variant = 0 }) {
   const w = weeds[species], s = seasons[season], L = levels[detail], r = random(species.length*7919 + variant*131 + species.charCodeAt(1)), dry = s.dead && !w.low && species !== 'groundElder', size = growth**.5
   const tall = lerp(...w.tall, .3 + .55*r())*growth*(w.low ? lerp(1, s.rise, .5) : s.rise), P = new Plant(tall), bloom = blooms[species][season], name = leafOf[species], clear = [1, 1, 1].map(v => v*.96)
-  const green = mix(linear(w.green), linear(s.towards), s.by*(w.low ? .6 : 1)), stalk = linear(s.stalk), rows = L.rows, fold = L.fold ? .28 : 0
+  const green = mix(linear(w.green), linear(s.towards), s.by*(w.low ? .6 : 1)), stalk = w.stem ? mix(linear(s.stalk), linear(w.stem), s.dead ? .25 : .75) : linear(s.stalk), rows = L.rows, fold = L.fold ? .28 : 0
   // Leaves are as bright as their picture is pale. Older ones are yellower.
   const dye = (old = 0) => mix(green, linear(0xb9a040), old*(.05 + s.by*(w.low ? .4 : .6))).map(v => min(1, v*(1.05 + .5*(r() - .5))*1.25))
   const keeps = (k, share = s.share) => fract((k + 1)*.618) < L.keep**.5*share, fract = x => x - floor(x)
@@ -128,15 +128,19 @@ export function weedPlant({ species, season = 'summer', detail = 'full', growth 
       P.cross(bloom, to, a, 1.25, .04*size, .036*size, dry ? [.72, .66, .56] : clear)
     }
   } else if (species === 'mugwort') {
-    main(.0045, .0018)
-    const many = season === 'spring' ? 14 : 22
-    if (!dry) for (let k = 0; k < many; k++) { const t = season === 'spring' ? .05 + .93*k/many : .12 + .72*k/many; if (keeps(k)) { const long = w.leaf*(1.15 - .5*t); leaf(on(t), k*turn, .5, long, long*.8, { bow: .9, old: 1 - t }) } }
+    const young = season === 'spring'
+    main(...young ? [.0036, .0012] : [.0045, .0018])
+    // Lobed leaves hide the stem up to the flowers. Narrow ones among the flowers are in their picture.
+    const many = young ? 21 : L.fold ? 25 : 29, buds = bloom === 'buds', steps = L.fold ? 5 : 2
+    // A place on the stem as it is drawn, in straight parts.
+    const stem = t => { const i = min(steps - 1, floor(t*steps)), a = on(i/steps), b = on((i + 1)/steps); return a.map((v, j) => lerp(v, b[j], t*steps - i)) }
+    if (!dry) for (let k = 0; k < many; k++) { const t = young ? .05 + .94*k/many : .07 + .66*k/many; if (keeps(k)) { const long = w.leaf*(1.15 - (young ? .35 : .55)*t); leaf(stem(t), k*turn, .5 + (young ? .5*t*t : 0), long, long*.8, { bow: .9, old: 1 - t }) } }
     if (bloom) for (let k = 0; k < (L.fold ? 15 : 8); k++) {
       const t = .46 + .53*k/(L.fold ? 14 : 7), a = k*turn + .6, long = (.3*(1.06 - t) + .07)*size
       // They leave the stem and then rise along it.
-      P.card(bloom, on(t), a, 1.02, long, long*.25 + .012*size, (dry ? [.74, .66, .58] : clear).map(v => v*(.82 + .25*r())), { rows: L.fold ? 2 : 1, bow: -.38, roll: TAU*r(), flat: .7 })
+      P.card(bloom, stem(t), a, buds ? .9 : 1.02, long, buds ? long*.34 + .02*size : long*.25 + .012*size, (dry ? [.74, .66, .58] : clear).map(v => v*(.82 + .25*r())), { rows: L.fold ? 2 : 1, bow: -.38, roll: TAU*r(), flat: .7 })
     }
-    if (bloom) P.cross(bloom, on(.95), 0, 1.45, .13*size, .045*size, dry ? [.74, .66, .58] : clear)
+    if (bloom) P.cross(bloom, stem(.95), 0, 1.45, .13*size, (buds ? .06 : .045)*size, dry ? [.74, .66, .58] : clear)
   } else if (species === 'dock') {
     const rosette = dry ? 3 : 8
     for (let k = 0; k < rosette; k++) if (keeps(k, dry ? 1 : s.share)) { const long = w.leaf*(dry ? .55 : .85 + .4*r()), a = k*turn + .4*r(), from = [.012*cos(a), .004, .012*sin(a)], foot = [from[0] + .05*cos(a), .05 + .05*r(), from[2] + .05*sin(a)]; if (L.fold) P.stalk([from, foot], .0026, .002, linear(0x8a7a4c), .8); leaf(foot, a, .75 + .25*r(), long, long*.34, { bow: 1.25, old: r() }) }

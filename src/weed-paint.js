@@ -14,7 +14,6 @@ const rgb = hex => [hex >> 16 & 255, hex >> 8 & 255, hex & 255].map(v => v/255),
 const leaves = {
   nettle: { edge: [[0, .1], [.005, .6], [.08, .93], [.24, 1], [.45, .86], [.68, .55], [.88, .2], [1, 0]], teeth: 13, deep: .17, veins: 7 },
   thistle: { edge: [[0, .25], [.2, .75], [.5, 1], [.8, .7], [1, 0]], lobes: 7, cut: .62, back: -.03, sharp: true, veins: 7 },
-  mugwort: { edge: [[0, .12], [.2, .45], [.5, 1], [.75, .95], [.92, .5], [1, .05]], lobes: 5, cut: .84, back: -.13, sharp: true, veins: 5 },
   dock: { edge: [[0, .12], [.03, .62], [.12, .9], [.3, 1], [.55, .9], [.8, .55], [.93, .22], [1, 0]], wavy: .07, veins: 11, rib: 1.9 },
   elder: { edge: [[0, .1], [.05, .55], [.2, .93], [.38, 1], [.6, .78], [.82, .38], [1, 0]], teeth: 15, deep: .1, veins: 6 },
   dandelion: { edge: [[0, .2], [.3, .42], [.6, .72], [.82, 1], [.94, .7], [1, 0]], lobes: 6, cut: .72, back: .09, sharp: true, veins: 6, rib: 2.2 },
@@ -58,6 +57,22 @@ function leafIn(name) {
 const dot = (sheet, [x, y], r, clip, paint, n = 8, flat = 1) => sheet.fill(Array.from({ length: n }, (_, i) => [x + cos(TAU*i/n)*r, y + sin(TAU*i/n)*r*flat]), clip, typeof paint === 'function' ? paint : () => paint)
 const line = ({ sheet, put, clip, size }, a, b, wide, colour) => sheet.line(put(...a), put(...b), wide*size, wide*size, clip, colour)
 
+/** Mugwort's lobes: where each leaves the rib, how it leans, its length and half its width. The last one is the leaf's end. */
+const lobes = [[.13, .8, .27, .04], [.27, .74, .47, .062], [.47, .62, .42, .056], [.68, .5, .22, .034], [.45, 0, .55, .058]]
+/** Half the width along a lobe, with two sharp teeth on each side. */
+const lance = [[0, .5], [.3, .95], [.5, 1.3], [.53, .8], [.72, .95], [.75, .5], [1, 0]]
+const wort = ({ sheet, put, clip }) => {
+  // Across a leaf, .4 of its length fills half the square.
+  const at = ([x, lean, long, wide], side, s, w) => put(.01 + .97*(x + long*s*cos(lean) - w*wide*sin(lean)), side*.48/.4*(long*s*sin(lean) + w*wide*cos(lean)))
+  const paint = lobe => (X, Y) => {
+    const [x, y] = put.back(X, Y), [u, v] = [(x - .01)/.97 - lobe[0], abs(y)*.4/.48], along = u*cos(lobe[1]) + v*sin(lobe[1]), off = abs(v*cos(lobe[1]) - u*sin(lobe[1]))
+    const pale = max(smooth(.011, .003, off), .5*smooth(.007, .002, abs(along*9 - off*26 - round(along*9 - off*26))/9)), tone = .8 + .05*(y > 0 ? 1 : -1) + .9*off + .08*noise(x*9, y*9, 7) + .03*noise(x*40, y*30, 3)
+    return [lerp(tone*.95, 1, pale), lerp(tone, 1, pale*.9), lerp(tone*.84, .92, pale)]
+  }
+  sheet.fill([[0, .018], [.3, .03], [.7, .03], [.7, -.03], [.3, -.03], [0, -.018]].map(([x, y]) => put(.01 + .97*x, y)), clip, () => [.95, .96, .84])
+  for (const lobe of lobes) for (const side of lobe[1] ? [1, -1] : [1]) sheet.fill([...lance.map(([s, w]) => at(lobe, side, s, w)), ...lance.slice().reverse().map(([s, w]) => at(lobe, side, s, -w))], clip, paint(lobe))
+}
+
 /** Seeds along a stalk that branches a little, as on a dock, a nettle or mugwort. */
 const cluster = ({ many, from = .04, spread, size: r, colours, stalk, flat = 1, thin = 1 }) => it => {
   const { sheet, put, clip, size, next } = it
@@ -71,6 +86,7 @@ const cluster = ({ many, from = .04, spread, size: r, colours, stalk, flat = 1, 
 }
 const things = {
   ...Object.fromEntries(Object.keys(leaves).map(name => [name, leafIn(name)])),
+  mugwort: wort,
   /** Nothing but a stalk's skin. */
   stalk: ({ sheet, put, clip }) => sheet.fill([put(0, -.5), put(1, -.5), put(1, .5), put(0, .5)], clip, (X, Y) => { const [x, y] = put.back(X, Y), t = .88 + .1*sin(y*60) + .06*noise(x*12, y*30, 1); return [t, t, t*.94] }),
   // Knotgrass: a thin stalk with a small leaf on either side of each joint.
@@ -81,6 +97,21 @@ const things = {
   },
   tassel: cluster({ many: 110, spread: .36, size: .028, colours: [[.66, .7, .46], [.74, .75, .55], [.56, .62, .4]], stalk: [.6, .64, .42], thin: .5 }),
   panicle: cluster({ many: 130, from: .1, spread: .42, size: .024, colours: [[.6, .56, .4], [.52, .44, .34], [.62, .64, .46]], stalk: [.5, .5, .33], flat: 1.5 }),
+  // A mugwort's branch in flower: narrow leaves near its foot, and small buds in groups further out.
+  buds: it => {
+    const { sheet, put, clip, size, next } = it, stem = [.5, .33, .26]
+    line(it, [0, 0], [.5, 0], .013, stem); line(it, [.5, 0], [.95, 0], .009, [.56, .48, .3])
+    for (let k = 0; k < 15; k++) {
+      const x = .05 + .8*k/15, side = k % 2 ? 1 : -1, a = .35 + .25*next(), l = (.27 - .2*x)*(.8 + .4*next()), c = cos(a), q = side*sin(a)*2, t = .8 + .25*next()
+      sheet.fill([[0, 0], [.35, .05], [1, 0], [.35, -.05]].map(([u, v]) => put(x + l*(u*c - v*q*.5), l*(u*q + v*2))), clip, () => [.5*t, .64*t, .36*t])
+    }
+    for (let k = 0; k < 21; k++) {
+      const x = .22 + .72*((k + .6*next())/21)**.8, side = k % 2 ? 1 : -1, l = .2*(1.12 - x)*(.7 + .6*next()), tip = [x + l*.6, side*l*.95]
+      line(it, [x, 0], tip, .005, stem)
+      for (let j = 0; j < 11; j++) { const e = (j + 1)/11, t = .78 + .4*next(); dot(sheet, put(lerp(x, tip[0], e) + .02*(next() - .5), tip[1]*e + .05*(next() - .5)), .0105*size*(.8 + .5*next()), clip, [.64*t, .71*t, .36*t].map(clamp), 7, 1.6) }
+    }
+    for (let k = 0; k < 26; k++) { const t = .8 + .4*next(); dot(sheet, put(.82 + .16*k/26, .06*(next() - .5)), .0115*size, clip, [.66*t, .73*t, .38*t].map(clamp), 7, 1.6) }
+  },
   rust: cluster({ many: 210, from: .02, spread: .4, size: .036, colours: [[.56, .27, .17], [.47, .21, .14], [.64, .36, .22]], stalk: [.5, .3, .2], thin: .62 }),
   docken: cluster({ many: 210, from: .02, spread: .4, size: .036, colours: [[.56, .66, .34], [.66, .62, .38], [.68, .5, .34]], stalk: [.55, .58, .34], thin: .62 }),
   plume: cluster({ many: 80, from: .2, spread: .46, size: .026, colours: [[.66, .74, .48], [.74, .76, .56]], stalk: [.68, .74, .46], flat: 1.7, thin: .9 }),
