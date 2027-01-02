@@ -1106,3 +1106,18 @@ test('the grinder has a motor whine, the pump buzzes and steam draws air in burs
     assert.ok(levels[28] > 2.5 * levels[3])
   }
 })
+
+test('chop starts with a bright cut before a harder board strike at varying times', () => {
+  const strikes = []
+  for (let seed = 1; seed <= 16; seed++) {
+    const { channels: [x], rate } = sound('chop', {}, seed)
+    assert.equal(x.length, .15 * rate)
+    const cut = x.subarray(0, .025 * rate)
+    assert.ok(loud(cut) > .004 && bright(cut) > bright(x) && bright(x) > .15)
+    const amplitude = x.map(Math.abs)
+    const hit = amplitude.indexOf(Math.max(...amplitude)) / rate
+    assert.ok(hit > .025 && hit < .07)
+    strikes.push(hit)
+  }
+  assert.ok(Math.max(...strikes) - Math.min(...strikes) > .02)
+})

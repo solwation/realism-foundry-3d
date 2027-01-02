@@ -1,4 +1,4 @@
-import { Filter, smooth, TAU } from './sound-parts.js'
+import { Filter, seeded, smooth, TAU } from './sound-parts.js'
 import { calls } from './short-sounds.js'
 
 // Small sounds of a home and a garden: food, paper, cloth, things that break, a spade, a hedgehog and a squirrel. Each is
@@ -18,10 +18,19 @@ export const homely = {
   },
   /** A knife through something crisp and onto a wooden board. */
   chop(samples, rate, random, at) {
-    const { tone, noise } = calls(samples, rate, random, at, .7)
-    noise(0, .025, 3200, 1.2, .18, .001)
-    noise(.02, .06, 700, 1, .3, .002, 'lowpass')
-    tone(.02, .07, 210, 130, .12)
+    // The timing takes one draw from the 25 ms attack. Use a separate stream for the cut to keep later shots unchanged.
+    const first = random(), cut = seeded(first * 0x100000000)
+    const { tone, noise } = calls(samples, rate, random, at, .63)
+    const hit = .027 + .036 * first, weight = .85 + .3 * cut()
+    const snap = calls(samples, rate, cut, at, .62)
+    for (let i = 0; i < 6; i++) {
+      const t = hit * (i + cut()) / 7
+      snap.noise(t, .019, 4300 + cut() * 3200, 1, .09 + cut() * .34, .0005)
+    }
+    noise(hit, .025 - 1 / rate, 2900, 1.8, .36 * weight, .001)
+    noise(hit, .06, 1350, 1.1, .23, .0015)
+    tone(hit, .046, 720, 710, .068 * weight)
+    tone(hit, .061, 340, 330, .032 * weight)
   },
   /** Ground coffee that slides off a scoop. */
   'scoop-grounds'(samples, rate, random, at) {
