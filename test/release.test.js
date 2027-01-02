@@ -47,3 +47,13 @@ test('every model in the catalog gets a version', () => {
   assert.deepEqual(Object.keys(models), kinds)
   for (const kind of kinds) assert.equal(models[kind].version, '1.0.0')
 })
+
+test('audio files version the selected voice without being read as source code', () => {
+  const modules = { people: ['person.js'], voice: ['voices.js', 'hi.mp3'] }
+  const changes = [['1.0.0', ['LICENSE']], ['1.0.1', ['hi.mp3']]]
+  const result = modelVersions(changes, modules, ['adult', 'child'], file => {
+    assert.ok(file.endsWith('.js'))
+    return file === 'person.js' ? 'export function adult() {}\nexport function child() {}' : ''
+  })
+  assert.deepEqual(result.modules, { people: '1.0.0', voice: '1.0.1' })
+})
