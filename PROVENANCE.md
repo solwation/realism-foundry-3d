@@ -341,6 +341,9 @@ claimed. No personal recording, voice clone, name, music or model is supplied.
   and [NST Swedish data](https://huggingface.co/rhasspy/piper-voices/blob/main/sv/sv_SE/nst/medium/MODEL_CARD),
   both CC0. Piper 2023.11.14-2, ONNX SHA-256
   `df011f56825a59dd1efc080c38a65a1ef70407e60f63050e9246f43a3d7e471e`.
+  Issue 382 adds `bye`, `thanks` and `cheers` with that same model and
+  the settings in tools/voice.sh (Piper 1.2.0, FFmpeg 7.0.2).
+  The catalogue transcripts are the exact inputs for these three lines.
   In the seat greeting the spoken form of “Vad blir det?” is “Va blir de?”.
 - **sv-f1 through sv-f4 and sv-m1 through sv-m5** are fictional voices
   created for the project with [OpenAI Sound](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex).

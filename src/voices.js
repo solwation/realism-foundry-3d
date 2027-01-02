@@ -111,7 +111,10 @@ export const voices = [
     ['arrive', 'Här är jag. Vad får det lov att vara?', 19244, 'ad73431b0c34313820e125ae95481057fd24cc82547fdee758691898f9694b51', -18.9, -3.1],
     ['offer', 'Vill du prova den här?', 13100, '5abc8df1a6a8d7c751e4a4405e046e368c84de2de67c933cae41a2524212f691', -19.0, -4.3],
     ['choose', 'Vad får det lov att vara?', 12908, '09f617ac4bf37b35cdba566e3b795154cd3c9f141512ef05deb00bb0a9edc102', -19.3, -2.9],
-    ['choice', 'Ett utmärkt val.', 14444, 'fdc20b82482c4c9b94ed698fee068c36e9e155a0b1d59a4fa499e231aeb11a76', -19.6, -1.7]
+    ['choice', 'Ett utmärkt val.', 14444, 'fdc20b82482c4c9b94ed698fee068c36e9e155a0b1d59a4fa499e231aeb11a76', -19.6, -1.7],
+    ['bye', 'Hej då!', 7148, '059d7d7065ff6535154094c156c7bdac3639cacd6c7667723c14392f823a7a37', -19.4, -5.3],
+    ['thanks', 'Tack så mycket!', 9644, '379493307caaabc0531dbe022a340d92eff96d010cc98e26bd9873679e6d2ee5', -20.8, -2.5],
+    ['cheers', 'Skål!', 8492, '2d949fc313ce18c2ae3e5a56c15c7cead3126998dff085083c8ea2ecbfcae208', -19.4, -3.6]
   ])
 ]
 

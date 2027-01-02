@@ -100,7 +100,7 @@ for (const id of ['f1', 'f2', 'f3', 'f4', 'm1', 'm2', 'm3', 'm4']) {
 }
 speakers.M5 = voiceFiles('m5', ['cheers', 'ask', 'like', 'try', 'hi', 'bye', 'thanks', 'laugh', 'ouch'])
 speakers.Host = voiceFiles('host', ['hi', 'evening', 'welcome', 'here', 'served', 'greet', 'order', 'tonight',
-  'more', 'seat', 'wait', 'service', 'arrive', 'offer', 'choose', 'choice'])
+  'more', 'seat', 'wait', 'service', 'arrive', 'offer', 'choose', 'choice', 'bye', 'thanks', 'cheers'])
 catalog.voices = ['voices.js', ...Object.values(speakers).flat()]
 for (const [id, files] of Object.entries(speakers)) catalog['voiceSv' + id] = ['voices.js', ...files]
 // The module lists of this release, for ci/release.js.
