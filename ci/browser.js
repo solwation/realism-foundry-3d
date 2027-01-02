@@ -1,6 +1,7 @@
 // node ci/browser.js [desktop|phone|both] [screenshot folder]
 // Opens the built studio, tries every saved model, control and export, and looks at the pixels.
 // PART=library, recipes, human or child runs only that share of it, so that CI can spread the work.
+// PART=human-2of3 changes the second third of the options of the human.
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -727,6 +728,7 @@ async function check(browser, base, view) {
     // One small, one large and one without segments.
     if (['jigger', 'gramophone', 'clock'].includes(kind)) await segmentAdvice(kind, file)
     for (const [key, p] of Object.entries(catalog.recipes[kind].parameters)) {
+      if (!part.changes(kind, key)) continue
       const control = page.locator('#option-' + key)
       step = `${kind} ${key}`
       if (!await control.count()) { note('no control'); continue }
@@ -758,7 +760,8 @@ async function check(browser, base, view) {
       }
       for (const [i, [other]] of needs.entries()) await set(other, idle[i])
     }
-    if (kind === 'human' || kind === 'child') {
+    const person = kind === 'human' || kind === 'child'
+    if (person && part.rest) {
       for (const close of [true, false]) {
         await tool(page, '#face')
         assert.equal(await page.getAttribute('#face', 'aria-pressed'), String(close))
@@ -783,7 +786,7 @@ async function check(browser, base, view) {
         await visible()
         await photoSkin()
       }
-    } else if (await page.locator('#face:not([hidden])').count()) note('a face button without a face')
+    } else if (!person && await page.locator('#face:not([hidden])').count()) note('a face button without a face')
     step = kind + ' buttons'
     for (const problem of await covered(page, view === 'phone' ? [[320, 568], [393, 659]] : [[768, 900], [1040, 900], [1440, 900]])) note(problem)
     step = kind + ' after all controls'

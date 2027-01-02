@@ -35,11 +35,15 @@ jobs:
           - { kind: consumer, minutes: 15, name: Install in a consumer project }
           - { kind: browser, view: desktop, part: library, minutes: 25, name: 'Studio on desktop, library' }
           - { kind: browser, view: desktop, part: recipes, minutes: 25, name: 'Studio on desktop, recipes' }
-          - { kind: browser, view: desktop, part: human, minutes: 25, name: 'Studio on desktop, human' }
+          - { kind: browser, view: desktop, part: human-1of3, minutes: 25, name: 'Studio on desktop, human 1/3' }
+          - { kind: browser, view: desktop, part: human-2of3, minutes: 25, name: 'Studio on desktop, human 2/3' }
+          - { kind: browser, view: desktop, part: human-3of3, minutes: 25, name: 'Studio on desktop, human 3/3' }
           - { kind: browser, view: desktop, part: child, minutes: 25, name: 'Studio on desktop, child' }
           - { kind: browser, view: phone, part: library, minutes: 25, name: 'Studio on phone, library' }
           - { kind: browser, view: phone, part: recipes, minutes: 25, name: 'Studio on phone, recipes' }
-          - { kind: browser, view: phone, part: human, minutes: 25, name: 'Studio on phone, human' }
+          - { kind: browser, view: phone, part: human-1of3, minutes: 25, name: 'Studio on phone, human 1/3' }
+          - { kind: browser, view: phone, part: human-2of3, minutes: 25, name: 'Studio on phone, human 2/3' }
+          - { kind: browser, view: phone, part: human-3of3, minutes: 25, name: 'Studio on phone, human 3/3' }
           - { kind: browser, view: phone, part: child, minutes: 25, name: 'Studio on phone, child' }
           - { kind: shaders, minutes: 10, name: Shaders match the CPU }
           - { kind: docs, minutes: 5, name: Documentation links }

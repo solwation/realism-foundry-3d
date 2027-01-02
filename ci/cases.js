@@ -15,15 +15,35 @@ export function dealer(part = '1/1') {
   return items => items.filter(() => dealt++ % of === mine - 1)
 }
 
-// The people have more controls than everything else together, so each has a machine of its own.
+// The people have more controls than everything else together, so each has machines of its own.
 const alone = ['human', 'child']
-/** What one machine tries in the studio: whether it goes through the library, and which recipes it `takes`. Without a name that is everything. */
+/** How many times the studio check changes an option: every choice, and back. */
+export const changes = p => (p.samples ?? choicesOf(p) ?? ['min', 'max']).length + 1 + 2 * Object.keys(p.when ?? {}).length
+/** Splits a recipe's options into `of` lists with about as many changes each. */
+function shares(kind, of) {
+  const lists = Array.from({ length: of }, () => ({ keys: [], size: 0 }))
+  const sized = Object.entries(catalog.recipes[kind].parameters).map(([key, p]) => [key, changes(p)])
+  for (const [key, size] of sized.sort((a, b) => b[1] - a[1])) {
+    const least = lists.reduce((a, b) => b.size < a.size ? b : a)
+    least.keys.push(key)
+    least.size += size
+  }
+  return lists.map(list => list.keys)
+}
+/**
+ * What one machine tries in the studio: whether it goes through the library, which recipes it `takes`, which of their options it
+ * `changes`, and whether it also looks at the `rest` of a person: the face and the skins. Without a name that is everything.
+ * 'human-2of3' is the second third of the options of the human.
+ */
 export function studioPart(name) {
-  if (!name) return { library: true, takes: () => true }
-  if (name === 'library') return { library: true, takes: () => false }
-  if (name === 'recipes') return { library: false, takes: kind => !alone.includes(kind) }
-  if (alone.includes(name)) return { library: false, takes: kind => kind === name }
-  throw Error('Expected library, recipes or one of ' + alone.join(', '))
+  const all = { library: false, takes: () => true, changes: () => true, rest: true }
+  if (!name) return { ...all, library: true }
+  if (name === 'library') return { ...all, library: true, takes: () => false }
+  if (name === 'recipes') return { ...all, takes: kind => !alone.includes(kind) }
+  const [, kind, mine = '1', of = '1'] = name.match(/^(\w+?)(?:-(\d+)of(\d+))?$/) ?? []
+  if (!alone.includes(kind) || +mine < 1 || +mine > +of) throw Error('Expected library, recipes or one of ' + alone.join(', ') + ', or a share such as human-2of3')
+  const keys = new Set(shares(kind, +of)[mine - 1])
+  return { ...all, takes: other => other === kind, changes: (_, key) => keys.has(key), rest: mine === '1' }
 }
 
 export function casesFor(kind) {
