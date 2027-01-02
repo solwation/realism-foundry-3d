@@ -1,3 +1,4 @@
+import { effectCategories } from '../site/effects.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -48,7 +49,7 @@ function written(html) {
 test('everything that the page and the code say has Swedish words', () => {
   const files = readdirSync('site').filter(name => name.endsWith('.js') && name !== 'words.js')
   const said = new Set([...files.flatMap(name => asked(source(name))), ...written(source('index.html').replace('{{release}}', 'Local build')), /<title>(.*)<\/title>/.exec(source('index.html'))[1].replace('&amp;', '&')])
-  const data = new Set([...Object.values(sorts), newest, ...Object.values(states), ...Object.values(catalog.tags).flatMap(({ label, group }) => [label, group + '|tags']),
+  const data = new Set([...Object.keys(effectCategories), ...Object.values(sorts), newest, ...Object.values(states), ...Object.values(catalog.tags).flatMap(({ label, group }) => [label, group + '|tags']),
     ...recipes.flatMap(([kind, { parameters }]) => [...placeOf(kind), ...arrange(kind, parameters).map(([group]) => group + '|group')])])
   const lacking = [...said, ...data].filter(text => !phrases.has(text))
   assert.deepEqual(lacking, [], 'write the Swedish words in site/words.js')

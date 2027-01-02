@@ -46,6 +46,24 @@ const names = {
   seconds: 'Sekunder', amount: 'Mängd', people: 'Personer', laughter: 'Skratt', rain: 'Regn', wind: 'Vind',
   surface: 'Underlag', note: 'Ton', pitch: 'Tonhöjd', true: 'Ja', false: 'Nej'
 }
+// Categories only affect browsing. Recipes and exported files keep their stable keys.
+export const effectCategories = {
+  Animals: ['bird', 'woof', 'duck-call', 'duck-wings', 'cat-meow', 'cat-purr', 'cat-chatter', 'cat-hiss',
+    'pony-snort', 'pony-nicker', 'pony-whinny', 'pony-step', 'pony-shuffle', 'pony-tear', 'hedgehog-snuffle', 'squirrel-chirp'],
+  'Drinks & glasses': ['pour', 'fizz', 'rinse', 'glasses', 'glass', 'vessel', 'lever-open', 'lever-close', 'cap-pop',
+    'tab-hiss', 'lift-bottle', 'lift-can', 'clink', 'stopper', 'ice', 'cork', 'sigh', 'shake', 'spoon'],
+  Kitchen: ['fridge-open', 'fridge-shut', 'kitchen', 'brew', 'kitchen-cue', 'chop', 'scoop-grounds', 'pour-frozen',
+    'grind', 'espresso', 'milk-steam'],
+  People: ['murmur', 'step', 'heartbeat', 'gasp', 'last-breath', 'gulp', 'bite', 'landing'],
+  Toys: ['sabre-on', 'sabre-off', 'sabre-swing', 'sabre-sizzle', 'sabre-hum', 'blaster-shot', 'blaster-magazine',
+    'ball-bounce', 'net-swish', 'billiard', 'toy-squeak', 'toy-plush'],
+  Interior: ['creak', 'door', 'bell', 'tick', 'shatter', 'paper', 'crayon', 'cushion', 'spray', 'splat',
+    'fire', 'fire-catch', 'fire-crackle'],
+  'Water & washing': ['water-run', 'hand-wash', 'towel-rub', 'flush', 'splash', 'swim-stroke', 'bubbles', 'mussel-knock'],
+  'Weather & outdoors': ['weather', 'thunder', 'dig', 'firework'],
+  'Machines & electricity': ['machine', 'smoke-alarm', 'vacuum-slurp', 'lift-chime', 'fuse-buzz', 'fuse-blow', 'breaker']
+}
+
 function label(key) {
   if (language === 'sv' && names[key]) return names[key]
   const text = String(key).replaceAll('-', ' ').replace(/([A-Z])/g, ' $1').toLowerCase()
@@ -56,7 +74,19 @@ export function effects($, listen, stop) {
   const selector = $('effect-kind'), seed = $('effect-seed'), fields = $('effect-fields')
   const plot = $('effect-plot'), info = $('effect-info')
   const kinds = Object.keys(sounds).sort((a, b) => label(a).localeCompare(label(b), language))
-  selector.replaceChildren(...kinds.map(key => new Option(label(key), key)))
+  const category = $('effect-category')
+  const groups = Object.keys(effectCategories).sort((a, b) => t(a).localeCompare(t(b), language))
+  category.replaceChildren(new Option(t('All'), ''), ...groups.map(key => new Option(t(key), key)))
+
+  function filter() {
+    const current = selector.value, group = effectCategories[category.value]
+    const visible = group ? kinds.filter(key => group.includes(key)) : kinds
+    selector.replaceChildren(...visible.map(key => new Option(label(key), key)))
+    if (visible.includes(current)) selector.value = current
+    else if (current) reset()
+  }
+  listen(category, 'change', filter)
+  filter()
   selector.value = 'pour'
   seed.value = 1
   let options, pending, revision = 0

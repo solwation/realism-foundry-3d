@@ -1,3 +1,4 @@
+import { sounds } from '../src/sounds.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
@@ -35,14 +36,35 @@ export async function checkSounds(page) {
   await page.waitForSelector('#speaker option', { state: 'attached' })
   assert.equal(await page.locator('#voice-fields input[type=range]').count(), 6)
   await page.click('#show-effects')
+  const choices = id => page.locator(id + ' option').evaluateAll(options => options.map(o => o.value))
+  const all = await choices('#effect-kind')
+  assert.deepEqual([...all].sort(), Object.keys(sounds).sort())
+  const grouped = []
+  for (const category of (await choices('#effect-category')).filter(Boolean)) {
+    await page.selectOption('#effect-category', category)
+    const visible = await choices('#effect-kind')
+    assert.ok(visible.length > 0)
+    assert.ok(visible.includes(await page.inputValue('#effect-kind')))
+    grouped.push(...visible)
+  }
+  assert.deepEqual(grouped.sort(), [...all].sort())
+  await page.selectOption('#effect-category', 'Animals')
+  assert.ok((await choices('#effect-kind')).includes('cat-meow'))
+  assert.ok(!(await choices('#effect-kind')).includes('pour'))
+  await page.selectOption('#effect-category', 'Drinks & glasses')
+  await page.selectOption('#effect-kind', 'pour')
   await page.selectOption('#effect-vessel', 'can')
   await page.selectOption('#effect-fizz', 'false')
   await page.fill('#effect-seed', '73')
+  await page.selectOption('#effect-category', '')
+  assert.deepEqual(await choices('#effect-kind'), all)
+  assert.equal(await page.inputValue('#effect-kind'), 'pour')
   await page.click('#voice-play')
   await page.waitForFunction(() => document.getElementById('voice-play').textContent === 'Stop')
   await page.click('#voice-play')
   const pour = JSON.parse(await download('#voice-json'))
   assert.deepEqual(pour, { kind: 'pour', seed: 73, options: { vessel: 'can', seconds: 3, fizz: false } })
+  await page.selectOption('#effect-category', 'People')
   await page.selectOption('#effect-kind', 'step')
   await page.selectOption('#effect-surface', 'snowCold')
   const step = await download('#voice-wave')
