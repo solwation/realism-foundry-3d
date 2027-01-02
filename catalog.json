@@ -1040,7 +1040,7 @@
     },
     "drink": {
       "origin":"centre of base, on Y=0, handle toward +X",
-      "example":{"glass":"tumbler","colour":"#a8500a","top":"none","fizz":0,"ice":3},
+      "example":{"glass":"tumbler","colour":"#c26c11","top":"none","fizz":0,"ice":3},
       "parameters":{
         "glass":{"enum":["default","stout","lager","weizen","ipa","belgian","sour","snifter","taster","irish","tulip","beerMug","wine","whiteWine","coupe","flute","tumbler","highball","nosing","shot","mixing","mug","cappuccino","espresso","latte"],"default":"default"},
         "height":{"min":0.04,"max":0.5,"default":"own height of the glass or cup"},
@@ -1509,7 +1509,7 @@
     {"name":"Crayfish and dill","path":"examples/crayfish.glb","kind":"snacks","tags":["crayfish"],"options":{"food":"crayfish"}},
     {"name":"Potted palm","path":"examples/palm.glb","kind":"palm","tags":["brass"],"aliases":["plant"],"options":{}},
     {"name":"Beer","path":"examples/beer.glb","kind":"drink","tags":["glass","beer"],"options":{"glass":"beerMug","colour":"#e4a826","foam":0.02}},
-    {"name":"Whisky on ice","path":"examples/whisky.glb","kind":"drink","tags":["glass"],"aliases":["whiskey","bourbon"],"options":{"glass":"tumbler","colour":"#a8500a","top":"none","fizz":0,"ice":3}},
+    {"name":"Whisky on ice","path":"examples/whisky.glb","kind":"drink","tags":["glass"],"aliases":["whiskey","bourbon"],"options":{"glass":"tumbler","colour":"#c26c11","top":"none","fizz":0,"ice":3}},
     {"name":"Long drink with lime","path":"examples/long-drink.glb","kind":"drink","tags":["glass","cocktail"],"options":{"glass":"highball","colour":"#dce6e2","top":"none","ice":4,"iceSize":0.026,"garnish":"limeWheel"}},
     {"name":"Irish coffee","path":"examples/irish-coffee.glb","kind":"drink","tags":["glass","coffee"],"options":{"glass":"irish","colour":"#1a0a05","top":"cream","fizz":0}},
     {"name":"Cappuccino","path":"examples/cappuccino-rosetta.glb","kind":"drink","tags":["ceramic","coffee"],"options":{"glass":"cappuccino","colour":"#2a1108","top":"rosetta","fizz":0}},

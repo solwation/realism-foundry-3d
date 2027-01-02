@@ -72,8 +72,17 @@ const shapes = {
     [.0164, .25], [.0152, .278], [.0178, .281], [.0178, .289], [.0152, .292], [.0148, .3], [.0116, .301]] },
 }
 
-const glassColours = { amber: 0xc47b33, clear: 0xf9fffb, olive: 0x8c9a39, green: 0x5caa38, blue: 0x507bc1 }
-const liquidColours = { gold: 0xb84d07, amber: 0x993306, red: 0x540717, straw: 0xe9c778, clear: 0xdfece6 }
+const glassColours = { amber: 0xa8763f, clear: 0xf9fffb, olive: 0x8c9a39, green: 0x5caa38, blue: 0x507bc1 }
+const liquidColours = { gold: 0xde9720, amber: 0xc26c11, red: 0x540717, straw: 0xe9c778, clear: 0xdfece6 }
+// Gold is a lager of 12 EBC and amber a whisky of 20, as in beerColour. Brown glass has dimmed the
+// light and drawn colour from it before it reaches the drink, so a full beer bottle looks dark brown.
+const luminance = c => .21 * c.r + .72 * c.g + .07 * c.b
+function drinkIn(liquid, glass) {
+  const drink = new THREE.Color(liquidColours[liquid])
+  if (glass !== 'amber') return drink
+  const grey = luminance(drink)
+  return drink.lerp(new THREE.Color(grey, grey, grey), .25).multiplyScalar(.4)
+}
 
 function section(rings, height, offset = 0) {
   const i = rings.findIndex(([, y]) => y >= height)
@@ -262,7 +271,7 @@ function wrapped(rings, low, high, paper) {
   return { rows: [...lower, ...between(rings, top, high)], gap: lower.length }
 }
 
-function fill(root, inside, full, rise, level, colour, n, paper) {
+function fill(root, inside, full, rise, level, colour, glass, n, paper) {
   if (!level) return
   const floor = inside[0][1], { top, toe, inner } = surface(inside, full, rise, level)
   const { rows, gap } = wrapped(inside, floor, top, paper)
@@ -277,7 +286,14 @@ function fill(root, inside, full, rise, level, colour, n, paper) {
   rings.splice(-1, 0, [r - edge, top - edge, corner, z - edge], [r - 2 * edge, top - edge, corner, z - 2 * edge])
   rings.at(-1)[1] -= edge
   const geometry = loft(rings, n, TURN, false, gap && gap + 2)
-  const material = finish('Liquid ' + colour, liquidColours[colour], .15, .08)
+  // Deep drink loses blue first, then green, so it goes from golden at the foot to amber.
+  const drink = drinkIn(colour, glass.colour), way = drink.toArray().map(c => .65 + .35 * Math.min(3, Math.log(c) / Math.log(luminance(drink))))
+  const material = finish('Liquid ' + colour, drink, .15, .08)
+  // Gin and water let the room through. Glass with transmission shows solid things only, so there
+  // the line where the surface meets the wall is left to tell how full the bottle is.
+  const clear = colour === 'clear', line = clear && glass.optics === 'transmission'
+  if (line) material.alphaTest = .5
+  else if (clear) Object.assign(material, { transparent: true, opacity: .16, depthWrite: false })
   // Even a full wrap can have a meniscus behind it. Bias grazing
   // fragments away from the paper, as on shelf glass.
   material.polygonOffset = true
@@ -285,10 +301,11 @@ function fill(root, inside, full, rise, level, colour, n, paper) {
   const colours = []
   for (const [j, [, y]] of rings.entries()) {
     const k = j === rings.length - 4 ? 1 : .35 + .5 * (top - y) / (top - floor)
-    for (let i = 0; i <= n; i++) colours.push(k, k, k)
+    const tone = way.map(w => k ** w)
+    for (let i = 0; i <= n; i++) colours.push(...tone, ...line ? [[.505, 1, .3][j - rings.length + 4] ?? 0] : [])
   }
   material.vertexColors = true
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, line ? 4 : 3))
   mesh(root, 'Liquid', geometry, material)
 }
 
@@ -441,7 +458,7 @@ function can(root, top, level, colour, n) {
   const start = wall.findIndex(([, y]) => y === top - .014)
   mesh(root, 'Can', loft(wall, n, TURN, false, start), aluminium)
   label(root, wall, [.009, top - .014, TURN], n, true)
-  fill(root, between(wall, .009, top - .014, -.00055), top - .014, .003, level, colour, n, [.009, top - .014, TURN])
+  fill(root, between(wall, .009, top - .014, -.00055), top - .014, .003, level, colour, {}, n, [.009, top - .014, TURN])
 
   // The cut begins just beyond the rivet. A shallow recess masks the
   // clearance around the moving plate when viewed from above.
@@ -617,12 +634,12 @@ function shelfBottle(root, shape, profile, kind, own, top, rise, colour, liquid,
   const body = kind === 'crown' || kind === 'screw' ? below : wrap && kind !== 'cork' ? [...below, section(neck, foot + .002)]
     : [...below, ...(wrap ? neck.slice(1) : []), [0, lip]]
   // The close-up lets light through two walls and the drink. Bake that here.
-  const pale = colour === 'clear', wall = linear(glassColours[colour]), drink = linear(liquidColours[liquid])
+  const pale = colour === 'clear', wall = linear(glassColours[colour]), drink = drinkIn(liquid, colour).toArray()
   const water = pale && liquid === 'clear'
   // A clear wall contributes a faint highlight on each pass. Tinted glass
   // has just the front pass: let the background show through the neck.
   const empty = [...wall.map(c => pale ? .24 * c : c * .34), pale ? .10 : .87]
-  const full = [...wall.map((c, i) => c * (pale ? drink[i] : .26 + .56 * drink[i])), water ? .18 : pale ? .68 : .93]
+  const full = [...wall.map((c, i) => c * (pale ? drink[i] : (liquid === 'red' || colour === 'amber' ? .14 : .26) + .56 * drink[i])), water ? .18 : pale ? .68 : .93]
   const skin = [[0, rise], ...body], even = top === null || top >= body.at(-1)[1]
   const edge = section(body, top ?? 0)
   const wallGeometry = shell(even ? paint(skin, top === null ? empty : full) : [
@@ -786,7 +803,7 @@ export function bottle(options = {}) {
   const outline = [...base, ...rows, ...throat, ...back.rows.toReversed(),
     [inside[0][0] * .85, floor, corner === 1 ? 1 : 2, inside[0][3] * .85], [0, floor + rise]]
   const material = optics === 'alpha' ? new THREE.MeshStandardMaterial({
-    name: 'Glass ' + glass, color: glassColours[glass], roughness: .08, metalness: .12,
+    name: 'Glass ' + glass, color: new THREE.Color(glassColours[glass]).multiplyScalar(glass === 'amber' ? .34 : 1), roughness: .08, metalness: .12,
     transparent: true, opacity: glass === 'clear' ? .12 : .52, depthWrite: false
   }) : new THREE.MeshPhysicalMaterial({
     name: 'Glass ' + glass, color: glassColours[glass], roughness: .08, transmission: 1, ior: 1.5, thickness: .003
@@ -794,7 +811,7 @@ export function bottle(options = {}) {
   const cut = gap && gap + base.length, rear = back.gap && outline.length - 2 - back.gap
   mesh(root, 'Glass', loft(outline, n, TURN, false, cut, rear), material)
   label(root, rings, paper, n, false, profile.panel)
-  fill(root, drink, full, rise, level, liquid, coarse ? 20 : n, paper)
+  fill(root, drink, full, rise, level, liquid, { colour: glass, optics }, coarse ? 20 : n, paper)
   close(root, rings, kind, own, n)
   return { root, points, held }
 }

@@ -89,6 +89,9 @@ test('names, colours and what lies on top', () => {
   const glow = (ebc, fizz = .5) => glowOf(beerColour(ebc), { fizz })
   assert.ok(glow(12) > 3 * glow(22, 0) && glow(22, 0) > 3 * glow(90) && glow(22, 0) > 3 * glowOf(0xf4f4ee))
   assert.ok(absorption(0x150803, true).every((k, i) => k * .001 > .5 && k > 5 * absorption(0x150803)[i]))
+  // A whisky of 20 EBC keeps the hue of photographed ones, in a sip and through the whole glass.
+  const whisky = absorption(beerColour(20)), hue = depth => { const [x, y, z] = new Color(...whisky.map(k => Math.exp(-k * depth))).convertLinearToSRGB().toArray(); return 60 * (y - z) / (x - z) }
+  for (const depth of [.01, .03, .065]) assert.ok(hue(depth) > 23 && hue(depth) < 42, depth + ': ' + hue(depth))
   const light = ebc => { const { r, g, b } = new Color(beerColour(ebc)); return r + g + b }
   for (let ebc = 4; ebc < 100; ebc += 8) assert.ok(light(ebc) > light(ebc + 8), 'darker with more EBC')
 })

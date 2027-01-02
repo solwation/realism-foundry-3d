@@ -473,7 +473,10 @@ vec3 drinkLight(vec3 p, vec3 r, vec3 sky, out vec3 rear) {
       if (dot(way, way) < .1) way = normalize(s);
       vec3 on = refract(way, -drinkEdge(to, back), .92);
       if (dot(on, on) > .1) way = on;
-      seen += pass * cloud * sky * .85;
+      // The light that the cloud sends on came down and in through the drink, and has its colour.
+      vec3 core = p + r * .5 * (at.x + at.y);
+      float under = max(0., drinkSurface.x + dot(drinkSurface.yz, core.xz) - core.y), aside = max(0., drinkWall(core.y) - length(core.xz));
+      seen += pass * cloud * sky * .85 * exp(-drinkTake * (.006 + .6 * min(under, aside) + .4 * max(under, aside)));
       pass *= 1. - cloud;
       p += r * at.y;
       r = drinkSpin(drinkIceTurn[block], way);

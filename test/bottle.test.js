@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, Mesh, Raycaster, Vector3 } from 'three'
+import { Box3, Color, Mesh, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pixelRows } from '../ci/pixels.js'
@@ -395,6 +395,29 @@ test('radius changes the body independently of the bore, closure, wall and paper
   for (const bad of [{ radius: .05 }, { shape: 'can', radius: .04 }, { radius: NaN }, { radius: '.033' }, { optics: 'blur' }]) {
     assert.throws(() => bottle(bad), RangeError)
   }
+})
+
+// Eleven whiskies in glasses, lit by day or by lamps, in Open Images: 23 to 42 degrees of hue, 30 in the middle (issue 467).
+const hueOf = ([r, g, b]) => { const [x, y, z] = new Color(r, g, b).convertLinearToSRGB().toArray(); return 60 * (y - z) / (x - z) }
+test('whisky and lager are golden to amber at the foot and deep in the drink, and brown glass makes them dark', () => {
+  const look = (options, part = 'Liquid') => {
+    const { material, geometry } = bottle(options).root.getObjectByName(part), { color } = geometry.attributes, tone = []
+    for (let i = 0; i < color.count; i++) tone.push([0, 1, 2].map(k => color.array[color.itemSize * i + k] * material.color.toArray()[k]))
+    return { material, color, tone: tone.sort((a, b) => a[0] - b[0]) }
+  }
+  for (const liquid of ['amber', 'gold']) for (const optics of ['transmission', 'alpha']) {
+    const { tone } = look({ shape: 'malt', glass: 'clear', liquid, optics, level: .8 })
+    for (const c of [tone[0], tone.at(-1)]) assert.ok(hueOf(c) > 23 && hueOf(c) < 42, `${liquid} ${hueOf(c)}`)
+    assert.ok(look({ glass: 'amber', liquid, optics }).tone.at(-1)[0] < .5 * tone.at(-1)[0], 'darker in brown glass')
+  }
+  // Gin is seen by its surface alone: a line where the glass shows solid things only, a faint body where it blends.
+  const line = look({ shape: 'malt', glass: 'clear', liquid: 'clear', level: .8 }), thin = look({ shape: 'malt', glass: 'clear', liquid: 'clear', optics: 'alpha', level: .8 })
+  assert.equal(line.color.itemSize, 4)
+  assert.ok(line.material.alphaTest === .5 && [...line.color.array].filter((a, i) => i % 4 === 3 && a >= .5).length < line.color.count / 3)
+  // The line stays thin however far below it the next ring lies.
+  const { array } = line.color, most = [...array].filter((a, i) => i % 4 === 3 && a >= .5 && a < .9)
+  assert.ok(most.length && most.every(a => a < .52))
+  assert.ok(thin.material.transparent && thin.material.opacity < .3)
 })
 
 test('the saved whisky bottle has a rounded triangular section, inset drink and blended glass', async () => {

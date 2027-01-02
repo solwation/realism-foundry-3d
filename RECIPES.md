@@ -763,6 +763,9 @@ along the facets. A full wrap always covers the new circumference.
 
 Choose `glass` from amber (default), clear, olive, green or blue. Cans
 are opaque aluminium. `liquid` is gold (default), amber, red, straw or clear.
+Gold is a lager and amber a whisky, golden at the foot and deeper above. In
+amber glass both turn dark brown, as in a full beer bottle. Clear is gin or
+water: one sees its surface, and with `optics: 'alpha'` a faint body too.
 `level` is the estimated fraction left by volume, from 0 (omit `Liquid`) to
 1 (default, filled below the closure). The surface stays level in the
 upright model. The tint and meniscus use PBR materials and vertex colours.
@@ -2389,7 +2392,7 @@ with the glass or cup around it. Base centre at the origin, +Y up, metres.
 
 ```sh
 npm run make -- drink beer.glb '{"glass":"beerMug","colour":"#e4a826","foam":0.02}'
-npm run make -- drink whisky.glb '{"glass":"tumbler","colour":"#a8500a","top":"none","fizz":0,"ice":3}'
+npm run make -- drink whisky.glb '{"glass":"tumbler","colour":"#c26c11","top":"none","fizz":0,"ice":3}'
 npm run make -- drink cappuccino.glb '{"glass":"cappuccino","colour":"#2a1108","top":"rosetta"}'
 npm run make -- drink irish.glb '{"glass":"irish","colour":"#1a0a05","top":"cream","fizz":0}'
 ```
@@ -2398,7 +2401,7 @@ npm run make -- drink irish.glb '{"glass":"irish","colour":"#1a0a05","top":"crea
 | --- | --- | --- | --- |
 | glass | default | a glass or a cup | |
 | height | its own | 0.04–0.5 | Scales the glass and the level. Foam, ice and bubbles keep their size. |
-| colour | #de9720 | `#rrggbb` | The colour through a full glass. A thin layer is paler. `beerColour(ebc)` gives one from an EBC number. |
+| colour | #de9720 | `#rrggbb` | The colour through a full glass. A thin layer is paler. `beerColour(ebc)` gives one from an EBC number. It also suits spirits from a cask: beside photographs, about 12 fits a pale whisky and 20 an ordinary one. |
 | haze | 0 | 0–1 | From clear to cloudy |
 | volume | none | 60–1000 | Millilitres served. Scales the glass so that they fit with their foam, and fills it to there, as `pourGlassFor` does. For a glass, in place of `height`. |
 | fill | 1 | 0.05–1 | Share of the usual level, foam included |
@@ -2431,7 +2434,7 @@ lets the light bend through the drink and its ice, and returns one update for ea
 
 ```js
 import { drink } from './src/realism-foundry-3d/drink.js'
-const { root, live } = drink({ glass: 'tumbler', colour: '#a8500a', top: 'none', fizz: 0, ice: 3 })
+const { root, live } = drink({ glass: 'tumbler', colour: '#c26c11', top: 'none', fizz: 0, ice: 3 })
 const update = live({ detail: phone ? 'light' : 'full' })
 scene.add(root)
 // Every frame, with a clock in seconds:
