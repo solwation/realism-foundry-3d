@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { Worker } from 'node:worker_threads'
 import { Box3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
@@ -58,6 +59,26 @@ test('the same seed gives the same tree, also in steps', () => {
   assert.ok(pauses > 20, `${pauses} pauses`)
   assert.deepEqual(dataOf(drain(treeSteps(options))), whole)
   assert.notDeepEqual(tree({ ...options, seed: 8 }).skeleton, tree(options).skeleton)
+})
+
+test('a worker grows the same tree without three.js', async () => {
+  const seen = new Set(), look = file => {
+    if (seen.has(file)) return
+    seen.add(file)
+    for (const [, name] of readFileSync(new URL('../src/' + file, import.meta.url), 'utf8').matchAll(/from '([^']+)'/g)) { assert.match(name, /^\.\//, `${file} imports ${name}`); look(name.slice(2)) }
+  }
+  look('tree-parts.js')
+  const options = { species: 'birch', detail: 'far', season: 'autumn', seed: 7 }
+  const worker = new Worker(`import { workerData as w, parentPort } from 'node:worker_threads'
+    const { treeParts } = await import(w.from), { drain } = await import(new URL('steps.js', w.from))
+    parentPort.postMessage([drain(treeParts(w.options)), drain(treeParts({ ...w.options, pictures: false }))])`, { eval: true, execArgv: ['--input-type=module'], workerData: { from: new URL('../src/tree-parts.js', import.meta.url).href, options } })
+  const [made, bare] = await new Promise((done, failed) => worker.on('message', done).on('error', failed)), whole = tree(options)
+  assert.deepEqual(made.wood.position, whole.wood.geometry.attributes.position.array)
+  assert.deepEqual(made.leaves.color, whole.leaves.geometry.attributes.color.array)
+  assert.deepEqual(made.twigs.pixels, whole.leaves.material.map.image.data)
+  assert.deepEqual(made.skeleton, whole.skeleton)
+  assert.deepEqual(bare.leaves, made.leaves)
+  assert.equal(bare.twigs, undefined)
 })
 
 test('a tree grows by its settings', () => {

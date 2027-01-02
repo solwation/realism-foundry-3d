@@ -1,7 +1,6 @@
 // The shape of a broadleaf tree, as plain numbers in metres: a skeleton that grows towards points
 // in the crown that its species has, and the places on its twigs where leaves sit.
-import { noise } from './noise.js'
-import { random } from './fur.js'
+import { noise, random } from './noise.js'
 
 const { abs, atan2, cos, hypot, max, min, PI, pow, sin, sqrt } = Math
 

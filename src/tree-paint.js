@@ -1,6 +1,5 @@
 // What a tree is painted with: a picture of its twigs with leaves, and its bark, as pixels.
-import { random } from './fur.js'
-import { noise } from './noise.js'
+import { noise, random } from './noise.js'
 import { clamp, lerp, smooth } from './tree-shape.js'
 
 const { abs, ceil, cos, floor, hypot, max, min, PI, round, sin, sqrt } = Math

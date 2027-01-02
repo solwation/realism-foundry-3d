@@ -5563,7 +5563,7 @@ const { root, wood, leaves, skeleton, crown } = tree({ species: 'oak', season: '
 | `seed` | Another tree of the same species |
 | `detail` | `full` (default) near the viewer, `light` from about 15 m, `far` from about 50 m, `distant` from about 100 m: some 300 triangles a tree |
 
-Every level and season of a seed has the same limbs, so one can take over from another and a tree
+`far` and `distant` share their pictures. Every level and season of a seed has the same limbs, so one can take over from another and a tree
 only changes its clothes through the year. Each tree is two draws.
 
 | A 10 m maple | Wood | Leaves | Pictures, leaves and bark |
@@ -5576,6 +5576,9 @@ only changes its clothes through the year. Each tree is two draws.
 An oak has the most wood: 18,000, 3,900, 520 and 150. The first tree of a species also paints its pictures
 and takes one to two seconds at full, half a second at light. The next ones take 0.05–0.25 seconds.
 `treeSteps(options, spent)` spreads that over frames and returns the same tree, as [for a dog](#move-a-dog).
+`treeParts(options, spent)` in `tree-parts.js` gives the same tree as plain arrays and pixels. Neither it nor
+what it imports needs three.js, so a worker can grow a whole wood while the page goes on, and send the
+arrays over without copying them. `levels` and `seasons` there hold the numbers for your own materials.
 
 For a street or a wood, make a few seeds of each species once and place them as instances of
 `wood.geometry` and `leaves.geometry`, turned and scaled a little. The leaves' picture is almost
