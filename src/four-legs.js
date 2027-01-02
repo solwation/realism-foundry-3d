@@ -199,7 +199,8 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
     const x = position[3*i], y = position[3*i + 1], z = position[3*i + 2], ax = Math.abs(x)
     let best = Infinity, part
     for (let q = starts[i]; q < starts[i + 1]; q++) { const d = Math.abs(parts[lists[q]].d(ax, y, z)) + (b.fluff && parts[lists[q]].region === 'gum' ? .3 : 0); if (d < best) { best = d; part = parts[lists[q]] } }
-    const region = owner[i] = part.region, p = places[i] = survey(x, y, z, region)
+    // Where the leather of the nose has faded, the coat begins.
+    const region = owner[i] = part === nosePart && part.shield && part.d(ax, y, z) > .05*frame.R ? 'muzzle' : part.region, p = places[i] = survey(x, y, z, region)
     // A coarse skin carries the mean of the thin lines around each vertex, not whichever it happens to hit.
     let c = thin ? meanOf(x, y, z, region, paint(p)) : paint(p)
     const over = (to, k) => { if (k > 0) c = c.map((v, n) => mix(v, to[n], clamp(k))) }
@@ -503,7 +504,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       const E = frame.size.E, side = Math.sign(at.x), [across, along, out] = frame.shell(Math.abs(at.x), at.y, at.z)
       if (out < 0 || along > 2.9 || along < .25 || across < .25 && across > -.72) return
       const inner = across > 0, l = E*(inner ? 1 + 1.5*next() : .5 + .6*next())*(1.15 - .25*along), root = at.clone().addScaledVector(n, -.03)
-      const way = new Vector3(side*(inner ? .5 + .6*next() : -.5 - .4*next()), .75 + .3*next(), .3 + .35*next()).normalize(), tone = (inner ? .8 : .6) + .35*next(), pale = paint({ ...places[v], ear: 1 }).map((q, j) => q*.45 + [.38, .33, .27][j])
+      const way = new Vector3(side*(inner ? .5 + .6*next() : -.5 - .4*next()), .75 + .3*next(), .3 + .35*next()).normalize(), tone = (inner ? .8 : .6) + .35*next(), pale = paint({ ...places[v], ear: 1 }).map((q, j) => q*.45 + (colours.tuft ?? [.38, .33, .27])[j])
       wide.crossVectors(n, way).normalize().multiplyScalar(.02*E*(light ? 2 : 1))
       const tip = root.clone().addScaledVector(way, l)
       for (const [e, k] of [[root.clone().add(wide), .75], [root.clone().sub(wide), .75], [tip, 1.1]]) put(e, n, pale.map(q => q*tone*k), v)
@@ -514,10 +515,12 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       // Behind the front legs and the thighs the hair is long too.
       const fringe = which === 'fore' ? ease(-n.z, .1, .7)*ease(at.y, fore.wrist[1], fore.wrist[1] + 3*T) : which === 'hind' ? ease(-n.z, 0, .5)*ease(at.y, hind.hock[1] - T, hind.hock[1] + 2*T) : 0
       const short = p.leg*(1 - fringe), base = { trunk: 1.65, neck: 1.75*(1 + (b.ruff && !b.young ? .65*ease(-n.y, -.6, .4) : 0)), head: .55 + (kind.lithe ? .8*ease(-p.hz/p.face, -5.4, -1) : 0) + (mane ? 1.25*ease(-p.hz/p.face, -7.2, -2.5)*ease(Math.abs(n.x) - n.y, -.2, .7) : 0) + (b.ruff && p.head ? 1.5*ease(-p.hz/p.face, -5.2, -2)*ease(-p.hy/p.face, -1.6, .2) : 0), ear: .6, fore: 1.3, hind: mane ? 2.1 : 1.65, tail: b.ruff ? 2.3 : 1.65, paw: .5 }[which]*(which === 'head' ? ease(-p.snout, -.4, .3)*.8 + .2 : 1)
-      let l = base*long*S*(b.plush ?? 1)*mix(1, .85, short)*(over ? .88 + .22*next() : .7 + .28*next()), up = free ? .42 + .14*next() : mix(over ? .55 + .15*next() : .82 + .2*next(), .5, short), broad = mane ? 1.25 : 1, pressed = false
+      let l = base*long*S*(b.plush ?? 1)*mix(1, .85, short)*(b.plush ? .84 + .2*next() : over ? .88 + .22*next() : .7 + .28*next()), up = free ? .42 + .14*next() : mix(over ? .55 + .15*next() : .82 + .2*next(), .5, short), broad = mane ? 1.25 : 1, pressed = false
       if (b.lie) up *= b.lie
+      // Plush stands on the cheeks.
+      if (b.plush && p.head) { const back = ease(-p.hz/p.face, -6.6, -4)*(1 - ease(n.y, .2, .7)); up += .32*back; l *= 1 + .4*back }
       // The long hair of the cheeks and the nape is as fine as the rest and lies back.
-      if (kind.lithe && p.head) { const back = ease(base, .6, 1.3); up *= 1 - .3*back; broad *= 1 - .3*back }
+      if (kind.lithe && p.head && !b.plush) { const back = ease(base, .6, 1.3); up *= 1 - .3*back; broad *= 1 - .3*back }
       if (p.tail) { up += .4*outward**2; l *= 1 + .15*ease(p.tailAt, .7, 1); broad *= 1 + .5*outward }
       const side = new Vector3().crossVectors(n, flow), turn = clump*.6 + (next() - .5)*.6, pull = new Vector3()
       const way = flow.clone().multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn))
@@ -548,12 +551,12 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       // The markings are those at the middle of the hair, so that long hairs do not smear the stripes.
       if (long > 1.5 && !p.head) tint(at.clone().addScaledVector(way, .55*l*Math.cos(up)))
       const roll = (next() - .5)*(1.2 + 2*outward)
-      wide.multiplyScalar(Math.cos(roll)).addScaledVector(n, Math.sin(roll)).multiplyScalar((kind.lithe ? .054 : .068)*S*(light ? 1.5 : 1)*(.7 + .6*next())*broad)
+      wide.multiplyScalar(Math.cos(roll)).addScaledVector(n, Math.sin(roll)).multiplyScalar((b.plush ? .042 : kind.lithe ? .054 : .068)*S*(light ? 1.5 : 1)*(.7 + .6*next())*broad)
       // Lit like the skin below it, and a little more from above, as light passes through the tips.
       const tone = 1 + .08*clump + .2*(next() - .5), lit = n.clone(), deep = n.clone()
       if (!free || kind.lithe && p.head && l > 1.2) { lit.y += .45; deep.y += .15; deep.normalize() }
       for (const s of [1, -1]) put(root.clone().addScaledVector(wide, s), deep, own.map(q => q*tone*.8), v)
-      put(tip, lit.normalize(), own.map(q => q*tone*1.1), v, mane && p.tail ? v : under(tip, v)) // on a curled tail the hair stands off the bend
+      put(tip, lit.normalize(), own.map(q => q*tone*(colours.tips ?? 1.1)), v, mane && p.tail ? v : under(tip, v)) // on a curled tail the hair stands off the bend
     }
   }
 
@@ -664,7 +667,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
         if (j) for (const a of [0, 1, 2]) { const c = (a + 1) % 3, q = start + 3*j; I.push(q - 3 + a, q - 3 + c, q + c, q - 3 + a, q + c, q + a) }
       }
     }
-    const length = (b.young ? 5 : 7)*H*(bald ? .32 : 1)
+    const length = (b.young ? 5 : 7)*H*(bald ? .32 : b.head.whiskers ?? 1)
     for (const s of [1, -1]) {
       for (let row = 0; row < (light ? 2 : 4); row++) for (let k = 0; k < (light ? 3 : 4); k++) {
         // A bare cat has few whiskers, and most of them are broken.

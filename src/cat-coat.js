@@ -17,7 +17,7 @@ export const coats = {
   tuxedo: { ...pink, rim: 0x2a1f1d, eye: 0x94a33c, base: 0x151314, layers: white },
   grey: { ...dark, nose: 0x4b474b, eye: 0x9aa348, base: 0x70757b, layers: [['belly', 0x868a8e, .6], ['stripes', 0x5d6268, .25]] },
   'grey-and-white': { ...pink, eye: 0xa7a041, base: 0x70757b, layers: [['stripes', 0x5d6268, .3], ...white] },
-  blue: { ...dark, nose: 0x4b4b55, eye: 0xc47722, base: 0x74777d, layers: [['belly', 0x83868b, .5]] },
+  blue: { ...dark, nose: 0x4b4b55, eye: 0xc47722, pinna: 0x8f7b7a, base: 0x70757d, tips: 1.5, tuft: [.26, .26, .28], layers: [['belly', 0x858a91, .5], ['cheeks', 0x888d94, .5], ['lips', 0x91959b, .5]] },
   white: { ...pink, eye: 0x6f9fc6, base: 0xefebe3, layers: [] },
   cream: { ...pink, eye: 0xbf7c27, base: 0xe2cba4, layers: [['back', 0xd3b385, .6], ['belly', 0xf1e6cf], ['chest', 0xefe2c8, .8], ['lips', 0xf3ead8]] },
   calico: { ...pink, eye: 0xb0902f, base: 0x1a1615, layers: [['patches', 0x9f6740], ...white, ['saddle', 0xf1ede5]] },

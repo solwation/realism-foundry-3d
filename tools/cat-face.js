@@ -4,11 +4,12 @@ import { pathToFileURL } from 'node:url'
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { cat } from '../src/cat.js'
 
-/** Averages over upright portraits in the Oxford-IIIT Pet set, as measured for issues #433, #436 and #440. `rise` is the height of the
+/** Averages over upright portraits in the Oxford-IIIT Pet set, as measured for issues #433, #436, #437 and #440. `rise` is the height of the
  * ear tips over the eyes of four house cats (COCO 2017: 1.41, 1.43, 1.44 and 1.58), as measured for issue #435. */
 export const portraits = {
   shorthair: { eye: .44, face: 2.31, ears: 2.56, rise: 1.47, nose: .69 },
   siamese: { eye: .38, face: 2.24, ears: 2.43, nose: .7 },
+  british: { eye: .36, face: 2.57, ears: 2.38, nose: .49 }, // British Shorthair 111, 119, 128 and 135, issue #437
   persian: { eye: .37, ears: 2.54, nose: .28 }, // the coat hides the width of the face
   // Sphynx 82, 116, 173, 252, 125 and 40 of that set, for issue #441: eye .39 .36 .37 .42 .40 .41, face 1.64 1.69 1.65 1.84 1.79 1.69,
   // ears 2.72 2.41 2.55 2.17 – 2.27, rise 1.49 1.72 1.41 1.56 – 1.52, nose .63 .74 .53 .49 .59 .62.
