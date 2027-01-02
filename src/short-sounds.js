@@ -115,13 +115,33 @@ export const shorts = {
   },
   'duck-call'(samples, rate, random, at, vary, { voice, pitch }) {
     const female = voice === 'female'
-    const { noise, tone } = calls(samples, rate, random, at, female ? .32 : .19)
-    const seconds = female ? .19 : .17
-    for (let i = 0; i < (female ? 4 : 2); i++) {
-      const start = i * (female ? .24 : .12), level = 1 - i * (female ? .19 : .18)
-      const scale = pitch * (1 - .04 * i)
-      tone(start, seconds, (female ? 440 : 155) * scale, (female ? 270 : 105) * scale, .22 * level, 'saw')
-      noise(start, seconds, (female ? 950 : 650) * pitch, female ? 2.5 : 1.1, (female ? .45 : .6) * level, .018)
+    // Short bouts only. Leave room between the notes and keep the last tail
+    // inside the host's slot, even when the female gives four calls.
+    const count = (female ? 2 : 1) + Math.floor(random() * (female ? 3 : 2))
+    const pace = female ? Math.min(.38, .68 / (count - 1)) : .18
+    const base = (female ? 340 : 145) * pitch * vary()
+    let start = 0
+    for (let i = 0; i < count; i++) {
+      const offset = Math.round((at + start) * rate)
+      const seconds = (female ? .17 : .15) * vary()
+      const level = (female ? .042 : .032) * .76 ** i
+      const hz = base * (1 - .04 * i) * vary()
+      const bill = new Filter(rate, 'bandpass', (female ? 1050 : 680) * pitch * vary(), female ? 2 : 1)
+      let phase = 0, jitter = 1
+      for (let j = 0; j < seconds * rate; j++) {
+        const u = j / (seconds * rate)
+        phase += hz * jitter * (.95 + .24 * smooth(u / .22) - .42 * u) / rate
+        if (phase >= 1) {
+          phase--
+          jitter = 1 + (random() - .5) * (female ? .065 : .45)
+        }
+        const reed = Math.sin(TAU * phase) + .58 * Math.sin(2 * TAU * phase)
+        const air = (random() * 2 - 1) * (female ? .5 : 1.15)
+        const call = bill.step(reed + air) + (female ? .32 : .15) * reed
+        const env = smooth(u / .1) * smooth((1 - u) / .52) * (1 - .55 * u)
+        samples[offset + j] += level * call * env
+      }
+      start += pace * (.9 + .18 * random())
     }
   },
   'duck-wings'(samples, rate, random, at, vary, { water }) {

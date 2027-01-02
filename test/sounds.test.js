@@ -224,24 +224,40 @@ test('ducks fade between calls and splash only on the first wing beats', () => {
     ['duck-call', { voice: 'female' }, .00681, .06662], ['duck-call', { voice: 'male' }, .00396, .047],
     ['duck-wings', { water: false }, .00736, .07035], ['duck-wings', { water: true }, .00862, .09891]
   ]) {
+    const counts = new Set()
     let level = 0, top = 0
     for (let seed = 1; seed <= 16; seed++) {
       const { channels: [x], rate } = sound(kind, options, seed)
       level += loud(x)
       top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
-      if (options.voice === 'female') {
-        const part = rate * .24
-        const calls = [0, 1, 2, 3].map(i => loud(x.subarray(i * part, (i + 1) * part)))
-        assert.ok(calls.every((v, i) => !i || calls[i - 1] > v))
-        assert.ok(loud(x.subarray(.2 * rate, .24 * rate)) < .00001)
+      if (options.voice) {
+        // Count audible notes, allowing their onsets to move between takes.
+        const notes = []
+        let last = -rate
+        for (let j = 0; j < x.length; j++) if (Math.abs(x[j]) > .0001) {
+          if (j - last > .012 * rate) notes.push({ start: j })
+          last = j
+          notes.at(-1).end = j
+        }
+        counts.add(notes.length)
+        assert.equal(x.length, .96 * rate)
+        assert.ok(last < (options.voice === 'male' ? .4 : .94) * rate)
+        for (const [i, note] of notes.entries()) {
+          assert.ok(note.end - note.start > .1 * rate)
+          note.level = loud(x.subarray(note.start, note.end))
+          if (i) {
+            assert.ok(note.start - notes[i - 1].start > .15 * rate)
+            if (options.voice === 'female') assert.ok(note.level < notes[i - 1].level)
+          }
+        }
       }
-      if (options.voice === 'male') assert.equal(loud(x.subarray(.4 * rate)), 0)
       if (options.water) {
         const [dry] = sound(kind, {}, seed).channels
         assert.ok(loud(x.subarray(0, .1 * rate)) > loud(dry.subarray(0, .1 * rate)))
         assert.deepEqual(x.subarray(.3 * rate), dry.subarray(.3 * rate))
       }
     }
+    if (options.voice) assert.deepEqual([...counts].sort(), options.voice === 'female' ? [2, 3, 4] : [1, 2])
     assert.ok(level / 16 > rms * .6 && level / 16 <= rms && top / 16 <= peak)
   }
 })

@@ -466,7 +466,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `kitchen` | `appliance` dishwasher (default), hob, hood, microwave or toaster | steady 20 s loop |
 | `kitchen-cue` | `cue` toaster-pop (default), toaster-down, microwave-ding, microwave-open, microwave-shut, oven-open, oven-shut, fridge-beep or fryer-beep | one 0.9 s slot |
 | `brew` | `seconds` 4–60 (18) | filter coffee with a heater, bubbles and drips |
-| `duck-call` | `voice` female (default) or male, `pitch` 0.7–1.4 | four fading quacks or two low rasps in a 0.96 s slot |
+| `duck-call` | `voice` female (default) or male, `pitch` 0.7–1.4 | two to four fading quacks or one to two quieter rasps in a 0.96 s slot |
 | `duck-wings` | `water` true or false (default) | a falling whistle and three beats, with an optional splash at the start |
 | `cat-meow`, `cat-purr` | `voice` ordinary (default), kitten, trill or rasp, `pitch` 0.7–1.4, purr `seconds` 0.5–15 (4) | a moving vowel or a pulsed breath with optional chirps |
 | `cat-chatter`, `cat-hiss` | `pitch` 0.7–1.4 | a burst of 7–10 clicks or a hiss followed by a low growl |
