@@ -41,7 +41,7 @@ import { drink } from './src/drink.js'
 import { board } from './src/timber.js'
 import { slab } from './src/slab.js'
 import { counterFront, cofferedCeiling } from './src/joinery.js'
-import { bareChestFrom, child, childHeight, clothColours, human } from './src/people.js'
+import { bareChestFrom, child, childHeight, clothColours, human, humanFace } from './src/people.js'
 import { partBox } from './src/merged-figure.js'
 import { fish } from './src/fish.js'
 import { shark } from './src/shark.js'
@@ -261,9 +261,11 @@ function unmount() {
 
 function mount(model, reset = true) {
   parts.clear()
-  player.load(kind, params, model, motion.matches)
-  parts.load(kind, params, model, motion.matches)
-  if (parts.asleep()) player.sleep(standing(kind, params) ? 'Walk' : 'Look around')
+  if (page !== 'sounds') {
+    player.load(kind, params, model, motion.matches)
+    parts.load(kind, params, model, motion.matches)
+    if (parts.asleep()) player.sleep(standing(kind, params) ? 'Walk' : 'Look around')
+  }
   mounted = model
   const old = root
   if (old) scene.remove(old)
@@ -1458,10 +1460,13 @@ async function start() {
     }
   }
 
+  let stopSounds
   function layout(next) {
     page = next
     document.body.classList.toggle('viewer', page === 'viewer')
-    document.body.classList.toggle('page-tools', page === 'tools')
+    document.body.classList.toggle('page-tools', page === 'tools' || page === 'sounds')
+    document.body.classList.toggle('page-sounds', page === 'sounds')
+    $('sounds').hidden = $('voice-play').hidden = page !== 'sounds'
     document.body.classList.toggle('library-home', page === 'library')
     document.body.classList.remove('panel-collapsed')
     $('toggle-panel').ariaExpanded = 'true'
@@ -1480,6 +1485,8 @@ async function start() {
   }
 
   async function navigate(mode) {
+    stopSounds?.()
+    stopSounds = null
     cancelActiveLoad()
     stopWaiting()
     parts.clear()
@@ -1495,6 +1502,32 @@ async function start() {
     photoSkin = null
     let model
     try {
+      if (hash === '#sounds') {
+        layout('sounds')
+        unmount()
+        origin = active = null
+        $('source').hidden = $('model-version').hidden = true
+        $('title').textContent = t('Sounds and voices')
+        setStatus('')
+        const { sounds } = await import('./site/sounds.js')
+        if (current !== visit) return
+        let portrait, face
+        stopSounds = sounds($, speaker => {
+          const preview = speaker.ageGroup === 'child' ? 'child' : speaker.id.startsWith('sv-f') ? 'woman' : 'man'
+          if (preview !== portrait) {
+            kind = preview === 'child' ? 'child' : 'human'
+            params = settings(catalog, kind, kind === 'child' ? {} : { figure: preview === 'woman' ? 0 : 1 })
+            close = true
+            mount(make(options => ({ ...options, skeleton: 'humanoid', expressions: 'live' })))
+            face = humanFace(root)
+            portrait = preview
+          }
+          return speech => { face.set({ speech }); draw() }
+        })
+        $('stage').ariaBusy = 'false'
+        $('title').focus({ preventScroll: true })
+        return
+      }
       model = direct ? readModel(catalog, hash) : null
       const tools = hash === '#tools' || !!wanted || direct && ['tools', 'library'].includes(mode)
       layout(tools ? 'tools' : direct ? 'viewer' : 'library')

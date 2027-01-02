@@ -13,6 +13,7 @@ import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
 import { checkChanges } from './changes.js'
 import { checkAccessible } from './accessible.js'
+import { checkSounds } from './sounds.js'
 import { inspect } from './glb.js'
 import { listen, openKind, preview, revealNavigation, root, covered, tool } from './preview.js'
 
@@ -253,6 +254,8 @@ async function check(browser, base, view) {
       })
       assert.ok(minimum >= 4.5, colorScheme + ' contrast ' + minimum)
     }
+    step = 'Sounds and voices'
+    await checkSounds(home)
     await home.close()
     const initialGlbs = []
     const trackGlb = req => { if (new URL(req.url()).pathname.endsWith('.glb')) initialGlbs.push(req.url()) }
