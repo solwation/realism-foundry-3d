@@ -4801,21 +4801,25 @@ that lands a bird swaps the scales of `Wing_*` and `Folded_*` halfway through.
 | Bird | Bill to tail, perched | Wing span |
 | --- | ---: | ---: |
 | gull | 57 cm | 140 cm |
-| commonGull | 42 cm | 115 cm |
-| crow | 45 cm | 98 cm |
-| jackdaw | 31 cm | 70 cm |
-| magpie | 42 cm | 56 cm |
+| commonGull | 41 cm | 115 cm |
+| crow | 46 cm | 98 cm |
+| jackdaw | 32 cm | 70 cm |
+| magpie | 44 cm | 56 cm |
 | sparrow | 14 cm | 24 cm |
 | blueTit | 11 cm | 19 cm |
-| greatTit | 13 cm | 24 cm |
-| robin | 12 cm | 21 cm |
-| blackbird | 26 cm | 37 cm |
-| pigeon | 30 cm | 66 cm |
-| woodPigeon | 39 cm | 77 cm |
+| greatTit | 14 cm | 24 cm |
+| robin | 13 cm | 21 cm |
+| blackbird | 25 cm | 37 cm |
+| pigeon | 31 cm | 66 cm |
+| woodPigeon | 40 cm | 77 cm |
 | bullfinch | 14 cm | 24 cm |
 | waxwing | 17 cm | 33 cm |
 
-A saved bird is 580–690 kB, most of it pictures. Up to v0.42 it was about 135 kB, with colours in the corners only.
+Heads are measured on photographs of the same species: the eye, the bill and the crown, in shares of the distance from the eye to
+the tip of the bill. `node tools/bird-face.js robin` prints a bird's head beside the photographs' averages. Small birds and corvids
+have a back that runs straight to the crown and a throat that runs from the bill, so they show no neck.
+
+A saved bird is 570–690 kB, most of it pictures. Up to v0.42 it was about 135 kB, with colours in the corners only.
 
 **Updating a host from v0.42 or earlier.** The sizes are now those of real birds, so remove scale factors and measure the height
 again. `bird({ detail: 'full' })` has pictures and no `color` attribute. A host that copies the colours into its own batch asks

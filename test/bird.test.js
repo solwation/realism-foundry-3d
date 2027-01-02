@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, Vector3 } from 'three'
 import { bird, birdColours, birdPaintSteps, birds, birdShape, birdSteps, differ } from '../src/bird.js'
-import { jointNames } from '../src/bird-shape.js'
+import { builds, jointNames } from '../src/bird-shape.js'
+import { birdFace, portraits } from '../tools/bird-face.js'
 import { drain } from '../src/steps.js'
 import catalog from '../catalog.json' with { type: 'json' }
 
@@ -34,6 +35,11 @@ test('the birds are as large as real ones', () => {
   const real = { gull: [[55, 67], [125, 155]], commonGull: [[40, 46], [100, 130]], crow: [[44, 51], [84, 100]], jackdaw: [[30, 34], [64, 73]], magpie: [[40, 51], [52, 62]], sparrow: [[13.5, 16], [21, 25.5]], blueTit: [[10.5, 12], [17, 20]], greatTit: [[12.5, 14.5], [22, 25.5]], robin: [[12, 14.5], [20, 22]], blackbird: [[23.5, 29], [34, 38.5]], pigeon: [[29, 35], [60, 71]], woodPigeon: [[38, 44.5], [68, 80]], bullfinch: [[13.5, 17], [22, 29]], waxwing: [[16, 21], [32, 35.5]] }
   assert.deepEqual(Object.keys(real), species.enum)
   for (const [kind, [long, span]] of Object.entries(real)) for (const [value, [low, high], what] of [[sizeOf(bird({ species: kind, pose: 'perch', ...plain })).z*100, long, 'long'], [sizeOf(bird({ species: kind, ...plain })).x*100, span, 'span']]) assert.ok(value >= low && value <= high, `${kind} ${what} ${value}`)
+})
+
+test('heads have the measures of photographed birds', () => {
+  assert.deepEqual(Object.keys(portraits), Object.keys(builds))
+  for (const species of Object.keys(builds)) { const face = birdFace(species); for (const k in face) assert.ok(Math.abs(face[k]/portraits[species][k] - 1) < .1, `${species} ${k} ${face[k]}`) }
 })
 
 test('the shells are whole, and left and right are alike', () => {

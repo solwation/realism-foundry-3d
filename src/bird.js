@@ -68,7 +68,7 @@ export function* birdSteps({ species = 'gull', plumage = 'usual', pose = 'glide'
   const act = poses[pose], pitch = act.sit ? b.pitch + (act.lean ?? 0) : act.lean ?? 0, gone = .001
   joints.Body.rotation.x = pitch
   // The neck carries the head and keeps the bill level. In flight it stretches forward.
-  const down = act.sit ? 0 : act.legs ? .2 : b.long > 30 ? .5 : .15; joints.Neck.rotation.x = -pitch*.45 + down; joints.Head.rotation.x = -pitch*.55 - down
+  const down = act.sit ? 0 : act.legs ? .2 : b.long > 30 ? .5 : .15; joints.Neck.rotation.x = -pitch*.65 + down; joints.Head.rotation.x = -pitch*.35 - down
   joints.Tail.rotation.x = act.sit ? -(b.lift ?? 0) + Math.max(0, -pitch - .2)*-.5 : act.fan > 1 ? .5 : 0
   joints.Tail.scale.x = act.fan ?? 1
   for (const [side, s] of [['L', 1], ['R', -1]]) {

@@ -1,5 +1,5 @@
 import { bump, clamp, ease, mix, mixed, near, paintSteps, rgb, shingles, spineOn, Ink } from './bird-kit.js'
-import { builds, eyeAt, islands, rowsOf } from './bird-shape.js'
+import { builds, eyeOf, islands, rowsOf } from './bird-shape.js'
 import { noise } from './noise.js'
 import { never } from './steps.js'
 
@@ -11,27 +11,27 @@ const white = 0xf0eee8, black = 0x16171a
  * colour sheen shines on dark feathers, and streak how dark the middle of each feather on the back is.
  */
 const looks = {
-  gull: { back: 0xa3adb5, rump: white, side: white, belly: white, breast: white, head: white, cover: 0xa3adb5, edge: 0xb4bdc4, flight: 0xa0aab2, lane: 0xc6cdd2, tip: black, under: 0xe6e8e8, tail: white, bill: 0xe2b43a, leg: 0xd9a39b, eye: 0xe9d68a, lid: 0xd98a2b },
-  commonGull: { back: 0x8f9ba6, rump: white, side: white, belly: white, breast: white, head: white, cover: 0x8f9ba6, edge: 0xa2adb7, flight: 0x8d99a4, lane: 0xbcc5cc, tip: black, under: 0xe3e6e7, tail: white, bill: 0xc9bd55, leg: 0xa9a85c, eye: 0x33251a, lid: 0xb8473a },
+  gull: { back: 0xa3adb5, rump: white, side: white, belly: white, breast: white, head: white, cover: 0xa3adb5, edge: 0xb4bdc4, flight: 0xa0aab2, lane: 0xc6cdd2, tip: black, under: 0xe6e8e8, tail: white, bill: 0xe2b43a, leg: 0xd9a39b, eye: 0xe9d68a, lid: 0xd98a2b, collar: 5.7 },
+  commonGull: { back: 0x8f9ba6, rump: white, side: white, belly: white, breast: white, head: white, cover: 0x8f9ba6, edge: 0xa2adb7, flight: 0x8d99a4, lane: 0xbcc5cc, tip: black, under: 0xe3e6e7, tail: white, bill: 0xc9bd55, leg: 0xa9a85c, eye: 0x33251a, lid: 0x6b3a33, collar: 5.7 },
   crow: { back: 0x8d8c89, rump: 0x8d8c89, side: 0x97958f, belly: 0x99978f, breast: 0x97958f, head: black, cover: 0x191a1e, edge: 0x26282e, flight: 0x17181b, lane: 0x292b31, tip: black, under: 0x3c3d40, tail: 0x17181b, bill: 0x17181a, leg: 0x1b1c1e, eye: 0x2a1c13, sheen: 0x2f3c5c, gloss: .3 },
   jackdaw: { back: 0x25262a, rump: 0x2a2b2f, side: 0x36373b, belly: 0x3b3c40, breast: 0x34353a, head: 0x17181c, cover: 0x1e1f24, edge: 0x2c2e36, flight: 0x1a1b1f, lane: 0x2d2f36, tip: black, under: 0x45464a, tail: 0x1b1c20, bill: 0x1a1a1c, leg: 0x1e1e20, eye: 0xd6dde0, sheen: 0x38406a, gloss: .35 },
   magpie: { back: 0x131418, rump: 0x2c2d30, side: white, belly: white, breast: 0x131418, head: 0x121317, cover: 0x15202f, edge: 0x1f3350, flight: 0x152a44, lane: 0x28507c, tip: black, under: 0x35363a, tail: 0x10241f, bill: 0x141416, leg: 0x19191b, eye: 0x20140e, sheen: 0x1f6f86, gloss: .6 },
   sparrow: { back: 0x8b6340, rump: 0x85807a, side: 0xa9a197, belly: 0xbdb6aa, breast: 0xa49c93, head: 0x77726c, face: 0xb8b2a8, throat: 0x1d1a18, nape: 0x70401f, cover: 0x80522f, edge: 0xb08a62, flight: 0x53402f, lane: 0xa88257, tip: 0x3d3026, under: 0xa39b91, tail: 0x4c3d30, bill: 0x25211f, leg: 0xa2745e, eye: 0x24160d, streak: .85, bar: white },
   blueTit: { back: 0x7c8b58, rump: 0x84935f, side: 0xd8c763, belly: 0xddd07c, breast: 0xdcca5c, head: 0x4b78ab, face: 0xf2f1ea, throat: 0x1a2a4a, nape: 0x27406f, cover: 0x50739a, edge: 0x6e92b3, flight: 0x465f80, lane: 0x7ba0bb, tip: 0x2a3b52, under: 0xc9cdc6, tail: 0x3a6a9f, bill: 0x2a2b2e, leg: 0x56657a, eye: 0x21140d, bar: white },
-  greatTit: { back: 0x6f7d43, rump: 0x7d8b92, side: 0xcdbc5b, belly: 0xd3c572, breast: 0xd2bf55, head: 0x14171f, face: 0xf3f2ec, throat: 0x14171f, nape: 0x14171f, cover: 0x5f7a91, edge: 0x7f97a8, flight: 0x47566a, lane: 0x8fa3b0, tip: 0x2c333d, under: 0xc4c9c8, tail: 0x45566b, bill: 0x1e1f21, leg: 0x56677d, eye: 0x1e130c, bar: white },
-  robin: { back: 0x75694e, rump: 0x7c6d4d, side: 0xb3a27f, belly: 0xe2dccb, breast: 0xbf6a35, head: 0x6f644b, face: 0xbf6a35, throat: 0xbf6a35, cover: 0x70634a, edge: 0x85775a, flight: 0x5f5340, lane: 0x8c7c5c, tip: 0x473f32, under: 0xb9ad94, tail: 0x66563b, bill: 0x2e2824, leg: 0x6b4a38, eye: 0x1a100a },
+  greatTit: { back: 0x737a3c, rump: 0x7d8b92, side: 0xcdb945, belly: 0xd3c262, breast: 0xd3bc3e, head: 0x14171f, face: 0xf3f2ec, throat: 0x14171f, nape: 0x14171f, cover: 0x5f7a91, edge: 0x7f97a8, flight: 0x47566a, lane: 0x8fa3b0, tip: 0x2c333d, under: 0xc4c9c8, tail: 0x45566b, bill: 0x1e1f21, leg: 0x56677d, eye: 0x1e130c, bar: white },
+  robin: { back: 0x75694e, rump: 0x7c6d4d, side: 0xb3a27f, belly: 0xe2dccb, breast: 0xc8682c, head: 0x6f644b, face: 0xc8682c, throat: 0xc8682c, cover: 0x70634a, edge: 0x85775a, flight: 0x5f5340, lane: 0x8c7c5c, tip: 0x473f32, under: 0xb9ad94, tail: 0x66563b, bill: 0x2e2824, leg: 0x6b4a38, eye: 0x1a100a },
   blackbird: { back: 0x1a1918, rump: 0x1c1b1a, side: 0x1d1c1b, belly: 0x1f1e1d, breast: 0x1b1a19, head: 0x191817, cover: 0x1b1a19, edge: 0x24221f, flight: 0x1a1817, lane: 0x2b2826, tip: 0x161514, under: 0x3c3834, tail: 0x181716, bill: 0xe08f1e, leg: 0x4a382b, eye: 0x1b110b, lid: 0xe08f1e, sheen: 0x3b3a44, gloss: .15 },
   pigeon: { back: 0x8f99a5, rump: 0xe2e4e5, side: 0x85909d, belly: 0x8c97a3, breast: 0x707889, head: 0x555f70, cover: 0xa2acb6, edge: 0xadb6bf, flight: 0x8f99a4, lane: 0xa9b2bb, tip: 0x494f58, under: 0xd9dcde, tail: 0x7c8692, bill: 0x3a3a3d, leg: 0xb5524f, eye: 0xd9762a, sheen: 0x3f7a5a },
   woodPigeon: { back: 0x858c93, rump: 0x8d9aa8, side: 0xa79ba3, belly: 0xb9adb2, breast: 0xb08c97, head: 0x7f8c9c, cover: 0x8b939b, edge: 0x979fa6, flight: 0x6a7078, lane: 0x8d949a, tip: 0x3f4349, under: 0xa9b1b9, tail: 0x7d858d, bill: 0xe0a94a, leg: 0xb8635c, eye: 0xe3dd9c, sheen: 0x5f8f7c },
-  bullfinch: { back: 0x7e838b, rump: white, side: 0xbd6658, belly: 0xbb685a, breast: 0xbf5f50, head: 0x14151a, face: 0xbf5f50, throat: 0x14151a, nape: 0x7e838b, cover: 0x24262c, edge: 0x3a3e48, flight: 0x1d1f25, lane: 0x343a4a, tip: black, under: 0xb7b6b4, tail: 0x191b21, bill: 0x17181a, leg: 0x3a2c27, eye: 0x180f0a, bar: 0xc4c6c8, sheen: 0x3a4570, gloss: .25 },
-  waxwing: { back: 0x8a7264, rump: 0x8d8b8a, side: 0xa58d7e, belly: 0xab9a8d, breast: 0xa98472, head: 0xb0826a, face: 0xbb8a6c, throat: 0x1a1817, nape: 0xa57f6b, cover: 0x7d6a5f, edge: 0x8b776b, flight: 0x232327, lane: 0x3b3a3c, tip: black, under: 0xa59c95, tail: 0x5a5654, bill: 0x232122, leg: 0x1f1c1b, eye: 0x2a140d }
+  bullfinch: { back: 0x7e838b, rump: white, side: 0xc75a44, belly: 0xc55e49, breast: 0xca563f, head: 0x7e838b, cap: 0x14151a, face: 0xca563f, throat: 0xca563f, nape: 0x7e838b, cover: 0x24262c, edge: 0x3a3e48, flight: 0x1d1f25, lane: 0x343a4a, tip: black, under: 0xb7b6b4, tail: 0x191b21, bill: 0x17181a, leg: 0x3a2c27, eye: 0x180f0a, bar: 0xc4c6c8, sheen: 0x3a4570, gloss: .25 },
+  waxwing: { back: 0x8a7c72, rump: 0x8d8b8a, side: 0xa4978c, belly: 0xb0a59b, breast: 0xa69485, head: 0xb58a68, face: 0xc08b64, throat: 0x1a1817, nape: 0xa08672, cover: 0x80746b, edge: 0x8f8379, flight: 0x232327, lane: 0x3b3a3c, tip: black, under: 0xa59c95, tail: 0x5a5654, bill: 0x232122, leg: 0x1f1c1b, eye: 0x2a140d }
 }
 /** How hens and young birds differ. A bird that is not here looks the same. */
 const others = {
   hen: {
     sparrow: { back: 0x86694a, rump: 0x857a6b, side: 0xaea08c, belly: 0xbfb4a2, breast: 0xa99c89, head: 0x7c6b56, face: 0xa3937c, throat: 0xb3a692, nape: 0x7c6b56, cover: 0x85684a, edge: 0xb99d77, bill: 0x8f7a5c, brow: 0xc9b894 },
     blackbird: { back: 0x4b3c2f, rump: 0x4e3f31, side: 0x554638, belly: 0x5d4f41, breast: 0x5f4b3b, head: 0x4a3c30, throat: 0x8a7660, cover: 0x4a3b2e, edge: 0x57483a, flight: 0x41342a, lane: 0x5c4c3d, under: 0x6b5642, tail: 0x3b2f27, bill: 0x6a5233, lid: 0x5b4a39, spot: 0x35281e, gloss: 0 },
-    bullfinch: { back: 0x867a6f, side: 0xa68f7f, belly: 0xab9787, breast: 0xa68c7b, face: 0xa68c7b }
+    bullfinch: { back: 0x867a6f, head: 0x867a6f, nape: 0x867a6f, side: 0xa68f7f, belly: 0xab9787, breast: 0xa68c7b, face: 0xa68c7b }
   },
   young: {
     gull: { back: 0x8d7f6d, rump: 0xcfc6b6, side: 0xb5a996, belly: 0xbdb2a0, breast: 0xb9ad9b, head: 0xc9c0b0, cover: 0x86776a, edge: 0xd0c6b3, flight: 0x5b4f44, lane: 0x8a7c6b, tip: 0x2e2722, under: 0xa99d8b, tail: 0xcfc6b7, band: 0x3a3029, bill: 0x2f2926, leg: 0xb59a90, eye: 0x2a1c13, lid: 0x4b4038, spot: 0x6e5f50, streak: .8 },
@@ -47,27 +47,50 @@ export const differ = { hen: Object.keys(others.hen), young: Object.keys(others.
 /** The plumages of a species. */
 export const plumagesOf = species => plumages.filter(name => name === 'usual' || differ[name].includes(species))
 
-/** What only one species has, drawn over the rest of its body. h goes from the nape (−2) to the bill (2) and v from the crown (0) to the chin (1). */
+/** What only one species has, drawn over the rest of its body. h goes from the nape (−2) to the bill (3) and v from the crown (0) to the chin (1).
+ * x and y are measured from the eye, forward and down, in heights of the head, and m is how far down from the line through the eye and the bill. */
 const marks = {
+  // A gull in its first winter: brown streaks on the head and the neck, closest round the eye.
+  gull: ({ ink, row, v, n, x, y, young }) => { if (young) ink.over(rgb(0x7d6d5b), ease(row, 5.5, 7)*(1 - ease(v, .6, .85))*(.16 + .5*ease(noise(row*3.2, v*34, 7) + .4*n, .1, .8) + .35*(1 - ease(Math.hypot(x, 1.3*y), .1, .26)))) },
+  commonGull: ({ ink, row, v, n, x, y, young }) => { if (young) ink.over(rgb(0x85776a), ease(row, 5.5, 7)*(1 - ease(v, .55, .8))*(.1 + .45*ease(noise(row*3.2, v*34, 7) + .4*n, .2, .9) + .3*(1 - ease(Math.hypot(x, 1.3*y), .1, .26)))) },
   crow: ({ ink, P, row, v, n }) => { ink.over(P.head, ease(row + .5*n + 1.5*ease(v, .55, .95), 7.3, 8)); ink.shine(.3*ease(row, 7, 8)) },
-  jackdaw: ({ ink, h, row, v, n }) => { const c = rgb(0x8d9096); ink.over(c, .8*near(row + .25*n, 7.5, 10.1, .5)*ease(v, .1, .3)*(1 - ease(v, .7, .9))); ink.over(c, .6*(1 - ease(v, .2, .5))*near(h, -2.6, -.9, .35)) },
-  magpie: ({ ink, P, row, v, n }) => { const pale = near(row + .15*n, 1.7, 5.9, .25)*ease(v + .04*n, .44, .5); ink.over(P.belly, pale); ink.dull(pale) },
-  sparrow: ({ ink, P, h, v, n, row, hen }) => {
+  jackdaw: ({ ink, row, v, n, x, y }) => {
+    // Grey from just behind the eye, over the ear and the nape, round a black cap, face and throat.
+    const grey = near(row + .25*n, 7.1, 13, .5)*(1 - ease(x + .03*n, -.2, -.08))*ease(y + .35*x + .02*n, -.36, -.26)*(1 - ease(v + .02*n, .62, .8))
+    ink.over(rgb(0x8b8f97), .85*grey); ink.over(rgb(0xa7abb2), .5*grey*bump(x + .32, .14)*ease(y, -.05, .2)); ink.dull(.8*grey)
+  },
+  magpie: ({ ink, P, row, v, n }) => { const pale = near(row + .15*n, 2.9, 5.9, .25)*ease(v + .03*n, .44, .5); ink.over(P.belly, pale); ink.dull(pale); ink.over(P.breast, 1 - ease(row + .15*n, 1.9, 2.3)) },
+  sparrow: ({ ink, P, h, v, n, row, hen, x, y, m }) => {
     if (hen) { ink.over(P.brow, .8*near(h, -1.2, .9, .3)*bump(v - .29, .05)); ink.over(P.head, .7*near(h, -1.4, .9, .3)*bump(v - .42, .05)); return }
     // A grey cap, chestnut from the eye to the nape, pale cheeks and a black bib.
-    ink.over(P.nape, .95*near(h, -2.4, .5, .3)*bump(v - .3, .1)); ink.over(rgb(black), .9*ease(h, .1, .5)*bump(v - .42, .07)); ink.over(P.throat, ease(v + .02*n, .69, .74)*ease(h, -.9, .1)); ink.over(P.throat, .85*ease(v + .04*n, .76, .84)*near(row + .3*n, 6.7, 11, .5))
+    ink.over(P.nape, .95*ease(v + .01*n, .13, .22)*(1 - ease(x + .03*n, -.06, .08))*ease(h, -3.2, -2.4)*near(y + .25*x + .02*n, -.3, .1 - .25*ease(-x, .3, .7), .04)); ink.over(rgb(black), .92*ease(x, -.02, .06)*bump(m, .075)); ink.over(rgb(white), .6*bump(Math.hypot(x + .17, y + .07), .035))
+    ink.over(P.throat, ease(v + .02*n, .74, .8)*ease(x, -.12, .06)); ink.over(P.throat, .9*ease(v + .05*n + .05*noise(row*9, v*30, 4), .8, .86)*near(row + .3*n, 6.6, 12, .5))
   },
-  blueTit: ({ ink, P, h, v, n }) => {
-    const w = rgb(white); ink.over(w, near(h, -1.8, 2.3, .2)*bump(v - .29, .055)); ink.over(w, ease(h, 1.25, 1.6)*(1 - ease(v, .3, .4)))
-    ink.over(P.throat, .95*near(h, -2, 2.2, .2)*bump(v - .41, .035)); ink.over(P.throat, near(h, -2.9, -1.75, .2)*ease(v, .22, .34)); ink.over(P.throat, ease(v + .02*n, .87, .92)*ease(h, -2.6, -1.9))
+  blueTit: ({ ink, P, row, h, v, n, m }) => {
+    // A blue cap with a white band round it, a dark line through the eye and a dark collar that meets a small bib.
+    const w = rgb(white); ink.over(w, near(h, -2.1, 3, .2)*near(m + .01*n, -.25, 1.4, .03)*ease(row, 9.3, 9.8)); ink.over(w, .9*ease(h, 1.9, 2.3)*(1 - ease(v, .3, .4)))
+    ink.over(P.throat, .95*near(h, -2.1, 2.8, .2)*bump(m, .05)); ink.over(P.throat, near(row + .1*n, 7.9, 9.3, .25)*ease(v, .2, .32)); ink.over(P.throat, ease(v + .02*n, .86, .9)*ease(row, 7.8, 8.2))
   },
-  greatTit: ({ ink, P, row, h, v, n }) => { ink.over(P.throat, near(h, -3, -1.75, .22)*ease(v, .2, .36)); ink.over(P.throat, near(row, 2, 8.6, .4)*ease(v + .015*n, .9, .935)); ink.over(rgb(white), .6*near(h, -3.6, -2.6, .3)*bump(v - .08, .07)) },
-  robin: ({ ink, P, h, v, row, n, young }) => { if (young) return; const on = near(row + .3*n, 5.7, 13.5, .5)*ease(v + .02*n - .16*ease(h, .3, 1.8) - .1*(1 - ease(row, 6, 8)), .4, .46); ink.over(rgb(0x8c9093), .55*ease(row, 5.6, 7)*bump(v - .39 + .1*ease(h, .5, 1.6), .06)); ink.over(P.breast, on) },
-  blackbird: ({ ink, P, v, row, h, usual }) => { if (!usual) ink.over(P.throat, .75*ease(v, .78, .9)*near(row, 8, 13.4, .4)); else ink.over(P.head, 0*h) },
+  greatTit: ({ ink, P, row, h, v, n, x, y, m }) => {
+    // All the head is black but for the cheek, which begins under the eye, and a pale spot on the nape. A narrow collar under the cheek leads to the band on the breast.
+    ink.over(P.breast, ease(row, 6, 6.6)*ease(m, .1, .2)*ease(v, .42, .5)); ink.over(P.throat, ease(x + .05*n + .2*y, -.66, -.56)*ease(row, 6.9, 7.3)*(1 - ease(m + .03*n, .6, .68))); ink.over(rgb(white), near(x + .02*n, -.5 + .3*Math.abs(y - .2), .34, .035)*near(m + .015*n, .09 - .1*ease(-x, .1, .4), .44 - .5*Math.max(0, x) - .2*ease(-x, .15, .5), .03))
+    ink.over(P.throat, Math.max(near(row, 2, 12, .4)*ease(v + .015*n, .9, .935), ease(v + .015*n, .78, .83)*(1 - ease(m + .03*n, .72, .84))*ease(row, 6.9, 7.3))); ink.over(rgb(white), .6*near(h, -3.8, -3, .3)*bump(v - .08, .07))
+  },
+  robin: ({ ink, P, v, row, n, young, x, y }) => {
+    if (young) return
+    // Orange from the breast over the cheek and the forehead, with a grey edge. The eye sits at its upper rim.
+    const low = row < 8.6 ? ease(v + .02*n - .1*(1 - ease(row, 6, 8)), .44, .5) : Math.max(ease(y + .02*n, -.02, .05)*ease(x, -.42, -.3), ease(x + .5*Math.min(0, y + .1) + .02*n, .1, .18)), far = row < 8.6 ? v - .42 : y + .06
+    ink.over(rgb(0x8c9093), .6*ease(row, 5.6, 7)*(1 - ease(x, .05, .2))*bump(far, .1)); ink.over(P.breast, near(row + .3*n, 5.7, 14.5, .5)*low)
+  },
+  blackbird: ({ ink, P, v, row, usual }) => { if (!usual) ink.over(P.throat, .75*ease(v, .78, .9)*near(row, 8, 13.4, .4)) },
   pigeon: ({ ink, P, row, v, n }) => { const on = near(row + .3*n, 6.6, 9.9, .5); ink.over(P.sheen, .55*on*ease(v, .15, .4)); ink.over(rgb(0x7a4f86), .6*near(row + .3*n, 6.2, 7.9, .5)*ease(v, .3, .6)); ink.shine(.45*on) },
   woodPigeon: ({ ink, P, row, v, n }) => { const on = near(row + .2*n, 7.4, 9.7, .4); ink.over(P.sheen, .5*on*ease(v, .15, .35)*(1 - ease(v, .6, .8))); ink.shine(.35*on); ink.over(rgb(white), .97*near(row + .12*n, 7.7, 8.7, .2)*near(v + .03*n, .33, .56, .05)) },
-  bullfinch: ({ ink, P, h, v }) => { ink.over(P.throat, ease(h, .75, 1.05)*ease(v, .55, .7)); ink.over(P.throat, ease(h, 1.1, 1.5)) },
-  waxwing: ({ ink, P, row, h, v, n }) => { ink.over(P.throat, .97*near(h, -1.1, 2.3, .25)*bump(v - .38, .055)); ink.over(P.throat, ease(v + .02*n, .78, .84)*ease(h, -.5, .2)); ink.over(rgb(0x9c4a25), .9*(1 - ease(row, 1.1, 2))*ease(v, .6, .75)); ink.over(rgb(white), .5*ease(h, 1.1, 1.6)*bump(v - .6, .07)) }
+  bullfinch: ({ ink, P, row, v, n, x, y, m }) => {
+    // The eye lies inside the black cap, whose edge runs from the chin under the eye to the nape.
+    ink.over(P.face, ease(v, .6, .7)*ease(row, 8, 9)); ink.over(P.cap, Math.max((1 - ease(m + .01*n, .07, .12))*ease(x + .03*n + .4*y, -.72, -.6), ease(x + .02*n, .26, .34)*(1 - ease(m, .3, .4))))
+    ink.over(rgb(white), .9*(1 - ease(row + .2*n, 1.9, 2.9))*ease(v, .6, .75))
+  },
+  waxwing: ({ ink, P, row, h, v, n, x, y, m }) => { ink.over(P.throat, .97*near(x, -.42, .7, .06)*bump(m + .01 + .1*Math.max(0, -x), .1*ease(x, -.6, -.1))); ink.over(P.throat, ease(v + .02*n, .8, .86)*ease(x, .02, .14)); ink.over(rgb(0x9c4a25), .9*(1 - ease(row, 1.1, 2))*ease(v, .6, .75)); ink.over(rgb(white), .5*ease(h, 1.1, 1.6)*bump(v - .6, .07)) }
 }
 
 class Plume extends Ink {
@@ -77,9 +100,9 @@ class Plume extends Ink {
 }
 
 function painters(species, plumage, plain) {
-  const look = { ...looks[species], ...others[plumage]?.[species], ...plain }, P = Object.fromEntries(Object.entries(look).map(([k, v]) => [k, v > 1 && Number.isInteger(v) ? rgb(v) : v])), b = builds[species], spine = spineOn(rowsOf(species)), { long, last } = spine
+  const look = { ...looks[species], ...others[plumage]?.[species], ...plain }, P = Object.fromEntries(Object.entries(look).map(([k, v]) => [k, v > 1 && Number.isInteger(v) ? rgb(v) : v])), b = builds[species], at = eyeOf(species), spine = spineOn(rowsOf(species)), { long, last } = spine, seat = spine.on(at.row, at.turn), root = spine.at(last), slope = (seat[1] - root.y)/(root.z - seat[2])
   for (const [k, from] of [['crown', 'head'], ['face', 'head'], ['throat', 'head'], ['nape', 'head']]) P[k] ??= P[from]
-  const gloss = look.gloss ?? 0, streak = look.streak ?? 0, sheen = P.sheen ?? P.cover, own = { hen: plumage === 'hen' && !!others.hen[species], young: plumage === 'young' && !!others.young[species] }; own.usual = !own.hen && !own.young
+  const gloss = look.gloss ?? 0, collar = look.collar ?? 8.3, streak = look.streak ?? 0, sheen = P.sheen ?? P.cover, own = { hen: plumage === 'hen' && !!others.hen[species], young: plumage === 'young' && !!others.young[species] }; own.usual = !own.hen && !own.young
   const ink0 = ink => { if (!ink.shine) Object.setPrototypeOf(ink, Plume.prototype) }
   // Feathers are as long as a fifth of the body's height in the middle of the body, and small on the head.
   const size = row => b.deep*(row < 1.5 ? .17 : row < 6 ? .2 : mix(.19, .065, ease(row, 6, 10.2)))*(b.deep > 7 ? .8 : 1), tips = [-1], counts = []
@@ -89,7 +112,7 @@ function painters(species, plumage, plain) {
 
   const body = (ink, u, v) => {
     ink0(ink)
-    const row = u*last, s = spine.share(row)*long, k = 11/Math.max(4, b.deep), f = skin(s, v), n = noise(s*.9*k, v*14, 3), fine = noise(s*6*k, v*70, 8), h = row - 11, head = ease(row + .15*n, 8.3, 9.3), e = f.edge/f.long
+    const row = u*last, p = spine.on(row, v), x = (p[2] - seat[2])/b.head[0], y = (seat[1] - p[1])/b.head[0], m = y - (x > 0 ? slope*x : .08*x), s = spine.share(row)*long, k = 11/Math.max(4, b.deep), f = skin(s, v), n = noise(s*.9*k, v*14, 3), fine = noise(s*6*k, v*70, 8), h = row - 11, head = ease(row + .15*n, collar, collar + 1), e = f.edge/f.long
     ink.set(P.side)
     ink.over(P.belly, ease(v + .04*n, .62, .84)); ink.over(P.breast, ease(row + .3*n, 4.9, 6.3)*ease(v, .3, .44))
     const upper = 1 - ease(v + .025*n, .36, .44); ink.over(P.back, upper)
@@ -100,11 +123,11 @@ function painters(species, plumage, plain) {
     ink.feather(f, mix(mix(b.deep > 6 ? .42 : .3, b.deep > 6 ? .26 : .12, ease(v, .4, .55)), .06, head), .4*(1 - head))
     ink.over(P.nape, head*(1 - ease(v, .42, .52))); ink.over(P.crown, ease(h, -1.9, -1.1)*(1 - ease(v + .015*n, .33, .38))); ink.over(P.face, ease(row + .1*n, 9, 9.6)*ease(v + .015*n, .34, .39)); ink.over(P.throat, ease(row, 8.6, 9.6)*ease(v + .02*n, .74, .82))
     if (gloss) { ink.over(sheen, .5*gloss*ease(noise(s*.4*k, v*5, 9) + .3*n, -1.4, 1.4)); ink.shine(gloss) }
-    marks[species]?.({ ink, P, row, h, v, n, ...own })
+    marks[species]?.({ ink, P, row, h, v, n, x, y, m, ...own })
     // Small soft feathers on the head lie like hairs.
     ink.times(1 + .1*noise(s*3*k, v*80, 5)*(.55 + .45*head) + .05*fine); ink.h += (.5 + .5*head)*.16*noise(s*3*k, v*80, 6)
     // A ring of bare skin round the eye.
-    const ring = Math.hypot((row - eyeAt.row)*(b.head[2]/5), (v - eyeAt.turn)*b.head[0]*1.45)/(b.head[0]*.115); if (P.lid) ink.over(P.lid, .9*near(ring, .8, b.head[0] > 4.5 ? 1.08 : 1.22, .07))
+    if (P.lid) ink.over(P.lid, .9*near(Math.hypot(x, y)/(.5*at.size), .8, 1.2, .05))
   }
   const long1 = ink => { ink.set(P.flight) }
   const barAt = (u, v, at, wide) => bump(u + .1*(v - .5) - at, wide)
@@ -154,8 +177,8 @@ function painters(species, plumage, plain) {
     if (P.band) ink.over(P.band, near(far, .68, .95, .03)); if (species === 'pigeon') ink.over(rgb(0x2b2f36), near(far, .78, .96, .03)); if (species === 'woodPigeon') ink.over(rgb(0x33373d), ease(far, .72, .8))
     if (species === 'greatTit' || species === 'robin') ink.over(w, species === 'robin' ? 0 : .9*ease(side, .84, .88)); if (species === 'waxwing') { ink.over(rgb(black), ease(far, .6, .8)); ink.over(rgb(0xe6c235), ease(far, .88, .91)) }
     if (species === 'magpie') { ink.over(rgb(0x1f5a48), .6*near(far, .15, .8, .1)); ink.over(rgb(0x3d2c6b), .7*near(far, .76, .92, .05)) }
-    ink.times((v < .5 ? 1 : .8)*(1 - .32*bump(Math.abs(r) - 1, .14) - .16*bump(r, .06) + .03*Math.sin(far*240))); ink.h = .3 - .3*r*r; ink.rough = .7
-    if (gloss) { ink.over(sheen, .25*gloss); ink.shine(gloss) }
+    ink.times((v < .5 ? 1 : .8)*(1 - .32*bump(Math.abs(r) - 1, .14) - .16*bump(r, .06) + .03*Math.sin(far*240))); ink.h = .3 - .3*r*r; ink.rough = .92
+    if (gloss) { ink.over(sheen, .25*gloss); ink.shine(.4*gloss) }
   }
   const bill = (ink, u, v) => {
     ink0(ink)
@@ -167,8 +190,8 @@ function painters(species, plumage, plain) {
     ink.h = -.5*bump(v - mouth, .03); ink.rough = .42
   }
   const leg = (ink, u, v) => { ink0(ink); const n = noise(u*30, v*12, 2); ink.set(P.leg); ink.times(1 + .1*n - .16*ease(Math.sin(u*120), .5, .95)*(1 - ease(v, .5, .8))); ink.over(rgb(0x1c1917), .85*ease(u, .93, .97)); ink.h = .2*Math.sin(u*120)*(1 - ease(v, .5, .8)); ink.rough = .55 }
-  const thigh = (ink, u, v) => { ink0(ink); const n = noise(u*9, v*12, 4); ink.set(species === 'magpie' ? P.back : species === 'crow' ? mixed(P.side, P.breast, .35) : mixed(P.side, P.belly, .5)); ink.times(1 + .12*n + .06*noise(u*40, v*40, 2)); ink.over(P.leg, .9*ease(u, .86, .95)); ink.h = .3*n; if (gloss) ink.shine(gloss*.5) }
-  const eye = (ink, u, v) => { ink0(ink); ink.set([.008, .008, .01]); ink.over(P.eye, near(v, .5, .86, .04)); ink.over([.02, .018, .016], ease(v, .86, .93)); ink.rough = .06; ink.h = 0 }
+  const thigh = (ink, u, v) => { ink0(ink); const n = noise(u*9, v*12, 4); ink.set(species === 'magpie' ? P.back : species === 'crow' ? P.head : mixed(P.side, P.belly, .5)); ink.times(1 + .12*n + .06*noise(u*40, v*40, 2)); ink.over(P.leg, .9*ease(u, .86, .95)); ink.h = .3*n; if (gloss) ink.shine(gloss*.5) }
+  const eye = (ink, u, v) => { ink0(ink); ink.set([.01, .01, .012]); ink.over(P.eye, near(v, .36, .69, .03)); const rim = 1 - ease(v, .19, .27); ink.over(P.lid ?? [.02, .018, .016], rim); ink.rough = mix(.06, .6, rim); ink.h = 0 }
   return { body, folded: wing, top: open(false), under: open(true), tail, bill, leg, thigh, eye }
 }
 

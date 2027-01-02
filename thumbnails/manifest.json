@@ -67,7 +67,7 @@
     },
     "examples/blackbird-hen.glb": {
       "thumbnail": "thumbnails/blackbird-hen.webp",
-      "hash": "208d850a1ef9679973345912758b476e"
+      "hash": "acf47b66b9b3db28affa89b15fc666e3"
     },
     "examples/blaster-drum.glb": {
       "thumbnail": "thumbnails/blaster-drum.webp",
@@ -87,7 +87,7 @@
     },
     "examples/blue-tit.glb": {
       "thumbnail": "thumbnails/blue-tit.webp",
-      "hash": "ce1705894457bb3ac973fd0cc3bac198"
+      "hash": "95de278373e801a98ab1e288861ebc4c"
     },
     "examples/board.glb": {
       "thumbnail": "thumbnails/board.webp",
@@ -107,7 +107,7 @@
     },
     "examples/bullfinch.glb": {
       "thumbnail": "thumbnails/bullfinch.webp",
-      "hash": "334c8c73a9efd8ef3d3c5b0738260a60"
+      "hash": "09050cb45a33431b9b1b4860048f7b78"
     },
     "examples/butterfly.glb": {
       "thumbnail": "thumbnails/butterfly.webp",
@@ -291,7 +291,7 @@
     },
     "examples/gull.glb": {
       "thumbnail": "thumbnails/gull.webp",
-      "hash": "1da4180945d67882f83801822285d8c3"
+      "hash": "9e928d7f0fc654c4c704b327cb37f6f2"
     },
     "examples/harbour.glb": {
       "thumbnail": "thumbnails/harbour.webp",
@@ -323,11 +323,11 @@
     },
     "examples/hooded-crow.glb": {
       "thumbnail": "thumbnails/hooded-crow.webp",
-      "hash": "12fae4f723b10e3290dd95e064092fcb"
+      "hash": "6ddf57219d0ebc381c3bcbc509a4004b"
     },
     "examples/house-sparrow.glb": {
       "thumbnail": "thumbnails/house-sparrow.webp",
-      "hash": "376bad85e96b9f3328b44b6a776453c3"
+      "hash": "33087da1827ab37c0c27ca70105c7115"
     },
     "examples/irish-coffee.glb": {
       "thumbnail": "thumbnails/irish-coffee.webp",
@@ -387,7 +387,7 @@
     },
     "examples/magpie.glb": {
       "thumbnail": "thumbnails/magpie.webp",
-      "hash": "768d466f130e41b238f3f34e4aeb3696"
+      "hash": "19c4794bcea3927e53d1886e634e2a34"
     },
     "examples/mallard-drake.glb": {
       "thumbnail": "thumbnails/mallard-drake.webp",
@@ -439,7 +439,7 @@
     },
     "examples/pigeon.glb": {
       "thumbnail": "thumbnails/pigeon.webp",
-      "hash": "27ae8ba02f0808c0c30e5104adb24017"
+      "hash": "7cfc2aca4d070424fe02ebc8410fb302"
     },
     "examples/pony.glb": {
       "thumbnail": "thumbnails/pony.webp",
@@ -471,7 +471,7 @@
     },
     "examples/robin.glb": {
       "thumbnail": "thumbnails/robin.webp",
-      "hash": "9b758dd6a2eacf55107d5c4b25113583"
+      "hash": "c8535669ba4407bb97898798290c70fa"
     },
     "examples/sand-bucket.glb": {
       "thumbnail": "thumbnails/sand-bucket.webp",
