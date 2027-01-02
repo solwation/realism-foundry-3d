@@ -534,7 +534,7 @@ banquette: Häftad väggsoffa | loungeTable: Loungebord | sofa: Soffa eller fåt
 wardrobe: Garderob | chest: Byrå | curtain: Gardin | secretary: Sekretär | loftBed: Loftsäng | bicycle: Cykel | escooter: Elsparkcykel | belongings: Tillhörigheter
 palm: Krukpalm | houseplant: Krukväxt | winter: Vinterpynt | summer: Vår- och sommarpynt | oktoberfest: Oktoberfest | newYear: Nyårspynt | board: Bräda | slab: Golv eller skiva
 counterFront: Barfront | cofferedCeiling: Kassettak | blaster: Skumpilsvapen | blasterGear: Pil, bandolär och glasögon | lightSabre: Ljussabel | sandToys: Sandleksaker
-waterfront: Vid vattnet | tree: Lövträd | shrub: Buske | hedge: Häck | climber: Klätterväxt | weeds: Ogräs | grass: Gräs och äng | waterPlants: Växter i och längs ån | tracks: Spår i snö och gräs | dugTurf: Uppgrävd gräsmatta | human: Människa | child: Barn | fish: Fisk | shark: Haj | pony: Ponny | mussel: Mussla | butterfly: Fjäril
+waterfront: Vid vattnet | tree: Lövträd | shrub: Buske | hedge: Häck | climber: Klätterväxt | weeds: Ogräs | fallenLeaves: Höstlöv | grass: Gräs och äng | waterPlants: Växter i och längs ån | tracks: Spår i snö och gräs | dugTurf: Uppgrävd gräsmatta | human: Människa | child: Barn | fish: Fisk | shark: Haj | pony: Ponny | mussel: Mussla | butterfly: Fjäril
 hedgehog: Igelkott | earthworm: Daggmask | bird: Fågel | squirrel: Ekorre | dog: Hund | cat: Katt | duck: And
 `)
 
@@ -649,7 +649,7 @@ export const kindNames = {
   escooter: 'E-scooter', belongings: 'Belongings', palm: 'Potted palm', houseplant: 'Houseplant', winter: 'Winter decorations', summer: 'Spring and summer decorations',
   oktoberfest: 'Oktoberfest', newYear: 'New Year decorations', board: 'Timber board', slab: 'Floor or slab', counterFront: 'Counter front',
   cofferedCeiling: 'Coffered ceiling', blaster: 'Foam-dart blaster', blasterGear: 'Dart, bandolier and goggles', lightSabre: 'Light sabre',
-  sandToys: 'Sandpit toys', waterfront: 'Waterfront', tree: 'Broadleaf tree', shrub: 'Shrub', hedge: 'Hedge', climber: 'Climbing plant', weeds: 'Weeds', grass: 'Grass and meadow', waterPlants: 'River plants', tracks: 'Tracks in snow and grass', dugTurf: 'Dug-up turf', human: 'Human', child: 'Child', fish: 'Fish', shark: 'Shark',
+  sandToys: 'Sandpit toys', waterfront: 'Waterfront', tree: 'Broadleaf tree', shrub: 'Shrub', hedge: 'Hedge', climber: 'Climbing plant', weeds: 'Weeds', fallenLeaves: 'Fallen leaves', grass: 'Grass and meadow', waterPlants: 'River plants', tracks: 'Tracks in snow and grass', dugTurf: 'Dug-up turf', human: 'Human', child: 'Child', fish: 'Fish', shark: 'Shark',
   pony: 'Pony', mussel: 'Mussel', butterfly: 'Butterfly', hedgehog: 'Hedgehog', earthworm: 'Earthworm', bird: 'Bird', squirrel: 'Squirrel', dog: 'Dog',
   cat: 'Cat', duck: 'Duck'
 }

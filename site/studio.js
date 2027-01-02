@@ -52,6 +52,7 @@ import { mussel } from './src/mussel.js'
 import { grass } from './src/grass.js'
 import { hedge } from './src/hedge.js'
 import { weeds } from './src/weeds.js'
+import { fallenLeaves } from './src/fallen-leaves.js'
 import { savedLeaves } from './src/leaf-light.js'
 import { climber, shrub, tree } from './src/tree.js'
 import { tracks } from './src/tracks.js'
@@ -92,7 +93,7 @@ const canvas = document.querySelector('#stage canvas'), status = $('status')
 const passerby = scaleFigure()
 passerby.visible = false
 const metres = value => `${value.toFixed(1).replace('.', language === 'sv' ? ',' : '.')} m`
-const factories = {houseplant,hedge,grass,weeds,waterPlants,tracks,tree,shrub,climber,clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
+const factories = {houseplant,hedge,grass,weeds,fallenLeaves,waterPlants,tracks,tree,shrub,climber,clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null, places = null
 // A model starts from a saved one, its origin. It is active for as long as nothing in it has been changed.
 let catalog, kind, params, root, active, origin = null, renderer, close = false, photoSkin = null, contextLost = false
@@ -101,7 +102,7 @@ const scene = new T.Scene(), controls = new OrbitControls(camera, canvas)
 
 const animatedKinds = new Set([
   'clock','fridge','cabinet','secretary','wardrobe','escooter','bicycle','lampshade','spotlights','taps','shaker','toolMat','bottle','corkscrew','espresso',
-  'gramophone','bell','chalkboard','dog','cat','duck','blaster','lightSabre','lamp','loftBed','newYear','winter','palm','houseplant','hedge','waterfront','grass','weeds','tracks'
+  'gramophone','bell','chalkboard','dog','cat','duck','blaster','lightSabre','lamp','loftBed','newYear','winter','palm','houseplant','hedge','waterfront','grass','weeds','fallenLeaves','tracks'
 ])
 function hasAnimation(entry) {
   if (entry.kind === 'human' || entry.kind === 'child') return entry.options?.skeleton === 'humanoid'

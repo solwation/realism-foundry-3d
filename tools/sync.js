@@ -68,6 +68,7 @@ const catalog = {
   waterPlants: ['water-plants.js', 'water-plant-shapes.js', 'steps.js', 'grass-parts.js', 'grass-length.js', 'leaf-light.js', 'noise.js'],
   grass: ['grass.js', 'grass-parts.js', 'grass-flowers.js', 'grass-length.js', 'leaf-light.js', 'noise.js'],
   hedge: ['hedge.js', 'hedge-paint.js', 'steps.js', 'tree-paint.js', 'tree-shape.js', 'noise.js', 'sway.js'],
+  fallenLeaves: ['fallen-leaves.js', 'tree-paint.js', 'tree-shape.js', 'leaf-light.js', 'noise.js', 'steps.js'],
   weeds: ['weeds.js', 'weed-parts.js', 'weed-paint.js', 'scatter.js', 'tree-paint.js', 'tree-shape.js', 'grass-parts.js', 'grass-length.js', 'leaf-light.js', 'noise.js', 'steps.js'],
   tree: ['tree.js', 'climber-parts.js', 'scatter.js', 'grass-length.js', 'leaf-light.js', 'tree-parts.js', 'tree-shape.js', 'tree-paint.js', 'noise.js', 'steps.js'],
   dugTurf: ['dug-turf.js', 'noise.js'],

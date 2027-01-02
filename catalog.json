@@ -908,6 +908,18 @@
         "detail":{"enum":["full","light","far"],"default":"full"}
       }
     },
+    "fallenLeaves": {
+      "origin":"the middle of the patch at ground level",
+      "example":{"species":"maple","size":0.6,"age":0.2},
+      "parameters":{
+        "species":{"enum":["mixed","maple","linden","oak","birch","willow","cherry"],"default":"mixed"},
+        "size":{"unit":"m","min":0.2,"max":4,"default":1},
+        "age":{"unit":"ratio","min":0,"max":1,"default":0.4},
+        "density":{"unit":"ratio","min":0.05,"max":3,"default":1},
+        "seed":{"integer":true,"min":0,"max":9999,"default":1},
+        "detail":{"enum":["full","light","far"],"default":"full"}
+      }
+    },
     "weeds": {
       "origin":"the middle of the strip at ground level. It runs along X",
       "example":{"species":"tall","season":"autumn","length":1.2},
@@ -1433,6 +1445,8 @@
     {"name":"Sallow with catkins","path":"examples/shrub-sallow.glb","kind":"shrub","aliases":["thicket","nature","willow"],"options":{"species":"sallow","season":"blossom","height":3}},
     {"name":"Brambles","path":"examples/shrub-bramble.glb","kind":"shrub","aliases":["thicket","nature","blackberry"],"options":{"species":"bramble","height":1.2}},
     {"name":"Wild raspberry","path":"examples/shrub-raspberry.glb","kind":"shrub","aliases":["thicket","nature"],"options":{"species":"raspberry","height":1.4}},
+    {"name":"Fallen leaves","path":"examples/fallen-leaves.glb","kind":"fallenLeaves","aliases":["autumn","leaf","litter","nature"],"options":{"size":0.8,"age":0.3}},
+    {"name":"Fallen maple leaves","path":"examples/fallen-maple.glb","kind":"fallenLeaves","aliases":["autumn","leaf","litter","nature"],"options":{"species":"maple","size":0.8,"age":0.1}},
     {"name":"Nettles","path":"examples/weeds-nettles.glb","kind":"weeds","aliases":["nature"],"options":{"species":"nettle","length":1.2}},
     {"name":"Weeds by a fence","path":"examples/weeds-fence.glb","kind":"weeds","aliases":["nettle","thistle","mugwort","nature"],"options":{"species":"tall","length":2}},
     {"name":"Dry stalks in winter","path":"examples/weeds-winter.glb","kind":"weeds","aliases":["nature"],"options":{"species":"tall","season":"winter","length":2,"density":1.3}},

@@ -6116,6 +6116,51 @@ Heights, shapes, colours and how close they stand are estimates of ordinary Swed
 and flowers are flat pictures on bent cards, so look at a single leaf from half a metre or more. A GLB has no light
 through its leaves.
 
+## Fallen leaves
+
+Sync `fallenLeaves` and import from `fallen-leaves.js`. `fallenLeaves` makes a round patch to look at or save, and
+`leafField` puts leaves on the ground around the camera of a running app. Saved examples are
+`examples/fallen-leaves.glb` and `examples/fallen-maple.glb`.
+
+```js
+const { root, leaves, places } = fallenLeaves({ species: 'maple', size: .6, age: .2 })
+```
+
+| Option | Choices |
+| --- | --- |
+| `species` | `maple`, `linden`, `oak`, `birch`, `willow`, `cherry` or `mixed` (default: maple, linden, birch and oak). In code also shares, `{ oak: 2, birch: 1 }` |
+| `size` | 0.2–4 m across |
+| `age` | 0 is what has just come down, 1 is brown and dry. Leaves differ, so 0.4 has some of each |
+| `density` | Beside 90 leaves on a square metre, 0.05–3 |
+| `seed` | Other leaves in other places |
+| `detail` | `full` (default), `light` from about 2.5 m, `far` from about 6 m |
+
+A blade is folded along its middle, rolled from end to end, and lies with either side up. A maple leaf is 8–14 cm without its
+stalk, and a birch leaf 3.6–6 cm. A patch is one draw. A leaf takes 28–54 triangles in full, 10–28 in `light` and 2 in `far`.
+
+### Leaves in a running app
+
+```js
+const field = leafField({ where: (x, z) => leavesAt(x, z), ground: (x, z) => heightAt(x, z), age: .6 })
+scene.add(field.root)
+// every frame
+field.update(camera)
+```
+
+- `where(x, z)` says how much of the ground they cover, 0–1: more under a crown and along a kerb, none on a swept path.
+  They gather in drifts by themselves. `ground(x, z)` gives the height, and `NaN` where there is none.
+- `near`, `mid` and `far` are where the levels change and where nothing is drawn: 2.5, 6 and 14 m. They thin out on the way,
+  and grow a little to make up for it. Tint the ground itself beyond that.
+- `triangles` is the most that one picture takes, 60,000 by default. When there are more leaves than that, all of them thin out.
+- `lay` is how many new square metres one update may cover with leaves, without limit by default. With 40 the first picture is
+  spread over some fifteen frames.
+- The same seed gives the same leaves when the camera comes back. `refresh({ age })` asks `where` again and may change
+  how brown they are. The field casts no shadows. `cost()` gives the triangles and draws now.
+
+The field is three draws for any mixture. Making it takes about 0.05 s, the first picture 0.1 s, and a picture
+after a metre's walk 5 ms, in Node on a virtual machine. Sizes, colours and how close they lie are estimates, not measured.
+Nothing moves them yet: neither feet nor wind.
+
 ## Plants in and along a river
 
 Sync `waterPlants` and import from `water-plants.js`. `waterPlants` makes a stretch of bank to look at or save, and

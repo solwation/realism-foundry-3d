@@ -72,7 +72,8 @@ twigs.weepingBirch = twigs.birch
 // A weeping tree's hanging shoots: the angle and the length of their leaves, and how many lie along one.
 const curtains = { weepingBirch: { turn: .8, size: .1, leaves: 26 }, willow: { turn: .42, size: .15, leaves: 30 } }
 
-function outline(kind) {
+/** A leaf's whole outline, one half after the other. `toothed` leaves out the small teeth when it is false. */
+export function outline(kind, toothed = true) {
   const { edge, round: soft, teeth } = halves[kind]
   let half = edge
   if (soft) {
@@ -83,7 +84,7 @@ function outline(kind) {
     }
     half.push([1, 0])
   }
-  if (teeth) {
+  if (teeth && toothed) {
     let run = 0
     const long = half.reduce((l, p, i) => i ? l + hypot(p[0] - half[i - 1][0], p[1] - half[i - 1][1]) : 0, 0), fine = []
     for (let i = 1; i < half.length; i++) {

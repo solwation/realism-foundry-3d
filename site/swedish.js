@@ -68,6 +68,8 @@ shrub-young-aspen: Unga aspar på hösten, sly asp buske höst natur
 shrub-sallow: Sälg med videkissar, sly vide buske vår natur
 shrub-bramble: Björnbärssnår, taggar buske natur
 shrub-raspberry: Vilda hallon, hallonsnår buske natur
+fallen-leaves: Höstlöv på marken, löv höst natur
+fallen-maple: Lönnlöv på marken, löv lönn höst natur
 weeds-nettles: Brännässlor, nässlor ogräs natur
 weeds-fence: Ogräs vid ett staket, nässlor tistel gråbo natur
 weeds-winter: Torra stjälkar på vintern, ogräs vinter natur
