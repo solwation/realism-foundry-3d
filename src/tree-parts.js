@@ -14,7 +14,7 @@ export const levels = {
   far: { leaves: 340, shrub: 2.6, cover: 4.8, open: 2.2, folds: 1, fine: .42, thin: .05, sides: [5, 3, 3, 3], picture: 256, bark: 128 },
   distant: { leaves: 110, shrub: 3.2, cover: 4.6, open: 2.6, folds: 1, fine: .42, thin: .09, sides: [4, 3, 3, 3], picture: 256, bark: 128 }
 }
-const summer = { maple: 0x6b8f3a, youngMaple: 0x789b40, linden: 0x76983c, oak: 0x64843a, birch: 0x7e9b46, cherry: 0x6a8c3e, weepingBirch: 0x7e9b46, willow: 0x8a9f50, hazel: 0x7a9a44, dogwood: 0x6f9448, spirea: 0x86a552, barberry: 0x7d3540, rhododendron: 0x4b6c34, youngBirch: 0x7e9f48, youngAspen: 0x84a358, sallow: 0x7b9658, bramble: 0x5f8238, raspberry: 0x7b9a48, ivy: 0x54753a, creeper: 0x6a9440, hydrangea: 0x5f8c3c, wisteria: 0x88a84e }
+const summer = { maple: 0x6b8f3a, youngMaple: 0x789b40, linden: 0x76983c, oak: 0x64843a, birch: 0x7e9b46, cherry: 0x6a8c3e, weepingBirch: 0x7e9b46, willow: 0x8a9f50, hazel: 0x7a9a44, dogwood: 0x6f9448, spirea: 0x86a552, barberry: 0x7d3540, rhododendron: 0x4b6c34, youngBirch: 0x7e9f48, youngAspen: 0x84a358, sallow: 0x7b9658, bramble: 0x5f8238, raspberry: 0x7b9a48, ivy: 0x9cbd4c, creeper: 0x6a9440, hydrangea: 0x5f8c3c, wisteria: 0x88a84e }
 const autumn = { maple: 0xe39a2e, youngMaple: 0xe8862c, linden: 0xe0bc45, oak: 0xa87436, birch: 0xe6bf3c, cherry: 0xd2622f, weepingBirch: 0xe6bf3c, willow: 0xd9c04a, hazel: 0xd9b23e, dogwood: 0xa8403a, spirea: 0xd98a3a, barberry: 0xc0392c, youngBirch: 0xe6bf3c, youngAspen: 0xe5a93a, sallow: 0xc9b04a, bramble: 0x94693a, raspberry: 0xc9a548, creeper: 0xc23324, hydrangea: 0xe0bd4a, wisteria: 0xd8bd4c }
 // Young leaves are yellow-green, but red on a purple barberry. Dogwood has red twigs.
 const young = { barberry: 0xa4483f }, twig = { dogwood: 0xd8443a, bramble: 0x8a4a4c, raspberry: 0xa8764e, youngBirch: 0x6a4438 }
@@ -31,7 +31,11 @@ export const seasons = {
 /** How a species is dressed in a season. An evergreen keeps its leaves, and climbers and most shrubs flower among theirs. */
 export function dressOf(species, season) {
   const { evergreen, stems, climbs } = kinds[species] ?? climbers[species], dress = seasons[season], leafy = dress.flowers && (stems || climbs) && species !== 'hazel'
+  // Wisteria flowers as its leaves come out.
+  if (leafy && species === 'wisteria') return { ...seasons.spring, size: .7, share: .55, colour: dress.colour, towards: undefined, vary: .05, flowers: 0xa9b950 }
   if (leafy) return { ...seasons.summer, colour: dress.colour, vary: .05, flowers: summer[species] }
+  // Ivy's new shoots are bright. Its old leaves are this much darker.
+  if (species === 'ivy') return { ...seasons.summer, old: [.15, .215, .48] }
   if (evergreen) return seasons.summer
   return dress.towards && young[species] ? { ...dress, towards: young[species] } : dress
 }
@@ -111,7 +115,7 @@ function* woodSteps(crown, nodes, level, thin, kind, seed, spent) {
 /** Leaves as small curved cards, each a twig from the picture. */
 export function* leafSteps(crown, sprays, level, season, size, spent) {
   const P = [], N = [], U = [], C = [], I = [], { low, tall } = crown, folds = level.folds
-  for (const { at, along, face, out: away, size: own, stretch = 1, deep, high, cell, hue } of sprays) {
+  for (const { at, along, face, out: away, size: own, stretch = 1, deep, high, cell, hue, fresh = 0 } of sprays) {
     if (spent()) yield
     const half = size*own*.5/sqrt(stretch), long = size*own*stretch, side = cross(face, along), sag = .2*long, first = P.length/3
     const kind = season.bare ? 3 : cell, u0 = (kind & 1)*.5, v0 = (kind >> 1)*.5, flip = hue < .5 ? 1 : -1
@@ -121,7 +125,7 @@ export function* leafSteps(crown, sprays, level, season, size, spent) {
     const under = at[1] + min(0, along[1])*long - Math.abs(side[1])*half - .15*long
     at[1] += max(0, crown.hem - under)
     // Light falls off into the crown and towards its underside.
-    const shade = lerp(1, .45, smooth(.05, .8, deep))*lerp(.84, 1.04, smooth(0, .8, high)), warm = season.vary*(hue*2 - 1)
+    const shade = lerp(1, .45, smooth(.05, .8, deep))*lerp(.84, 1.04, smooth(0, .8, high)), warm = season.vary*(hue*2 - 1), age = season.old?.map(v => lerp(v, 1, fresh)) ?? [1, 1, 1]
     const out = away ?? unit([at[0], (at[1] - low - tall*.32)*.9, at[2]])
     for (let k = 0; k <= folds; k++) {
       const t = k/folds, centre = at.map((v, j) => v + along[j]*long*t + face[j]*sag*(t*.6 - t*t)), bow = folds > 1 ? .1*long*sin(PI*min(1, t + .2)) : 0
@@ -129,7 +133,7 @@ export function* leafSteps(crown, sprays, level, season, size, spent) {
         P.push(...centre.map((v, j) => max(j === 1 ? .02 : -Infinity, v + side[j]*half*s - face[j]*bow*.5)))
         N.push(...unit(out.map((v, j) => v*.75 + face[j]*.45 + side[j]*s*.12 + along[j]*(t - .4)*.25)))
         U.push(u0 + .5*t, v0 + .25 + .25*s*flip)
-        C.push(shade*(1 + warm*.35), shade*(1 - warm*.55), shade*(1 - warm*.3))
+        C.push(shade*(1 + warm*.35)*age[0], shade*(1 - warm*.55)*age[1], shade*(1 - warm*.3)*age[2])
       }
       if (k) { const a = first + 2*k - 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) }
     }

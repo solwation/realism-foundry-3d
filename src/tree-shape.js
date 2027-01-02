@@ -43,7 +43,7 @@ export const climbers = {
   ivy: { reach: .15, twig: .34, hang: .55, cover: 6.5, strands: 5, girth: .018, trails: 2.5, trail: .4, climbs: true, evergreen: true },
   creeper: { reach: .2, twig: .46, hang: .7, cover: 6, strands: 4, girth: .022, trails: 4.5, trail: .8, climbs: true },
   hydrangea: { reach: .27, twig: .4, hang: .15, cover: 6, strands: 4, girth: .026, trails: 1, trail: .3, climbs: true },
-  wisteria: { reach: .28, twig: .6, hang: .5, cover: 5.5, strands: 3, girth: .036, trails: 2.2, trail: .7, clusters: 15, climbs: true }
+  wisteria: { reach: .28, twig: .6, hang: .5, cover: 5.5, strands: 3, girth: .036, trails: 2.2, trail: .7, clusters: 40, climbs: true }
 }
 
 export const clamp = x => min(1, max(0, x)), lerp = (a, b, t) => a + (b - a)*t

@@ -8,12 +8,12 @@ import { never } from './steps.js'
 
 const { ceil, cos, floor, hypot, max, min, PI, round, sin, sqrt } = Math
 
-/** `card` is how large a twig's card is beside the real twig and `fine` its leaves on it, so that a leaf keeps its size. `step` is the metres between rings of a stem. */
+/** `card` is how large a twig's card is beside the real twig and `fine` its leaves on it, so that a leaf keeps its size. `step` is the metres between rings of a stem and `bloom` the share of hanging clusters. */
 export const climberLevels = {
-  full: { card: 1, fine: 1, cover: 1.25, folds: 1, step: .07, sides: 7, strands: 9, picture: 1024, bark: 512 },
-  light: { card: 1.35, fine: .75, cover: 1, folds: 1, step: .13, sides: 4, strands: 4, picture: 512, bark: 256 },
-  far: { card: 1.45, fine: .7, cover: .8, folds: 1, step: .32, sides: 3, strands: 1, picture: 256, bark: 128 },
-  distant: { card: 1.5, fine: .7, cover: .6, folds: 1, step: .9, sides: 3, strands: 1, picture: 256, bark: 128 }
+  full: { card: 1, fine: 1, cover: 1.25, folds: 1, bloom: 1, step: .07, sides: 7, strands: 9, picture: 1024, bark: 512 },
+  light: { card: 1.35, fine: .75, cover: 1, folds: 1, bloom: 1, step: .13, sides: 4, strands: 4, picture: 512, bark: 256 },
+  far: { card: 1.45, fine: .7, cover: .8, folds: 1, bloom: .55, step: .32, sides: 3, strands: 1, picture: 256, bark: 128 },
+  distant: { card: 1.5, fine: .7, cover: .6, folds: 1, bloom: .3, step: .9, sides: 3, strands: 1, picture: 256, bark: 128 }
 }
 
 const add = (a, b, k = 1) => [a[0] + b[0]*k, a[1] + b[1]*k, a[2] + b[2]*k], dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
@@ -110,7 +110,7 @@ export function* climberParts({ species = 'ivy', season = 'summer', support = 'p
       let look = unit(add(add(out, [0, 1, 0], lerp(.15, .45, flat)), [v - .5, 0, roll - .5], .7))
       look = unit(add(look, along, -dot(look, along)))
       // A large card starts further in, so that every level has the same outline.
-      sprays.push({ at: add(q, along, -size*.42), along, face: look, out: unit(add(out, [0, .35, 0])), size: .78 + .4*w, deep: clamp(.85 - u)*.9, high: .35 + .65*clamp(.5 + .5*out[1] + .3*(1 - flat)), cell: floor(3*hue), hue: leaf() })
+      sprays.push({ at: add(q, along, -size*.42), along, face: look, out: unit(add(out, [0, .35, 0])), size: .78 + .4*w, deep: clamp(.85 - u)*.9, high: .35 + .65*clamp(.5 + .5*out[1] + .3*(1 - flat)), cell: floor(3*hue), hue: leaf(), fresh: max(smooth(.3, 1, (1 - young)*(.6 + .6*u)), u > .8 && v > .8 ? .75 : .1*roll) })
     }
 
     // Loose shoots hang from a beam, and from a wall's top they lean out.
@@ -124,18 +124,18 @@ export function* climberParts({ species = 'ivy', season = 'summer', support = 'p
       if (full) stem(wood, Array.from({ length: 6 }, (_, k) => ({ p: place(k/5), r: .0028, dim: .8 })), 3, wood.T)
       for (let k = 0; k < n; k++) {
         const t = k/n, yaw = 2*PI*turn + k*2.4, look = [cos(yaw), .1, sin(yaw)]
-        sprays.push({ at: place(t), along: unit([.1*sin(yaw), -1, .1*cos(yaw)]), face: unit(look), out: unit(add(aside, [0, .5, 0], on)).map((c, j) => j === 1 ? c : c*on), size: card/size*(1.05 - .25*t), deep: .1, high: .55, cell: (k + i) % 3, hue })
+        sprays.push({ at: place(t), along: unit([.1*sin(yaw), -1, .1*cos(yaw)]), face: unit(look), out: unit(add(aside, [0, .5, 0], on)).map((c, j) => j === 1 ? c : c*on), size: card/size*(1.05 - .25*t), deep: .1, high: .55, cell: (k + i) % 3, hue, fresh: .8*t*t })
       }
     }
 
     // Long clusters of flowers hang free.
     if (dress.flowers && kind.clusters) {
-      const bloom = random(seed*6131 + l*97 + 5), some = round(long*kind.clusters)
+      const bloom = random(seed*6131 + l*97 + 5), some = round(long*kind.clusters*level.bloom)
       for (let i = 0; i < some; i++) {
-        const s = long*(i + bloom())/some, { p, way, side, up } = at(s), a = 2*PI*bloom(), out = wall ?? side.map((c, j) => c*cos(a) + up[j]*sin(a)), yaw = 2*PI*bloom(), l0 = .2 + .18*bloom(), q = add(p, out, thick + reach*(.45 + .5*bloom()))
-        if (q[1] - l0 < .5 || way[1] > .5 && bloom() > smooth(.8, 2.6, s)*.8) continue
-        q[1] = min(q[1], p[1] + reach*.3)
-        for (let k = 0; k < (detail === 'distant' ? 1 : 2); k++) sprays.push({ at: q, along: [0, -1, 0], face: [cos(yaw + k*PI/2), 0, sin(yaw + k*PI/2)], out: unit([out[0], .3, out[2]]), size: l0/.84/size, deep: 0, high: .9, cell: 3, hue: bloom() })
+        const s = long*(i + bloom())/some, { p, way, side, up } = at(s), a = 2*PI*bloom(), out = wall ?? side.map((c, j) => c*cos(a) + up[j]*sin(a)), yaw = 2*PI*bloom(), l0 = .2 + .28*bloom()**1.4, q = wall ? add(add(p, cross(wall, way), (bloom()*2 - 1)*reach*1.1), wall, .06 + .6*reach*bloom()) : add(p, out, way[1] > .5 ? thick + reach*(.1 + .35*bloom()) : thick + reach*(.45 + .65*bloom()))
+        if (q[1] - l0 < .5 || way[1] > .5 && bloom() > smooth(.6, 2.2, s)*.9) continue
+        q[1] = min(q[1], p[1] + reach*.3) - (wall ? .1 : 0)
+        for (let k = 0; k < (full ? 2 : 1); k++) sprays.push({ at: q, along: [0, -1, 0], face: [cos(yaw + k*PI/2), 0, sin(yaw + k*PI/2)], out: unit([out[0], .3, out[2]]), size: l0/.84/size, deep: 0, high: .9, cell: 3, hue: bloom() })
       }
     }
     if (spent()) yield

@@ -56,11 +56,11 @@ const twigs = {
   bramble: { leaves: 13, size: .25, stalk: .07, turn: .95, side: .24, three: true, blooms: { many: 7, wide: .035, flower: .03, petal: [.97, .9, .93], heart: [.8, .78, .5] } },
   raspberry: { leaves: 14, size: .25, stalk: .06, turn: .9, side: .24, three: true, blooms: { many: 6, wide: .03, flower: .018, petal: [.95, .96, .9], heart: [.75, .78, .45] } },
   rhododendron: { leaves: 32, size: .27, stalk: .02, turn: .95, side: .24, sprigs: 6, blooms: { many: 4, wide: .1, flower: .05, petal: [.88, .48, .68], heart: [.96, .78, .84] } },
-  ivy: { leaves: 30, size: .22, stalk: .07, turn: 1, side: .22, blooms: { many: 7, wide: .035, flower: .013, petal: [.72, .78, .42], heart: [.5, .58, .25] } },
+  ivy: { leaves: 30, size: .22, stalk: .07, turn: 1, side: .22, vein: 1.5, blooms: { many: 7, wide: .035, flower: .013, petal: [.72, .78, .42], heart: [.5, .58, .25] } },
   creeper: { leaves: 20, size: .28, stalk: .1, turn: 1, side: .22, blooms: { many: 5, wide: .03, flower: .012, petal: [.74, .8, .5], heart: [.5, .58, .3] } },
-  hydrangea: { leaves: 28, size: .25, stalk: .07, turn: .95, side: .24, blooms: { many: 3, wide: .11, flower: .026, petal: [.96, .96, .9], heart: [.82, .86, .6] } },
+  hydrangea: { leaves: 28, size: .25, stalk: .07, turn: .95, side: .24, blooms: { many: 2, wide: .135, flower: .036, lace: true, petal: [.97, .97, .93], heart: [.84, .87, .62] } },
   // Its flowers hang in long clusters of their own.
-  wisteria: { leaves: 15, size: .44, stalk: .02, turn: .95, side: .2, blooms: { many: 0, cluster: true, petal: [.76, .66, .9], heart: [.92, .88, .72] } }
+  wisteria: { leaves: 15, size: .44, stalk: .02, turn: .95, side: .2, blooms: { many: 0, cluster: true, petal: [.86, .79, .96], heart: [.64, .49, .84] } }
 }
 twigs.weepingBirch = twigs.youngBirch = twigs.birch
 // A weeping tree's hanging shoots: the angle and the length of their leaves, and how many lie along one.
@@ -170,20 +170,26 @@ export function* twigPixels(kind, size, fine, flowers, spent) {
         else { const k = (u - w*.75)*8.5, d = abs(k - round(k))/8.5; vein = max(vein, smooth(thin, thin*.2, d)*.45*smooth(-.02, .04, u - w*.75)) }
         // One half catches more light than the other, and the surface rises between the veins.
         const g = tone*(1 + .09*fold*(v > 0 ? 1 : -1) + .05*noise(a*.09, b*.09, cell))
-        return [dye[0]*lerp(g*.97, g*1.13 + .05, vein*.6), dye[1]*lerp(g, g*1.12 + .05, vein*.6), dye[2]*lerp(g*(pale ? .9 : .78), g*.94, vein*.6)]
+        vein *= .6*(t.vein ?? 1)
+        return [dye[0]*lerp(g*.97, g*1.13 + .05, vein), dye[1]*lerp(g, g*1.12 + .05, vein), dye[2]*lerp(g*(pale ? .9 : .78), g*.94, vein)]
       })
     }
-    const bloom = (x, y, r, petal, heart) => {
-      for (let k = 0; k < 5; k++) { const a = k*2*PI/5 + x*40, [X, Y] = at(x + cos(a)*r*.62, y + sin(a)*r*.62), R = r*half*.52, tone = .86 + .14*next(); sheet.fill(Array.from({ length: 10 }, (_, i) => [X + cos(i*PI/5)*R, Y + sin(i*PI/5)*R]), clip, () => petal.map(v => v*tone)) }
+    const bloom = (x, y, r, petal, heart, petals = 5) => {
+      for (let k = 0; k < petals; k++) { const a = k*2*PI/petals + x*40, [X, Y] = at(x + cos(a)*r*.62, y + sin(a)*r*.62), R = r*half*.52, tone = .86 + .14*next(); sheet.fill(Array.from({ length: 10 }, (_, i) => [X + cos(i*PI/5)*R, Y + sin(i*PI/5)*R]), clip, () => petal.map(v => v*tone)) }
       const [X, Y] = at(x, y), R = r*half*.26
       sheet.fill(Array.from({ length: 8 }, (_, i) => [X + cos(i*PI/4)*R, Y + sin(i*PI/4)*R]), clip, () => heart)
     }
     if (cell === 3 && blooms?.cluster) {
       // From its stalk to its tip, with buds last.
-      for (let k = 0; k < 150; k++) {
+      const egg = (x, y, angle, long, wide, colour) => { const [X, Y] = at(x, y), c = cos(angle), s = sin(angle); sheet.fill(Array.from({ length: 12 }, (_, i) => { const u = cos(i*PI/6)*long*half, v = sin(i*PI/6)*wide*half; return [X + u*c - v*s, Y + u*s + v*c] }), clip, () => colour) }
+      const many = 84
+      for (let k = 0; k < many; k++) {
         if (spent()) yield
-        const x = .84*(1 - k/150), wide = .13*sqrt(clamp(x/.12))*(1 - .8*x), a = (next() - .5)*2, deep = .7 + .3*next()
-        bloom(stem(x/.84)[0], stem(x/.84)[1] + a*wide, .034*(1 - .55*x), blooms.petal.map(v => v*lerp(1.12, .8, x)*deep), x < .6 ? blooms.heart : blooms.petal)
+        // Each flower hangs loose on a stalk of its own: a pale petal behind, and violet ones in front that point down.
+        const x = .86*(1 - k/many), a = sin(k*2.4 + next()*.5), wide = .155*smooth(-.03, .09, x)*(1 - x)**.75 + .012, r = .03*(1 - .62*smooth(.35, .86, x)), deep = (.72 + .28*next())*(1 - .22*abs(a)), open = smooth(.8, .5, x), [sx, sy] = stem(x/.84), px = sx + .035*abs(a), py = sy + a*wide, lean = a*.5
+        sheet.line(at(sx, sy), at(px, py), width*.35, width*.3, clip, [.5, .46, .42])
+        egg(px, py, lean, r*.95, r*.98*lerp(.45, 1, open), blooms.petal.map((v, j) => lerp(blooms.heart[j], v, open)*deep))
+        egg(px + r*.55, py + r*.1*a, lean*.5, r*.8, r*.6, blooms.heart.map(v => v*deep*lerp(.8, 1.05, next())))
       }
       continue
     }
@@ -230,6 +236,13 @@ export function* twigPixels(kind, size, fine, flowers, spent) {
     if (blooms) for (let k = 0; k < round(blooms.many/fine); k++) {
       if (spent()) yield
       const x = k ? .25 + .7*next() : .84, [sx, sy] = stem(x), side = k % 2 ? 1 : -1, out = k ? (t.side + .06)*next() : 0, c = [sx + .6*out, sy + side*out], wide = blooms.wide*fine, r = blooms.flower*sqrt(fine), n = max(3, round((wide/r)**2*1.7))
+      // A flat head: many small flowers in the middle, and a few large ones in a loose ring.
+      if (blooms.lace) {
+        const q = [min(c[0], .8), max(-.3, min(.3, c[1]))], small = 70, ring = 9
+        for (let j = 0; j < small; j++) { const a = 2.4*j + k, d = wide*.66*sqrt((small - j)/small), tone = .8 + .2*next(); bloom(q[0] + cos(a)*d, q[1] + sin(a)*d*.85, .013*sqrt(fine), blooms.heart.map(v => v*tone), blooms.petal) }
+        for (let j = 0; j < ring; j++) { const a = (j + .5*next())*2*PI/ring + k, d = wide*(.86 + .22*next()); bloom(q[0] + cos(a)*d, q[1] + sin(a)*d*.85, r, blooms.petal, blooms.heart, 4) }
+        continue
+      }
       for (let j = 0; j < n; j++) { const a = 2.4*j + k, d = wide*sqrt((n - j)/n); bloom(c[0] + cos(a)*d, c[1] + sin(a)*d*.85, r, blooms.petal.map(v => v*(.86 + .14*(j/n))), blooms.heart) }
     }
   }

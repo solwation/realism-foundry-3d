@@ -159,15 +159,15 @@
     },
     "examples/climber-hydrangea.glb": {
       "thumbnail": "thumbnails/climber-hydrangea.webp",
-      "hash": "7a861fe0bcbe9f4dab53ee7975c1fc90"
+      "hash": "bf3032bdbfc795f05dd7c327551a0f2f"
     },
     "examples/climber-ivy.glb": {
       "thumbnail": "thumbnails/climber-ivy.webp",
-      "hash": "cc560758a818a47b6b10e8715fb2bbea"
+      "hash": "3a1eb9b89daf2201b76d6e5c32e1866d"
     },
     "examples/climber-wisteria.glb": {
       "thumbnail": "thumbnails/climber-wisteria.webp",
-      "hash": "285564fdd853ed84c298a4fee055674f"
+      "hash": "0e35308cbe5810bbe1c7e84493f48ec1"
     },
     "examples/clock.glb": {
       "thumbnail": "thumbnails/clock.webp",

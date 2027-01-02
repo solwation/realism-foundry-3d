@@ -6430,7 +6430,7 @@ const { root, wood, leaves } = climber({ species: 'creeper', paths: [[[0, 0, 0],
 
 | Option | Choices |
 | --- | --- |
-| `species` | evergreen `ivy` (default), Virginia `creeper` that turns red, climbing `hydrangea` with white flowers, `wisteria` with lilac clusters |
+| `species` | evergreen `ivy` (default), Virginia `creeper` that turns red, climbing `hydrangea` with flat heads of cream flowers in a ring of white ones, `wisteria` with long lilac clusters among its first leaves. Ivy is dark with pale new shoots |
 | `support` | `pergola` (default), `post` or `wall`, drawn with the plant |
 | `height`, `width` | 0.5–12 m, 2.4 by default. Of the support |
 | `growth` | How much of the support it has covered: 0.1–1 |

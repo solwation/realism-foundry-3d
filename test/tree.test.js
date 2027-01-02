@@ -226,3 +226,30 @@ test('climbers dress by season', () => {
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i + 2] > d[i + 1]*1.1 && d[i + 2] > 110) lilac++
   assert.ok(lilac > 1500, `${lilac} lilac`)
 })
+
+test('wisteria flowers in many long clusters that end in a thin tip, before its leaves are out', () => {
+  for (const detail of ['full', 'light']) {
+    const made = climber({ species: 'wisteria', season: 'blossom', detail }).leaves, { position: p, uv } = made.geometry.attributes, long = []
+    // Four corners are a card, and the last quarter of the picture holds a cluster.
+    for (let i = 0; i < p.count; i += 4) if ([0, 1, 2, 3].every(k => uv.getX(i + k) >= .5 && uv.getY(i + k) >= .5)) long.push(p.getY(i) - p.getY(i + 2))
+    assert.ok(long.length/(p.count/4) > .3, `${detail}: ${long.length} of ${p.count/4} cards flower`)
+    assert.ok(Math.min(...long) > .15 && Math.max(...long) > .42 && Math.max(...long) < .62, `${detail}: ${Math.min(...long)} to ${Math.max(...long)} m`)
+  }
+  const { data, width: n } = climber({ species: 'wisteria', season: 'blossom', support: 'post' }).leaves.material.map.image
+  const wide = t => { const x = Math.round(n*(.5 + .5*t)); let rows = 0; for (let k = -6; k <= 6; k++) for (let y = n/2; y < n; y++) rows += data[4*(y*n + x + k) + 3] > 128; return rows/13/(n/2) }
+  assert.ok(wide(.15) > .12 && wide(.15) > 1.3*wide(.5) && wide(.5) > 1.5*wide(.76), [.15, .5, .76].map(wide).join())
+})
+
+test('ivy is dark with a few pale new shoots, and a climbing hydrangea has flat heads', () => {
+  for (const detail of Object.keys(levels)) {
+    const { material, geometry: { attributes: { color: c } } } = climber({ species: 'ivy', support: 'wall', detail }).leaves, tone = Array.from({ length: c.count }, (_, i) => c.getY(i)*material.color.g).sort((a, b) => a - b), at = t => tone[Math.floor(t*(tone.length - 1))]
+    assert.ok(at(.99) > 2.5*at(.5), `${detail}: new ${at(.99)}, old ${at(.5)}`)
+    const pale = tone.filter(v => v > .55*tone.at(-1)).length/tone.length
+    assert.ok(pale > .02 && pale < .3, `${detail}: ${pale} pale`)
+  }
+  // Cream in the middle of a head, and whiter flowers around it.
+  const { data } = climber({ species: 'hydrangea', season: 'blossom', support: 'post' }).leaves.material.map.image
+  let cream = 0, white = 0
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200 && data[i] > 165) data[i] - data[i + 2] > 30 ? cream++ : data[i + 2] > 200 && white++
+  assert.ok(cream > .2*white && white > .3*cream, `${cream} cream, ${white} white`)
+})
