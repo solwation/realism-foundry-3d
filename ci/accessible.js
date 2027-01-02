@@ -1,6 +1,7 @@
 // Walks through the studio in both languages. Measures what a finger can hit, runs axe and looks for words in the other language.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { withReleaseHistory } from './changes.js'
 import { listen, openKind, revealNavigation, tool } from './preview.js'
 import { choiceWords, phrases, settingWords } from '../site/words.js'
 
@@ -53,6 +54,7 @@ export async function checkAccessible(browser, base, options, shoot = async () =
       await shoot(page, `words-${language}-${where}`)
       for (const problem of [...await foreign(page, language), ...await faults(page), ...options.hasTouch ? await tooSmall(page) : []]) problems.push(where + ': ' + problem)
     }
+    await withReleaseHistory(page)
     await page.goto(base + '/#library')
     await page.locator('#saved button').first().waitFor()
     assert.equal(await page.getAttribute('html', 'lang'), language)

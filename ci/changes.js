@@ -17,10 +17,15 @@ const releases = [
   release(0, { kinds: Object.keys(catalog.recipes).filter(kind => kind !== 'bell'), models: catalog.saved.map(({ path }) => path).filter(path => path !== 'examples/bell.glb') })
 ]
 
+// A shallow CI checkout has no tags. Give checks that open the changelog the same history.
+export function withReleaseHistory(page) {
+  return page.route(/changelog\.json/, route => route.fulfill({ json: releases }))
+}
+
 export async function checkChanges(browser, base, options, shoot = async () => {}) {
   const page = await (await browser.newContext(options)).newPage(), dialog = page.locator('#changelog'), cards = page.locator('#saved button')
   page.setDefaultTimeout(30000)
-  await page.route(/changelog\.json/, route => route.fulfill({ json: releases }))
+  await withReleaseHistory(page)
   const names = kind => catalog.saved.filter(entry => entry.kind === kind).map(({ name }) => name)
   await page.goto(base + '/#library')
   await page.locator('[data-change]').first().waitFor()
