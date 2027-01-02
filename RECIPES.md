@@ -4807,8 +4807,10 @@ by 1.35 for flapping. Use signed weights. The swim and flap GLBs also
 include a looping clip. Play the clip or supply the weights yourself.
 
 Each fish takes one opaque draw. At full detail it has a mouth with lips and an upper jaw
-bone, a gill cover, domed eyes, a sense line and fins that are fans of rays, and its skin is two
-pictures of 768 × 384 pixels: colour with scales and marks, and relief. They are painted in code and shared by
+bone, a gill cover, domed eyes, a sense line and fins of forked rays, and its skin is two
+pictures of 768 × 384 pixels: colour with scales and marks, and relief. The skin and scales of
+the body run out over the root of each fin. The outer edge of a fin is worn: the colour picture is
+clear there, and the material cuts it at an alpha of .5 (`MASK` in glTF), without blending. They are painted in code and shared by
 all fish of one kind. That is about 3 MB of graphics memory for each kind with mipmaps.
 The first fish of a kind took 0.3 to 1 second to paint in Node in a cloud container, and later ones
 about 10 milliseconds. A phone is slower, so paint it ahead or spread the work with
@@ -4816,16 +4818,16 @@ about 10 milliseconds. A phone is slower, so paint it ahead or spread the work w
 
 Use light for schools. It has vertex colours, no pictures and is made in a few milliseconds.
 In another engine, draw both sides of the triangles and use the tangents for the relief.
-The saved perch is 619,528 bytes and the trout is 658,516 bytes.
+The saved perch is 750,064 bytes and the trout is 779,996 bytes.
 
 | Species | Straight length (m) | Light triangles | Full triangles | Tell it by |
 | --- | ---: | ---: | ---: | --- |
-| perch | 0.25 | 486 | 4,572 | Two back fins, 15 spines, dark bars, red lower fins |
-| roach | 0.20 | 476 | 4,512 | Silver, large scales, red eye, forked tail |
-| bream | 0.42 | 476 | 4,600 | High flat body, long anal fin, longer lower tail lobe |
-| trout | 0.45 | 480 | 4,516 | Black and red spots with pale rings, fat fin, mouth past the eye, straight tail |
-| pike | 0.75 | 476 | 4,644 | Flat snout, pale spots, back fin near the tail |
-| eel | 0.65 | 472 | 4,416 | One long fin round the tail, no scales that show |
+| perch | 0.25 | 474 | 5,266 | Two back fins, 15 spines, dark bars, red lower fins |
+| roach | 0.20 | 464 | 5,250 | Silver, large scales, red eye, forked tail |
+| bream | 0.42 | 464 | 5,386 | High flat body, long anal fin, longer lower tail lobe |
+| trout | 0.45 | 468 | 5,218 | Black and red spots with pale rings, fat fin, mouth past the eye, straight tail |
+| pike | 0.75 | 464 | 5,426 | Flat snout, pale spots, back fin near the tail |
+| eel | 0.65 | 460 | 4,954 | One long fin round the tail, no scales that show |
 
 ## Birds
 

@@ -17,10 +17,10 @@ function shapeOf(species, light) {
 
   // The body: rings that lie closer on the head. Both sides share one half of the picture.
   // Close by, the two halves part along the back and the belly, where the picture turns.
-  const rings = light ? 17 : 56, half = light ? 6 : 15, count = light ? 2*half : 2*half + 2, nose = add(0, 0, .5, 'body', 0, .5), seams = []
+  const rings = light ? 17 : 56, half = light ? 6 : 15, count = light ? 2*half : 2*half + 2, nose = add(0, 0, .5, 'body', 0, .5), seams = [], early = light ? .15 : .35
   const strips = Array.from({ length: 2*half }, (_, j) => light ? [j, (j + 1) % count] : j < half ? [j, j + 1] : [j + 1, j + 2])
   for (let i = 0; i < rings; i++) {
-    const t = (i + .35)/(rings - .65), s = kind.body*(light ? t : .55*t*t + .45*t), first = nose + 1 + i*count
+    const t = (i + early)/(rings - 1 + early), s = kind.body*(light ? t : .65*t*t + .35*t), first = nose + 1 + i*count
     for (let j = 0; j < count; j++) {
       const turn = j <= half ? j/half : light ? 2 - j/half : (2*half + 1 - j)/half, [x, y, z] = skinAt(kind, s, turn)
       add(j > half ? -x : x, y, z, 'body', s/kind.body, turn)
@@ -28,42 +28,51 @@ function shapeOf(species, light) {
     if (!light) seams.push([first, first + count - 1], [first + half, first + half + 1])
     for (const [j, k] of strips) { const a = first + j, b = first + k; if (i) quad(a - count, b - count, a, b); else index.push(nose, b, a) }
   }
-  const end = add(0, 0, .5 - kind.body - .004, 'body', 1, .5), last = nose + 1 + (rings - 1)*count
-  for (const [j, k] of strips) index.push(end, last + j, last + k)
+  // The narrow end stays open. The tail fin stands in it.
+  const last = nose + 1 + (rings - 1)*count
 
-  /** A fan of rays. `root`, `way` and `long` give each ray's foot, direction and length from front to rear. */
-  const fan = (part, columns, rows, root, way, long, bow = 0) => {
+  /** A fan of rays. `root` and `tip` give both ends of each ray from front to rear. Between them it sags back a little. */
+  const fan = (part, columns, rows, root, tip, out = () => 0) => {
     const first = position.length/3
     for (let i = 0; i <= columns; i++) {
-      const t = i/columns, o = root(t), d = way(t), l = long(t, i), side = bow*Math.sin(Math.PI*t)
-      for (let j = 0; j <= rows; j++) { const r = j/rows, c = side*Math.sin(Math.PI*r*.9); add(o[0] + d[0]*l*r + c, o[1] + d[1]*l*r, o[2] + d[2]*l*r, part, t, r) }
+      // A light tail has few rays, and two of them end in its points.
+      const t = light && part === 'tail' ? [0, .25, .375, .5, .625, .75, 1][i] : i/columns, o = root(t), e = tip(t, i), l = Math.hypot(e[1] - o[1], e[2] - o[2])
+      for (let j = 0; j <= rows; j++) {
+        const r = j/rows, sag = .22*r*(1 - r)
+        add(o[0] + out(r, t)*l, o[1] + (e[1] - o[1])*(r + (part === 'tail' ? 0 : sag)), o[2] + (e[2] - o[2])*(r - (part === 'tail' ? 0 : sag)), part, t, r)
+      }
       if (i) for (let j = 0; j < rows; j++) { const a = first + (i - 1)*(rows + 1) + j, b = a + rows + 1; quad(a, b, a + 1, b + 1) }
     }
   }
-  const along = (list, t) => { const x = t*(list.length - 1), i = Math.min(list.length - 2, Math.floor(x)), k = x - i; return list[i] + (list[i + 1] - list[i])*k }
+  /** Smooth through the traced points, at even shares of their number. */
+  const along = (list, t) => {
+    const x = t*(list.length - 1), i = Math.min(list.length - 2, Math.floor(x)), k = x - i, at = n => list[Math.max(0, Math.min(list.length - 1, n))], [p, q, r, s] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+    return [0, 1].map(n => q[n] + .5*k*(r[n] - p[n] + k*(2*p[n] - 5*q[n] + 4*r[n] - s[n] + k*(3*(q[n] - r[n]) + s[n] - p[n]))))
+  }
   for (const [part, up] of [['dorsal', 1], ['second', 1], ['fat', 1], ['anal', -1]]) {
     const f = kind[part]
     if (!f) continue
-    const columns = light ? (f.to - f.from > .4 ? 7 : part === 'fat' ? 2 : 5) : f.spiny ? 2*(f.rays - 1) : part === 'fat' ? 8 : Math.min(36, 2*f.rays)
-    fan(part, columns, light ? 1 : 3, t => { const s = f.from + (f.to - f.from)*t, g = girth(kind, s); return [0, up > 0 ? g[0]*.94 : g[1]*.94, .5 - s] },
-      t => { const a = (f.lean[0] + (f.lean[1] - f.lean[0])*t)*rad; return [0, up*Math.cos(a), -Math.sin(a)] }, (t, i) => (along(f.long, t) + .006)*(f.spiny && i % 2 && !light ? .84 : 1), .0025)
+    const columns = light ? (f.to - f.from > .4 ? 7 : part === 'fat' ? 2 : 5) : f.spiny ? 2*(f.rays - 1) : part === 'fat' ? 8 : Math.min(36, 2*f.rays), base = s => { const g = girth(kind, s); return up > 0 ? g[0]*.9 : g[1]*.9 }
+    fan(part, columns, light ? 1 : 4, t => { const s = f.from + (f.to - f.from)*t; return [0, base(s), .5 - s] },
+      // The skin sinks between the spines.
+      (t, i) => { const [s, y] = along(f.tips, t), low = f.spiny && i % 2 && !light ? .9 : 1, foot = base(f.from + (f.to - f.from)*t); return [0, foot + (y - foot)*low, .5 - s] }, (r, t) => light ? 0 : .035*r*Math.sin(9*t + 2*r))
   }
   {
-    const f = kind.tail, s = kind.body - .012, [top, bottom] = girth(kind, s), turn = t => (f.fan - 2*f.fan*t)*rad, columns = light ? 6 : 2*f.rays - 2
-    // The longest lobe ends at the fish's own length.
-    const room = 1 - s, most = Math.max(...Array.from({ length: columns + 1 }, (_, i) => along(f.long, i/columns)*Math.cos(turn(i/columns))))
-    fan('tail', columns, light ? 1 : 4, t => [0, (bottom + (top - bottom)*(1 - t))*.96, .5 - s], t => [0, Math.sin(turn(t)), -Math.cos(turn(t))], t => along(f.long, t)*room/most, .003)
+    const f = kind.tail, s = kind.body - .02, [top, bottom] = girth(kind, s), columns = light ? 6 : 2*f.rays - 2
+    fan('tail', columns, light ? 1 : 6, t => [0, (bottom + (top - bottom)*(1 - t))*.97, .5 - s], t => { const [q, y] = along(f.tips, t); return [0, y, .5 - q] }, (r, t) => light ? 0 : .03*r*Math.sin(7*t + 2.5*r))
   }
   for (const side of [1, -1]) {
-    const fins = []
-    if (kind.pectoral) { const { at, height, long } = kind.pectoral; fins.push(['pectoral', at, height, long, .012, t => [.42*side, .22 - .95*t, -.9 + .25*t], t => .62 + .38*Math.sin(Math.PI*Math.min(1, .28 + .72*t))]) }
-    if (kind.pelvic) { const { at, long } = kind.pelvic; fins.push(['pelvic', at, girth(kind, at)[1]*.93, long, .016, t => [(.42 - .25*t)*side, -1 + .72*t, -.42 - .5*t], t => .72 + .28*Math.sin(Math.PI*Math.min(1, .3 + .8*t)) - .3*t]) }
-    for (const [part, at, height, long, base, way, share] of fins) {
-      // The place on the side at that height.
-      let low = .02, high = .98
-      for (let i = 0; i < 24; i++) { const m = (low + high)/2; if (skinAt(kind, at, m)[1] > height) low = m; else high = m }
-      const foot = t => { const p = skinAt(kind, at + base*(part === 'pelvic' ? t : .25*t), low); return [side*p[0]*.95, p[1] - (part === 'pelvic' ? 0 : base*t), p[2]] }
-      fan(part, light ? 3 : kind[part].rays - 1, light ? 1 : 4, foot, t => { const d = way(t), l = Math.hypot(...d); return d.map(x => x/l) }, t => long*share(t), side*.006)
+    // The paired fins lie back along the side and stand out from it a little.
+    for (const [part, columns, flare] of [['pectoral', light ? 3 : 2*kind.pectoral.rays - 2, .3], ['pelvic', light ? 3 : 2*(kind.pelvic?.rays ?? 2) - 2, .32]]) {
+      const f = kind[part]
+      if (!f) continue
+      const foot = t => {
+        const s = f.foot[0][0] + (f.foot[1][0] - f.foot[0][0])*t, y = f.foot[0][1] + (f.foot[1][1] - f.foot[0][1])*t
+        let low = .02, high = .98
+        for (let i = 0; i < 24; i++) { const m = (low + high)/2; if (skinAt(kind, s, m)[1] > y) low = m; else high = m }
+        const p = skinAt(kind, s, low); return [side*p[0]*.93, p[1], p[2]]
+      }
+      fan(part, columns, light ? 1 : 5, foot, t => { const [s, y] = along(f.tips, t); return [0, y, .5 - s] }, (r, t) => side*(flare*r - .1*r*r + (light ? 0 : .03*r*Math.sin(6*t + 2*r))))
     }
     // The eye: a low dome on the skin.
     const [s, y, r] = kind.eye, sides = light ? 6 : 16, rows = light ? 1 : 4
@@ -78,7 +87,7 @@ function shapeOf(species, light) {
       if (j === 1) tri(middle, on, k); else { tri(k - sides, on - sides, k); tri(on - sides, on, k) }
     }
   }
-  return shapes[key] = { position, uv, index, parts, seams }
+  return shapes[key] = { position, uv, index, parts, seams, rim: [last, last + count] }
 }
 
 /** Which way the picture runs at each corner, as glTF wants it for a relief: along U, with the sign of the way up. */
@@ -102,12 +111,13 @@ function tangents(g) {
 }
 
 function surface(species, light) {
-  const shape = shapeOf(species, light), g = new THREE.BufferGeometry(), paint = painter(species), out = [0, 0, 0, 0]
+  const shape = shapeOf(species, light), g = new THREE.BufferGeometry(), paint = painter(species), out = [0, 0, 0, 0, 1]
   g.setAttribute('position', new THREE.Float32BufferAttribute(shape.position, 3))
   // A school wears its colours in the corners. Close by, the skin is a picture.
   let lum = 0, n = 0
   const colours = shape.parts.flatMap(([part, a, b]) => {
-    paint(part, a, b, out)
+    // So few corners would spread the body's colour at the root over a whole fin.
+    paint(part, a, light && part !== 'body' && part !== 'eye' ? .5 + .25*b : b, out)
     // A corner far from the next one wears the mean of the skin around it, so that one spot never fills a side.
     if (light && part === 'body' && a > .3) {
       const sum = [0, 0, 0]
@@ -122,6 +132,8 @@ function surface(species, light) {
   g.setIndex(shape.index)
   g.computeVertexNormals()
   for (const [a, b] of shape.seams) { const n = g.attributes.normal, y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(y, z); n.setXYZ(a, 0, y/l, z/l); n.setXYZ(b, 0, y/l, z/l) }
+  // Where the body ends in the tail fin it is as flat as the fin, and no light catches its edge.
+  for (let i = shape.rim[0]; i < shape.rim[1]; i++) { const n = g.attributes.normal, x = n.getX(i), y = n.getY(i)*.3, l = Math.hypot(x, y) || 1; n.setXYZ(i, x/l, y/l, 0) }
   if (!light) g.setAttribute('tangent', tangents(g))
   g.computeBoundingBox()
   g.computeBoundingSphere()
@@ -147,7 +159,7 @@ export function* fishSteps({ species = 'perch', pose = 'swim', detail = 'full' }
   const root = new THREE.Group()
   const mesh = new THREE.Mesh(
     g,
-    new THREE.MeshStandardMaterial({ roughness: .3, metalness: kinds[species].shine, side: THREE.DoubleSide, ...maps }),
+    new THREE.MeshStandardMaterial({ roughness: .3, metalness: kinds[species].shine, side: THREE.DoubleSide, ...!light && { alphaTest: .5 }, ...maps }),
   )
   mesh.name = 'RiverFish'
   root.add(mesh)

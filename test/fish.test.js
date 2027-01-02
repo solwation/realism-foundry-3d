@@ -77,3 +77,38 @@ test('the marks that tell the kinds apart are in the picture', () => {
   assert.ok(kinds.perch.dorsal.rays >= 14 && kinds.trout.fat && !kinds.eel.pelvic)
   function at2(a, b) { return (at2.paint ??= painter('perch'))('body', a, b, [0, 0, 0, 0]) }
 })
+
+test('perch and pike keep the proportions measured in photographs', () => {
+  const k = kinds.perch, depth = s => { const [a, b] = girth(k, s); return a - b }, all = Array.from({ length: 80 }, (_, i) => depth(i/79*k.body)), tip = f => f.tips.reduce((a, b) => Math.abs(b[1]) > Math.abs(a[1]) ? b : a)
+  // Shares of the whole fish: [name, model, least, most]. Two fish seen straight from the side gave the range, with a little room.
+  for (const [name, is, least, most] of [
+    ['greatest depth', Math.max(...all), .245, .27], ['depth before the tail', Math.min(...all.slice(40)), .06, .08],
+    ['first back fin starts', k.dorsal.from, .19, .22], ['first back fin ends', k.dorsal.to, .5, .53], ['first back fin is high', tip(k.dorsal)[1] - girth(k, tip(k.dorsal)[0])[0], .1, .13],
+    ['anal fin starts', k.anal.from, .53, .61], ['anal fin reaches down', -tip(k.anal)[1], .1, .18], ['pelvic fin starts', k.pelvic.foot[0][0], .25, .31], ['pectoral fin is long', k.pectoral.tips[3][0] - k.pectoral.foot[0][0], .1, .16],
+    ['eye from the nose', k.eye[0], .07, .082], ['eye above the nose', k.eye[1], .022, .036], ['gill cover ends', k.gill, .22, .25], ['mouth reaches', k.mouth[0], .07, .09]
+  ]) assert.ok(is >= least && is <= most, `${name}: ${is}`)
+  // A pike seen straight from the side: the back fin far back over the anal fin, the pelvic fins at the middle.
+  const p = kinds.pike
+  for (const [name, is, least, most] of [['gill cover ends', p.gill, .25, .29], ['eye from the nose', p.eye[0], .12, .15], ['pelvic fin starts', p.pelvic.foot[0][0], .47, .54], ['back fin starts', p.dorsal.from, .65, .71], ['anal fin starts', p.anal.from, .65, .71]])
+    assert.ok(is >= least && is <= most, `pike ${name}: ${is}`)
+})
+
+test('fins are worn at the edge, take the colour of the body at the root, and hide where the body ends', () => {
+  for (const [species, kind] of Object.entries(kinds)) {
+    const paint = painter(species), at = (part, a, b) => paint(part, a, b, [0, 0, 0, 0, 1]), { mesh } = fish({ species }), { position, uv } = mesh.geometry.attributes, { data, width, height } = mesh.material.map.image
+    assert.equal(mesh.material.alphaTest, .5); assert.equal(mesh.material.transparent, false)
+    for (let a = .02; a < 1; a += .07) for (let b = .02; b < 1; b += .07) assert.equal(at('body', a, b)[4], 1)
+    const edge = Array.from({ length: 200 }, (_, i) => [.94, .96, .98].map(b => at('tail', i/199, b)[4])).flat()
+    assert.ok(edge.includes(0) && edge.includes(1), species)
+    for (let i = 0; i < 20; i++) assert.equal(at('tail', i/19, .6)[4], 1)
+    // At mid height the root of the tail is the body's own colour.
+    const root = at('tail', .5, 0), body = at('body', 1 - .02/kind.body, .5)
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(root[i] - body[i]) < .02, `${species} ${root} ${body}`)
+    // No corner of the body further back is wider than the fin can cover.
+    let wide = 0; for (let i = 0; i < position.count; i++) if (uv.getX(i) > .998 && uv.getY(i) < .67) wide = Math.max(wide, Math.abs(position.getX(i)))
+    assert.ok(wide < kind.metres*.004, `${species} ${wide}`)
+    // Part of the picture is clear, and the mesh has room for every ray.
+    let clear = 0; for (let i = 3; i < data.length; i += 4) clear += data[i] < 128
+    assert.ok(clear > 100 && clear < width*height*.05, `${species} ${clear}`)
+  }
+})
