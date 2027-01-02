@@ -569,20 +569,37 @@ export function jug(options = {}) {
 
 const ROASTS = { light: [0x5c381c, .79], medium: [0x3a1f10, .76], dark: [0x2a1509, .7] }
 
-// The crease is one third of the way round the UV strip. Broken patches of
-// the pale skin remain inside the fold. Use the same pits for colour and roughness.
-function roastMaps(colour) {
-  const size = 128, random = noise(82), pits = new Float32Array(size * size)
-  const rgb = new Uint8Array(4 * pits.length), rough = new Uint8Array(rgb.length)
-  for (let i = 0; i < pits.length; i++) pits[i] = random() ** 7
-  for (let i = 0; i < pits.length; i++) {
-    const x = i % size, y = Math.floor(i / size), t = FULL * y / size
-    const width = 4 + 1.8 * Math.sin(9 * t) + 1.6 * Math.cos(21 * t)
-    const edge = Math.abs(x - size / 3 - 1.6 * Math.sin(6 * t))
-    const skin = smooth(width - edge + random(), 0, 2) * Math.sin(t / 2) * (.66 + .34 * Math.sin(7 * t))
-    const shade = (1.42 - .63 * pits[i] + .13 * Math.cos(x * .5 + Math.sin(4 * t))) * (1 - skin)
-    rgb.set([shade * (colour >> 16) + skin * 218, shade * (colour >> 8 & 255) + skin * 165, shade * (colour & 255) + skin * 98, 255], i * 4)
-    rough.set([0, 214 + 41 * pits[i], 0, 255], i * 4)
+// What is left of the silverskin in the crease, and how much of the crease it covers. A dark roast scorches it and sheds more of it.
+const SILVERSKIN = { light: [0xe0c9a6, 1], medium: [0xb99a74, .88], dark: [0x8a6c4e, .76] }
+
+// Smooth noise in space from 0 to 1, so that the grain is as fine on the back as on the face.
+function grain() {
+  const size = 16, random = noise(82), cell = Float32Array.from({ length: size ** 3 }, random), ease = t => t * t * (3 - 2 * t)
+  const at = (x, y, z) => cell[(x & 15) + size * ((y & 15) + size * (z & 15))]
+  // Askew, as its cells would otherwise show as squares along the bean.
+  return (a, b, c) => {
+    const x = .8 * a + .6 * b, r = .8 * b - .6 * a, y = .8 * r + .6 * c, z = .8 * c - .6 * r
+    const [i, j, k] = [x, y, z].map(Math.floor), [u, w, q] = [x - i, y - j, z - k].map(ease)
+    const line = (b, c) => at(i, b, c) + u * (at(i + 1, b, c) - at(i, b, c)), face = c => line(j, c) + w * (line(j + 1, c) - line(j, c))
+    return face(k) + q * (face(k + 1) - face(k))
+  }
+}
+// Fine pits and a slow change in tone for both colour and roughness, and the silverskin along the floor of the crease.
+function roastMaps(roast) {
+  const size = 256, colour = ROASTS[roast][0], [pale, kept] = SILVERSKIN[roast], near = grain()
+  const rgb = new Uint8Array(4 * size * size), rough = new Uint8Array(rgb.length)
+  for (let row = 0; row < size; row++) for (let column = 0; column < size; column++) {
+    const [x, y, z, , across] = beanSurface((row + .5) / size, 3 * (column + .5) / size), i = 4 * (row * size + column)
+    const fine = near(110 * x, 110 * y, 110 * z), pit = smooth(.6 * near(70 * x + 5, 70 * y, 70 * z) + .4 * fine, .6, .9)
+    const shade = .93 + .2 * near(7 * x, 7 * y, 7 * z) + .1 * (fine - .5) - .34 * pit
+    // Torn along its edges, creased along its length, and darkest against the walls.
+    const tear = near(30 * x, 3, 9) - .5 + .5 * (near(90 * x, 40 * z, 2) - .5)
+    const edge = Math.abs(across) + .22 * tear, gone = smooth(near(6 * x + 2, 8, 1), kept - .12, kept + .1)
+    const skin = smooth(edge, .66, .46) * (1 - gone) * smooth(Math.abs(2 * x), .97, .86)
+    const fold = .62 + .4 * near(22 * x, 120 * z, 6) - .2 * fine, dim = 1 - .5 * smooth(Math.abs(across), 1.5, .8)
+    for (const [k, shift] of [16, 8, 0].entries()) rgb[i + k] = Math.min(255, shade * dim * (colour >> shift & 255) * (1 - skin) + fold * (pale >> shift & 255) * skin)
+    rgb[i + 3] = rough[i + 3] = 255
+    rough[i + 1] = 214 + 41 * Math.max(pit, skin) - 14 * (1 - skin) * fine
   }
   const map = new DataTexture(rgb, size, size), roughnessMap = new DataTexture(rough, size, size)
   map.colorSpace = SRGBColorSpace
@@ -600,37 +617,43 @@ export function bean(options = {}) {
   const { length = .0105, roast = 'dark', segments = 24 } = options
   check({ length, segments }, { length: [.006, .02], segments: [8, 64] })
   if (!Object.hasOwn(ROASTS, roast)) throw RangeError('Unknown roast')
-  const side = Math.max(6, Math.ceil(segments / 2)), shape = beanShape(length, segments, side, side)
+  const side = Math.max(6, Math.ceil(segments / 2)), close = segments >= FAR
+  const shape = beanShape(length, close ? Math.ceil(1.5 * segments) : segments, side, close ? 2 * side : side)
   const [color, roughness] = ROASTS[roast], root = new Group()
-  const mesh = new Mesh(shape, coat('walnut', 'Bean', { color, roughness, ...(segments >= FAR ? roastMaps(color) : {}) }))
+  const mesh = new Mesh(shape, coat('walnut', 'Bean', { color, roughness, ...(close ? roastMaps(roast) : {}) }))
   root.name = 'Coffee bean'
   mesh.name = 'Bean'
   root.add(mesh)
   return { root }
 }
 
+/**
+ * A point of a bean 1 long: `v` from end to end, and `t` round it, over the face from 0 to 2 with the crease at 1, then under
+ * the back to 3. Returns x, y and z, how deep it is in the crease (0 to 1), and how far from its middle in half widths of it.
+ */
+function beanSurface(v, t) {
+  const half = .385, back = .225, face = .1, fold = .085
+  // Rounding can take the last angle past π, and a power of a sine below 0 is not a number.
+  const x = -Math.cos(Math.PI * v), c = Math.max(0, Math.sin(Math.PI * v)), wide = half * c * (1 - .05 * x)
+  if (t > 2) {
+    const a = Math.PI * (t - 2)
+    return [x / 2, back - back * c * Math.sin(a), wide * Math.cos(a), 0, 9]
+  }
+  // The crease wanders a little across the face and closes at the ends. The face is closest together in it.
+  const middle = .11 * Math.sin(2.6 * x + .3) + .018 * Math.sin(9 * x + 1), k = t - 1
+  const u = middle + Math.sign(k) * (1 - Math.sign(k) * middle) * Math.abs(k) ** 1.7
+  const across = (u - middle) * wide / (.037 + .006 * Math.sin(5 * x + 2)), cut = Math.exp(-(across ** 4)) * (1 - x ** 10) * Math.min(1, c * 3)
+  const wrinkle = .012 * Math.sin(24 * x + 5 * u) * Math.cos(9 * x - 6 * u) * c * (1 - Math.abs(u))
+  return [x / 2, back + wrinkle + face * c ** .6 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 3.4)) - fold * cut, wide * u, cut, across]
+}
 // Shared by the close-up and the small beans inside the hopper.
 function beanShape(length, rows, side, under) {
-  const half = .36, back = .225, face = .1, fold = .085, around = 2 * side + under
-  const at = (i, j) => {
-    // Rounding can take the last angle past π, and a power of a sine below 0 is not a number.
-    const x = -Math.cos(Math.PI * i / rows), c = Math.max(0, Math.sin(Math.PI * i / rows)), wide = half * c * (1 - .05 * x)
-    // The crease wanders a little across the face and closes at the ends.
-    const middle = .13 * Math.sin(2.6 * x + .3) + .022 * Math.sin(19 * x) + .014 * Math.sin(43 * x), t = j % around
-    if (t > 2 * side) {
-      const a = Math.PI * (t - 2 * side) / under
-      return [x / 2, back - back * c * Math.sin(a), wide * Math.cos(a)]
-    }
-    // Over the face from -Z to +Z, closest together in the crease.
-    const k = t / side - 1, u = middle + Math.sign(k) * (1 - Math.sign(k) * middle) * Math.abs(k) ** 1.7
-    const cut = Math.exp(-(((u - middle) * wide / .038) ** 2)) * (1 - x ** 10) * Math.min(1, c * 3)
-    const wrinkle = .012 * Math.sin(24 * x + 5 * u) * Math.cos(9 * x - 6 * u) * c * (1 - Math.abs(u))
-    return [x / 2, back + wrinkle + face * c ** .6 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 3.4)) - fold * cut, wide * u]
-  }
+  const around = 2 * side + under
+  const turn = j => j > 2 * side ? 2 + (j - 2 * side) / under : j / side, at = (i, j) => beanSurface(i / rows, turn(j % around)).slice(0, 3)
   const position = [], uv = [], index = []
   for (let i = 0; i <= rows; i++) for (let j = 0; j <= around; j++) {
     position.push(...at(i, j).map(n => n * length))
-    uv.push(j / around, i / rows)
+    uv.push(turn(j) / 3, i / rows)
     if (i === rows || j === around) continue
     const a = i * (around + 1) + j, b = a + around + 1
     if (i) index.push(a, a + 1, b)

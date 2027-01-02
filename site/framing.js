@@ -26,6 +26,7 @@ export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
     (kind === 'sandToys' && !['bucket', 'sieve'].includes(params.item)) ||
     (kind === 'newYear' && params.piece === 'confetti') ||
     (kind === 'belongings' && (['napkin', 'phone', 'bowl'].includes(params.item) || params.hanging === 'no')) ||
+    kind === 'bean' ||
     kind === 'coaster' ||
     kind === 'strainer' ||
     kind === 'slab' ||

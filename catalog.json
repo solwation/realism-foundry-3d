@@ -1502,7 +1502,7 @@
     {"name":"Espresso machine","path":"examples/espresso.glb","kind":"espresso","tags":["steel","coffee"],"options":{}},
     {"name":"Coffee grinder","path":"examples/grinder.glb","kind":"grinder","tags":["coffee"],"options":{}},
     {"name":"Milk jug","path":"examples/jug.glb","kind":"jug","tags":["steel","coffee"],"aliases":["pitcher","milk frother"],"options":{}},
-    {"name":"Coffee bean","path":"examples/bean.glb","kind":"bean","tags":["coffee"],"options":{"segments":48}},
+    {"name":"Coffee bean","path":"examples/bean.glb","kind":"bean","tags":["coffee"],"options":{"segments":36,"roast":"medium"}},
     {"name":"Bar stool","path":"examples/stool.glb","kind":"stool","tags":["brass","walnut","seating"],"aliases":["bar chair"],"options":{}},
     {"name":"Tufted banquette","path":"examples/banquette.glb","kind":"banquette","tags":["brass","seating"],"aliases":["booth","bench"],"options":{}},
     {"name":"Lounge table","path":"examples/lounge-table.glb","kind":"loungeTable","tags":["brass","walnut"],"options":{}},

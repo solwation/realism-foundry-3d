@@ -1283,8 +1283,8 @@ npm run make -- bean bean.glb '{"length":0.012,"roast":"medium"}'
 | jug height, to the lip | 0.08 | 0.07–0.15, at least twice the radius |
 | jug radius | 0.031 | 0.028–0.055 |
 | bean length | 0.0105 | 0.006–0.02 |
-| bean roast | dark | light, medium, dark |
-| bean segments | 24 | 8–64. 8 is enough for beans on a drink seen across a table. |
+| bean roast | dark | light, medium, dark. The pale silverskin in the crease is whole on a light roast, and darker and partly gone on a dark one. |
+| bean segments | 24 | 8–64. 8 is enough for beans on a drink seen across a table. From 24 it is made for a close look, with pits, silverskin and a smooth outline in 3,360 triangles. |
 
 **Parts that move** have a node of their own: `Portafilter-1`, `Paddle-1` (turn it about
 Z), `Wand-1` (swings about its joint), `Needle` (rotation.z from 2.2 at rest to -2.2 at

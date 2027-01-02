@@ -186,7 +186,9 @@ for (const options of [{}, { segments: 8 }, { length: .02, roast: 'light', segme
     const { length = .0105 } = options, { root } = bean(options), { min, max } = box(root), mesh = root.getObjectByName('Bean')
     near(max.x - min.x, length)
     near(min.y, 0, length / 100)
-    assert.ok(max.z - min.z > .6 * length && max.z - min.z < .75 * length && max.y > .28 * length && max.y < .36 * length)
+    // Roasted arabica: 8.25 mm wide for 10.95 mm of length, over 2,100 beans (doi 10.1016/j.fochx.2022.100325).
+    near((max.z - min.z) / length, .76, .02)
+    assert.ok( max.y > .28 * length && max.y < .36 * length)
     const { index, attributes: { position, normal } } = mesh.geometry, at = i => new Vector3().fromBufferAttribute(position, i)
     // Every edge has two faces, and every face looks outward.
     const edges = new Map(), key = i => at(i).toArray().map(n => Math.round(n * 1e8)).join()
@@ -249,15 +251,18 @@ test('beans stay behind even the flats of the glass, in the taper and at the top
   }
 })
 
-test('brushed housing has level grain and the roast has a broken pale crease', () => {
+test('brushed housing has level grain and the roast has a pale skin along its crease', () => {
   const { roughnessMap } = espresso().root.getObjectByName('Housing').material
   const lines = roughnessMap.image.data.filter((_, i) => i % 4 === 1)
   assert.ok(new Set(lines).size > 8)
   for (let i = 0; i < lines.length; i++) assert.equal(lines[i], lines[i - i % 128])
   for (const roast of ['light', 'medium', 'dark']) {
     const m = bean({ roast }).root.children[0].material
-    const stripe = m.map.image.data.filter((_, i) => i % 512 === 43 * 4)
-    assert.ok(Math.max(...stripe) - Math.min(...stripe) > 60)
+    // One third of the way round, where the floor of the crease is. It is there along most of the bean, in one piece on a light roast.
+    const { data, width, height } = m.map.image, red = (row, column) => data[4 * (row * width + column)]
+    const rows = Array.from({ length: height / 2 }, (_, i) => height / 4 + i), face = rows.reduce((sum, row) => sum + red(row, width / 8), 0) / rows.length
+    const pale = rows.filter(row => red(row, Math.round(width / 3)) > 1.25 * face).length / rows.length
+    assert.ok(roast === 'light' ? pale === 1 : pale > .5 && (roast === 'medium' || pale < 1), roast + ' ' + pale)
     assert.ok(m.roughness >= .7 && m.roughnessMap)
     assert.equal(bean({ roast, segments: 16 }).root.children[0].material.map, null)
   }
