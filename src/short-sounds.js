@@ -569,17 +569,20 @@ export const shorts = {
   /** A fridge opened: its seal lets go, and the bottles rattle as the door swings. */
   'fridge-open'(samples, rate, random, at, vary) {
     const free = .075 + random() * .02
-    suck(samples, rate, random, at, free + .02, .38)
+    suck(samples, rate, random, at, free + .02, .34)
     ring(samples, rate, at + free, 125 * vary(), .022, .13, .003)
-    knock(samples, rate, random, at + free, 420 * vary(), .012, .2)
-    rattle(samples, rate, random, at + free + .07, .34, 5, .05)
+    knock(samples, rate, random, at + free, 1300 * vary(), .012, .25)
+    rattle(samples, rate, random, at + free + .02, .31, 5, .042)
   },
   /** A fridge shut: a muffled thump on its rubber, and the bottles behind it. */
   'fridge-shut'(samples, rate, random, at, vary) {
-    knock(samples, rate, random, at, 260 * vary(), .03, .46)
-    ring(samples, rate, at, 82 * vary(), .045, .2, .004)
+    const stopPitch = vary()
+    knock(samples, rate, random, at, 390 * stopPitch, .03, .42)
+    // A brief frame contact rides on top of the rubber stop.
+    knock(samples, rate, seeded(Math.floor(stopPitch * 1e5)), at, 2900, .005, .3)
+    ring(samples, rate, at, 89 * vary(), .038, .17, .004)
     ring(samples, rate, at, 190 * vary(), .02, .08, .003)
-    rattle(samples, rate, random, at + .02, .28, 5, .03)
+    rattle(samples, rate, random, at + .01, .265, 5, .038)
   },
   /** A full bottle lifted off its shelf, against its neighbour on the way. */
   'lift-bottle'(samples, rate, random, at, vary) {

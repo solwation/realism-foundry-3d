@@ -171,9 +171,15 @@ export function machine(samples, rate, at, seconds, ease, sound) {
 /** Bottles that nudge each other: small clinks at uneven moments, fainter and fainter. */
 export function rattle(samples, rate, random, at, seconds, clinks, level) {
   for (let n = 0; n < clinks; n++) {
-    const u = (n + .7 * random()) / clinks, hz = 1900 + random() * 1100, loud = level * (1 - .7 * u) * (.6 + .4 * random())
-    ring(samples, rate, at + u * seconds, hz, .016 + random() * .012, loud, .001)
-    ring(samples, rate, at + u * seconds, hz * 1.53, .008, .4 * loud, .001)
+    // Keep four draws per contact so the other sounds on the bar sheet stay in step.
+    const u = random(), hz = 1700 + random() * 1450, strength = random(), decay = .008 + random() * .009
+    const time = at + seconds * (n + u) / clinks
+    const loud = level * (1 - .6 * n / clinks) * (n === 0 ? 1 : .31 + .75 * strength * strength)
+    knock(samples, rate, seeded(Math.floor(hz * 1e4)), time, 680, .009, loud * 6)
+    knock(samples, rate, seeded(Math.floor(hz * 1e5)), time, 5800, .0035, loud * 3.65)
+    ring(samples, rate, time, hz, decay, .47 * loud, .0005)
+    ring(samples, rate, time, hz * 1.65, decay * .74, .48 * loud, .0004)
+    ring(samples, rate, time, hz * 2.26, decay * .5, .36 * loud, .0004)
   }
 }
 
