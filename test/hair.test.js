@@ -30,7 +30,7 @@ test('length cuts and lets out the hair, and 1 changes nothing', () => {
   assert.deepEqual(grow('bob', 1).position, growHair('bob', { ...head, detail: 'low' }).position)
   assert(lowest(grow('loose', .6)) > lowest(grow('loose', 1)) + 100)
   assert(lowest(grow('low-tail', 1.2)) < lowest(grow('low-tail', 1)) - 50)
-  assert.equal(hairStyles.bob.fall.length, 120)
+  assert.equal(hairStyles.bob.fall.length, 138)
 })
 
 test('one grid gives every length the same mesh', () => {
@@ -45,14 +45,28 @@ test('one grid gives every length the same mesh', () => {
 })
 
 test('locks grow out of the hairline in front, or fall past it', () => {
+  // Hair that falls from a parting runs along the line, where its points lie farther apart.
   // The first patch is the body of the hair and its last row lies on the hairline. A wide gap to the locks shows as a smooth band.
-  const widest = { short: 4.5, cropped: 4.5, 'side-parting': 3.8, loose: 3.8, waves: 3.8, 'combed-back': 3, 'half-up': 3, chignon: 3, 'high-tail': 3, 'low-tail': 3 }
+  const widest = { short: 4.5, cropped: 4.5, 'side-parting': 3.8, loose: 6.5, waves: 6.5, 'combed-back': 3, 'half-up': 3, chignon: 3, 'high-tail': 3, 'low-tail': 3 }
   for (const [name, most] of Object.entries(widest)) for (const seed of [0, 5]) {
     const { position, scalp } = growHair(name, { ...head, seed }), at = i => position.slice(3*i, 3*i + 3)
     const body = 89*22, line = Array.from({ length: 89 }, (_, i) => at(body - 89 + i)).filter(([x, , z]) => z > -60 && Math.abs(x) < 42)
     const locks = scalp.flatMap((s, i) => i >= body && !s && position[3*i + 2] > -90 ? [at(i)] : [])
     const gap = line.reduce((sum, p) => sum + Math.min(...locks.map(q => Math.hypot(...p.map((v, k) => v - q[k])))), 0)/line.length
     assert(line.length > 8 && gap < most, `${name} ${seed} ends ${gap.toFixed(1)} mm from the hairline`)
+  }
+})
+
+test('hair with a parting falls beside the face, and a fringe comes down to the brows', () => {
+  const places = (name, detail) => { const { position } = growHair(name, { ...head, detail }); return Array.from({ length: position.length/3 }, (_, i) => position.slice(3*i, 3*i + 3)) }
+  for (const detail of ['high', 'low', 'room']) {
+    for (const name of ['loose', 'waves', 'side-bob', 'bob']) for (const side of [-1, 1]) {
+      // Ahead of the ears, level with the cheek and outside the face.
+      const beside = places(name, detail).filter(([x, y, z]) => x*side > 40 && z > -65 && y < -25 && y > -60)
+      assert(beside.length > (detail === 'room' ? 1 : 5), `${name} ${detail} leaves the cheek bare`)
+    }
+    const low = Math.min(...places('bob', detail).filter(([x, , z]) => Math.abs(x) < 25 && z > 0).map(p => p[1]))
+    assert(low > 5 && low < 30, `the fringe ends ${low} mm above the eyes, ${detail}`)
   }
 })
 
@@ -83,14 +97,16 @@ test('long hair lies outside a jacket and its collar, behind and over the should
     for (const mesh of cloth) mesh.material.side = DoubleSide
     let low = Infinity
     for (let i = 0; i < hair.count; i++) low = Math.min(low, hair.getY(i))
-    // Straight back from each place: no cloth may lie behind hair that hangs on the back.
-    let seen = 0, under = 0
+    // Straight out from each place: no cloth may lie behind hair that hangs on the back, or ahead of hair that hangs before the shoulders.
+    let seen = 0, under = 0, before = 0
     for (let i = 0; i < hair.count; i += body.detail ? 1 : 7) {
       const p = new Vector3().fromBufferAttribute(hair, i)
       if (p.y > low + .18 || Math.abs(p.x) > .07) continue
-      seen++
-      if (new Raycaster(p, new Vector3(0, 0, -1), .002, .3).intersectObjects(cloth).length) under++
+      const ahead = p.z > 0
+      seen++; before += ahead
+      if (new Raycaster(p, new Vector3(0, 0, ahead ? 1 : -1), .002, .3).intersectObjects(cloth).length) under++
     }
+    assert.ok(before, `all of it is behind ${what}`)
     assert.ok(seen > 20 && under/seen < .03, `${under} of ${seen} under the jacket ${what}`)
   }
 })
