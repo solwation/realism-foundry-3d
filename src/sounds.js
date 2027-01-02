@@ -62,6 +62,8 @@ export const sounds = {
   clink: short(.34), stopper: short(.2), ice: short(.24), cork: short(.3), sigh: short(.7), shake: short(.16), spoon: short(.14),
   bell: short(1.6, { note: between(1000, 3000, 2090, 'Hz') }),
   woof: pitched(.3),
+  'duck-call': short(.96, { pitch: between(.7, 1.4, 1, 'ratio'), voice: { choices: ['female', 'male'], default: 'female' } }),
+  'duck-wings': short(.63, { water: { choices: [false, true], default: false } }),
   'cat-meow': short(1.32, catVoice), 'cat-purr': short(null, { ...catVoice, seconds: between(.5, 15, 4, 's') }),
   'cat-chatter': pitched(.74), 'cat-hiss': pitched(1),
   'pony-snort': pitched(.55), 'pony-nicker': pitched(.85), 'pony-whinny': pitched(1.1),

@@ -192,3 +192,31 @@ test('cat calls keep their timing and stay below the mean levels of the original
     assert.ok(level / 16 > rms * .35 && level / 16 <= rms && top / 16 <= peak, call + ' ' + voice)
   }
 })
+
+test('ducks fade between calls and splash only on the first wing beats', () => {
+  // Upper bounds from Lunden at 24 kHz in Chromium 161, averaged over seeds 1–16.
+  for (const [kind, options, rms, peak] of [
+    ['duck-call', { voice: 'female' }, .00681, .06662], ['duck-call', { voice: 'male' }, .00396, .047],
+    ['duck-wings', { water: false }, .00736, .07035], ['duck-wings', { water: true }, .00862, .09891]
+  ]) {
+    let level = 0, top = 0
+    for (let seed = 1; seed <= 16; seed++) {
+      const { channels: [x], rate } = sound(kind, options, seed)
+      level += loud(x)
+      top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+      if (options.voice === 'female') {
+        const part = rate * .24
+        const calls = [0, 1, 2, 3].map(i => loud(x.subarray(i * part, (i + 1) * part)))
+        assert.ok(calls.every((v, i) => !i || calls[i - 1] > v))
+        assert.ok(loud(x.subarray(.2 * rate, .24 * rate)) < .00001)
+      }
+      if (options.voice === 'male') assert.equal(loud(x.subarray(.4 * rate)), 0)
+      if (options.water) {
+        const [dry] = sound(kind, {}, seed).channels
+        assert.ok(loud(x.subarray(0, .1 * rate)) > loud(dry.subarray(0, .1 * rate)))
+        assert.deepEqual(x.subarray(.3 * rate), dry.subarray(.3 * rate))
+      }
+    }
+    assert.ok(level / 16 > rms * .6 && level / 16 <= rms && top / 16 <= peak)
+  }
+})

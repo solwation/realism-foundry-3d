@@ -62,7 +62,7 @@ function sawWave(phase, harmonics) {
 
 // Exponential pitch and level curves, in seconds from the start of one take.
 // Limit the saw's harmonics before sampling. The shared sound sheet softens the highs.
-function calls(samples, rate, random, at) {
+function calls(samples, rate, random, at, volume = 1) {
   function tone(start, seconds, from, to, gain, wave = 'sine') {
     const offset = Math.round((at + start) * rate), sweep = Math.log(to / from) / seconds
     const harmonics = Math.floor(rate / (2 * Math.max(from, to)))
@@ -70,7 +70,7 @@ function calls(samples, rate, random, at) {
     for (let i = 0; i < Math.round(seconds * rate); i++) {
       const t = i / rate
       const x = wave === 'triangle' ? triangle(phase) : wave === 'saw' ? sawWave(phase, harmonics) : Math.sin(phase)
-      samples[offset + i] += (wave === 'sine' ? .9 : .82) * x * gain * (.0001 / gain) ** (t / seconds)
+      samples[offset + i] += (wave === 'sine' ? .9 : .82) * x * gain * (.0001 / gain) ** (t / seconds) * volume
       phase += TAU * from * Math.exp(sweep * t) / rate
     }
   }
@@ -80,13 +80,30 @@ function calls(samples, rate, random, at) {
     for (let i = 0; i < Math.round(seconds * rate); i++) {
       const t = i / rate
       const level = t < attack ? t / attack : (.0001 / gain) ** ((t - attack) / (seconds - attack))
-      samples[offset + i] += .9 * filter.step(random() * 2 - 1) * gain * level
+      samples[offset + i] += .9 * filter.step(random() * 2 - 1) * gain * level * volume
     }
   }
   return { tone, noise }
 }
 
 export const shorts = {
+  'duck-call'(samples, rate, random, at, vary, { voice, pitch }) {
+    const female = voice === 'female'
+    const { noise, tone } = calls(samples, rate, random, at, female ? .32 : .19)
+    const seconds = female ? .19 : .17
+    for (let i = 0; i < (female ? 4 : 2); i++) {
+      const start = i * (female ? .24 : .12), level = 1 - i * (female ? .19 : .18)
+      const scale = pitch * (1 - .04 * i)
+      tone(start, seconds, (female ? 440 : 155) * scale, (female ? 270 : 105) * scale, .22 * level, 'saw')
+      noise(start, seconds, (female ? 950 : 650) * pitch, female ? 2.5 : 1.1, (female ? .45 : .6) * level, .018)
+    }
+  },
+  'duck-wings'(samples, rate, random, at, vary, { water }) {
+    const { noise, tone } = calls(samples, rate, random, at, .23)
+    tone(0, .58, 1800, 1050, .1)
+    for (let i = 0; i < 3; i++) noise(i * .16, .12, 1600, .7, .4, .018)
+    if (water) noise(0, .25, 650, 1, .65, .012, 'lowpass')
+  },
   'cat-meow'(samples, rate, random, at, vary, { voice, pitch }) {
     const kitten = voice === 'kitten', trill = voice === 'trill', rasp = voice === 'rasp'
     const seconds = (rasp ? .95 : kitten ? .28 : .55) + random() * (kitten ? .14 : .35)

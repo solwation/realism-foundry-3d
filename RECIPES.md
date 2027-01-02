@@ -462,6 +462,8 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `weather` | `rain` 0–1, `wind` 0–1 | rain on a window and the wind in its frame. Loop |
 | `grind`, `espresso`, `milk-steam` | `seconds` | the machines of a coffee bar |
 | `bell` | `note` 1000–3000 Hz | a small brass bell on a counter |
+| `duck-call` | `voice` female (default) or male, `pitch` 0.7–1.4 | four fading quacks or two low rasps in a 0.96 s slot |
+| `duck-wings` | `water` true or false (default) | a falling whistle and three beats, with an optional splash at the start |
 | `cat-meow`, `cat-purr` | `voice` ordinary (default), kitten, trill or rasp, `pitch` 0.7–1.4, purr `seconds` 0.5–15 (4) | a moving vowel or a pulsed breath with optional chirps |
 | `cat-chatter`, `cat-hiss` | `pitch` 0.7–1.4 | a burst of 7–10 clicks or a hiss followed by a low growl |
 | `pony-snort`, `pony-nicker`, `pony-whinny` | `pitch` 0.7–1.4 | a two-part breath, four low chuffs and a sigh, or a rising call with three falling notes |
