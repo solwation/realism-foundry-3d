@@ -13,7 +13,8 @@ function voice(id, description, recipe, lines) {
   const takes = lines.map(([line, text, bytes, sha256, lufs, peakDbtp]) => ({
     id: line, text, file: `${id}-${line}.mp3`, bytes, sha256, lufs, peakDbtp
   }))
-  return { id, module, description, recipe, language: 'sv-SE', licence: 'MIT', takes }
+  // Empty overrides keep the recorded performance with the voicePlayer defaults.
+  return { id, module, description, recipe, settings: {}, language: 'sv-SE', licence: 'MIT', takes }
 }
 
 export const voices = [

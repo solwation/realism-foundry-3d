@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
+import { voiceRecipe } from '../src/voice-shape.js'
 import { voices, voiceTake } from '../src/voices.js'
 
 const root = new URL('../', import.meta.url)
@@ -15,6 +16,8 @@ test('Swedish dialogue has fixed IDs, transcripts, recipes and intact audio fram
   assert.deepEqual(readdirSync(new URL('src/', root)).filter(f => /^sv-.*\.mp3$/.test(f)).sort(), files.slice().sort())
   for (const voice of voices) {
     assert.equal(voice.language, 'sv-SE')
+    assert.ok(voice.settings)
+    assert.deepEqual(voiceRecipe(voice.settings), { pitch: 0, size: 1, pace: 1, warmth: 0, strength: 0, room: 0 })
     assert.ok(voice.description && voice.recipe.source && voice.licence)
     sources.add(voice.recipe.source)
     for (const take of voice.takes) {

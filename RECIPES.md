@@ -424,6 +424,11 @@ const line = voiceTake('sv-f1', 'hi')
 console.log(line.text, line.file, line.bytes)
 ```
 
+For the original sound pass the speaker's `settings` to `voiceRecipe` from
+`voicePlayer`. These voices have no overrides. They play at their recorded
+pitch and speed, without added colour or room. Read the bounds and defaults
+from `voiceSettings` in `voice-shape.js` and save a player's choices separately.
+
 Serve the selected files unchanged and request `line.file` relative to
 the host's audio directory only on playback. A transcript describes the
 actual take. Changing its spelling does not produce new speech. Give each
