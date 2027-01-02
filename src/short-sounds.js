@@ -141,16 +141,34 @@ export const shorts = {
       const t = open ? 0 : .42
       noise(t, .025, 2200, 1, .28, .005, 'highpass')
       tone(t, .04, open ? 1400 : 900, 600, .04, 'square')
-    } else if (cue === 'toaster-down') {
-      noise(0, .06, 1800, 1.5, .2)
-      tone(0, .08, 700, 300, .064, 'triangle')
-      noise(.07, .03, 2500, 1, .28, .005, 'highpass')
-      tone(.07, .05, 1900, 1500, .07)
-    } else if (cue === 'toaster-pop') {
-      noise(0, .05, 1200, 1, .315, .002)
-      tone(0, .12, 260, 520, .108, 'triangle')
-      tone(.08, .6, 1760, 1760, .054)
-      tone(.08, .5, 2640, 2640, .0225)
+    } else if (cue === 'toaster-down' || cue === 'toaster-pop') {
+      // The carriage slides down in 180 ms but springs back in 70 ms. Keep the sheet's noise draws unchanged.
+      const down = cue === 'toaster-down', first = random(), spring = seeded(first * 0x100000000)
+      const stop = (down ? .18 : .07) + .008 * (first - .5)
+      const body = down ? .6 : .97
+      noise(0, (down ? .06 : .05) - 1 / rate, 2300, 1, down ? .11 : .18, .001)
+      if (down) noise(stop, .03, 3600, 1, .19, .001, 'highpass')
+      const slide = calls(samples, rate, spring, at)
+      for (let i = 0; i < 7; i++) {
+        const t = stop * (i + spring()) / 7
+        slide.noise(t, .05, 700 + 1900 * spring(), 2, .096 * body, .003)
+      }
+      knock(samples, rate, spring, at + stop, 5600, .010, .24 * body)
+      ring(samples, rate, at + stop, 370 + spring() * 40, .029, .058 * body)
+      ring(samples, rate, at + stop, 830, .022, .041 * body)
+      for (let i = 1; i <= 3; i++) {
+        const t = stop + .029 * i + .009 * spring()
+        knock(samples, rate, spring, at + t, 4700, .013, .18 * body / i)
+        ring(samples, rate, at + t, 1310, .033, .018 * body / i)
+      }
+      if (!down) {
+        for (let i = 0; i < 9; i++) {
+          const t = stop + .012 + .017 * (i + spring())
+          slide.noise(t, .027, 3650 + 1400 * spring(), 2, .14 * (1 - i / 10), .001)
+        }
+        tone(.08, .6, 1760, 1760, .024)
+        tone(.08, .5, 2640, 2640, .011)
+      }
     } else if (cue === 'microwave-ding') {
       const hz = 1760 * (.99 + random() * .02)
       tone(0, .7, hz, hz, .072)

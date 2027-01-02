@@ -1121,3 +1121,17 @@ test('chop starts with a bright cut before a harder board strike at varying time
   }
   assert.ok(Math.max(...strikes) - Math.min(...strikes) > .02)
 })
+
+test('the toaster carriage latches after travelling down and springs back faster', () => {
+  for (const [cue, stop] of [['toaster-down', .18], ['toaster-pop', .07]]) {
+    for (let seed = 1; seed <= 16; seed++) {
+      const { channels: [x], rate } = sound('kitchen-cue', { cue }, seed)
+      const level = (a, b) => loud(x.subarray(Math.round(a * rate), Math.round(b * rate)))
+      const contact = level(stop - .005, stop + .025)
+      assert.ok(level(.015, stop - .01) > .001)
+      assert.ok(contact > 1.5 * level(0, stop - .01))
+      assert.ok(level(stop + .03, stop + .09) > .003)
+      if (cue === 'toaster-pop') assert.ok(level(.25, .3) > .001)
+    }
+  }
+})
