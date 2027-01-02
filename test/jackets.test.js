@@ -167,7 +167,7 @@ test('a raised arm lifts no skin through the cloth round the neck, and every bod
 })
 
 test('a rolled sleeve stays whole at any bend', () => {
-  for (const sleeves of ['rolled', 'elbow']) for (const body of bodies) for (const detail of ['high', 'low']) {
+  for (const sleeves of ['rolled', 'elbow']) for (const body of [...bodies, { weight: -.7 }, { weight: -1 }]) for (const detail of ['high', 'low']) {
     const { root } = human({ ...base, ...body, detail, sleeves }), what = JSON.stringify({ ...body, detail, sleeves }), roll = part(root, 'Sleeves'), sides = faces(roll)
     const bend = (elbow, arm) => { part(root, 'leftLowerArm').rotation.x = -elbow*Math.PI/180; part(root, 'leftUpperArm').rotation.x = -arm*Math.PI/180; root.updateMatrixWorld(true) }
     const rest = placed(roll), { skinIndex, skinWeight } = roll.geometry.attributes, before = roll.skeleton.bones.map(bone => bone.matrixWorld.clone().invert())
