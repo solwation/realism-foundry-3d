@@ -10,7 +10,8 @@ export { flowers, grassLength, kinds, seasons }
 // Grass and meadow. `grass` makes a piece to look at or save. `grassField` covers the ground of a running app round its
 // viewer. Both are made from the same square metre of blades and cut by the same length map. Metres.
 
-const { PI, abs, ceil, cos, floor, fround, hypot, max, min, sin } = Math
+const { PI, abs, atan, atan2, ceil, cos, floor, fround, hypot, max, min, round, sin } = Math
+const TAU = 2*PI
 const fract = v => v - floor(v), upright = [0, 0, 0]
 const stemRows = [0, .45, .74, .8, .87, .94, 1]
 const rowsOf = (stem, rows) => stem ? rows > 1 ? stemRows : [0, .74, .87, 1] : Array.from({ length: rows + 1 }, (_, i) => i/rows)
@@ -211,26 +212,35 @@ const ranges = { full: { near: 2.2, steps: [0, 2, 3.5, 6, 10, 17, 27], far: 1, p
  * many metres the top of a blade is moved. `lay` is GLSL for what has been trodden down: the body of `vec3 grassLay(vec2 foot)`,
  * which returns which way the blades lie and how much, 0–1, and how worn the ground is, 0–1. Their uniforms are in
  * `uniforms`, and are declared in `pars`.
+ *
+ * Give `where(x, z)` in place of an outline, and the field goes with the camera over ground of any size. It returns how long
+ * the grass is at a point, 0–1, and 0 where none grows, as on a path. `refresh` asks it again.
  */
-export function grassField({ outline, ground = () => 0, cell = .25, bytes, length: shared, flowers: wanted, bloom = 12, month, detail = 'full', far, triangles, push, lay, pars = '', uniforms: own = {}, ...rest } = {}) {
-  if (!Array.isArray(outline) || outline.length < 3 || !outline.flat().every(Number.isFinite)) throw RangeError('An outline needs three corners or more')
+export function grassField({ outline, where, tint, ground = () => 0, cell = .25, bytes, length: shared, flowers: wanted, bloom = 12, month, detail = 'full', far, triangles, push, lay, pars = '', uniforms: own = {}, ...rest } = {}) {
+  if (where ? typeof where !== 'function' || outline || bytes || shared : !Array.isArray(outline) || outline.length < 3 || !outline.flat().every(Number.isFinite)) throw RangeError('Grass needs an outline with three corners or more, or where(x, z)')
+  if (where && !(cell <= 1 && Number.isInteger(1/cell))) throw RangeError('A metre must be a whole number of cells: ' + cell)
   if (!Object.hasOwn(ranges, detail)) throw RangeError('Invalid detail: ' + detail)
   if (far !== undefined && !(far >= 4 && far <= 200)) throw RangeError('Invalid far: ' + far)
   if (triangles !== undefined && !(Number.isInteger(triangles) && triangles >= 5000 && triangles <= 2e6)) throw RangeError('Invalid triangles: ' + triangles)
   const settings = grassSettings(rest), reaches = far ?? kinds[settings.type].far*ranges[detail].far, range = { ...ranges[detail], far: reaches, steps: ranges[detail].steps.filter(from => from < reaches) }, mixture = flowerMix({ flowers: wanted, bloom, month, type: settings.type, season: settings.season })
-  const xs = outline.map(p => p[0]), zs = outline.map(p => p[1]), map = shared ?? grassLength({ x0: min(...xs), z0: min(...zs), x1: max(...xs), z1: max(...zs), cell, bytes }), tile = grassTile(settings), straw = new Color(seasons[settings.season].dead)
+  const tile = grassTile(settings), straw = new Color(seasons[settings.season].dead)
+  // A map that goes with the camera is a square that wraps round: what comes in on one side takes the place of what went out on the other.
+  const stride = 4, side = 2*ceil(range.far + 2 + stride), squareMap = () => ({ x0: NaN, z0: NaN, cell, width: side/cell, height: side/cell, version: 0 })
+  const boundsOf = ps => { const xs = ps.map(p => p[0]), zs = ps.map(p => p[1]); return { x0: min(...xs), z0: min(...zs), x1: max(...xs), z1: max(...zs) } }
+  const map = where ? squareMap() : shared ?? grassLength({ ...boundsOf(outline), cell, bytes })
   // The map for the shader: the length, and which side of the outline each cell is on.
   const cells = new Uint8Array(2*map.width*map.height)
-  for (let j = 0; j < map.height; j++) for (let i = 0; i < map.width; i++) cells[2*(j*map.width + i) + 1] = 255*clamp(.5 + insideOutline(outline, map.x0 + (i + .5)*map.cell, map.z0 + (j + .5)*map.cell)/map.cell/2)
+  if (!where) for (let j = 0; j < map.height; j++) for (let i = 0; i < map.width; i++) cells[2*(j*map.width + i) + 1] = 255*clamp(.5 + insideOutline(outline, map.x0 + (i + .5)*map.cell, map.z0 + (j + .5)*map.cell)/map.cell/2)
   const lengths = new DataTexture(cells, map.width, map.height, RGFormat)
   lengths.magFilter = lengths.minFilter = LinearFilter
+  if (where) lengths.wrapS = lengths.wrapT = RepeatWrapping
   lengths.unpackAlignment = 1
   let shown = -1
-  const upload = () => { if (shown === map.version) return; shown = map.version; for (let i = 0; i < map.bytes.length; i++) cells[2*i] = map.bytes[i]; lengths.needsUpdate = true }
+  const upload = () => { if (shown === map.version) return; shown = map.version; if (!where) for (let i = 0; i < map.bytes.length; i++) cells[2*i] = map.bytes[i]; lengths.needsUpdate = true }
   upload()
 
   const uniforms = {
-    ...own, grassMap: { value: lengths }, grassArea: { value: new Vector4(map.x0, map.z0, 1/(map.width*map.cell), 1/(map.height*map.cell)) }, grassEye: { value: new Vector3() },
+    ...own, grassMap: { value: lengths }, grassArea: { value: new Vector4(where ? 0 : map.x0, where ? 0 : map.z0, 1/(map.width*map.cell), 1/(map.height*map.cell)) }, grassEye: { value: new Vector3() },
     grassSize: { value: new Vector4(settings.top, settings.height, settings.shade, settings.waves) }, grassFar: { value: new Vector4(range.near, range.far, settings.mown ? 2 : .996, range.far) }, grassStraw: { value: straw }
   }
   const common = `
@@ -346,32 +356,58 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
   const dots = sum && instanced(plantGeometry('daisy', false), habits, min(60000, ceil(PI*range.far**2*(2.2*sum + 1))), 'FlowersFar', plantMaterial)
   root.name = 'GrassField'
 
-  // How close the grass is whole and how far flowers are seen, for the cap. It follows from the lens and the height of the eye, never from where
-  // the camera turns, so the grass does not change when someone looks around.
+  // How close the grass is whole and how far flowers are seen, for the cap. It follows from the lens, the height of the eye and the ground around it, never
+  // from where the camera turns, so the grass does not change when someone looks around.
   const dotSize = dots ? dots.mesh.geometry.index.count/3 : 0, chunks = (d, full) => ceil(tile.count*keepAt(d, full)*(1 - smooth(range.far*.72, range.far, d))/capped.bunch)*capped.bunch*capped.each
+  const fits = (low, high, ok) => { for (let n = 0; n < 16; n++) { const mid = (low + high)/2; if (ok(mid)) low = mid; else high = mid } return low }
+  const around = ceil(range.far) + 2, across = 2*around + 1, bins = ceil(range.far*2)
   let lens = [], plans = []
   const planFor = (camera, n) => {
     const e = camera.projectionMatrix.elements
     // A lens that zooms gets a new plan for every twentieth, and what lies between is caught by the cap itself.
-    if (!(abs(e[0]/lens[0] - 1) < .05 && abs(e[5]/lens[1] - 1) < .05)) { lens = [e[0], e[5]]; plans = [] }
+    if (!(abs(e[0]/lens[0] - 1) < .05 && abs(e[5]/lens[1] - 1) < .05)) { lens = [e[0], e[5]]; plans = []; wholeAt.set(Infinity, 0, 0) }
     return plans[n] ??= planAt(camera, eyes[n])
   }
+  // Which metres some views over level ground show, and how far off each is in half metres.
   const planAt = (camera, h) => {
-    // The fullest of some views over level ground.
-    const views = [], eye = new Vector3(0, h, 0), turn = new Matrix4(), seen = new Frustum(), box = new Box3(), fits = (low, high, ok) => { for (let n = 0; n < 18; n++) { const mid = (low + high)/2; if (ok(mid)) low = mid; else high = mid } return low }
+    const views = [], eye = new Vector3(0, h, 0), turn = new Matrix4(), seen = new Frustum(), half = .5 + reachBox, top = reachBox + 1.2*settings.height
     for (let n = 0; n < 36; n++) {
-      const yaw = n*.6, down = [0, .25, .6, 1.1][n % 4]
-      eye.x = fract(n*.37); eye.z = fract(n*.71)
-      turn.makeRotationFromEuler(new Euler(-down, yaw, 0, 'YXZ')).setPosition(eye).invert()
-      seen.setFromProjectionMatrix(turn.premultiply(camera.projectionMatrix))
-      const away = []
-      for (let j = floor(-range.far); j <= range.far; j++) for (let i = floor(-range.far); i <= range.far; i++) { const d = boxAt(box, i, j, 0, 0).away(eye); if (d < range.far && seen.intersectsBox(box)) away.push(d) }
-      views.push(away)
+      const yaw = n*.6, down = [0, .25, .6, 1.1][n % 4], at = [], bin = [], x = fract(n*.37), z = fract(n*.71)
+      turn.makeRotationFromEuler(new Euler(-down, yaw, 0, 'YXZ')).setPosition(eye.setX(x).setZ(z)).invert()
+      const planes = seen.setFromProjectionMatrix(turn.premultiply(camera.projectionMatrix)).planes.map(({ normal: { x, y, z }, constant }) => [x, z, constant + y*(top - reachBox)/2 + abs(x)*half + abs(z)*half + abs(y)*(top + reachBox)/2])
+      for (let j = 1 - around; j < around; j++) for (let i = 1 - around; i < around; i++) {
+        const d = hypot(max(0, i - x, x - i - 1), h, max(0, j - z, z - j - 1))
+        if (d < range.far && planes.every(([a, b, c]) => a*(i + .5) + b*(j + .5) + c >= 0)) { at.push((j + around)*across + i + around); bin.push(floor(2*d)) }
+      }
+      views.push([Uint32Array.from(at), Uint8Array.from(bin)])
     }
-    const flowers = dots ? fits(0, range.far, r => views.every(v => v.reduce((s, d) => s + (d < r)*sum*1.3*dotSize, 0) < triangles*.3)) : 0
-    const left = triangles*.95 - (dots ? max(...views.map(v => v.reduce((s, d) => s + (d < flowers)*sum*1.3*dotSize, 0))) : 0)
-    return [fits(.05, 6, full => views.every(v => v.reduce((s, d) => s + chunks(d, full), 0) < left)), flowers]
+    return { views, blooms: dots ? fits(0, range.far, r => views.every(([, bin]) => bin.reduce((s, d) => s + (d/2 < r)*sum*1.3*dotSize, 0) < triangles*.3)) : 0 }
   }
+  // Paths, houses and water leave blades for the rest. So how close it is whole is worked out again after every metre, from the grass that is there, and
+  // it changes little by little on the way.
+  const wholeAt = new Vector3(Infinity, 0, 0), wentTo = new Vector3(), grows = new Uint8Array(across**2), count = new Uint16Array(bins)
+  let aim = 0, shows = 0
+  function wholeHere(near) {
+    const step = shows ? eye.distanceTo(wentTo) : Infinity
+    wentTo.copy(eye)
+    if (!(wholeAt.distanceTo(eye) < 1)) {
+      wholeAt.copy(eye)
+      const x0 = floor(eye.x) - around, z0 = floor(eye.z) - around
+      for (let j = 0; j < across; j++) for (let i = 0; i < across; i++) grows[j*across + i] = hypot(i - around, j - around) < around && onMap(x0 + i, z0 + j) && (where ? anyIn(x0 + i, z0 + j) : metre(x0 + i, z0 + j)) ? 1 : 0
+      const views = near.flatMap(({ views, blooms }) => views.map(([at, bin]) => {
+        count.fill(0)
+        for (let k = 0; k < at.length; k++) count[bin[k]] += grows[at[k]]
+        let flowering = 0
+        for (let b = 0; b < 2*blooms; b++) flowering += count[b]*sum*1.3*dotSize
+        return [Array.from(count), flowering]
+      }))
+      aim = fits(.05, 6, full => { const each = Array.from(count, (_, b) => chunks(b/2, full)); return views.every(([c, flowering]) => c.reduce((s, v, b) => s + v*each[b], flowering) < triangles*.95) })
+    }
+    if (step > .9) return shows = aim
+    const most = Math.exp(.4*step)
+    return shows *= clamp(aim/shows, 1/most, most)
+  }
+  const onMap = (i, j) => i > map.x0 - 1 && j > map.z0 - 1 && i < map.x0 + map.width*map.cell && j < map.z0 + map.height*map.cell
   const reachBox = .1 + .3*settings.height
   function boxAt(box, i, j, low, high) {
     box.min.set(i, low, j); box.max.set(i + 1, high, j + 1)
@@ -380,20 +416,64 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
 
   // A flower close by has its own colours and no dye.
   const unseen = [-1, -1, -1], heights = new Map(), known = new Map(), heightAt = (i, j) => { const key = i + ',' + j; let y = heights.get(key); if (y === undefined) heights.set(key, y = fround(ground(i, j))); return y }
+  // Asks `where` about the cells from a to b that were not in the map already, and forgets what stood there.
+  const ask = (x0, z0, x1, z1, kept) => {
+    const n = map.width, u1 = round(x1/cell), v1 = round(z1/cell)
+    for (let v = round(z0/cell); v < v1; v++) for (let u = round(x0/cell); u < u1; u++) {
+      const x = (u + .5)*cell, z = (v + .5)*cell
+      if (kept && x > kept.x0 && x < kept.x0 + side && z > kept.z0 && z < kept.z0 + side) { u = round((kept.x0 + side)/cell) - 1; continue }
+      const k = 2*((v % n + n) % n*n + (u % n + n) % n), long = clamp(where(x, z))
+      cells[k] = long > 0 ? max(1, 255*long) : 0
+      cells[k + 1] = long > 0 ? 255 : 0
+    }
+    map.version++
+  }
+  const forget = gone => { for (const key of known.keys()) { const [i, j] = key.split(','); if (gone(+i, +j)) known.delete(key) } }
+  /** Moves the map when the eye has gone a stride from its middle. */
+  const follow = () => {
+    if (abs(eye.x - map.x0 - side/2) <= stride*.75 && abs(eye.z - map.z0 - side/2) <= stride*.75) return
+    const old = map.x0 === map.x0 && { x0: map.x0, z0: map.z0 }
+    map.x0 = round(eye.x/stride)*stride - side/2
+    map.z0 = round(eye.z/stride)*stride - side/2
+    ask(map.x0, map.z0, map.x0 + side, map.z0 + side, old)
+    forget((i, j) => i < map.x0 || j < map.z0 || i >= map.x0 + side || j >= map.z0 + side)
+    if (heights.size > 4*side*side) heights.clear()
+  }
+  /** Asks `where` and `ground` again, in all of the map or from (x0, z0) to (x1, z1). */
+  const refresh = ({ x0 = -Infinity, z0 = -Infinity, x1 = Infinity, z1 = Infinity } = {}) => {
+    if (!where || map.x0 !== map.x0) return
+    const a = max(map.x0, floor(x0)), b = max(map.z0, floor(z0)), c = min(map.x0 + side, ceil(x1)), d = min(map.z0 + side, ceil(z1))
+    if (a >= c || b >= d) return
+    ask(a, b, c, d)
+    heights.clear()
+    forget((i, j) => i >= a && i < c && j >= b && j < d)
+    lastView.elements.fill(0)
+  }
+  const anyIn = (i, j) => {
+    const n = map.width, each = 1/cell
+    for (let v = 0; v < each; v++) for (let u = 0; u < each; u++) if (cells[2*(((j*each + v) % n + n) % n*n + ((i*each + u) % n + n) % n) + 1]) return true
+    return false
+  }
   const metre = (i, j) => {
     const key = i + ',' + j
     let m = known.get(key)
     if (m !== undefined) return m
-    const middle = insideOutline(outline, i + .5, j + .5)
-    if (middle < -.72) m = null
+    const middle = where ? 0 : insideOutline(outline, i + .5, j + .5), grows = where ? (x, z) => where(x, z) > .6 : (x, z) => insideOutline(outline, x, z) > .02
+    if (where ? !anyIn(i, j) : middle < -.72) m = null
     else {
-      const corners = [heightAt(i, j), heightAt(i + 1, j), heightAt(i, j + 1), heightAt(i + 1, j + 1)], lists = {}, dotted = [[], [], []], add = (name, full, ...v) => v.forEach((a, k) => (full ? lists[name] ??= [[], [], []] : dotted)[k].push(...a))
-      for (const p of flowersIn(mixture, [i, j], settings.seed, waves)) if (middle > .75 || insideOutline(outline, p.x, p.z) > .02) {
-        const u = p.x - i, v = p.z - j, y = (corners[0]*(1 - u) + corners[1]*u)*(1 - v) + (corners[2]*(1 - u) + corners[3]*u)*v, tall = standing(p.name, p.tall, settings.height)
-        add(p.name, true, [p.x, p.z, p.turn, tall], [y, p.lean, p.size, p.rank], unseen)
-        add(p.name, false, [p.x, p.z, p.turn, tall], [y, p.lean, p.size*flowers[p.name].size, p.rank], linear(flowers[p.name].dot))
+      const corners = [heightAt(i, j), heightAt(i + 1, j), heightAt(i, j + 1), heightAt(i + 1, j + 1)]
+      // The flowers are placed when they are first seen.
+      let placed
+      const blooming = () => {
+        const lists = {}, dotted = [[], [], []], add = (name, full, ...v) => v.forEach((a, k) => (full ? lists[name] ??= [[], [], []] : dotted)[k].push(...a))
+        for (const p of flowersIn(mixture, [i, j], settings.seed, waves)) if (middle > .75 || grows(p.x, p.z)) {
+          const u = p.x - i, v = p.z - j, y = (corners[0]*(1 - u) + corners[1]*u)*(1 - v) + (corners[2]*(1 - u) + corners[3]*u)*v, tall = standing(p.name, p.tall, settings.height)
+          add(p.name, true, [p.x, p.z, p.turn, tall], [y, p.lean, p.size, p.rank], unseen)
+          add(p.name, false, [p.x, p.z, p.turn, tall], [y, p.lean, p.size*flowers[p.name].size, p.rank], linear(flowers[p.name].dot))
+        }
+        return { near: Object.entries(lists).map(([name, l]) => [name, l.map(v => new Float32Array(v))]), far: dotted.map(v => new Float32Array(v)) }
       }
-      m = { lie: [i, j, ...tileTurn(i, j, settings.seed)], corners, y: (corners[0] + corners[3])/2, near: Object.entries(lists).map(([name, l]) => [name, l.map(v => new Float32Array(v))]), far: dotted.map(v => new Float32Array(v)) }
+      m = { lie: [i, j, ...tileTurn(i, j, settings.seed)], corners, y: (corners[0] + corners[3])/2, get near() { return (placed ??= blooming()).near }, get far() { return (placed ??= blooming()).far } }
     }
     known.set(key, m)
     return m
@@ -402,7 +482,7 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
   const view = new Matrix4(), frustum = new Frustum(), ball = new Sphere(new Vector3(), 0), eye = uniforms.grassEye.value, all = [...perLevel, ...Object.values(near), ...dots ? [dots] : []], lastView = new Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
   /** Places the grass round this camera. Cheap when it has not moved. */
   function update(camera) {
-    upload()
+    if (!where) upload()
     camera.updateMatrixWorld()
     root.updateWorldMatrix(true, false)
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld)
@@ -410,6 +490,7 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
     lastView.copy(view)
     frustum.setFromProjectionMatrix(view)
     root.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld))
+    if (where) { follow(); upload() }
     for (const to of all) to.used = 0
     if (capped) return updateCapped(camera)
     const reach = range.far
@@ -441,7 +522,7 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
     const reach = range.far, seen = [], x = clamp(eye.x, map.x0, map.x0 + map.width*map.cell), z = clamp(eye.z, map.z0, map.z0 + map.height*map.cell), i0 = floor(x), j0 = floor(z), u = x - i0, v = z - j0
     const under = (heightAt(i0, j0)*(1 - u) + heightAt(i0 + 1, j0)*u)*(1 - v) + (heightAt(i0, j0 + 1)*(1 - u) + heightAt(i0 + 1, j0 + 1)*u)*v
     if (Number.isFinite(under)) level = under
-    const h = clamp(eye.y - level, eyes[0], eyes.at(-1)), n = min(eyes.length - 2, eyes.findLastIndex(e => h >= e)), t = (h - eyes[n])/(eyes[n + 1] - eyes[n]), above = planFor(camera, n + 1), [full, blooms] = planFor(camera, n).map((a, k) => a + (above[k] - a)*t)
+    const h = clamp(eye.y - level, eyes[0], eyes.at(-1)), n = min(eyes.length - 2, eyes.findLastIndex(e => h >= e)), t = (h - eyes[n])/(eyes[n + 1] - eyes[n]), plan = [planFor(camera, n), planFor(camera, n + 1)], blooms = plan[0].blooms + (plan[1].blooms - plan[0].blooms)*t, full = wholeHere(plan)
     for (let j = floor(max(map.z0, eye.z - reach)); j < min(map.z0 + map.height*map.cell, eye.z + reach); j++) for (let i = floor(max(map.x0, eye.x - reach)); i < min(map.x0 + map.width*map.cell, eye.x + reach); i++) {
       if (hypot(i + .5 - eye.x, j + .5 - eye.z) > reach + .7) continue
       const m = metre(i, j), away = m ? boxAt(cube, i, j, min(...m.corners), max(...m.corners)).away(eye) : reach
@@ -459,7 +540,7 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
     send()
   }
 
-  const above = grassPicture(settings, tile, detail === 'full' ? 512 : 256), picture = pictureMap(above), groundMaterial = new MeshStandardMaterial({ name: 'Grass ground', map: picture, roughness: 1 })
+  const above = grassPicture(settings, tile, tint !== undefined ? 128 : detail === 'full' ? 512 : 256), picture = pictureMap(above), groundMaterial = new MeshStandardMaterial({ name: 'Grass ground', map: picture, roughness: 1 })
   const bloomColour = Object.entries(mixture).reduce((s, [name, n]) => { const c = linear(flowers[name].dot), part = n*PI*flowers[name].size**2; return [s[0] + c[0]*part, s[1] + c[1]*part, s[2] + c[2]*part, s[3] + part] }, [0, 0, 0, 0])
   groundMaterial.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms, { grassMud: { value: new Vector3(...mud) }, grassBloom: { value: new Vector4(...bloomColour) }, grassFrame: { value: root.matrixWorld }, grassSide: { value: new Vector3(...above.side.map((v, c) => v/above.mean[c])) } })
@@ -488,16 +569,23 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
         diffuseColor.rgb *= above;`)
   }
   groundMaterial.customProgramCacheKey = () => 'grassGround' + lay + (lay ? pars : '')
+  /** Gives the grass this colour, as the app's own ground has below it. Blades have it as they are seen by someone who stands there. */
+  const tinted = colour => { const wanted = new Color(colour).toArray(); for (const [m, own] of [[bladeMaterial, above.side], [groundMaterial, above.mean]]) m.color.setRGB(...own.map((v, c) => min(4, wanted[c]/v))) }
+  if (tint !== undefined) tinted(tint)
   /** What a picture takes to draw now: triangles and draws. */
   const cost = () => all.reduce((s, { mesh, used }) => ({ triangles: s.triangles + used*mesh.geometry.index.count/3, draws: s.draws + (used > 0) }), { triangles: 0, draws: 0 })
   const metres = to => { if (!(to >= 0)) throw RangeError('Invalid length: ' + to); return min(1, to/settings.top) }
   return {
-    root, length: map, settings: { ...settings, flowers: mixture }, ground: { material: groundMaterial }, uniforms, update, cost,
-    /** Bitten round a point down to `to` metres. Returns what was eaten, in square metres of full grass. */
-    graze: (x, z, radius = .09, to = .02) => map.cut(x, z, radius, metres(to)),
-    /** Mown along a line to `to` metres. */
-    mow: (from, until, width = .5, to = .04) => map.mow(from, until, width/2, metres(to)),
-    grow: amount => map.grow(amount),
+    root, settings: { ...settings, flowers: mixture }, ground: { material: groundMaterial }, uniforms, update, cost, refresh, tint: tinted,
+    // Where the host says how long the grass is, the host keeps what has been bitten and mown.
+    ...!where && {
+      length: map,
+      /** Bitten round a point down to `to` metres. Returns what was eaten, in square metres of full grass. */
+      graze: (x, z, radius = .09, to = .02) => map.cut(x, z, radius, metres(to)),
+      /** Mown along a line to `to` metres. */
+      mow: (from, until, width = .5, to = .04) => map.mow(from, until, width/2, metres(to)),
+      grow: amount => map.grow(amount)
+    },
     dispose() { for (const { mesh } of all) mesh.geometry.dispose(); for (const o of [bladeMaterial, plantMaterial, groundMaterial, picture, lengths, ...capped ? [capped.table] : []]) o.dispose() }
   }
 }

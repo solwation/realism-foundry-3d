@@ -5895,6 +5895,22 @@ Triangles per 100 m², by how far away they are at full detail. Light has the sa
 `field.cost()` gives the numbers of the
 last picture. `far` in metres changes the reach. Blades take shadows and cast none.
 
+#### Over ground of any size
+
+```js
+const field = grassField({ where: (x, z) => isLawn(x, z) ? 1 : 0, ground: heightAt, tint: 0x609548, triangles: 70000 })
+field.refresh({ x0: 4, z0: 7, x1: 5, z1: 8 })   // something was dug there
+```
+
+`where(x, z)` in place of `outline` lets one field cover all the lawns of a site, with paths, beds and houses between them.
+It returns how long the grass is at a point, 0–1, and 0 where none grows. The field goes with the camera in strides of 4 m
+and asks only about the `cell`s (.25 m, or another that a metre is a whole number of) that come into reach. A lawn that
+reaches 14 m asks 25,600 points at first and 2,560 in a stride. `refresh` asks about a place again, or about all of it. What
+grazes or mows belongs in the app's `where`, so `length`, `graze`, `mow` and `grow` are only for a field with an outline.
+
+`tint` gives the blades a colour, as they look to someone who stands there, so that they match the ground that an app has
+already. Flowers keep theirs. `field.tint(colour)` changes it, as when frost comes.
+
 #### A cap for phones
 
 ```js
@@ -5904,8 +5920,9 @@ const field = grassField({ type: 'pasture', height: .28, outline, detail: 'light
 `triangles`, 5,000–2,000,000, is the most a field takes in any picture. All blades are then one draw, and flowers are a
 second one. They are the same blades in the same places, with the same length map, tracks, wind and ground colour. Every
 metre gets as many blades as its own distance needs, a blade is three triangles (one in grass under 15 cm), and the blades
-are wider where they are fewer. How many follows from the lens and the height of the eye, not from where the camera turns.
-Where more than usual comes into view, as on steep ground, all of it is thinned a little.
+are wider where they are fewer. How many follows from the lens, the height of the eye and how much grass there is around it,
+not from where the camera turns. Beside a path or a house the grass is fuller, and it changes little by little as the eye
+moves. Where more than usual comes into view, as on steep ground, all of it is thinned a little.
 
 | Worst of 600 views from 0.4, 1.5 and 3 m, with 50,000 | Phone upright, 65° | Phone on its side, 50° |
 | --- | ---: | ---: |

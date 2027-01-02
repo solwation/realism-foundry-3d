@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Box3, PerspectiveCamera } from 'three'
+import { Box3, Color, PerspectiveCamera } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
 import { flowers, grass, grassField, grassLength, kinds, seasons } from '../src/grass.js'
@@ -227,4 +227,71 @@ test('the saved pieces reload with their blades and flowers', async () => {
     assert.equal(meshes.length, parts, name)
     near(box(scene).min.y, -.035, .01, name)
   }
+})
+
+test('a field without an outline goes with the camera and leaves paths bare', () => {
+  // Lawns with a path every ten metres, and a slope.
+  const path = x => Math.abs(x - 10*Math.round(x/10)) < 1, asked = { n: 0 }, where = (x, z) => { asked.n++; return path(x) ? 0 : x > 200 ? .5 : 1 }, ground = (x, z) => .02*x
+  for (const options of [{}, { detail: 'light', triangles: 40000 }, { type: 'meadow', detail: 'light', triangles: 60000 }]) {
+    const field = grassField({ where, ground, ...options }), camera = new PerspectiveCamera(60, 1.5, .1, 300), { value: map } = field.uniforms.grassMap, [n, each] = [map.image.width, 1/.25]
+    const grows = (x, z) => map.image.data[2*(((Math.floor(z*each) % n + n) % n)*n + (Math.floor(x*each) % n + n) % n) + 1] > 0
+    const look = x => { camera.position.set(x, ground(x) + 1.6, 3); camera.lookAt(x + 4, ground(x), 3); field.update(camera) }
+    look(0)
+    const first = asked.n
+    for (let x = 0; x < 260; x += 1.3) {
+      asked.n = 0
+      look(x)
+      assert.ok(asked.n < first*.3, `${asked.n} questions at ${x}`)
+      const { triangles } = field.cost()
+      assert.ok(triangles > 1000 && triangles <= (options.triangles ?? Infinity), `${triangles} triangles at ${x}`)
+      for (let d = -field.uniforms.grassFar.value.y; d < field.uniforms.grassFar.value.y; d += .25) assert.equal(grows(x + d + .01, 3.1), !path(Math.floor((x + d + .01)*4)/4 + .125), `${x} ${d}`)
+    }
+    const flowers = field.root.children.filter(o => o.visible && !o.name.startsWith('Blades'))
+    for (const { geometry: g } of flowers) for (let i = 0; i < g.instanceCount; i++) assert.ok(!path(g.attributes.plant.getX(i)), 'a flower on a path')
+    // The same place looks the same by whichever way the camera came there.
+    look(-500)
+    look(259.9)
+    const again = grassField({ where, ground, ...options })
+    again.update(camera)
+    assert.deepEqual(again.cost(), field.cost())
+    assert.ok([...Array(400)].every((_, i) => grows(250 + i*.05, 3.1) === !path(Math.floor((250 + i*.05)*4)/4 + .125)))
+    again.dispose()
+    field.dispose()
+  }
+})
+
+test('a cap is used up by the grass that is there', () => {
+  // Grass in strips between paths. As many blades are drawn as where all is grass, so each strip is fuller.
+  const near = [() => 1, (x, z) => Math.floor(x) % 4 ? 0 : 1].map(where => {
+    const field = grassField({ type: 'rough', where, triangles: 40000 }), camera = new PerspectiveCamera(60, 1.5, .1, 300)
+    let most = 0
+    for (let n = 0; n < 12; n++) { camera.position.set(0, 1.6, 0); camera.lookAt(Math.cos(n*.55), 1.3, Math.sin(n*.55)); field.update(camera); most = Math.max(most, field.cost().triangles) }
+    assert.ok(most > 27000 && most <= 40000, `${most} triangles`)
+    const { x } = field.uniforms.grassFar.value
+    // On the way to other ground it changes little by little.
+    for (let n = 1, last = x; n < 40; n++) { camera.position.x += .1; field.update(camera); const now = field.uniforms.grassFar.value.x; assert.ok(Math.abs(now/last - 1) < .05, `${last} to ${now}`); last = now }
+    field.dispose()
+    return x
+  })
+  assert.ok(near[1] > 1.6*near[0], near.join(' and '))
+})
+
+test('a field asks again where something was dug, and takes the colour of the ground beside it', () => {
+  let hole = false
+  const field = grassField({ where: (x, z) => hole && Math.hypot(x - 3, z) < .6 ? 0 : 1, tint: 0x609548 }), camera = new PerspectiveCamera(60, 1.5, .1, 300), { value: map } = field.uniforms.grassMap
+  const bare = () => { let n = 0; for (let i = 1; i < map.image.data.length; i += 2) n += !map.image.data[i]; return n/16 }
+  field.refresh()
+  camera.position.set(0, 1.6, 0)
+  camera.lookAt(5, 0, 0)
+  field.update(camera)
+  assert.equal(bare(), 0)
+  hole = true
+  field.refresh({ x0: 2, z0: -1, x1: 4, z1: 1 })
+  field.update(camera)
+  near(bare(), Math.PI*.36, .2, 'bare ground')
+  const settings = grassSettings({}), { side } = grassPicture(settings, grassTile(settings), 64), { color } = field.root.children[0].material, wanted = new Color(0x609548)
+  for (const [c, k] of ['r', 'g', 'b'].entries()) near(color[k]*side[c], wanted[k], .01, 'colour')
+  assert.ok(!field.length && !field.graze, 'the host keeps the length')
+  for (const bad of [{}, { where: 1 }, { where: () => 1, outline: square(5) }, { where: () => 1, cell: .3 }]) assert.throws(() => grassField(bad), RangeError)
+  field.dispose()
 })
