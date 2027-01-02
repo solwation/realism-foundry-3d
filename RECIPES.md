@@ -479,6 +479,20 @@ Check the rights to each voice, dataset and output before sharing. The
 
 ### Swedish voices
 
+In Studio open **Sounds and voices** from the library, or use
+[`#sounds`](https://solwation.github.io/realism-foundry-3d/#sounds).
+Search by voice ID, description or a word in the recorded line. Choose a
+speaker and line, then press **Play**. Only playback and WAV export fetch
+audio. The face follows the recording. Changing the line or a setting stops
+the current turn. Press Play again or reset the six playback settings.
+Age, dialect, mood and wording require another recording.
+
+**Recipe JSON** keeps the speaker and take IDs, recording details, file
+hash, gain and settings. **Download WAV** renders the chosen performance
+as 24 kHz, 16-bit PCM, including the stereo tail if room is turned up.
+It uses the same processing as playback. The browser may resample the
+live preview to its audio device.
+
 Choose the `voices` sync module for all ten synthetic speakers or the modules
 you need, for example `voiceSvF1 voiceSvM3 voiceSvHost`. Each includes
 `voices.js` with the full catalogue. Only the chosen speakers' MP3s come

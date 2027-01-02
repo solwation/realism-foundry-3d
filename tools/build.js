@@ -3,6 +3,7 @@ import { existsSync, readdirSync, copyFileSync, mkdirSync, readFileSync, writeFi
 import { stripTypeScriptTypes } from 'node:module'
 import { dirname, relative } from 'node:path'
 import catalog from '../catalog.json' with { type: 'json' }
+import { voices } from '../src/voices.js'
 import { thumbnailPathFor } from '../site/library.js'
 import { changelog, readReleases, usersOf } from './changelog.js'
 
@@ -20,7 +21,7 @@ for (const name of ['studio.js','studio-light.js','framing.js','library.js','sea
 copy('site/playback.js')
 copy('site/sounds.js')
 copy('site/audio-file.js')
-for (const file of readdirSync('src').filter(file => file.endsWith('.mp3'))) copy('src/' + file)
+for (const voice of voices) for (const take of voice.takes) copy('src/' + take.file)
 copy('site/settings.js')
 copy('site/words.js')
 copy('site/parts.js')
