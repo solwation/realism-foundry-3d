@@ -37,10 +37,12 @@ Follow [the downstream agent workflow](DOWNSTREAM.md) on every stable release th
 [changes one of your modules](DOWNSTREAM.md#does-a-release-matter-to-this-project).
 Use the latest published stable release from GitHub, never an arbitrary tag.
 
-From sync.js check, exit 0 means current. Exit 3 means that a newer release exists. Other failures
-need investigation. On 3, have a worker review the release, check out `$tag` in
-the Foundry clone so the sync tool matches it, and run
-`node tools/sync.js update ../my-app "$tag"` in an isolated checkout.
+Follow the [release check](DOWNSTREAM.md#trigger-and-default-action) to review
+the sync tool and create a separate Foundry worktree at the target release
+**before checking**. Use that same tool for the update. Exit 0 means current,
+3 means an update is available, and other failures need investigation.
+On 3, have a worker review the release and run
+`node "$release/tools/sync.js" update "$HOST" "$tag"` in an isolated host checkout.
 Inspect the diff and run host tests and a visual comparison before committing.
 The selected modules carry forward. The tool checks Git ancestry and stops on
 local edits, unexpected files or a divergent history. This moves the dependency
