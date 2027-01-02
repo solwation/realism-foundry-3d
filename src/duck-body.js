@@ -6,20 +6,20 @@ import { never } from './steps.js'
 
 /** Along the spine: z, y, tilt of the cross section in degrees, half width, height above and below. */
 const mallard = [
-  [-20.5, 15.2, -2, 2.6, .55, .7], [-18.2, 14.9, -3, 4.0, 1.7, 2.0], [-14.5, 14.5, -4, 6.0, 3.5, 4.1], [-9.5, 14.0, -2, 7.7, 5.1, 6.0], [-4, 13.9, 2, 8.6, 5.9, 6.9],
-  [2, 14.4, 7, 8.5, 5.9, 7.0], [6.8, 15.6, 18, 7.6, 5.4, 6.7], [10.1, 18.0, 41, 6.0, 4.7, 5.5], [11.8, 21.3, 68, 4.3, 3.7, 4.1], [12.3, 24.6, 86, 3.1, 3.0, 3.1],
-  [12.5, 27.3, 86, 2.7, 2.75, 2.7], [13.2, 29.7, 66, 2.85, 2.9, 2.65], [14.9, 31.5, 32, 3.05, 2.75, 2.8], [17, 31.9, 8, 2.8, 2.4, 2.6], [18.8, 31.5, -4, 2.15, 1.75, 1.85], [20.1, 31.1, -8, 1.5, 1.1, 1.2]]
+  [-19.2, 15.9, 8, 1.7, .6, 1.0], [-16.8, 15.3, 6, 3.5, 1.8, 2.8], [-12.7, 14.7, 1, 5.7, 3.8, 4.8], [-8.2, 14.3, -1, 7.4, 5.4, 6.0], [-3.5, 14.1, 2, 8.3, 6.3, 6.9],
+  [1.3, 14.5, 7, 8.3, 5.9, 7.0], [4.8, 15.7, 19, 7.5, 5.5, 6.7], [6.6, 18.1, 43, 5.8, 4.6, 5.2], [6.7, 21.4, 72, 3.8, 3.2, 3.3], [6.4, 24.8, 88, 2.4, 2.15, 2.15],
+  [6.3, 27.3, 86, 1.95, 2.0, 1.95], [6.85, 29.5, 63, 2.05, 2.25, 2.3], [8.6, 31.05, 40, 2.25, 2.8, 2.8], [10.4, 31.65, 19, 2.15, 2.65, 2.6], [11.65, 31.2, 1, 1.7, 1.9, 1.95], [12.3, 30.35, -14, 1.12, 1.1, 1.12]]
 // A mallard a day old: 32 g, a tarsus of 20 mm and a bill of 15 mm. A ball of down with another ball on top, and hardly any neck.
 const downy = [
   [-4.5, 4.75, 10, .35, .25, .3], [-3.95, 4.6, 8, 1.05, .8, .85], [-2.95, 4.45, 5, 1.75, 1.5, 1.5], [-1.7, 4.4, 3, 2.2, 2.0, 1.95], [-.4, 4.45, 6, 2.35, 2.15, 2.1],
-  [.8, 4.65, 14, 2.35, 2.1, 2.1], [1.7, 5.1, 30, 2.15, 1.9, 2.05], [2.15, 5.7, 50, 1.9, 1.7, 1.85], [2.35, 6.25, 64, 1.72, 1.55, 1.62], [2.45, 6.7, 70, 1.66, 1.5, 1.5],
-  [2.6, 7.15, 66, 1.68, 1.55, 1.5], [2.9, 7.6, 50, 1.74, 1.62, 1.5], [3.4, 7.95, 26, 1.74, 1.58, 1.5], [4.1, 8.0, 6, 1.56, 1.28, 1.36], [4.75, 7.8, -8, 1.12, .88, .98], [5.2, 7.66, -12, .64, .54, .58]]
+  [.7, 4.65, 14, 2.3, 2.1, 2.1], [1.4, 5.1, 30, 2.05, 1.85, 2.0], [1.75, 5.7, 50, 1.72, 1.6, 1.75], [1.9, 6.2, 64, 1.5, 1.4, 1.5], [2.0, 6.6, 72, 1.4, 1.28, 1.36],
+  [2.1, 6.95, 72, 1.38, 1.26, 1.28], [2.35, 7.3, 58, 1.42, 1.4, 1.3], [2.8, 7.65, 36, 1.45, 1.55, 1.36], [3.4, 7.72, 15, 1.36, 1.5, 1.24], [4.0, 7.5, -3, 1.0, 1.05, .9], [4.4, 7.25, -14, .52, .5, .5]]
 
 /** Each bird: its spine, and where the other parts sit. Rows are places along the spine, and turns go from the back (0) to the belly (1). */
 export const birds = {
-  drake: { rows: mallard, eye: { row: 13.05, turn: .375, r: .56 }, bill: { long: 5.5, wide: 1.36, high: 1.35 }, hip: [4.1, 11.4, -1], heel: [4.5, 4.7, -2.3], toe: [4.7, .75, .6], foot: 6.2, shank: .42, tail: { long: 8.2, wide: 4.6 }, curls: 1, wings: true, withers: 20 },
-  hen: { rows: mallard.map(([z, y, tilt, w, up, down], i) => [z*.94, y, tilt, w*(i < 8 ? .96 : .95), up*.95, down*.96]), eye: { row: 13.05, turn: .375, r: .54 }, bill: { long: 5.1, wide: 1.3, high: 1.28 }, hip: [3.9, 11.4, -.9], heel: [4.3, 4.7, -2.2], toe: [4.5, .75, .5], foot: 5.9, shank: .4, tail: { long: 7.4, wide: 4.4 }, curls: 0, wings: true, withers: 20 },
-  duckling: { rows: downy, eye: { row: 13, turn: .41, r: .33 }, bill: { long: 1.5, wide: .5, high: .52 }, hip: [1.15, 3.8, -.2], heel: [1.25, 1.95, -1.05], toe: [1.35, .25, 0], foot: 2.3, shank: .17, tail: { long: .9, wide: .6 }, curls: 0, wings: false, down: .3, withers: 6 }
+  drake: { rows: mallard, eye: { row: 13, turn: .42, r: .59 }, bill: { long: 5.5, wide: 1.25, high: 2.2, tilt: 24 }, hip: [4.1, 11.4, -1], heel: [4.4, 5.1, -1.5], toe: [4.6, .75, .35], foot: 6.2, shank: .48, tail: { long: 7.4, wide: 4.2 }, curls: 1, wings: true, withers: 20 },
+  hen: { rows: mallard.map(([z, y, tilt, w, up, down]) => [z*.94, y > 20 ? 20 + .94*(y - 20) : y, tilt, w*.95, up*.95, down*.95]), eye: { row: 13, turn: .42, r: .55 }, bill: { long: 5.15, wide: 1.2, high: 2.08, tilt: 24 }, hip: [3.9, 11.4, -.9], heel: [4.2, 5.1, -1.4], toe: [4.4, .75, .3], foot: 5.9, shank: .46, tail: { long: 6.9, wide: 4 }, curls: 0, wings: true, withers: 20 },
+  duckling: { rows: downy, eye: { row: 13, turn: .43, r: .27 }, bill: { long: 1.5, wide: .46, high: .92, tilt: 20 }, hip: [1.15, 3.8, -.2], heel: [1.25, 1.95, -1.05], toe: [1.35, .25, 0], foot: 2.3, shank: .17, tail: { long: .9, wide: .6 }, curls: 0, wings: false, down: .3, withers: 6 }
 }
 export const details = { full: { along: 78, round: 36, wing: 30, bill: [14, 16], leg: 10 }, light: { along: 26, round: 14, wing: 14, bill: [6, 8], leg: 5 } }
 const SIDES = ['Left', 'Right'], LIMBS = ['Lid', 'Wing', 'Arm', 'Forearm', 'Hand', 'Thigh', 'Shin', 'Foot']
@@ -33,13 +33,16 @@ const inside = (name, u, v) => { const [x, y, w, h] = islands[name], e = .0025; 
 
 export const spineOf = bird => spineOn(birds[bird].rows)
 
+/** A place on the bill as [y, z]: t from the feathers (0) to the tip (1) along its slope, h over its middle in shares of its height. */
+const billAt = ({ long, high, tilt }, { y, z }) => { const a = tilt*Math.PI/180; return (t, h) => [y - t*long*Math.sin(a) + h*high*Math.cos(a), z + t*long*Math.cos(a) + h*high*Math.sin(a)] }
 /** The bones of a standing bird, in centimetres. */
 export function restOf(bird) {
   const b = birds[bird], spine = spineOf(bird), point = row => { const p = spine.at(row); return [0, p.y, p.z] }, k = b.withers/20, out = {
     Hips: [0, spine.at(4).y, spine.at(4).z], Tail: point(1.3), Neck1: point(7.1), Neck2: point(9), Neck3: point(10.6), Head: point(12)
   }
   const face = spine.at(spine.last)
-  out.Jaw = [0, face.y - .45*b.bill.high, face.z - 1.1*k]
+  const gape = billAt(b.bill, face)(-.08, -.33)
+  out.Jaw = [0, ...gape]
   SIDES.forEach((side, i) => {
     const s = i ? -1 : 1, flip = ([x, y, z]) => [s*x, y, z]
     out['Lid' + side] = flip(spine.on(b.eye.row, b.eye.turn, -.5*b.eye.r))
@@ -63,11 +66,13 @@ function carry(row) {
 }
 
 /** The folded wing lies over the side: a (0 shoulder, 1 tip) and b (0 back edge, 1 lower edge) to a row and turn of the spine. */
-const FOLD = [[7.25, .30, .02, 0], [6.9, .33, .1, .25], [6.1, .345, .165, .55], [5, .335, .2, .72], [4, .3, .2, .78], [3, .25, .175, .8], [2.1, .2, .13, .85], [1.35, .16, .085, 1.0], [.7, .14, .045, 1.05]]
+const FOLD = [[6.6, .30, .03, 0], [6.15, .305, .125, .25], [5.4, .295, .185, .5], [4.5, .275, .215, .68], [3.6, .262, .21, .8], [2.7, .25, .185, .88], [1.9, .225, .14, .95], [1.15, .19, .085, 1.05], [.5, .16, .04, 1.15]]
 function foldAt(a) {
   const x = a*(FOLD.length - 1), i = Math.min(FOLD.length - 2, Math.floor(x)), t = x - i, s = t*t*(3 - 2*t)
   return FOLD[i].map((v, k) => mix(v, FOLD[i + 1][k], k ? s : t))
 }
+/** A duckling has only a stub of a wing. */
+const stub = ([row, turn, half, lift]) => [5.35 + .42*(row - 4.5), .37 + .5*(turn - .25), .5*half, .55*lift]
 /** The open wing seen from above, along the span: leading and trailing edge. */
 const LEAD = [[5, 8.2], [12, 7.2], [20, 7.4], [28, 9.8], [34, 8.6], [40, 5.6], [45, .8], [47.5, -4]], TRAIL = [[5, -6.5], [14, -7.5], [26, -7], [30, -8.6], [36, -9.4], [41, -9], [45, -7.6], [47.5, -5]]
 const along = (table, x) => { let i = 0; while (i < table.length - 2 && x > table[i + 1][0]) i++; const [a, b] = [table[i], table[i + 1]]; return mix(a[1], b[1], clamp((x - a[0])/(b[0] - a[0]))) }
@@ -107,13 +112,13 @@ export function* duckShapeSteps({ bird, detail = 'full' }, spent = never) {
     const { z, y } = spine.at(.9), n = detail === 'full' ? 16 : 8, { long, wide } = b.tail
     for (const side of [1, -1]) s.net(n === 16 ? 5 : 3, n, (i, j) => {
       const q = 2*j - 1, notch = b.wings ? .05*Math.abs(Math.sin(j*Math.PI*8)) : 0, l = long*i*(1 - .3*q*q - notch*i), w = mix(.62, 1, i)*wide*q
-      return [[w, y + .25*k - .05*l - .13*w*w/wide + side*.06*k*(1 - i), z - .6*k - l], inside('tail', j, side > 0 ? i*.5 : .5 + i*.5), [['Tail', 1]]]
+      return [[w, y + .3*k - .1*l - .22*w*w/wide + side*.06*k*(1 - i), z - .6*k - l], inside('tail', j, side > 0 ? i*.5 : .5 + i*.5), [['Tail', 1]]]
     }, { out: [0, side, 0] })
   })
   if (b.curls) s.part('Curls', () => {
     const { z, y } = spine.at(1), n = detail === 'full' ? 9 : 5
     for (const [x, turn, size] of [[-.55, -.35, 1], [.5, .3, .92], [0, .05, 1.12]]) for (const side of [1, -1]) s.net(n, 1, (i, across) => {
-      const j = side > 0 ? across : 1 - across, a = 4.1*i, r = 1.35*size*(1 - .35*i), w = (j - .5)*.95*(1 - .6*i*i), up = y + 1.1 + r*(1 - Math.cos(a)), back = z - 1.4 - 1.6*i - r*Math.sin(a)
+      const j = side > 0 ? across : 1 - across, a = 4.1*i, r = 1.5*size*(1 - .35*i), w = (j - .5)*.95*(1 - .6*i*i), up = y + 1.1 + r*(1 - Math.cos(a)), back = z - 1.4 - 1.6*i - r*Math.sin(a)
       return [[x + w*Math.cos(turn) + turn*2.2*i, up, back + w*Math.sin(turn)], inside('curl', j, i), [['Tail', 1]]]
     }, { out: [0, 0, side] })
   })
@@ -121,14 +126,14 @@ export function* duckShapeSteps({ bird, detail = 'full' }, spent = never) {
   SIDES.forEach((side, n) => {
     const sign = n ? -1 : 1, flip = ([x, y, z]) => [sign*x, y, z]
     s.part('Folded wing ' + side.toLowerCase(), () => s.net(D.wing, detail === 'full' ? 10 : 5, (i, j) => {
-      const [row, turn, half, lift] = foldAt(i), q = 2*j - 1, edge = 1 - Math.abs(q)**3
-      const p = spine.on(row, clamp(turn + q*half, .01), (lift*(b.wings ? 1 : .55)*edge + (i > .8 ? .35*(i - .8)/.2 : 0) - .12)*k*(i > .985 ? .8 : 1))
+      const [row, turn, half, lift] = b.wings ? foldAt(i) : stub(foldAt(i)), q = 2*j - 1, edge = 1 - Math.abs(q)**3
+      const p = spine.on(row, clamp(turn + q*half, .01), (lift*edge + (i > .8 ? .35*(i - .8)/.2 : 0) - .12)*k*(i > .985 ? .8 : 1))
       return [flip(p), inside('folded', i, j), [['Wing' + side, 1]]]
     }, { out: [sign, .4, 0] }))
     if (b.wings) for (const face of [1, -1]) s.part((face > 0 ? 'Wing top ' : 'Wing under ') + side.toLowerCase(), () => {
       const feathers = detail === 'full' ? 22 : 11, columns = 2*feathers, rows = detail === 'full' ? 7 : 4
       s.net(rows, columns, (i, j) => {
-        const x = mix(...SPAN, j), tip = ease(x, 29, 46), lead = along(LEAD, x), trail = along(TRAIL, x), notch = Math.round(j*columns) % 2 ? 0 : mix(.035, .3, tip)*ease(i, .5, 1)
+        const x = mix(...SPAN, j), tip = ease(x, 29, 46), lead = along(LEAD, x), trail = along(TRAIL, x), notch = Math.round(j*columns) % 2 ? 0 : mix(.02, .2, tip)*ease(i, .5, 1)
         // Feathers near the tip point outwards, so the gaps between them do too.
         const z = mix(lead, trail, i*(1 - notch)), chord = lead - trail, arch = .07*chord*Math.sin(Math.PI*Math.min(1, i*1.25)**.7)*(1 - .6*tip), thick = .055*chord*(1 - i)**1.2*Math.sqrt(Math.min(1, 9*i))*(1 - tip)
         const elbow = ease(x, 14.5, 18.5), wrist = ease(x, 25.5, 30)
@@ -143,18 +148,20 @@ export function* duckShapeSteps({ bird, detail = 'full' }, spent = never) {
     }, { round: true, out: [sign, 0, 0] }))
     s.part('Lid ' + side.toLowerCase(), () => s.net(m, m/2, (i, j) => {
       // A slice of a ball that turns about Z: shut it covers the eye, open it lies inside the brow.
-      const a = i*Math.PI, t = (j - .5)*2.3, r = b.eye.r*1.05
+      const a = i*Math.PI, t = (j - .5)*3, r = b.eye.r*1.05
       return [flip([e[0] + r*Math.sin(a)*Math.cos(t)*.9, e[1] + r*Math.sin(a)*Math.sin(t), e[2] + r*Math.cos(a)]), inside('lid', .5, j), [['Lid' + side, 1]]]
     }, { out: [sign, 0, 0] }))
     // Leg and webbed foot.
     s.part('Leg ' + side.toLowerCase(), () => {
       const [h, e2, t] = [b.hip, b.heel, b.toe], r = b.shank
       const tube = (from, to, r0, r1, bone, steps, skin) => s.net(steps, D.leg, (i, j) => {
-        const a = j*2*Math.PI, c = from.map((v, q) => mix(v, to[q], i)), d = to.map((v, q) => v - from[q]), l = Math.hypot(d[1], d[2]), rr = mix(r0, r1, skin ? i**1.4 : i)*(1 + (skin || steps < 3 ? 0 : .3*Math.cos(Math.PI*i)**8))
+        const a = j*2*Math.PI, c = from.map((v, q) => mix(v, to[q], i)), d = to.map((v, q) => v - from[q]), l = Math.hypot(d[1], d[2]), rr = mix(r0, r1, skin ? i**1.4 : i)*(1 + (skin || steps < 3 ? 0 : .35*Math.cos(Math.PI*i)**6))
         return [flip([c[0] + rr*Math.cos(a), c[1] + rr*Math.sin(a)*d[2]/l, c[2] - rr*Math.sin(a)*d[1]/l]), skin ? inside('body', .36 + .05*i, .86 + .1*Math.cos(a)) : inside('foot', .1 + .2*Math.abs(2*j - 1), i*.9), bone(i)]
       }, { round: true })
-      // The thigh has feathers nearly to the heel.
-      tube(h, h.map((v, q) => mix(v, e2[q], .97)), 2.1*k, r*1.25, i => [['Thigh' + side, 1 - ease(i, .8, 1)*.4], ['Shin' + side, ease(i, .8, 1)*.4]], detail === 'full' ? 4 : 2, true)
+      // The feathers of the thigh end where the belly does, and the leg is bare from there.
+      const bare = h.map((v, q) => mix(v, e2[q], b.wings ? .76 : .9))
+      tube(h, bare, 2.1*k, r*1.3, () => [['Thigh' + side, 1]], detail === 'full' ? 4 : 2, true)
+      tube(h.map((v, q) => mix(v, bare[q], .9)), e2, r*1.1, r*1.15, i => [['Thigh' + side, 1 - .5*i**4], ['Shin' + side, .5*i**4]], 1)
       tube(e2, t, r*1.1, r*.95, i => [['Thigh' + side, .5*(1 - ease(i, 0, .2))], ['Shin' + side, .5 + .5*ease(i, 0, .2) - .5*ease(i, .8, 1)], ['Foot' + side, .5*ease(i, .8, 1)]], detail === 'full' ? 5 : 2)
       // Three toes with a web between them, and a small toe behind.
       const F = b.foot, fan = detail === 'full' ? 12 : 4, out = q => F*(1 - .16*Math.sin(q*Math.PI*2)**2)*(1 - .12*Math.abs(2*q - 1))
@@ -166,15 +173,15 @@ export function* duckShapeSteps({ bird, detail = 'full' }, spent = never) {
     })
   })
   if (spent()) yield
-  // The bill: broad and flat in front, high at the face. Two halves, and the lower one opens.
-  const { long, wide, high } = b.bill, face = spine.at(last), [rows, round] = D.bill
-  const width = t => wide*(.98 - .16*Math.sin(Math.PI*clamp(t*1.5)) + .13*ease(t, .4, .8))*Math.sqrt(Math.max(0, 1 - (clamp((t - .74)/.26))**2*.97))
+  // The bill: as deep as the face where it starts and soon flat, broadest near the end. Two halves, and the lower one opens.
+  const { long, wide } = b.bill, face = spine.at(last), [rows, round] = D.bill, place = billAt(b.bill, face)
+  const width = t => wide*(.86 - .07*Math.sin(Math.PI*clamp(t*1.6)) + .14*ease(t, .35, .8))*Math.sqrt(Math.max(0, 1 - (clamp((t - .74)/.26))**2*.97))
+  const ridge = t => -.07 + .57*Math.exp(-3.1*Math.max(0, t)), keel = t => -.5 + .2*clamp(t)**2.4, mouth = t => keel(t) + .17*(1 - .6*t)
   for (const upper of [true, false]) s.part(upper ? 'Upper bill' : 'Lower bill', () => {
     const from = s.net(rows, round, (i, j) => {
-      const t = 1 - (1 - i)**1.7, a = j*2*Math.PI, c = Math.cos(a), x = Math.sin(a), w = width(t)*(upper ? 1 : .88), z = face.z - .9*k + t*(long + .9*k)*(upper ? 1 : .95), fall = -.75*k*ease(t, 0, 1)*.9
-      const top = upper ? high*(1 - .78*ease(t, -.1, .72)) + .05*k : .03*k, low = upper ? .07*k + .12*k*t : high*.42*(1 - .7*t)
-      const y = face.y + fall + .18*k*ease(t, .7, 1) + (c > 0 ? top*c : low*c)*(Math.abs(x) > .98 ? .7 : 1) - (upper ? .12*high : .28*high*(1 - .55*t) + .05*k)
-      return [[w*Math.sign(x)*Math.abs(x)**.8, y, z], inside('bill', t, upper ? .48*(.5 + .5*c) : .55 + .4*(.5 - .5*c)), [[upper ? 'Head' : 'Jaw', 1]]]
+      const t = -.16 + 1.16*(1 - (1 - i)**1.5), a = j*2*Math.PI, c = Math.cos(a), x = Math.sin(a), w = width(t)*(upper ? 1 : .88), m = mouth(t), e = ease(t, .2, .6)
+      const h = upper ? c > 0 ? mix(m, ridge(t), c**mix(.85, .6, e)) : m + .02*c : c > 0 ? m - .012 : mix(m, keel(t), -c)
+      return [[w*Math.sign(x)*Math.abs(x)**mix(.9, .75, e), ...place(upper ? t : Math.min(t, t*.97), h)], inside('bill', t, upper ? .48*(.5 + .5*c) : .55 + .4*(.5 - .5*c)), [[upper ? 'Head' : 'Jaw', 1]]]
     }, { round: true })
     const tip = s.add(s.position.slice(3*(from + rows*round), 3*(from + rows*round) + 3).map((v, q) => q ? v : 0), inside('bill', 1, upper ? .3 : .8), [[upper ? 'Head' : 'Jaw', 1]])
     const first = s.index.length

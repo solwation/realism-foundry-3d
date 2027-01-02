@@ -28,11 +28,11 @@ export const resting = { afloat: 0, sit: 0, travel: 0, stepping: 1, paddle: 0, k
 
 /** Turns [about X, about Y, about Z] of Neck1, Neck2, Neck3 and Head in each way to hold the neck. */
 export const necks = {
-  forward: [[.78, 0, 0], [.52, 0, 0], [-.28, 0, 0], [-.88, 0, 0]],
+  forward: [[1, 0, 0], [.3, 0, 0], [-.85, 0, 0], [-.62, 0, 0]],
   reach: [[-.32, 0, 0], [.14, 0, 0], [.1, 0, 0], [.02, 0, 0]],
-  dip: [[1.12, 0, 0], [.72, 0, 0], [.42, 0, 0], [-.45, 0, 0]],
-  tuck: [[-.57, .53, .57], [1.56, 1.2, .09], [.67, .61, -.11], [-.86, .47, -.58]],
-  preen: [[-.44, .84, -.02], [1.39, .79, .01], [.69, .46, -.03], [-.79, .46, -.36]]
+  dip: [[1.4, 0, 0], [.85, 0, 0], [-.35, 0, 0], [-.5, 0, 0]],
+  tuck: [[-.87, .65, .13], [1.33, .43, .15], [.77, .51, .11], [-.35, .68, -.48]],
+  preen: [[-.22, .67, -.16], [1.16, .84, -.3], [.43, .67, -.07], [-.77, .46, -.32]]
 }
 const TURN = [.16, .24, .28, .32]
 /** How far a duck walks with two steps, and how deep it floats, for a bird 20 cm high. In centimetres. */
@@ -53,18 +53,21 @@ export function duckBones(bird, pose = {}) {
   set('Hips', body, [-.7*k*going*sin(step), p.lift*cm - low - p.afloat*draught*k - up*1.5*k + .35*k*going*cos(2*step) + .15*k*p.breath, 0])
   set('Tail', turns(-.12*p.sit - .2*p.fan + .1*p.breath, p.wag), [0, 0, 0], 1 + .25*p.fan)
   const neck = ['Neck1', 'Neck2', 'Neck3', 'Head'], bob = going*.16*sin(2*step)
+  // A duck hides much of its neck in a bend between the shoulders, and lets it out in flight and under water.
+  const more = 1.5*k*clamp(p.dip + up + p.forward + .5*p.reach)
   neck.forEach((name, i) => {
     let x = 0, y = TURN[i]*p.look, z = 0
     for (const way in necks) { const w = p[way], [a, c, d] = necks[way][i]; x += w*a; y += w*c*(way === 'tuck' || way === 'preen' ? s : 1); z += w*d*(way === 'tuck' || way === 'preen' ? s : 1) }
     // The neck drops while it sleeps or preens, and keeps the head level when the body tips.
-    x += [bob, -.3*bob, 0, -.7*bob + p.nod][i] - (i < 2 ? 0 : 0)
+    x += [bob + .35*up, .2*up - .3*bob, 0, -.7*bob + p.nod][i]
     if (i === 3) z += p.tilt
-    set(name, turns(x, y, z), i ? undefined : [0, -(2.2*p.tuck + 1.2*p.sit*(1 - p.tuck))*k, -1.8*k*p.tuck])
+    set(name, turns(x, y, z), i ? scaled(unit(minus(rest[name], rest[parentOf[name]])), i < 3 ? more : .3*more) : [0, -(2.2*p.tuck + 1.2*p.sit*(1 - p.tuck))*k, -1.8*k*p.tuck])
   })
   set('Jaw', turn(0, .42*p.bill))
   for (const [n, side] of ['Left', 'Right'].entries()) {
     const m = n ? -1 : 1, q = (x, y, z) => turns(x, m*y, m*z), w = clamp(p.wings), open = ease(w, .04, .5), stretch = 1 - ease(w, .05, 1)
-    set('Lid' + side, q(0, 0, 2.15*clamp(p.eyes)), undefined, 1)
+    // An open lid draws back inside the eye.
+    set('Lid' + side, q(0, 0, 2.15*clamp(p.eyes)), undefined, 1 - .12*ease(p.eyes, .5, 1))
     // The folded wing sinks into the side while the open one grows out of it.
     const lifts = p.preen && m === s ? .22*p.preen : 0
     set('Wing' + side, q(0, -lifts*.5, lifts), [-m*5*k*open + m*.06*k*p.breath, -1.5*k*open, 0], 1 - .6*open)
@@ -81,7 +84,8 @@ export function duckBones(bird, pose = {}) {
     foot = foot.map((v, a) => mix(mix(v, inWater[a], water), inAir[a], p.legs))
     const from = plus(placed['Hips'], apply(body, minus(hip, rest.Hips))), A = long(minus(heel, hip)), B = long(minus(toe, heel)), gap = minus(foot, from), D = clamp(long(gap), Math.abs(A - B) + .02, A + B - .01), dir = unit(gap), behind = apply(body, [m*.12, .25, -1])
     const along = (A*A - B*B + D*D)/(2*D), off = Math.sqrt(Math.max(0, A*A - along*along)), side2 = unit(minus(behind, scaled(dir, dot(behind, dir)))), knee = plus(scaled(dir, along), scaled(side2, off)), end = scaled(dir, D)
-    const thigh = aim(minus(heel, hip), [0, .25, -1], knee, side2), shin = aim(minus(toe, heel), [0, .25, -1], minus(end, knee), side2), local = (parent, q2) => times(back(turned[parent]), q2)
+    // Both bones turn about one axis, so the leg can fold as far as it likes without the shin rolling over.
+    const axis = cross(dir, side2), bend = v => cross(axis, v), lower = minus(end, knee), thigh = aim(minus(heel, hip), [0, .25, -1], knee, bend(knee)), shin = aim(minus(toe, heel), [0, .25, -1], lower, bend(lower)), local = (parent, q2) => times(back(turned[parent]), q2)
     set('Thigh' + side, local('Hips', thigh)); set('Shin' + side, local('Thigh' + side, shin))
     const swims = times(body, turns(.5 + .65*sin(stroke)*p.kick, m*.1)), flies = times(body, turns(1.5, 0)), blend = (a, d, t) => { const sign = a.reduce((v, x, i) => v + x*d[i], 0) < 0 ? -1 : 1; return unit(a.map((x, i) => mix(x, sign*d[i], t))) }
     set('Foot' + side, local('Shin' + side, blend(blend(flat, swims, water), flies, p.legs)))
@@ -105,11 +109,11 @@ export const moves = {
   upend: { long: 6, at: t => { const d = pulse(t, .2, 5.7, .9); return { afloat: 1, upend: d, dip: .45*d, forward: .45*d, kick: .5, paddle: t*9, bill: d*(.5 + .5*sin(t*20))*.4, look: .2*d*wave(t, 1.7), roll: .05*d*wave(t, 1.1), wag: .3*d*wave(t, .5) } } },
   preen: { long: 7, at: (t, { afloat = 0 } = {}) => { const d = pulse(t, .1, 6.7, .8); return { afloat, preen: d, side: 1, nod: .16*d*sin(t*15)*(.5 + .5*sin(t*2.2)), look: .25*d*wave(t, 3.1), bill: d*(.5 + .5*sin(t*30))*.3, eyes: 1 - .45*d, breath: sin(t*1.7), wag: .2*pulse(t, 6, 7, .2)*sin(t*40) } } },
   roost: { at: (t, { afloat = 0 } = {}) => ({ afloat, sit: 1 - afloat, tuck: 1, eyes: .12*ease(sin(t*.45), .9, 1), breath: sin(t*1.1), lift: afloat*.004*sin(t*1.6) }) },
-  takeOff: { long: 1.8, at: (t, { afloat = 0, high = 1 } = {}) => { const go = ease(t, .25, 1.8), crouch = pulse(t, 0, .42, .2), b = beat(t, 5.6, 1.15); return { ...b, flap: b.flap*ease(t, .15, .35), wings: ease(t, .05, .3), sit: .35*crouch*(1 - afloat), afloat: afloat*(1 - ease(t, .35, .8)), legs: ease(t, .7, 1.4), forward: ease(t, .3, 1.1), reach: crouch, pitch: -.62*pulse(t, .2, 1.8, .45) - .04*go, fan: .9 - .55*go, lift: high*go*go } } },
+  takeOff: { long: 1.8, at: (t, { afloat = 0, high = 1 } = {}) => { const go = ease(t, .25, 1.8), crouch = pulse(t, 0, .42, .2), b = beat(t, 5.6, 1.15); return { ...b, flap: b.flap*ease(t, .15, .35), wings: ease(t, .05, .3), sit: .35*crouch*(1 - afloat), afloat: afloat*(1 - ease(t, .35, .8)), legs: ease(t, .7, 1.4), forward: ease(t, .3, 1.1), reach: crouch, pitch: -.62*pulse(t, .2, 1.8, .45) - .04*go, nod: .3*pulse(t, .2, 1.8, .45), fan: .9 - .55*go, lift: high*go*go } } },
   fly: { at: t => flight(t) },
   glide: { at: t => ({ wings: 1, legs: 1, forward: 1, flap: .1 + .02*sin(t*3), tip: .06, sweep: .1, fan: .3, roll: .04*sin(t*.9) }) },
-  land: { long: 1.9, at: (t, { afloat = 0, high = 1 } = {}) => { const g = ease(t, 0, 1.45), b = beat(t, 5.4, 1.1), brake = pulse(t, .1, 1.7, .5); return { ...b, flap: b.flap*(1 - ease(t, 1.35, 1.65)) + .25*ease(t, 1.35, 1.65), wings: 1 - ease(t, 1.5, 1.9), afloat: afloat*ease(t, .9, 1.4), legs: 1 - ease(t, .1, .8), kick: 0, forward: 1 - ease(t, .5, 1.6), pitch: -.5*brake, fan: .35 + .65*brake, sit: .25*pulse(t, 1.35, 1.85, .2)*(1 - afloat), lift: high*(1 - g)**2, wag: .3*ease(t, 1.6, 1.7)*(1 - ease(t, 1.8, 1.9))*sin(t*40) } } },
+  land: { long: 1.9, at: (t, { afloat = 0, high = 1 } = {}) => { const g = ease(t, 0, 1.45), b = beat(t, 5.4, 1.1), brake = pulse(t, .1, 1.7, .5); return { ...b, flap: b.flap*(1 - ease(t, 1.35, 1.65)) + .25*ease(t, 1.35, 1.65), wings: 1 - ease(t, 1.5, 1.9), afloat: afloat*ease(t, .9, 1.4), legs: 1 - ease(t, .1, .8), kick: 0, forward: 1 - ease(t, .5, 1.6), pitch: -.5*brake, nod: .35*brake, fan: .35 + .65*brake, sit: .25*pulse(t, 1.35, 1.85, .2)*(1 - afloat), lift: high*(1 - g)**2, wag: .3*ease(t, 1.6, 1.7)*(1 - ease(t, 1.8, 1.9))*sin(t*40) } } },
   flapWings: { long: 2.4, at: (t, { afloat = 0 } = {}) => { const d = pulse(t, 0, 2.3, .4), b = beat(t, 6, 1); return { ...b, flap: d*b.flap, tip: d*b.tip, wings: d, afloat, pitch: -.75*d, reach: d, fan: .7*d, kick: .6, paddle: t*12 } } },
   quack: { long: 1.5, at: (t, { afloat = 0 } = {}) => { const d = pulse(t, 0, 1.5, .15); return { afloat, reach: .6*d, nod: -.12*d, bill: d*Math.max(0, sin(t*2*PI*2.7))*.9 } } },
-  eat: { long: 2.2, at: (t, { afloat = 0 } = {}) => { const d = pulse(t, 0, 2.1, .3); return { afloat, dip: .82*d, pitch: .25*d, nod: .15*d*sin(t*17), bill: d*(.5 + .5*sin(t*24))*.6 } } }
+  eat: { long: 2.2, at: (t, { afloat = 0 } = {}) => { const d = pulse(t, 0, 2.1, .3); return { afloat, dip: .9*d, pitch: .3*d, nod: .15*d*sin(t*17), bill: d*(.5 + .5*sin(t*24))*.6 } } }
 }

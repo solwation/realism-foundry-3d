@@ -223,7 +223,7 @@
     },
     "examples/duckling.glb": {
       "thumbnail": "thumbnails/duckling.webp",
-      "hash": "5e0d85849eb16b7e7b69454c3d4cff1c"
+      "hash": "1c76b859125048bc57077784597bd56c"
     },
     "examples/dug-turf.glb": {
       "thumbnail": "thumbnails/dug-turf.webp",
@@ -391,15 +391,15 @@
     },
     "examples/mallard-drake.glb": {
       "thumbnail": "thumbnails/mallard-drake.webp",
-      "hash": "5431a80c3d105755658ac55489c5e51e"
+      "hash": "9b3b4656c79526e1ec1039a59b841f87"
     },
     "examples/mallard-flying.glb": {
       "thumbnail": "thumbnails/mallard-flying.webp",
-      "hash": "9276d8426dba040d689b23545c3df2f6"
+      "hash": "df3d7a92aa49152efc73f7fbcdfd715a"
     },
     "examples/mallard-hen.glb": {
       "thumbnail": "thumbnails/mallard-hen.webp",
-      "hash": "e5b767d31e900fec2b7714a630a22d93"
+      "hash": "0e1cb2fb3d3781898cd64201e65cc36b"
     },
     "examples/marble.glb": {
       "thumbnail": "thumbnails/marble.webp",

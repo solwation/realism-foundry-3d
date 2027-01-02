@@ -5293,8 +5293,8 @@ npm run make -- duck mallard-drake.glb
 npm run make -- duck hen.glb '{"bird":"hen","pose":"swimming"}'
 ```
 
-- **bird** is `drake`, `hen` or `duckling`. The drake is in breeding plumage with a curled tail. The grown birds are
-  about 60 cm from bill to tail. The duckling is a day old: 12 cm, with a bill of 15 mm and a tarsus of 20 mm.
+- **bird** is `drake`, `hen` or `duckling`. The drake is in breeding plumage with a curled tail. In flight, with the
+  neck out, the drake is 56 cm from bill to tail and the hen 53 cm. They stand 42 and 40 cm long. The duckling is a day old: 11 cm, with a bill of 15 mm and a tarsus of 20 mm.
 - **pose** is `standing`, `walking`, `swimming`, `dabbling`, `upended`, `preening`, `roosting`, `taking off`, `flying`
   or `landing`. A duckling cannot fly.
 - **size** scales the whole bird from 0.7 to 1.3.
@@ -5302,8 +5302,8 @@ npm run make -- duck hen.glb '{"bird":"hen","pose":"swimming"}'
 
 | Detail | Triangles, grown bird and duckling | Draws | Pictures | File |
 | --- | --- | ---: | --- | --- |
-| `full` | 12,100 and 12,500 | 1 | 3 of 1024 pixels | 1.4–2.2 MB |
-| `light` | 2,400 and 2,200 | 1 | 3 of 512 pixels | 0.45–0.6 MB |
+| `full` | 12,100 and 12,400 | 1 | 3 of 1024 pixels | 1.9–2.2 MB |
+| `light` | 2,400 and 2,200 | 1 | 3 of 512 pixels | 0.6–0.7 MB |
 
 ### Move a duck
 
@@ -5354,6 +5354,9 @@ Arm, Forearm, Hand, Thigh, Shin and Foot.
 colour, relief and shine, with roughness in green and metalness in blue. `duckBones(bird, pose)` gives each bone its turn as a quaternion, its place under its parent and its size.
 Run a generator to its end with `drain` from [steps.js](src/steps.js). The GLB keeps the skeleton and the pose, without clips.
 The studio lowers its exposure to 0.75 for ducks.
+
+Eye, bill, crown, chin, head and neck of the grown ducks are within a tenth of the average of six photographed mallards.
+`node tools/bird-face.js drake hen` prints them beside the photographs. The day-old duckling keeps its published bill and tarsus.
 
 Add a bird of the same build as one more entry in `birds` and `plumages`. Never add a second duck beside this one.
 

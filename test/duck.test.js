@@ -5,13 +5,16 @@ import { Box3, Vector3 } from 'three'
 import { duck, duckBones, duckMoves, duckPaintSteps, duckShapeSteps, duckSteps, poses, resting } from '../src/duck.js'
 import { birds, jointNames, parentOf } from '../src/duck-body.js'
 import { drain } from '../src/steps.js'
+import { duckFace, mallard } from '../tools/bird-face.js'
 
 const light = { detail: 'light' }, kinds = Object.keys(birds), near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what ?? ''} ${a} instead of ${b}`)
 const boxOf = made => { made.root.updateMatrixWorld(true); const m = made.root.getObjectByProperty('isMesh', true), out = new Box3(), p = new Vector3(); for (let i = 0; i < m.geometry.attributes.position.count; i++) out.expandByPoint(m.applyBoneTransform(i, p.fromBufferAttribute(m.geometry.attributes.position, i)).applyMatrix4(m.matrixWorld)); return out }
 const placeOf = (made, name) => { made.root.updateMatrixWorld(true); return new Vector3().setFromMatrixPosition(made.joints[name].matrixWorld) }
 
 test('the birds have their own size and stand on the ground in every saved pose', () => {
-  for (const [bird, long, high] of [['drake', .6, .345], ['hen', .56, .335], ['duckling', .118, .095]]) {
+  // Mallards are 50–65 cm long with the neck stretched out. Standing, the body and the head are all there is of it.
+  for (const [bird, low, top] of [['drake', .53, .65], ['hen', .5, .6]]) { const { min, max } = boxOf(duck({ bird, pose: 'flying', ...light })), long = max.z - min.z; assert.ok(long > low && long < top, `${bird} ${long}`) }
+  for (const [bird, long, high] of [['drake', .425, .34], ['hen', .4, .33], ['duckling', .11, .093]]) {
     const { min, max } = boxOf(duck({ bird, ...light }))
     near(max.z - min.z, long, long*.12, bird + ' length'); near(max.y, high, high*.08, bird + ' height')
     near(max.x + min.x, 0, 1e-4, bird + ' is even')
@@ -22,6 +25,10 @@ test('the birds have their own size and stand on the ground in every saved pose'
       assert.equal(made.water > 0, Boolean(poses[pose].afloat), pose)
     }
   }
+})
+
+test('grown ducks have the heads of photographed mallards', () => {
+  for (const bird of ['drake', 'hen']) { const face = duckFace(bird); for (const k in face) assert.ok(Math.abs(face[k]/mallard[k] - 1) < .1, `${bird} ${k} ${face[k]}`) }
 })
 
 test('a duckling is a day old: its bill, tarsus and body have the measures of a hatchling', () => {
