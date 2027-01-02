@@ -40,6 +40,15 @@ const poses = {
   ascending: { Root: -Math.PI / 2, Arm_L: -0.32, Arm_R: 0.19, Thigh_R: 0.32, Thigh_L: -0.19, Tail_0: -0.55 },
   descending: { Root: Math.PI / 2, Arm_L: 0.19, Arm_R: -0.32, Thigh_L: 0.32, Thigh_R: -0.19, Tail_0: -0.55 },
 }
+/** A hazelnut 19 mm wide and 21 mm high, with a pale foot and a small point. */
+function hazelnut() {
+  const g = new THREE.LatheGeometry([[0, -0.0092], [0.0048, -0.0092], [0.0078, -0.0068], [0.0095, -0.001], [0.0084, 0.0048], [0.0048, 0.0088], [0.0012, 0.0106], [0, 0.0114]].map(([x, y]) => new THREE.Vector2(x, y)), 14)
+  const { position } = g.attributes, shell = new THREE.Color(0x8a4a22), foot = new THREE.Color(0xc2a47c)
+  g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: position.count }, (_, i) => (position.getY(i) < -0.0085 ? foot : shell).toArray()).flat(), 3))
+  g.deleteAttribute('uv')
+  return g
+}
+
 export function squirrel({ coat = 'summer', detail = 'full', pose = 'standing' } = {}) {
   if (!Object.hasOwn(coats, coat) || !Object.hasOwn(poses, pose) || !['full', 'light'].includes(detail))
     throw Error('Unknown squirrel option')
@@ -60,14 +69,14 @@ export function squirrel({ coat = 'summer', detail = 'full', pose = 'standing' }
   mesh.bind(new THREE.Skeleton(bones))
   for (const bone of bones) bone.rotation.x = poses[pose][bone.name.slice(6)] ?? 0
   if (pose === 'holding') {
-    for (const i of [9, 12]) bones[i].rotation.z = i === 9 ? -0.38 : 0.38
-    const nut = new THREE.Mesh(
-      new THREE.SphereGeometry(0.014, 12, 8),
-      new THREE.MeshStandardMaterial({ color: 0x773819, roughness: 0.55 }),
-    )
+    // Both paws close round the nut with their palms toward each other.
+    for (const [i, side] of [[9, -1], [12, 1]]) {
+      bones[i].rotation.z = side * 0.28
+      bones[i + 1].rotation.set(0.12, side * 0.02, side * 0.95)
+    }
+    const nut = new THREE.Mesh(hazelnut(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }))
     nut.name = 'Hazelnut'
-    nut.scale.y = 1.12
-    nut.position.set(0, -0.003, 0.182)
+    nut.position.set(0, -0.001, 0.1885)
     bones[1].add(nut)
   }
   root.updateMatrixWorld(true)

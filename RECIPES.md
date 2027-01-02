@@ -4918,7 +4918,9 @@ the negative Z side going up and positive Z side going down.
 
 The animal is 25 cm from nose to rump, with a 19 cm tail and hairs that reach
 about 3 cm past it. One closed skin holds the body, legs, head and the tail's core.
-Loose hairs lie on top. The tail's hairs are combed to both sides, so light comes through its
+The head is over a quarter of the body's length deep. In `full` a short coat of single hairs
+covers head, body and legs, with dark and pale ones among the red. In `holding` both
+paws close round a 19 mm hazelnut at the mouth. The tail's hairs are combed to both sides, so light comes through its
 edge. The white of the belly ends in a sharp line, and the legs are red outside. In `winter`
 the back is grey-brown, the coat is longer and the ears have 3 cm tufts. In `summer` the
 tufts are a few short hairs.
@@ -4926,10 +4928,10 @@ tufts are a few short hairs.
 For another engine, load the GLB with its indexed positions, normals, vertex
 colours, roughness, joint weights, inverse bind matrices and posed node
 transforms. Draw both sides of the triangles. Keep the parent group for placement. Both coats use one draw
-and no textures. Full detail uses 12,558 triangles in summer and 12,618 in winter, and light uses 1,664.
-The optional nut adds 168 triangles and one draw. The saved example is
-1,176,800 bytes. Use light for distant animals. The first squirrel at full detail
-took 0.3 seconds to make and the next ones under 0.1, in Node in a cloud container.
+and no textures. Full detail uses 21,181 triangles in summer and 21,370 in winter, and light uses 1,984.
+The optional nut adds 196 triangles and one draw. The saved example is
+2,383,140 bytes. Use light for distant animals. The first squirrel at full detail
+took 0.4 seconds to make and the next ones about 0.1, in Node in a cloud container.
 A phone is slower, so make it before it is seen.
 
 `squirrelRigGeometry(coat, far)` from `src/squirrel-coat.js` gives only the geometry, with `coat.colours` of your own.

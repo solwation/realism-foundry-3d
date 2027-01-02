@@ -12,28 +12,31 @@ const joint = Object.fromEntries(SQUIRREL_JOINTS.map((name, i) => [name.slice(6)
 
 /** Where the tail's seven joints lie at rest, as [y, z]. The bone is 19 cm and the last hairs reach 3 cm further. */
 export const TAIL = { rest: [[.078, -.094], [.096, -.121], [.126, -.137], [.158, -.139], [.188, -.127], [.212, -.106], [.228, -.08]] }
-const EYE = [.0178, .1425, .111], eyeSize = .0052
+const EYE = [.0207, .1462, .1085], eyeSize = .0061
 
 /** The solid, with the joint that moves each part. Names ending in _ have a left and a right. */
 function partsOf(far) {
-  const list = [], add = (to, k, cell, d) => list.push({ to, k, cell: far ? cell*2.9 : cell, d })
+  // Far away the paws and feet keep finer cells than the rest, or they would be lost.
+  const coarser = to => /Paw|Foot|Snout/.test(to) ? 2 : to === 'Forearm_' ? 2.6 : 3.6
+  const list = [], add = (to, k, cell, d) => list.push({ to, k, cell: far ? cell*coarser(to) : cell, d })
   add('body', .01, .0085, loft([
     [-.108, .086, .056, .014], [-.094, .107, .038, .03], [-.066, .124, .027, .0395], [-.03, .127, .027, .0395],
-    [.008, .122, .034, .0345], [.04, .119, .042, .0305], [.066, .125, .056, .026], [.084, .135, .08, .0175]], { egg: -.1, soft: .012 }))
-  add('Chest', .016, .0072, cone([0, .098, .05], [0, .128, .09], .0265, .0195))
-  add('Head', .01, .0048, ball([0, .1385, .0985], [.0215, .0205, .0245]))
-  add('Head', .008, .004, ball([.0095, .1295, .109], [.0125, .012, .0155]))
-  add('Head', .007, .0036, cone([0, .1335, .113], [0, .1283, .1305], .0138, .0072))
-  add('Head', .005, .0036, cone([0, .1235, .108], [0, .1228, .1262], .0095, .0052))
-  add('Snout', .002, .0022, ball([0, .1305, .1368], [.0031, .0025, .0025]))
+    [.008, .126, .034, .0345], [.04, .129, .042, .032], [.066, .134, .056, .0285], [.084, .144, .08, .021]], { egg: -.1, soft: .012 }))
+  add('Chest', .018, .0072, cone([0, .1, .046], [0, .131, .084], .0325, .0265))
+  // A deep wedge: a high round skull, full cheeks and a short blunt muzzle. Nape and throat run straight on into the body.
+  add('Head', .014, .0042, ball([0, .1425, .0905], [.0248, .0258, .0305]))
+  add('Head', .01, .004, ball([.0105, .1275, .1015], [.0152, .018, .0205]))
+  add('Head', .009, .0034, cone([0, .1365, .1105], [0, .1297, .1288], .0178, .0092))
+  add('Head', .006, .0034, cone([0, .1225, .106], [0, .1222, .1248], .0132, .0074))
+  add('Snout', .002, .0022, ball([0, .1325, .138], [.0034, .0026, .0026]))
   // The haunch lies flat against the side. Below it the shank folds back to the heel.
   add('Thigh_', .012, .0072, cone([.027, .079, -.066], [.0375, .044, -.039], .0305, .0175, { flat: [[1, 0, 0], .66] }))
-  add('Thigh_', .006, .0045, cone([.038, .04, -.04], [.0365, .0145, -.082], .0135, .0068))
-  add('Foot_', .005, .0036, cone([.0365, .0085, -.086], [.0375, .0062, -.046], .0064, .0058, { flat: [[0, 1, 0], .86] }))
-  add('Foot_', .004, .0032, cone([.0375, .0055, -.048], [.0385, .0045, -.034], .0066, .0055, { flat: [[0, 1, 0], .7] }))
-  add('Arm_', .012, .0056, cone([.021, .088, .05], [.0265, .046, .0775], .0205, .0102, { flat: [[1, 0, 0], .74] }))
-  add('Forearm_', .005, .0038, cone([.0267, .044, .0795], [.026, .0125, .092], .0092, .0052))
-  add('Paw_', .004, .003, cone([.026, .0085, .0925], [.026, .005, .1], .0053, .005, { flat: [[0, 1, 0], .8] }))
+  add('Thigh_', .006, .0045, cone([.038, .04, -.04], [.0365, .0155, -.081], .0155, .0084))
+  add('Foot_', .005, .0036, cone([.0365, .0088, -.086], [.0375, .0066, -.046], .0074, .0066, { flat: [[0, 1, 0], .86] }))
+  add('Foot_', .004, .0032, cone([.0375, .0058, -.048], [.0385, .0048, -.034], .0074, .0062, { flat: [[0, 1, 0], .7] }))
+  add('Arm_', .012, .0056, cone([.0215, .088, .05], [.0265, .046, .0775], .0235, .0128, { flat: [[1, 0, 0], .74] }))
+  add('Forearm_', .005, .0038, cone([.0267, .044, .0795], [.026, .0125, .092], .0118, .0068))
+  add('Paw_', .004, .003, cone([.026, .0085, .0925], [.026, .0055, .1], .0064, .006, { flat: [[0, 1, 0], .8] }))
   for (let i = 0; i < TAIL.rest.length - 1; i++) {
     const [a, b] = [TAIL.rest[i], TAIL.rest[i + 1]], r = n => .0052*(1 - n/8) + (n ? 0 : .0055)
     add('tail', i ? .004 : .014, .0052, cone([0, a[0], a[1] + (i ? 0 : .012)], [0, ...b], r(i), r(i + 1)))
@@ -106,6 +109,8 @@ function colourist(coat) {
       out.copy(c.flank).lerp(c.leg, zone === 'Thigh_' || zone === 'Arm_' ? ease(.075 - y, 0, .03) : 1)
       // White on the inside only, and not on the feet.
       if (zone !== 'Foot_' && zone !== 'Paw_') out.lerp(c.belly, ease(-nx*Math.sign(x) + ragged*.2, .35, .6)*ease(y, .018, .034)*ease(.1 - y, 0, .018))
+      // The armpit is part of the white chest.
+      if (zone === 'Arm_') out.lerp(c.belly, ease(side, .0225, .0165)*ease(.096 - y, 0, .02))
       return out
     }
     // One line from the flank along the throat to the lips.
@@ -114,7 +119,7 @@ function colourist(coat) {
       out.copy(c.back).lerp(c.face, ease(z, .1, .125)*.7)
       out.lerp(c.belly, ease(line - y + ragged*.003, -.002, .002))
       const ring = Math.hypot(side - EYE[0], y - EYE[1], z - EYE[2])
-      return out.lerp(c.belly, ease(ring, .0086, .0067)*.55)
+      return out.lerp(c.belly, ease(ring, .0098, .0072)*.35)
     }
     out.copy(c.back).lerp(c.flank, ease(side, .012, .03)*.9)
     return out.lerp(c.belly, ease(line - y + ragged*.007, -.002, .002)*ease(z, -.1, -.085))
@@ -142,33 +147,39 @@ export function* squirrelRigSteps(coat, far = false, spent = never) {
     for (const c of [root, tip, root]) { normals.push(light.x, light.y, light.z); c.toArray(colours, colours.length); bind(share) }
     index.push(k, k + 2, k + 1)
   }
-  const at = new Vector3(), n = new Vector3(), along = new Vector3(), root = new Color(), tip = new Color(), light = new Vector3()
+  const at = new Vector3(), n = new Vector3(), along = new Vector3(), root = new Color(), tip = new Color(), light = new Vector3(), pale = new Color(coat.colours.belly)
 
-  // Lying hairs on the body, denser where triangles are large. They point back and down along the skin.
+  // A short coat over the whole animal. The hairs lie back and down along the skin and cover each other like shingles.
+  // Dark and pale ones among the red give the fine speckle of a real one.
   if (!far) for (let t = 0; t < skin.index.length; t += 3) {
     if (spent()) yield
     const [a, b, c] = skin.index.slice(t, t + 3), zone = skin.zones[a]
-    if (zone === 'tail' || zone === 'Snout' || zone === 'Foot_' || zone === 'Paw_') continue
+    if (zone === 'tail' || zone === 'Snout') continue
     const get = (i, to) => to.fromArray(skin.position, 3*i), A = get(a, new Vector3()), B = get(b, new Vector3()), C = get(c, new Vector3())
-    const area = v.subVectors(B, A).cross(w.subVectors(C, A)).length()/2, small = zone === 'Head' || zone === 'Forearm_'
+    const area = v.subVectors(B, A).cross(w.subVectors(C, A)).length()/2, foot = zone === 'Foot_' || zone === 'Paw_', head = zone === 'Head', small = head || foot || zone === 'Forearm_'
     // More where white meets red.
-    const edge = zone === 'body' && Math.abs(A.y - .068) < .012 ? 2 : 1
-    let many = area*edge*(small ? 3.6e4 : 3e4) + next()
+    const reds = [a, b, c].map(i => colours[3*i + 2]), edge = Math.max(...reds) - Math.min(...reds) > .2 ? 2 : 1
+    let many = area*edge*(head ? 1.65e5 : small ? 1.1e5 : 8.2e4) + next()
     for (; many >= 1; many--) {
       let r = next(), s = next(); if (r + s > 1) { r = 1 - r; s = 1 - s }
       at.copy(A).addScaledVector(B.clone().sub(A), r).addScaledVector(C.clone().sub(A), s)
-      n.fromArray(skin.normal, 3*a)
-      const eye = Math.hypot(Math.abs(at.x) - EYE[0], at.y - EYE[1], at.z - EYE[2])
-      if (eye < .008 || zone === 'Head' && at.z > .127) continue
-      if (zone === 'Head') along.set(0, .1, -1)
+      n.fromArray(skin.normal, 3*a).multiplyScalar(1 - r - s).addScaledVector(v.fromArray(skin.normal, 3*b), r).addScaledVector(v.fromArray(skin.normal, 3*c), s).normalize()
+      const eye = Math.hypot(Math.abs(at.x) - EYE[0], at.y - EYE[1], at.z - EYE[2]), muzzle = head ? ease(at.z, .112, .134) : 0
+      if (eye < .0078 || head && at.z > .1345) continue
+      if (head) along.set(0, .1, -1)
+      else if (foot) along.set(0, -.2, 1)
       else if (zone.endsWith('_')) along.set(0, -1, -.35)
       else along.set(0, -.28 - Math.max(0, n.z)*3, -1)
       along.x += (next() - .5)*.5; along.y += (next() - .5)*.5
-      along.addScaledVector(n, -along.dot(n)).normalize().addScaledVector(n, .2 + .22*next()).normalize()
-      const shade = .82 + .36*next(), long = (small ? .0048 : .0095)*(.7 + .6*next())*(coat.winter ? 1.3 : 1)
-      root.copy(colour.copy(paint(at.x, at.y, at.z, n.x, n.y, n.z, zone, 1))).multiplyScalar(shade*.96); tip.copy(colour).multiplyScalar(shade*1.12)
-      at.addScaledVector(n, -.0006)
-      hair(at, along, long, small ? .0005 : .0008, n, root, tip, skin.shares[a])
+      along.addScaledVector(n, -along.dot(n)).normalize().addScaledVector(n, (foot ? .07 : .1) + .16*next()*(1 - muzzle*.5)).normalize()
+      const long = (head ? .0064 - .0034*muzzle : foot ? .0036 : small ? .0062 : .0094)*(.7 + .6*next())*(coat.winter ? 1.25 : 1)*(eye < .013 ? .5 : 1)
+      const speckle = next(), shade = .78 + .42*next()
+      colour.copy(paint(at.x, at.y, at.z, n.x, n.y, n.z, zone, 1)); root.copy(colour).multiplyScalar(shade*(.72 + .16*ease(colour.b, .2, .5))); tip.copy(colour).multiplyScalar(Math.min(1.2, shade*1.15))
+      if (colour.b < .35) { if (speckle < .2) tip.multiplyScalar(.5); else if (speckle > .8) tip.lerp(pale, .16) }
+      at.addScaledVector(n, -.0001)
+      // Each catches the light a little its own way, or the coat would look as smooth as the skin.
+      light.set(next() - .5, next() - .5, next() - .5).multiplyScalar(.7 - .3*muzzle).add(n).normalize()
+      hair(at, along, long, small ? .0006 - .0002*muzzle : .0009, n, root, tip, skin.shares[a], light)
     }
   }
 
@@ -195,7 +206,8 @@ export function* squirrelRigSteps(coat, far = false, spent = never) {
   const whisker = new Color(coat.colours.whisker), tuft = new Color(coat.colours.tuft), head = [[joint.Head, 1], [0, 0], [0, 0], [0, 0]]
   for (const k of [1, -1]) {
     ellipsoid([k*EYE[0], EYE[1], EYE[2]], [eyeSize*.82, eyeSize, eyeSize], far ? [6, 4] : [12, 8], [k*.86, .12, .5], new Color(coat.colours.eye))
-    ellipsoid([k*(EYE[0] + .0032), EYE[1] + .0022, EYE[2] + .0022], [.0007, .0008, .0008], [5, 3], null, new Color(0xffffff))
+    ellipsoid([k*(EYE[0] + .62*eyeSize), EYE[1] + .47*eyeSize, EYE[2] + .47*eyeSize], [.0008, .0009, .0009], [5, 3], null, new Color(0xffffff))
+    if (!far) lid(k)
     pinna(k)
     // A tuft from each ear's point: long in winter, a few short hairs in summer.
     const ear = onEar(k), hairs = far ? 4 : coat.winter ? 46 : 16
@@ -212,10 +224,27 @@ export function* squirrelRigSteps(coat, far = false, spent = never) {
       hair(at, along, .036 + .014*next(), .00022, n, whisker, whisker, head)
     }
     // Four toes in front and five behind, each with a dark claw.
-    if (!far) for (const [name, toes, x, z, long] of [['Paw_', 4, .026, .1005, .0068], ['Foot_', 5, .0385, -.0335, .0088]]) for (let i = 0; i < toes; i++) {
+    if (!far) for (const [name, toes, x, z, long] of [['Paw_', 4, .026, .1012, .0082], ['Foot_', 5, .0385, -.0335, .0112]]) for (let i = 0; i < toes; i++) {
       const s = i - (toes - 1)/2, lie = [[joint[name + (k > 0 ? 'L' : 'R')], 1], [0, 0], [0, 0], [0, 0]], a = [k*x + s*.0024, .0034, z - .0011*s*s*(toes > 4 ? .8 : 1)], dir = [s*.13, -.06, 1]
-      prong(a, dir, long, .0017, .0012, new Color(coat.colours.leg).multiplyScalar(.86), lie)
-      prong(a.map((q, j) => q + dir[j]*long*.9), [s*.13, -.42, 1], .0036, .0008, .00005, new Color(coat.colours.claw), lie)
+      prong(a, dir, long, .0021, .0015, new Color(coat.colours.leg).multiplyScalar(.86), lie)
+      prong(a.map((q, j) => q + dir[j]*long*.9), [s*.13, -.42, 1], .0042, .0009, .00005, new Color(coat.colours.claw), lie)
+    }
+  }
+  /** The pale rim of the eyelids: broad above and below, narrow and dark in the corners. */
+  function lid(k) {
+    const d = new Vector3(k*.86, .12, .5).normalize(), fore = new Vector3(0, 0, 1).addScaledVector(d, -d.z).normalize(), over = new Vector3().crossVectors(d, fore).multiplyScalar(-k), first = positions.length/3, around = 18
+    const dark = new Color(coat.colours.eye), light = new Color(coat.colours.belly)
+    for (let j = 0; j < 4; j++) for (let i = 0; i < around; i++) {
+      const a = i/around*Math.PI*2, c = Math.cos(a), s = Math.sin(a), wide = 1 - .75*Math.abs(c)**3, out = [.86, .97, 1 + .11*wide, 1.03 + .27*wide][j], lift = [.5, .5, .38, .1][j]
+      const q = fore.clone().multiplyScalar(c*(1 + .08*Math.abs(c))).addScaledVector(over, s*.96)
+      positions.push(...[0, 1, 2].map(n => EYE[n]*(n ? 1 : k) + eyeSize*(q.getComponent(n)*out + d.getComponent(n)*lift)))
+      const f = d.clone().addScaledVector(q, j > 1 ? .5 : -.1).normalize(); normals.push(f.x, f.y, f.z)
+      colour.copy(j ? light : dark).lerp(dark, j === 1 ? .35 : 0)
+      if (j > 1) colour.lerp(new Color(coat.colours.face), j === 3 ? .8 : .2 + .5*(1 - wide))
+      colour.toArray(colours, colours.length); bind(head)
+      if (j === 3) continue
+      const A = first + j*around + i, B = first + j*around + (i + 1) % around
+      if (k < 0) index.push(A, A + around, B, B, A + around, B + around); else index.push(A, B, A + around, B, B + around, A + around)
     }
   }
   function onEar(k) { return [[joint[k > 0 ? 'Ear_L' : 'Ear_R'], 1], [0, 0], [0, 0], [0, 0]] }
@@ -223,7 +252,7 @@ export function* squirrelRigSteps(coat, far = false, spent = never) {
   function earAt(k, s, h, behind) {
     const half = .0088*Math.sin(Math.PI*Math.min(1, .3 + .7*h)**1.25)**.8*(h > .999 ? 0 : 1), x = s*half, deep = .0052*(1 - s*s)*(1 - .6*h) + behind*(1 - .5*h)
     // The opening looks forward and out.
-    return new Vector3(k*(.0125 + .0062*h + x*.82 - deep*.5), .151 + .0285*h - Math.abs(s)*.002*(1 - h), .0915 - .004*h - x*.55 - deep*.8)
+    return new Vector3(k*(.0125 + .0062*h + x*.82 - deep*.5), .1585 + .0275*h - Math.abs(s)*.002*(1 - h), .086 - .004*h - x*.55 - deep*.8)
   }
   function pinna(k) {
     const [across, rows] = far ? [2, 2] : [6, 7], back = new Color(coat.colours.back), inside = new Color(coat.colours.ear), share = onEar(k), a = new Vector3(), b = new Vector3()
