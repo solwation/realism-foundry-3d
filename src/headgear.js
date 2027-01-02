@@ -455,10 +455,12 @@ export function* dressNeckPhones(root, mesh, o, { joints, number, headScale, ski
     if (spent()) yield
     // right × high = -out, so a = +tau*u gives outward normals on foam and shell and inward on speaker cloth.
     const lay = (u, across, d) => { const a = tau*u; return at(across[0]*cos(a), across[1]*sin(a), d).toArray() }
-    const ends = Array.from({ length: round + 1 }, (_, i) => [2*hs, 6.5*hs, 11*hs].map(w => {
-      const a = tau*(i % round)/round
-      return max(-11.5*hs, depth((hole[0] + w)*cos(a), (hole[1] + w)*sin(a)) + .8*hs)
-    }))
+    // Also between the corners, or the edge of a scarf would cut through the cushion there.
+    const beside = low ? [-1, -.5, 0, .5, 1] : [-.5, 0, .5], across = low ? [-2.2, 0, 2.2] : [0]
+    const ends = Array.from({ length: round + 1 }, (_, i) => [2, 6.5, 11].map(w => max(-11.5*hs, ...beside.flatMap(k => across.map(d => {
+      const a = tau*(i % round + k)/round
+      return depth((hole[0] + (w + d)*hs)*cos(a), (hole[1] + (w + d)*hs)*sin(a)) + .8*hs
+    })))))
     const rows = [
       [12*hs, u => mix(ends[u][2], 0, .25)], [12.5*hs, u => mix(ends[u][2], 0, .62)], [11.2*hs, () => -.6*hs],
       [9.5*hs, () => 0], [2.4*hs, () => 0], [.5*hs, () => -1.2*hs], [0, u => mix(ends[u][0], 0, .5)],

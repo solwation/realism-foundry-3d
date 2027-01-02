@@ -162,7 +162,7 @@ function* loopedScarf({ neck, front, over, wall, low }, cloth, spent) {
   // The ends come out from under the loop and lie on the chest.
   const [r0, y0] = at(0), cols = low ? 4 : 14, rows = low ? 7 : 26, ends = []
   for (const [side, long] of [[1, 330], [-1, 268]]) {
-    const middle = d => side*mix(27, 60, ease(d, 0, long*.8)), half = d => mix(27, 56, ease(d, 0, long*.7))
+    const middle = d => side*mix(26, 47, ease(d, 0, long*.8)), half = d => mix(27, 41, ease(d, 0, long*.7))
     const lines = [], across = low ? 6 : 12, along = low ? 15 : 30
     for (let i = 0; i <= across; i++) {
       const x = 2*i/across - 1, under = yield* mapped(Array.from({ length: along + 1 }, (_, k) => 8 + k*(long + 18)/along), d => [d, front(middle(d) + x*half(d), y0 - d)], spent)
@@ -194,9 +194,9 @@ function* loopedScarf({ neck, front, over, wall, low }, cloth, spent) {
     ends.push({ side, long, middle, half, lie, thick, y0 })
   }
   // A twisted fringe.
-  for (const { long, middle, half, lie } of low ? [] : ends) for (let k = 0; k < 15; k++) {
+  for (const { long, middle, half, lie } of low ? [] : ends) for (let k = 0; k < 11; k++) {
     if (spent()) yield
-    const x = (k + .5)/7.5 - 1, px = middle(long) + x*half(long), lean = 2.4*sin(k*2.7), length = 24 + 3*sin(k*4.1)
+    const x = (k + .5)/5.5 - 1, px = middle(long) + x*half(long), lean = 2.4*sin(k*2.7), length = 24 + 3*sin(k*4.1)
     const z = max(lie(x, long) + 5, ...[0, .25, .5, .75, 1].flatMap(t => [-3, 0, 3].map(d => 1000*over((px + lean*t + d)/1000, (y0 - long - length*t)/1000) + 4)))
     cloth.lay(5, 3, (u, v) => {
       const a = -tau*u, w = [1.6, 2.7, 2.3, .5][round(v*3)]

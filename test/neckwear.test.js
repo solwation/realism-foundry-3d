@@ -190,3 +190,14 @@ test('the knot of a bow tie takes a colour of its own, where it was', () => {
   const { tieKnot } = JSON.parse(readFileSync(new URL('../catalog.json', import.meta.url))).recipes.human.parameters
   assert.deepEqual(tieKnot.enum, ['tie', ...Object.keys(clothColours)])
 })
+
+test("a scarf's ends hang straight, not spread over the chest like a bib", () => {
+  for (const figure of [0, 1]) for (const detail of ['high', 'low']) {
+    const { root } = human({ ...base, figure, detail, top: 'button-up', scarf: 'loop' }), p = root.getObjectByName('Scarf').geometry.attributes.position, mm = []
+    for (let i = 0; i < p.count; i++) mm.push([1000*p.getX(i), 1000*p.getY(i)])
+    const low = Math.min(...mm.map(([, y]) => y)), ends = mm.filter(([, y]) => y < low + 190), what = `${detail}, figure ${figure}: `
+    const width = points => Math.max(...points.map(([x]) => x)) - Math.min(...points.map(([x]) => x))
+    assert.ok(width(ends) < 185, what + `both ends ${width(ends).toFixed()} mm`)
+    for (const side of [1, -1]) { const w = width(ends.filter(([x]) => side*x > 0)); assert.ok(w > 60 && w < 92, what + `one end ${w.toFixed()} mm`) }
+  }
+})
