@@ -297,8 +297,8 @@ third-party recordings, third-party models or application histories are included
 
 ## Swedish speech
 
-The maintainer selected the everyday lines of UntappdBolaget at
-`cd9a20dc1` for sharing in issue 374. The [catalogue](src/voices.js) lists
+Issue 374 brings the reusable everyday lines from UntappdBolaget
+at `cd9a20dc1` into Foundry. The [catalogue](src/voices.js) lists
 the words, recipe, exact bytes and SHA-256 for each synthetic recording.
 These contributions are distributed under the [project licence](LICENSE)
 to the extent of the contributor's rights. No exclusive voice identity is
