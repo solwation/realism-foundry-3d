@@ -173,6 +173,31 @@ test('pony calls and movement retain their soft levels before host gain', () => 
   }
 })
 
+test('a pony whinny has a high whistle and lower voice together, then releases the whistle', () => {
+  // Compare energy at the two pitches within the same 40 ms of the call.
+  function band(x, rate, at, lo, hi) {
+    const start = Math.round(at * rate), length = Math.round(rate * .04)
+    let power = 0
+    for (let hz = lo; hz <= hi; hz += 25) {
+      let re = 0, im = 0
+      for (let i = 0; i < length; i++) {
+        const phase = 2 * Math.PI * hz * i / rate
+        re += x[start + i] * Math.cos(phase)
+        im += x[start + i] * Math.sin(phase)
+      }
+      power += re ** 2 + im ** 2
+    }
+    return power / length ** 2
+  }
+  for (const seed of [1, 7, 16]) {
+    const { channels: [x], rate } = sound('pony-whinny', {}, seed)
+    const high = band(x, rate, .48, 1700, 2300)
+    assert.ok(high > .000001 && band(x, rate, .48, 325, 550) > .0000002)
+    assert.ok(band(x, rate, .96, 1700, 2300) < high * .25)
+    assert.equal(x.length, Math.round(1.1 * rate))
+  }
+})
+
 test('cat calls keep their timing and stay below the mean levels of the original renders', () => {
   // RMS and peak before the host mix, Chromium 161 at 24 kHz, seeds 1–16.
   const limits = {

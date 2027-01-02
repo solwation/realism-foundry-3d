@@ -218,15 +218,28 @@ export const shorts = {
     noise(.5, .3, 600, 1, .1)
   },
   'pony-whinny'(samples, rate, random, at, vary, { pitch }) {
-    const { tone, noise } = calls(samples, rate, random, at)
-    tone(0, .22, 420 * pitch, 900 * pitch, .1, 'saw')
-    noise(0, .22, 1800, 1.2, .07)
-    for (let i = 0; i < 3; i++) {
-      const t = .24 + i * .17
-      tone(t, .16, (880 - i * 90) * pitch, (560 - i * 70) * pitch, .09 - i * .015, 'saw')
-      noise(t, .14, 1400, 1.2, .06)
+    // A whistle rises first. A lower, independently voiced call joins it and
+    // breaks into pulses as the whistle dies away. See the references in PROVENANCE.md.
+    const offset = Math.round(at * rate), crest = .25 + random() * .08
+    const high = pitch * (1980 + 160 * random()), low = pitch * (410 + 55 * random())
+    const speed = 5.5 + 1.6 * random(), air = new Filter(rate, 'bandpass', 2400 * pitch, 1)
+    let whistle = 0, throat = 0
+    for (let i = 0; i < Math.round(1.1 * rate); i++) {
+      const t = i / rate, rise = smooth(t / crest), fall = smooth((t - crest) / .77)
+      const beat = Math.sin(TAU * (speed * t - .85 * t * t))
+      const flutter = Math.sin(TAU * 32 * t + 2 * beat)
+      const rasp = air.step(random() * 2 - 1)
+      whistle += TAU * high / rate * (.72 + .28 * rise - .16 * fall + .026 * beat + .009 * flutter)
+      throat += TAU * low / rate * (.63 + .43 * rise - .48 * fall + .09 * beat + .05 * rasp)
+      const top = Math.sin(whistle) + .82 * Math.sin(2 * whistle)
+      const body = Math.sin(throat) + .8 * Math.sin(2 * throat) + .48 * Math.sin(3 * throat)
+      const squeal = top * smooth(t / .16) * smooth((.92 - t) / .24)
+      const neigh = body * smooth((t - .13) / .24) * smooth((1.07 - t) / .18)
+      const attack = smooth(1 - Math.abs(t - crest) / .027)
+      const pulse = .57 + .36 * beat + 1.94 * attack
+      const breath = rasp * (.13 + .45 * fall) * smooth(t / .04) * smooth((1.08 - t) / .16)
+      samples[offset + i] += .018 * (pulse * (squeal + .5 * neigh) + breath)
     }
-    tone(.75, .3, 520 * pitch, 260 * pitch, .06, 'saw')
   },
   /** A soft sole on a wooden floor: the heel, then the toe. */
   step(samples, rate, random, at, vary, { surface }) {

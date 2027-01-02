@@ -470,7 +470,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `duck-wings` | `water` true or false (default) | a falling whistle and three beats, with an optional splash at the start |
 | `cat-meow`, `cat-purr` | `voice` ordinary (default), kitten, trill or rasp, `pitch` 0.7–1.4, purr `seconds` 0.5–15 (4) | a moving vowel or a pulsed breath with optional chirps |
 | `cat-chatter`, `cat-hiss` | `pitch` 0.7–1.4 | a burst of 7–10 clicks or a hiss followed by a low growl |
-| `pony-snort`, `pony-nicker`, `pony-whinny` | `pitch` 0.7–1.4 | a two-part breath, four low chuffs and a sigh, or a rising call with three falling notes |
+| `pony-snort`, `pony-nicker`, `pony-whinny` | `pitch` 0.7–1.4 | a two-part breath, four low chuffs and a sigh, or a whistle joined by a lower pulsing voice that outlasts it |
 | `pony-step` | `pitch` 0.7–1.4 | an unshod hoof on a gritty track |
 | `pony-shuffle`, `pony-tear` | | three scuffs or grass torn off while grazing |
 | `woof` | `pitch` 0.7–1.4 | one bark of a dog |
