@@ -3047,7 +3047,10 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
   corner by the nose lie between the lids. Choose `low` on a phone or for a figure seen from
   more than about three metres: the iris is drawn on the cornea, the lashes are a line
   painted on the lids, and the eyes take 396 triangles in the same mesh instead of 1,788 in two.
-- **hair** is one of 21 cuts, or `none`. **beard** defaults to `none`. Choose
+- **hair** is one of 21 cuts, or `none`. `loose`, `waves`, `bob`, `side-bob` and `over-ears` fall
+  from a parting over the temples and frame the face. Long hair parts over the shoulders, some
+  before them and the rest behind. `chignon` and `top-knot` are loosely wound, and `high-tail`,
+  `half-up` and both knots leave a few loose strands by the face. **beard** defaults to `none`. Choose
   `stubble`, `goatee`, `short`, `full` or `full-no-moustache` for a beard. The last
   keeps the cheeks, jaw and chin of `full` and leaves the upper lip bare.
   The original `moustache` grows down past the mouth. `trimmed-moustache`
