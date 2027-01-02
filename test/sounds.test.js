@@ -976,3 +976,15 @@ test('bottle pours carry splash above the low gulps even without carbonation', (
     assert.ok(splash > .2 * low && low > .2 * splash)
   }
 })
+
+test('a can stream carries less bass than splash, with a bright crackle only when fizzy', () => {
+  for (const seed of [1, 7, 13]) {
+    const pour = fizz => sound('pour', { vessel: 'can', seconds: 4, fizz }, seed)
+    const { channels: [dry], rate } = pour(false)
+    const wet = pour(true).channels[0]
+    for (const at of [.4, 1.6, 3.2]) {
+      assert.ok(band(dry, rate, at, 500, 3000) > band(dry, rate, at, 50, 475))
+      assert.ok(band(wet, rate, at, 6000, 9000) > 3 * band(dry, rate, at, 6000, 9000))
+    }
+  }
+})
