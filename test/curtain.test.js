@@ -11,7 +11,7 @@ test('the rod gives the width, and the cloth hangs from it to the floor', () => 
   for (const options of [{ detail: 'low' }, { width: 2.6, height: 2.8, cloth: 2, detail: 'low' }, { width: .8, height: 1, cloth: 1, sweep: .7, drawn: 0, detail: 'low' }]) {
     const { root } = curtain(options), { min, max } = box(root), { width = 1.5, height = 2.1 } = options
     near(min.x, -width/2); near(max.x, width/2); near(min.y, 0)
-    near(max.y, height, .001)
+    near(max.y, height, .001); assert.ok(max.y < height + 1e-5)
     assert.ok(min.z > -.07 && max.z < .07)
     for (const side of ['LeftPanel', 'RightPanel']) assert.ok(root.getObjectByName(side).geometry.attributes.position.array.every(Number.isFinite))
   }
@@ -49,6 +49,40 @@ test('the lace is open net with denser roses and a border, and repeats without a
     const usual = Array.from({ length: 40 }, (_, i) => differ(100 + i, 101 + i))
     assert.ok(differ(height - 1, 0) < 1.3*Math.max(...usual))
     assert.equal(row(0)[0], 0)
+  }
+})
+
+test('the folds begin at the rod, are few, and reach over the whole cloth', () => {
+  const material = laceMaterial({ detail: 'low' })
+  for (const [detail, cols] of [['low', 84], ['high', 224]]) for (const hold of [-1, 1]) {
+    const p = lacePanel(material, { hold, seed: hold > 0 ? 1 : 4, detail }).lay(0, .55, .4).geometry.attributes.position
+    // The rows from the pocket down, without the hem turned up behind.
+    const rows = Array.from({ length: p.count/(cols + 1) - 1 }, (_, j) => Array.from({ length: cols + 1 }, (_, i) => j*(cols + 1) + i))
+      .filter(r => p.getY(r[0]) < 2.039).map(r => ({ y: p.getY(r[0]), z: r.map(n => p.getZ(n)) }))
+    const deep = y => {
+      const k = rows.findIndex(r => r.y <= y), [a, b] = [rows[k-1], rows[k]], [da, db] = [a, b].map(r => Math.max(...r.z) - Math.min(...r.z))
+      return da + (db - da)*(a.y - y)/(a.y - b.y)
+    }
+    assert.ok(deep(1.94) > .4*deep(1.2), [detail, deep(1.94)/deep(1.2)].join(' '))
+    const { z } = rows.find(r => r.y < 1.2), tops = z.flatMap((v, i) => i > 1 && i < cols - 1 && v > z[i-1] && v >= z[i+1] && v > .004 ? [i/cols] : [])
+    assert.ok(tops.length >= 4 && tops.length <= 9, tops.length + ' folds')
+    assert.ok(tops[0] < .3 && tops.at(-1) > .7)
+  }
+})
+
+test('figures lie over the whole cloth, out to the borders', () => {
+  for (const cloth of [1, 1.4, 2]) {
+    const { thread, width, height } = lacePattern(cloth), px = cloth/width, strip = Math.round(.07/px), patch = Math.round(.008/px), margin = Math.round(.03/px)
+    // Somewhere in every 7 cm wide strip lies a patch of 8 mm that is woven. Net alone covers about a third.
+    for (let x = margin; x + strip < width - margin; x += strip) {
+      let most = 0
+      for (let y = 0; y + patch <= height; y += patch >> 1) for (let u = x; u + patch <= x + strip; u += patch >> 1) {
+        let sum = 0
+        for (let b = 0; b < patch; b++) for (let a = 0; a < patch; a++) sum += thread[(y + b)*width + u + a]
+        most = Math.max(most, sum/patch**2)
+      }
+      assert.ok(most > .6, [cloth, x*px, most].join(' '))
+    }
   }
 })
 

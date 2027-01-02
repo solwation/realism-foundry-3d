@@ -5890,7 +5890,9 @@ floor under the middle of the rod, and the room is toward +Z. Width is the whole
 rod with its caps, height runs from the floor to the top of the rod pocket, and
 cloth is one panel laid flat. Drawn goes from pushed aside (0) to covering the
 window (1). Sweep is how much narrower the cloth hangs towards the floor.
-The net, roses and scallops are estimates from a photo, seen from 0.5–4 m.
+The cloth is gathered on the rod and falls in a few wide folds. Its garlands have a
+daisy, a rose and loose leaves. The net, garlands and scallops are estimates from a
+photo, seen from 0.5–4 m.
 
 ```sh
 node tools/make.js curtain out/lace.glb '{"width":1.2,"panels":"right","drawn":0.7,"sweep":0.55}'

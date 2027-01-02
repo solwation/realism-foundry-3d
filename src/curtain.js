@@ -18,7 +18,7 @@ const mix = (a, b, t) => a + (b - a)*t
 export const laceColours = { grey: 0x6a656d, white: 0xf3f1ec, ivory: 0xe6dac2, black: 0x26242a }
 const rodColours = { black: 0x1d1d20, white: 0xeeece7, brass: 0xb08a46 }
 const rodRadius = .0125, capRadius = .0165, hem = .03, pocket = .045
-const scallop = { period: 1/10, depth: .013, band: .0075 }
+const scallop = { period: 1/5, depth: .02, band: .007 }
 
 /** The thread of `cloth` metres of lace, and the height of its repeat: coverage 0–1, bottom row first. */
 export function lacePattern(cloth, detail = 'high') {
@@ -48,42 +48,49 @@ export function lacePattern(cloth, detail = 'high') {
     }
     return .38 + .5*open
   })
+  // A pointed leaf, woven close along its edge and its vein and open between them.
   const leaf = (x, y, length, turn) => stamp(x + Math.cos(turn)*length/2, y + Math.sin(turn)*length/2, length/2, turn, (a, b) => {
-    const wide = length*.27*Math.sqrt(Math.max(0, 1 - (2*a/length)**2))*(1 - .5*a/length)
-    return Math.abs(b) > wide ? -1 : .4 + .46*soft(Math.abs(b) - .0005)
+    const u = a/length + .5, wide = length*.24*Math.sin(Math.PI*Math.min(1, u**.8)), off = Math.abs(b)
+    return off > wide ? -1 : .52 + .36*Math.max(soft(off - wide + .0012), soft(.0005 - off))
   })
-  // A stem bends along its way and carries leaves in pairs and a bud at the tip.
-  const stem = (x, y, turn, length, bend, seed) => {
-    const steps = Math.ceil(length/.0016)
+  // Long separate petals round an open eye.
+  const daisy = (x, y, r, turn) => stamp(x, y, r, turn, (a, b) => {
+    const from = Math.hypot(a, b)/r, slice = tau/9, off = Math.abs(Math.atan2(b, a) - Math.round(Math.atan2(b, a)/slice)*slice)*from
+    if (from < .2) return from < .11 ? .86 : .3
+    const wide = .25*Math.sin(Math.PI*clamp((from - .2)/.8)**.75)
+    return from > 1 || off > wide ? -1 : off < .03 ? .5 : .84
+  })
+  // A thin stem bends along its way, with a few leaves by turns, one at the tip and a bud beside it.
+  const stem = (x, y, turn, length, bend, seed, size = 1) => {
+    const steps = Math.ceil(length/.0016), gap = Math.round(.0085*size/.0016)
     for (let i = 0; i <= steps; i++) {
-      stamp(x, y, .0016, 0, (a, b) => Math.hypot(a, b) < .0009 ? .8 : -1)
-      if (i && i%8 === 0) for (const side of [-1, 1]) leaf(x, y, mix(.019, .011, i/steps)*(.85 + .3*jitter(i, seed + side)), turn + side*(.75 + .3*jitter(i, seed + 3*side)))
+      stamp(x, y, .0016, 0, (a, b) => Math.hypot(a, b) < .0007 ? .78 : -1)
+      if (i && i%gap === 0) {
+        const n = i/gap, side = n%2 ? 1 : -1
+        leaf(x, y, size*mix(.02, .013, i/steps)*(.75 + .45*jitter(n, seed)), turn + side*(.65 + .5*jitter(n, seed + 7)))
+      }
       turn += bend/steps; x += Math.cos(turn)*length/steps; y += Math.sin(turn)*length/steps
     }
-    rose(x, y, .007, seed)
+    leaf(x, y, .014*size, turn)
+    rose(x + Math.cos(turn + 1.5)*.008*size, y + Math.sin(turn + 1.5)*.008*size, .0042*size, seed)
   }
+  // A standing garland: a daisy over a rose, with stems that wander off from both and hang on down.
   const spray = (x, y, turn, size, seed) => {
-    stem(x, y, turn, .062*size, .9, seed)
-    stem(x, y, turn + Math.PI + .5, .05*size, -1.1, seed + 1)
-    stem(x, y, turn + 1.75, .034*size, 1.3, seed + 2)
-    for (let i = 0; i < 6; i++) leaf(x + Math.cos(turn + i*tau/6)*.013*size, y + Math.sin(turn + i*tau/6)*.013*size, .02*size, turn + i*tau/6 + .25)
-    rose(x, y, .0165*size, seed)
+    const way = k => 2*jitter(k, seed) - 1, at = (d, s = 0) => [x + size*(Math.cos(turn)*d - Math.sin(turn)*s), y + size*(Math.sin(turn)*d + Math.cos(turn)*s)]
+    const hand = seed%2 ? 1 : -1
+    stem(...at(.03, .004*hand), turn + .3*way(1), .05*size, 1.1*way(2), seed, size)
+    stem(...at(-.022, .002*hand), turn + Math.PI + .35*way(3), .052*size, 1.2*way(4), seed + 1, size)
+    stem(...at(.004, .008*hand), turn + hand*(1.1 + .35*way(5)), .036*size, 1.3*way(6), seed + 2, size*.9)
+    stem(...at(-.01, -.01*hand), turn - hand*(1.9 + .35*way(7)), .03*size, 1.3*way(8), seed + 3, size*.85)
+    daisy(...at(.022, .003*hand), .0165*size, seed)
+    rose(...at(-.012, -.002*hand), .0155*size, seed)
   }
-  // Staggered sprays over the field with a sprig between them, and a winding garland inside each border.
-  const field = cloth - .2, columns = Math.max(3, Math.round(field/.17)), rows = Math.round(repeat/.2)
+  // Staggered garlands over the whole cloth, out to the borders, with a sprig in each gap.
+  const field = cloth - .05, columns = Math.max(4, Math.round(field/.125)), rows = Math.round(repeat/.23)
   for (let i = 0; i < columns; i++) for (let j = 0; j < rows; j++) {
-    const n = i*rows + j, x = .1 + field*(i + .5)/columns, y = repeat*(j + .5*(i%2) + .25)/rows, up = n%3 === 2 ? -1 : 1
-    spray(x + .03*(jitter(n, 1) - .5), y + .03*(jitter(n, 2) - .5), up*Math.PI/2 + 1.3*(jitter(n, 3) - .5), 1.15 + .3*jitter(n, 4), n)
-    stem(x + .03*(jitter(n, 5) - .5), y + repeat*.42/rows, Math.PI/2 + 2*(jitter(n, 6) - .5), .05, 1.4*(jitter(n, 7) - .5), n)
-  }
-  for (const side of [-1, 1]) {
-    const from = side > 0 ? cloth : 0, turns = 4, vine = y => from - side*(.05 + .015*Math.sin(tau*turns*y/repeat)), steps = 88
-    for (let i = 0; i < steps; i++) {
-      const y = repeat*i/steps, next = repeat*(i + 1)/steps, along = Math.atan2(next - y, vine(next) - vine(y))
-      for (let k = 0; k < 6; k++) stamp(mix(vine(y), vine(next), k/6), mix(y, next, k/6), .0016, 0, (a, b) => Math.hypot(a, b) < .001 ? .8 : -1)
-      if (i%2) leaf(vine(y), y, .016 + .008*jitter(i, side), along + (i%4 === 1 ? 1 : -1)*(.7 + .4*jitter(i, 2)))
-    }
-    for (let j = 0; j < turns*2; j++) { const y = repeat*(j + .5)/turns/2; rose(vine(y), y, j%2 ? .013 : .019, j) }
+    const n = i*rows + j, x = .025 + field*(i + .5)/columns, y = repeat*(j + .5*(i%2) + .25)/rows, up = n%3 === 2 ? -1 : 1
+    spray(x + .025*(jitter(n, 1) - .5), y + .03*(jitter(n, 2) - .5), up*Math.PI/2 + .7*(jitter(n, 3) - .5), 1 + .2*jitter(n, 4), n)
+    stem(x + .05*(jitter(n, 5) - .5), y + repeat*.4/rows, Math.PI/2 + 2*(jitter(n, 6) - .5), .035, 1.6*(jitter(n, 7) - .5), n)
   }
 
   // Six-sided net. Whole cells fit the repeat, so that it continues without a seam.
@@ -97,7 +104,7 @@ export function lacePattern(cloth, detail = 'high') {
     const y = (j + .5)*px
     for (let i = 0; i < w; i++) {
       const at = j*w + i, x = (i + .5)*px, near = Math.min(x, cloth - x)
-      const edge = near < .03 ? near - scallop.depth*(1 - Math.abs(Math.sin(Math.PI*y/(repeat*scallop.period)))) : 1
+      const edge = near < .04 ? near - scallop.depth*(1 - Math.abs(Math.sin(Math.PI*y/(repeat*scallop.period)))) : 1
       const wall = cell/2 - Math.min(inside(x, y), inside(x + cell/2, y + tall/2))
       let t = Math.max(thread[at], .74*clamp(.5 + (half - wall)/px))
       if (edge < scallop.band) t = Math.max(t, .93 - .25*ease(Math.abs(edge - scallop.band*.55), .0012, .0002))
@@ -136,7 +143,7 @@ export function lacePanel(material, { cloth = 1.4, height = 2.1, hold = 1, seed 
   rows.push([top + .004, -.9, 0], [top - pocket + .004, -.9, 0], [top - pocket, -1, 0], [top, -1, 0])
   for (let i = 1; i < over; i++) rows.push([top + (rodRadius + .002)*Math.sin(Math.PI*i/over), -Math.cos(Math.PI*i/over), 0])
   rows.push([top, 1, 0], [top - pocket, 1, 0])
-  for (let i = 1; i <= drop; i++) rows.push([(top - pocket)*(1 - i/drop), 1, 0])
+  for (let i = 1; i <= drop; i++) rows.push([(top - pocket)*(1 - (i/drop)**1.35), 1, 0])
   rows.push([hem, 1, 1])
   const count = rows.length*(cols + 1), position = new Float32Array(3*count), uv = new Float32Array(2*count), index = []
   let down = 0
@@ -153,26 +160,31 @@ export function lacePanel(material, { cloth = 1.4, height = 2.1, hold = 1, seed 
   geometry.setIndex(index)
   const mesh = new Mesh(geometry, material)
   mesh.name = 'Lace panel'
-  // The folds keep their place in the cloth and are not all alike. The free borders hang flatter.
-  const folds = Math.max(4, Math.round(cloth/.13)), phase = [], share = [0], flat = []
+  // A few wide folds and no two alike. They keep their place in the cloth, and the free borders hang flatter.
+  // On the rod the cloth is ruched in gathers, about three to a fold.
+  const folds = Math.max(4, Math.round(cloth/.19)), phase = [], gather = [], share = [0], flat = []
   for (let i = 0; i <= cols; i++) {
     const u = i/cols, border = 1 - ease(Math.min(u, 1 - u), .02, .13)
     flat.push(border)
-    phase.push(tau*(folds*u + .34*Math.sin(tau*2.3*u + seed) + .2*Math.sin(tau*5.1*u + 2*seed)))
-    if (i) share.push(share[i-1] + 1 + 1.9*border + .35*Math.sin(tau*3.2*u + 3*seed))
+    phase.push(tau*(folds*u + .3*Math.sin(tau*1.7*u + seed) + .13*Math.sin(tau*3.9*u + 2*seed)))
+    gather.push(tau*(folds*(low ? 2.2 : 3.3)*u + .5*Math.sin(tau*2.9*u + 4*seed) + .3*Math.sin(tau*6.7*u + seed)))
+    if (i) share.push(share[i-1] + 1 + 1.5*border + .55*Math.sin(tau*2.3*u + 3*seed))
   }
   function lay(a, b, sweep = 0) {
     const length = cloth/folds, wide = b - a
     rows.forEach(([y, z, turned], j) => {
       const t = clamp((top - pocket - y)/(top - pocket)), into = 1 - (1 - clamp(t/.68))**2
       const w = wide*(1 - sweep*into), away = (wide - w)*.9, left = hold > 0 ? a + away : b - away - w
-      const deep = clamp(Math.sqrt(Math.max(0, (length/2)**2 - (w/folds/2)**2))*.52, .002, .036)
+      const deep = clamp(Math.sqrt(Math.max(0, (length/2)**2 - (w/folds/2)**2))*.46, .002, .034)
+      // The folds stand out from the gathers at once and are full a quarter of a metre down.
+      const loose = t > 0 ? mix(.28, 1, ease(t, 0, .12)) : 0, ruched = 1 - ease(t, 0, .2), full = clamp(cloth/w - 1, 0, 1)
       for (let i = 0; i <= cols; i++) {
-        const n = 3*(j*(cols + 1) + i), p = phase[i], loose = ease(t, 0, .16), calm = 1 - .72*flat[i]
-        const fold = Math.sin(p) + .3*Math.sin(p*.5 + seed + 1.3*t)
-        const ruffle = .0022*Math.sin(3*p + seed)*(1 - loose)
-        position[n] = left + w*share[i]/share[cols] + loose*calm*Math.min(.011, w/folds*.3)*Math.sin(2*p + .5)
-        position[n+1] = y
+        // Lower down the folds wander, and some run into their neighbour.
+        const n = 3*(j*(cols + 1) + i), p = phase[i] + .9*t*Math.sin(.41*phase[i] + 2*seed), calm = 1 - .6*flat[i]
+        const fold = Math.sin(p) + .34*Math.sin(p*.5 + seed + 1.3*t) + .16*Math.sin(2.3*p + seed)*t
+        const g = Math.sin(gather[i]), ruffle = full*ruched*(t > 0 ? .0042*g : .0018*(1 + g))
+        position[n] = left + w*share[i]/share[cols] + loose*calm*Math.min(.014, w/folds*.3)*Math.sin(2*p + .5) + full*ruched*.0035*Math.sin(2*gather[i] + .5)
+        position[n+1] = y + (t > 0 || j < 2 ? 0 : .0009*full*(1 + g)*Math.max(0, 1 - Math.abs(z)))
         position[n+2] = z*(rodRadius + .002)*(1 - loose) + ruffle*z + loose*deep*calm*fold*(.86 + .3*t) - .0016*turned
       }
     })
