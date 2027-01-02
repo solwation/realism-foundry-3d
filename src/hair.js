@@ -41,7 +41,7 @@ export const hairStyles = {
   'combed-back': { line: 'natural', top: 14, front: 24, sides: 5, back: true },
   curly: { line: 'natural', top: 15, front: 15, sides: 4, curls: { size: 13, deep: 11 } },
   'over-ears': { line: 'long', top: 17, front: 17, sides: 10, part: .42, rise: 9, fall: { kind: 'sheet', length: 84, from: .9, front: .62, wave: [5, 1.3] } },
-  balding: { line: 'natural', top: 5, front: 5, sides: 5, bare: { down: 1.02, from: 1.08 } },
+  balding: { line: 'natural', top: 5, front: 5, sides: 5, bare: { down: 1.02, from: 1.17 } },
   pixie: { line: 'natural', top: 19, front: 19, sides: 8, fringe: 'swept' },
   curls: { line: 'natural', top: 14, front: 14, sides: 15, curls: { size: 19, deep: 15 } },
   bob: { line: 'long', top: 15, front: 15, sides: 13, part: 0, fringe: 'straight', fall: { kind: 'sheet', length: 138, from: .86, front: 1 } },
@@ -141,10 +141,10 @@ function insideLine([x, y, z], line, { age, figure, seed }) {
   // Everyone has their own height, point in the middle and bays over the temples.
   const front = 55 + 3*own(31) + 9*old + (4 + 3*figure + 3*own(32))*ease(a, .2, .62)*(1 + old) - (3 + 2.5*own(33))*bump(a, .15) + 1.6*noise(x*.09, 3.5, seed*.37)
   // The line runs down and back to a point level with the tail of the brow, then to the sideburn.
-  const natural = line === 'natural', temple = 1 - ease(a, natural ? .42 : .46, natural ? .94 : .96), sideburn = ease(a, .88, 1.0)*(1 - ease(a, 1.10, 1.22))*(natural ? 1 : .35), back = ease(a, 1.5, 1.95)
-  let edge = front*temple + (1 - temple)*(21 - 33*sideburn - 75*back)
+  const natural = line === 'natural', temple = 1 - ease(a, natural ? .42 : .46, natural ? .94 : .96), sideburn = ease(a, 1.06, 1.27)*(1 - ease(a, 1.33, 1.43))*(natural ? 1 : .35), back = ease(a, 1.5, 1.95)
+  let edge = front*temple + (1 - temple)*(21 - (26 + 14*figure)*sideburn - 75*back)
   // Over the ear and round behind it.
-  edge = max(edge, 27*bump(a - 1.42, .20) - 200*(a > 1.62))
+  edge = max(edge, 17*bump(a - 1.53, .17) - 60*(1 - ease(a, 1.28, 1.42)) - 200*(a > 1.68))
   return y - edge + 1.2*sin(a*23 + y*.13)*sin(a*11)
 }
 
@@ -333,7 +333,7 @@ export function* growHairSteps(name, { skin, shirt, hood, jacket = 'none', gathe
   // The body of the hair, down to a frayed edge on the skin.
   const begin = bare ? bare.from : 0, cols = samples(curls ? 108 : 88, 48, 28), rows = samples(curls ? 32 : 21, 13, 8)
   // Cut close, the few wide faces of low detail would pass through the skull between their corners.
-  const clear = room ? 1.1*max(0, 5.2 - style.sides) : 0
+  const clear = room ? 1.1*max(0, 5.6 - style.sides) : 0
   yield* sheet.patch(cols, rows, (u, v) => {
     const a = begin + u*(TAU - 2*begin), end = edge(a) + .014*sin(31*a), start = bare ? bareTo(bare, a, end) : .0001, arc = mix(start, end, v)
     const lift = bare ? mix(-4, .4, ease(v, 0, .25)) : v > .97 ? -.1 : .3 + clear - (draped ? .5*thick(a, arc) : 0)

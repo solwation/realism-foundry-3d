@@ -180,3 +180,16 @@ test('hair combed back keeps inside the hairline over the ear, also between its 
     assert(over < .01, `${detail}: ${over.toFixed(3)} below the hairline`)
   }
 })
+
+test('the hairline runs close over the ear, and the sideburn grows right in front of it', () => {
+  for (const [make, o] of [[human, { figure: 1 }], [human, { figure: 0 }], [human, { figure: 1, detail: 'low' }], [child, { age: 7 }]]) {
+    const { root } = make({ hair: 'short', ...o }), points = name => { const p = root.getObjectByName(name).geometry.attributes.position; return Array.from({ length: p.count }, (_, i) => [1000*p.getX(i), 1000*p.getY(i), 1000*p.getZ(i)]) }
+    const hair = points('Hair'), skin = points('Skin'), crown = Math.max(...hair.map(p => p[1])), side = skin.filter(([x, y]) => x > 0 && y > crown - 190 && y < crown - 90)
+    // The ear stands out the furthest. Its top is the highest point near that width.
+    const wide = Math.max(...side.map(p => p[0])), ear = side.filter(p => p[0] > wide - 6), top = ear.reduce((a, b) => b[1] > a[1] ? b : a), front = Math.max(...ear.map(p => p[2]))
+    const lowest = (from, to) => Math.min(...hair.filter(([x, , z]) => x > 40 && z > front + from && z < front + to).map(p => p[1])) - top[1]
+    const over = Math.max(lowest(-12, -4), lowest(-4, 4)), sideburn = lowest(4, 28), temple = lowest(28, 52)
+    assert(over < 11, `${JSON.stringify(o)}: bare for ${over.toFixed()} mm over the ear`)
+    assert(sideburn < temple - 8, `${JSON.stringify(o)}: the sideburn ends ${sideburn.toFixed()} mm from the ear's top, and the temple's hair ${temple.toFixed()}`)
+  }
+})
