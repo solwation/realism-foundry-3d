@@ -4701,25 +4701,27 @@ keeps the existing controls and clips. The other forms are still. All face
 
 | Form | Full triangles | Light triangles | Draws |
 | --- | ---: | ---: | ---: |
-| `fin` or `trophy` | 110 | 78 | 1 |
+| `fin` or `trophy` | 462 | 78 | 1 |
 | `skeleton` | 4,564 | 802 | 1 |
-| `ashore` | 9,010 | 1,518 | 2 |
+| `ashore` | 8,992 | 1,482 | 2 |
 
-The fin rises 448 mm from its base, matching 14% of the whole length.
+The swimmer is a white shark. Its head, gills, fins and tail follow measured proportions
+(#473, see PROVENANCE.md), its fins are curved foils and the jaw is the underside of the head.
+The fin rises 365 mm from its base, which sits a little inside the back. About 10% of the whole length shows.
 Its leading edge points ahead. The trophy has the same skin with a red
 cut underneath. The 3.2 m skeleton is a stylised spread of skull, jaws,
 teeth, spine, ribs and fin rays. See `examples/shark-skeleton.glb`
 (494,192 bytes). The beached shark rests on its side with the lower
 paired fins folded and the jaw slightly open. It keeps its dorsal, or
-`dorsal: 'cut'` leaves the red cut where the trophy was taken (9,140
-triangles, light 1,488).
+`dorsal: 'cut'` leaves the red cut where the trophy was taken (8,852
+triangles, light 1,458).
 Only the swimmer uses the `jaw` control.
 
 The straight shark is about 3.2 m long. Its nose points along +X and its
 lowest point starts at Y = 0. Choose closed (default) or open for jaw and
 full (default) or light for detail. Use full near the camera and light for
 distant swimmers. Both use two opaque draws and zero texture bytes.
-Full has 9,010 triangles and light has 1,518. The open full example is 480 kB.
+Full has 8,992 triangles and light has 1,482. The open full example is 472 kB.
 
 Import shark from the shark sync module. Add the returned root to the scene.
 Call bend(phase, amount) with radians and a strength from 0 to 1 (default 1).
