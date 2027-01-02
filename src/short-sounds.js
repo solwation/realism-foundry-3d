@@ -507,17 +507,11 @@ export const shorts = {
   },
   /** A tap's lever as it reaches its stop: a wooden handle heard through the metal. */
   'lever-open'(samples, rate, random, at) {
-    knock(samples, rate, random, at, 1400, .004, .3)
-    ring(samples, rate, at, 135, .04, .2, .002)
-    ring(samples, rate, at, 640, .022, .07, .001)
+    leverStop(samples, rate, random, at, false)
   },
   /** The lever back at rest, a little harder, with a small rebound. */
   'lever-close'(samples, rate, random, at) {
-    for (const [delay, level] of [[0, 1], [.028, .35]]) {
-      knock(samples, rate, random, at + delay, 1600, .004, .34 * level)
-      ring(samples, rate, at + delay, 160, .045, .22 * level, .002)
-      ring(samples, rate, at + delay, 720, .022, .08 * level, .001)
-    }
+    leverStop(samples, rate, random, at, true)
   },
   /** A crown cap levered off: the gas, and the cap against the opener. */
   'cap-pop'(samples, rate, random, at, vary) {
@@ -771,5 +765,27 @@ export const shorts = {
       const noise = random() * 2 - 1, tearing = 1 - smooth(s / .4)
       return .7 * hiss.step(noise) * (.13 + .2 * tearing * (.7 + .3 * Math.sin(TAU * 23 * t))) + roll.step(noise) * (.07 + .24 * smooth((s - .2) / .5))
     })
+  }
+}
+
+
+// Using 28 ms of noise per strike keeps later cues in a shared sheet on the same seed.
+function leverStop(samples, rate, random, at, closing) {
+  const size = Math.round(.028 * rate)
+  for (const [delay, level] of closing ? [[0, 1], [.036, .48]] : [[0, 1]]) {
+    const start = at + delay, offset = Math.round(start * rate)
+    const metal = new Filter(rate, 'bandpass', closing ? 940 : 1620, 4)
+    const wood = new Filter(rate, 'lowpass', 530, 1)
+    const first = random()
+    for (let i = 0; i < size; i++) {
+      const t = i / rate, x = 2 * (i ? random() : first) - 1
+      const contact = (closing ? 1.36 : 1.15) * metal.step(x) + .48 * wood.step(x) + .18 * x
+      samples[offset + i] += level * contact * smooth(t / .0015) * Math.exp(-t / .018) * smooth((.028 - t) / .006)
+    }
+    // A quieter contact as the handle settles against the stop.
+    const settle = seeded(first * 0x100000000)
+    knock(samples, rate, settle, start + .025 + .015 * settle(), 2100, .008, .35 * level)
+    ring(samples, rate, start, closing ? 265 : 235, .016, .083 * level, .001)
+    ring(samples, rate, start, closing ? 1450 : 745, .012, .12 * level)
   }
 }
