@@ -1,3 +1,4 @@
+import { Filter, smooth, TAU } from './sound-parts.js'
 import { calls } from './short-sounds.js'
 
 // Small sounds of a home and a garden: food, paper, cloth, things that break, a spade, a hedgehog and a squirrel. Each is
@@ -91,8 +92,32 @@ export const homely = {
   },
   /** A hedgehog that snuffles in the grass: a few short breaths through the nose. */
   'hedgehog-snuffle'(samples, rate, random, at) {
-    const { noise } = calls(samples, rate, random, at, .4), breaths = 3 + Math.floor(random() * 4)
-    for (let i = 0; i < breaths; i++) noise(i * .16 + random() * .03, .09, (i % 2 ? 900 : 1300) + random() * 200, 1.6, .12, .03)
+    const breaths = 3 + Math.floor(random() * 4)
+    let start = at + .01
+    for (let i = 0; i < breaths; i++) {
+      const pace = random(), colour = random()
+      const throat = new Filter(rate, 'bandpass', 310 + 170 * colour, 1.25)
+      const nose = new Filter(rate, 'bandpass', 850 + 640 * pace, 1.7)
+      const offset = Math.round(start * rate), gain = .013 * (.65 + .55 * pace)
+      // Draw the air at half rate. An overlapping 180 ms breath uses exactly as many
+      // random samples as the old 90 ms tap, keeping the next take on the sheet intact.
+      let air = 0
+      for (let j = 0; j < Math.round(.09 * rate); j++) {
+        const next = 2 * random() - 1
+        const t = 2 * j / rate
+        const body = smooth(t / .035) * smooth((.18 - t) / .095)
+        const sniff = smooth(t / (.035 + colour * .04)) * smooth((.12 - t) / .07)
+        // Uneven flutter as the nostrils draw in air, strongest at the start of the sniff.
+        const pulse = Math.sin(TAU * t * (28 + 26 * colour + 55 * t))
+        const pressure = gain * (1 + .68 * sniff * pulse)
+        for (let k = 0; k < 2; k++) {
+          const x = k ? next : (air + next) / 2
+          samples[offset + 2 * j + k] += pressure * (body * throat.step(x) + .72 * sniff * nose.step(x))
+        }
+        air = next
+      }
+      start += .108 + .062 * pace
+    }
   },
   /** A squirrel that is pleased with a nut: three short rising chirps. */
   'squirrel-chirp'(samples, rate, random, at, vary, { pitch }) {

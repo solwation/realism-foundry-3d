@@ -199,6 +199,27 @@ test('a pony whinny has a high whistle and lower voice together, then releases t
   }
 })
 
+test('a hedgehog breathes between sniffs without a row of bright taps', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const { channels: [x], rate } = sound('hedgehog-snuffle', {}, seed)
+    const frame = Math.round(.01 * rate), threshold = .05 * loud(x)
+    let last = -1
+    for (let i = 0; i < x.length; i += frame) {
+      if (loud(x.subarray(i, i + frame)) <= threshold) continue
+      // Only gaps inside the active part count. The end of the slot can be silent.
+      if (last >= 0) assert.ok(i - last <= 4 * frame, 'a break longer than 30 ms')
+      last = i
+    }
+    assert.ok(last > .35 * rate)
+    assert.ok(bright(x) < .055)
+  }
+  // The next animal on the same sheet keeps its samples from before #432.
+  const { samples, shots, rate } = soundSheet([['hedgehog-snuffle', 2], ['squirrel-chirp']], 7)
+  const at = Math.round(shots['squirrel-chirp'][0][0] * rate) + 285
+  const expected = [.00395722, .04234510, .04160148, .00285582]
+  expected.forEach((v, i) => assert.ok(Math.abs(samples[at + i] - v) < 1e-6))
+})
+
 test('the bark builds as the jaw opens, then lets go at different times', () => {
   const ends = []
   for (const pitch of [.7, 1, 1.4]) {
