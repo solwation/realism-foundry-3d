@@ -478,6 +478,8 @@ test('teeth show when the mouth opens, hide behind closed lips and follow their 
     // The hollow is dark and red. Teeth are pale, or at least yellowish grey further in.
     const teeth = new Set(ids.filter(i => colour.getY(i) > .4*colour.getX(i))), skin = root.getObjectByName('Skin')
     assert.ok(teeth.size >= 64 && teeth.size < colour.count, what)
+    // Both ends of the hollow run out to less than a millimetre, as a wall seen edge on shows through the cheek.
+    for (const from of [0, Math.min(...teeth) - 4]) for (const k of [1, 2]) assert.ok(Math.abs(mouth.geometry.attributes.position.getZ(from + k) - mouth.geometry.attributes.position.getZ(from)) < .001, what)
     const seen = mix => {
       face.set({ ...rest, ...mix })
       const at = drawn(mouth), tooth = triangles(mouth, teeth), low = Math.min(...at.map(p => p.y)), high = Math.max(...at.map(p => p.y))

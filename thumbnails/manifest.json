@@ -11,7 +11,7 @@
   "entries": {
     "examples/alpine.glb": {
       "thumbnail": "thumbnails/alpine.webp",
-      "hash": "2029a0aba5c6a1dcd7dd1a3fe91e2ef3"
+      "hash": "8a4e0623ded508013fedf19a039f2328"
     },
     "examples/armchair.glb": {
       "thumbnail": "thumbnails/armchair.webp",
@@ -83,7 +83,7 @@
     },
     "examples/blazer.glb": {
       "thumbnail": "thumbnails/blazer.webp",
-      "hash": "5bfb4dcdb71ee4a11797913fc1df8449"
+      "hash": "aa89fb8015be79c15c05fe206987d26c"
     },
     "examples/blue-tit.glb": {
       "thumbnail": "thumbnails/blue-tit.webp",
@@ -135,11 +135,11 @@
     },
     "examples/checked-shirt.glb": {
       "thumbnail": "thumbnails/checked-shirt.webp",
-      "hash": "af857be0542985613af1e22dd97a80e5"
+      "hash": "3159508eda484cdcc575eadcc9b864b2"
     },
     "examples/child.glb": {
       "thumbnail": "thumbnails/child.webp",
-      "hash": "6a30047b8da88a89f379b4a344800216"
+      "hash": "a1abd327eeb948e0db361871e4aa747c"
     },
     "examples/climber-creeper.glb": {
       "thumbnail": "thumbnails/climber-creeper.webp",
@@ -435,7 +435,7 @@
     },
     "examples/older-man.glb": {
       "thumbnail": "thumbnails/older-man.webp",
-      "hash": "481e2a77a7d29cdfb7e46b73cb0cead5"
+      "hash": "d4ddd0f1781963ef8da28496cbb2c1ce"
     },
     "examples/open-sideboard.glb": {
       "thumbnail": "thumbnails/open-sideboard.webp",
@@ -715,11 +715,11 @@
     },
     "examples/waistcoat.glb": {
       "thumbnail": "thumbnails/waistcoat.webp",
-      "hash": "3642d1ff22240b15b1c2711d57abd932"
+      "hash": "e1bec120725f87b13fd58cb09fe592b3"
     },
     "examples/walker.glb": {
       "thumbnail": "thumbnails/walker.webp",
-      "hash": "1aaa008c22fa671190f3b963991e7375"
+      "hash": "ec21acfbd8a946860daba9f8daab7118"
     },
     "examples/walnut.glb": {
       "thumbnail": "thumbnails/walnut.webp",
@@ -751,7 +751,7 @@
     },
     "examples/woman.glb": {
       "thumbnail": "thumbnails/woman.webp",
-      "hash": "d7f119e3d3fa198e8f1afb3130efe65a"
+      "hash": "a6963fac19a54e3172d5204b3a9eb220"
     },
     "examples/wreath.glb": {
       "thumbnail": "thumbnails/wreath.webp",

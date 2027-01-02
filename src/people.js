@@ -1213,13 +1213,12 @@ function* buildPerson(o, { photo, apronMap, held, isChild }, spent) {
         low = level(-6 - 7*speech); high = level(4 + 3*pucker); still = mm*width
       }
       // The floor and the roof run back behind the teeth to the far wall.
-      const far = eyeZ + (front - 9/headScale - bend*still*still)/1000
+      // They meet the front edge at both ends. A wall there would stand edge on to the viewer, and its depth can then show through the cheek.
+      const ends = .97*Math.abs(n/columns)**4, far = (eyeZ + (front - 9/headScale - bend*still*still)/1000)*(1 - ends) + z*ends
       mouth.position.push(x, low, z, x, low, far, x, high, far, x, high, z)
       if (n > -columns) for (const k of [0, 1, 2]) mouth.index.push(a-4+k, a+k, a+1+k, a+1+k, a-3+k, a-4+k)
     }
-    const last = mouth.position.length/3 - 4
-    mouth.index.push(0, 1, 2, 2, 3, 0, last, last+2, last+1, last+2, last, last+3)
-    const first = last + 4
+    const first = mouth.position.length/3
     for (let i = 0; i < first; i++) mouth.colours.push(...hollow)
     for (let i = 0; i < row.lower.length; i++) {
       const [x, y, z] = row.position.slice(3*i, 3*i + 3), drop = row.lower[i] ? speech : 0
