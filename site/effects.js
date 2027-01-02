@@ -39,7 +39,7 @@ const names = {
   bite: 'Tugga', crunch: 'Krispighet', chop: 'Hacka', 'scoop-grounds': 'Kaffeskopa', 'pour-frozen': 'Häll fryst mat',
   shatter: 'Krossas', material: 'Material', china: 'Porslin', paper: 'Papper', rustle: 'Prassla', crumple: 'Knyckla', tape: 'Tejpa',
   crayon: 'Krita', cushion: 'Kudde', spray: 'Sprejburk', splat: 'Klafs', landing: 'Landning', dig: 'Gräva',
-  'hedgehog-snuffle': 'Igelkott snusar', 'squirrel-chirp': 'Ekorre kvittrar',
+  'hedgehog-snuffle': 'Igelkott snusar', 'squirrel-chirp': 'Ekorre matas (spelsignal)',
   machine: 'Maskin', vacuum: 'Dammsugare', lift: 'Hiss', 'garage-door': 'Garageport', computer: 'Dator', 'electric-car': 'Elbil', 'jet-pack': 'Jetpack',
   fire: 'Eld', 'smoke-alarm': 'Brandvarnare', 'vacuum-slurp': 'Dammsugare slukar', 'lift-chime': 'Hissen plingar', direction: 'Riktning',
   up: 'Upp', down: 'Ned', passing: 'Passerar', 'fire-catch': 'Eld tar sig', 'fire-crackle': 'Eld knastrar', 'fuse-buzz': 'Propp surrar',
@@ -68,6 +68,7 @@ export const effectCategories = {
 
 function label(key) {
   if (language === 'sv' && names[key]) return names[key]
+  if (key === 'squirrel-chirp') return 'Squirrel feeding (game cue)'
   const text = String(key).replaceAll('-', ' ').replace(/([A-Z])/g, ' $1').toLowerCase()
   return text[0].toUpperCase() + text.slice(1)
 }
