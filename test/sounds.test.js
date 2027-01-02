@@ -21,7 +21,7 @@ const before = {
   murmur: { length: 312000, tenths: [0.047324, 0.0652968, 0.0613173, 0.0609668, 0.0667958, 0.0672184, 0.0502997, 0.0626014, 0.0569167, 0.0518827], seven: [0.0955262, -0.0907751, 0.0334401, 0.1636838, 0.0973495, -0.0665698, -0.0065707] },
   glasses: { length: 447600, tenths: [0.0002743, 0.0000683, 0, 0, 0.0170735, 0, 0, 0.011278, 0.0002361, 0], seven: [0, 0, 0, 0, 0, 0, 0] },
   weather: { length: 276000, tenths: [0.0279686, 0.0264094, 0.026023, 0.02515, 0.024727, 0.0258671, 0.0231834, 0.0270114, 0.0239488, 0.0251734], seven: [-0.0151446, -0.0209727, 0.0481312, -0.0268349, -0.0181423, 0.0343757, 0.0007985] },
-  sheet: { length: 619680, tenths: [0.0301596, 0.0222553, 0.0230242, 0.0211748, 0.0258354, 0.0240028, 0.0287521, 0.0425381, 0.046252, 0.0358005], seven: [-0.0053791, -0.0343395, -0.0000076, -0.0381285, 0, -0.0531108, -0.0026358] }
+  sheet: { length: 619680, tenths: [0.0301596, 0.0222553, 0.0230242, 0.0211748, 0.0258354, 0.0247624, 0.0287521, 0.0425381, 0.046252, 0.0358005], seven: [-0.0053791, -0.0343395, -0.0000076, -0.0381285, 0, -0.0531108, -0.0026358] }
 }
 const taken = { pour: ['pour', { vessel: 'bottle', seconds: 2.5 }], tap: ['pour', { vessel: 'tap', seconds: 2.5, fizz: false }], fizz: ['fizz'], rinse: ['rinse'], murmur: ['murmur'], glasses: ['glasses'], weather: ['weather', { rain: .6, wind: .5 }] }
 const bar = [['step', 4], ['glass', 2], ['vessel', 2], ['lever-open'], ['lever-close'], ['cap-pop', 2], ['tab-hiss', 2], ['creak', 2], ['door', 2], ['fridge-open', 2], ['fridge-shut', 2], ['lift-bottle', 2], ['lift-can', 2], ['clink', 3], ['stopper', 2], ['ice', 3], ['cork'], ['sigh'], ['shake', 3], ['spoon', 3], ['bell'], ['woof', 3], ['tick', 2], ['grind'], ['espresso'], ['milk-steam']]
@@ -31,7 +31,7 @@ const marks = samples => ({
   seven: Array.from({ length: 7 }, (_, i) => samples[Math.floor(samples.length * (i + .5) / 7)])
 })
 // #498 and #482 revised openings in the second tenth, #500 glass and ice in the fifth,
-// #504 the cork across the midpoint, #506 the sparkling wine in the sixth and #424 the barks in the seventh.
+// #504 the cork across the midpoint, #506 and #509 the sparkling wine and mixing tools in the sixth, and #424 the barks in the seventh.
 test('the bar keeps its original levels outside the revised drink sounds and dog barks', () => {
   for (const [name, was] of Object.entries(before)) {
     const now = marks(name === 'sheet' ? soundSheet(bar, 7).samples : sound(...taken[name], ...taken[name].length < 2 ? [{}] : [], 7).channels.at(-1))
@@ -916,4 +916,21 @@ test('a held sparkling cork releases air after the soft impact', () => {
     assert.ok(band(x, rate, .08, 1000, 4000) > band(x, rate, .08, 100, 500))
     assert.ok(loud(x.subarray(rate * .35)) < .001)
   }
+})
+
+test('ice scatters across a shaker stroke while the spoon rings on contact', () => {
+  const strongest = new Set()
+  for (let seed = 1; seed <= 16; seed++) {
+    const { channels: [shake], rate } = sound('shake', {}, seed)
+    const spoon = sound('spoon', {}, seed).channels[0]
+    assert.equal(shake.length, rate * .16)
+    assert.equal(spoon.length, Math.round(rate * .14))
+    const hits = Array.from({ length: 10 }, (_, i) => loud(shake.subarray(i * 240, (i + 1) * 240)))
+    strongest.add(hits.indexOf(Math.max(...hits)))
+    assert.ok(loud(shake.subarray(1440, 1920)) > .004)
+    assert.ok(band(shake, rate, .02, 5000, 8500) > .00001)
+    assert.ok(band(spoon, rate, 0, 3200, 4000) > .00015)
+    assert.ok(band(spoon, rate, 0, 2500, 3050) > .000025)
+  }
+  assert.ok(strongest.size >= 4)
 })

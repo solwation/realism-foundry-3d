@@ -656,17 +656,28 @@ export const shorts = {
   /** One stroke of a shaker: the ice against one end of the steel. */
   shake(samples, rate, random, at, vary) {
     for (let i = 0; i < 4; i++) {
-      const late = at + .004 + .011 * i + .006 * random(), level = .5 / (1 + .5 * i)
-      knock(samples, rate, random, late, 1900 * vary(), .004, .32 * level)
-      ring(samples, rate, late, 2700 * vary(), .012, .17 * level, .0008)
+      const offset = random(), late = at + .002 + .019 * i + .018 * offset
+      const level = (.68 - .068 * i) * (.44 + .8 * offset)
+      const contact = 2640 * vary()
+      knock(samples, rate, random, late, contact, .004, .42 * level)
+      const steel = 2800 * vary(), chips = seeded(Math.floor(steel * 1e5))
+      ring(samples, rate, late, steel, .008, .076 * level, .0005)
+      ring(samples, rate, late, steel * 1.48, .004, .048 * level, .0004)
+      knock(samples, rate, chips, late + .019 * chips(), 7100, .002, .58 * level)
+      puff(samples, rate, chips, late, 2700, .65, .019, .085 * level, .078)
     }
-    puff(samples, rate, random, at, 2300 * vary(), 1.2, .07, .17, .012)
+    puff(samples, rate, random, at, 1200 * vary(), .8, .009, .07, .012)
   },
   /** A spoon along the inside of a glass, past the ice. */
   spoon(samples, rate, random, at, vary) {
-    ring(samples, rate, at + .004, 3600 * vary(), .024, .13, .0008)
-    ring(samples, rate, at + .03 + .02 * random(), 2300 * vary(), .014, .1, .0008)
-    knock(samples, rate, random, at + .032, 1500 * vary(), .005, .12)
+    const rim = 3600 * vary()
+    ring(samples, rate, at + .004, rim, .024, .13, .0008)
+    const next = .023 + .041 * random(), note = 2370 * vary()
+    const scrape = seeded(Math.floor(note * 1e5))
+    ring(samples, rate, at + next, note, .013, .063, .0007)
+    ring(samples, rate, at + .006, rim * .77, .011, .065, .0004)
+    knock(samples, rate, random, at + next, 1810 * vary(), .005, .42)
+    puff(samples, rate, scrape, at + .009, 3700, .9, .034, .13, .11)
   },
   /** A small brass bell on a counter. Two near notes beat slowly against each other, as in a cast bell. */
   bell(samples, rate, random, at, vary, { note }) {
