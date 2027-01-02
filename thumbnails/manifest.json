@@ -771,11 +771,11 @@
     },
     "examples/weeds-fence.glb": {
       "thumbnail": "thumbnails/weeds-fence.webp",
-      "hash": "ec37d06184458733160852b2d53bdf18"
+      "hash": "1c1dc2400e8833579fb4d4770013a7cf"
     },
     "examples/weeds-gravel.glb": {
       "thumbnail": "thumbnails/weeds-gravel.webp",
-      "hash": "bc7d8248b81e343276447ce05df7e78e"
+      "hash": "a4ea3833a2e7e0d8d382a7a518637f64"
     },
     "examples/weeds-nettles.glb": {
       "thumbnail": "thumbnails/weeds-nettles.webp",
@@ -783,7 +783,7 @@
     },
     "examples/weeds-winter.glb": {
       "thumbnail": "thumbnails/weeds-winter.webp",
-      "hash": "10b1153ff28a32f9c9e89a7d01ab4281"
+      "hash": "a9c5e470b381e763262b01caa8bc71f2"
     },
     "examples/whisky.glb": {
       "thumbnail": "thumbnails/whisky.webp",

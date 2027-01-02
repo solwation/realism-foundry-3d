@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Box3, PerspectiveCamera } from 'three'
 import { thickets, shrub } from '../src/tree.js'
 import { scatter, weedField, weedKinds, weedMixtures, weeds, weedSeasons } from '../src/weeds.js'
-import { mixtureOf } from '../src/weed-parts.js'
+import { mixtureOf, weedPlant } from '../src/weed-parts.js'
 
 const box = o => new Box3().setFromObject(o, true), names = Object.keys(weedKinds), tris = mesh => mesh.geometry.index.count/3
 const sound = (g, what) => {
@@ -25,6 +25,25 @@ for (const species of names) test(`${species} stands on the ground in every seas
     assert.ok(tris(plants)/places.length <= budget[detail], `${what}: ${tris(plants)/places.length} triangles each`)
     assert.ok(places.every(p => p.name === species))
   }
+})
+
+test('flowers have height from every side, and mugwort holds its own along the stem', () => {
+  const of = (species, season, detail, variant = 0) => { const P = weedPlant({ species, season, detail, variant }); return { P, at: cell => P.cells.flatMap((c, i) => c === cell ? [P.position.slice(3*i, 3*i + 3)] : []) } }
+  const span = (list, k) => Math.max(...list.map(p => p[k])) - Math.min(...list.map(p => p[k]))
+  for (const detail of ['full', 'light']) {
+    // Spring has two flowers and a clock. Summer has one clock, and none of its squares lies level with an eye.
+    const ball = of('dandelion', 'summer', detail).at('clock')
+    for (let k = 0; k < ball.length; k += 4) { const [a, b, c] = ball.slice(k, k + 3), u = b.map((v, j) => v - a[j]), v = c.map((w, j) => w - b[j]), n = [u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]], up = Math.abs(n[1])/Math.hypot(...n); assert.ok(up > .3 && up < .8, `${detail} clock ${up}`) }
+    const gold = of('dandelion', 'spring', detail).at('gold'), one = gold.slice(0, gold.length/2)
+    assert.ok(span(one, 1) > .2*span(one, 0), `${detail} dandelion ${span(one, 1)} of ${span(one, 0)}`)
+    const umbel = of('groundElder', 'summer', detail).at('umbel')
+    assert.ok(span(umbel, 1) > .35*span(umbel, 0), `${detail} umbel ${span(umbel, 1)} of ${span(umbel, 0)}`)
+    // No panicle ends further out than it ends up.
+    const P = of('mugwort', 'summer', detail).at('panicle'), [rows, many] = detail === 'full' ? [6, 15] : [4, 8]
+    for (let k = 0; k < rows*many; k += rows) { const mid = (a, b) => a.map((v, j) => (v + b[j])/2), foot = mid(P[k], P[k + 1]), tip = mid(P[k + rows - 2], P[k + rows - 1]); assert.ok(tip[1] - foot[1] > 1.2*Math.hypot(tip[0] - foot[0], tip[2] - foot[2]), `${detail} panicle ${k/rows}`) }
+  }
+  // At most this many triangles more than before issue 503.
+  for (const [species, season, full, light] of [['dandelion', 'spring', 130, 62], ['groundElder', 'summer', 254, 74]]) for (const [detail, was, more] of [['full', full, 60], ['light', light, 20]]) { const n = of(species, season, detail).P.index.length/3; assert.ok(n <= was + more, `${species} ${detail}: ${n}`) }
 })
 
 test('the year changes the tall ones more than the low ones', () => {

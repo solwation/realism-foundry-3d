@@ -80,7 +80,7 @@ const things = {
     for (let k = 0; k < 30; k++) { const x = .03 + .9*k/30, y = .03*sin(x*14), a = (k % 2 ? 1 : -1)*(.5 + .4*next()), l = (.2 - .09*x)*(.8 + .4*next()), c = cos(a), s = sin(a)*2.2, tone = .74 + .26*next(); sheet.fill([[0, 0], [.3, .17], [.65, .18], [1, 0], [.65, -.18], [.3, -.17]].map(([u, v]) => put(x + l*(u*c - v*s*.4), y + l*(u*s + v*c*2))), clip, () => [tone*.96, tone, tone*.86]) }
   },
   tassel: cluster({ many: 110, spread: .36, size: .028, colours: [[.66, .7, .46], [.74, .75, .55], [.56, .62, .4]], stalk: [.6, .64, .42], thin: .5 }),
-  panicle: cluster({ many: 130, from: .1, spread: .42, size: .024, colours: [[.66, .6, .47], [.58, .52, .42], [.74, .7, .56]], stalk: [.55, .47, .36], flat: 1.5 }),
+  panicle: cluster({ many: 130, from: .1, spread: .42, size: .024, colours: [[.6, .56, .4], [.52, .44, .34], [.62, .64, .46]], stalk: [.5, .5, .33], flat: 1.5 }),
   rust: cluster({ many: 210, from: .02, spread: .4, size: .036, colours: [[.56, .27, .17], [.47, .21, .14], [.64, .36, .22]], stalk: [.5, .3, .2], thin: .62 }),
   docken: cluster({ many: 210, from: .02, spread: .4, size: .036, colours: [[.56, .66, .34], [.66, .62, .38], [.68, .5, .34]], stalk: [.55, .58, .34], thin: .62 }),
   plume: cluster({ many: 80, from: .2, spread: .46, size: .026, colours: [[.66, .74, .48], [.74, .76, .56]], stalk: [.68, .74, .46], flat: 1.7, thin: .9 }),
@@ -93,7 +93,8 @@ const things = {
   // A thistle from the side, and one that has gone to seed.
   thistle_head: it => {
     const { sheet, put, clip, size, next } = it
-    for (let k = 0; k < 130; k++) { const a = (next() - .5)*1.35, l = .43 + .1*next(), t = .75 + .35*next(); sheet.line(put(.42, .2*(a/1.35)), put(.42 + l*cos(a), l*sin(a)*.95), .011*size, .006*size, clip, [.7*t, .4*t, .68*t]) }
+    // A brush of fine florets that bulges over its cup, darker where they leave it.
+    for (let k = 0; k < 190; k++) { const a = (next() - .5)*2.3, l = .36 + .15*next(), t = .7 + .4*next(), from = put(.4, .15*(a/1.15)), to = put(.42 + l*cos(a*.8), clamp(.5 + l*sin(a)*.98) - .5), mid = from.map((v, j) => (v + to[j])/2); sheet.line(from, mid, .01*size, .009*size, clip, [.56*t, .24*t, .52*t]); sheet.line(mid, to, .009*size, .005*size, clip, [.8*t, .42*t, .74*t]) }
     sheet.fill(Array.from({ length: 20 }, (_, i) => { const a = TAU*i/20; return put(.27 + .23*cos(a), .215*sin(a)*(1 + .12*cos(a))) }), clip, (X, Y) => { const [x, y] = put.back(X, Y), scale = .5 + .5*sin(x*70 + 8*cos(y*40)), t = .62 + .3*scale - .8*abs(y); return [.5*t + .1, .6*t + .06, .36*t + .06] })
     line(it, [0, 0], [.08, 0], .03, [.6, .66, .46])
   },

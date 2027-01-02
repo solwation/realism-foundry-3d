@@ -3,7 +3,7 @@ import { linear } from './grass-parts.js'
 import { random } from './noise.js'
 import { clamp, lerp, mix, smooth, weedPicture } from './weed-paint.js'
 
-const { abs, cos, ceil, floor, hypot, max, min, PI, round, sin } = Math, TAU = 2*PI, turn = 2.39996
+const { abs, cos, ceil, floor, hypot, max, min, PI, round, sin, sqrt } = Math, TAU = 2*PI, turn = 2.39996
 
 /**
  * `tall` is the height of a full-grown plant in summer and `per` how many stand on a square metre where they have the
@@ -74,11 +74,24 @@ class Plant {
   }
   /** Two cards across each other, for what is round. */
   cross(cell, at, angle, up, long, wide, colour) { for (const roll of [PI/4, -PI/4]) this.card(cell, at, angle, up, long, wide, colour, { roll }) }
-  /** A stalk of three sides through points. */
+  /** A round picture as a shallow cone: its middle at `at`, its rim `wide` out and `rise` higher. Rays that leave its middle follow it up. */
+  cup(cell, at, wide, rise, sides, turned, colour, face = .6) {
+    const mid = this.put(at, [0, 1, 0], colour, cell, .5, .5), rim = Array.from({ length: sides }, (_, i) => { const a = TAU*i/sides + turned, c = cos(a), s = sin(a), k = 1/cos(PI/sides); return this.put([at[0] + k*wide*c, at[1] + rise, at[2] + k*wide*s], [c*(1 - face), face, s*(1 - face)], colour, cell, .5 + .5*k*c, .5 + .5*k*s) })
+    for (let i = 0; i < sides; i++) this.index.push(mid, rim[(i + 1) % sides], rim[i])
+  }
+  /** A ball from a round picture, on four squares through its middle. They lean, so that none lies level with an eye or stands under it. */
+  ball(cell, at, wide, turned, colour) {
+    for (let i = 0; i < 4; i++) {
+      const a = turned + i*PI/2, up = i % 2 ? .72 : .42, side = [-sin(a), 0, cos(a)], n = [cos(a)*sqrt(1 - up*up), up, sin(a)*sqrt(1 - up*up)], top = [-cos(a)*up, sqrt(1 - up*up), -sin(a)*up]
+      const ids = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const d = side.map((q, k) => wide*(q*(u - .5) + top[k]*(v - .5))); return this.put(d.map((q, k) => q + at[k]), [d[0]/wide + n[0]*.3, 1, d[2]/wide + n[2]*.3], colour, cell, u, v) })
+      this.index.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2])
+    }
+  }
+  /** A stalk of three sides through points. `from` and `to` are how thick its ends are, or `from` lists it at each point. */
   stalk(points, from, to, colour, dark = .6) {
     let last
     points.forEach((p, i) => {
-      const t = i/(points.length - 1), r = lerp(from, to, t), ring = [0, 1, 2].map(k => { const a = TAU*k/3; return this.put([p[0] + r*cos(a), p[1], p[2] + r*sin(a)], [cos(a), .45, sin(a)], colour.map(v => v*lerp(dark, 1, t)), 'stalk', t, .15 + .7*k/3) })
+      const t = i/(points.length - 1), r = Array.isArray(from) ? from[i] : lerp(from, to, t), ring = [0, 1, 2].map(k => { const a = TAU*k/3; return this.put([p[0] + r*cos(a), p[1], p[2] + r*sin(a)], [cos(a), .45, sin(a)], colour.map(v => v*lerp(dark, 1, t)), 'stalk', t, .15 + .7*k/3) })
       if (last) for (let k = 0; k < 3; k++) { const q = (k + 1) % 3; this.index.push(last[k], ring[k], last[q], last[q], ring[k], ring[q]) }
       last = ring
     })
@@ -120,7 +133,8 @@ export function weedPlant({ species, season = 'summer', detail = 'full', growth 
     if (!dry) for (let k = 0; k < many; k++) { const t = season === 'spring' ? .05 + .93*k/many : .12 + .72*k/many; if (keeps(k)) { const long = w.leaf*(1.15 - .5*t); leaf(on(t), k*turn, .5, long, long*.8, { bow: .9, old: 1 - t }) } }
     if (bloom) for (let k = 0; k < (L.fold ? 15 : 8); k++) {
       const t = .46 + .53*k/(L.fold ? 14 : 7), a = k*turn + .6, long = (.3*(1.06 - t) + .07)*size
-      P.card(bloom, on(t), a, 1.05, long, long*.34, (dry ? [.74, .66, .58] : clear).map(v => v*(.85 + .2*r())), { rows: L.fold ? 2 : 1, bow: .5, roll: TAU*r(), flat: .8 })
+      // They leave the stem and then rise along it.
+      P.card(bloom, on(t), a, 1.02, long, long*.25 + .012*size, (dry ? [.74, .66, .58] : clear).map(v => v*(.82 + .25*r())), { rows: L.fold ? 2 : 1, bow: -.38, roll: TAU*r(), flat: .7 })
     }
     if (bloom) P.cross(bloom, on(.95), 0, 1.45, .13*size, .045*size, dry ? [.74, .66, .58] : clear)
   } else if (species === 'dock') {
@@ -144,15 +158,20 @@ export function weedPlant({ species, season = 'summer', detail = 'full', growth 
         for (const [c, q] of [[0, 1], [.95, .86], [-.95, .86]]) if (L.fold || !c) leaf(at, a + b + c, .22, long*q*(L.fold ? 1 : 1.3), long*.6*q*(L.fold ? 1 : 1.9), { bow: .5, old: r()*.6, rows: 1 })
       }
     }
-    if (bloom && variant % 3 === 0) { const a = way, top = [.03*cos(a), tall*1.5, .03*sin(a)]; P.tall = tall*1.5; P.stalk([[0, 0, 0], [.01*cos(a), tall*.8, .01*sin(a)], top], .0026, .0016, stalk, .5); P.card(bloom, [top[0] - .045*size, top[1], top[2]], 0, .04, .09*size, .09*size, season === 'dry' ? [.72, .66, .5] : clear, { flat: 1 }) }
+    if (bloom && variant % 3 === 0) { const a = way, top = [.03*cos(a), tall*1.5, .03*sin(a)]; P.tall = tall*1.5; P.stalk([[0, 0, 0], [.01*cos(a), tall*.8, .01*sin(a)], top], .0026, .0016, stalk, .5); const white = season === 'dry' ? [.72, .66, .5] : clear, wide = .045*size
+      // Rays that spread from the stalk, and the flowers at their ends as a low dome.
+      P.cup(bloom, top, wide*.94, wide*.62, L.fold ? 7 : 4, a, white.map(v => v*.72)); P.cup(bloom, [top[0], top[1] + wide*.95, top[2]], wide, -wide*.3, L.fold ? 8 : 5, a + .3, white, .85) }
   } else if (species === 'dandelion') {
     for (let k = 0; k < 10; k++) if (keeps(k)) { const a = k*turn + .3*r(), long = w.leaf*(.75 + .45*r()); leaf([.004*cos(a), .003, .004*sin(a)], a, .2 + .5*r(), long, long*.27, { bow: .55, old: r()*.5 }) }
     if (bloom) for (let k = 0; k < (season === 'spring' ? 3 : 1); k++) {
       const a = k*2.1 + way, seeded = bloom === 'clock' || k === 2, high = tall*(seeded ? 1.05 : .55 + .35*r()), top = [.045*cos(a), high, .045*sin(a)], wide = (seeded ? .042 : .04)*size
-      P.stalk([[0, 0, 0], [.03*cos(a), high*.55, .03*sin(a)], top], .0019, .0015, linear(0xa79b72), .7)
-      if (seeded) for (let q = 0; q < 2; q++) P.card('clock', [top[0] - cos(q*PI/2)*wide/2, high + .008, top[2] - sin(q*PI/2)*wide/2], q*PI/2, 0, wide, wide, clear, { roll: PI/2 })
-      if (seeded) P.card('clock', [top[0] - wide/2, high + .008, top[2]], 0, 0, wide, wide, clear)
-      else P.card(bloom, [top[0] - wide/2, high, top[2]], 0, .05, wide, wide, clear, { flat: .8, fold: L.fold ? .12 : 0 })
+      const stem = [[0, 0, 0], [.03*cos(a), high*.55, .03*sin(a)]], skin = linear(0xa79b72)
+      // A green cup holds the flower. It has withered under a clock.
+      if (seeded || !L.fold) P.stalk([...stem, top], .0019, .0015, skin, .7)
+      else P.stalk([...stem, [top[0], high - wide*.24, top[2]], [top[0], high + wide*.06, top[2]]], [.0019, .0015, .0017, wide*.2], 0, mix(skin, linear(0x6f9440), .6), .7)
+      if (seeded) P.ball('clock', [top[0], high + .008, top[2]], wide*1.06, a + .4, clear)
+      // Rays in layers: the outer ones spread, and the inner ones stand up.
+      else for (const [out, up, rise, sides, tone] of L.fold ? [[.5, 0, .14, 7, [.93, .93, .96]], [.37, .05, .23, 5, clear], [.2, .1, .21, 4, [1, .84, .7]]] : [[.5, 0, .14, 5, clear], [.3, .06, .22, 4, clear]]) P.cup(bloom, [top[0], high + up*wide, top[2]], wide*out, wide*rise, sides, a + out*9, tone)
     }
   } else if (species === 'plantain') {
     for (let k = 0; k < 8; k++) if (keeps(k)) { const a = k*turn + .3*r(), long = w.leaf*(.8 + .4*r()); leaf([.004*cos(a), .003, .004*sin(a)], a, .22 + .35*r(), long, long*.58, { bow: .6, old: r()*.6 }) }
