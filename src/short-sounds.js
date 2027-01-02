@@ -757,32 +757,53 @@ export const shorts = {
   },
   /** A coffee grinder: the growl of the burrs under the crackle of the beans, thinner as they run out. */
   grind(samples, rate, random, at, vary, { seconds }) {
-    const burr = new Filter(rate, 'bandpass', 1250, .8), body = new Filter(rate, 'lowpass', 420, .8)
-    let bean = 0
+    const burr = new Filter(rate, 'bandpass', 1950, .7), body = new Filter(rate, 'lowpass', 420, .8)
+    const casing = new Filter(rate, 'bandpass', 825, 5)
+    let bean = 0, phase = 0
     machine(samples, rate, at, seconds, .03, (t, s) => {
       if (random() < 130 * (1 - .6 * s) / rate) bean = .5 + random()
       bean *= 1 - 260 / rate
-      const noise = random() * 2 - 1, growl = .72 + .28 * Math.sin(TAU * 96 * t)
-      return .2 * growl * body.step(noise) + .44 * burr.step(noise * (.24 + .6 * bean)) + .016 * Math.sin(TAU * 192 * t)
+      const noise = random() * 2 - 1
+      // The burrs slow under load and spin down after the last few beans.
+      const speed = (.65 + .35 * smooth(t / .105)) * (.56 + .44 * smooth((seconds - t) / .16))
+      phase += TAU * (222 + 13 * s - 5 * bean) * speed / rate
+      const motor = .021 * Math.sin(phase) + .014 * Math.sin(3 * phase) + .009 * Math.sin(5 * phase)
+      const grit = burr.step(noise * (.19 + .46 * bean))
+      return motor + .13 * body.step(noise) + .205 * casing.step(noise) + .37 * grit
     })
   },
   /** An espresso machine: the hum of its pump, and thin streams into a cup, duller as it fills. */
   espresso(samples, rate, random, at, vary, { seconds }) {
     const trickle = new Filter(rate, 'bandpass', 2300, .9), hum = new Filter(rate, 'lowpass', 260, .7)
+    const frame = new Filter(rate, 'bandpass', 1150, 7)
     let drop = 0
     machine(samples, rate, at, seconds, .04, (t, s) => {
       if (random() < 45 / rate) drop = .4 + .6 * random()
       drop *= 1 - 90 / rate
       const noise = random() * 2 - 1, run = smooth((s - .06) / .15)
-      return .05 * Math.sin(TAU * 100 * t) + .022 * Math.sin(TAU * 200 * t) + .24 * hum.step(noise) + run * (1 - .45 * s) * trickle.step(noise * (.06 + .2 * drop))
+      const phase = TAU * 100 * t, stroke = Math.sin(phase)
+      const pump = .029 * stroke + .02 * Math.sin(2 * phase) + .015 * Math.sin(4 * phase) + .009 * Math.sin(6 * phase)
+      const vibration = frame.step(noise) * (.18 + .115 * stroke)
+      return pump + vibration + .16 * hum.step(noise) + run * (1 - .45 * s) * trickle.step(noise * (.048 + .125 * drop))
     })
   },
   /** Milk steamed: the wand tears at it, then sinks into it, and the hiss gives way to a low rumble. */
   'milk-steam'(samples, rate, random, at, vary, { seconds }) {
-    const hiss = new Filter(rate, 'bandpass', 3000, 1.1), roll = new Filter(rate, 'bandpass', 380, .9)
+    const hiss = new Filter(rate, 'bandpass', 2650, 1.9), roll = new Filter(rate, 'bandpass', 930, 2.8)
+    let next = 0, air = 0, fade = 0, flow = 0, phase = 0
     machine(samples, rate, at, seconds, .035, (t, s) => {
-      const noise = random() * 2 - 1, tearing = 1 - smooth(s / .4)
-      return .7 * hiss.step(noise) * (.13 + .2 * tearing * (.7 + .3 * Math.sin(TAU * 23 * t))) + roll.step(noise) * (.07 + .24 * smooth((s - .2) / .5))
+      const noise = random() * 2 - 1
+      // Draw in air in short bursts until the tip sinks below the surface.
+      if (t >= next) {
+        next = t + .155 + .116 * noise + .23 * s
+        air = (.37 + .105 * noise) * (1 - .78 * smooth((s - .35) / .55))
+        fade = Math.exp(-1 / (rate * (.076 + .025 * noise)))
+      }
+      air *= fade
+      flow += (air - flow) / (.012 * rate)
+      phase += TAU * (1060 - 480 * flow + 175 * s) / rate
+      const whistle = Math.sin(phase) * flow * .108
+      return whistle + hiss.step(noise) * (.019 + flow) + roll.step(noise) * (.045 + .061 * s + .22 * flow)
     })
   }
 }

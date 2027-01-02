@@ -21,7 +21,7 @@ const before = {
   murmur: { length: 312000, tenths: [0.0549885, 0.0583099, 0.0474532, 0.0550647, 0.0544648, 0.0637114, 0.0719324, 0.0811516, 0.0644288, 0.0620692], seven: [-0.0373054, 0.0600823, 0.0593897, -0.0205931, 0.0141056, -0.0529937, 0.0577501] },
   glasses: { length: 447600, tenths: [0.0043108, 0.0007695, 0, 0, 0.014012, 0, 0, 0.0058679, 0, 0], seven: [0, 0, 0, 0, 0, -0.0012303, 0] },
   weather: { length: 276000, tenths: [0.0279686, 0.0264094, 0.026023, 0.02515, 0.024727, 0.0258671, 0.0231834, 0.0270114, 0.0239488, 0.0251734], seven: [-0.0151446, -0.0209727, 0.0481312, -0.0268349, -0.0181423, 0.0343757, 0.0007985] },
-  sheet: { length: 619680, tenths: [0.0286084, 0.0222551, 0.0224939, 0.0178044, 0.0260595, 0.0247624, 0.0287521, 0.0425381, 0.046252, 0.0358005], seven: [0.0684222, -0.0343395, 0, -0.0381285, 0, -0.0531108, -0.0026358] }
+  sheet: { length: 619680, tenths: [0.0286084, 0.0222551, 0.0224939, 0.0178044, 0.0260595, 0.0247624, 0.0279103, 0.0380968, 0.0369054, 0.0274477], seven: [0.0684222, -0.0343395, 0, -0.0381285, 0, -0.0313781, -0.0084593] }
 }
 const taken = { pour: ['pour', { vessel: 'bottle', seconds: 2.5 }], tap: ['pour', { vessel: 'tap', seconds: 2.5, fizz: false }], fizz: ['fizz'], rinse: ['rinse'], murmur: ['murmur'], glasses: ['glasses'], weather: ['weather', { rain: .6, wind: .5 }] }
 const bar = [['step', 4], ['glass', 2], ['vessel', 2], ['lever-open'], ['lever-close'], ['cap-pop', 2], ['tab-hiss', 2], ['creak', 2], ['door', 2], ['fridge-open', 2], ['fridge-shut', 2], ['lift-bottle', 2], ['lift-can', 2], ['clink', 3], ['stopper', 2], ['ice', 3], ['cork'], ['sigh'], ['shake', 3], ['spoon', 3], ['bell'], ['woof', 3], ['tick', 2], ['grind'], ['espresso'], ['milk-steam']]
@@ -31,8 +31,8 @@ const marks = samples => ({
   seven: Array.from({ length: 7 }, (_, i) => samples[Math.floor(samples.length * (i + .5) / 7)])
 })
 // #546 changed the vessel in the first tenth, #498 and #482 revised openings in the second tenth, #500 glass and ice and #520 the stopper in the fifth,
-// #545 both fridge movements in the third and fourth, #543 the bottle lift in the fourth, #522 the separate fizz, #504 the cork across the midpoint, #506 and #509 the sparkling wine and mixing tools in the sixth, and #424 the barks in the seventh.
-test('the bar keeps its original levels outside the revised drink sounds and dog barks', () => {
+// #545 both fridge movements in the third and fourth, #543 the bottle lift in the fourth, #522 the separate fizz, #504 the cork across the midpoint, #506 and #509 the sparkling wine and mixing tools in the sixth, #424 the barks in the seventh and #548 the coffee machine in the last four.
+test('the bar keeps its original levels outside the revised drink sounds, coffee machine and dog barks', () => {
   for (const [name, was] of Object.entries(before)) {
     const now = marks(name === 'sheet' ? soundSheet(bar, 7).samples : sound(...taken[name], ...taken[name].length < 2 ? [{}] : [], 7).channels.at(-1))
     assert.equal(now.length, was.length, name)
@@ -1086,5 +1086,23 @@ test('a vessel settles on the counter with a short contact above the low thud', 
     assert.equal(x.length, Math.round(.22 * rate))
     assert.ok(band(x, rate, 0, 350, 1500) > .25 * band(x, rate, 0, 75, 300))
     assert.ok(loud(x.subarray(rate * .12)) < .001)
+  }
+})
+
+test('the grinder has a motor whine, the pump buzzes and steam draws air in bursts', () => {
+  for (const seed of [1, 7, 13]) {
+    const { channels: [grinder], rate } = sound('grind', {}, seed)
+    let motor = 0, total = 0
+    for (let i = 1; i <= 7; i++) {
+      motor += band(grinder, rate, i / 5, 500, 975)
+      total += band(grinder, rate, i / 5, 25, 5500)
+    }
+    assert.ok(motor > .15 * total)
+    const pump = sound('espresso', {}, seed).channels[0]
+    assert.ok(band(pump, rate, 1, 600, 600) > .00001)
+    const steam = sound('milk-steam', {}, seed).channels[0], window = Math.round(.08 * rate)
+    const levels = Array.from({ length: 32 }, (_, i) => loud(steam.subarray(i * window, (i + 1) * window)))
+    levels.sort((a, b) => a - b)
+    assert.ok(levels[28] > 2.5 * levels[3])
   }
 })
