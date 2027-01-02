@@ -1,5 +1,5 @@
 import { doorShut, shorts, stepSurfaces } from './short-sounds.js'
-import { chunk, cyclic, each, Filter, glug, lerp, ring, room, seeded, smooth, soften, TAU } from './sound-parts.js'
+import { chunk, cyclic, each, Filter, glug, lerp, ring, room, sawWave, seeded, smooth, soften, TAU } from './sound-parts.js'
 import { drain, never } from './steps.js'
 
 // Synthesised sounds from settings and a seed. The same settings and seed always give the same samples. The host decides
@@ -9,13 +9,104 @@ export { doorShut, seeded }
 /** Samples per second of sounds close by, and of a room or weather, which hold nothing higher. */
 const near = 24000, far = 12000
 
+// One phrase at a time. Season, perches, distance and how many birds may call belong to the host.
+const birdVoices = {
+  // Centre frequency, Q, level and waveform.
+  blackbird: [2200, .8, .2, 'sine'], greatTit: [3500, 1.2, .2, 'sine'],
+  chaffinch: [4200, 1, .2, 'triangle'], robin: [5000, 1.5, .2, 'sine'],
+  'gull-call': [1600, 1.3, .3, 'saw'], 'gull-laugh': [1600, 1.3, .3, 'saw'], 'gull-alarm': [1500, 1.3, .4, 'saw'],
+  jackdaw: [2100, 1.3, .35, 'saw'], crow: [1100, .9, .35, 'saw'], magpie: [2600, 1.8, .35, 'square']
+}
+
+function birdPhrase(call, random) {
+  const notes = [], range = (a, b) => a + random() * (b - a)
+  const count = (min, choices) => min + Math.floor(random() * choices)
+  let seconds = 0
+  function note(duration, from, to, gain, gap) {
+    notes.push({ start: seconds + .02, duration, from, to, gain })
+    seconds += duration + gap
+  }
+  if (call === 'blackbird' || call === 'robin') {
+    const robin = call === 'robin'
+    let f = robin ? range(4500, 6200) : range(1500, 2300)
+    for (let n = robin ? count(6, 4) : count(3, 3); n > 0; n--) {
+      const to = robin ? Math.min(7000, Math.max(3000, f * range(.7, 1.35))) : Math.min(3000, Math.max(1300, f * range(.8, 1.3)))
+      if (robin) note(range(.06, .14), f, to, range(.5, 1), range(.03, .09))
+      else note(range(.25, .65), f, to, range(.75, 1), range(.08, .25))
+      f = to
+    }
+    if (!robin && random() < .5) {
+      f = 3300
+      for (let i = 0; i < 4; i++) { note(.05, f, f * .95, .5, .03); f *= range(.95, 1.05) }
+    }
+  } else if (call === 'greatTit') {
+    const hi = range(4000, 4500), lo = hi * range(.72, .8)
+    for (let n = count(3, 3); n > 0; n--) {
+      note(.1, hi, hi * .97, .9, .06)
+      note(.12, lo, lo * .98, 1, .2)
+    }
+  } else if (call === 'chaffinch') {
+    let f = range(5000, 5500)
+    for (let n = count(11, 5); n > 0; n--) { note(.03, f, f * .96, .8, .03); f *= .968 }
+    note(.14, 3400, 5000, 1, 0)
+  } else if (call === 'gull-alarm') {
+    for (let n = count(6, 4); n > 0; n--) note(.2, range(1300, 1600), range(900, 1100), range(.8, 1), .07)
+  } else if (call === 'gull-laugh') {
+    let f = range(1100, 1300), gain = 1
+    for (let n = count(5, 3); n > 0; n--) {
+      note(.15, f, f * .9, gain, .05)
+      f *= .95
+      gain *= .93
+    }
+  } else if (call === 'gull-call') {
+    note(.12, 1000, 1700, .8, .02)
+    note(range(.45, .65), 1700, 800, 1, 0)
+  } else if (call === 'jackdaw') {
+    for (let n = count(1, 3), f = range(1500, 1900); n > 0; n--) {
+      note(range(.07, .11), f, f * range(.6, .75), range(.8, 1), range(.12, .3))
+    }
+  } else if (call === 'crow') {
+    for (let n = count(2, 2), f = range(480, 600); n > 0; n--) {
+      note(range(.25, .4), f, f * range(.75, .9), range(.8, 1), range(.2, .4))
+    }
+  } else {
+    for (let n = count(5, 4), f = range(2200, 2600); n > 0; n--) note(.05, f, f * .85, range(.6, .9), .045)
+  }
+  return { notes, seconds: seconds + .07 }
+}
+
+function* bird({ call }, random, rate, spent) {
+  const { notes, seconds } = birdPhrase(call, random)
+  const samples = new Float32Array(Math.round(seconds * rate))
+  const [hz, q, level, wave] = birdVoices[call]
+  for (const { start, duration, from, to, gain } of notes) {
+    const offset = Math.round(start * rate), attack = Math.min(.012, duration * .3)
+    const filter = new Filter(rate, 'bandpass', hz, q)
+    const harmonics = Math.floor(rate / (2 * Math.max(from, to)))
+    let phase = 0
+    yield* each(Math.round(duration * rate), i => {
+      const t = i / rate, envelope = t < attack ? t / attack : (duration - t) / (duration - attack)
+      let x = Math.sin(phase)
+      if (wave === 'saw') x = sawWave(phase, harmonics)
+      if (wave === 'square') {
+        for (let k = 3; k <= harmonics; k += 2) x += Math.sin(k * phase) / k
+        x *= 4 / Math.PI
+      }
+      if (wave === 'triangle') x = 8 / Math.PI ** 2 * (x - (harmonics >= 3 ? Math.sin(3 * phase) / 9 : 0))
+      samples[offset + i] = filter.step(x) * envelope * gain * level * .8
+      phase += TAU * lerp(from, to, t / duration) / rate
+    }, spent)
+  }
+  return { channels: [samples] }
+}
+
 const between = (min, max, usual, unit) => ({ min, max, default: usual, unit })
 const short = (length, settings = {}) => ({ length, rate: near, settings })
 const pitched = length => short(length, { pitch: between(.7, 1.4, 1, 'ratio') })
 const catVoice = { pitch: between(.7, 1.4, 1, 'ratio'), voice: { choices: ['ordinary', 'kitten', 'rasp', 'trill'], default: 'ordinary' } }
 const running = (usual, max) => ({ length: null, rate: near, settings: { seconds: between(.5, max, usual, 's') } })
 
-/** Every sound, with its settings. `length` is in seconds, and `null` where a setting decides it. `loops` may go round for ever. */
+/** Every sound, with its settings. `length` is in seconds, and `null` where settings or the seed decide it. `loops` may go round for ever. */
 export const sounds = {
   /** A drink poured: the stream, its glugs and the glass that fills. */
   pour: {
@@ -62,6 +153,7 @@ export const sounds = {
   clink: short(.34), stopper: short(.2), ice: short(.24), cork: short(.3), sigh: short(.7), shake: short(.16), spoon: short(.14),
   bell: short(1.6, { note: between(1000, 3000, 2090, 'Hz') }),
   woof: pitched(.3),
+  bird: { length: null, rate: near, settings: { call: { choices: Object.keys(birdVoices), default: 'blackbird' } } },
   'duck-call': short(.96, { pitch: between(.7, 1.4, 1, 'ratio'), voice: { choices: ['female', 'male'], default: 'female' } }),
   'duck-wings': short(.63, { water: { choices: [false, true], default: false } }),
   'cat-meow': short(1.32, catVoice), 'cat-purr': short(null, { ...catVoice, seconds: between(.5, 15, 4, 's') }),
@@ -104,6 +196,7 @@ function* bubbles(samples, rate, random, from, to, level, pops, spent) {
 const full = 1.2, seam = .06
 
 const makers = {
+  bird,
   *pour({ vessel, seconds, fizz }, random, rate, spent) {
     const loopStart = seconds + seam, loopEnd = loopStart + full, samples = new Float32Array(Math.round(loopEnd * rate))
     const fill = t => Math.min(1, t / seconds), glugs = vessel !== 'tap', thin = vessel === 'measure'

@@ -122,7 +122,7 @@ test('a sheet holds each take where it says, with silence between them', () => {
 
 test('the work can be spread over many short moments with the same result', () => {
   const run = steps => { let turns = 0; for (;;) { const { done, value } = steps.next(); if (done) return { turns, value }; turns++ } }
-  for (const kind of ['pour', 'fizz', 'rinse', 'murmur', 'glasses', 'weather', 'grind']) {
+  for (const kind of ['pour', 'fizz', 'rinse', 'murmur', 'glasses', 'weather', 'grind', 'bird']) {
     const { turns, value } = run(soundSteps(kind, {}, 5, () => true))
     // At least once in some 8000 samples, and not at all unless asked to.
     assert.ok(turns >= (kind === 'glasses' ? 6 : value.channels[0].length / 8192), `${kind} pauses ${turns} times`)
@@ -218,5 +218,27 @@ test('ducks fade between calls and splash only on the first wing beats', () => {
       }
     }
     assert.ok(level / 16 > rms * .6 && level / 16 <= rms && top / 16 <= peak)
+  }
+})
+
+test('bird calls keep their phrase length and the level differences between species', () => {
+  // Seed 7 frames and mean RMS and peak for seeds 1–16 from Lunden rendered in Chromium 161.
+  const calls = {
+    blackbird: [50378, .055746, .179266], greatTit: [59280, .048159, .191792], chaffinch: [20880, .040069, .149023],
+    robin: [24437, .037696, .163531], 'gull-call': [15896, .058315, .182858], 'gull-laugh': [25680, .037992, .192376],
+    'gull-alarm': [40560, .065823, .256626], jackdaw: [8930, .029404, .209173], crow: [33925, .039600, .271639],
+    magpie: [13080, .067247, .295621]
+  }
+  for (const [call, [frames, rms, peak]] of Object.entries(calls)) {
+    let level = 0, top = 0
+    for (let seed = 1; seed <= 16; seed++) {
+      const [x] = sound('bird', { call }, seed).channels
+      if (seed === 7) assert.equal(x.length, frames, call)
+      assert.equal(loud(x.subarray(0, 480)), 0)
+      assert.equal(loud(x.subarray(-1199)), 0)
+      level += loud(x)
+      top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+    }
+    assert.ok(level / 16 > rms * .75 && level / 16 <= rms && top / 16 <= peak, call)
   }
 })

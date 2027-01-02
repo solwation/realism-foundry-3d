@@ -1,4 +1,4 @@
-import { Filter, knock, lerp, machine, puff, rattle, ring, smooth, suck, TAU } from './sound-parts.js'
+import { Filter, knock, lerp, machine, puff, rattle, ring, sawWave, smooth, suck, TAU } from './sound-parts.js'
 
 // Sounds that are over in a moment, and the machines of a coffee bar. Each is written into `samples` from `at` seconds.
 // `vary()` is a number near 1, so that no two takes of a sound are quite the same.
@@ -54,12 +54,6 @@ function contact(samples, rate, random, at, p) {
 
 const triangle = phase => 2 / Math.PI * Math.asin(Math.sin(phase))
 const bend = (u, a, b, c, turn) => u < turn ? lerp(a, b, u / turn) : lerp(b, c, (u - turn) / (1 - turn))
-function sawWave(phase, harmonics) {
-  let x = Math.sin(phase)
-  for (let k = 2; k <= harmonics; k++) x += (k % 2 ? 1 : -1) * Math.sin(k * phase) / k
-  return x * (2 / Math.PI)
-}
-
 // Exponential pitch and level curves, in seconds from the start of one take.
 // Limit the saw's harmonics before sampling. The shared sound sheet softens the highs.
 function calls(samples, rate, random, at, volume = 1) {

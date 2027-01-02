@@ -462,6 +462,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `weather` | `rain` 0–1, `wind` 0–1 | rain on a window and the wind in its frame. Loop |
 | `grind`, `espresso`, `milk-steam` | `seconds` | the machines of a coffee bar |
 | `bell` | `note` 1000–3000 Hz | a small brass bell on a counter |
+| `bird` | `call` blackbird (default), greatTit, chaffinch, robin, gull-call, gull-laugh, gull-alarm, jackdaw, crow or magpie | a single phrase with a duration determined by its seed |
 | `duck-call` | `voice` female (default) or male, `pitch` 0.7–1.4 | four fading quacks or two low rasps in a 0.96 s slot |
 | `duck-wings` | `water` true or false (default) | a falling whistle and three beats, with an optional splash at the start |
 | `cat-meow`, `cat-purr` | `voice` ordinary (default), kitten, trill or rasp, `pitch` 0.7–1.4, purr `seconds` 0.5–15 (4) | a moving vowel or a pulsed breath with optional chirps |
@@ -478,6 +479,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 
 `sounds` holds the bounds and defaults of every setting, for sliders. An unknown name or a number out of bounds throws.
 
+- **Birds.** `sound('bird', { call: 'robin' }, 7)` renders one call at 24 kHz. Read the duration from `channels[0].length / rate`. The output includes the relative species level, 20 ms of lead time and a 50 ms tail after the phrase. Use `soundSteps` for incremental rendering. The host chooses species, perches, timing and distance.
 - **Cats.** `sound('cat-meow', { voice: 'kitten' }, 7)` returns a short call in a fixed 1.32 s slot. Trailing silence leaves room for the longest raspy call. Schedule repeats and stop purring in the host.
 - **Ponies.** `sound('pony-nicker', { pitch: 1.1 }, 7)` gives a higher greeting.
   Keep the original gain at playback (snort and nicker 1, whinny 1.3, hoof 0.8,
