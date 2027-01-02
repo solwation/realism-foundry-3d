@@ -1,7 +1,7 @@
 import { BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, Uint16BufferAttribute, Vector3 } from 'three'
 import { ball, cone, loft, skinSteps } from './implicit.js'
 import { clamp, ease, noise, random } from './fur.js'
-import { drain } from './steps.js'
+import { drain, never } from './steps.js'
 
 // A red squirrel's skin and hair. One closed skin holds the body, legs, head and the core of the tail.
 // Hairs are single triangles on top of it. The skin is made once for each level, and the coats only colour it.
@@ -75,12 +75,15 @@ function tailShares(y, z) {
 
 const skins = {}
 /** The closed skin as numbers, with each corner's joints and part. It comes first in the mesh. */
-export function skinOf(far) {
+export const skinOf = far => drain(skinMade(far))
+
+function* skinMade(far, spent = never) {
   const level = far ? 'light' : 'full'
   if (skins[level]) return skins[level]
-  const parts = partsOf(far), made = drain(skinSteps(parts, { centre: [0, .12, 0], size: .32, levels: far ? 7 : 8 })), weigh = weigher(parts)
+  const parts = partsOf(far), made = yield* skinSteps(parts, { centre: [0, .12, 0], size: .32, levels: far ? 7 : 8 }, spent), weigh = weigher(parts)
   const count = made.position.length/3, shares = [], zones = []
   for (let i = 0; i < count; i++) {
+    if (spent()) yield
     const [x, y, z] = made.position.subarray(3*i, 3*i + 3), list = made.lists[i].map(n => parts[n])
     shares.push(weigh(x, y, z, list))
     let near = Infinity, zone
@@ -118,8 +121,11 @@ function colourist(coat) {
   }
 }
 
-export function squirrelRigGeometry(coat, far = false) {
-  const skin = skinOf(far), next = random(1716), paint = colourist(coat), positions = [...skin.position], normals = [...skin.normal], index = [...skin.index]
+export const squirrelRigGeometry = (coat, far = false) => drain(squirrelRigSteps(coat, far))
+
+/** The same for a host that spreads the work over several frames. It yields wherever `spent()` is true, see steps.js. */
+export function* squirrelRigSteps(coat, far = false, spent = never) {
+  const skin = yield* skinMade(far, spent), next = random(1716), paint = colourist(coat), positions = [...skin.position], normals = [...skin.normal], index = [...skin.index]
   const colours = [], ids = [], weights = [], v = new Vector3(), w = new Vector3(), colour = new Color()
   const bind = share => { for (const [id, k] of share) { ids.push(k ? id : 0); weights.push(k) } }
   for (let i = 0; i < skin.count; i++) {
@@ -140,6 +146,7 @@ export function squirrelRigGeometry(coat, far = false) {
 
   // Lying hairs on the body, denser where triangles are large. They point back and down along the skin.
   if (!far) for (let t = 0; t < skin.index.length; t += 3) {
+    if (spent()) yield
     const [a, b, c] = skin.index.slice(t, t + 3), zone = skin.zones[a]
     if (zone === 'tail' || zone === 'Snout' || zone === 'Foot_' || zone === 'Paw_') continue
     const get = (i, to) => to.fromArray(skin.position, 3*i), A = get(a, new Vector3()), B = get(b, new Vector3()), C = get(c, new Vector3())
@@ -169,6 +176,7 @@ export function squirrelRigGeometry(coat, far = false) {
   const curve = new CatmullRomCurve3(TAIL.rest.map(([y, z]) => new Vector3(0, y, z))), sideways = new Vector3(1, 0, 0), t = new Vector3(), up = new Vector3(), out = new Vector3()
   const own = new Color(coat.colours.tail), fade = new Color(coat.colours.tip), dark = new Color(coat.colours.tailRoot), count = far ? 260 : 2200
   for (let i = 0; i < count; i++) {
+    if (spent()) yield
     const u = Math.min(1, .03 + .97*((i + next())/count)**.94), turn = next()*Math.PI*2, side = Math.sign(Math.cos(turn))*Math.abs(Math.cos(turn))**.45, rise = Math.sign(Math.sin(turn))*Math.abs(Math.sin(turn))**1.5
     curve.getPointAt(u, at); curve.getTangentAt(u, t); up.crossVectors(t, sideways).normalize()
     out.copy(sideways).multiplyScalar(side).addScaledVector(up, rise*.5).normalize()

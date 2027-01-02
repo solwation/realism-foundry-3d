@@ -4854,6 +4854,9 @@ The optional nut adds 168 triangles and one draw. The saved example is
 1,176,800 bytes. Use light for distant animals. The first squirrel at full detail
 took 0.3 seconds to make and the next ones under 0.1, in Node in a cloud container.
 A phone is slower, so make it before it is seen.
+
+`squirrelRigGeometry(coat, far)` from `src/squirrel-coat.js` gives only the geometry, with `coat.colours` of your own.
+`squirrelRigSteps(coat, far, spent)` makes the same a little per frame: it yields wherever `spent()` is true.
 Phone checks use an emulated viewport and do not measure throughput on a handset.
 
 ## Dog

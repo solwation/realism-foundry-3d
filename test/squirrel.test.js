@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, Vector3 } from 'three'
 import { squirrel } from '../src/squirrel.js'
-import { skinOf } from '../src/squirrel-coat.js'
+import { skinOf, squirrelRigGeometry, squirrelRigSteps } from '../src/squirrel-coat.js'
 
 test('both squirrel coats and detail levels keep the same skeleton and contacts', () => {
   for (const detail of ['full', 'light']) for (const coat of ['summer', 'winter']) {
@@ -50,4 +50,14 @@ test('the squirrel has a real one\'s size, and its skin is one closed surface th
   }
   const length = bones => bones.slice(18).reduce((n, b, i) => i ? n + b.position.length() : n, 0), { bones } = squirrel()
   assert.ok(length(bones) > .15 && length(bones) < .205)
+})
+
+test('a coat made over many frames is the same as one made at once', () => {
+  const coat = { colours: Object.fromEntries(['back', 'flank', 'leg', 'face', 'belly', 'ear', 'tail', 'tailRoot', 'tip', 'tuft', 'eye', 'nose', 'claw', 'whisker'].map((name, i) => [name, 0x332211*(1 + i%4)])) }
+  const steps = squirrelRigSteps(coat, false, () => true)
+  let pauses = 0, step
+  while (!(step = steps.next()).done) pauses++
+  assert.ok(pauses > 1000)
+  const once = squirrelRigGeometry(coat)
+  for (const name in once.attributes) assert.deepEqual(step.value.attributes[name].array, once.attributes[name].array, name)
 })
