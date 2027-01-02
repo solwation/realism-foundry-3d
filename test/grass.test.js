@@ -260,6 +260,21 @@ test('a field without an outline goes with the camera and leaves paths bare', ()
   }
 })
 
+test('a wide flower head under a cap is a handful of small ones', () => {
+  const field = grassField({ type: 'meadow', outline: square(6), flowers: { cowParsley: 3 }, triangles: 200000 }), camera = new PerspectiveCamera(60, 1.5, .1, 300)
+  camera.position.set(0, 1.6, 8)
+  camera.lookAt(0, 0, 0)
+  field.update(camera)
+  const dots = field.root.children.find(o => o.name === 'FlowersFar').geometry, { habit, plant } = dots.attributes
+  assert.ok(dots.instanceCount > 70 && dots.instanceCount % 7 === 0)
+  for (let n = 0; n < dots.instanceCount; n++) {
+    assert.ok(habit.getZ(n) < .028, 'a small flower')
+    const first = n - n % 7
+    assert.ok(Math.hypot(plant.getX(n) - plant.getX(first), plant.getY(n) - plant.getY(first)) < .07, 'in one head')
+  }
+  field.dispose()
+})
+
 test('a cap is used up by the grass that is there', () => {
   // Grass in strips between paths. As many blades are drawn as where all is grass, so each strip is fuller.
   const near = [() => 1, (x, z) => Math.floor(x) % 4 ? 0 : 1].map(where => {

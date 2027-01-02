@@ -469,7 +469,9 @@ export function grassField({ outline, where, tint, ground = () => 0, cell = .25,
         for (const p of flowersIn(mixture, [i, j], settings.seed, waves)) if (middle > .75 || grows(p.x, p.z)) {
           const u = p.x - i, v = p.z - j, y = (corners[0]*(1 - u) + corners[1]*u)*(1 - v) + (corners[2]*(1 - u) + corners[3]*u)*v, tall = standing(p.name, p.tall, settings.height)
           add(p.name, true, [p.x, p.z, p.turn, tall], [y, p.lean, p.size, p.rank], unseen)
-          add(p.name, false, [p.x, p.z, p.turn, tall], [y, p.lean, p.size*flowers[p.name].size, p.rank], linear(flowers[p.name].dot))
+          // Under a cap this is also seen close by. Then a wide head is a handful of small ones, each on its own stalk from the same root.
+          const wide = flowers[p.name].size, many = capped && wide > .03 ? 7 : 1
+          for (let n = 0; n < many; n++) { const a = p.turn + 2.4*n, r = n && p.size*wide*(.62 + .28*(n & 1)); add(p.name, false, [p.x + r*cos(a), p.z + r*sin(a), a, tall*(1 - (many > 1)*(.03 + .012*n))], [y, p.lean, p.size*wide/(many > 1 ? 2.6 : 1), p.rank], linear(flowers[p.name].dot)) }
         }
         return { near: Object.entries(lists).map(([name, l]) => [name, l.map(v => new Float32Array(v))]), far: dotted.map(v => new Float32Array(v)) }
       }
