@@ -58,8 +58,15 @@ shrub-rhododendron: Rododendron i blom, buske blommor städsegrön trädgård
 dug-turf: Uppgrävd grästorva, gräs jord hål torva
 perch: Abborre, fisk
 trout: Hängande öring, fisk forell
-gull: Glidande mås, fågel fiskmås
+gull: Glidande gråtrut, fågel mås trut
 magpie: Sittande skata, fågel
+hooded-crow: Gående kråka, fågel
+house-sparrow: Gråsparv, fågel
+blue-tit: Blåmes, fågel mes
+robin: Rödhake, fågel
+blackbird-hen: Koltrasthona, fågel trast
+bullfinch: Domherre, fågel
+pigeon: Landande tamduva, fågel stadsduva
 squirrel: Ekorre
 beagle: Beagle, hund
 sleeping-spitz: Sovande spets, hund

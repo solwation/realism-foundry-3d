@@ -550,7 +550,7 @@ tracks.surface: Mark | by: Spår av | passes: Antal gånger | bend: Sväng | sno
 type: Sort | grass.flowers: Blommor | bloom: Blommor per m² | month: Månad | tufts: Tuvor | grass.dry: Torra strån | grass.density: Täthet | grass.width: Stråens bredd | grass.lean: Lutning | bitten: Betat | grass.size: Bitens storlek
 slate: Skiffer | border: Kant | dust: Kritdamm | chalk: Krita | food: Mat | serving: Servering | fill: Fyllning | word: Ord | fronds: Blad | girth: Stammens tjocklek | pruned: Uppstammat | tree.spread: Kronans bredd | shrub.spread: Bredd | shrub.girth: Stammarnas tjocklek | spread: Spridning | pot: Kruka | tone: Ton | gloss: Glans
 coffer: Kassett | paint: Målning | tip: Spets | foam: Skum | trigger: Avtryckare | slide: Mantel | meshes: Separata delar | darts: Pilar | strap: Rem | lens: Lins | button: Knapp | blade: Klinga
-reach: Räckvidd | species: Art | sex: Kön | form: Form | jaw: Käke | dorsal: Ryggfena | build: Kroppsbyggnad | season: Årstid | coat: Päls | blanket: Täcke | soil: Jord | grass: Gräs | beside: Bredvid | age: Ålder
+reach: Räckvidd | species: Art | plumage: Dräkt | colours: Färgerna sparas | sex: Kön | form: Form | jaw: Käke | dorsal: Ryggfena | build: Kroppsbyggnad | season: Årstid | coat: Päls | blanket: Täcke | soil: Jord | grass: Gräs | beside: Bredvid | age: Ålder
 condition: Skick | breed: Ras | collar: Halsband | mouth: Mun | bird: Fågel | eyes: Ögonfärg | pupils: Pupiller | motions: Alla rörelser i filen | haze: Dis | fizz: Bubblor | bead: Kulor | top: Topp
 foamColour: Skummets färg | coarse: Grovt skum | ice: Is | iceSize: Isens storlek | garnish: Garnering | frost: Imma
 bottle.glass: Glas | drink.glass: Glas | lamp.stand: Fot | chalkboard.stand: Stöd | blaster.stand: Ställ | bicycle.frame: Ram | bicycle.rack: Pakethållare | desk.top: Skiva | loungeTable.top: Skiva
@@ -600,7 +600,7 @@ surface.snow: Snö | surface.long: Högt gräs | by.boots: Kängor | by.trainers
 lawn: Gräsmatta | rough: Oklippt | type.long: Högt gräs | pasture: Betesmark | meadow: Äng | season.dry: Torka | dandelion: Maskros | daisy: Tusensköna | whiteClover: Vitklöver | redClover: Rödklöver | buttercup: Smörblomma | cowParsley: Hundkäx
 maple: Lönn | linden: Lind | birch: Björk | species.cherry: Körsbär | youngMaple: Ung lönn | weepingBirch: Hängbjörk | willow: Pil | hazel: Hassel | dogwood: Kornell | spirea: Spirea | barberry: Berberis | rhododendron: Rododendron | bud: Knoppar | blossom: Blommar | spring: Vår | species.oak: Ek | season.bare: Kal
 lush: Frodigt | dry: Torrt | sod: Grästorva | newborn: Nyfödd | nestling: Unge i boet | juvenile: Ung | autumn: Höst | run: Springer | sniff: Nosar | listen: Lyssnar | eat: Äter | freeze: Stelnar till | curl: Rullar ihop sig | ball: Hoprullad | uncurl: Rullar ut sig
-gull: Mås | crow: Kråka | jackdaw: Kaja | magpie: Skata | sparrow: Gråsparv | blueTit: Blåmes | glide: Glidflyger | land: Landar | hop: Hoppar | standing: Står | sitting: Sitter | holding: Håller något | ascending: Klättrar upp | descending: Klättrar ned
+gull: Gråtrut | commonGull: Fiskmås | greatTit: Talgoxe | robin: Rödhake | blackbird: Koltrast | pigeon: Tamduva | woodPigeon: Ringduva | bullfinch: Domherre | waxwing: Sidensvans | plumage.young: Ung | colours.pictures: I bilder | colours.vertices: I hörnen | crow: Kråka | jackdaw: Kaja | magpie: Skata | sparrow: Gråsparv | blueTit: Blåmes | glide: Glidflyger | land: Landar | hop: Hoppar | standing: Står | sitting: Sitter | holding: Håller något | ascending: Klättrar upp | descending: Klättrar ned
 beagle: Beagle | labrador: Labrador | dachshund: Tax | whippet: Whippet | spitz: Spets | tricolour: Trefärgad | black-and-tan: Svart och tan | chocolate: Choklad | fawn: Fawn | sleeping: Sover | leather: Läder | distant: Längst bort | drake: Hane | hen: Hona | duckling: Ankunge
 walking: Går | swimming: Simmar | dabbling: Letar mat | upended: Dyker | preening: Putsar sig | roosting: Vilar | taking off: Lyfter | flying: Flyger | landing: Landar | shorthair: Korthår | siamese: Siames | british: Brittiskt korthår | maine-coon: Maine coon | norwegian: Norsk skogkatt
 persian: Perser | sphynx: Sphynx | kitten: Kattunge | brown-tabby: Brun tigré | brown-tabby-and-white: Brun tigré med vitt | silver-tabby: Silvertigré | red-tabby: Röd tigré | red-tabby-and-white: Röd tigré med vitt | tuxedo: Svart med vitt | grey-and-white: Grå med vitt
@@ -623,7 +623,7 @@ right-classic: Höger, klassisk | right-square: Höger, fyrkantig | right-sport:
 two-tone: Tvåfärgad | colour-block: Färgfält | rolled: Uppkavlade | elbow: Till armbågen | zip: Dragkedja | jacket: Som jackan | waistcoat: Som västen | tie: Som slipsen | peaked: Spetsiga | wing: Snibbkrage | buttons: Knappar | loop: Ögla | trousers: Byxor | wide: Vida | shorts: Shorts
 skirt: Kjol | dress: Klänning | cloth: Tyg | crossed: Korslagda | mascara: Mascara | liner: Eyeliner | mascara-liner: Mascara och eyeliner | strong: Kraftig | trainers: Gymnastikskor | heels: Klackskor | boots: Kängor | sandals: Sandaler | ramp: Ramp | step: Trappsteg | seat: Sits
 apart: Isär | left-knee: Vänster ben över | right-knee: Höger ben över | left-ankle: Vänster fotled på knät | right-ankle: Höger fotled på knät | floor: På golvet | left-mug: Mugg i vänster | right-mug: Mugg i höger | humanoid: Människa | live: Levande
-jacket.blazer: Kavaj | stand.bar: Bar | tie.bow: Fluga | tie.tie: Slips | legs.crossed: Korslagda | hands.brass: Mässing | pose.rest: Vilar | pose.walk: Går | waistcoat.peaked: Spetsiga slag | style.plain: Enkel | word.default: Standard | liquid.wine: Vin | shape.beer: Ölflaska
+jacket.blazer: Kavaj | stand.bar: Bar | tie.bow: Fluga | tie.tie: Slips | legs.crossed: Korslagda | hands.brass: Mässing | pose.perch: Sitter | pose.rest: Vilar | pose.walk: Går | waistcoat.peaked: Spetsiga slag | style.plain: Enkel | word.default: Standard | liquid.wine: Vin | shape.beer: Ölflaska
 `)
 
 /** What each kind of model is called when it has no name of its own. */
@@ -644,7 +644,7 @@ export const kindNames = {
 }
 const names = {
   seed: 'Variation', ticks: 'Minute marks', detail: 'Level of detail', meshes: 'Separate parts', motions: 'All movements in the file', shaft: 'In its rack',
-  sides: 'Sides around', eyes: 'Eye colour', lit: 'Lit', glow: 'Glow', bare: 'Open bays', by: 'Tracks of', passes: 'Times across', snow: 'Depth of snow', fallen: 'Fallen since', melted: 'Melted since', hours: 'Hours since'
+  sides: 'Sides around', eyes: 'Eye colour', lit: 'Lit', glow: 'Glow', bare: 'Open bays', colours: 'Colours are kept', by: 'Tracks of', passes: 'Times across', snow: 'Depth of snow', fallen: 'Fallen since', melted: 'Melted since', hours: 'Hours since'
 }
 const personal = {
   detail: 'Whole figure detail', bottom: 'Lower garment', shoeEU: 'Shoe size (EU)', shoeSize: 'Relative shoe size', shirt: 'Shirt colour', trousers: 'Trouser colour',

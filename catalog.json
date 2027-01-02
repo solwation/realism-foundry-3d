@@ -936,9 +936,11 @@
       "origin":"lowest point at Y=0, bill toward +Z, X across the wings",
       "example":{"species":"magpie","pose":"perch"},
       "parameters":{
-        "species":{"enum":["gull","crow","jackdaw","magpie","sparrow","blueTit"],"default":"gull"},
+        "species":{"enum":["gull","commonGull","crow","jackdaw","magpie","sparrow","blueTit","greatTit","robin","blackbird","pigeon","woodPigeon","bullfinch","waxwing"],"default":"gull"},
+        "plumage":{"enum":["usual","hen","young"],"default":"usual","when":{"species":["blackbird","sparrow","bullfinch","robin","gull","commonGull"]}},
         "pose":{"enum":["glide","flap","land","perch","hop","walk"],"default":"glide"},
-        "detail":{"enum":["full","light"],"default":"full"}
+        "detail":{"enum":["full","light"],"default":"full"},
+        "colours":{"enum":["pictures","vertices"],"default":"pictures","when":{"detail":["full"]}}
       }
     },
     "squirrel": {
@@ -1347,6 +1349,13 @@
     {"name":"Hanging trout","path":"examples/trout.glb","kind":"fish","options":{"species":"trout","pose":"hang"}},
     {"name":"Gliding gull","path":"examples/gull.glb","kind":"bird","options":{}},
     {"name":"Perched magpie","path":"examples/magpie.glb","kind":"bird","options":{"species":"magpie","pose":"perch"}},
+    {"name":"Walking hooded crow","path":"examples/hooded-crow.glb","kind":"bird","options":{"species":"crow","pose":"walk"}},
+    {"name":"House sparrow","path":"examples/house-sparrow.glb","kind":"bird","options":{"species":"sparrow","pose":"perch"}},
+    {"name":"Blue tit","path":"examples/blue-tit.glb","kind":"bird","options":{"species":"blueTit","pose":"perch"}},
+    {"name":"Robin","path":"examples/robin.glb","kind":"bird","options":{"species":"robin","pose":"perch"}},
+    {"name":"Blackbird hen","path":"examples/blackbird-hen.glb","kind":"bird","options":{"species":"blackbird","plumage":"hen","pose":"walk"}},
+    {"name":"Bullfinch","path":"examples/bullfinch.glb","kind":"bird","options":{"species":"bullfinch","pose":"perch"}},
+    {"name":"Landing pigeon","path":"examples/pigeon.glb","kind":"bird","options":{"species":"pigeon","pose":"land"}},
     {"name":"Red squirrel","path":"examples/squirrel.glb","kind":"squirrel","options":{"pose":"holding"}},
     {"name":"Beagle","path":"examples/beagle.glb","kind":"dog","aliases":["dog","puppy"],"options":{}},
     {"name":"Sleeping spitz","path":"examples/sleeping-spitz.glb","kind":"dog","aliases":["dog"],"options":{"breed":"spitz","pose":"sleeping","collar":"teal"}},

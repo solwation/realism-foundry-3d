@@ -56,7 +56,7 @@ import { hedgehog } from './src/hedgehog.js'
 import { sandToys } from './src/sand-toys.js'
 import { earthworm } from './src/earthworm.js'
 import { dugTurf } from './src/dug-turf.js'
-import { bird } from './src/bird.js'
+import { bird, plumagesOf } from './src/bird.js'
 import { duck } from './src/duck.js'
 import { squirrel } from './src/squirrel.js'
 import { dog } from './src/dog.js'
@@ -664,7 +664,7 @@ function fields() {
       host.append(toggle)
       if (!check.checked) continue
     }
-    const choices = p.type === 'finish' ? catalog.finishes : kind === 'bottle' && key === 'closure' ? bottleClosures(params.shape) : p.enum
+    const choices = p.type === 'finish' ? catalog.finishes : kind === 'bottle' && key === 'closure' ? bottleClosures(params.shape) : kind === 'bird' && key === 'plumage' ? plumagesOf(params.species ?? defs.species.default) : p.enum
     const label = document.createElement('label')
     if (p.type === 'colour' && !choices) {
       const input = document.createElement('input')
@@ -800,6 +800,11 @@ function fields() {
           delete params.foamColour
           fields()
           focusOn('top')
+        }
+        if (kind === 'bird' && key === 'species') {
+          if (!plumagesOf(params.species).includes(params.plumage)) delete params.plumage
+          fields()
+          focusOn(key)
         }
         if (kind === 'grass' && ['type', 'season'].includes(key)) {
           for (const own of key === 'type' ? ['flowers', 'height', 'tufts', 'dry'] : ['month']) delete params[own]

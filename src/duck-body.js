@@ -1,10 +1,8 @@
+import { clamp, ease, mix, normalsOf, Shell, spineOn, tangentsOf } from './bird-kit.js'
 import { never } from './steps.js'
 
 // The shape of a duck and what moves it, in plain numbers: centimetres, feet on y = 0, facing +Z. Nothing here needs Three.js.
 // One closed shell runs along the spine from the tail to the bill. Everything else is fixed to it.
-const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x
-const ease = (x, a, b) => { const t = clamp((x - a)/(b - a)); return t*t*(3 - 2*t) }
-const mix = (a, b, t) => a + (b - a)*t
 
 /** Along the spine: z, y, tilt of the cross section in degrees, half width, height above and below. */
 const mallard = [
@@ -32,27 +30,7 @@ export const parentOf = { Tail: 'Hips', Neck1: 'Hips', Neck2: 'Neck1', Neck3: 'N
 export const islands = { body: [0, 0, 1, .5], folded: [0, .505, 1, .17], top: [0, .68, .5, .195], under: [.5, .68, .5, .195], tail: [0, .88, .2, .12], bill: [.22, .88, .2, .12], foot: [.44, .88, .12, .12], eye: [.58, .88, .05, .12], curl: [.65, .88, .05, .12], lid: [.72, .88, .05, .12] }
 const inside = (name, u, v) => { const [x, y, w, h] = islands[name], e = .0025; return [x + e + clamp(u)*(w - 2*e), y + e + clamp(v)*(h - 2*e)] }
 
-/** The smooth spine: at(row) gives the centre and section there, on(row, turn, out) a place on the skin and share(row) its length along it. */
-export function spineOf(bird) {
-  const { rows } = birds[bird], last = rows.length - 1
-  const at = row => {
-    const i = Math.min(last - 1, Math.max(0, Math.floor(row))), t = clamp(row - i), [a, b, c, d] = [rows[Math.max(0, i - 1)], rows[i], rows[i + 1], rows[Math.min(last, i + 2)]]
-    const [z, y, tilt, w, up, down] = b.map((v, k) => v + t/2*(c[k] - a[k] + t*(2*a[k] - 5*v + 4*c[k] - d[k] + t*(3*(v - c[k]) + d[k] - a[k]))))
-    return { z, y, tilt: tilt*Math.PI/180, w, up, down }
-  }
-  const on = (row, turn, out = 0) => {
-    const s = at(row), a = turn*Math.PI, c = Math.cos(a), x = Math.sin(a), h = (c > 0 ? s.up : s.down)
-    // A little fuller than an ellipse, like feathers over flesh.
-    const k = 1 + .05*Math.sin(2*a)**2, n = h*c*k, across = s.w*x*k, l = Math.hypot(c/h, x/s.w) || 1
-    const nn = n + out*c/h/l, xx = across + out*x/s.w/l
-    return [xx, s.y + nn*Math.cos(s.tilt), s.z - nn*Math.sin(s.tilt)]
-  }
-  const fine = 12, lengths = [0]
-  for (let i = 1; i <= last*fine; i++) { const a = at((i - 1)/fine), b = at(i/fine); lengths.push(lengths[i - 1] + Math.hypot(b.z - a.z, b.y - a.y)) }
-  const share = row => { const x = clamp(row, 0, last)*fine, i = Math.min(lengths.length - 2, Math.floor(x)); return mix(lengths[i], lengths[i + 1], x - i)/lengths.at(-1) }
-  const rowAt = part => { let i = 0; while (i < lengths.length - 2 && lengths[i + 1] < part*lengths.at(-1)) i++; const a = lengths[i], b = lengths[i + 1]; return (i + clamp((part*lengths.at(-1) - a)/(b - a)))/fine }
-  return { at, on, share, rowAt, last, long: lengths.at(-1) }
-}
+export const spineOf = bird => spineOn(birds[bird].rows)
 
 /** The bones of a standing bird, in centimetres. */
 export function restOf(bird) {
@@ -71,38 +49,6 @@ export function restOf(bird) {
     out['Thigh' + side] = flip(b.hip); out['Shin' + side] = flip(b.heel); out['Foot' + side] = flip(b.toe)
   })
   return out
-}
-
-/** Collects vertices with their bones, so that the whole bird is one mesh. */
-class Shell {
-  position = []; uv = []; joints = []; weights = []; index = []; parts = []
-  get count() { return this.position.length/3 }
-  add([x, y, z], uv, held) {
-    this.position.push(x, y, z); this.uv.push(...uv)
-    const list = held.filter(h => h[1] > .004).sort((a, b) => b[1] - a[1]).slice(0, 4), total = list.reduce((s, h) => s + h[1], 0)
-    for (let k = 0; k < 4; k++) { this.joints.push(list[k] ? jointNames.indexOf(list[k][0]) : 0); this.weights.push(list[k] ? list[k][1]/total : 0) }
-    return this.count - 1
-  }
-  /** Turns the triangles from `first` on, all or none. */
-  face(first, out) {
-    const { position: p, index } = this, middle = [0, 0, 0], count = index.length - first
-    for (let i = first; i < index.length; i++) for (let k = 0; k < 3; k++) middle[k] += p[3*index[i] + k]/count
-    let much = 0
-    for (let i = first; i < index.length; i += 3) {
-      const [a, b, c] = [3*index[i], 3*index[i + 1], 3*index[i + 2]], u = [0, 1, 2].map(k => p[b + k] - p[a + k]), v = [0, 1, 2].map(k => p[c + k] - p[a + k]), n = [u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]]
-      for (let k = 0; k < 3; k++) much += n[k]*(out ? out[k] : p[a + k] - middle[k])
-    }
-    if (much < 0) for (let i = first; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]]
-  }
-  /** A net of rows × columns. `round` closes each row. Its faces look away from its middle, or toward `out` when that is given. */
-  net(rows, columns, vertex, { round = false, out } = {}) {
-    const from = this.count, first = this.index.length, wide = round ? columns : columns + 1
-    for (let i = 0; i <= rows; i++) for (let j = 0; j < wide; j++) this.add(...vertex(i/rows, j/columns))
-    for (let i = 0; i < rows; i++) for (let j = 0; j < columns; j++) { const a = from + i*wide + j, b = from + i*wide + (j + 1) % wide; this.index.push(a, b, b + wide, a, b + wide, a + wide) }
-    this.face(first, out)
-    return from
-  }
-  part(name, build) { const from = this.index.length; build(); this.parts.push({ name, start: from, count: this.index.length - from }) }
 }
 
 /** Which bones carry the spine at a row. */
@@ -130,7 +76,7 @@ const SPAN = [5, 47.5]
 export function* duckShapeSteps({ bird, detail = 'full' }, spent = never) {
   if (!Object.hasOwn(birds, bird)) throw RangeError('Unknown bird: ' + bird)
   if (!Object.hasOwn(details, detail)) throw RangeError('Unknown detail: ' + detail)
-  const b = birds[bird], D = details[detail], spine = spineOf(bird), rest = restOf(bird), k = b.withers/20, s = new Shell(), { last } = spine
+  const b = birds[bird], D = details[detail], spine = spineOf(bird), rest = restOf(bird), k = b.withers/20, s = new Shell(jointNames), { last } = spine
   s.part('Body', () => {
     s.net(D.along, D.round, (i, j) => { const row = spine.rowAt(i), turn = j*2, half = turn <= 1 ? turn : 2 - turn, p = spine.on(row, half); return [[turn <= 1 ? p[0] : -p[0], p[1], p[2]], inside('body', i, half), carry(row)] }, { round: true })
     for (const row of [0, last]) {
@@ -221,39 +167,4 @@ export function* duckShapeSteps({ bird, detail = 'full' }, spent = never) {
   })
   const normal = normalsOf(s.position, s.index), tangent = tangentsOf(s, normal)
   return { bird, detail, position: new Float32Array(s.position), normal: new Float32Array(normal), tangent: new Float32Array(tangent), uv: new Float32Array(s.uv), index: new Uint32Array(s.index), joints: new Uint16Array(s.joints), weights: new Float32Array(s.weights), parts: s.parts, rest }
-}
-/** Along u, and whether the relief's +Y (toward v = 0) is left or right of it. Where the picture is mirrored, a corner is split in two. */
-function tangentsOf(s, n) {
-  const sums = [new Float64Array(s.position.length), new Float64Array(s.position.length)], used = [new Uint8Array(s.count), new Uint8Array(s.count)], { position: p, uv, index } = s, hands = []
-  for (let i = 0; i < index.length; i += 3) {
-    const [a, b, c] = [index[i], index[i + 1], index[i + 2]], du1 = uv[2*b] - uv[2*a], dv1 = uv[2*b + 1] - uv[2*a + 1], du2 = uv[2*c] - uv[2*a], dv2 = uv[2*c + 1] - uv[2*a + 1], area = du1*dv2 - du2*dv1, hand = area > 0 ? 1 : 0
-    hands.push(hand)
-    for (const v of [a, b, c]) { used[hand][v] = 1; if (Math.abs(area) > 1e-12) for (let k = 0; k < 3; k++) sums[hand][3*v + k] += ((p[3*b + k] - p[3*a + k])*dv2 - (p[3*c + k] - p[3*a + k])*dv1)/area*Math.abs(area)*1e4 }
-  }
-  const count = s.count, twins = new Map(), out = []
-  const along = (v, hand) => {
-    const N = [n[3*v], n[3*v + 1], n[3*v + 2]], T = [0, 1, 2].map(k => sums[hand][3*v + k]), d = N[0]*T[0] + N[1]*T[1] + N[2]*T[2]
-    let t = T.map((x, k) => x - N[k]*d), l = Math.hypot(...t)
-    if (l < 1e-9) { t = Math.abs(N[2]) < .9 ? [N[1], -N[0], 0].map((x, k) => Math.hypot(N[0], N[1]) > .1 ? x : k ? 0 : 1) : [1, 0, 0]; const e = t[0]*N[0] + t[1]*N[1] + t[2]*N[2]; t = t.map((x, k) => x - N[k]*e); l = Math.hypot(...t) }
-    return [t[0]/l, t[1]/l, t[2]/l, hand ? -1 : 1]
-  }
-  for (let v = 0; v < count; v++) {
-    out.push(...along(v, used[0][v] && !used[1][v] ? 0 : 1))
-    if (!used[0][v] || !used[1][v]) continue
-    twins.set(v, s.count)
-    for (const [list, wide] of [[p, 3], [n, 3], [uv, 2], [s.joints, 4], [s.weights, 4]]) for (let k = 0; k < wide; k++) list.push(list[wide*v + k])
-  }
-  for (const v of twins.keys()) out.push(...along(v, 0))
-  hands.forEach((hand, i) => { if (!hand) for (let k = 3*i; k < 3*i + 3; k++) index[k] = twins.get(index[k]) ?? index[k] })
-  return out
-}
-function normalsOf(p, index) {
-  const n = new Array(p.length).fill(0)
-  for (let i = 0; i < index.length; i += 3) {
-    const [a, b, c] = [3*index[i], 3*index[i + 1], 3*index[i + 2]], u = [0, 1, 2].map(k => p[b + k] - p[a + k]), v = [0, 1, 2].map(k => p[c + k] - p[a + k])
-    const f = [u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]]
-    for (const q of [a, b, c]) for (let k = 0; k < 3; k++) n[q + k] += f[k]
-  }
-  for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]); if (l < 1e-9) { n[i + 1] = 1; continue } n[i] /= l; n[i + 1] /= l; n[i + 2] /= l }
-  return n
 }

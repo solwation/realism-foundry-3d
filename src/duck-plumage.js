@@ -1,50 +1,16 @@
+import { bump, clamp, ease, mix, mixed, near, paintSteps, rgb, shingles } from './bird-kit.js'
 import { birds, islands, spineOf } from './duck-body.js'
 import { noise } from './noise.js'
 import { never } from './steps.js'
 
 // The plumage of a duck, painted feather by feather into three pictures: colour, relief and shine. Only numbers in byte
 // arrays, so a worker or another engine can use them. u and v are those of duck-body.js.
-const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x
-const ease = (x, a, b) => { const t = clamp((x - a)/(b - a)); return t*t*(3 - 2*t) }
-const bump = (x, r) => Math.exp(-x*x/(r*r)), mix = (a, b, t) => a + (b - a)*t
-const near = (x, a, b, soft) => ease(x, a - soft, a + soft)*(1 - ease(x, b - soft, b + soft))
-const hash = (a, b) => { let h = Math.imul(a + 7919, 0x27d4eb2d) ^ Math.imul(b + 104729, 0x165667b1); h = Math.imul(h ^ h >>> 15, 0x85ebca6b); return ((h ^ h >>> 13) >>> 0)/4294967296 }
-const rgb = hex => [hex >> 16 & 255, hex >> 8 & 255, hex & 255].map(v => v/255)
 
 /** The colours of each bird, as sRGB. */
 export const plumages = {
   drake: { head: 0x0d4a2e, sheen: 0x1b3f7a, ring: 0xf1ede3, breast: 0x45251d, flank: 0xbdbab2, line: 0x77746d, belly: 0xcbc8c0, back: 0x75695b, mantle: 0x9d978b, rump: 0x101514, tail: 0xd9d4c8, tailMiddle: 0x6d6257, wing: 0x80776b, wingEdge: 0x9b9285, flight: 0x5c5249, blue: 0x35408a, under: 0xe3dfd6, bill: 0xb9aa35, billDark: 0x1f1d17, leg: 0xd8601f, eye: 0x1c100a, curl: 0x0d1012 },
   hen: { head: 0xa98a61, sheen: 0x4a3626, ring: 0xc4a880, breast: 0xa07b4f, flank: 0xa98a60, line: 0x3b2a1c, belly: 0xb99c74, back: 0x8a6c48, mantle: 0x91734d, rump: 0x7f6343, tail: 0xc3ad88, tailMiddle: 0x6d5439, wing: 0x7e6a51, wingEdge: 0xb79c75, flight: 0x5d4e3f, blue: 0x3a448a, under: 0xddd6c8, bill: 0xc9702a, billDark: 0x33281e, leg: 0xd56a2a, eye: 0x1c100a, curl: 0x4a3626 },
   duckling: { head: 0xe3bf52, sheen: 0x3b2b1a, ring: 0xe9c65a, breast: 0xe5c15a, flank: 0xd9b458, line: 0x3f2f1d, belly: 0xecd37e, back: 0x4a3822, mantle: 0x4a3822, rump: 0x42311e, tail: 0x42311e, tailMiddle: 0x33261a, wing: 0x54402a, wingEdge: 0xdab552, flight: 0x4a3822, blue: 0x4a3822, under: 0xe5c96f, bill: 0x4d4a47, billDark: 0x2c2a29, leg: 0x4a4436, eye: 0x120c08, curl: 0x3b2b1a }
-}
-
-/** Overlapping feathers with their tips toward 0. tips: where each row ends; count(row): feathers across 0…1. */
-function shingles(tips, count) {
-  const out = { edge: 0, across: 0, id: 0, long: 1 }, from = i => tips[i], search = s => { let a = 0, b = tips.length - 1; while (a < b) { const m = a + b + 1 >> 1; if (tips[m] <= s) a = m; else b = m - 1 } return a }
-  const numbers = tips.map((_, i) => count(i))
-  return (s, v) => {
-    const top = search(s)
-    for (let k = top; k >= Math.max(0, top - 3); k--) {
-      const n = numbers[k], long = (from(k + 1) ?? from(k) + from(k) - from(k - 1)) - from(k), x = v*n + .5*(k & 1), j = Math.floor(x), r = (x - j - .5)*1.72, wobble = (hash(k, j) - .5)*.35*long
-      const behind = s - from(k) + wobble - 1.05*long*(1 - Math.sqrt(Math.max(0, 1 - Math.min(1, r*r))))
-      if (behind >= 0 || k === Math.max(0, top - 3)) { out.edge = Math.max(0, behind); out.across = r; out.id = hash(k*3 + 1, j); out.long = long; return out }
-    }
-    return out
-  }
-}
-
-/** Colour, height, roughness and metalness of a pixel. */
-class Ink {
-  c = [0, 0, 0]; h = 0; rough = .8; metal = 0
-  set(colour) { for (let i = 0; i < 3; i++) this.c[i] = colour[i]; this.h = 0; this.rough = .82; this.metal = 0 }
-  over(colour, k) { for (let i = 0; i < 3; i++) this.c[i] += (colour[i] - this.c[i])*k }
-  times(k) { for (let i = 0; i < 3; i++) this.c[i] *= k }
-  /** The relief and the shade of one feather: a raised rim, a shaft and fine barbs. */
-  feather(f, strong = 1, shaft = 1) {
-    const e = f.edge/f.long
-    this.h += strong*(.55*Math.exp(-e*2.6) - .2*Math.exp(-e*22)) + .1*strong*shaft*bump(f.across, .07)
-    this.times(1 - .2*strong*Math.exp(-e*13) + .07*strong*(f.id - .5)*2 + .05*strong*Math.sin(f.across*34 + e*9))
-  }
 }
 
 function painters(bird) {
@@ -180,33 +146,6 @@ function painters(bird) {
   const lid = ink => { ink.set(drake ? mixed(P.head, P.sheen, .3) : P.head); ink.times(.8) }
   return { body, folded: wing, top: open(false), under: open(true), tail, bill, foot, eye, curl, lid }
 }
-const mixed = (a, b, t) => a.map((v, i) => v + (b[i] - v)*t)
 
-/** { size, colour, relief, shine }: RGBA bytes, the first row at v = 0. Colour is sRGB, relief a normal map with +Y toward v = 0 (as glTF has it),
- * and shine holds roughness in green and metalness in blue, as in glTF. */
-export function* duckPaintSteps({ bird, size }, spent = never) {
-  const paint = painters(bird), colour = new Uint8Array(size*size*4), relief = new Uint8Array(size*size*4), shine = new Uint8Array(size*size*4), height = new Float32Array(size*size), ink = new Ink()
-  const boxes = Object.entries(islands).map(([name, [x, y, w, h]]) => ({ name, draw: paint[name], x0: Math.floor(x*size), x1: Math.ceil((x + w)*size), y0: Math.floor(y*size), y1: Math.ceil((y + h)*size), x, y, w, h }))
-  for (let j = 0; j < size; j++) {
-    if (spent()) yield
-    for (const b of boxes) {
-      if (j < b.y0 || j >= b.y1) continue
-      const v = clamp(((j + .5)/size - b.y)/b.h)
-      for (let i = b.x0; i < Math.min(size, b.x1); i++) {
-        b.draw(ink, clamp(((i + .5)/size - b.x)/b.w), v)
-        const k = j*size + i, to = 4*k
-        for (let c = 0; c < 3; c++) colour[to + c] = Math.round(255*clamp(ink.c[c]))
-        shine[to] = 255; shine[to + 1] = Math.round(255*clamp(ink.rough)); shine[to + 2] = Math.round(255*clamp(ink.metal)); colour[to + 3] = shine[to + 3] = 255; height[k] = ink.h
-      }
-    }
-  }
-  const strong = 1.7*size/1024
-  for (let j = 0; j < size; j++) {
-    if (spent()) yield
-    for (let i = 0; i < size; i++) {
-      const k = j*size + i, dx = (height[j*size + Math.max(0, i - 1)] - height[j*size + Math.min(size - 1, i + 1)])*strong, dy = (height[Math.max(0, j - 1)*size + i] - height[Math.min(size - 1, j + 1)*size + i])*strong, l = Math.hypot(dx, dy, 1)
-      relief[4*k] = Math.round(127.5 + 127.5*dx/l); relief[4*k + 1] = Math.round(127.5 - 127.5*dy/l); relief[4*k + 2] = Math.round(127.5 + 127.5/l); relief[4*k + 3] = 255
-    }
-  }
-  return { size, colour, relief, shine }
-}
+/** The three pictures of a duck, as paintSteps in bird-kit.js gives them. */
+export const duckPaintSteps = ({ bird, size }, spent = never) => paintSteps({ paint: painters(bird), islands, size }, spent)

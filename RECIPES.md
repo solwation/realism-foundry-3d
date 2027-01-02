@@ -4703,28 +4703,56 @@ The saved perch is 527,024 bytes and the trout is 552,700 bytes.
 
 ## Birds
 
-The [gliding gull](examples/gull.glb) and [perched magpie](examples/magpie.glb)
-use the same 11 joints. Select the `bird` sync module and import `bird` from
-`src/bird.js`. For example, `bird({ species: 'crow', pose: 'land' })` returns
-`root`, the skinned `mesh` and `bones`. Generate a light flock member with
+Fourteen birds that are seen in Swedish towns and gardens: `gull` (herring gull), `commonGull`, `crow` (hooded crow),
+`jackdaw`, `magpie`, `sparrow` (house sparrow), `blueTit`, `greatTit`, `robin`, `blackbird`, `pigeon` (feral pigeon),
+`woodPigeon`, `bullfinch` and `waxwing`. Select the `bird` sync module and import `bird` from `src/bird.js`.
 
 ```sh
-node tools/make.js bird sparrow.glb '{"species":"sparrow","detail":"light","pose":"flap"}'
+node tools/make.js bird robin.glb '{"species":"robin","pose":"perch"}'
+node tools/make.js bird young-blackbird.glb '{"species":"blackbird","plumage":"young","pose":"hop"}'
+node tools/make.js bird far-sparrow.glb '{"species":"sparrow","detail":"light","pose":"flap"}'
 ```
 
-Defaults are `gull`, `glide` and `full`. Other poses are `flap`, `land`,
-`perch`, `hop` and `walk`. These are snapshots. The bill faces +Z, the
-wings extend along X and the lowest point is at Y=0, including in flight.
-Place the root at the desired height. In another engine retain the glTF
-skin, joint transforms including scale, vertex colours and double-sided
-material. Each bird uses one draw and no textures. The host controls motion,
-flock batching and distance selection.
+| Option | What it does |
+| --- | --- |
+| `species` | One of the names above, `gull` by default |
+| `plumage` | `usual`, `hen` (sparrow, blackbird, bullfinch) or `young` (both gulls, blackbird, robin). Other birds look the same and keep the usual one. `plumagesOf(species)` lists them |
+| `pose` | `glide` by default, `flap`, `land`, `perch`, `hop` or `walk`. They are snapshots |
+| `detail` | `full` for a bird close by, at most 2,800 triangles, or `light` for a flock, 240 |
+| `colours` | `pictures` by default: 512 × 512 pixels of colour, relief and shine. `vertices` keeps the colours in the corners instead, without textures. The light bird always does |
 
-| Species | Light triangles | Full triangles | Saved bytes |
-| --- | ---: | ---: | ---: |
-| gull | 227 | 2,711 | 135,948 |
-| crow, jackdaw, magpie | 235 | 2,735 | 137,576 for magpie |
-| sparrow, blueTit | 231 | 2,731 | — |
+`bird(options)` returns `root`, the skinned `mesh` and `bones`. `birdSteps` makes the same bird in short steps, see `steps.js`.
+Painting takes about half a second the first time. Birds of one species and plumage share their shape and pictures afterwards.
+The bill faces +Z, the wings extend along X and the lowest point is at Y=0, also in flight. Place the root at the desired
+height. In another engine retain the glTF skin and the joint transforms including scale. Each bird uses one draw.
+The host controls motion, flock batching and distance selection.
+
+The first 11 joints have the same names and order as before. `Neck`, `Folded_R`, `Folded_L`, `Leg_R_Shank` and `Leg_L_Shank`
+come after them. Folded and spread wings are parts of their own. The ones that are not in use are shrunk to nothing, so a host
+that lands a bird swaps the scales of `Wing_*` and `Folded_*` halfway through.
+
+| Bird | Bill to tail, perched | Wing span |
+| --- | ---: | ---: |
+| gull | 57 cm | 140 cm |
+| commonGull | 42 cm | 115 cm |
+| crow | 45 cm | 98 cm |
+| jackdaw | 31 cm | 70 cm |
+| magpie | 42 cm | 56 cm |
+| sparrow | 14 cm | 24 cm |
+| blueTit | 11 cm | 19 cm |
+| greatTit | 13 cm | 24 cm |
+| robin | 12 cm | 21 cm |
+| blackbird | 26 cm | 37 cm |
+| pigeon | 30 cm | 66 cm |
+| woodPigeon | 39 cm | 77 cm |
+| bullfinch | 14 cm | 24 cm |
+| waxwing | 17 cm | 33 cm |
+
+A saved bird is 580–690 kB, most of it pictures. Up to v0.42 it was about 135 kB, with colours in the corners only.
+
+**Updating a host from v0.42 or earlier.** The sizes are now those of real birds, so remove scale factors and measure the height
+again. `bird({ detail: 'full' })` has pictures and no `color` attribute. A host that copies the colours into its own batch asks
+for `colours: 'vertices'`. The joint count is 16 instead of 11.
 
 ## Red squirrel
 
