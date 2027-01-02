@@ -5602,6 +5602,11 @@ The handbag since issue 508 has 6,436 / 544 triangles in three draws, from
 4,716 / 620. Its GLB with maps is 431,612 bytes. Its first build drew the
 grain in about 35 ms and later ones took 8 ms, measured locally with r188.
 
+The hanging coat since issue 516 falls nearly flat from the shoulders and opens
+into a few uneven folds, with the lining straight inside them. It has 8,346 / 1,459
+triangles, 13,658 / 2,179 in the adult cut, and 334,612 / 44,728 bytes as a GLB.
+Building it takes as long as before.
+
 Face up with the optional lit display, the phone uses 216,124 / 15,932 bytes
 at the same triangle counts and took 13.37 / 1.86 ms to build. The coat
 closes below its buttons and hangs from the same collar loop. Recentering

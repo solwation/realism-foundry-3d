@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Matrix4, Raycaster, Texture, Vector3 } from 'three'
+import { Box3, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
 import { belongings, umbrellaMotion } from '../src/belongings.js'
 import { clothMotion } from '../src/cloth.js'
+import { coatCut } from '../src/outerwear.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import catalog from '../catalog.json' with { type: 'json' }
 
@@ -259,6 +260,26 @@ test('hanging cloth swings from its hook and comes back, live and exported', asy
   }
   // Folded on a seat it lies still.
   for (const fit of fits) for (const item of garments) assert.equal(clothMotion(belongings({ item, fit, hanging: 'no' }).root), null)
+})
+
+test('the lining of a hanging coat stays inside the cloth, seen from behind, the sides and the front', () => {
+  const dyes = { cloth: 0x0000ff, under: 0x0000ff, lining: 0xff0000, button: 0x00ff00, label: 0x00ff00 }, ray = new Raycaster()
+  for (const adult of [false, true]) for (const simple of [false, true]) {
+    const { parts } = coatCut(dyes, { hanging: true, simple, adult }), long = adult ? .836 : .452, wide = adult ? .25 : .15
+    const meshes = Object.values(parts).map(part => new Mesh(part.skin().geometry, new MeshBasicMaterial({ side: DoubleSide })))
+    for (const turn of [0, 40, 90, 180, 320]) {
+      const a = turn * Math.PI / 180, way = new Vector3(Math.sin(a), 0, Math.cos(a))
+      for (let down = .03; down < 1; down += .047) for (let across = -1; across <= 1; across += .0614) {
+        const from = new Vector3(way.z, 0, -way.x).multiplyScalar(across * wide).addScaledVector(way, -1).setY(-down * long)
+        ray.set(from, way)
+        const [hit] = ray.intersectObjects(meshes)
+        // The neck is open in front, down to the first button.
+        if (!hit || way.z < -.5 && down < .45) continue
+        const { color } = hit.object.geometry.attributes
+        assert.ok(color.getX(hit.face.a) <= color.getZ(hit.face.a), [adult, simple, turn, down, across].join())
+      }
+    }
+  }
 })
 
 test('the front overlap closes below the last button before a ray reaches the lining', () => {

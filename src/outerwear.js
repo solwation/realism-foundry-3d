@@ -33,15 +33,15 @@ export class Cut extends Form {
     const p = this.position
     for (let i = 3 * this.sway.length; i < p.length; i += 3) this.sway.push([end(p[i + 2]), weight(p[i + 1] * 1000, p[i + 2])])
   }
-  /** A round section swept along points, `radii` across and through the cloth. */
+  /** A round section swept along points, `radii` across and through the cloth at each of them and round it. */
   sweep(tint, points, radii, sides, look = () => 1, power = 2) {
     const last = points.length - 1
     const rings = points.map((p, k) => {
       const t = unit(sub(points[min(last, k + 1)], points[max(0, k - 1)])), a = unit(cross(t, [0, 0, 1]))
-      return [p, a, cross(a, t), radii(k)]
+      return [p, a, cross(a, t)]
     })
     this.patch(tint, sides, last, (u, v) => {
-      const k = Math.round(v * last), q = Math.round(u * sides) % sides, [p, a, b, [ra, rb]] = rings[k]
+      const k = Math.round(v * last), q = Math.round(u * sides) % sides, [p, a, b] = rings[k], [ra, rb] = radii(k, q / sides)
       const [c, s] = [cos(tau * q / sides), sin(-tau * q / sides)].map((x, i) => sign(x) * abs(x) ** (2 / power) * (i ? rb : ra))
       return [...p.map((x, i) => x + a[i] * c + b[i] * s), look(k, q / sides)]
     })
@@ -194,11 +194,16 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
   const top = ax => -20 * h - h * (hanging ? 44 : 30) * max(0, (ax - NECK) / (TIP - NECK)) ** 1.25
   const side = y => hanging ? curve([[HEM, 130 * w], [-320 * h, 120 * w], [-150 * h, 110 * w], [-64 * h, TIP]], y)
     : curve([[HEM, 104 * w], [HEM + 12, 122 * w], [HEM + 40, 131 * w], [-250, 128 * w], [-140 * h, 133 * w], [-50, TIP]], y)
-  // Gravity draws the folds down from the shoulders. They open towards the hem.
-  // On a seat the cloth only creases a little.
-  const furrow = (x, y, k, at) => ease(-y / h, 60, 310) * (max(0, .5 + .5 * cos(k * x * w / side(y) + at + .5 * sin(y / 90))) ** 1.6 - .38)
-  const folds = (x, y, behind) => !hanging ? 3 * sin(x / 23 + y / 47) + 2.4 * sin(y / 29 - x / 61)
-    : behind ? 19 * furrow(x, y, 11, 1.1) : 20 * furrow(x, y, x > 0 ? 10.5 : 11.5, x > 0 ? .5 : 2.4) * ease(abs(x), 5, 44)
+  // The cloth hangs nearly flat from the shoulders and opens into a few soft folds of
+  // uneven width. Each runs from where it starts down to the hem: [x above, x at the
+  // hem, start, half width, depth]. On a seat the cloth only creases a little.
+  const FRONT = [[-60, -84, 118, 17, 16], [-30, -37, 236, 13, 11], [46, 55, 160, 16, 15], [88, 104, 226, 14, 13]]
+  const BACK = [[-82, -98, 210, 15, 13], [-38, -54, 128, 18, 18], [6, 2, 246, 14, 12], [40, 50, 176, 15, 16], [84, 100, 140, 16, 14]]
+  const folds = (x, y, behind) => hanging
+    ? (behind ? BACK : FRONT).reduce((sum, [above, below, start, wide, deep]) => {
+      const t = ease(-y / h, start, 440)
+      return sum + deep * t ** .7 * exp(-(((x / w - mix(above, below, t)) / (wide * mix(.7, 1.15, t))) ** 2))
+    }, 0) : 3 * sin(x / 23 + y / 47) + 2.4 * sin(y / 29 - x / 61)
   const fill = (x, y) => {
     const deep = min(1, max(0, (top(abs(x)) - y) / (hanging ? 46 : 26))), s = min(1, abs(x) / side(y))
     return [sqrt(1 - (1 - deep) ** 2), max(0, 1 - s ** (hanging ? 2.6 : 7)) ** .5, min(1, 4 * (1 - s))]
@@ -208,7 +213,7 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
   const front = (x, y) => {
     const [down, round, free] = fill(x, y)
     if (!hanging) return floor(x, y) + down * (round * 46 + free * folds(x, y) * ease(y, HEM + 10, HEM + 60))
-    return down * (round * curve([[HEM, 52], [-300 * h, 43], [-140 * h, 41], [-20 * h, 32]], y) + free * (folds(x, y) + 3 * sin((abs(x) + .7 * y) / 16) * ease(abs(x), 40, 80) * ease(y, -230, -130)))
+    return down * (round * curve([[HEM, 52], [-300 * h, 43], [-140 * h, 41], [-20 * h, 32]], y) + free * folds(x, y))
   }
   const back = (x, y) => {
     const [down, round, free] = fill(x, y)
@@ -241,8 +246,8 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
     const a = row[max(0, i - 1)], b = row[min(cols, i + 1)], l = hypot(b[0] - a[0], b[2] - a[2]) || 1
     return [row[i][0] - by * (b[2] - a[2]) / l, row[i][1] + up, row[i][2] + by * (b[0] - a[0]) / l]
   }
-  // Less light reaches the folds and the sides behind the sleeves.
-  const shade = ([x, y, z]) => .92 + .023 * folds(x, y, z < 0) - (hanging ? .2 * ease(abs(x), side(y) - 26, side(y)) * ease(y, -430 * h, -300 * h) : 0)
+  // Less light reaches between the folds and the sides behind the sleeves.
+  const shade = ([x, y, z]) => .92 + (hanging ? .011 * folds(x, y, z < 0) - .05 * ease(-y / h, 200, 400) : .023 * folds(x, y)) - (hanging ? .2 * ease(abs(x), side(y) - 26, side(y)) * ease(y, -430 * h, -300 * h) : 0)
   rows.push(rows.at(-1).map((_, i) => inward(rows.at(-1), i, 3.4 * turned)), rows.at(-1).map((_, i) => inward(rows.at(-1), i, 4.6 * turned, 24 * turned)))
   wool.patch(cloth, cols + 4, rows.length - 1, (u, v) => {
     const j = Math.round(v * (rows.length - 1)), i = Math.round(u * (cols + 4)) - 2, I = min(cols, max(0, i)), row = rows[j]
@@ -252,10 +257,10 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
     if (i === -1 || i === cols + 1) return [...inward(row, I, hanging ? 3.4 : 1), .55]
     return [...inward(row, i < 0 ? 1 : cols - 1, hanging ? 4.6 : 1.4), .5]
   })
-  // The lining, seen in the neck and between the fronts.
+  // The lining, seen in the neck and between the fronts. It hangs straight inside the folds.
   smooth.sheet(lining, steps(n(12, 4)).map(u => 1 - 2 * u), steps(n(14, 5)).map(t => t ** 1.7), (u, v) => {
-    const y = mix(-33 * h, hanging ? HEM + 9 : -230, v), x = u * mix(37 * w, side(min(-66 * h, y)) - 7, ease(-y, 33 * h, 80 * h))
-    return [x, y, back(x, y) + mix(3, 6, ease(-y, 33, 60))]
+    const y = mix(-33 * h, hanging ? HEM + 9 : -230, v), x = u * mix((hanging ? 37 : 33) * w, side(min(-66 * h, y)) - n(9, 18), ease(-y, 33 * h, 84 * h))
+    return [x, y, back(x, y) + (hanging ? fill(x, y)[2] * folds(x, y, true) : 0) + mix(3, 6, ease(-y, 33, 60))]
   }, .5, (u, v) => .8 + .5 * ease(v, .35, 0))
 
   if (!hanging) {
@@ -272,11 +277,15 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
       : [[96, -58, 8, 14, 9], [120, -82, 10, 25, 14], [133, -128, 9, 32, 15], [135, -190, 15, 34, 14], [122, -248, 32, 33, 14], [78, -290 - 9 * s, 51, 30, 12], [24, -316 - 14 * s, 54, 27, 10]]
     const path = sleeve.map(([x, y, z, a, b]) => [x * w, y * h, z, a * w, b])
     const rings = adult && hanging ? n(44, 13) : n(26, 9), sides = n(18, 8), at = steps(rings), all = at.map(t => along(path, t)), points = all.map(([x, y, z]) => [s * x, y, z])
-    const crease = t => exp(-(((t - .7) / .12) ** 2)), wave = t => sin(40 * h * t + s)
-    wool.sweep(cloth, points, k => {
-      const r = 1 + .11 * crease(at[k]) * wave(at[k]) + .035 * sin(17 * at[k])
+    // Creases run aslant round the elbow, deepest in its bend, where the sleeve gives.
+    const crease = (t, q) => {
+      const at = t + .045 * cos(tau * q) * s, near = exp(-(((t - .62) / .16) ** 2))
+      return near * (.6 - .4 * s * cos(tau * q)) * (sin(38 * at + s) + .6 * sin(61 * at - s))
+    }
+    wool.sweep(cloth, points, (k, q) => {
+      const r = 1 + .05 * crease(at[k], q) + .02 * sin(9 * at[k] + 2 * s)
       return [all[k][3] * r, all[k][4] * r]
-    }, sides, (k, q) => .9 + .13 * wave(at[k] - .02) * crease(at[k]) - .12 * max(0, cos(tau * q) * -s) - .16 * ease(at[k], .22, 0))
+    }, sides, (k, q) => .92 + .07 * crease(at[k] - .012, q) - .12 * max(0, cos(tau * q) * -s) - .16 * ease(at[k], .22, 0))
     // Turned in at the cuff, dark inside.
     const end = points.at(-1), way = unit(sub(end, points.at(-2))), [, , , a, b] = path.at(-1)
     wool.sweep(cloth, [0, 1.6, .4, -26].map(l => end.map((p, i) => p + way[i] * l)), k => [[a, b], [a - 1.2, b - 1.2], [a - 3.4, b - 3.4], [a - 6, b - 6]][k], sides, k => [.9, .85, .4, .14][k])
@@ -287,7 +296,7 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
   // Lapels roll over from the edge of each front.
   const roll = simple ? [[0, -2, 0], [.03, 6, -2], [.5, 5.5, 0], [1, 3.4, 0]] : [[0, -3, 0], [0, 2, -2.4], [.05, 6, -2.6], [.16, 7.4, -.8], [.34, 6.6, 0], [.56, 5.2, 0], [.8, 4, 0], [1, 3.4, 0]]
   for (const s of [-1, 1]) {
-    const edge = [[88 * w, -87 * h], [76 * w, -122 * h], [46 * w, -164 * h], [s * inner(s, BREAK - 6) + 3, BREAK - 6]]
+    const edge = [[88 * w, -87 * h], [68 * w, -124 * h], [37 * w, -164 * h], [s * inner(s, BREAK - 6) + 3, BREAK - 6]]
     const list = s > 0 ? [...roll].reverse() : roll
     wool.sheet(cloth, list.map((_, i) => i), steps(n(14, 5)), (i, t) => {
       const [u, lift, out] = list[i], y = mix(-58 * h, BREAK - 4, t), [ox, oy] = along(edge, t)
@@ -316,10 +325,14 @@ export function coatCut({ cloth, lining, under, button, label }, { hanging, simp
   wool.thread(under, steps(n(12, 5)).map(t => [-13 * cos(Math.PI * t), -26 * h + 26 * h * sin(Math.PI * t) ** .7, hanging ? -10 : 7]), 1.5, 1)
   if (!simple) smooth.sheet(label, [10, 0, -10], [0, 1], (x, v) => [x, -50 * h - 10 * v, back(x, -50 * h - 10 * v) + 8], .4)
 
-  const disc = (x, y, z, r, turn = 1) => smooth.patch(button, n(14, 7), n(4, 2), (u, v) => {
-    const k = Math.round(v * n(4, 2)), [q, up] = simple ? [[1, 0], [.92, 4], [0, 4]][k] : [[1, 0], [1, 3], [.84, 4.4], [.68, 3.3], [0, 3.1]][k]
-    return [x - turn * r * q * cos(tau * u), y + r * q * sin(tau * u), z + turn * up, simple ? 1 : [.7, 1, 1.5, .8, .9][k]]
-  })
+  const disc = (x, y, z, r, turn = 1) => {
+    smooth.patch(button, n(20, 7), n(4, 2), (u, v) => {
+      const k = Math.round(v * n(4, 2)), [q, up] = simple ? [[1, 0], [.92, 4], [0, 4]][k] : [[1, 0], [1, 3], [.84, 4.4], [.68, 3.3], [0, 3.1]][k]
+      return [x - turn * r * q * cos(tau * u), y + r * q * sin(tau * u), z + turn * up, simple ? 1 : [.7, 1, 1.5, .8, .9][k]]
+    })
+    // Sewn on through four holes.
+    if (!simple) for (const s of [-.2, .2]) smooth.thread(under, [-.24, -.16, .16, .24].map((t, i) => [x + s * r, y + t * r, z + turn * (i % 3 ? 3.9 : 2.9)]), .07 * r, 1.4)
+  }
   for (let i = 0; i < 3; i++) {
     const y = (-204 - 60 * i) * h, x = 1 + .8 * i
     disc(x, y, front(x, y) + lap(1, x) + .4, 8.5)
