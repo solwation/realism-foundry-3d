@@ -5,6 +5,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) 
 const ease = x => { const t = clamp(x); return t*t*(3 - 2*t) }
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0)
 const Z = new Vector3(0, 0, 1)
+const AXES = ['x', 'y', 'z', 'w']
 const turnZ = a => new Quaternion().setFromAxisAngle(Z, a), turnX = a => new Quaternion().setFromAxisAngle(X, a), turnY = a => new Quaternion().setFromAxisAngle(Y, a)
 const angle = (y, z) => Math.atan2(z, y)
 /** The turn that brings direction a with side n to direction b with side m. */
@@ -306,6 +307,8 @@ export function rigOf(b, frame, scale, nimble = false) {
     }
     // Off the ground, the tail hangs just clear of it.
     joints.Hips.position.y += (low.climb*climb + low.held*held)*scale
+    // Products of turns can round to just above one, which a GLB does not allow.
+    for (const name of order) { const q = joints[name].quaternion; for (const axis of AXES) if (Math.abs(q[axis]) > 1) q[axis] = Math.sign(q[axis]) }
     joints.Hips.updateMatrixWorld(true)
     return p
   }

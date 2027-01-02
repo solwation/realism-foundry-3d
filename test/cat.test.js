@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { AnimationMixer, Box3, DoubleSide, Raycaster, Vector3 } from 'three'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { installCanvas } from '../tools/node-canvas.js'
 import { inspect } from '../ci/glb.js'
 import { animations } from '../site/playback.js'
@@ -9,7 +10,7 @@ import { cat, catSteps, motions, poses, standing } from '../src/cat.js'
 import { ages, bodyOf, breeds, partsOf } from '../src/cat-body.js'
 import { coats } from '../src/cat-coat.js'
 import { catSkinSteps, jointNames } from '../src/cat-skin.js'
-import { dog } from '../src/dog.js'
+import { dog, poses as dogPoses } from '../src/dog.js'
 import { breeds as dogs } from '../src/dog-body.js'
 import { bodySteps } from '../src/four-legs-body.js'
 import { drain } from '../src/steps.js'
@@ -224,6 +225,21 @@ test('a distant cat or dog is one plain draw that moves like the others', () => 
     assert.ok(triangles(made) < 8000, `${name} has ${triangles(made)}`)
     const other = make({ ...kind, ...light }), [a, b] = [boxOf(made), boxOf(other)]
     if (make === cat) assert.ok(a.min.distanceTo(b.min) < .2*made.withers && a.max.distanceTo(b.max) < .2*made.withers, name + ' has the same size')
+  }
+})
+
+test('no bone turns past what a GLB allows, in any breed, pose or step', async () => {
+  const over = made => Object.entries(made.joints).filter(([, joint]) => joint.quaternion.toArray().some(x => Math.abs(x) > 1)).map(([name]) => name)
+  const all = [...kinds.map(kind => [cat, kind, poses]), ...Object.keys(dogs).map(breed => [dog, { breed }, dogPoses])]
+  for (const [make, kind, ways] of all) for (const pose of Object.keys(ways)) {
+    const made = make({ ...kind, pose, detail: 'distant' }), name = Object.values(kind).join(' ') + ' ' + pose
+    assert.deepEqual(over(made), [], name)
+    if (pose === 'standing') for (let i = 1; i < 12; i++) { made.setPose(make === cat ? { run: i/12, strides: i/12 } : { travel: made.withers*i/6 }); assert.deepEqual(over(made), [], `${name} at ${i}/12`) }
+    // These two went past one in the last digit, and a strict reader turned the file away.
+    if (kind.breed === 'siamese' && kind.age === 'adult' && /standing|carried/.test(pose)) {
+      installCanvas()
+      assert.deepEqual((await inspect(new Uint8Array(await new GLTFExporter().parseAsync(made.root, { binary: true })))).problems, [], name)
+    }
   }
 })
 
