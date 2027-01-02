@@ -3421,6 +3421,35 @@ pointing forward. As `grasp` falls from .5 to 0, move `at` clear of the object a
 the surface. At 0 this point supports the palm. Reverse the path to take the object again.
 The host supplies the path and keeps the object still while the hand is away.
 
+#### Reaching over planted feet
+
+A standing person can give at the hips and turn an open palm back toward the forearm.
+Pass a second argument to `live.pose`. Both adjustments are optional.
+
+```js
+pose.risen = pose.afoot = 1
+live.pose(pose, {
+  elapsed: 1/60,
+  give: { most: .14, pace: .7, ease: .25, forward: true, above: .9 },
+  wrists: { limit: 1.5, toward: 1.2, right: 1 }
+})
+```
+
+- `give` moves the hips along local Z for a changing grip (`grasp` at least .5,
+  without `fitted`). Set `most` in metres in either direction, `pace` in m/s
+  and `ease` in m/s back toward centre. A strained wrist can also move the hips
+  back, by `room` metres per radian beyond `bent` (defaults .15 and 1.3).
+  Set `forward: false` at a barrier. Targets below `above` metres (default 0)
+  do not move the hips. The feet keep their targets. Choose distances the legs
+  can reach and read the actual grips for anything beyond reach.
+- Supply `elapsed` seconds since the last frame for smooth travel. Omit it on
+  a cut to solve from centre at once. Posing without `give` clears the offset.
+- `wrists.limit` is the desired maximum bend in radians for an open palm
+  (`rests: 1`). A smaller `toward` can apply on the way to an object. Set
+  `left` and `right` from 0 to 1 to blend in that correction by hand.
+  Two passes aim the palm. The correction fades as `grasp` goes from .35 to .5.
+  Neither adjustment edits the supplied pose or moves the root.
+
 #### Follow a host's own pose
 
 ![Seven people stand, crouch, sit, drive, cycle, lie and swim](examples/follow-pose.jpg)

@@ -745,3 +745,54 @@ test('the thumb and fingers release a stationary glass and recover their fitted 
     }
   }
 })
+
+test('a standing reach moves the hips over planted feet and leaves the targets alone', () => {
+  const live = livePose(human(low).root), pose = poseOf(live, { risen: 1, afoot: 1 })
+  const { left, right } = pose.hands
+  left.grasp = 1
+  left.at.set(.15, 1.25, .9)
+  right.grasp = 0
+  right.rests = 1
+  right.at.set(-.25, 1.1, .35)
+  right.along.set(0, 0, -1)
+  right.facing.set(0, -1, 0)
+  const before = JSON.stringify(pose)
+  const bend = () => at(live, 'rightHand').sub(at(live, 'rightLowerArm')).angleTo(at(live, 'rightMiddleProximal').sub(at(live, 'rightHand')))
+  const miss = () => live.grips.left.at.distanceTo(left.at)
+  const hips = () => at(live, 'hips').z
+  const wrists = { limit: 1.5, toward: 1.2, right: 1 }
+  const give = { most: .14, pace: .7, ease: .25 }
+  live.pose(pose)
+  const stood = hips(), feet = ['leftFoot', 'rightFoot'].map(name => at(live, name))
+  assert.ok(miss() > .06 && bend() > 2)
+  live.pose(pose, { wrists, give })
+  assert.ok(miss() < .002, 'reached the grip')
+  assert.ok(bend() < 1.25, 'turned the free palm back toward the forearm')
+  assert.ok(hips() > stood + .06 && hips() <= stood + give.most)
+  feet.forEach((point, i) => near(point.distanceTo(at(live, ['leftFoot', 'rightFoot'][i])), 0, .0001))
+  assert.equal(JSON.stringify(pose), before)
+  live.pose(pose, { give: { ...give, forward: false } })
+  near(hips(), stood, 1e-8)
+  live.pose(pose, { give, elapsed: .02 })
+  near(hips() - stood, .014, 1e-8)
+  left.at.z = .3
+  live.pose(pose, { give, elapsed: .02 })
+  near(hips() - stood, .009, 1e-8)
+  left.at.z = .08
+  live.pose(pose, { give: { ...give, above: 1.3 } })
+  near(hips(), stood, 1e-8)
+  live.pose(pose, { give })
+  assert.ok(hips() < stood - .08 && hips() >= stood - give.most)
+  live.pose(pose)
+  near(hips(), stood, 1e-8)
+})
+
+test('a hip allowance needs a standing figure and a wrist limit needs a finite angle', () => {
+  const live = guest('left'), pose = poseOf(live), give = { most: .1, pace: .7, ease: .25 }
+  assert.throws(() => live.pose(pose, { give }), /standing/)
+  pose.risen = pose.afoot = 1
+  assert.throws(() => live.pose(pose, { give: { ...give, pace: -1 } }), /nonnegative/)
+  assert.throws(() => live.pose(pose, { give, elapsed: -1 }), /elapsed/)
+  for (const wrists of [{ limit: NaN }, { limit: 1.5, toward: 2 }, { limit: 1, right: -1 }])
+    assert.throws(() => live.pose(pose, { wrists }), /wrist angles/)
+})
