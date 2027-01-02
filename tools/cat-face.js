@@ -20,6 +20,9 @@ export const portraits = {
   // ears 2.72 2.41 2.55 2.17 – 2.27, rise 1.49 1.72 1.41 1.56 – 1.52, nose .63 .74 .53 .49 .59 .62.
   sphynx: { eye: .39, face: 1.72, ears: 2.42, rise: 1.54, nose: .6 }
 }
+/** The mean of four kittens in the same set (Bengal 194 and 196, Ragdoll 105 and 106), for issue #442: eye .45 .40 .42 .41,
+ * ears 2.84 2.96 2.93 2.84, rise 1.5 1.69 1.6 1.58, nose .66 .59 .55 .47. Their ages are not stated; they look six to ten weeks old. */
+export const kittens = { shorthair: { eye: .42, ears: 2.89, rise: 1.59, nose: .57 } }
 /** Averages over four standing house cats from the side (COCO 2017, issue #435): the depth of the trunk halfway between the
  * legs (.55, .60, .64 and .70) and the width of the middle of the forearm (.12, .13, .13 and .16). */
 export const profiles = {

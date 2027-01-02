@@ -5119,7 +5119,7 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 | `persian` | 22 cm | `cream` | Low and heavy on short legs, with a short nose under a crease between the eyes, small round ears, and the longest coat, with a full ruff |
 | `sphynx` | 26 cm | `bare` | No hair, folded skin, very large ears |
 
-- **age** is `adult` or `kitten`, about eight weeks old: short legs, a large domed head with large low eyes that are still blue, and the tail up.
+- **age** is `adult` or `kitten`, about eight weeks old: a short body on short legs, a large domed head, round low eyes that are still grey-blue with wide pupils, a small nose, fuzzy fur and the tail up. `pupils` set to `slits` narrows them.
 - **coat** is `usual` or any of `brown-tabby`, `silver-tabby`, `red-tabby`, `brown-tabby-and-white`,
   `red-tabby-and-white`, `black`, `tuxedo`, `grey`, `grey-and-white`, `blue`, `white`, `cream`, `calico`,
   `tortoiseshell`, `sealpoint`, `bluepoint` and `bare`.
@@ -5139,7 +5139,7 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 | Long coat | 62,400–73,300 | 17,700–20,900 | 4,900–6,200 |
 | `sphynx` | 52,900 | 15,600 | 4,500 |
 
-A kitten has about 10,600 to 16,100 at `light` and 2,700 to 6,200 at `distant`. A light or distant cat is at most two draws, a full
+A kitten has about 10,600 to 16,400 at `light` and 4,000 to 7,100 at `distant`. A light or distant cat is at most two draws, a full
 one is three, and `"meshes":"parts"` takes 17 or 18. The coat uses two small textures of 256 pixels. A light shorthair is 1.2 MB as
 a GLB, or 1.6 MB with all clips. In full it is 4.3 MB, and a maine coon 6.5 MB, so use `light` unless the camera comes close.
 
@@ -5186,7 +5186,7 @@ In [cat-body.js](src/cat-body.js) the `head` of a breed is that head with other 
 | `open`, `tilt`, `brow` | How far the lids open above and below in radians, how the eyes slant and how heavy the brow is |
 
 The points of `sealpoint` and `bluepoint` cover the ears, the muzzle, the bridge and a ring round each eye. They fade through brown over the cheeks and up the legs,
-and the back is darker than the belly. A kitten has the same points paler and a smaller mask.
+and the back is darker than the belly. A kitten has the same points paler, and its mask covers only the middle of the face.
 
 `fluff` on a breed gives it a body of dense wool below its hairs: a ruff that hides the neck, a bib over the chest and a level back. The Persian
 has most of it, and the Maine Coon and the Norwegian a little less. `layered` makes the hair short on the back and long on the belly, the breeches and the tail, gathers it in

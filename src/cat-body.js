@@ -71,10 +71,10 @@ export const breeds = {
 
 /** A kitten of about eight weeks: short legs, a round belly, a large head with large eyes and a short pointed tail. */
 function kitten(b) {
-  const small = grown(b, .5), legs = shaped(small, { legs: .74, wide: 1.16, deep: b.fluff ? .9 : 1.1 }), h = b.head, hair = b.hair > 1 ? 1 + (b.hair - 1)*.5 : b.hair
-  return { ...legs, ...b.loose < 1.2 && { loose: 1.2 }, ...hair !== undefined && { hair }, ...b.strands && { strands: b.strands*.76 }, young: 1, bone: small.bone*1.12, foot: small.foot*1.14, head: { ...h, jowl: 0, size: h.size*.72, width: 1 + (h.width - 1)*.6, muzzle: Math.min(.3 + h.muzzle*.4, h.muzzle), cheek: .6 + .25*h.cheek, eye: 1.16, dome: .8, brow: h.crease ? .75 : .35, ...h.crease && { crease: .5 }, low: .22, drop: .6*(h.drop ?? 1), set: 1.04*(h.set ?? 1), tilt: (h.tilt ?? .17)*.5, open: [.8, .64] },
-    neck: { ...legs.neck, joint: [legs.neck.joint[0] + .6, legs.neck.joint[1] - .8], from: legs.neck.from.map(v => v*1.12), to: legs.neck.to.map(v => v*1.3) },
-    ear: { ...b.ear, length: b.ear.length*.86, width: b.ear.width*.9, apart: b.ear.apart*1.1, out: (b.ear.out ?? .1) + .12 }, tail: { ...legs.tail, length: small.tail.length*.8, r: [small.tail.r[0]*1.15, Math.max(.26, small.tail.r[1]*.6)], up: [.25, .7, .95, 1.05, 1.1, 1] } }
+  const small = grown(b, .5), legs = shaped(small, { legs: .76, long: b.long ?? .86, wide: 1.16, deep: b.fluff ? .9 : 1.08 }), h = b.head, hair = b.hair > 1 ? 1 + (b.hair - 1)*.5 : b.hair ?? 1.1
+  return { ...legs, ...b.loose < 1.2 && { loose: 1.2 }, hair, plush: b.plush ?? (b.hair ? undefined : .68), ...b.strands && { strands: b.strands*.76 }, young: 1, bone: small.bone*1.12, foot: small.foot*1.14, head: { ...h, jowl: 0, size: h.size*.72, width: 1 + (h.width - 1)*.6, muzzle: Math.min(.3 + h.muzzle*.4, h.muzzle), cheek: .5 + .25*h.cheek, eye: .9, whiskers: .8*(h.whiskers ?? 1), nose: .74*(h.nose ?? 1), slim: .88*(h.slim ?? 1), chin: .3, dome: .8, brow: h.crease ? .75 : .35, ...h.crease && { crease: .5 }, ...h.straight && { straight: .4 }, low: .22, drop: .95*(h.drop ?? 1), set: 1.04*(h.set ?? 1), tilt: (h.tilt ?? .17)*.4, open: [.98, .84] },
+    neck: { ...legs.neck, joint: [legs.neck.joint[0] + .3, legs.neck.joint[1] - 1.3], from: legs.neck.from.map(v => v*1.12), to: legs.neck.to.map(v => v*1.3) },
+    ear: { ...b.ear, length: b.ear.length*.95, width: b.ear.width*.9, apart: b.ear.apart*1.05, out: (b.ear.out ?? .1) + .12, ...b.ear.tuft && { tuft: b.ear.tuft*.4 } }, tail: { ...legs.tail, length: small.tail.length*.8, r: [small.tail.r[0]*1.15, Math.max(.26, small.tail.r[1]*.6)], up: [.25, .7, .95, 1.05, 1.1, 1] } }
 }
 export const ages = { adult: 1, kitten: 1 }
 const young = new Map()
@@ -155,7 +155,7 @@ export function partsOf(b, thicker = 1) {
   const E = ear.length*H, F = ear.width*H, A = ear.apart*W, L = ear.out ?? .1, root = 2.05, lean = .3 + L, u = [-1, .3 + L, .5]
   // A coarse skin would break through a short, wide ear of the usual thickness, so `firm` makes that one thicker.
   const row = (x, up, z, half, thick, cup) => ({ at: [x*A + up*E*lean, y(root) + up*E, zc(z)], across: u, half: half*F, thick, cup })
-  const shell = shellOf([row(2.4, -.8, 3.1, 1.62, 2, .7), row(2.45, .8, 3, 1.66, 1.25, 1), row(2.45, 2.3, 2.95, 1.25, 1, 1.05), row(2.42, 3.6, 2.95, .74 + .35*(ear.round ?? 0), .85, .9), row(2.4, 4.7, 3, .06 + (ear.round ?? 0), .5, .4)], .19*(thicker > 1 ? thicker*(ear.firm ?? 1) : 1)*H, .62)
+  const shell = shellOf([row(2.4, -.8, 3.1, 1.62, 2, .7), row(2.45, .8, 3, 1.66, 1.25, 1), row(2.45, 2.3, 2.95, 1.25, 1, 1.05), row(2.42, 3.6, 2.95, .74 + .35*(ear.round ?? 0), .85, .9), row(2.4, 4.7, 3, .06 + (ear.round ?? 0), .5, .4)], .19*(thicker > 1 ? thicker*(ear.firm ?? 1) : b.young ? 1.5 : 1)*H, .62)
   on(shell, .5, thicker > 1 ? .095 : .085, { region: 'ear', bone: (x, py, z) => {
     const v = py - o[1], w = z - o[2], up = (Math.cos(pitch)*v - Math.sin(pitch)*w - y(root))/E, a = ease(up, .1, 1.1), e = ease(up, 1.6, 3.2)
     return [['Head', 1 - a], ['Ear', a*(1 - e)], ['EarTip', a*e]]

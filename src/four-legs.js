@@ -17,7 +17,7 @@ function surveyor(b, frame, broad = false) {
     const v = y - o[1], w = z - o[2]
     let hy = c*v - s*w, hz = s*v + c*w
     if (region === 'jaw') { const a = hy - frame.jawLocal[1], d = hz - frame.jawLocal[2]; hy = frame.jawLocal[1] + jawC*a - jawS*d; hz = frame.jawLocal[2] + jawS*a + jawC*d }
-    const n = noise(x/2.4/T, y/2.4/T, z/2.4/T)*.7 + noise(x/T + 9, y/T, z/T)*.4, p = { x: x/(7*T), n, fine: noise(x*2.6/T, y*2.6/T + 5, z*2.6/T), at: [x/C, y/C, z/C], face: b.head.size ?? S, long: b.hair ?? 1, broad, inside: 0, trunk: 0, neck: 0, head: 0, ear: 0, arm: 0, thigh: 0, leg: 0, tail: 0, tailAt: 0, inner: 0, throat: 0, socket: 0, brow: 0 }
+    const n = noise(x/2.4/T, y/2.4/T, z/2.4/T)*.7 + noise(x/T + 9, y/T, z/T)*.4, p = { x: x/(7*T), n, fine: noise(x*2.6/T, y*2.6/T + 5, z*2.6/T), at: [x/C, y/C, z/C], face: b.head.size ?? S, long: b.hair ?? 1, young: b.young, broad, inside: 0, trunk: 0, neck: 0, head: 0, ear: 0, arm: 0, thigh: 0, leg: 0, tail: 0, tailAt: 0, inner: 0, throat: 0, socket: 0, brow: 0 }
     const isFore = z > (first + last)/2, limb = isFore ? fore : hind
     p.height = (y - at(z, 2))/(at(z, 1) - at(z, 2))
     p.along = (z - first)/(last - first)
@@ -897,7 +897,8 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   }
   tuft.geometry.setIndex(null)
   // Any pose stays inside this box, so a moving animal is never culled or missed by a ray.
-  const reach = 1.15*Math.max(frame.on([0, 0, frame.zz(19)])[2], b.tail.length - b.tail.base[1])*scale, box = new Box3(new Vector3(-reach, -.1*reach, -reach), new Vector3(reach, kind.lithe ? 4*b.withers*scale : 1.5*Math.max(reach, b.withers*scale), reach))
+  // The fur of a kitten stands further out for its size.
+  const reach = (b.young ? 1.25 : 1.15)*Math.max(frame.on([0, 0, frame.zz(19)])[2], b.tail.length - b.tail.base[1])*scale, box = new Box3(new Vector3(-reach, -.1*reach, -reach), new Vector3(reach, kind.lithe ? 4*b.withers*scale : 1.5*Math.max(reach, b.withers*scale), reach))
   root.traverse(m => { if (m.isSkinnedMesh) { m.boundingBox = box.clone(); m.boundingSphere = box.getBoundingSphere(new Sphere()) } })
 
   const chosen = { ...poses[pose], jaw: mouth }, withers = b.withers*scale

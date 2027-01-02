@@ -13,7 +13,7 @@ import { dog } from '../src/dog.js'
 import { breeds as dogs } from '../src/dog-body.js'
 import { bodySteps } from '../src/four-legs-body.js'
 import { drain } from '../src/steps.js'
-import { faceOf, portraits, profiles, sideOf } from '../tools/cat-face.js'
+import { faceOf, kittens, portraits, profiles, sideOf } from '../tools/cat-face.js'
 
 const light = { detail: 'light' }, kinds = Object.keys(breeds).flatMap(breed => Object.keys(ages).map(age => ({ breed, age })))
 const near = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`)
@@ -242,9 +242,9 @@ test('motions loop without a jump, play in the Studio and stay in the file', asy
 })
 
 test('each measured breed has the face that was read from photographs', () => {
-  for (const [breed, portrait] of Object.entries(portraits)) {
-    const face = faceOf({ breed })
-    for (const [name, want] of Object.entries(portrait)) assert.ok(Math.abs(face[name]/want - 1) < .1, `${breed}: ${name} is ${face[name]}, not ${want}`)
+  for (const [age, set] of Object.entries({ adult: portraits, kitten: kittens })) for (const [breed, portrait] of Object.entries(set)) {
+    const face = faceOf({ breed, age })
+    for (const [name, want] of Object.entries(portrait)) assert.ok(Math.abs(face[name]/want - 1) < .1, `${breed} ${age}: ${name} is ${face[name]}, not ${want}`)
   }
 })
 

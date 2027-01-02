@@ -46,13 +46,14 @@ function stripes(p) {
   const rings = p.leg*band(y/1.9/far + .8*wave + .05*z, .44 + more, .12)*ease(p.knee, .1, .32)*(1 - .85*p.inside)*(.35 + .65*broken)
   const tail = p.tail*Math.max(.8*band(p.tailAt*7.5/far + .3*wave, .45 + .5*more, .14), ease(p.tailAt, .84, .92), .8*ease(p.up, .2, .8))
   const collar = p.neck*(1 - p.trunk*.6)*band((p.hz + .55*p.hy)/3/far + .8*wave/far, .34 + more, .1)*ease(p.hy, -3, -1)*ease(side + .4*p.n, .8, 1.8)
-  const X = side/p.face, Y = p.hy/p.face, Z = p.hz/p.face, line = (d, r) => 1 - ease(Math.abs(d), .5*r, 1.3*r), n = .1*p.n + .04*p.fine
+  const X = side/p.face, Y = p.hy/p.face, Z = p.hz/p.face, slight = p.young ? p.long > 1.5 ? .85 : .6 : 1, line = (d, r) => 1 - ease(Math.abs(d), .5*r*slight, 1.3*r*slight), n = .1*p.n + .04*p.fine
   // A line from (x0, y0) to (x1, y1) as seen from the front.
   const drawn = (x0, y0, x1, y1, r) => { const dx = x1 - x0, dy = y1 - y0, t = clamp(((X - x0)*dx + (Y - y0)*dy)/(dx*dx + dy*dy)); return line(Math.hypot(X - x0 - t*dx, Y - y0 - t*dy) + n, r) }
   // Long hair blurs the fine lines, so there fewer and darker ones run straight from the brow over the crown.
   // Above each eye stands a leg of the M. Between them two pairs of fine lines run up from the brow and back over the crown.
-  const back = ease(5.9 - Z, .2, 1.3), mark = p.long > 2 ? Math.max(drawn(1.95, 1.7, 1.75, 3.2, .17), drawn(1.3, 1.5, 1.2, 3.2, .17), drawn(.72, 1.35, .74, 3.2, .15), drawn(.2, 1.7, .22, 3.2, .13)) : Math.max(drawn(1.7, 1.75, 1.4, 2.75, .25), drawn(1.4, 2.75, .8, 2.1, .22), drawn(.28, 1.6, .32, 3.1, .2), drawn(.8, 1.35, .95, 3.1, .24))
-  const crown = p.long > 2 ? back*Math.max(line(X - .22 + n, .15), line(X - .74 + n, .17), line(X - 1.25 + n, .19), line(X - 1.8 + n, .19))*ease(Y, 2.9, 3.2) : back*Math.max(line(X - .32 + n, .22), line(X - .97 + n, .25), .85*line(X - 1.65 + n, .22))*ease(Y, 2.2, 2.7)
+  // On the small brow of a kitten they are one pair of lines that stand further apart, so that they do not run together.
+  const back = ease(5.9 - Z, .2, 1.3), mark = p.young ? Math.max(drawn(1.75, 1.7, 1.5, 3.4, .42), drawn(.62, 1.3, .7, 3.6, .42)) : p.long > 2 ? Math.max(drawn(1.95, 1.7, 1.75, 3.2, .17), drawn(1.3, 1.5, 1.2, 3.2, .17), drawn(.72, 1.35, .74, 3.2, .15), drawn(.2, 1.7, .22, 3.2, .13)) : Math.max(drawn(1.7, 1.75, 1.4, 2.75, .25), drawn(1.4, 2.75, .8, 2.1, .22), drawn(.28, 1.6, .32, 3.1, .2), drawn(.8, 1.35, .95, 3.1, .24))
+  const crown = p.young ? back*Math.max(line(X - .7 + n, .42), .85*line(X - 1.5 + n, .42))*ease(Y, 2.2, 2.7) : p.long > 2 ? back*Math.max(line(X - .22 + n, .15), line(X - .74 + n, .17), line(X - 1.25 + n, .19), line(X - 1.8 + n, .19))*ease(Y, 2.9, 3.2) : back*Math.max(line(X - .32 + n, .22), line(X - .97 + n, .25), .85*line(X - 1.65 + n, .22))*ease(Y, 2.2, 2.7)
   const brow = p.head*Math.max(mark*ease(Z, 2.5, 3.6), crown)*(1 - ease(X, 2.3, 2.8))*ease(Z, .2, 1.4)*(.75 + .25*ease(noise(x*1.4, y*1.4, z*1.4 + 3), -.3, .1))
   // Two lines from the corner of the eye across the cheek, and a short dark one from the inner corner down beside the nose.
   const cheek = p.head*Math.max(ease(X, 2.1, 2.5)*(1 - ease(Z, 5.3, 5.9))*Math.max(line(Y - .62 + .14*(5.4 - Z) + n, .27), line(Y + .75 - .02*(5.4 - Z) + n, .25), .8*line(Y + 1.75 + n, .22)*ease(4 - Z, 0, 1)), .55*drawn(.78, .55, .6, -.15, .12)*ease(Z, 5.8, 6.6))
@@ -61,7 +62,7 @@ function stripes(p) {
 /** The dark of a Siamese: ears, tail and legs, a stripe down the bridge, a ring round each eye, and the whole muzzle. */
 function points(p) {
   const X = Math.abs(p.at[0])/p.face, Y = p.hy/p.face, Z = p.hz/p.face, n = .1*p.n + .05*p.fine
-  const bridge = (1 - ease(X + n, .4, 1))*(1 - ease(Y + n, 1.3, 2.9))*ease(Y, -1.6, -.9)*ease(Z, 4.6, 5.6), ring = .85*(1 - ease(Math.hypot(X - 1.42, 1.15*(Y - .85), .55*(Z - 6)) + n, .85, 1.5)), muzzle = ease(Z + n + .35*Math.min(0, Y + .8), 6.1, 7.3)*(1 - ease(Y + n, .2, 1.3))
+  const bridge = (1 - ease(X + n, .4, 1))*(1 - ease(Y + n, 1.3, 2.9))*ease(Y, -1.6, -.9)*ease(Z, 4.6, 5.6), ring = .85*(1 - ease(Math.hypot(X - 1.42, 1.15*(Y - .85), .55*(Z - 6)) + n, .85, 1.5)), muzzle = ease(Z + n + .35*Math.min(0, Y + .8) + (p.young ? .8 : 0), 6.1, 7.3)*(1 - ease(Y + n, .2, 1.3))
   // Fine dark lines run up from the bridge and fade out between the ears.
   const lines = .5*Math.max(1 - ease(Math.abs(X - .38 + .4*n), .08, .24), 1 - ease(Math.abs(X - .95 + .4*n), .06, .2))*ease(Y, 1.5, 2.2)*(1 - ease(Z, 5.6, 6))*ease(Z, 2, 4.4)
   return Math.max(p.ear, p.tail*ease(p.tailAt + .05*p.n, -.05, .18), p.leg*(1 - ease(p.knee + .1*p.n, .1, .95)), p.head*Math.max(bridge, ring, muzzle, lines))
