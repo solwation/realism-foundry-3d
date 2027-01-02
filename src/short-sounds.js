@@ -384,10 +384,21 @@ export const shorts = {
     }
   },
   'pony-shuffle'(samples, rate, random, at) {
-    const { tone, noise } = calls(samples, rate, random, at)
-    for (let i = 0; i < 3; i++) {
-      noise(i * .16, .12, 350 + i * 80, .9, .28)
-      tone(i * .16, .1, 95, 60, .18)
+    // A hoof brushes the grass, settles and takes the weight. Spend the
+    // same random draws as the former three taps so later cues keep time.
+    const offset = Math.round(at * rate), plant = .12 + .12 * random()
+    const weight = new Filter(rate, 'bandpass', 128 + 90 * random(), 1.8)
+    const grass = new Filter(rate, 'bandpass', 670 + 570 * random(), 1.15)
+    const earth = new Filter(rate, 'lowpass', 820, .85)
+    const lift = .22 + .37 * random()
+    for (let i = 0; i < 3 * Math.round(.12 * rate) - 4; i++) {
+      const t = i / rate, u = t / plant, dt = t - plant
+      const scrape = smooth(1 - Math.abs(u - lift) / .28) + .64 * smooth(1 - Math.abs(u - .9) / .36)
+      const load = smooth(dt / .011) * Math.exp(-Math.max(0, dt) / .074)
+      const grain = 2 * random() - 1
+      const hoof = .75 * weight.step(grain) + .27 * earth.step(grain)
+      const blades = grass.step(grain) * (.115 * scrape + .084 * load)
+      samples[offset + i] += (blades + hoof * load) * smooth((.36 - t) / .034)
     }
   },
   'pony-tear'(samples, rate, random, at) {

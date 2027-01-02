@@ -416,6 +416,22 @@ test('air overlaps between three distinct duck wing strokes', () => {
   }
 })
 
+test('one hoof takes the weight after a variable brush through grass', () => {
+  const times = []
+  for (let seed = 1; seed <= 16; seed++) {
+    const { channels: [x], rate } = sound('pony-shuffle', {}, seed)
+    const frame = rate / 100
+    assert.equal(x.length, rate / 2)
+    const levels = Array.from({ length: 50 }, (_, i) => loud(x.subarray(i * frame, (i + 1) * frame)))
+    const peak = Math.max(...levels), at = levels.indexOf(peak)
+    assert.ok(at >= 12 && at <= 27)
+    assert.ok(Math.max(...levels.slice(0, at - 5)) > .06 * peak)
+    assert.ok(levels.every((v, i) => Math.abs(i - at) < 10 || v < .5 * peak))
+    times.push(at)
+  }
+  assert.ok(Math.max(...times) - Math.min(...times) >= 7)
+})
+
 test('ducks fade between calls and splash only on the first wing beats', () => {
   // Upper bounds from Lunden at 24 kHz in Chromium 161, averaged over seeds 1–16.
   for (const [kind, options, rms, peak] of [
