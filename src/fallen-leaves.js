@@ -29,8 +29,8 @@ function thinned(line, near) {
   return at ? [...thinned(line.slice(0, at + 1), near).slice(0, -1), ...thinned(line.slice(at), near)] : [a, b]
 }
 
-/** A dry leaf of one metre on the ground, with its stalk towards −X. Its halves fold up or down and its tip curls. */
-function leafShape(kind, variant, detail) {
+/** A dry leaf of one metre on the ground, with its stalk towards −X, as a geometry. Its halves fold up or down and its tip curls. `variant` is 0, 1 or 2. */
+export function leafShape(kind, variant, detail) {
   const level = levels[detail], { curl, stalk } = leafKinds[kind], next = random(kinds.indexOf(kind)*31 + variant*7 + 5)
   const way = [1, -1, 1][variant], fold = way*curl*(.17 + .17*next())*[1, .8, .35][variant], roll = way*curl*(.08 + .14*next()), twist = .3*curl*(next() - .5)
   const P = [], U = [], I = [], at = kinds.indexOf(kind), u0 = at % across/across, v0 = floor(at/across)/2
@@ -67,8 +67,8 @@ function leafShape(kind, variant, detail) {
   return g
 }
 
-/** Veins, blotches and dry edges for all kinds, almost white. Each leaf gives its own colour. */
-function leafPicture() {
+/** Veins, blotches and dry edges for all kinds, almost white. Each leaf gives its own colour. A texture for `leafShape`. */
+export function leafPicture() {
   const wide = cell*across, tall = cell*2, out = new Uint8Array(wide*tall*4)
   kinds.forEach((kind, n) => {
     const { veins, edge } = halves[kind], ox = n % across*cell, oy = floor(n/across)*cell
@@ -108,9 +108,14 @@ function leafAt(names, total, mixture, age, r) {
   let left = r()*total, kind = names[0]
   for (const name of names) { kind = name; if ((left -= mixture[name]) < 0) break }
   const { long, fresh, old } = leafKinds[kind], variant = floor(r()*variants), size = long*(.72 + .5*r()), turn = 2*PI*r(), lean = .5*(r() - .5)*r(), rank = r()
-  dye.setHex(fresh[floor(r()*fresh.length)]).lerp(worn.setHex(old[floor(r()*old.length)]), smooth(.15, .85, age*1.3 - .15 + .6*(r() - .5))).multiplyScalar(.85 + .3*r())
-  return { kind, variant, size, turn, lean, rank, colour: [dye.r, dye.g, dye.b] }
+  dye.setHex(fresh[floor(r()*fresh.length)]); worn.setHex(old[floor(r()*old.length)])
+  const late = r(), light = .85 + .3*r(), both = [dye, worn].map(c => c.toArray().map(v => v*light)), t = browned(age, late)
+  return { kind, variant, size, turn, lean, rank, late, fresh: both[0], old: both[1], colour: both[0].map((v, i) => lerp(v, both[1][i], t)) }
 }
+/** How brown a leaf is at an age. `late` is its own number: 1 turns first. */
+const browned = (age, late) => smooth(.15, .85, age*1.3 - .15 + .6*(late - .5))
+/** They gather in drifts, with the ground showing between them. */
+const drift = (px, pz, seed) => clamp(.72 + .9*noise(px*1.7, pz*1.7, seed + 5))
 /** Leaves on top of each other lie higher. Its middle is over (px, pz). */
 function matrixOf(leaf, px, y, pz) {
   const s = leaf.size
@@ -142,6 +147,21 @@ export function fallenLeaves({ size = 1, detail = 'full', ...rest } = {}) {
   leaves.name = 'Leaves'; leaves.castShadow = leaves.receiveShadow = true
   root.name = 'FallenLeaves'; root.add(leaves)
   return { root, leaves, places, dispose() { g.dispose(); leaves.material.map.dispose(); leaves.material.dispose() } }
+}
+
+/**
+ * The leaves of a square with its corner at the origin, for an engine that draws them itself. Each has its `kind` and `variant` for
+ * `leafShape`, the `matrix` that lays that shape down, its middle `x`, `z`, its colour `fresh` and `old` in linear light and `late`.
+ * A leaf lies where the ground is covered more than `cover`, and its colour is `fresh` to `old` at smoothstep(.15, .85, 1.3 age − .15 + .6 (late − .5)).
+ */
+export function leafSquare({ size = 2, ...rest } = {}) {
+  if (!Number.isFinite(size) || size < .5 || size > 4) throw RangeError('Invalid size: ' + size)
+  const { mixture, age, density, seed } = checked(rest), names = Object.keys(mixture), total = names.reduce((t, n) => t + mixture[n], 0), r = random(seed*7907 + 3), leaves = []
+  for (let k = ceil(size*size*full*density); k > 0; k--) {
+    const px = size*r(), pz = size*r(), there = r(), leaf = leafAt(names, total, mixture, age, r), some = drift(px, pz, seed), cover = some ? there/some : 1
+    if (cover < 1) leaves.push({ ...leaf, x: px, z: pz, cover, matrix: matrixOf(leaf, px, .012*cover*leaf.rank, pz).clone() })
+  }
+  return leaves
 }
 
 /**
@@ -201,8 +221,7 @@ export function leafField({ where = () => 1, ground = () => 0, near = 2.5, mid =
     let low = Infinity, high = -Infinity
     for (let k = 0; k < most; k++) {
       const px = i + r(), pz = j + r(), there = r(), leaf = leafAt(names, total, mixture, age, r), cover = clamp(where(px, pz))
-      // They gather in drifts, with the ground showing between them.
-      if (there >= cover*clamp(.72 + .9*noise(px*1.7, pz*1.7, seed + 5))) continue
+      if (there >= cover*drift(px, pz, seed)) continue
       const y = ground(px, pz)
       if (!Number.isFinite(y)) continue
       low = min(low, y); high = max(high, y)

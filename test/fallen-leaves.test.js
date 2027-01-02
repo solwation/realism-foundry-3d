@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, PerspectiveCamera } from 'three'
-import { fallenLeaves, leafField, leafKinds } from '../src/fallen-leaves.js'
+import { fallenLeaves, leafField, leafKinds, leafPicture, leafShape, leafSquare } from '../src/fallen-leaves.js'
 
 const names = Object.keys(leafKinds), box = o => new Box3().setFromObject(o, true)
 const camera = (x = 0, z = 0, down = .5) => { const c = new PerspectiveCamera(70, 1.6, .1, 100); c.position.set(x, 1.65, z); c.rotation.x = -down; return c }
@@ -55,6 +55,21 @@ test('a field can be laid over several pictures', () => {
   for (let k = 0; k < 8; k++) slow.update(c)
   assert.deepEqual(slow.cost(), whole.cost())
   assert.throws(() => leafField({ lay: 0 }), RangeError)
+})
+
+test('a square gives another engine the same leaves', () => {
+  const leaves = leafSquare({ size: 2, seed: 3 }), smooth = x => { const t = Math.min(1, Math.max(0, (x - .15)/.7)); return t*t*(3 - 2*t) }
+  assert.ok(leaves.length > 150 && leaves.length <= 360, leaves.length)
+  assert.deepEqual(leafSquare({ size: 2, seed: 3 }), leaves)
+  for (const l of leaves) {
+    assert.ok(l.x >= 0 && l.x < 2 && l.z >= 0 && l.z < 2 && l.cover >= 0 && l.cover < 1)
+    const t = smooth(1.3*.4 - .15 + .6*(l.late - .5))
+    l.colour.forEach((v, i) => assert.ok(Math.abs(v - (l.fresh[i] + (l.old[i] - l.fresh[i])*t)) < 1e-9))
+    const g = leafShape(l.kind, l.variant, 'light').applyMatrix4(l.matrix); g.computeBoundingBox()
+    assert.ok(g.boundingBox.min.y > -.02 && g.boundingBox.max.y < .09)
+  }
+  assert.equal(leafPicture().image.width, 512)
+  assert.throws(() => leafSquare({ size: 9 }), RangeError); assert.throws(() => leafSquare({ length: 1 }), RangeError)
 })
 
 test('a field gets older without moving a leaf', () => {

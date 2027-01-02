@@ -6164,6 +6164,10 @@ field.update(camera)
 - The same seed gives the same leaves when the camera comes back. `refresh({ age })` asks `where` again and may change
   how brown they are. The field casts no shadows. `cost()` gives the triangles and draws now.
 
+For an engine that draws the leaves itself, `leafSquare({ size })` lists the leaves of a square: kind, variant, matrix, fresh and old
+colour, and how much of the ground must be covered before each one lies there. `leafShape(kind, variant, detail)` is its geometry and
+`leafPicture()` the texture.
+
 The field is three draws for any mixture. Making it takes about 0.05 s, the first picture 0.1 s, and a picture
 after a metre's walk 5 ms, in Node on a virtual machine. Sizes, colours and how close they lie are estimates, not measured.
 Nothing moves them yet: neither feet nor wind.
