@@ -6,7 +6,7 @@ const table = text => new Map(text.trim().split('\n').map(line => line.split(' =
 /** English = Swedish. {0} and {1} stand for what is filled in. */
 export const phrases = table(`
 Sounds and voices = Ljud och röster
-Audio = Ljud
+Sounds = Ljud
 Could not prepare sound. = Det gick inte att skapa ljudet.
 Preparing sound… = Skapar ljud…
 Seed = Frö
