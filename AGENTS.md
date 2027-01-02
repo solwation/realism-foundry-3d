@@ -1,5 +1,21 @@
 # Agent entry point
 
+**Aim for realism across the whole library.** Every sound, voice and 3D model
+should sound, look and move like its real-world counterpart in use. Apply this
+goal to new work, changes and reviews of existing assets.
+
+- Compare sounds with public recordings of the same source and action. Listen
+  at matched levels, both in isolation and at the intended distance. Check
+  timbre, timing, natural variation and how the sound follows movement.
+- Compare models with public measurements, photos and footage. Check scale,
+  shape, material response, contact and motion up close and at the intended
+  viewing distance.
+- Cite the references and follow [PROVENANCE.md](PROVENANCE.md). Public access
+  alone does not grant permission to redistribute a recording or image.
+  Show comparable before and after examples for changes. Report what you
+  heard or saw separately from measurements and automated checks. Say what
+  remains unverified.
+
 **One shared model per thing.** Foundry merges the best parts of the models that
 projects already have into one generator and improves it. New models start here
 too, never in a project. Never add a parallel or
