@@ -73,6 +73,11 @@ async function use(path) {
       while (!(step = steps.next()).done) turns++
       if (turns < 10 || !modules.find(m => m.surfaceGeometry).surfaceGeometry(step.value.form).attributes.uv) throw Error('Expected a hat fitted in steps')
     }
+    const made = modules.find(m => m.soundSheet)
+    if (made) {
+      const { channels: [cork], rate } = made.sound('cork', {}, 3), { shots } = made.soundSheet([['ice', 2]])
+      if (cork.length !== Math.round(rate * .3) || !cork.some(x => Math.abs(x) > .01) || shots.ice.length !== 2) throw Error('Wrong sound')
+    }
     const voices = modules.find(m => m.createVoicePlayer)
     if (voices) {
       const { shapeVoice } = modules.find(m => m.shapeVoice), take = Float32Array.from({ length: 4800 }, (_, i) => Math.sin(i / 30) * .3)

@@ -435,6 +435,44 @@ size and pace together.
 `voice-shape.js` has the same settings as plain numbers, for tools and export:
 `shapeVoice(samples, sampleRate, { pitch: 3 })` returns new samples, and `voiceSettings` holds the bounds for sliders.
 
+## Sounds
+
+Sync `sounds` for sounds that are made from settings and a seed: no recordings, no download and no Three.js. The same
+settings and seed give the same samples in a browser, a test and a file.
+
+```js
+import { sound, sounds } from './realism-foundry-3d/sounds.js'
+
+const { channels, rate, loop } = sound('pour', { vessel: 'bottle', seconds: 4 }, 7)
+const buffer = audioContext.createBuffer(channels.length, channels[0].length, rate)
+channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
+```
+
+| Sound | Settings | What is heard |
+| --- | --- | --- |
+| `pour` | `vessel` tap, can, bottle or measure, `seconds` 0.3–60, `fizz` | a drink poured, higher as the glass fills. A can and a bottle glug. Then a full glass, to loop if the stream goes on |
+| `fizz` | `amount` 0.2–2 | the head of a beer as it settles |
+| `rinse` | `seconds` 0.2–5 | spray inside an upturned glass |
+| `murmur` | `people` 1–12, `seconds` 5–60, `laughter` | a full room, too far off to be understood. Stereo loop |
+| `glasses` | | glasses that touch now and then, far off. Stereo loop |
+| `weather` | `rain` 0–1, `wind` 0–1 | rain on a window and the wind in its frame. Loop |
+| `grind`, `espresso`, `milk-steam` | `seconds` | the machines of a coffee bar |
+| `bell` | `note` 1000–3000 Hz | a small brass bell on a counter |
+| `woof` | `pitch` 0.7–1.4 | one bark of a dog |
+| `step`, `creak`, `door`, `tick` | | a sole on a wooden floor, a sprung seat, the street door, a small clock |
+| `glass`, `vessel`, `clink`, `ice`, `spoon`, `shake` | | a glass or a can set down, two glasses together, ice, a bar spoon, one stroke of a shaker |
+| `cap-pop`, `tab-hiss`, `cork`, `sigh`, `stopper` | | a bottle or a can opened, a cork drawn, a sparkling wine opened quietly, a decanter's stopper |
+| `lever-open`, `lever-close`, `fridge-open`, `fridge-shut`, `lift-bottle`, `lift-can` | | a tap's lever, a fridge, and a bottle or can taken out of it |
+
+`sounds` holds the bounds and defaults of every setting, for sliders. An unknown name or a number out of bounds throws.
+
+- **Many short sounds.** `soundSheet([['step', 4], ['ice', 3]], seed)` puts them in one buffer, each take a little
+  different. `shots.step[0]` is where the first lies and how long it is, in seconds, for `source.start(0, at, seconds)`.
+- **Without a stall.** A murmur takes some 0.2 seconds to make on a desktop computer. `soundSteps` and `soundSheetSteps` are generators
+  that pause wherever `spent()` says so. Call `next()` for a few milliseconds at a time.
+- **The host's own.** Where a sound comes from, when it is heard, how loud it is, and mute. The levels in the samples are
+  not evened out between sounds, so give each its own gain.
+
 Check the rights to each voice, dataset and output before sharing. The
 [license](LICENSE) covers this project's own contributions. See
 [provenance](PROVENANCE.md) and [instructions for coding assistants](AGENTS.md).

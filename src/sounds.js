@@ -1,0 +1,351 @@
+import { doorShut, shorts } from './short-sounds.js'
+import { chunk, cyclic, each, Filter, glug, lerp, ring, room, seeded, smooth, soften, TAU } from './sound-parts.js'
+import { drain, never } from './steps.js'
+
+// Synthesised sounds from settings and a seed. The same settings and seed always give the same samples. The host decides
+// where a sound comes from, when it is heard and how loud. Nothing here needs Web Audio, a network or a recording.
+
+export { doorShut, seeded }
+/** Samples per second of sounds close by, and of a room or weather, which hold nothing higher. */
+const near = 24000, far = 12000
+
+const between = (min, max, usual, unit) => ({ min, max, default: usual, unit })
+const short = (length, settings = {}) => ({ length, rate: near, settings })
+const running = (usual, max) => ({ length: null, rate: near, settings: { seconds: between(.5, max, usual, 's') } })
+
+/** Every sound, with its settings. `length` is in seconds, and `null` where a setting decides it. `loops` may go round for ever. */
+export const sounds = {
+  /** A drink poured: the stream, its glugs and the glass that fills. */
+  pour: {
+    length: null, rate: near, loops: true,
+    settings: {
+      /** A tap streams, a can or a bottle glugs, and a measure of spirit is a thin stream. */
+      vessel: { choices: ['tap', 'can', 'bottle', 'measure'], default: 'tap' },
+      /** Until the glass is full. A full glass follows, to loop if the stream goes on. */
+      seconds: between(.3, 60, 3, 's'),
+      /** Whether the drink is carbonated. */
+      fizz: { choices: [false, true], default: true }
+    }
+  },
+  /** The head of a beer as it settles. */
+  fizz: { length: 3.6, rate: near, settings: { amount: between(.2, 2, 1, 'ratio') } },
+  /** Fine spray inside an upturned glass. */
+  rinse: { length: null, rate: near, settings: { seconds: between(.2, 5, .6, 's') } },
+  /** A room full of people too far off to be understood. In stereo. */
+  murmur: {
+    length: null, rate: far, loops: true,
+    settings: {
+      people: { ...between(1, 12, 8, 'people'), step: 1 },
+      /** Under some 20 seconds one hears that it comes back. */
+      seconds: between(5, 60, 26, 's'),
+      /** Somebody laughs now and then. */
+      laughter: { choices: [false, true], default: true }
+    }
+  },
+  /** Glasses that touch now and then, far off in a room. In stereo. */
+  glasses: { length: 37.3, rate: far, loops: true, settings: {} },
+  /** Rain on a window, and the wind in its frame. */
+  weather: {
+    length: 23, rate: far, loops: true,
+    settings: {
+      /** From none, by drizzle at .25, to a downpour. */
+      rain: between(0, 1, .6, 'ratio'),
+      wind: between(0, 1, .3, 'ratio')
+    }
+  },
+  step: short(.24), glass: short(.2), vessel: short(.22), 'lever-open': short(.3), 'lever-close': short(.34),
+  'cap-pop': short(.24), 'tab-hiss': short(.32), creak: short(.34), door: short(1.1),
+  'fridge-open': short(.6), 'fridge-shut': short(.5), 'lift-bottle': short(.3), 'lift-can': short(.2),
+  clink: short(.34), stopper: short(.2), ice: short(.24), cork: short(.3), sigh: short(.7), shake: short(.16), spoon: short(.14),
+  bell: short(1.6, { note: between(1000, 3000, 2090, 'Hz') }),
+  woof: short(.3, { pitch: between(.7, 1.4, 1, 'ratio') }),
+  tick: short(.09), grind: running(1.9, 15), espresso: running(3.2, 40), 'milk-steam': running(2.8, 30)
+}
+
+/** The settings of a sound with the defaults filled in. Throws for an unknown sound, name or choice and for a number out of bounds. */
+export function soundRecipe(kind, options = {}) {
+  if (!Object.hasOwn(sounds, kind)) throw Error('Unknown sound: ' + kind)
+  const { settings } = sounds[kind]
+  for (const name of Object.keys(options)) if (!Object.hasOwn(settings, name)) throw Error(`Unknown setting for ${kind}: ${name}`)
+  return Object.fromEntries(Object.entries(settings).map(([name, { min, max, step, choices, default: usual }]) => {
+    const value = options[name] ?? usual
+    if (choices) { if (!choices.includes(value)) throw Error(`${name} must be one of ${choices.join(', ')}`) }
+    else if (typeof value !== 'number' || !(value >= min && value <= max) || (step && value % step)) throw Error(`${name} must be ${step ? 'a whole number ' : ''}from ${min} to ${max}`)
+    return [name, value]
+  }))
+}
+
+/** Hiss at `level(t)` and `pops(t)` small bubbles a second, from one second to another. */
+function* bubbles(samples, rate, random, from, to, level, pops, spent) {
+  const hiss = new Filter(rate, 'bandpass', 2600, .8), end = Math.min(samples.length, Math.round(to * rate))
+  for (let i = Math.round(from * rate); i < end; i++) {
+    samples[i] += hiss.step(random() * 2 - 1) * level(i / rate)
+    if (i % chunk === chunk - 1 && spent()) yield
+  }
+  for (let at = from, popped = 0; ; popped++) {
+    at += -Math.log(1 - random()) / Math.max(.5, pops(at))
+    if (at >= to - .01) break
+    const size = .004 + random() * .01
+    ring(samples, rate, at, 1400 + random() * 3000, .0012 + size * .08, size)
+    if (popped % 16 === 15 && spent()) yield
+  }
+}
+
+// How long a full glass is heard before it loops, and how long the two ends lie over each other, in seconds.
+const full = 1.2, seam = .06
+
+const makers = {
+  *pour({ vessel, seconds, fizz }, random, rate, spent) {
+    const loopStart = seconds + seam, loopEnd = loopStart + full, samples = new Float32Array(Math.round(loopEnd * rate))
+    const fill = t => Math.min(1, t / seconds), glugs = vessel !== 'tap', thin = vessel === 'measure'
+    // The stream swells after every glug.
+    const surge = new Float32Array(samples.length)
+    if (glugs) {
+      const [low, high, perSecond] = thin ? [380, 620, 3] : vessel === 'bottle' ? [150, 290, 4.5] : [185, 350, 5.5]
+      for (let at = .05 + random() * .06; at < loopEnd - .08; at += (.78 + random() * .44) / perSecond) {
+        const hz = lerp(low, high, fill(at)) * (.94 + random() * .12)
+        glug(samples, rate, at, hz, (thin ? .1 : .34) * (.8 + random() * .4), .032 + random() * .016)
+        const offset = Math.round(at * rate)
+        for (let i = 0; i < .3 * rate && offset + i < surge.length; i++) {
+          const t = i / rate
+          surge[offset + i] += (1 - Math.exp(-t / .02)) * Math.exp(-t / .09)
+        }
+        if (spent()) yield
+      }
+    }
+    // The splash, and the air in the glass, which rings higher as it shrinks. Water stays below some 2.5 kHz.
+    const splash = new Filter(rate), cavity = new Filter(rate), body = new Filter(rate, 'lowpass', 700, .6)
+    const wet = new Filter(rate, 'lowpass', 2400), wetter = new Filter(rate, 'lowpass', 2400)
+    const drift = random() * TAU
+    yield* each(samples.length, i => {
+      const t = i / rate, p = fill(t)
+      if (i % 64 === 0) {
+        const higher = thin ? 1.7 : 1
+        splash.set('bandpass', higher * lerp(430, 1000, p), .9)
+        cavity.set('bandpass', higher * lerp(330, 820, p), 6)
+      }
+      const x = random() * 2 - 1
+      const flow = glugs ? .45 + .75 * Math.min(1, surge[i]) : 1 + .05 * Math.sin(TAU * 1.3 * t + drift) + .03 * Math.sin(TAU * 2.9 * t)
+      const water = .11 * splash.step(x) + .05 * cavity.step(x) + (glugs ? .05 : .08) * body.step(x)
+      samples[i] += smooth(t / .12) * flow * (thin ? .7 : glugs ? 1 : 1.8) * wetter.step(wet.step(water))
+    }, spent)
+    if (fizz) yield* bubbles(samples, rate, random, .1, loopEnd, t => lerp(.008, .03, fill(t)), t => lerp(15, 55, fill(t)), spent)
+    yield* soften(samples, rate, spent)
+    // The end fades into what comes before the loop, so the loop has no seam.
+    const fade = Math.round(seam * rate), end = samples.length, start = Math.round(loopStart * rate)
+    for (let i = 0; i < fade; i++) {
+      const w = i / fade * Math.PI / 2
+      samples[end - fade + i] = samples[end - fade + i] * Math.cos(w) + samples[start - fade + i] * Math.sin(w)
+    }
+    return { channels: [samples], loop: [loopStart, loopEnd] }
+  },
+
+  *fizz({ amount }, random, rate, spent) {
+    const seconds = sounds.fizz.length, samples = new Float32Array(Math.round(seconds * rate))
+    yield* bubbles(samples, rate, random, 0, seconds, t => amount * .03 * Math.exp(-t / .9), t => amount * 55 * Math.exp(-t / 1.1), spent)
+    yield* soften(samples, rate, spent)
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / rate
+      samples[i] *= smooth(t / .06) * smooth((seconds - t) / .5)
+    }
+    return { channels: [samples] }
+  },
+
+  *rinse({ seconds }, random, rate, spent) {
+    // The water off the glass as it is lifted.
+    const tail = .15, samples = new Float32Array(Math.round((seconds + tail) * rate))
+    const spray = new Filter(rate, 'bandpass', 3200, .7), glass = new Filter(rate, 'bandpass', 1100, 3), spatter = new Filter(rate, 'lowpass', 1600)
+    const drift = random() * TAU
+    yield* each(samples.length, i => {
+      const t = i / rate, envelope = smooth(t / .03) * smooth((seconds + .02 - t) / tail)
+      const x = random() * 2 - 1, wobble = 1 + .08 * Math.sin(TAU * 7 * t + drift)
+      samples[i] = envelope * wobble * (.07 * spray.step(x) + .035 * glass.step(x) + .03 * spatter.step(random() * 2 - 1))
+    }, spent)
+    yield* soften(samples, rate, spent)
+    return { channels: [samples] }
+  },
+
+  *murmur({ people, seconds, laughter }, random, rate, spent) {
+    const n = Math.round(seconds * rate), out = [new Float32Array(n), new Float32Array(n)], guests = []
+    for (let g = 0; g < people; g++) {
+      const woman = g % 2 === 1, pan = (people > 1 ? g / (people - 1) : .5) * 1.5 - .75 + (random() - .5) * .2, close = .55 + random() * .45
+      const voice = {
+        base: woman ? 180 + random() * 50 : 98 + random() * 36, formant: woman ? 1.16 : 1,
+        left: close * Math.cos((pan + 1) * Math.PI / 4), right: close * Math.sin((pan + 1) * Math.PI / 4),
+        phase: 0, f1: 500, f2: 1400, y: new Float64Array(4)
+      }
+      guests.push(voice)
+      const offset = Math.floor(random() * n)
+      for (let at = 0; at < n - .8 * rate;) {
+        const phrase = Math.min(Math.floor((1.2 + random() * 2.6) * rate), n - Math.floor(.4 * rate) - at)
+        yield* babble(out, rate, voice, random, offset + at, phrase, false, spent)
+        at += phrase + Math.floor((random() < .25 ? 2.5 + random() * 4 : .3 + random() * 1.4) * rate)
+      }
+    }
+    if (laughter) for (let at = random() * 4; at < seconds - 1; at += 6 + random() * 8) {
+      yield* babble(out, rate, guests[Math.floor(random() * guests.length)], random, Math.floor(at * rate), Math.floor((.6 + random() * .45) * rate), true, spent)
+    }
+    // Far off, in a soft room, and slowly louder and quieter.
+    const swell = random() * TAU
+    for (const [c, channel] of out.entries()) {
+      const high = new Filter(rate, 'highpass', 140), low = new Filter(rate, 'lowpass', 1700, .6), lower = new Filter(rate, 'lowpass', 2600)
+      yield* cyclic(channel, rate, x => lower.step(low.step(high.step(x))), .1, spent)
+      yield* each(n, i => { channel[i] *= .85 + .15 * Math.sin(TAU * i / n + swell) }, spent)
+      const walls = room(rate, c ? [31.7, 37.9, 42.3, 46.1] : [29.7, 35.3, 40.9, 44.3], .8, .35), dry = channel.slice()
+      yield* cyclic(channel, rate, walls, 2, spent)
+      yield* each(n, i => { channel[i] = .55 * dry[i] + 1.4 * channel[i] }, spent)
+    }
+    // Always as loud, unless a laugh would then stand out too much.
+    let energy = 0, peak = 0
+    for (const channel of out) yield* each(n, i => {
+      const x = channel[i]
+      energy += x * x
+      peak = Math.max(peak, Math.abs(x))
+    }, spent)
+    const gain = Math.min(.06 / (Math.sqrt(energy / (2 * n)) || 1), .45 / (peak || 1))
+    for (const channel of out) yield* each(n, i => { channel[i] *= gain }, spent)
+    return { channels: out }
+  },
+
+  *glasses(_, random, rate, spent) {
+    const n = Math.round(sounds.glasses.length * rate), out = [new Float32Array(n), new Float32Array(n)]
+    for (const at of [3.51, 17.2, 29.4]) {
+      const pan = random()
+      for (const nudge of [0, .12]) {
+        const tone = 1300 + (random() - .5) * 240
+        for (const [c, channel] of out.entries()) {
+          const side = c ? pan : 1 - pan
+          ring(channel, rate, at + nudge, tone, .09, .22 * side, .002)
+          ring(channel, rate, at + nudge, tone * 2.63, .038, .09 * side, .002)
+        }
+        if (spent()) yield
+      }
+    }
+    return { channels: out }
+  },
+
+  *weather({ rain, wind }, random, rate, spent) {
+    const seconds = sounds.weather.length, samples = new Float32Array(seconds * rate)
+    // Drops on the glass: more of them in harder rain, and larger.
+    if (rain) for (let at = random() / 40; at < seconds; at += (.1 + random() * 1.8) / (20 + 80 * rain)) {
+      const drop = new Filter(rate, 'bandpass', 750 + 1800 * random(), 2 + 3 * random())
+      const start = Math.floor(at * rate), decay = .003 + random() * .009, size = (.1 + .55 * random() ** 2) * Math.sqrt(rain)
+      for (let i = 0; i < rate * decay * 6; i++) samples[(start + i) % samples.length] += size * drop.step(random() * 2 - 1) * Math.exp(-i / (rate * decay))
+      if (spent()) yield
+    }
+    // The spray far off, and the wind in uneven gusts. All of it meets itself at the seam.
+    const air = new Filter(rate, 'bandpass', 240, 1.3), phase = random() * TAU
+    let gust = 0
+    yield* each(samples.length, i => {
+      if (i % 48 === 0) {
+        const t = TAU * i / samples.length
+        gust = .55 + .3 * Math.sin(4 * t + phase) + .15 * Math.sin(7 * t)
+        air.set('bandpass', 165 + 205 * gust, 1.3)
+      }
+      const spray = rain * .085 * (random() * 2 - 1)
+      samples[i] += spray + wind ** 2 * .52 * gust * air.step(random() * 2 - 1)
+    }, spent)
+    const glass = new Filter(rate, 'lowpass', 1850)
+    yield* cyclic(samples, rate, x => glass.step(x), .03, spent)
+    return { channels: [samples] }
+  }
+}
+
+// Tables keep the many voices free of sines. A round pulse of the throat over 40% of its time, and a syllable's swell and fall.
+const table = 1024
+const pulse = Float32Array.from({ length: table }, (_, i) => (i < .4 * table ? (1 - Math.cos(TAU * i / (.4 * table))) / 2 : 0) - .2)
+const syllables = Float32Array.from({ length: table + 1 }, (_, i) => Math.sin(Math.PI * i / table) ** 1.5)
+
+/** A phrase that means nothing, or a laugh, from sample `start` and round the end of the loop. */
+function* babble([left, right], rate, voice, random, start, length, laugh, spent) {
+  const n = left.length, r1 = Math.exp(-Math.PI * 110 / rate), r2 = Math.exp(-Math.PI * 150 / rate), y = voice.y
+  for (let i = 0, beat = 0; i < length; beat++) {
+    const syllable = Math.floor((laugh ? .15 : .11 + random() * .16) * rate)
+    const f1 = (laugh ? 760 : 300 + random() * 430) * voice.formant, f2 = (laugh ? 1250 : 900 + random() * 1150) * voice.formant
+    const stress = laugh ? 1 - beat * .08 : .5 + random() * .5, accent = laugh ? 1.45 * (1 - beat * .04) : 1 + (random() - .5) * .16
+    const breath = laugh ? .5 : random() < .4 ? .25 : 0, from1 = voice.f1, from2 = voice.f2, fade = Math.exp(-1 / (.18 * syllable))
+    let c1 = 0, c2 = 0, air = breath
+    for (let j = 0; j < syllable && i + j < length; j++) {
+      const s = j / syllable
+      if (j % 32 === 0) {
+        // From the last vowel to this one.
+        const glide = smooth(s / .35)
+        voice.f1 = lerp(from1, f1, glide)
+        voice.f2 = lerp(from2, f2, glide)
+        c1 = 2 * r1 * Math.cos(TAU * voice.f1 / rate)
+        c2 = 2 * r2 * Math.cos(TAU * voice.f2 / rate)
+      }
+      voice.phase += voice.base * accent * (laugh ? 1 : lerp(1.1, .88, (i + j) / length)) / rate
+      if (voice.phase >= 1) voice.phase -= 1
+      // A consonant, or the h of a laugh, begins with breath.
+      let x = pulse[Math.floor(voice.phase * table)]
+      if (breath) {
+        x += air * (random() * 2 - 1)
+        air *= fade
+      }
+      const y1 = (1 - r1) * x + c1 * y[0] - r1 * r1 * y[1], y2 = (1 - r2) * x + c2 * y[2] - r2 * r2 * y[3]
+      y[1] = y[0]; y[0] = y1; y[3] = y[2]; y[2] = y2
+      const v = syllables[Math.floor(s * table)] * stress * (y1 + .5 * y2), at = (start + i + j) % n
+      left[at] += v * voice.left
+      right[at] += v * voice.right
+    }
+    i += syllable + (laugh ? Math.floor(.06 * rate) : 0)
+    if (spent()) yield
+  }
+}
+
+/** Silence after each sound of a sheet, in seconds. */
+const gap = .03
+
+/**
+ * Several short sounds after one another in one buffer: `list` is `[kind, takes, options]` for each. Every take is a little
+ * different. `shots[kind]` holds `[start, length]` in seconds for each, to play from the buffer. It pauses wherever
+ * `spent()` says that the time is up.
+ */
+export function* soundSheetSteps(list, seed = 1, spent = never) {
+  const random = seeded(seed), shots = {}, plan = []
+  let length = gap
+  for (const [kind, takes = 1, options] of list) {
+    const recipe = soundRecipe(kind, options), seconds = recipe.seconds ?? sounds[kind].length
+    if (!Object.hasOwn(shorts, kind)) throw Error('Not a short sound: ' + kind)
+    if (Object.hasOwn(shots, kind)) throw Error('Twice in the list: ' + kind)
+    if (!Number.isInteger(takes) || takes < 1) throw Error('takes must be a whole number from 1')
+    shots[kind] = []
+    for (let i = 0; i < takes; i++) {
+      shots[kind].push([length, seconds])
+      plan.push({ kind, recipe, at: length, seconds })
+      length += seconds + gap
+    }
+  }
+  const rate = near, samples = new Float32Array(Math.round(length * rate)), vary = () => .92 + random() * .16
+  for (const { kind, recipe, at } of plan) {
+    shorts[kind](samples, rate, random, at, vary, recipe)
+    if (spent()) yield
+  }
+  yield* soften(samples, rate, spent)
+  // Each ends in silence, so that a cut never clicks.
+  for (const { at, seconds } of plan) {
+    const end = Math.min(samples.length, Math.round((at + seconds + gap) * rate))
+    for (let i = Math.round(at * rate); i < end; i++) samples[i] *= smooth((at + seconds - i / rate) / .06)
+    if (spent()) yield
+  }
+  return { samples, rate, shots }
+}
+/** All of it at once. */
+export const soundSheet = (list, seed) => drain(soundSheetSteps(list, seed))
+
+/**
+ * One sound: `channels` of samples from -1 to 1, one or two, their `rate`, and `loop`, the seconds between which it may go
+ * round, or `null`. It pauses wherever `spent()` says that the time is up.
+ */
+export function* soundSteps(kind, options = {}, seed = 1, spent = never) {
+  const recipe = soundRecipe(kind, options), { rate, loops } = sounds[kind]
+  if (Object.hasOwn(shorts, kind)) {
+    const { samples, shots: { [kind]: [[at, seconds]] } } = yield* soundSheetSteps([[kind, 1, options]], seed, spent)
+    return { channels: [samples.slice(Math.round(at * rate), Math.round((at + seconds) * rate))], rate, loop: null }
+  }
+  const { channels, loop } = yield* makers[kind](recipe, seeded(seed), rate, spent)
+  return { channels, rate, loop: loop ?? (loops ? [0, channels[0].length / rate] : null) }
+}
+/** All of it at once. */
+export const sound = (kind, options, seed) => drain(soundSteps(kind, options, seed))
