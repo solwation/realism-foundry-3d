@@ -773,8 +773,9 @@ export function* soundSheetSteps(list, seed = 1, spent = never) {
     shorts[kind](samples, rate, random, at, vary, recipe)
     if (spent()) yield
   }
-  // The interior latch needs its high frequencies. Keep the existing street door softened.
-  const kept = plan.filter(({ kind, recipe }) => sounds[kind].crisp || (kind === 'door' && recipe.cue !== 'street'))
+  // Preserve the high partials of the microwave bell and the click of the interior latch.
+  const kept = plan.filter(({ kind, recipe }) => sounds[kind].crisp || recipe.cue === 'microwave-ding'
+    || (kind === 'door' && recipe.cue !== 'street'))
     .map(({ at, seconds }) => [Math.round(at * rate), samples.slice(Math.round(at * rate), Math.round((at + seconds) * rate))])
   yield* soften(samples, rate, spent)
   for (const [from, take] of kept) samples.set(take, from)

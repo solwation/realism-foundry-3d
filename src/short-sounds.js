@@ -138,9 +138,17 @@ export const shorts = {
       noise(.38, .06, 700, 1, .27, .005, 'lowpass')
       tone(.38, .08, 120, 70, .162)
     } else if (cue === 'microwave-open' || cue === 'microwave-shut') {
-      const t = open ? 0 : .42
-      noise(t, .025, 2200, 1, .28, .005, 'highpass')
-      tone(t, .04, open ? 1400 : 900, 600, .04, 'square')
+      // The first click releases the hooks. On closing, the host skips up to 420 ms of travel.
+      const first = random(), latch = seeded(first * 0x100000000)
+      const t = open ? 0 : .42, hit = at + t + (open ? .043 + .043 * first : .004)
+      noise(t, .025 - 1 / rate, 2800, 1, .19, .001, 'highpass')
+      knock(samples, rate, latch, hit, 3700, .009, .135)
+      ring(samples, rate, hit, 320 + 40 * latch(), .022, .027)
+      ring(samples, rate, hit, 790, .009, .021)
+      const catchAt = hit + .021 + .014 * latch()
+      knock(samples, rate, latch, catchAt, 4600, .008, .135)
+      ring(samples, rate, catchAt, 1310, .014, .02)
+      if (open) knock(samples, rate, latch, catchAt + .09 + .08 * latch(), 1400, .015, .074)
     } else if (cue === 'toaster-down' || cue === 'toaster-pop') {
       // The carriage slides down in 180 ms but springs back in 70 ms. Keep the sheet's noise draws unchanged.
       const down = cue === 'toaster-down', first = random(), spring = seeded(first * 0x100000000)
@@ -170,8 +178,11 @@ export const shorts = {
         tone(.08, .5, 2640, 2640, .011)
       }
     } else if (cue === 'microwave-ding') {
-      const hz = 1760 * (.99 + random() * .02)
-      tone(0, .7, hz, hz, .072)
+      const pitch = .99 + random() * .02
+      knock(samples, rate, seeded(pitch * 1e8), at, 5100, .004, .033)
+      ring(samples, rate, at, 3140 * pitch, .10, .049, .003)
+      ring(samples, rate, at, 3110 * pitch, .068, .013, .001)
+      ring(samples, rate, at, 7640 * pitch, .099, .022, .005)
     } else {
       const fryer = cue === 'fryer-beep', hz = (fryer ? 2350 : 1650) * (.99 + random() * .02)
       for (let i = 0; i < (fryer ? 3 : 2); i++) {

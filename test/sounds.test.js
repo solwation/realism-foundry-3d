@@ -1135,3 +1135,18 @@ test('the toaster carriage latches after travelling down and springs back faster
     }
   }
 })
+
+test('the microwave latch moves in stages and the bell rings out inside the host window', () => {
+  for (let seed = 1; seed <= 16; seed++) {
+    const cue = name => sound('kitchen-cue', { cue: name }, seed).channels[0]
+    const open = cue('microwave-open'), shut = cue('microwave-shut'), bell = cue('microwave-ding')
+    const rate = sounds['kitchen-cue'].rate
+    const part = (x, a, b) => x.subarray(Math.round(a * rate), Math.round(b * rate))
+    assert.ok(loud(part(open, .04, .13)) > .003 && loud(part(open, .14, .33)) > .0005)
+    assert.equal(loud(part(shut, 0, .42)), 0)
+    assert.ok(loud(part(shut, .42, .44)) > .01 && loud(part(shut, .45, .49)) > .003)
+    assert.ok(band(bell, rate, .02, 3000, 3250) > .0001)
+    assert.ok(band(bell, rate, .02, 7500, 7800) > .00002)
+    assert.equal(loud(part(bell, .72, .9)), 0)
+  }
+})
