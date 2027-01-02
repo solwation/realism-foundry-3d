@@ -177,6 +177,17 @@ chalkboard: Griffeltavla, tavla svarttavla skylt
 crisps: Skål med chips
 pretzels: Saltkringlor på ställ, kringla kringlor
 crayfish: Kräftor och dill, kräfta
+pelargonium: Pelargon, krukväxt blomma växt
+orchid: Orkidé, krukväxt brudorkidé blomma växt
+african-violet: Saintpaulia, krukväxt blomma växt
+cactus: Kaktus, krukväxt växt
+ivy: Murgröna över en hylla, krukväxt hängväxt växt
+basil: Basilika, krukväxt krydda ört växt
+monstera: Monstera, krukväxt växt
+pothos: Gullranka, krukväxt hängväxt växt
+fern: Ormbunke, krukväxt spjutbräken växt
+olive-pot: Olivträd i kruka, krukväxt växt
+zz-plant: Zamiakalla, krukväxt garderobsblomma växt
 palm: Krukpalm, palm växt krukväxt
 beer: Öl
 whisky: Whisky med is

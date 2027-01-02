@@ -10,11 +10,11 @@ const things = {
     tip trim label lining cord lever tags hopper roast leather mudguards bars rack basket chainguard stem display strap lens lenses
     cushion backs rod panels contents computer power lamp books headphones bedding duvetCover pillowcase ribbon lights lit numbers ticks
     eyes pupils blanket collar text word slate border chalk dust beside garnish ice iceSize haze fizz bead foamColour coarse frost
-    passes bend snow fallen melted wet hours flowers bloom month tufts dry density lean bitten flow
+    passes bend snow fallen melted wet hours flower flowers bloom month tufts dry density lean bitten flow
     grain fade wear wearWidth roughness gloss seed`),
   Size: list(`size width diameter length depth height seatHeight thickness radius taper bowl wall floor tube attachment well drop
     shelves rows heights step plinth coffer seats chaise chaiseWidth chaiseDepth bays count spots groups post grips reach mattress
-    backThickness backLean behind fronds stem spread girth pruned pot darts scatter bell flutes travel foot cloth`),
+    backThickness backLean behind fronds stem spread girth pruned pot ledge darts scatter bell flutes travel foot cloth`),
   Use: list(`hour minute second pose jaw mouth motion light stand hanging fit open left right flap door drawn sweep sag steer crank
     hatch blade lift trigger slide turn track press drive shaft compression level fill`),
   Export: list('detail segments sides optics motions meshes colours')

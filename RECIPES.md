@@ -2682,6 +2682,46 @@ Pretzels, Heart, Buns or Crayfish. A pile is worked out by dropping each piece w
 comes to lie lowest, which takes up to half a second for the crayfish. Make a dish when the
 scene loads, not while it runs. Select the `snacks` module.
 
+### Houseplants
+
+Eleven plants for a windowsill, a shelf or a floor, each with its own leaves, soil and pot:
+pelargonium, moth orchid, African violet, cactus, ivy, basil, monstera, golden pothos, Boston
+fern, olive tree and ZZ plant. The centre of the pot's base is at the origin, +Y is up, the room
+is toward +Z and a wall or a window toward -Z.
+
+```sh
+npm run make -- houseplant sill.glb '{"species":"pelargonium","flower":"coral","wall":0.1}'
+npm run make -- houseplant shelf.glb '{"species":"ivy","finish":"celadon","base":"none","ledge":0.09,"drop":0.6}'
+```
+
+| Option | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| species | pelargonium | the eleven names in catalog.json | What grows in the pot |
+| flower | natural | natural, none, red, pink, coral, white, purple, magenta | Colour of the petals. Pelargonium, orchid, violet and cactus can bloom. Any other species rejects a colour |
+| size | 1 | 0.6–1.6 | How large the plant is, apart from its pot |
+| pot | by species, 0.11–0.2 m | 0.08–0.4 | Width of the pot at its rim or belly |
+| finish | terracotta | terracotta, copper, or a finish for hard goods | Terracotta has a collar, metals a round belly and glazes straight sides |
+| base | saucer | saucer, none | A saucer under the pot, in the same finish |
+| wall | none | 0.04–2 m | From the pot's centre to a wall or a pane behind it. Leaves turn along it and never pass it |
+| ledge | none | 0.04–2 m | From the pot's centre to the edge of its shelf. Ivy and pothos grow over it. Without it they creep round the pot |
+| drop | 0.25 m | 0–1.2 | How far ivy and pothos hang below the shelf. With 0 they stop at its edge |
+| seed | 1 | integer 0–9999 | How each leaf grows |
+| detail | full | full, medium, light | Medium has the same leaves with fewer steps in each. Light has fewer and simpler ones |
+
+`wall` and `ledge` are at least half the pot. The parts are Pot, Soil, Plant and, in bloom, Flowers,
+with one draw call each and no textures. Light has
+1,500–3,700 triangles, medium 3,300–16,700 and full 15,000–44,000.
+
+```js
+import { houseplant } from './src/realism-foundry-3d/houseplant.js'
+const plant = houseplant({ species: 'fern', detail: 'light' })
+scene.add(plant.root)
+plant.sway(seconds, 1)   // in the render loop, or leave it out for a plant that stands still
+```
+
+`sway` and the attribute with the same name work as for the [potted palm](#potted-palm). Colours are
+in COLOR_0. Select the `houseplant` module.
+
 ### Potted palm
 
 A kentia-like palm with a ringed stem, arching fronds of separate leaflets, soil and a

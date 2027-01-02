@@ -45,6 +45,7 @@ const catalog = {
   bell: ['bell.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   chalkboard: ['chalkboard.js', 'chalk-hand.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   snacks: ['snacks.js', 'snack-shapes.js', 'dill.js', 'surface.js', 'chalk-hand.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
+  houseplant: ['houseplant.js', 'houseplant-parts.js', 'noise.js', 'sway.js', 'surface.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   palm: ['palm.js', 'sway.js', 'surface.js', 'mug.js', 'glaze.js', 'handle.ts', 'materials.js', 'finishes.ts'],
   hats: ['hats.js', 'steps.js', 'patches.js', 'finishes.ts'],
   timber: ['timber.js'],

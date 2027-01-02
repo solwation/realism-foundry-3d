@@ -653,6 +653,23 @@
         "detail":{"enum":["full","light"],"default":"full"}
       }
     },
+    "houseplant": {
+      "origin":"centre of the pot's base on Y=0, the room toward +Z, a wall or a window toward -Z",
+      "example":{"species":"pelargonium","flower":"coral"},
+      "parameters":{
+        "species":{"enum":["pelargonium","orchid","violet","cactus","ivy","basil","monstera","pothos","fern","olive","zz"],"default":"pelargonium"},
+        "flower":{"enum":["natural","none","red","pink","coral","white","purple","magenta"],"default":"natural"},
+        "size":{"unit":"ratio","min":0.6,"max":1.6,"default":1},
+        "pot":{"unit":"m","min":0.08,"max":0.4,"nullable":true,"default":null,"naturalDefault":0.14},
+        "finish":{"enum":["terracotta","copper","brass","porcelain","ink","gilt","steel","enamel","creamware","celadon"],"default":"terracotta"},
+        "base":{"enum":["none","saucer"],"default":"saucer"},
+        "wall":{"unit":"m","min":0.04,"max":2,"nullable":true,"default":null,"naturalDefault":0.11},
+        "ledge":{"unit":"m","min":0.04,"max":2,"nullable":true,"default":null,"naturalDefault":0.11},
+        "drop":{"unit":"m","min":0,"max":1.2,"default":0.25},
+        "seed":{"integer":true,"min":0,"max":9999,"default":1},
+        "detail":{"enum":["full","medium","light"],"default":"full"}
+      }
+    },
     "palm": {
       "origin":"centre of pot base, on Y=0. A wall behind it is toward -Z",
       "example":{"height":2.2,"fronds":16,"stem":0.3,"finish":"celadon"},
@@ -1525,6 +1542,17 @@
     {"name":"Bowl of crisps","path":"examples/crisps.glb","kind":"snacks","aliases":["chips"],"options":{}},
     {"name":"Pretzels on a stand","path":"examples/pretzels.glb","kind":"snacks","tags":["oktoberfest"],"options":{"food":"pretzels"}},
     {"name":"Crayfish and dill","path":"examples/crayfish.glb","kind":"snacks","tags":["crayfish"],"options":{"food":"crayfish"}},
+    {"name":"Pelargonium","path":"examples/pelargonium.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant","flowers"],"options":{}},
+    {"name":"Moth orchid","path":"examples/orchid.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant","flowers"],"options":{"species":"orchid","finish":"porcelain","base":"none"}},
+    {"name":"African violet","path":"examples/african-violet.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant","flowers"],"options":{"species":"violet"}},
+    {"name":"Column cactus","path":"examples/cactus.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant","flowers"],"options":{"species":"cactus"}},
+    {"name":"Ivy over a shelf","path":"examples/ivy.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant","trailing"],"options":{"species":"ivy","finish":"celadon","base":"none","ledge":0.09}},
+    {"name":"Basil","path":"examples/basil.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant","herb"],"options":{"species":"basil"}},
+    {"name":"Monstera","path":"examples/monstera.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant"],"options":{"species":"monstera","finish":"creamware","base":"none"}},
+    {"name":"Golden pothos","path":"examples/pothos.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant","trailing"],"options":{"species":"pothos","finish":"porcelain","base":"none"}},
+    {"name":"Boston fern","path":"examples/fern.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant"],"options":{"species":"fern"}},
+    {"name":"Olive tree in a pot","path":"examples/olive-pot.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant","tree"],"options":{"species":"olive"}},
+    {"name":"ZZ plant","path":"examples/zz-plant.glb","kind":"houseplant","aliases":["plant","houseplant","pot plant","copper"],"options":{"species":"zz","finish":"copper","base":"none"}},
     {"name":"Potted palm","path":"examples/palm.glb","kind":"palm","tags":["brass"],"aliases":["plant"],"options":{}},
     {"name":"Beer","path":"examples/beer.glb","kind":"drink","tags":["glass","beer"],"options":{"glass":"beerMug","colour":"#e4a826","foam":0.02}},
     {"name":"Whisky on ice","path":"examples/whisky.glb","kind":"drink","tags":["glass"],"aliases":["whiskey","bourbon"],"options":{"glass":"tumbler","colour":"#c26c11","top":"none","fizz":0,"ice":3}},

@@ -154,7 +154,7 @@ const ofItself = {
   butterfly: [/^Flap$/],
   shark: [/^Swim$/, /^Bite$/],
   fish: [/^Swim$/, /^Flap$/], clock: [/^Hands/], bicycle: [/^Ride$/], escooter: [/^Ride$/], espresso: [/^Pressure gauge$/], lamp: [/^Candle flicker$/],
-  waterfront: [/./], palm: [/./], newYear: [/./], winter: [/./]
+  waterfront: [/./], palm: [/./], houseplant: [/./], newYear: [/./], winter: [/./]
 }
 test('whatever can be used from outside on a saved model can be clicked', async () => {
   installCanvas()

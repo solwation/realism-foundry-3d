@@ -13,7 +13,7 @@ const groups = [
   ['Exterior', 'Garden', 'tree shrub hedge climber weeds grass waterPlants tracks dugTurf'],
   ['Exterior', 'Vehicles', 'bicycle escooter'],
   ['Interior', 'Furniture', 'sofa stool banquette loungeTable desk deskChair secretary bookcase cabinet wardrobe chest loftBed belongings'],
-  ['Interior', 'Plants', 'palm'],
+  ['Interior', 'Plants', 'houseplant palm'],
   ['Interior', 'Decor & lighting', 'clock lamp lampshade spotlights winter summer oktoberfest newYear gramophone curtain'],
   ['Interior', 'Toys', 'blaster blasterGear lightSabre sandToys'],
   ['Interior', 'Materials', 'board slab'],
