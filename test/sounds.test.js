@@ -1258,3 +1258,14 @@ test('the toaster timer alternates two mechanical ticks over the same hum', () =
     }
   }
 })
+
+test('ground coffee slides off the scoop over several tenths of a second', () => {
+  for (let seed = 1; seed <= 16; seed++) {
+    const { channels: [x], rate } = sound('scoop-grounds', {}, seed)
+    const start = loud(x.subarray(0, .1 * rate))
+    const middle = loud(x.subarray(.1 * rate, .3 * rate))
+    assert.ok(start < middle)
+    assert.ok(loud(x.subarray(.3 * rate, .4 * rate)) > .2 * middle)
+    assert.equal(loud(x.subarray(Math.ceil(.47 * rate))), 0)
+  }
+})

@@ -35,8 +35,16 @@ export const homely = {
   /** Ground coffee that slides off a scoop. */
   'scoop-grounds'(samples, rate, random, at) {
     const { noise } = calls(samples, rate, random, at, .5)
-    noise(0, .45, 2400, .7, .07, .04)
-    for (let i = 0; i < 10; i++) noise(random() * .45, .015, 3000, 1, .002 + .048 * random(), .001, 'highpass')
+    const filter = new Filter(rate, 'bandpass', 5800, .65)
+    const offset = Math.round(at * rate)
+    const flutter = 4 + 4 * random()
+    // The stream builds while the scoop tips and thins as the last grains slide off.
+    for (let i = 1; i < Math.round(.45 * rate); i++) {
+      const t = i / rate
+      const flow = smooth(t / .12) * smooth((.45 - t) / .23)
+      samples[offset + i] += .012 * filter.step(2 * random() - 1) * flow * (1 + .26 * Math.sin(TAU * flutter * t))
+    }
+    for (let i = 0; i < 10; i++) noise(random() * .45, .015, 3000, 1, .002 + .032 * random(), .001, 'highpass')
   },
   /** Frozen chips out of a crinkling bag and into a basket. */
   'pour-frozen'(samples, rate, random, at) {
