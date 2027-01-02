@@ -1206,3 +1206,17 @@ test('microwave keeps a mains hum with air between the repeats', () => {
     for (const hz of [100, 200]) assert.ok(band(x, rate, .2, hz, hz) > .000001)
   }
 })
+
+test('the dishwasher door muffles the spray without hiding the seven passes of the arm', () => {
+  for (const seed of [1, 7, 13, 16]) {
+    const { channels: [x] } = sound('kitchen', { appliance: 'dishwasher' }, seed)
+    let change = 0, power = 0, pulse = 0
+    for (let i = 1; i < x.length; i++) {
+      change += (x[i] - x[i - 1]) ** 2
+      power += x[i] ** 2
+      pulse += x[i] ** 2 * Math.sin(2 * Math.PI * 7 * i / x.length)
+    }
+    assert.ok(change / power < .015)
+    assert.ok(pulse / power > .1)
+  }
+})

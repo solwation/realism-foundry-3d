@@ -281,7 +281,7 @@ function* kitchen({ appliance }, random, rate, spent) {
   const dishwasher = appliance === 'dishwasher', microwave = appliance === 'microwave'
   const hob = appliance === 'hob', toaster = appliance === 'toaster'
   const motor = dishwasher || microwave
-  const filter = dishwasher ? new Filter(rate, 'bandpass', 900, .6) : hob ? new Filter(rate, 'bandpass', 3000, 2)
+  const filter = dishwasher ? new Filter(rate, 'lowpass', 395, .9) : hob ? new Filter(rate, 'bandpass', 3000, 2)
     : toaster ? new Filter(rate, 'bandpass', 180, 3) : new Filter(rate, 'lowpass', 700, 10 ** .05)
   const period = rate / (dishwasher ? 96 : 100)
   const phase = random() * TAU
@@ -298,7 +298,7 @@ function* kitchen({ appliance }, random, rate, spent) {
   yield* cyclic(samples, rate, x => filter.step(x), .2, spent)
   yield* each(n, i => {
     const t = i / rate, x = samples[i]
-    if (dishwasher) samples[i] = .48 * (.05 * cycle[i % period] + x * (.07 + .05 * Math.sin(TAU * .35 * t)))
+    if (dishwasher) samples[i] = .48 * (.048 * cycle[i % period] + x * (.146 + .08 * Math.sin(TAU * .35 * t)))
     else if (microwave) {
       // The transformer stays locked to mains frequency. The fan and turntable drift against it.
       const hum = .014 * cycle[i % period]
@@ -307,6 +307,16 @@ function* kitchen({ appliance }, random, rate, spent) {
     } else if (hob) samples[i] = .008 * (Math.sin(TAU * 1180 * t + phase) + .6 * x)
     else samples[i] = x * (toaster ? .02 : .0756)
   }, spent)
+  if (dishwasher) {
+    // Water strikes the load in short clusters behind the insulated door.
+    for (let t = .03; t < sounds.kitchen.length - .3; t += .06 + .29 * random()) {
+      const level = .022 + .027 * random()
+      for (let j = 0; j < 2; j++) {
+        glug(samples, rate, t + .1 * random(), 165 + 490 * random(), level * random(), .006 + .007 * random())
+      }
+      if (spent()) yield
+    }
+  }
   if (toaster) {
     const { noise } = calls(samples, rate, random, 0, .4)
     for (let t = 0; t < sounds.kitchen.length; t += .5) noise(t, .012, 4000, 1, .07, .001, 'highpass')
