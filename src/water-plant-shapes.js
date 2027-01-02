@@ -112,6 +112,26 @@ export function waterShape(name, detail = 'full', form = 'green', month = 7) {
     const foot = put(to(0, 0), lit, c, at, 1), a = put(to(long*.6, half), lit, tip, at, 1), b = put(to(long*.6, -half), lit, tip, at, 1), o = put(to(long, 0), lit, tip, at, 1)
     tri(foot, a, b); tri(a, o, b)
   }
+  /** A petal with a notch in its end, along `spin` round n. */
+  const heart = (p, n, spin, long, half, c, tip, at, cup) => {
+    const l = hypot(...n), f = n.map(v => v/l), e = hypot(f[0], f[2]) || 1, side = [-f[2]/e, 0, f[0]/e], up = [-f[1]*side[2], side[2]*f[0] - side[0]*f[2], f[1]*side[0]], d = side.map((v, k) => v*cos(spin) + up[k]*sin(spin)), w = up.map((v, k) => v*cos(spin) - side[k]*sin(spin)), lit = f.map((v, k) => v + (k === 1 ? .45 : 0))
+    const to = (u, v, c) => put(p.map((o, k) => o + d[k]*u*long + w[k]*v*half + f[k]*cup*u*u*long), lit, c, at, 1)
+    const foot = to(0, 0, c), a = to(.6, .85, tip), b = to(.6, -.85, tip), notch = to(.8, 0, mix(c, tip, .8)), o = to(1, .55, tip), i = to(1, -.55, tip)
+    tri(foot, a, b); tri(a, notch, b); tri(a, o, notch); tri(b, notch, i)
+  }
+  /** A pointed leaf from p along `a` with `teeth` on each side, folded along its middle. Its veins show as paler teeth. */
+  const toothed = (p, a, rise, long, half, teeth, c, tip, at, droop = .25) => {
+    const d = [cos(a)*cos(rise), sin(rise), sin(a)*cos(rise)], side = [-sin(a), 0, cos(a)], n = [-d[1]*cos(a), cos(rise), -d[1]*sin(a)], e = dim(at)
+    const to = (u, v, c) => put([0, 1, 2].map(k => p[k] + long*u*d[k] + half*v*side[k] + .22*half*abs(v)*n[k] - (k === 1 ? droop*long*u*u : 0)), [n[0]*.7 + .2*cos(a) + .35*v*side[0], n[1]*.7 + .45, n[2]*.7 + .2*sin(a) + .35*v*side[2]], times(c, e), at)
+    const wide = u => 2.6*(u + .04)**.55*(1 - u)**.8, mids = Array.from({ length: teeth + 1 }, (_, i) => to(i/teeth, 0, times(mix(c, tip, i/teeth), 1.1)))
+    for (const s of [-1, 1]) {
+      let last = to(.02, .3*s, c)
+      for (let i = 0; i < teeth; i++) {
+        const u = (i + .8)/teeth, out = to(u, s*min(1.05, wide(u)), times(mix(c, tip, u), 1.15)), face = (a, b, c) => s > 0 ? tri(a, b, c) : tri(a, c, b); face(mids[i], last, out); face(mids[i], out, mids[i + 1])
+        if (i < teeth - 1) { const v = (i + .92)/teeth, notch = to(v, s*wide(v)*.7, times(mix(c, tip, v), .84)); face(out, notch, mids[i + 1]); last = notch }
+      }
+    }
+  }
 
   if (name === 'reed') {
     const rod = dry ? straw : linear(0x76944a), green = dry ? linear(0xbfa76e) : linear(0x4f7d2c), tip = dry ? straw : linear(0x769c48), bow = .05
@@ -178,6 +198,36 @@ export function waterShape(name, detail = 'full', form = 'green', month = 7) {
       }
       stem([[x, -.03, z, at], [x, .014, z, at]], .006, rod, { top: 1, thin: .8 })
     } else for (let i = 0; i < 1 + q; i++) stem([[.05, -.03*i, .02, .95], [.05 + .02*cos(2*i), .05 - .03*i, .02 + .02*sin(2*i), .95]], .008, dry ? bark : linear(0x6d8c3e), { top: 1, thin: .6 })
+  } else if (name === 'willowherb' && !dry) {
+    const green = linear(0x557f3c), tip = linear(0x86a653), rod = linear(0x7f9452), red = linear(0x8f6a58), pink = linear(0xa23f9f), pale = linear(0xe2b4d8), cream = linear(0xf4eed6)
+    const axis = h => [.03*h*h, 0, 0, h]
+    stem((q ? [0, .4, .75, 1] : [0, 1]).map(axis), q ? .0036 : .006, rod, { thin: .35, sides: 3 })
+    // Narrow leaves that rise from the stem and arch over, in crossing pairs, and go on as small ones to the top.
+    const up = (o, a, long, w, steps, h) => leaf(t => [o[0] + long*(t - .12*t*t)*cos(a), o[1] + long*(.85*t - .8*t*t), o[2] + long*(t - .12*t*t)*sin(a), h], t => w*2.1*sqrt(t + .05)*(1 - t)**.8, a, steps, green, tip)
+    const pairs = [3, 6, 10][q], small = [0, 4, 7][q], spots = []
+    for (let i = 0; i < pairs; i++) for (const s of [0, PI]) { const h = .06 + .66*i/pairs, k = (1.05 - .55*h)*(.9 + .2*r()); up(axis(h), i*PI/2 + s + .35*r(), .135*k*(q ? 1 : 1.4), .019*k*(q ? 1 : 1.5), [1, 2, 4][q], h) }
+    for (let i = 0; i < small; i++) { const t = i/small; up(axis(.74 + .25*t), i*2.4 + .8, .062*(1 - .6*t), .0085*(1 - .5*t), 2, .74 + .25*t) }
+    // Branches from the upper half. Each ends like the top does.
+    for (let b = 0; b < [0, 2, 4][q]; b++) {
+      const h = .5 + .28*b/[1, 2, 4][q], a = b*2.4 + .5, far = .1 + .05*r(), high = .2 + .09*r(), [x] = axis(h), to = t => [x + far*t**.8*cos(a), high*t, far*t**.8*sin(a), h]
+      stem((q > 1 ? [0, .5, 1] : [0, 1]).map(to), .0022, rod, { thin: .5, sides: 3 })
+      for (let i = 0; i < q*2; i++) { const t = .3 + .55*i/(q*2); up(to(t), a + 1.3 + i*2.1, .06*(1.1 - .5*t), .009, 2, h) }
+      for (let i = 0; i < q + 1; i++) spots.push([to(1 - .2*(q - i)), a + 2.2*i + r(), .3 + .5*i/q])
+    }
+    const n = [6, 5, 13][q]
+    for (let i = 0; i < n; i++) { const t = i/n; spots.push([axis(.74 + .25*t), i*2.4 + .4*r(), t]) }
+    // Each flower is the end of a long thin pod. Low down many have only the pod left, and the top is still in bud.
+    spots.forEach(([[x, y, z, h], a, t], i) => {
+      const bud = q > 1 && t > .78, bare = q > 1 && !bud && i % 3 === 0, rise = .5 + .35*t + .3*r(), long = bud ? .028 : (.05 + .03*r())*(bare ? 1.15 : 1), d = [cos(a)*cos(rise), sin(rise), sin(a)*cos(rise)], p = d.map((v, k) => [x, y, z][k] + v*long)
+      if (q) stem([[x, y, z, h], [...p, h]], bud ? .0016 : .0013, mix(rod, red, bare ? .8 : .45*r()), { sides: 3, top: 1, thin: bud ? 1.4 : 1, tip: mix(rod, red, .6) })
+      if (bud) { if (q > 1) stem([[...p, h], [...p.map((v, k) => v + d[k]*.012), h]], .0026, mix(pink, green, .35), { sides: 3, top: 1, thin: .15, tip: pink }); return }
+      if (bare) return
+      const face = [cos(a), .15 + .35*r(), sin(a)], tone = .85 + .3*r(), spin = r()*PI
+      if (q > 1) {
+        for (let j = 0; j < 4; j++) heart(p, face, spin + j*PI/2, .0145, .0092, pale, times(pink, tone), h, .28)
+        const l = hypot(...face), mid = p.map((v, k) => v + face[k]/l*.0035); for (let j = 0; j < 3; j++) flake(mid, face, spin + j*TAU/3, .0046, .0013, cream, cream, h, .4)
+      } else for (let j = 0; j < q + 1; j++) { const size = [.034, .0155][q], e = spin + j*PI/2, c = times(mix(pink, pale, .15), tone); flake(p.map((v, k) => k === 1 ? v - size*.5 : v), face, PI/2 + (q ? .6*(j - .5) : 0), size*(q ? 1.35 : 1), size*.6, c, c, h) }
+    })
   } else if (name === 'loosestrife' || name === 'willowherb') {
     const spike = name === 'loosestrife', green = dry ? rust : linear(spike ? 0x55803a : 0x5e8747), tip = dry ? bark : linear(0x86a653), rod = dry ? bark : linear(spike ? 0x7a6a42 : 0x8a9a5c)
     stem((q ? [0, .4, .75, 1] : [0, 1]).map(t => [.03*t*t, 0, 0, t]), q ? .0036 : .006, rod, { thin: .35, sides: 3 })
@@ -219,13 +269,16 @@ export function waterShape(name, detail = 'full', form = 'green', month = 7) {
   } else if (name === 'meadowsweet') {
     const green = dry ? rust : linear(0x4a7532), tip = dry ? bark : linear(0x6f9440), rod = dry ? bark : linear(0x7c5a40)
     stem((q ? [0, .4, .75, .95] : [0, .95]).map(t => [-.02*t*t, 0, 0, t]), q ? .0036 : .006, rod, { thin: .5, sides: 3 })
-    // Leaves of a few pairs along a stalk and a lobed end.
-    const leaves = dry ? q : [3, 5, 8][q]
+    // A leaf has pairs of toothed leaflets along a stalk and ends in three points. Upwards only the end is left.
+    const leaves = dry ? q : [3, 6, 9][q], few = dry ? leaves : [3, 4, 5][q]
     for (let i = 0; i < leaves; i++) {
-      const h = .04 + .7*i/leaves, a = i*2.4 + .3*r(), long = (.24 - .15*h)*(.9 + .2*r()), at = t => [long*t*cos(a), long*(.6*t - .5*t*t), long*t*sin(a), h]
-      if (q > 1) leaf(at, () => .0012, a, 2, rod, rod, { fold: 0 })
-      for (const [t, k] of q > 1 ? [[.4, .55], [.65, .75]] : [[.5, .9]]) for (const s of [-1, 1]) { const [x, y, z] = at(t), b = a + s*1.15, l = long*.34*k*(dry ? .6 : 1); leaf(u => [x + l*u*cos(b), y + l*(.15*u - .3*u*u), z + l*u*sin(b), h], u => l*.3*(q ? 1 : 1.4)*2*sqrt(u + .03)*(1 - u)**.7, b, q + 1, green, tip) }
-      const [x, y, z] = at(.9), l = long*.42*(dry ? .6 : 1); leaf(u => [x + l*(u - .2)*cos(a), y - .35*l*u*u, z + l*(u - .2)*sin(a), h], u => l*.42*2*sqrt(u + .03)*(1 - u)**.7, a, [1, 2, 4][q], green, tip)
+      const low = i < few, h = low ? .05 + .5*i/few : .6 + .35*((i - few)/max(1, leaves - few - 1))**.8, a = i*2.4 + .3*r(), long = (low ? .3 - .2*h : .17*(1.25 - h))*(.9 + .2*r())*(dry ? .75 : 1), [ox] = [-.02*h*h]
+      const at = t => [ox + long*.85*t*cos(a), long*(dry ? .5*t - .7*t*t : .8*t - .5*t*t), long*.85*t*sin(a), h], tone = .9 + .2*r(), c = times(green, tone), e = times(tip, tone)
+      if (q > 1) leaf(at, () => .0013, a, 2, rod, rod, { fold: 0 })
+      const blade = (p, b, rise, l, w, teeth) => q > 1 ? toothed(p, b, rise, l, l*w, teeth, c, e, h) : leaf(u => [p[0] + l*u*cos(b), p[1] + l*(rise*u - .3*u*u), p[2] + l*u*sin(b), h], u => l*w*2*sqrt(u + .03)*(1 - u)**.7, b, q + 1, c, e)
+      if (low) for (const [t, k] of q > 1 ? [[.32, .26], [.6, .33]] : [[.5, .34]]) for (const s of [-1, 1]) blade(at(t), a + s*1.05, .15, long*k, .3, 3)
+      const end = at(low ? .86 : .3), l = long*(low ? .46 : .62)
+      for (const s of q || low ? [0, -1, 1] : [0]) blade(end, a + s*.95, .12 - .12*abs(s), l*(s ? .82 : 1), .26, low ? s ? 3 : 4 : s ? 2 : 3)
     }
     // A cloud of tiny cream flowers on arms of unequal length.
     const cream = dry ? linear(0x6e5236) : linear(0xf0e2b4), shade = dry ? bark : linear(0xcdbd82), arms = [5, 9, 16][q]
@@ -233,7 +286,7 @@ export function waterShape(name, detail = 'full', form = 'green', month = 7) {
       // An uneven froth, higher than wide, of lobes on short arms.
       const lobes = [5, 9, 14][q]
       for (let i = 0; i < lobes; i++) {
-        const t = (i + .5)/lobes, a = i*2.4 + .5*r(), d = .068*sqrt(sin(PI*min(1, .2 + .74*t)))*(.3 + .95*r()), y = -.06 + .15*t + .05*(r() - .3), x = d*cos(a) - .016, z = d*sin(a), R = [.05, .031, .0215][q]*(1.1 - .4*t)*(.65 + .75*r())
+        const t = (i + .5)/lobes, a = i*2.4 + .5*r(), d = .068*sqrt(sin(PI*min(1, .2 + .74*t)))*(.3 + .95*r()), y = -.065 + .175*t + .05*(r() - .3), x = d*cos(a) - .016, z = d*sin(a), R = [.05, .031, .0215][q]*(1.1 - .4*t)*(.65 + .75*r())
         if (q && i % 2 === 0) stem([[-.018, 0, 0, .8 + .1*t], [x, y - .3*R, z, .9]], .0011, mix(rod, green, .6), { sides: 3, top: 1, thin: 1 })
         for (let j = 0, n = [1, 5, 40][q]; j < n; j++) {
           const v = 1 - 1.8*(j + .5)/n, b = j*2.4 + a, w = sqrt(max(0, 1 - v*v)), n0 = q ? [w*cos(b), v + .2, w*sin(b)] : [cos(a), .8, sin(a)], e = R*(q > 1 ? .35 + .85*sqrt(r()) : .8 + .4*r()), size = [.05, .026, .0092][q]*(.75 + .5*r()), c = times(mix(shade, cream, clamp(.5 + .3*v + .35*r())), .9 + .16*r())

@@ -6151,6 +6151,8 @@ const { root, count } = waterPlants({ season: 'autumn', flow: .3 })
 | `ribbonweed`, `pondweed` | 0.25–2.4 m, 0.3–3 m | 0.9–2 m and 0.45–1.3 m long | |
 
 In winter reed, bulrush, sedge and iris stand dry and pale, and there are no lilies and no duckweed.
+Great willowherb is branched, with notched flowers that face outwards at the ends of long pods. Meadowsweet has toothed leaflets
+in pairs and a leaf end of three points. Both have leaves to the top when they do not flower.
 A species asked for alone in `waterPlants` has at least one plant in the seasons when it grows, also on 1.5 m, where the bed
 is steeper for what lives in the water. Lilies near the side of a piece are smaller, so that their leaves stay inside it.
 

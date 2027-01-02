@@ -24,8 +24,8 @@ test('every species has a shape for each distance, lighter further away', () => 
   }
 })
 test('a reed plume sweeps to one side in fine threads, a loosestrife spike is dense, and meadowsweet froths', () => {
-  // At most a tenth more than before issue 501, at every level.
-  const before = { reed: [504, 70, 11], loosestrife: [1194, 154, 46], meadowsweet: [1122, 207, 21], whiteLily: [2396, 228, 50] }
+  // At most a tenth more than before issue 501, at every level. The toothed leaves of meadowsweet (issue 549) got some more.
+  const before = { reed: [504, 70, 11], loosestrife: [1194, 154, 46], meadowsweet: [1364, 207, 25], whiteLily: [2396, 228, 50] }
   for (const [name, counts] of Object.entries(before)) ['full', 'light', 'far'].forEach((detail, i) => { const n = waterShape(name, detail, 'green', 7).index.length/3; assert.ok(n <= 1.1*counts[i], `${name} ${detail}: ${n}`) })
   const heads = (name, detail, month) => { const s = waterShape(name, detail, 'green', month); return { s, at: [...s.head.keys()].filter(i => s.head[i]) } }
   for (const detail of ['full', 'light', 'far']) {
@@ -211,6 +211,23 @@ test('lily leaves are flat plates above each other with a narrow cleft, and flow
     const tops = [...head.keys()].filter(i => head[i] && on[i] === 1).map(i => offset[3*i + 1]), stack = height(plates.at(-1), 'max')
     assert.ok(Math.max(...tops) > stack + .03, 'a flower over the leaves')
   }
+})
+test('willowherb has notched flowers that face outwards on pods, and both it and meadowsweet have leaves to the top', () => {
+  const most = { willowherb: [1000, 200, 32], meadowsweet: [1500, 228, 28] }
+  for (const [name, limits] of Object.entries(most)) ['full', 'light', 'far'].forEach((detail, i) => { const n = waterShape(name, detail, 'green', 7).index.length/3; assert.ok(n <= limits[i], `${name} ${detail}: ${n}`) })
+  for (const [name, tall] of [['willowherb', 1.25], ['meadowsweet', 1]]) {
+    const s = waterShape(name, 'full', 'green', 7), wide = i => Math.hypot(s.offset[3*i], s.offset[3*i + 2]), high = i => s.on[i] + s.offset[3*i + 1]/tall, leafy = [...s.on.keys()].filter(i => !s.head[i] && wide(i) > .035)
+    for (let h = .1; h < .95; h += .1) assert.ok(leafy.some(i => Math.abs(high(i) - h) < .06), `${name} has leaves at ${h.toFixed(1)}`)
+  }
+  // A petal is six corners in a row: its foot, its two sides, the notch and the two ends beyond it.
+  const s = waterShape('willowherb', 'full', 'green', 7), at = i => [0, 1, 2].map(k => s.offset[3*i + k]), far = (a, b) => Math.hypot(...a.map((v, k) => v - b[k])), pink = i => s.head[i] && s.colour[3*i] > 2*s.colour[3*i + 1]
+  let petals = 0, up = 0
+  for (let i = 0; i + 5 < s.on.length; i++) if (s.head[i] && !pink(i) && [1, 2, 3, 4, 5].every(k => pink(i + k)) && far(at(i), at(i + 1)) > .01) {
+    petals++; up += s.normal[3*i + 1]
+    assert.ok(far(at(i), at(i + 3)) < .9*Math.min(far(at(i), at(i + 4)), far(at(i), at(i + 5))), 'a notch')
+    i += 5
+  }
+  assert.ok(petals >= 32 && petals % 4 === 0, `${petals} petals`); assert.ok(up/petals < .75, 'flowers face outwards')
 })
 test('the saved stretches are whole', async () => {
   for (const name of ['summer', 'winter', 'lilies', 'reeds', 'iris']) {
