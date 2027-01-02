@@ -1220,3 +1220,15 @@ test('the dishwasher door muffles the spray without hiding the seven passes of t
     assert.ok(pulse / power > .1)
   }
 })
+
+test('the hood has a steady motor under non-repeating airflow', () => {
+  for (const seed of [1, 7, 13, 16]) {
+    const { channels: [x], rate } = sound('kitchen', { appliance: 'hood' }, seed)
+    let dot = 0, power = 0
+    for (let i = rate; i < x.length; i++) {
+      dot += x[i] * x[i - rate]
+      power += x[i] ** 2
+    }
+    assert.ok(dot / power > .2 && dot / power < .6)
+  }
+})

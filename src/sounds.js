@@ -280,10 +280,11 @@ function* kitchen({ appliance }, random, rate, spent) {
   const n = rate * sounds.kitchen.length, samples = new Float32Array(n)
   const dishwasher = appliance === 'dishwasher', microwave = appliance === 'microwave'
   const hob = appliance === 'hob', toaster = appliance === 'toaster'
+  const hood = appliance === 'hood'
   const motor = dishwasher || microwave
   const filter = dishwasher ? new Filter(rate, 'lowpass', 395, .9) : hob ? new Filter(rate, 'bandpass', 3000, 2)
-    : toaster ? new Filter(rate, 'bandpass', 180, 3) : new Filter(rate, 'lowpass', 700, 10 ** .05)
-  const period = rate / (dishwasher ? 96 : 100)
+    : toaster ? new Filter(rate, 'bandpass', 180, 3) : new Filter(rate, 'lowpass', hood ? 510 : 700, hood ? .85 : 10 ** .05)
+  const period = hood ? rate : rate / (dishwasher ? 96 : 100)
   const phase = random() * TAU
   let cycle
   if (motor) {
@@ -293,6 +294,13 @@ function* kitchen({ appliance }, random, rate, spent) {
     })
     const low = new Filter(rate, 'lowpass', dishwasher ? 260 : 420, 10 ** .05)
     yield* cyclic(cycle, rate, v => low.step(v), .01, spent)
+  } else if (hood) {
+    // One second contains whole cycles of the mains hum and blade tone.
+    cycle = new Float32Array(period)
+    yield* each(period, i => {
+      const t = i / rate
+      cycle[i] = .01 * Math.sin(TAU * 100 * t + phase) + .006 * Math.sin(TAU * 143 * t)
+    }, spent)
   }
   yield* each(n, i => { samples[i] = random() * 2 - 1 }, spent)
   yield* cyclic(samples, rate, x => filter.step(x), .2, spent)
@@ -305,7 +313,8 @@ function* kitchen({ appliance }, random, rate, spent) {
       const fan = .023 * x + .0045 * Math.sin(TAU * 149.7 * t + phase)
       samples[i] = hum + fan * (1 + .21 * Math.sin(TAU * .2 * t))
     } else if (hob) samples[i] = .008 * (Math.sin(TAU * 1180 * t + phase) + .6 * x)
-    else samples[i] = x * (toaster ? .02 : .0756)
+    else if (hood) samples[i] = .073 * x + cycle[i % period]
+    else samples[i] = .02 * x
   }, spent)
   if (dishwasher) {
     // Water strikes the load in short clusters behind the insulated door.
