@@ -1182,3 +1182,13 @@ test('the fridge and fryer buzzers hold their note and fit the repeated host sli
     }
   }
 })
+
+test('the filter brewer hums before the jug fills and the trickle adds high frequencies', () => {
+  for (const seconds of [4, 18, 60]) {
+    const { channels: [x], rate } = sound('brew', { seconds }, 1)
+    assert.equal(x.length, seconds * rate)
+    assert.ok(band(x, rate, 1.8, 325, 375) > .000003)
+    assert.ok(band(x, rate, 3, 4000, 6000) > 8 * band(x, rate, 1.8, 4000, 6000))
+    assert.ok(loud(x.subarray(-.1 * rate)) < .1 * loud(x))
+  }
+})

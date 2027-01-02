@@ -310,16 +310,35 @@ function* kitchen({ appliance }, random, rate, spent) {
 }
 
 function* brew({ seconds }, random, rate, spent) {
-  const samples = new Float32Array(Math.round(seconds * rate)), heater = new Filter(rate, 'lowpass', 900, 10 ** .05)
-  const { tone } = calls(samples, rate, random, 0)
-  for (let t = .6; t < seconds - .4; t += .05 + random() * .22) {
-    tone(t, .035, 180 + random() * 260, 90 + random() * 80, .05 + random() * .06)
+  const samples = new Float32Array(Math.round(seconds * rate))
+  const heater = new Filter(rate, 'lowpass', 820, .9), spray = new Filter(rate, 'bandpass', 4300, 1.2)
+  const hum = 347 + 10 * random(), { noise } = calls(samples, rate, random, 0)
+  // Coffee reaches the jug after the filter fills. A thin stream breaks into drops.
+  for (let t = 2.5; t < seconds - .5; t += .018 + random() * .085) {
+    const hz = 810 + 1650 * random()
+    noise(t, .027, hz, 3, .04 + .14 * random(), .001)
+    glug(samples, rate, t, hz, .025 * random(), .003)
     if (spent()) yield
   }
-  for (let t = 2.5; t < seconds - .6; t += .35 + random() * .5) tone(t, .05, 1500 + random() * 700, 700, .03)
+  // Each charge of water rises through the tube in a short burst.
+  let phase = 0, speed = 0, strength = 0
   yield* each(samples.length, i => {
-    const t = i / rate, envelope = Math.min(1, t / 1.5, (seconds - t) / 1.5)
-    samples[i] = .61 * envelope * (samples[i] + .08 * heater.step(random() * 2 - 1))
+    const t = i / rate
+    if (phase <= 0) {
+      phase += 1
+      speed = (.9 + random() * 1.5) / rate
+      strength = .28 + .58 * random()
+      if (t > .5 && t < seconds - .5) {
+        for (let j = 0; j < 4; j++) glug(samples, rate, t + .032 * j, 125 + 155 * random(), .035, .012)
+      }
+    }
+    phase -= speed
+    const surge = 1 - 4 * phase * (1 - phase)
+    const x = random() * 2 - 1
+    const rumble = .05 * heater.step(x) + .008 * Math.sin(TAU * hum * t)
+    const flow = smooth((t - 2.5) / .45) * .011 * spray.step(x)
+    const envelope = smooth(t / 1.5) * smooth((seconds - t) / .9)
+    samples[i] = envelope * (samples[i] + (.64 + strength * surge) * (rumble + flow))
   }, spent)
   return { channels: [samples] }
 }
