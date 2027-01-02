@@ -202,7 +202,8 @@ export function rigOf(b, frame, scale, nimble = false) {
       set(name, q)
       const floor = .9 + b.tail.r[1], want = clamp((mix(floor, place.Hips.y, Math.max(0, .55 - i*.4)) - place[name].y)/l, -.96, .5)
       last = clamp(Math.asin(want), last - .5, last + .4)
-      const flat = b.tail.curl ? up[i]*.85 : last // a spitz keeps its tail over the back in its sleep too
+      // A spitz rests its tail on its back in its sleep too, and opens the curl a little for a rising back or a lifted neck.
+      const flat = b.tail.curl ? up[i]*(1 - .4*sit - .07*p.look) : last
       const ground = b.tail.r[0] + (b.tail.r[1] - b.tail.r[0])*((i + 1)/6)**(b.tail.taper ?? .8) + .2
       // A galloping cat streams its tail behind it, in a wave that the hips send out.
       const late = going && 2*Math.PI*(step - .08*i - .1)

@@ -516,3 +516,17 @@ test('the two draws and their finishes survive a GLB round trip', async () => {
   assert.equal(rows[0], 1)
   for (let i = 0; i < pixels.length; i++) assert.equal(rows[i + 1], (pixels[i] - (pixels[i - 4] ?? 0)) & 255)
 })
+
+test('a spitz that lies down rests its tail over its back', () => {
+  for (const detail of ['full', 'light']) for (const pose of ['sleeping', 'lying']) {
+    const made = dog({ breed: 'spitz', pose, detail }), coat = made.root.getObjectByName('Coat'), { skinIndex, skinWeight } = coat.geometry.attributes, bones = coat.skeleton.bones.map(b => b.name)
+    const places = skinOf(made, 'Coat'), tip = [], back = []
+    places.forEach((p, v) => {
+      const on = name => [0, 1, 2, 3].reduce((sum, j) => sum + (name.test(bones[skinIndex.getComponent(v, j)]) ? skinWeight.getComponent(v, j) : 0), 0)
+      if (on(/^Tail6$/) > .5) tip.push(p)
+      else if (on(/^Tail/) < .01) back.push(p)
+    })
+    const gap = Math.min(...tip.map(t => t.y - Math.max(...back.filter(b => Math.hypot(b.x - t.x, b.z - t.z) < .012).map(b => b.y))))
+    assert(gap > 0 && gap < .02, `${detail} ${pose}: the tip is ${(1000*gap).toFixed()} mm over the back`)
+  }
+})
