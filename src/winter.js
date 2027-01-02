@@ -334,29 +334,68 @@ function controller(emitters, lights, reduced) {
   return twinkle
 }
 
-// Carry the ribbon frame past vertical tangents at the top and bottom of a wreath.
+const ease = (x, from, to) => { const k = Math.min(1, Math.max(0, (x - from) / (to - from))); return k * k * (3 - 2 * k) }
+
+/** A sheet of ribbon, `across` points wide for each of its rows. `place(u, v)` gives x, y, z and how light it is, u from 0 to 1 along it and v from -1 to 1 across. */
+function sheet(rows, across, place) {
+  const position = [], tones = [], index = []
+  for (let i = 0; i <= rows; i++) for (let j = 0; j < across; j++) {
+    const [x, y, z, tone] = place(i / rows, 2 * j / (across - 1) - 1)
+    position.push(x, y, z)
+    tones.push(tone)
+    const k = i * across + j
+    if (i < rows && j < across - 1) index.push(k, k + across, k + 1, k + 1, k + across, k + across + 1)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  Object.assign(g.userData, { tones, stride: across })
+  return g
+}
+
+/**
+ * A tied bow of 44 mm satin ribbon, 227 mm across. The loops show the face of the ribbon: it leaves the knot in folds,
+ * opens to its full width, turns round at the end and comes back behind. Metres, the knot at x, y, z and the room at +Z.
+ */
 function bow(decor, x, y, z, size = 1) {
-  const [loops, tails, knot] = decor.ribbonColours
-  const at = (dx, dy, dz = 0) => new THREE.Vector3(x + dx * size, y + dy * size, z + dz * size)
+  const [loops, tails, knot] = decor.ribbonColours, { compact } = decor, half = .022
+  const at = (dx, dy, dz) => [x + dx * size, y + dy * size, z + dz * size]
+  // The folds fan out from the knot, and no two of the four are alike.
+  const folds = (v, k) => .62 * Math.cos(8.2 * v + 1.3 * k) + .38 * Math.cos(13.1 * v - 2.1 * k)
+  const add = (g, color) => decor.place(g, decor.velvet, color)
   for (const s of [-1, 1]) {
-    // A loop out to one side and back, wider at its end, like a folded ribbon.
-    decor.ribbon([at(0, 0), at(s * .04, .035, .012), at(s * .085, .03, .016), at(s * .095, -.005, .012),
-      at(s * .05, -.02, .008), at(0, 0)], loops, .034 * size, 0, 0, false, true)
-    const fall = decor.compact ? [at(s * .02, -.06, .01), at(s * .035, -.12, .004)] :
-      [at(s * .018, -.044, -.004), at(s * .025, -.085, .01), at(s * .045, -.133, .003)]
-    decor.ribbon([at(0, -.005), ...fall, at(s * .05, -.17)], tails, .028 * size, decor.compact ? 0 : .08 * s, 0, true, true)
+    add(sheet(compact ? 6 : 34, compact ? 3 : 13, (u, v) => {
+      const out = Math.sin(Math.PI * u) ** .9, back = ease(u, .42, .6), open = ease(out, 0, .62)
+      const wide = half * (.3 + .7 * open) * (1 - .1 * ease(out, .8, 1)), pinch = (1 - open) * (compact ? 0 : 1)
+      // Loose folds run on over the loop from the gathers.
+      const fold = folds(v, s + 3 * back) * (.0042 * pinch * ease(out, 0, .12) + .0011 * (compact ? 0 : 1) * ease(out, .1, .4))
+      const puff = .0165 * Math.sin(2 * Math.PI * u) * (1 - .16 * v * v), sag = .034 * out - .03 * out ** 3
+      return [...at(s * (.1135 * out - .006 * v * v * ease(out, .7, 1) + .003 * v * out), sag + wide * v + .007 * back * out + (s > 0 ? .002 : 0) * out,
+        .012 + puff + fold - .004 * v * open),
+      1 - .3 * back - .34 * (1 - ease(out, .03, .5)) + 48 * fold]
+    }), loops)
+    // From behind the knot, down and out to a notched end.
+    const end = at(s * .05, -.17, 0), start = at(0, -.005, 0), long = compact ? 4 : 24, stride = compact ? 3 : 9
+    const g = sheet(long, stride, (u, v) => {
+      const t = u * (1 - .11 * (1 - Math.abs(v)) * ease(u, .5, 1)), open = ease(t, 0, .4), wide = .82 * half * (.34 + .66 * open)
+      const turn = s * (.34 - 1.15 * t) + .25 * Math.sin(4.4 * t + s), lean = .29 * s
+      const fold = compact ? 0 : folds(v, s + 7) * (.0034 * (1 - open) * ease(t, 0, .08) + .0007)
+      const wave = .0075 * Math.sin(7.6 * t + .8 * s) * t
+      return [...at(s * (.05 * t + .012 * Math.sin(Math.PI * t) * (1 - t)) + wide * v * Math.cos(turn), -.005 - .165 * t + lean * wide * v,
+        .003 * Math.sin(Math.PI * t) + wave + fold + wide * v * Math.sin(turn)), .94 - .36 * (1 - ease(t, .06, .4)) + 48 * fold]
+    })
+    g.userData.tail = { start: new THREE.Vector3(...start), end: new THREE.Vector3(...end) }
+    if (decor.frame) for (const p of Object.values(g.userData.tail)) p.applyMatrix4(decor.frame)
+    add(g, tails)
   }
-  if (!decor.compact) {
-    // The short binding wraps both loops, pulled in at its middle.
-    const wrap = [[.014, -.016], [.018, -.015], [.019, -.013], [.017, -.006],
-      [.016, 0], [.017, .006], [.019, .013], [.018, .015], [.014, .016]]
-    const band = new THREE.LatheGeometry(wrap.map(([r, h]) => new THREE.Vector2(r, h)), 32)
-    band.rotateZ(Math.PI / 2).scale(size, size, .7 * size)
-    decor.place(band.translate(x, y, z + .006 * size), decor.velvet, knot)
-    return
-  }
-  decor.ribbon([at(-.012, .012, .014), at(0, .016, .018), at(.012, .012, .014), at(.012, -.014, .014), at(0, -.016, .018), at(-.012, -.014, .014)],
-    knot, .03 * size)
+  // A short piece wrapped tight round the middle, its folds running round with it.
+  const round = compact ? 6 : 26
+  add(sheet(compact ? 1 : 12, round + 1, (u, v) => {
+    const w = 2 * u - 1, a = -Math.PI * v, full = compact ? 1 : Math.sqrt(1 - .93 * w ** 8) * (1.02 - .05 * Math.cos(2.2 * w + .5))
+    const fold = compact ? 0 : .034 * Math.cos(9 * w + 1.1 * Math.sin(a) + .6) + .022 * Math.cos(15 * w - 1.7 * Math.cos(a))
+    return [...at(.0145 * w + .0012 * Math.sin(a) * (1 - w * w), .0185 * full * (1 + fold) * Math.sin(a), .0135 + .0155 * full * (1 + fold) * Math.cos(a)), .97 + 3 * fold - .3 * w ** 8]
+  }), knot)
 }
 
 function waxGlow() {

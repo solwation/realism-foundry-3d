@@ -101,17 +101,20 @@ export class DecorBatch {
 }
 
 function flatRibbon(points, width, turns, radius, step) {
-  const positions = []
-  let previous = null
-  for (const edge of sections(points, width, turns, radius, step)) {
-    if (previous) {
-      const q = [previous[0], previous[1], edge[1], edge[0]]
-      for (const i of [0, 1, 2, 0, 2, 3]) positions.push(q[i].x, q[i].y, q[i].z)
-    }
-    previous = edge
+  const positions = [], normals = [], edges = sections(points, width, turns, radius, step)
+  // One normal for each crossing, so that the ribbon bends rather than breaks there.
+  const facing = edges.map(([a, b], i) => {
+    const [before, after] = [edges[Math.max(0, i - 1)], edges[Math.min(i + 1, edges.length - 1)]]
+    const along = after[0].clone().add(after[1]).sub(before[0]).sub(before[1])
+    return b.clone().sub(a).cross(along).normalize()
+  })
+  for (let k = 1; k < edges.length; k++) for (const [i, j] of [[k - 1, 0], [k - 1, 1], [k, 1], [k - 1, 0], [k, 1], [k, 0]]) {
+    positions.push(...edges[i][j].toArray())
+    normals.push(...facing[i].toArray())
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
   return g
 }
 
@@ -148,7 +151,7 @@ function foldedRibbon(points, width, turns, radius) {
 
 export function sections(points, width, turns, radius, step) {
   const curve = new THREE.CatmullRomCurve3(points)
-  const steps = Math.max(8, Math.ceil(curve.getLength() / step))
+  const length = curve.getLength(), steps = Math.max(8, Math.ceil(length / step))
   const tangent = new THREE.Vector3(), normal = new THREE.Vector3(), across = new THREE.Vector3()
   const up = new THREE.Vector3(0, 1, 0)
   const sections = []
@@ -164,7 +167,10 @@ export function sections(points, width, turns, radius, step) {
     const a = turns * 2 * Math.PI * t + (radius ? 0 : Math.PI / 2)
     const outward = across.clone().multiplyScalar(Math.cos(a)).addScaledVector(normal, Math.sin(a))
     const centre = p.clone().addScaledVector(outward, radius)
-    const flat = outward.clone().cross(tangent).normalize().multiplyScalar(width / 2)
+    // Wound round something it runs askew to the centreline, and its width lies across the way it runs.
+    const way = tangent.clone().multiplyScalar(length)
+      .addScaledVector(across, -2 * Math.PI * turns * radius * Math.sin(a)).addScaledVector(normal, 2 * Math.PI * turns * radius * Math.cos(a))
+    const flat = outward.clone().cross(way).normalize().multiplyScalar(width / 2)
     sections.push([centre.clone().add(flat), centre.clone().sub(flat)])
   }
   return sections

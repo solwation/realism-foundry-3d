@@ -2184,7 +2184,7 @@ inspection of an ornament. They are not measurements of products.
 | `tree` | 2.22 m to the tip of the star, brass pot and three gifts on felt |
 | `wreath` | Fir and lights around a 260 mm ring, satin bow at the foot |
 | `garland`, `lights` | One to four 1.2 m bays, two by default, with 70 mm of sag per bay |
-| `bow`, `bauble` | 227 mm across the loops or a 70 mm ball with a fluted cap and hook |
+| `bow`, `bauble` | 44 mm satin ribbon tied 227 mm across the loops, with notched tails, or a 70 mm ball with a fluted cap and hook |
 | `paperStar` | Eight folds across 260 mm, ready for a hanging wire |
 | `candlestick` | Four wax candles on a 236 mm brass tray with moss and berries |
 | `bridge` | Seven lights on a stepped 350 mm painted wood base |
@@ -2205,7 +2205,7 @@ sprays and facets and skip tinsel and cloth sheen. Tree, wreath and garland GLBs
 Keep alpha testing enabled for the needle rows and punched paper. The back
 of each row is lighter green. The points of the paper star have a warm
 diffuser under the folds. No room light or shadow is baked into the model.
-High detail adds rounded ribbon edges and a recessed wax rim. Wax uses
+High detail adds folds to the bow and a recessed wax rim. Wax uses
 `KHR_materials_transmission` and `KHR_materials_volume` for translucency.
 
 For a custom run, supply `points` as a second argument to the live factory.
@@ -2280,7 +2280,8 @@ scene.add(root)
   an array of tinsel colours. Fullness multiplies needle length and spacing
   multiplies the sampling distance (minimum multiplier 0.1).
 - `ribbon(path, colour, width = 0.016, turns = 0, radius = 0, tail = false)`
-  follows the path. Set `tail` for [cloth motion](#cloth-motion) on an open,
+  follows the path. A `radius` winds it round the path at that distance, in
+  its full width across the way it runs. Set `tail` for [cloth motion](#cloth-motion) on an open,
   unwound end. Import `ribbonSections(path, width, turns, radius, step)` for
   pairs of edge vectors to animate separately. Use steps of 0.024 m on low
   detail and 0.009 m on high, with a minimum of 0.001 m.

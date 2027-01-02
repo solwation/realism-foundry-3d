@@ -23,7 +23,7 @@
     },
     "examples/balloons.glb": {
       "thumbnail": "thumbnails/balloons.webp",
-      "hash": "e8dc8c6224b5de13480778b4e790524e"
+      "hash": "3ee7314dbca6bd6358cb8fa82f316969"
     },
     "examples/banquette.glb": {
       "thumbnail": "thumbnails/banquette.webp",
@@ -439,7 +439,7 @@
     },
     "examples/maypole.glb": {
       "thumbnail": "thumbnails/maypole.webp",
-      "hash": "1d01125176d37c2eb1b71ce9a0178359"
+      "hash": "8580ac6f42eb357796108e1a12159377"
     },
     "examples/mixing.glb": {
       "thumbnail": "thumbnails/mixing.webp",
@@ -795,7 +795,7 @@
     },
     "examples/wreath.glb": {
       "thumbnail": "thumbnails/wreath.webp",
-      "hash": "90fda8db2e5e34fcd2ec2460631a9cec"
+      "hash": "cb392f9c824505c0daf72fc8537a6fed"
     },
     "examples/zz-plant.glb": {
       "thumbnail": "thumbnails/zz-plant.webp",

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3 } from 'three'
+import { Box3, Raycaster, Vector3 } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { winter, winterParts, ribbonSections } from '../src/winter.js'
@@ -43,6 +43,34 @@ test('curved runs preserve supports, wire endpoints and continuous ribbon frames
   assert.deepEqual(points.map(p => p.toArray()), arch)
   assert.throws(() => room.build(), /already built/)
   assert.throws(() => room.place('tree', [1, 0, 0]), /already built/)
+})
+
+test('ribbon keeps its width when it is wound round something', () => {
+  const ring = Array.from({ length: 25 }, (_, i) => [.13 * Math.cos(i * Math.PI / 12), .13 * Math.sin(i * Math.PI / 12), 0])
+  for (const [points, width, turns, radius] of [[ring, .014, 7, .028], [[[0, 0, 0], [.6, 0, 0], [1.2, 0, 0]], .014, 9, .023], [[[0, 0, 0], [0, .5, 0], [0, 1, 0]], .03, -3, .04]]) {
+    const edges = ribbonSections(points, width, turns, radius, .004), middle = edges.map(([a, b]) => a.clone().lerp(b, .5))
+    for (let i = 4; i < edges.length - 4; i++) {
+      const way = middle[i + 1].clone().sub(middle[i - 1]).normalize(), flat = edges[i][0].clone().sub(edges[i][1])
+      const across = flat.addScaledVector(way, -flat.dot(way)).length()
+      assert.ok(across > .96 * width && across < 1.001 * width, width + ' becomes ' + across)
+    }
+  }
+})
+
+test('a bow shows the face of its ribbon: closed loops, gathered at the knot, and notched tails', () => {
+  for (const detail of ['low', 'high']) {
+    const { root } = winter({ piece: 'bow', detail }), mesh = root.getObjectByName('Velvet')
+    root.updateMatrixWorld(true)
+    const size = new Box3().setFromObject(root, true), knot = (size.min.x + size.max.x) / 2
+    // Looking straight at it, from top to bottom of a loop there is cloth all the way.
+    const seen = x => Array.from({ length: 90 }, (_, i) => size.max.y - .001 * i).filter(y => new Raycaster(new Vector3(knot + x, y, 1), new Vector3(0, 0, -1)).intersectObject(mesh).length)
+    const tall = [.03, .08].map(x => [-x, x].map(at => {
+      const rows = seen(at), loop = rows.filter((y, i) => y > rows[0] - .0011 * (i + 1))
+      return loop.length
+    }))
+    assert.ok(tall[0].every((h, i) => h > 15 && h < .85 * tall[1][i]), detail + ' ' + tall)
+    assert.ok(tall[1].every(h => h > 36 && h < 50), detail + ' ' + tall)
+  }
 })
 
 test('placement transforms the wicks, bow attachments and loose tails in one batch', () => {
