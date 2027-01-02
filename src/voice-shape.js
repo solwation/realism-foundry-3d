@@ -58,13 +58,13 @@ function shelf(samples, rate, kind, hz, db) {
   }
 }
 
-/** Under `roof` everywhere: turned down around a peak, a few milliseconds before and after it, never cut off. */
-function limit(samples, rate, roof = .95) {
+/** Under `ceiling` everywhere: turned down around a peak, a few milliseconds before and after it, never cut off. */
+function limit(samples, rate, ceiling = .95) {
   const block = Math.max(1, Math.round(rate * .001)), count = Math.ceil(samples.length / block), need = new Float32Array(count + 1).fill(1)
   let over = false
   for (let i = 0; i < samples.length; i++) {
     const most = Math.abs(samples[i])
-    if (most > roof) { over = true; const at = Math.floor(i / block); need[at] = Math.min(need[at], roof / most) }
+    if (most > ceiling) { over = true; const at = Math.floor(i / block); need[at] = Math.min(need[at], ceiling / most) }
   }
   if (!over) return
   const held = need.map((_, i) => Math.min(...need.subarray(Math.max(0, i - 5), i + 6)))
