@@ -632,15 +632,28 @@ const makers = {
 
   *glasses(_, random, rate, spent) {
     const n = Math.round(sounds.glasses.length * rate), out = [new Float32Array(n), new Float32Array(n)]
-    for (const at of [3.51, 17.2, 29.4]) {
-      const pan = random()
-      for (const nudge of [0, .12]) {
-        const tone = 1300 + (random() - .5) * 240
+    // Rotate a single touch, a rebound and a small cluster through the room.
+    const first = Math.floor(3 * random())
+    for (const [index, centre] of [3.51, 17.2, 29.4].entries()) {
+      const pan = .08 + .84 * random(), count = 1 + (index + first) % 3
+      const pitch = 2050 + 1810 * random(), decay = .045 + .075 * random()
+      let at = centre + 3 * random() - 1.5
+      for (let hit = 0; hit < count; hit++) {
+        const level = hit ? .3 + .52 * random() : 1
+        const hz = pitch * (.98 + .04 * random())
+        const other = hz * (.73 + .18 * random())
+        const impact = random() * 0x100000000
         for (const [c, channel] of out.entries()) {
-          const side = c ? pan : 1 - pan
-          ring(channel, rate, at + nudge, tone, .09, .22 * side, .002)
-          ring(channel, rate, at + nudge, tone * 2.63, .038, .09 * side, .002)
+          const gain = level * (c ? pan : 1 - pan)
+          ring(channel, rate, at, hz, decay, .215 * gain)
+          ring(channel, rate, at, hz * 1.042, decay * .71, .14 * gain, .0004)
+          ring(channel, rate, at, other, decay * .58, .15 * gain)
+          ring(channel, rate, at, hz * .43, .022, .105 * gain)
+          puff(channel, rate, seeded(impact), at, 3350, 1, .006, .56 * gain, .035)
+          // A faint return from the opposite side of the room.
+          ring(channel, rate, at + (c ? .021 : .016), hz, decay * .74, .037 * (level - gain))
         }
+        at += .032 + .23 * random() ** 2
         if (spent()) yield
       }
     }

@@ -19,7 +19,7 @@ const before = {
   fizz: { length: 86400, tenths: [0.0035446, 0.0034031, 0.0031412, 0.0027099, 0.0024313, 0.0021939, 0.0020266, 0.0017707, 0.0015676, 0.0006054], seven: [0.0060981, -0.0037867, -0.0050435, 0.0002949, -0.0009401, 0.0001105, -0.0006013] },
   rinse: { length: 18000, tenths: [0.0162014, 0.0204267, 0.0190646, 0.0181163, 0.0188137, 0.0174441, 0.0206072, 0.0183708, 0.0104919, 0.0022356], seven: [0.0097605, -0.0349145, 0.0047488, -0.0107526, -0.0549487, -0.016289, 0.0003501] },
   murmur: { length: 312000, tenths: [0.047324, 0.0652968, 0.0613173, 0.0609668, 0.0667958, 0.0672184, 0.0502997, 0.0626014, 0.0569167, 0.0518827], seven: [0.0955262, -0.0907751, 0.0334401, 0.1636838, 0.0973495, -0.0665698, -0.0065707] },
-  glasses: { length: 447600, tenths: [0.0002743, 0.0000683, 0, 0, 0.0170735, 0, 0, 0.011278, 0.0002361, 0], seven: [0, 0, 0, 0, 0, 0, 0] },
+  glasses: { length: 447600, tenths: [0.0043108, 0.0007695, 0, 0, 0.014012, 0, 0, 0.0058679, 0, 0], seven: [0, 0, 0, 0, 0, -0.0012303, 0] },
   weather: { length: 276000, tenths: [0.0279686, 0.0264094, 0.026023, 0.02515, 0.024727, 0.0258671, 0.0231834, 0.0270114, 0.0239488, 0.0251734], seven: [-0.0151446, -0.0209727, 0.0481312, -0.0268349, -0.0181423, 0.0343757, 0.0007985] },
   sheet: { length: 619680, tenths: [0.0294238, 0.0222551, 0.0230242, 0.0211748, 0.0260595, 0.0247624, 0.0287521, 0.0425381, 0.046252, 0.0358005], seven: [-0.0053791, -0.0343395, -0.0000076, -0.0381285, 0, -0.0531108, -0.0026358] }
 }
@@ -1019,4 +1019,25 @@ test('the glass rinser runs until lift, then drains inside its 150 ms tail', () 
     assert.ok(spray > .01 && drops > .04 * spray && drops < spray)
     assert.ok(loud(x.subarray(x.length - .01 * rate)) < .00001)
   }
+})
+
+test('distant glasses move between tables and leave both ends of the loop quiet', () => {
+  const starts = new Set()
+  for (const seed of [1, 7, 13]) {
+    const { channels: [left, right], rate, loop } = sound('glasses', {}, seed)
+    assert.deepEqual(loop, [0, 37.3])
+    starts.add(left.findIndex(v => v !== 0))
+    const balance = []
+    for (const x of [left, right]) {
+      assert.equal(loud(x.subarray(0, rate)), 0)
+      assert.equal(loud(x.subarray(-rate)), 0)
+    }
+    for (const [from, to] of [[0, 10], [10, 23], [23, 37]]) {
+      const [a, b] = [left, right].map(x => loud(x.subarray(from * rate, to * rate)))
+      assert.ok(a > 0 && b > 0)
+      balance.push(a / (a + b))
+    }
+    assert.ok(Math.max(...balance) - Math.min(...balance) > .05)
+  }
+  assert.equal(starts.size, 3)
 })
