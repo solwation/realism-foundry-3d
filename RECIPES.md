@@ -5569,7 +5569,7 @@ const { root, wood, leaves, skeleton, crown } = tree({ species: 'oak', season: '
 | `height` | 2–30 m, 9 by default. The crown's width follows it |
 | `spread`, `girth` | The crown's width and the trunk's thickness beside the usual |
 | `seed` | Another tree of the same species |
-| `detail` | `full` (default) near the viewer, `light` from about 15 m, `far` from about 50 m |
+| `detail` | `full` (default) near the viewer, `light` from about 15 m, `far` from about 50 m, `distant` from about 100 m: some 300 triangles a tree |
 
 Every level and season of a seed has the same limbs, so one can take over from another and a tree
 only changes its clothes through the year. Each tree is two draws.
@@ -5579,8 +5579,9 @@ only changes its clothes through the year. Each tree is two draws.
 | full | about 12,000 triangles | 16,000 | 1024² and 512 × 1024 |
 | light | 1,700 | 3,800 | 512² and 256 × 512 |
 | far | 130 | 680 | 256² and 128 × 256 |
+| distant | 80 | 220 | 256² and 128 × 256 |
 
-An oak has the most wood: 18,000, 3,900 and 520. The first tree of a species also paints its pictures
+An oak has the most wood: 18,000, 3,900, 520 and 150. The first tree of a species also paints its pictures
 and takes one to two seconds at full, half a second at light. The next ones take 0.05–0.25 seconds.
 `treeSteps(options, spent)` spreads that over frames and returns the same tree, as [for a dog](#move-a-dog).
 
