@@ -35,6 +35,32 @@ test('butterflies fold both wings without moving the head or changing the wing l
       assert.throws(() => fold(NaN))
     }
 })
+// In half spans from the middle of the body, as measured in photographs of animals with their wings spread flat:
+// how far ahead of the wing root the tip lies, how far out the hindwing shows and how far back it goes.
+const shapes = { peacock: [0.09, 0.57, -0.76], brimstone: [0.25, 0.8, -0.65], tortoiseshell: [0.05, 0.53, -0.74], redAdmiral: [-0.01, 0.53, -0.79], smallWhite: [-0.14, 0.7, -0.82], commonBlue: [0.07, 0.74, -0.65] }
+test('spread wings have the measured outline of their kind and no face turned over', () => {
+  for (const detail of ['light', 'full'])
+    for (const [species, measured] of Object.entries(shapes)) {
+      const { position: p, uv, color } = butterfly({ species, detail }).mesh.geometry.attributes, { index } = butterfly({ species, detail }).mesh.geometry
+      // The wings come first and are white, and the hindwing has the right half of the map.
+      let wing = 0
+      while (color.getX(wing) + color.getY(wing) + color.getZ(wing) === 3) wing++
+      const half = spanOf(p, wing), found = [0, 0, 0]
+      let out = 0
+      for (let i = 0; i < wing; i++) {
+        const x = p.getX(i) / half, z = p.getZ(i) / half
+        if (uv.getX(i) < 0.5) { if (x > out) { out = x; found[0] = z } }
+        else { found[1] = Math.max(found[1], x); found[2] = Math.min(found[2], z) }
+      }
+      found.forEach((v, n) => assert.ok(Math.abs(v - measured[n]) < 0.06, `${species} ${detail} ${n}: ${v}`))
+      const at = (k) => new Vector3().fromBufferAttribute(p, index.getX(k))
+      for (let k = 0; k < index.count; k += 3) if (index.getX(k) < wing) {
+        const a = at(k), up = at(k + 1).sub(a).cross(at(k + 2).sub(a)).y, under = uv.getY(index.getX(k)) + uv.getY(index.getX(k + 1)) + uv.getY(index.getX(k + 2)) > 1.5
+        assert.ok(under ? up < 1e-12 : up > -1e-12, `${species} ${detail} face ${k / 3}`)
+      }
+    }
+})
+const spanOf = (p, count) => Array.from({ length: count }, (_, i) => p.getX(i)).reduce((a, b) => Math.max(a, b))
 test('a wing differs on its two sides, kinds share their map, and only the hens that differ get their own', () => {
   const map = (options) => butterfly({ detail: 'light', ...options }).mesh.material.map
   const mean = (t, [x, y]) => {

@@ -4658,10 +4658,13 @@ butterfly has one small map too, which all of one kind share.
 | Mussel shut | 75 long | 1,512 | 168 |
 | Mussel ajar or open | 75 before opening | 2,860 | 372 |
 
-Each butterfly has the outline of its kind, with the forewing over the hindwing,
-and its own pattern above and below: the eyes of the peacock over a bark-like
-reverse, the veined leaf of the brimstone, the ringed spots of the common blue.
-It has a furred chest, a ringed abdomen and clubbed feelers. The peacock, the
+Each butterfly has the measured outline of its kind, taken point by point from
+photographs of animals with their wings spread. The front edge lies square to the
+body and the forewing covers part of the hindwing. Each has its own pattern above
+and below: the eyes of the peacock over a bark-like reverse, the veined leaf of the
+brimstone, the ringed spots of the common blue. Scales fray the edge of every mark.
+It has a furred chest, a ringed abdomen and clubbed feelers, which are ringed in
+white on all but the peacock and the brimstone. The peacock, the
 tortoiseshell and the admiral stand on four legs, the others on six. For **sex**
 choose `male` (default) or `female`. It changes the brimstone, whose hen is pale
 green, the small white, whose hen has two spots, and the common blue, whose hen
@@ -4683,7 +4686,7 @@ about the ligament there, so an open shell shows its animal towards positive Z.
 The **pose** is `shut` (default), `ajar` (0.38 radians) or `open` (0.85 radians).
 The lower valve stays put. For a bed use one InstancedMesh per species and pose with the returned mesh.geometry and mesh.material.
 Use light for groups and full (default) up close. The full saved butterfly
-and ajar mussel take 503 kB and 75 kB respectively.
+and ajar mussel take 500 kB and 75 kB respectively.
 
 ## Pony
 
