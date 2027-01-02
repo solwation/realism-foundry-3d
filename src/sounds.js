@@ -1,5 +1,6 @@
 import { calls, doorShut, shorts as moments, stepSurfaces } from './short-sounds.js'
 import { chunk, cyclic, each, Filter, glug, lerp, ring, room, sawWave, seeded, smooth, soften, squareWave, TAU } from './sound-parts.js'
+import { brittle, homely, paperMoves } from './home-sounds.js'
 import { drain, never } from './steps.js'
 import { billiardContacts, humLoop, magazineMoves, sabreHum, toys } from './toy-sounds.js'
 import { runningWater, waterFlows, waterLoop, waters } from './water-sounds.js'
@@ -8,7 +9,7 @@ import { runningWater, waterFlows, waterLoop, waters } from './water-sounds.js'
 // where a sound comes from, when it is heard and how loud. Nothing here needs Web Audio, a network or a recording.
 
 export { doorShut, seeded }
-const shorts = { ...moments, ...toys, ...waters }
+const shorts = { ...moments, ...toys, ...waters, ...homely }
 /** Samples per second of sounds close by, and of a room or weather, which hold nothing higher. */
 const near = 24000, far = 12000
 
@@ -208,6 +209,8 @@ function* brew({ seconds }, random, rate, spent) {
 
 const between = (min, max, usual, unit) => ({ min, max, default: usual, unit })
 const short = (length, settings = {}) => ({ length, rate: near, settings })
+/** What breaks, hisses or crackles keeps its highs in a sheet. */
+const crisp = (length, settings) => ({ ...short(length, settings), crisp: true })
 const pitched = length => short(length, { pitch: between(.7, 1.4, 1, 'ratio') })
 const catVoice = { pitch: between(.7, 1.4, 1, 'ratio'), voice: { choices: ['ordinary', 'kitten', 'rasp', 'trill'], default: 'ordinary' } }
 const running = (usual, max) => ({ length: null, rate: near, settings: { seconds: between(.5, max, usual, 's') } })
@@ -276,11 +279,11 @@ export const sounds = {
   'cat-chatter': pitched(.74), 'cat-hiss': pitched(1),
   'pony-snort': pitched(.55), 'pony-nicker': pitched(.85), 'pony-whinny': pitched(1.1),
   'pony-step': pitched(.18), 'pony-shuffle': short(.5), 'pony-tear': short(.16),
-  'sabre-on': short(.42), 'sabre-off': short(.36), 'sabre-swing': short(.34, { speed: between(0, 1, .5, 'ratio') }), 'sabre-sizzle': short(.5),
+  'sabre-on': crisp(.42), 'sabre-off': short(.36), 'sabre-swing': short(.34, { speed: between(0, 1, .5, 'ratio') }), 'sabre-sizzle': crisp(.5),
   /** A lit blade at one speed. Fade between two, or change the rate of playback, as it moves. */
   'sabre-hum': { length: humLoop, rate: far, loops: true, settings: { speed: between(0, 1, 0, 'ratio') } },
   'blaster-shot': short(.28), 'blaster-magazine': short(.24, { move: { choices: magazineMoves, default: 'in' } }),
-  'ball-bounce': short(.2, { force: between(.05, 1, 1, 'ratio') }), 'net-swish': short(.4),
+  'ball-bounce': short(.2, { force: between(.05, 1, 1, 'ratio') }), 'net-swish': crisp(.4),
   billiard: short(.18, { contact: { choices: billiardContacts, default: 'ball' }, force: between(.25, 1, 1, 'ratio') }),
   'toy-squeak': pitched(.48), 'toy-plush': short(.22),
   'water-run': { length: waterLoop, rate: near, loops: true, settings: { flow: { choices: waterFlows, default: 'tap' } } },
@@ -289,6 +292,10 @@ export const sounds = {
   'swim-stroke': short(.48, { under: { choices: [false, true], default: false } }), bubbles: short(1.2, { count: { ...between(1, 12, 4, 'bubbles'), step: 1 } }),
   heartbeat: short(.4, { strain: between(0, 1, 0, 'ratio') }), gasp: short(1.42), 'last-breath': short(1.38),
   'mussel-knock': short(.22, { crack: { choices: [false, true], default: false } }), gulp: short(.34),
+  bite: crisp(.82, { crunch: between(.4, 1.5, 1, 'ratio') }), chop: short(.15), 'scoop-grounds': crisp(.52), 'pour-frozen': crisp(.84),
+  shatter: crisp(.75, { material: { choices: brittle, default: 'glass' } }), paper: crisp(.68, { move: { choices: paperMoves, default: 'rustle' } }),
+  crayon: crisp(.18, { speed: between(0, 1, .5, 'ratio') }), cushion: short(.46), spray: crisp(.36), splat: short(.18),
+  landing: short(.4, { force: between(0, 1, .5, 'ratio') }), dig: short(.56), 'hedgehog-snuffle': short(1.06), 'squirrel-chirp': { ...pitched(.27), crisp: true },
   tick: short(.09), grind: running(1.9, 15), espresso: running(3.2, 40), 'milk-steam': running(2.8, 30)
 }
 
@@ -555,7 +562,9 @@ export function* soundSheetSteps(list, seed = 1, spent = never) {
     shorts[kind](samples, rate, random, at, vary, recipe)
     if (spent()) yield
   }
+  const kept = plan.filter(({ kind }) => sounds[kind].crisp).map(({ at, seconds }) => [Math.round(at * rate), samples.slice(Math.round(at * rate), Math.round((at + seconds) * rate))])
   yield* soften(samples, rate, spent)
+  for (const [from, take] of kept) samples.set(take, from)
   // Each ends in silence, so that a cut never clicks.
   for (const { at, seconds } of plan) {
     const end = Math.min(samples.length, Math.round((at + seconds + gap) * rate))

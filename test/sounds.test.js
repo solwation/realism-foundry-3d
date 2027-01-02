@@ -352,3 +352,26 @@ test('water keeps the levels it had, and its settings are heard', () => {
   assert.ok(bright(sound('swim-stroke').channels[0]) > 2 * bright(sound('swim-stroke', { under: true }).channels[0]))
   assert.ok(loud(sound('bubbles', { count: 12 }).channels[0]) > 1.3 * loud(sound('bubbles').channels[0]))
 })
+
+test('small sounds of a home keep their levels, and what breaks keeps its highs', () => {
+  // Mean RMS and peak from Lunden 2da21d120 rendered in Chromium 161 at 24 kHz, seeds 1–16.
+  for (const [kind, options, rms, peak] of [
+    ['bite', {}, .00941, .19409], ['chop', {}, .01347, .11081], ['scoop-grounds', {}, .00403, .03486], ['pour-frozen', {}, .00806, .07564],
+    ['shatter', {}, .04092, .87146], ['shatter', { material: 'china' }, .03659, .84387], ['paper', {}, .00482, .06246],
+    ['paper', { move: 'crumple' }, .01012, .0955], ['paper', { move: 'drop' }, .00101, .02666], ['paper', { move: 'tape' }, .00874, .13256],
+    ['crayon', {}, .00437, .04048], ['cushion', {}, .01009, .07757], ['spray', {}, .01224, .10794], ['splat', {}, .02119, .20441],
+    ['landing', {}, .06595, .50453], ['landing', { force: 1 }, .151, 1.07748], ['dig', {}, .01318, .18079],
+    ['hedgehog-snuffle', {}, .00241, .0294], ['squirrel-chirp', {}, .04297, .33267]
+  ]) {
+    let level = 0, top = 0
+    for (let seed = 1; seed <= 16; seed++) {
+      const [x] = sound(kind, options, seed).channels
+      level += loud(x) / 16
+      top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0) / 16
+    }
+    assert.ok(level > rms * .7 && level <= rms && top <= peak, `${kind} ${JSON.stringify(options)}: ${level}, ${top}`)
+  }
+  // A glass that breaks between two soft sounds is as bright as on its own, and they stay as soft.
+  const { samples, rate, shots } = soundSheet([['step'], ['shatter'], ['cushion']], 4), cut = kind => samples.subarray(...[0, 1].map(end => Math.round((shots[kind][0][0] + end * shots[kind][0][1]) * rate)))
+  assert.ok(bright(cut('shatter')) > 3 && bright(cut('cushion')) < .1)
+})

@@ -34,6 +34,10 @@ const names = {
   flush: 'Spola toalett', splash: 'Plask', 'swim-stroke': 'Simtag', under: 'Under ytan', bubbles: 'Bubblor', count: 'Antal',
   heartbeat: 'Hjärtslag', strain: 'Ansträngning', gasp: 'Flämtning', 'last-breath': 'Sista luften', 'mussel-knock': 'Mussla knackas',
   crack: 'Spricker', gulp: 'Klunk',
+  bite: 'Tugga', crunch: 'Krispighet', chop: 'Hacka', 'scoop-grounds': 'Kaffeskopa', 'pour-frozen': 'Häll fryst mat',
+  shatter: 'Krossas', material: 'Material', china: 'Porslin', paper: 'Papper', rustle: 'Prassla', crumple: 'Knyckla', tape: 'Tejpa',
+  crayon: 'Krita', cushion: 'Kudde', spray: 'Sprejburk', splat: 'Klafs', landing: 'Landning', dig: 'Gräva',
+  'hedgehog-snuffle': 'Igelkott snusar', 'squirrel-chirp': 'Ekorre kvittrar',
   seconds: 'Sekunder', amount: 'Mängd', people: 'Personer', laughter: 'Skratt', rain: 'Regn', wind: 'Vind',
   surface: 'Underlag', note: 'Ton', pitch: 'Tonhöjd', true: 'Ja', false: 'Nej'
 }

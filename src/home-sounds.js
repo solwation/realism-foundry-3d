@@ -1,0 +1,105 @@
+import { calls } from './short-sounds.js'
+
+// Small sounds of a home and a garden: food, paper, cloth, things that break, a spade, a hedgehog and a squirrel. Each is
+// written into `samples` from `at` seconds, like those in short-sounds.js. The levels between them are right as they are.
+
+/** What is done with a sheet of paper: handled, crumpled into a ball, dropped as a ball, or taped up. */
+export const paperMoves = ['rustle', 'crumple', 'drop', 'tape']
+export const brittle = ['glass', 'china']
+
+export const homely = {
+  /** A bite, its crumbs, and three chews. Crisp things crunch more. */
+  bite(samples, rate, random, at, vary, { crunch }) {
+    const { noise } = calls(samples, rate, random, at, .8 * crunch)
+    noise(0, .06, 2600, .7, .3, .002)
+    for (let i = 0; i < 6; i++) noise(.03 + i * .012, .012, 2200, 1, .01 + .24 * random(), .001, 'highpass')
+    for (let i = 0; i < 3; i++) noise(.25 + i * .22, .09, 500, 1, .18, .02, 'lowpass')
+  },
+  /** A knife through something crisp and onto a wooden board. */
+  chop(samples, rate, random, at) {
+    const { tone, noise } = calls(samples, rate, random, at, .7)
+    noise(0, .025, 3200, 1.2, .18, .001)
+    noise(.02, .06, 700, 1, .3, .002, 'lowpass')
+    tone(.02, .07, 210, 130, .12)
+  },
+  /** Ground coffee that slides off a scoop. */
+  'scoop-grounds'(samples, rate, random, at) {
+    const { noise } = calls(samples, rate, random, at, .6)
+    noise(0, .45, 2400, .7, .07, .04)
+    for (let i = 0; i < 10; i++) noise(random() * .45, .015, 3000, 1, .002 + .048 * random(), .001, 'highpass')
+  },
+  /** Frozen chips out of a crinkling bag and into a basket. */
+  'pour-frozen'(samples, rate, random, at) {
+    const { noise } = calls(samples, rate, random, at, .8)
+    noise(0, .7, 3200, .6, .08, .05)
+    for (let i = 0; i < 26; i++) noise(.15 + random() * .6, .02, 1400 + random() * 1800, 2, .08 + .12 * random(), .001)
+  },
+  /** Something brittle on a hard floor. Glass rings as it scatters, china is duller. */
+  shatter(samples, rate, random, at, vary, { material }) {
+    const glass = material === 'glass', { tone, noise } = calls(samples, rate, random, at)
+    noise(0, .09, glass ? 2500 : 1200, 1, .7, .001, 'highpass')
+    noise(0, .05, glass ? 1200 : 700, 1, .35, .001, 'lowpass')
+    for (let i = 0; i < 14; i++) {
+      const t = .02 + random() * .45 * (i / 14 + .3)
+      if (glass) tone(t, .05 + random() * .08, 2800 + random() * 4500, 2600 + random() * 4000, .05 + random() * .06)
+      noise(t, .03, (glass ? 4000 : 2200) + random() * 3000, 4, glass ? .2 : .3)
+    }
+  },
+  paper(samples, rate, random, at, vary, { move }) {
+    const { noise } = calls(samples, rate, random, at, { rustle: .65, crumple: .74, drop: .6, tape: .7 }[move])
+    if (move === 'rustle') for (let i = 0; i < 4; i++) noise(i * .05 + random() * .03, .07, 3000 + random() * 2500, .8, .12)
+    if (move === 'crumple') for (let i = 0; i < 14; i++) noise(i * .04 + random() * .03, .05, 1800 + random() * 4000, .9, .1 + random() * .08)
+    if (move === 'drop') noise(0, .04, 1500, .7, .08)
+    if (move === 'tape') {
+      noise(0, .16, 2500, 1, .14, .01, 'highpass')
+      for (let i = 0; i < 4; i++) noise(.22 + i * .09, .03, 900, 1, .18, .005, 'lowpass')
+    }
+  },
+  /** One stroke of a crayon, sharper and louder the faster it goes. */
+  crayon(samples, rate, random, at, vary, { speed }) {
+    calls(samples, rate, random, at, .6).noise(0, .12, 2800 + 1500 * speed, .9, .05 + .08 * speed, .01)
+  },
+  /** Somebody sits down in a sofa or gets up from a bed: the cloth, and a low creak. */
+  cushion(samples, rate, random, at) {
+    const { tone, noise } = calls(samples, rate, random, at, .8)
+    noise(0, .4, 900, .7, .16, .1)
+    tone(.15, .2, 140, 95, .04, 'triangle')
+  },
+  /** A spray can, in short bursts. */
+  spray(samples, rate, random, at) {
+    calls(samples, rate, random, at, .6).noise(0, .3, 4200, 1, .14, .02, 'highpass')
+  },
+  /** Something wet and soft against a wall. */
+  splat(samples, rate, random, at) {
+    const { tone, noise } = calls(samples, rate, random, at, .8)
+    noise(0, .12, 1400, 1, .35, .002, 'lowpass')
+    tone(0, .08, 320, 90, .15)
+  },
+  /** Two feet and a body after a jump, from a soft one to a hard fall. */
+  landing(samples, rate, random, at, vary, { force }) {
+    const { tone, noise } = calls(samples, rate, random, at, .34 + .5 * force)
+    tone(0, .12 + .2 * force, 120 - 30 * force, 35, .5 + .5 * force)
+    noise(0, .08 + .15 * force, 500 + 400 * force, 1, .3 + .5 * force, .005, 'lowpass')
+    if (force > .5) noise(.02, .25, 1800, .6, .12 * force)
+  },
+  /** A spade in a lawn: the turf tears, then loose earth falls. */
+  dig(samples, rate, random, at) {
+    const { tone, noise } = calls(samples, rate, random, at, .9)
+    noise(0, .16, 520 + random() * 160, .8, .4, .01)
+    tone(0, .09, 120, 70, .16, 'triangle')
+    for (let i = 0; i < 9; i++) noise(.22 + random() * .25, .03, 700 + random() * 1300, 1.2, .05 + .08 * random(), .003)
+  },
+  /** A hedgehog that snuffles in the grass: a few short breaths through the nose. */
+  'hedgehog-snuffle'(samples, rate, random, at) {
+    const { noise } = calls(samples, rate, random, at, .5), breaths = 3 + Math.floor(random() * 4)
+    for (let i = 0; i < breaths; i++) noise(i * .16 + random() * .03, .09, (i % 2 ? 900 : 1300) + random() * 200, 1.6, .12, .03)
+  },
+  /** A squirrel that is pleased with a nut: three short rising chirps. */
+  'squirrel-chirp'(samples, rate, random, at, vary, { pitch }) {
+    const { tone } = calls(samples, rate, random, at, .5), hz = 3600 * pitch * (.94 + .12 * random())
+    for (let i = 0; i < 3; i++) {
+      const note = i % 2 ? hz * 1.06 : hz
+      tone(i * .075, .06, note, note * 1.35, .6)
+    }
+  }
+}

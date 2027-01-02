@@ -485,6 +485,13 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `splash`, `swim-stroke` | stroke `under` true or false (default) | something heavy falls in, and one stroke above or below the surface |
 | `bubbles`, `heartbeat`, `gasp`, `last-breath` | `count` 1–12, `strain` 0–1 | a diver: air that rises, the heart, the first breath at the surface, and the last one below |
 | `mussel-knock`, `gulp` | knock `crack` true or false (default) | a mussel against the bed or cracked, and a swallow |
+| `bite`, `chop` | bite `crunch` 0.4–1.5 | a bite with its crumbs and three chews, and a knife onto a board |
+| `scoop-grounds`, `pour-frozen` | | ground coffee off a scoop, and frozen chips into a basket |
+| `shatter` | `material` glass (default) or china | something brittle on a hard floor |
+| `paper` | `move` rustle (default), crumple, drop or tape | a sheet handled, made into a ball, dropped as one, or taped up |
+| `crayon`, `spray`, `splat` | crayon `speed` 0–1 | one stroke on paper, a burst from a can, and something wet against a wall |
+| `cushion`, `landing` | landing `force` 0–1 | somebody sits down, and two feet after a jump or a fall |
+| `dig`, `hedgehog-snuffle`, `squirrel-chirp` | chirp `pitch` 0.7–1.4 | a spade in a lawn, and two small animals |
 | `toy-squeak`, `toy-plush` | squeak `pitch` 0.7–1.4 | a soft toy squeezed until it squeaks, or put down |
 | `step` | `surface` | `boards` (default heel and toe), `wood`, `hard`, `grass`, `gravel`, `snow`, `snowCold`, `wet`, `stair`, `leaves` |
 | `creak`, `door`, `tick` | | a sprung seat, the street door, a small clock |

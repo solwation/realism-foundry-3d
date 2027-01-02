@@ -3,7 +3,7 @@ import { cyclic, each, Filter, lerp, sawWave, TAU } from './sound-parts.js'
 
 // Toys and games: a light sabre, a blaster with foam darts, balls, billiards and soft toys. Each short one is written into
 // `samples` from `at` seconds, like those in short-sounds.js.
-// The levels between them are right as they are. Hiss gets a little back of what the sound sheet takes from its highs. `force` and `speed` go from 0 to 1.
+// The levels between them are right as they are. `force` and `speed` go from 0 to 1.
 
 const contacts = { tip: 1450, ball: 2100, rail: 480, pocket: 130 }
 export const billiardContacts = Object.keys(contacts)
@@ -32,7 +32,7 @@ export const toys = {
   },
   /** The blade against something: it fries and spits. */
   'sabre-sizzle'(samples, rate, random, at) {
-    const { noise } = calls(samples, rate, random, at, 1.35)
+    const { noise } = calls(samples, rate, random, at, .8)
     noise(0, .45, 3200, 1, .22, .01, 'highpass')
     noise(0, .2, 900, .8, .18)
     for (let i = 0; i < 6; i++) noise(random() * .35, .02, 2000, 1, .3 + random() * .2, .001, 'highpass')
@@ -63,7 +63,7 @@ export const toys = {
   },
   /** A ball through a net. */
   'net-swish'(samples, rate, random, at) {
-    const { noise } = calls(samples, rate, random, at, 1.1)
+    const { noise } = calls(samples, rate, random, at, .9)
     noise(0, .35, 2600, .7, .3, .04)
     noise(.05, .25, 4000, 1, .12, .03, 'highpass')
   },
