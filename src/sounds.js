@@ -47,14 +47,30 @@ function birdPhrase(call, random) {
     }
   } else if (call === 'blackbird') {
     let f = range(1500, 2300)
+    const ornament = seeded(Math.floor(f * 10000))
     for (let n = count(3, 3); n > 0; n--) {
       const to = Math.min(3000, Math.max(1300, f * range(.8, 1.3)))
-      note(range(.25, .65), f, to, range(.75, 1), range(.08, .25))
-      f = to
+      // Preserve the host's four draws and total slot, including its breath.
+      const duration = range(.25, .65), gain = range(.75, 1), gap = range(.08, .25)
+      const pieces = duration < .32 ? 1 : duration > .51 ? 3 : 2
+      const end = seconds + duration + gap
+      for (let left = pieces; left; left--) {
+        const rest = left === 1 ? gap * .65 : .01 + .046 * ornament()
+        const slot = (end - seconds) / left * (left === 1 ? 1 : .68 + .46 * ornament())
+        const target = left === 1 ? to : 1550 + 1360 * ornament()
+        note(slot - rest, f, target, gain * (.72 + .25 * ornament()), rest)
+        f = target
+      }
     }
     if (random() < .5) {
-      f = 3300
-      for (let i = 0; i < 4; i++) { note(.05, f, f * .95, .5, .03); f *= range(.95, 1.05) }
+      // A soft, hurried twitter fits the last 320 ms.
+      const end = seconds + .32
+      for (let n = count(3, 3); n > 0; n--) {
+        const slot = (end - seconds) / n * (n === 1 ? 1 : range(.74, 1.18))
+        const high = range(4100, 4900), low = range(3000, 3750)
+        const duration = slot * range(.54, .88)
+        note(duration, n % 2 ? high : low, n % 2 ? low : high, range(.34, .6), slot - duration)
+      }
     }
   } else if (call === 'greatTit') {
     const hi = range(4070, 4590), lo = hi * range(.78, .85)
@@ -126,6 +142,7 @@ function* bird({ call }, random, rate, spent) {
     const turnAt = alarm ? .22 + .245 * random() : .24
     const fall = alarm ? .23 : laugh ? .69 : .48
     const shake = corvid ? 32 + 28 * random() : gull ? 62 + 35 * random() : 0
+    const bend = call === 'blackbird' ? (random() - .5) * 840 : 0
     let phase = 0
     yield* each(Math.round(duration * rate), i => {
       const t = i / rate
@@ -135,7 +152,12 @@ function* bird({ call }, random, rate, spent) {
       if (wave === 'square') x = squareWave(phase, harmonics)
       if (wave === 'triangle') x = 8 / Math.PI ** 2 * (x - (harmonics >= 3 ? Math.sin(3 * phase) / 9 : 0))
       let pitch = lerp(from, to, t / duration)
-      if (gull) {
+      if (call === 'blackbird') {
+        const u = t / duration, arch = Math.sin(Math.PI * u)
+        pitch += bend * arch + 65 * Math.sin(4 * Math.PI * u) * arch
+        envelope = Math.min(1, t / attack) * Math.min(1, (1 - u) * 2.4)
+        x = .94 * x + .13 * Math.sin(2 * phase)
+      } else if (gull) {
         const u = t / duration, air = 2 * random() - 1
         const flutter = Math.sin(TAU * shake * t)
         const rise = smooth(u / (laugh ? .1 : .21))

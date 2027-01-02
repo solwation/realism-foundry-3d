@@ -411,19 +411,31 @@ test('ducks fade between calls and splash only on the first wing beats', () => {
   }
 })
 
-test('a robin can drop from a high cluster into a lower whistle or stay low', () => {
-  function pitches(seed) {
-    const { channels: [x], rate } = sound('bird', { call: 'robin' }, seed)
-    const hz = [], frame = rate / 100
-    // Count rising zero crossings only in voiced windows clear of note edges.
-    for (let i = frame; i + frame < x.length; i += frame) {
-      if (loud(x.subarray(i, i + frame)) < .015 || !x[i] || !x[i + frame]) continue
-      let rises = 0
-      for (let j = i; j < i + frame; j++) if (x[j] <= 0 && x[j + 1] > 0) rises++
-      hz.push(rises * 100)
-    }
-    return hz
+function birdPitches(call, seed) {
+  const { channels: [x], rate } = sound('bird', { call }, seed)
+  const hz = [], frame = rate / 100
+  // Count rising zero crossings only in voiced windows clear of note edges.
+  for (let i = frame; i + frame < x.length; i += frame) {
+    if (loud(x.subarray(i, i + frame)) < .015 || !x[i] || !x[i + frame]) continue
+    let rises = 0
+    for (let j = i; j < i + frame; j++) if (x[j] <= 0 && x[j + 1] > 0) rises++
+    hz.push(rises * 100)
   }
+  return hz
+}
+
+test('a blackbird turns mid-whistle and can end in a higher, changing twitter', () => {
+  const song = birdPitches('blackbird', 7)
+  const opening = song.slice(0, 40)
+  const top = Math.max(...opening.slice(0, 15))
+  assert.ok(top > opening[0] + 250 && top > Math.min(...opening.slice(15)) + 250)
+  const end = song.slice(-12)
+  assert.ok(Math.max(...end) > 4000 && Math.min(...end) < 3600)
+  assert.ok(Math.max(...birdPitches('blackbird', 2)) < 3800)
+})
+
+test('a robin can drop from a high cluster into a lower whistle or stay low', () => {
+  const pitches = seed => birdPitches('robin', seed)
   for (const seed of [1, 4, 9]) {
     const hz = pitches(seed)
     assert.ok(hz.some((f, i) => f > 7100 && hz.slice(i + 1).some(next => next < 3400)))
