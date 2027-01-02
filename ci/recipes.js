@@ -42,6 +42,8 @@ for (const kind of Object.keys(catalog.recipes)) {
       if (!bytes) return problems.push(name + ': ' + error)
       const { problems: found, bounds, size, meshes } = await inspect(bytes)
       problems.push(...found.map(text => name + ': ' + text))
+      // A houseplant hangs below its shelf, and its pot stands on it.
+      const standing = kind === 'houseplant' && options.ledge ? new Box3().setFromObject(meshes.find(mesh => mesh.name === 'Pot'), true) : bounds
       // The same recipe gives the same file. Any other value has to change it.
       if (!key || isDefault) {
         if (name !== 'example' && !bytes.equals(plain.bytes)) problems.push(name + ': output is not repeatable')
@@ -52,7 +54,7 @@ for (const kind of Object.keys(catalog.recipes)) {
       }
       if (kind === 'spotlights' || kind === 'lampshade') {
         if (Math.abs(bounds.max.y) > 1e-5) problems.push(name + ': ceiling mount at ' + bounds.max.y)
-      } else if (/Y=0/.test(origin) && Math.abs(bounds.min.y) > 1e-5) problems.push(name + ': base at ' + bounds.min.y)
+      } else if (/Y=0/.test(origin) && Math.abs(standing.min.y) > 1e-5) problems.push(name + ': base at ' + standing.min.y)
       if (kind === 'lampshade') {
         // The drop ends at the upper hem. Only the cloth spans the requested height.
         const cloth = meshes.find(mesh => mesh.name === 'Cloth')

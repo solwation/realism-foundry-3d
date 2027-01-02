@@ -8,7 +8,8 @@ const { abs, cos, max, min, PI, sin } = Math, TAU = 2 * PI
 export class Sprout {
   constructor(share = 1) { Object.assign(this, { share, position: [], colour: [], sway: [], index: [] }) }
   get count() { return this.sway.length / 2 }
-  add(p, c, metres = 0, phase = 0) { this.position.push(p.x, p.y, p.z); this.colour.push(c[0], c[1], c[2]); this.sway.push(metres, phase); return this.count - 1 }
+  // A glTF file takes no colour above 1, and the lightest petals are shaded past it.
+  add(p, c, metres = 0, phase = 0) { this.position.push(p.x, p.y, p.z); this.colour.push(min(1, c[0]), min(1, c[1]), min(1, c[2])); this.sway.push(metres, phase); return this.count - 1 }
   geometry() {
     const g = new BufferGeometry()
     for (const [name, list, size] of [['position', this.position, 3], ['color', this.colour, 3], ['sway', this.sway, 2]]) g.setAttribute(name, new BufferAttribute(new Float32Array(list), size))

@@ -11,7 +11,7 @@
   "entries": {
     "examples/african-violet.glb": {
       "thumbnail": "thumbnails/african-violet.webp",
-      "hash": "ee88378baf154a8a7b3ac64c0bff4c3c"
+      "hash": "214850b39c34a6c4e7e2a0a495d7d375"
     },
     "examples/alpine.glb": {
       "thumbnail": "thumbnails/alpine.webp",
@@ -35,7 +35,7 @@
     },
     "examples/basil.glb": {
       "thumbnail": "thumbnails/basil.webp",
-      "hash": "c9c95939c9228f5c9a4b9333af54ff1d"
+      "hash": "90e2bb6e49813487fc6c4e48f89771da"
     },
     "examples/beagle.glb": {
       "thumbnail": "thumbnails/beagle.webp",
@@ -127,7 +127,7 @@
     },
     "examples/cactus.glb": {
       "thumbnail": "thumbnails/cactus.webp",
-      "hash": "9b44431c7625cdab1c263196aa559df2"
+      "hash": "af369bdf04beb75ae149779117cc010e"
     },
     "examples/cappuccino-rosetta.glb": {
       "thumbnail": "thumbnails/cappuccino-rosetta.webp",
@@ -255,7 +255,7 @@
     },
     "examples/fern.glb": {
       "thumbnail": "thumbnails/fern.webp",
-      "hash": "463a41b555a1625993489f084d20fdde"
+      "hash": "49bcf05b70b0f1b8dbe4a7825f68fe95"
     },
     "examples/ferry.glb": {
       "thumbnail": "thumbnails/ferry.webp",
@@ -367,7 +367,7 @@
     },
     "examples/ivy.glb": {
       "thumbnail": "thumbnails/ivy.webp",
-      "hash": "d0c315fd7af2986ab4fc379c5633533d"
+      "hash": "426c44c1439b9c0d0130f1575b63210a"
     },
     "examples/jigger.glb": {
       "thumbnail": "thumbnails/jigger.webp",
@@ -447,7 +447,7 @@
     },
     "examples/monstera.glb": {
       "thumbnail": "thumbnails/monstera.webp",
-      "hash": "db8541db5f443dfdb94e1094703f234d"
+      "hash": "76b833a0ea3e8d5135b77f943dab9dc9"
     },
     "examples/mug.glb": {
       "thumbnail": "thumbnails/mug.webp",
@@ -463,7 +463,7 @@
     },
     "examples/olive-pot.glb": {
       "thumbnail": "thumbnails/olive-pot.webp",
-      "hash": "aa793e4adbdb17a067a1f690fdb16afa"
+      "hash": "2dd0f49be5c049dea4f17d0ac2e870ca"
     },
     "examples/open-sideboard.glb": {
       "thumbnail": "thumbnails/open-sideboard.webp",
@@ -471,7 +471,7 @@
     },
     "examples/orchid.glb": {
       "thumbnail": "thumbnails/orchid.webp",
-      "hash": "9e12c15fbf1cd8407e31b0fe552bed25"
+      "hash": "76bb3049577f3e45aa1296f2e3df951e"
     },
     "examples/palm.glb": {
       "thumbnail": "thumbnails/palm.webp",
@@ -479,7 +479,7 @@
     },
     "examples/pelargonium.glb": {
       "thumbnail": "thumbnails/pelargonium.webp",
-      "hash": "56fba48258ae2b683f62495240c26dd6"
+      "hash": "d0ac01cd10477ce19179f434aee11e28"
     },
     "examples/perch.glb": {
       "thumbnail": "thumbnails/perch.webp",
@@ -495,7 +495,7 @@
     },
     "examples/pothos.glb": {
       "thumbnail": "thumbnails/pothos.webp",
-      "hash": "4d5fabf1b662aa1f3ca805f95cfa9fb1"
+      "hash": "fd61a601853a35ba7f9166fd9ffb275f"
     },
     "examples/pretzels.glb": {
       "thumbnail": "thumbnails/pretzels.webp",
@@ -799,7 +799,7 @@
     },
     "examples/zz-plant.glb": {
       "thumbnail": "thumbnails/zz-plant.webp",
-      "hash": "87c5085d8f02d1d628565c809dc9d41e"
+      "hash": "a20efee1e893ed918b1e71e0b054dcf7"
     }
   }
 }

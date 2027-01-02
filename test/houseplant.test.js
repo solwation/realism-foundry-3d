@@ -51,6 +51,20 @@ test('trailing plants lie round the pot, or hang over the edge as far as asked',
   }
 })
 
+test('nothing grows through the table, with or without a saucer', () => {
+  for (const kind of species) for (const detail of details) for (const base of ['saucer', 'none']) for (const options of [{}, { size: 1.6, pot: .08, seed: 4000 }, { size: 1.6, seed: 7 }]) {
+    const { root } = houseplant({ species: kind, detail, base, ...options })
+    assert.ok(Math.abs(box(root).min.y) < 1e-6, `${kind} ${detail} ${base}: ${box(root).min.y}`)
+  }
+  for (const kind of trailing) assert.ok(Math.abs(box(part(houseplant({ species: kind, ledge: .1, base: 'none' }), 'Pot')).min.y) < 1e-6)
+})
+
+test('no colour passes what a GLB can hold', () => {
+  for (const kind of species) for (const flower of blooming.includes(kind) ? ['natural', 'red', 'pink', 'coral', 'white', 'purple', 'magenta'] : ['natural']) for (const detail of details) {
+    for (const { geometry: g, name } of houseplant({ species: kind, flower, detail }).root.children) if (g.attributes.color) assert.ok(g.attributes.color.array.every(x => x >= 0 && x <= 1), `${kind} ${flower} ${detail} ${name}`)
+  }
+})
+
 test('the same options give the same plant, and another seed another one', () => {
   for (const kind of species) {
     const at = seed => part(houseplant({ species: kind, detail: 'light', seed }), 'Plant').geometry.attributes.position.array

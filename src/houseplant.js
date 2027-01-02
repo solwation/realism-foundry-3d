@@ -213,7 +213,7 @@ const grow = {
     vines(g, { leaf: (at, angle, rise, age, phase) => {
       const c = near(r, mix(body, tone(0x6f9a45), .75 * smooth(.75, 1, age)), .18), f = towards(at, angle, rise)
       fan(g.leaves, f, { radius: .037 * lerp(1.12, .5, smooth(.55, 1, age)) * lerp(.82, 1.15, r()), reach, gap: .55, spokes: fine ? 30 : 15, rings: fine ? [.3, .62, 1] : [.5, 1], cone: .1, droop: .2, waves: .04, stir: .004, phase, paint: (k, s) => { const on = lobes.some(([a]) => abs(s - a) < .04) ? 1 : 0; return mix(shade(c, lerp(1.1, .95, k)), vein, k ? .5 * on * (1 - .6 * k) : .4) } })
-    }, stem: [tone(0x6b5a3c), tone(0x77904a)], strands: fine ? 9 : 7, gap: .027, thick: .0014, clump: fine ? 34 : 16, stalkLong: .024 })
+    }, stem: [tone(0x6b5a3c), tone(0x77904a)], lies: [.037, .1], strands: fine ? 9 : 7, gap: .027, thick: .0014, clump: fine ? 34 : 16, stalkLong: .024 })
   },
 
   pothos(g) {
@@ -223,7 +223,7 @@ const grow = {
       blade(g.leaves, towards(at, angle, rise), { long, wide: long * .74, shape: shapes.heart, rows: fine ? 9 : 4, columns: fine ? across.fine : across.few, bow: .7, fold: .22, cup: -.08, waves: .0015, ripples: 2, roll: .5 * (r() - .5), stir: [.003, .006], phase,
         // Splashes of gold that run out along the veins.
         paint: (t, s) => mix(mix(shade(c, lerp(.9, 1.08, t)), gold, splash * smooth(.5, .72, mottle(shift + t * .1, shift + abs(s) * .035 - t * .05 + (s > 0) * 3, .016))), tone(0x9cbf5c), .45 * smooth(.1, 0, abs(s))) })
-    }, stem: [tone(0x7f9a45), tone(0x8fae52)], strands: fine ? 7 : 6, gap: .044, thick: .0022, clump: fine ? 20 : 11, stalkLong: .045 })
+    }, stem: [tone(0x7f9a45), tone(0x8fae52)], lies: [.085, .34], strands: fine ? 7 : 6, gap: .044, thick: .0022, clump: fine ? 20 : 11, stalkLong: .045 })
   },
 
   basil(g) {
@@ -365,12 +365,18 @@ function splitLeaf(out, frame, { long, wide, splits, fine, c, rib, stir, phase }
     for (let i = 0; i + 1 < rows.length; i++) for (let q = 0; q < lines; q++) { const [A, B, C, D] = [rows[i][q], rows[i][q + 1], rows[i + 1][q], rows[i + 1][q + 1]]; if (side > 0) out.index.push(A, B, C, C, B, D); else out.index.push(A, C, B, C, D, B) }
   }
 }
-/** Strands that come over the rim, hang from a ledge or creep round the pot, with a clump of leaves in the middle. */
-function vines(g, { leaf, stem, strands, gap, thick, clump, stalkLong }) {
+/**
+ * Strands that come over the rim, hang from a ledge or creep round the pot, with a clump of leaves in the middle. `lies` is
+ * how long a leaf is and how far it has to rise to lie on the table in spite of its bend.
+ */
+function vines(g, { leaf, stem, lies, strands, gap, thick, clump, stalkLong }) {
   const { r, leaves, rim, base, ledge, drop } = g
   const sprig = (at, angle, rise, age, phase, long) => {
     const f = towards(at, angle, min(1.3, rise + .7)), end = at.clone().addScaledVector(f.d, long)
-    if (end.y < base + .006 && (ledge === undefined || at.z < ledge)) end.y = base + .006
+    if (ledge === undefined || at.z < ledge) {
+      end.y = max(end.y, base + .006)
+      if (ledge === undefined) rise = max(rise, lies[1] - Math.asin(min(1, (end.y - base) / lies[0])))
+    }
     stalk(leaves, [at, at.clone().lerp(end, .5).add(v(0, .004, 0)), end], { from: thick * .55, sides: 3, steps: g.fine ? 2 : 1, paint: () => stem[1], stir: t => .003 + .001 * t, phase })
     leaf(end, angle, rise, age, phase)
   }
@@ -418,15 +424,27 @@ export function houseplant(given = {}) {
   const close = wall === undefined ? 0 : clamp(1 - (wall - radius * .5) / reach)
   const away = a => { if (!close) return a; const c = cos(a), s = sin(a); return s >= 0 ? a : Math.atan2(s * (1 - close), c) }
   const g = { r: random(seed * 131 + species.length * 7 + species.charCodeAt(1)), fine: tier.fine, stem: tier.stem, leaves, flowers, colours: flowerColours[blooms]?.map(tone), away, rim: form.wide * radius / size, base: -top / size, ledge: ledge === undefined ? undefined : ledge / size, drop: drop / size, size, hold: undefined }
+  // What would grow through the table lies on it, the lowest parts closest. At the edge of a shelf a leaf bends down over it.
+  const settled = y => y > .01 ? y : .001 + .009 * Math.exp((y - .01) / .009)
+  const settle = (p, i) => {
+    let y = p[i + 1] + top, inside = ledge === undefined ? Infinity : ledge + .001 - p[i + 2]
+    if (y > .01 || inside <= 0) return
+    if (y < 0 && inside < Infinity) { const out = min(inside, -y); y += out; inside -= out; p[i + 2] += out }
+    p[i + 1] = lerp(y, settled(y), min(1, inside / .01)) - top
+  }
   grow[species](g)
   for (const part of [leaves, flowers]) for (let i = 0; i < part.count; i++) {
     for (const k of [0, 1, 2]) part.position[3 * i + k] *= size
     part.sway[2 * i] *= size
+    settle(part.position, 3 * i)
     if (wall !== undefined && part.position[3 * i + 2] < 0) part.position[3 * i + 2] = -eased(-part.position[3 * i + 2], wall)
   }
 
   const wind = { time: { value: 0 }, strength: { value: 0 } }, root = new Group(), own = { terracotta: clay, copper }[finish]
-  const vessel = turned(rounded(form.line, tier.share === 1 && tier.fine), radius, tier.sides).translate(0, lift, 0)
+  const vessel = turned(rounded(form.line, tier.share === 1 && tier.fine), radius, tier.sides)
+  // Rounding the foot takes a little off it.
+  vessel.computeBoundingBox()
+  vessel.translate(0, lift - vessel.boundingBox.min.y, 0)
   const dish = saucer && turned(rounded([[0, 0], [.8, 0], [.86, .02], [.98, .2], [1, .235], [.985, .25], [.955, .235], [.85, .07], [.8, .05], [0, .05]], tier.share === 1 && tier.fine), radius, tier.sides)
   const add = (name, geometry, look) => { const mesh = new Mesh(geometry, look); mesh.name = name; root.add(mesh); return mesh }
   add('Pot', dish ? mergeGeometries([vessel, dish]) : vessel, own ? new MeshStandardMaterial({ name: finish, ...own }) : material(finish))

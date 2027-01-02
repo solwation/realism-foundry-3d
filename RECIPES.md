@@ -2711,7 +2711,8 @@ npm run make -- houseplant shelf.glb '{"species":"ivy","finish":"celadon","base"
 | seed | 1 | integer 0–9999 | How each leaf grows |
 | detail | full | full, medium, light | Medium has the same leaves with fewer steps in each. Light has fewer and simpler ones |
 
-`wall` and `ledge` are at least half the pot. The parts are Pot, Soil, Plant and, in bloom, Flowers,
+`wall` and `ledge` are at least half the pot. Nothing goes below the table that the pot stands on. With a
+`ledge`, leaves bend down over its edge, and only what hangs in front of it is lower. The parts are Pot, Soil, Plant and, in bloom, Flowers,
 with one draw call each and no textures. Light has
 1,500–3,700 triangles, medium 3,300–16,700 and full 15,000–44,000.
 
