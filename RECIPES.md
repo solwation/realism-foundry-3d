@@ -2102,8 +2102,8 @@ procedural. Renderers supporting transmission may need a separate scene pass.
 Low detail uses one double-sided skin without transmission.
 Dill uses the same seed head as the crayfish plate.
 
-Both detail levels align the painted egg bands with the shell rings.
-The bar's explicit `eggDetail: 'room'` keeps its existing mesh.
+Every detail level aligns the painted egg bands with the shell rings.
+The light ones crowd their few rings at the ends, so the egg stays round there.
 The wreath keeps its tail pivots on the ring. Its bounds are centred, so
 the pivots move a few millimetres when the leaves change.
 

@@ -242,7 +242,7 @@ function paintedEgg(decor, x, y, z, size, kind, tip = 0) {
   const g = egg(decor.compact, decor.eggDetail === 'room').scale(size, size, size)
   const pos = g.getAttribute('position'), whole = .042 * size
   const rings = [new THREE.BufferGeometry(), new THREE.BufferGeometry()]
-  // The bands follow the lathe's own rings, so their edges are clean at any tier.
+  // The bands follow the lathe's own rings, so their edges are clean at every tier.
   const index = g.getIndex().array, sides = [[], []]
   for (let i = 0; i < index.length; i += 3) {
     const mid = (pos.getY(index[i]) + pos.getY(index[i + 1]) + pos.getY(index[i + 2])) / 3 / whole
@@ -343,12 +343,11 @@ function easterTwigs(decor, foot = v(0, 0, 0), kind = decor.kind ?? 0) {
 /** an egg: rounder below, narrower above. Base at the origin. */
 function egg(compact, room) {
   const profile = []
-  // Preserve the host’s room mesh. Align the other tiers with the paint
-  // boundaries using the same eleven intervals, then refine only the caps.
-  const heights = Array.from({ length: 12 }, (_, i) => i / 11)
-  if (!room) heights.splice(3, 5, .3, .41, 5 / 11, .53, .64)
-  if (!compact && !room) heights.push(.005, .02, .05, .14, .24, .355, .43, .49, .585, .68, .77, .865, .95, .98, .995)
-  for (const t of heights.sort((a, b) => a - b)) {
+  // Rings meet the painted bands at .3, .41, .53 and .64. An egg turns quickest at its ends, so the few rings
+  // of the light tiers crowd there and no two neighbours turn more than 20 degrees.
+  const heights = compact || room ? [0, .02, .075, .17, .3, .41, .53, .64, .845, .94, .99, 1]
+    : [0, .005, .02, .05, 1 / 11, .14, 2 / 11, .24, .3, .355, .41, .43, 5 / 11, .49, .53, .585, .64, .68, 8 / 11, .77, 9 / 11, .865, 10 / 11, .95, .98, .995, 1]
+  for (const t of heights) {
     // Round at both ends (an ellipse), fuller below the middle.
     const r = .017 * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) * (1.08 - .2 * t)
     profile.push(new THREE.Vector2(r, .042 * t))

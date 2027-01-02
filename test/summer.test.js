@@ -240,7 +240,7 @@ test('a dyed feather is about half as wide as long, with a blunt end, and a tuft
   }
 })
 
-test('room eggs keep the original bands and a table flag can fly along a wall', () => {
+test('room eggs cost what they did and a table flag can fly along a wall', () => {
   const parts = []
   const room = {
     compact: false, eggDetail: 'room', random: () => .5,
@@ -248,9 +248,6 @@ test('room eggs keep the original bands and a table flag can fly along a wall', 
   }
   summerParts.paintedEgg(room, 0, 0, 0, 1, 0)
   assert.equal(parts[0].index.count + parts[1].index.count, 14 * 11 * 6)
-  const band = parts[1]
-  const heights = new Set([...band.index.array].map(i => Math.round(band.attributes.position.getY(i) * 11 / .042)))
-  assert.deepEqual([...heights].sort(), [3, 4, 5, 6, 7])
   summerParts.tableFlag(room, 1, 4, 1, 2, .5, new Vector3(0, 0, 1))
   const flag = parts.at(-1)
   flag.computeBoundingBox()
@@ -258,15 +255,33 @@ test('room eggs keep the original bands and a table flag can fly along a wall', 
   assert.ok(flag.boundingBox.max.z > 2.23)
 })
 
-test('both painted bands occupy full horizontal rings at either detail', () => {
-  for (const compact of [false, true]) {
+test('both painted bands occupy full horizontal rings at every detail', () => {
+  for (const [compact, eggDetail] of [[false], [true], [false, 'room'], [true, 'room']]) {
     const parts = []
-    summerParts.paintedEgg({ compact, place: g => parts.push(g) }, 0, 0, 0, 1, 0)
+    summerParts.paintedEgg({ compact, eggDetail, place: g => parts.push(g) }, 0, 0, 0, 1, 0)
     const [shell, band] = parts
     if (compact) assert.equal((shell.index.count + band.index.count) / 3, 198)
     const levels = g => new Set(Array.from(g.index.array, i => Math.round(g.attributes.position.getY(i) * 1e6)))
     const other = levels(shell)
     assert.deepEqual([...levels(band)].filter(y => other.has(y)).sort((a, b) => a - b), [12600, 17220, 22260, 26880])
+  }
+})
+
+test('painted eggs are round at both ends at the light tiers', () => {
+  for (const [compact, eggDetail] of [[true], [false, 'room'], [true, 'room']]) {
+    const rows = new Map()
+    summerParts.paintedEgg({ compact, eggDetail, place({ attributes: { position } }) {
+      for (let i = 0; i < position.count; i++) rows.set(position.getY(i), Math.max(rows.get(position.getY(i)) ?? 0, Math.hypot(position.getX(i), position.getZ(i))))
+    } }, 0, 0, 0, 1, 0)
+    const half = [...rows].sort((a, b) => a[0] - b[0]).map(([y, r]) => [r, y])
+    near(half.at(-1)[1], .042)
+    // Across either pole to the other side, so a pointed end counts as a turn.
+    const line = [[-half[1][0], half[1][1]], ...half, [-half.at(-2)[0], half.at(-2)[1]]]
+    const way = line.slice(1).map(([r, y], i) => Math.atan2(y - line[i][1], r - line[i][0]))
+    for (let i = 1; i < way.length; i++) {
+      const turn = Math.abs(Math.atan2(Math.sin(way[i] - way[i - 1]), Math.cos(way[i] - way[i - 1]))) * 180 / Math.PI
+      assert.ok(turn < 20, `${line[i][1]}: ${turn}`)
+    }
   }
 })
 
