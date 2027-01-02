@@ -45,7 +45,11 @@ for (const kind of Object.keys(catalog.recipes)) {
       // The same recipe gives the same file. Any other value has to change it.
       if (!key || isDefault) {
         if (name !== 'example' && !bytes.equals(plain.bytes)) problems.push(name + ': output is not repeatable')
-      } else if (bytes.equals(plain.bytes)) problems.push(name + ': has no effect')
+      } else if (bytes.equals(plain.bytes)) {
+        // What it needs may look like the default once it is turned off, such as the flowers of a meadow in January.
+        const { [key]: _, ...others } = options
+        if (!Object.keys(others).length || bytes.equals((await make(kind, others)).bytes)) problems.push(name + ': has no effect')
+      }
       if (kind === 'spotlights' || kind === 'lampshade') {
         if (Math.abs(bounds.max.y) > 1e-5) problems.push(name + ': ceiling mount at ' + bounds.max.y)
       } else if (/Y=0/.test(origin) && Math.abs(bounds.min.y) > 1e-5) problems.push(name + ': base at ' + bounds.min.y)
@@ -59,7 +63,8 @@ for (const kind of Object.keys(catalog.recipes)) {
         if (Math.abs(max.y - min.y - height) > 1e-5) problems.push(name + ': shade measures ' + (max.y - min.y))
       }
       for (const [param, axis] of [['height', 'y'], ['diameter', 'x']]) {
-        if (param === 'height' && kind === 'lampshade') continue
+        // typical: a height that single blades differ from.
+        if (param === 'height' && kind === 'lampshade' || parameters[param]?.typical) continue
         // measure names the mesh whose top is the stated height, such as a crown under hair.
         const { measure } = parameters[param] ?? {}, measured = measure ? meshes.map(m => partBox(m, measure)).find(Boolean).max[axis] : size[axis]
         const expected = value ?? parameters[param]?.naturalDefault ?? value

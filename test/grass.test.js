@@ -173,7 +173,11 @@ test('the studio grazes and mows a piece, and puts it back', () => {
 
 test('settings out of range are refused', () => {
   assert.deepEqual(ownGrass('lawn', 'spring'), { flowers: 'none', height: .04, tufts: .1, dry: .03, month: 5 })
-  for (const bad of [{ type: 'moss' }, { season: 'bud' }, { height: 2 }, { height: NaN }, { density: .1 }, { width: 3 }, { lean: -1 }, { tufts: 2 }, { dry: 2 }, { seed: 1.5 }, { size: 20 }, { bitten: 2 }, { detail: 'mini' }, { kind: 'lawn' }, { size: 6 }]) assert.throws(() => grass(bad), RangeError, JSON.stringify(bad))
+  for (const bad of [{ type: 'moss' }, { season: 'bud' }, { height: 2 }, { height: NaN }, { density: .1 }, { width: 3 }, { lean: -1 }, { tufts: 2 }, { dry: 2 }, { seed: 1.5 }, { size: 20 }, { bitten: 2 }, { detail: 'mini' }, { kind: 'lawn' }, { size: 3.1 }]) assert.throws(() => grass(bad), RangeError, JSON.stringify(bad))
+})
+
+test('no colour is brighter than a file may hold', () => {
+  for (const name of Object.keys(flowers)) for (const detail of ['full', 'light']) for (const mesh of grass({ type: 'meadow', flowers: name, bloom: 40, size: 1, detail }).root.children) assert.ok(!mesh.geometry.attributes.color || mesh.geometry.attributes.color.array.every(c => c >= 0 && c <= 1), `${name} ${detail} ${mesh.name}`)
 })
 
 test('the saved pieces reload with their blades and flowers', async () => {

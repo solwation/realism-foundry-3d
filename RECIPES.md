@@ -5646,12 +5646,12 @@ const { root, length, refresh } = grass({ type: 'meadow', season: 'spring', bloo
 | `type` | `lawn` (default, mown at 4 cm), `rough` (10 cm), `long` (45 cm), `pasture` (9 cm and uneven), `meadow` (50 cm with seed heads) |
 | `season` | `spring`, `summer` (default), `dry`, `autumn`, `winter`, which lies flat and pale |
 | `flowers` | `none`, `mixed`, `dandelion`, `daisy`, `whiteClover`, `buttercup`, `redClover`, `cowParsley`. In code also `{ daisy: 12, buttercup: 4 }` per m². A meadow is `mixed` from the start |
-| `bloom`, `month` | Flowers per m², 12 by default, and the month that decides which are in `mixed`. `flowers` in `grass.js` lists the months of each |
+| `bloom`, `month` | Flowers per m², 12 by default, and the month, 1–12, that decides which are in `mixed`. `flowers` in `grass.js` lists the months of each |
 | `height` | 0.01–1.5 m in summer, before the season. Else the type's own |
 | `tufts`, `dry` | The share that stands in tussocks, and the share of dead blades |
 | `density`, `width`, `lean` | Beside the usual, which is 1 |
 | `bitten` | How much of the turf is grazed, 0–1 |
-| `size` | 0.3–10 m along each side |
+| `size` | 0.3–3 m along each side. Larger ground is for `grassField` |
 | `seed` | Other blades in other places |
 | `detail` | `full` (default), `light` from about 5 m, `far` from about 12 m |
 

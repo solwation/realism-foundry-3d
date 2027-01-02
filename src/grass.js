@@ -45,10 +45,9 @@ export function grass({ size = 1.5, flowers: wanted, bloom = 12, month, bitten =
   if (extra) throw RangeError('Unknown option: ' + extra)
   const settings = grassSettings(rest)
   if (!Object.hasOwn(levels, detail)) throw RangeError('Invalid detail: ' + detail)
-  if (!Number.isFinite(size) || size < .3 || size > 10) throw RangeError('Invalid size: ' + size)
+  if (!Number.isFinite(size) || size < .3 || size > 3) throw RangeError('Invalid size: ' + size)
   if (!Number.isFinite(bitten) || bitten < 0 || bitten > 1) throw RangeError('Invalid bitten: ' + bitten)
   const mixture = flowerMix({ flowers: wanted, bloom, month, type: settings.type, season: settings.season })
-  if (size*size*levels[detail].keep*kinds[settings.type].blades*settings.density > 40000) throw RangeError('Too much grass for this level: take a smaller size or a lighter detail')
   const half = size/2, level = levels[detail], map = grassLength({ x0: -half, z0: -half, x1: half, z1: half, cell: max(.03, size/64) })
   for (let n = 0, r = settings.seed*.37; bitten && n < 90*bitten; n++) map.cut(size*(fract(r + n*.618034) - .5)*(.3 + .7*bitten), size*(fract(r + n*.381966*1.7) - .5)*(.3 + .7*bitten), size*.11, settings.height > .2 ? .06 : .3)
 
@@ -92,7 +91,7 @@ export function grass({ size = 1.5, flowers: wanted, bloom = 12, month, bitten =
           const nx = -.45*dx*rise/l - .28*s*dz, ny = 1 + .45*run/l, nz = -.45*dz*rise/l + .28*s*dx, m = hypot(nx, ny, nz)
           p[at] = x + dx*out - dz*w*s; p[at + 1] = up; p[at + 2] = z + dz*out + dx*w*s
           n[at] = nx/m; n[at + 1] = ny/m; n[at + 2] = nz/m
-          for (let k = 0; k < 3; k++) c[at + k] = (tile.colour[3*b + k]*(1 - paler) + straw[k]*paler)*light
+          for (let k = 0; k < 3; k++) c[at + k] = min(1, (tile.colour[3*b + k]*(1 - paler) + straw[k]*paler)*light)
           at += 3
         }
       }
@@ -112,7 +111,7 @@ export function grass({ size = 1.5, flowers: wanted, bloom = 12, month, bitten =
         p[at] = plant.x + a*ox - b*oz + a*out; p[at + 1] = max(0, up + oy); p[at + 2] = plant.z + b*ox + a*oz + b*out
         n[at] = a*turnedTo[3*i] - b*turnedTo[3*i + 2]; n[at + 1] = turnedTo[3*i + 1]; n[at + 2] = b*turnedTo[3*i] + a*turnedTo[3*i + 2]
         const light = head[i] ? 1 : lightAt(up + oy, min(settings.height, settings.top*max(v, .03)), settings.shade)
-        for (let q = 0; q < 3; q++) c[at + q] = colour[3*i + q]*(head[i] ? dye[q] : 1)*light
+        for (let q = 0; q < 3; q++) c[at + q] = min(1, colour[3*i + q]*(head[i] ? dye[q] : 1)*light)
       }
     }
     for (const a of [position, normal, color]) a.needsUpdate = true
