@@ -613,10 +613,21 @@ export const shorts = {
   },
   /** A stopper out of a decanter or back in: cork on glass, and the neck's hollow note. */
   stopper(samples, rate, random, at, vary) {
-    const free = .05 + .02 * random()
-    puff(samples, rate, random, at, 1500 * vary(), 6, .03, .3, free)
-    ring(samples, rate, at + free, 420 * vary(), .014, .2, .0012)
-    knock(samples, rate, random, at + free, 900 * vary(), .005, .2)
+    const free = .05 + .02 * random(), slip = seeded(Math.floor(free * 1e9))
+    // Keep the continuous rub and contact on the sheet stream so later shots retain their seeds.
+    puff(samples, rate, random, at, 1500 * vary(), 6, .03, .065, free)
+    const neck = 172 + 122 * slip()
+    // The cork sticks, then slips in short strokes. Only the tight ones squeak.
+    const grip = slip(), rub = 1200 + 800 * slip()
+    for (let t = 0; t < free - .004; t += .007 + .013 * slip()) {
+      const hz = rub * (.94 + .12 * slip()) * (1 + .26 * t / free)
+      puff(samples, rate, slip, at + t, hz, 4, .005, .14 + .14 * grip, Math.min(.022, free - t))
+      ring(samples, rate, at + t, hz, .005, .125 * grip * grip)
+    }
+    // A dull contact, then the hollow note of the air above the liquid.
+    knock(samples, rate, random, at + free, 1850 * vary(), .005, .25)
+    ring(samples, rate, at + free, neck, .018, .171, .0018)
+    ring(samples, rate, at + free, neck * 2.08 * vary(), .008, .064, .0005)
   },
   /** A lump of ice on the bottom of a glass, and its small bounce. */
   ice(samples, rate, random, at, vary) {
