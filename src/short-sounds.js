@@ -229,10 +229,11 @@ export const shorts = {
     const scale = pitch * (kitten ? 1.21 : rasp ? .89 : 1), offset = Math.round(at * rate)
     const chest = new Filter(rate, 'bandpass', 132 * scale, 1.6)
     const throat = new Filter(rate, 'bandpass', (rasp ? 345 : 232) * scale, 2)
-    const gain = .8 * (rasp ? .126 : kitten ? .056 : .074)
+    const gain = rasp ? .124 : kitten ? .052 : .068
     let start = 0, end = .7 + .05 * random(), outward = false
     let phase = 0, speed = 25, target = speed, force = 1
-    let coo = 0, chirp = 0
+    let coo = 0, chirp = 0, nextCall = 0, vibration = 0, strength = 1, pressure = 1
+    let depth = .68, rise = .34, fall = .55
     for (let i = 0; i < Math.round(seconds * rate); i++) {
       const t = i / rate
       if (t >= end) {
@@ -240,29 +241,50 @@ export const shorts = {
         outward = !outward
         end += .78 + .38 * random()
         target = (outward ? 22 : 26) * vary()
-        chirp = voice === 'trill' && outward ? .12 + .1 * random() : 0
+        chirp = 0
+        if (voice === 'trill' && outward) {
+          const length = .38 + .24 * random()
+          if (start >= nextCall) {
+            chirp = length
+            nextCall = start + 3 + force
+          }
+        }
+        // Uneven swells with a quieter return breath.
+        depth = (outward ? 1 : .68) * (.96 + .8 * (force - 1))
+        rise = .19 + 1.24 * (end - start - .78)
+        fall = .38 + .92 * (force - .69)
       }
       const u = (t - start) / (end - start)
-      const breath = .29 + (outward ? .81 : .51) * smooth(u / .21) * smooth((1 - u) / .64)
-      // Keep the motor running through the change of breath. Each pulse
-      // has a different attack strength and excites a little noisy air.
+      const breath = (rasp ? .105 : .18) + (rasp ? 1.13 : 1) * depth * smooth(u / rise) * smooth((1 - u) / fall)
+      // Keep the pressure cycle on its original clock so later takes
+      // in the same sound sheet receive exactly the same random draws.
       speed += .001 * (target - speed)
       phase += TAU * speed * scale * (.94 + .06 * force) / rate
       if (phase >= TAU) {
         phase -= TAU
         force = .69 + .54 * random()
       }
-      const sine = Math.sin(phase), cosine = Math.cos(phase)
-      const beat = (.5 - .5 * cosine) ** 2, pulse = beat * beat
       const noise = random() * 2 - 1
+      pressure += .018 * (force - pressure)
+      const hz = 25 + .5 * (speed - 25) + 2.6 * smooth((t - .48) / .4)
+      vibration += TAU * hz * pitch * (kitten ? 1.09 : rasp ? .97 : 1) * (1 + .21 * (pressure - 1)) / rate
+      if (vibration >= TAU) {
+        vibration -= TAU
+        strength = 1 + .28 * noise
+      }
+      const sine = Math.sin(vibration), cosine = Math.cos(vibration)
+      const beat = (.5 - .5 * cosine) ** 2, pulse = beat * beat
       const air = chest.step(noise) * 1.85 + throat.step(noise) * (rasp ? 2.85 : 1)
-      // The pulse and its next two harmonics, reusing sin and cos.
-      const hum = sine * (.54 + .92 * cosine + .29 * (4 * cosine * cosine - 1))
-      let x = hum * (1 + (force - 1) * pulse) + air * (.26 + pulse * force * 1.95)
+      const second = 2 * sine * cosine, twice = 2 * cosine * cosine - 1
+      const third = sine * (1 + 2 * twice), fourth = 2 * second * twice
+      const low = .54 * sine + .39 * second + .29 * third
+      const ring = fourth + .74 * (2 * cosine * fourth - third)
+      let x = (rasp ? .65 : 1) * low + (rasp ? .35 : .18) * ring
+      x = x * strength * (.74 + .26 * pressure) + air * (.24 + pulse * pressure * (rasp ? 2.4 : 1.64))
       if (t - start < chirp) {
         const a = (t - start) / chirp
-        coo += TAU * pitch * (380 + 240 * smooth(a) + 32 * Math.sin(phase)) / rate
-        x += (.3 + pulse) * Math.sin(Math.PI * a) * (Math.sin(coo) + .4 * Math.sin(2 * coo))
+        coo += TAU * pitch * (465 + 62 * Math.sin(Math.PI * a) + 42 * sine + 35 * (pressure - 1)) / rate
+        x += (.07 + .42 * pulse) * Math.sin(Math.PI * a) * (Math.sin(coo) + .52 * Math.sin(2 * coo))
       }
       samples[offset + i] += gain * smooth(t / .09) * breath * x
     }

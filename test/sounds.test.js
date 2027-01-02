@@ -322,6 +322,20 @@ test('cat calls keep their timing and stay below the mean levels of the original
   }
 })
 
+test('purring swells and recedes between breaths without dropping out', () => {
+  // 200 ms RMS every 50 ms. The two recordings in #466 span about
+  // 11 and 22 dB between the 10th and 90th percentiles over eight seconds.
+  for (const voice of ['ordinary', 'kitten', 'rasp', 'trill']) for (const seed of [1, 4, 7, 13]) {
+    const { channels: [x], rate } = sound('cat-purr', { voice, seconds: 8 }, seed)
+    const levels = []
+    for (let i = 0; i + rate / 5 < x.length; i += rate / 20) levels.push(loud(x.subarray(i, i + rate / 5)))
+    levels.sort((a, b) => a - b)
+    const percentile = fraction => levels[Math.floor(fraction * levels.length)]
+    const span = 20 * Math.log10(percentile(.9) / percentile(.1))
+    assert.ok(span > 10 && span < 23 && levels[0] > .001, voice + ' ' + seed)
+  }
+})
+
 test('cat calls change colour, pulse through a breath and group the jaw strokes', () => {
   for (const seed of [1, 4, 7, 13]) {
     const [meow] = sound('cat-meow', {}, seed).channels
