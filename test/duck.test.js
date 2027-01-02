@@ -11,7 +11,7 @@ const boxOf = made => { made.root.updateMatrixWorld(true); const m = made.root.g
 const placeOf = (made, name) => { made.root.updateMatrixWorld(true); return new Vector3().setFromMatrixPosition(made.joints[name].matrixWorld) }
 
 test('the birds have their own size and stand on the ground in every saved pose', () => {
-  for (const [bird, long, high] of [['drake', .6, .345], ['hen', .56, .335], ['duckling', .17, .148]]) {
+  for (const [bird, long, high] of [['drake', .6, .345], ['hen', .56, .335], ['duckling', .118, .095]]) {
     const { min, max } = boxOf(duck({ bird, ...light }))
     near(max.z - min.z, long, long*.12, bird + ' length'); near(max.y, high, high*.08, bird + ' height')
     near(max.x + min.x, 0, 1e-4, bird + ' is even')
@@ -22,6 +22,14 @@ test('the birds have their own size and stand on the ground in every saved pose'
       assert.equal(made.water > 0, Boolean(poses[pose].afloat), pose)
     }
   }
+})
+
+test('a duckling is a day old: its bill, tarsus and body have the measures of a hatchling', () => {
+  const { duckling, drake } = birds, far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), s = drain(duckShapeSteps({ bird: 'duckling' }))
+  near(far(duckling.heel, duckling.toe), 2, .05, 'tarsus'); near(duckling.bill.long, 1.53, .05, 'bill'); near(far(drake.heel, drake.toe), 4.7, .25, 'tarsus of a drake')
+  // Wisps of down carry the light of the skin they grow from.
+  const { start, count } = s.parts.find(p => p.name === 'Down'), v = s.index[start]
+  assert.ok(count > 6000); near(Math.hypot(s.normal[3*v], s.normal[3*v + 1], s.normal[3*v + 2]), 1, 1e-5)
 })
 
 test('one mesh, one material and a light level for a phone', () => {
@@ -47,8 +55,8 @@ test('every face looks outwards and every number is sound', () => {
       let much = 0
       for (let i = start; i < start + count; i++) at(s.index[i]).forEach((v, k) => { middle[k] += v/count })
       for (let i = start; i < start + count; i += 3) { const [a, b, c] = [0, 1, 2].map(k => new Vector3(...at(s.index[i + k]))), n = b.clone().sub(a).cross(c.sub(a)); much += n.dot(a.sub(new Vector3(...middle))) }
-      // The underside of a wing looks down into its own arch, and the curls have both sides.
-      if (!/under|Curls/.test(name)) assert.ok(much > 0, `${bird} ${detail} ${name}`)
+      // The underside of a wing looks down into its own arch, and the curls and the down have both sides.
+      if (!/under|Curls|Down/.test(name)) assert.ok(much > 0, `${bird} ${detail} ${name}`)
     }
   }
 })
@@ -80,7 +88,8 @@ test('moves are smooth, known and come back to where they began', () => {
     if (bird === 'duckling' && /takeOff|fly|glide|land|flapWings/.test(name)) continue
     let before
     for (let t = 0; t <= (long ?? 4); t += 1/120) {
-      const pose = at(t, { afloat }), bones = duckBones(bird, pose)
+      // A duckling walks as fast for its size as a grown duck.
+      const pose = at(t, { afloat, ...name === 'walk' && { speed: .016*birds[bird].withers } }), bones = duckBones(bird, pose)
       for (const [key, value] of Object.entries(pose)) assert.ok(Object.hasOwn(resting, key) && Number.isFinite(value), name + ' ' + key)
       for (const joint of jointNames) {
         const { turn, at: place } = bones[joint]

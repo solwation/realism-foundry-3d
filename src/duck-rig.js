@@ -48,7 +48,7 @@ export function duckBones(bird, pose = {}) {
     placed[name] = parent ? plus(placed[parent], apply(turned[parent], at)) : at
   }
   const walk = p.travel*cm/(stride*k), step = walk*2*PI, going = p.travel ? (1 - p.afloat)*p.stepping : 0, s = p.side < 0 ? -1 : 1
-  const low = p.sit*(b.wings ? 7*k : 3.1), up = ease(p.upend)
+  const low = p.sit*(b.wings ? 7*k : 2), up = ease(p.upend)
   const waddle = .085*going*sin(step), body = turns(p.pitch + 1.42*up - .05*p.sit + .03*going*cos(2*step), .07*going*cos(step), p.roll + waddle)
   set('Hips', body, [-.7*k*going*sin(step), p.lift*cm - low - p.afloat*draught*k - up*1.5*k + .35*k*going*cos(2*step) + .15*k*p.breath, 0])
   set('Tail', turns(-.12*p.sit - .2*p.fan + .1*p.breath, p.wag), [0, 0, 0], 1 + .25*p.fan)

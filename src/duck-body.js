@@ -9,16 +9,17 @@ const mallard = [
   [-20.5, 15.2, -2, 2.6, .55, .7], [-18.2, 14.9, -3, 4.0, 1.7, 2.0], [-14.5, 14.5, -4, 6.0, 3.5, 4.1], [-9.5, 14.0, -2, 7.7, 5.1, 6.0], [-4, 13.9, 2, 8.6, 5.9, 6.9],
   [2, 14.4, 7, 8.5, 5.9, 7.0], [6.8, 15.6, 18, 7.6, 5.4, 6.7], [10.1, 18.0, 41, 6.0, 4.7, 5.5], [11.8, 21.3, 68, 4.3, 3.7, 4.1], [12.3, 24.6, 86, 3.1, 3.0, 3.1],
   [12.5, 27.3, 86, 2.7, 2.75, 2.7], [13.2, 29.7, 66, 2.85, 2.9, 2.65], [14.9, 31.5, 32, 3.05, 2.75, 2.8], [17, 31.9, 8, 2.8, 2.4, 2.6], [18.8, 31.5, -4, 2.15, 1.75, 1.85], [20.1, 31.1, -8, 1.5, 1.1, 1.2]]
+// A mallard a day old: 32 g, a tarsus of 20 mm and a bill of 15 mm. A ball of down with another ball on top, and hardly any neck.
 const downy = [
-  [-6.9, 6.9, 8, .5, .35, .4], [-6.0, 6.8, 6, 1.35, 1.0, 1.1], [-4.6, 6.6, 4, 2.3, 1.9, 1.9], [-2.9, 6.5, 2, 3.0, 2.6, 2.6], [-1, 6.5, 4, 3.3, 2.85, 2.9],
-  [1, 6.7, 10, 3.2, 2.75, 2.9], [2.6, 7.3, 24, 2.85, 2.4, 2.7], [3.7, 8.5, 46, 2.35, 2.1, 2.25], [4.1, 9.7, 68, 1.95, 1.85, 1.85], [4.2, 10.7, 78, 1.8, 1.75, 1.7],
-  [4.3, 11.6, 76, 1.8, 1.8, 1.65], [4.6, 12.5, 58, 1.9, 1.85, 1.65], [5.3, 13.2, 32, 1.95, 1.8, 1.7], [6.3, 13.4, 10, 1.75, 1.5, 1.5], [7.2, 13.15, -4, 1.3, 1.05, 1.1], [7.85, 12.95, -10, .85, .65, .7]]
+  [-4.5, 4.75, 10, .35, .25, .3], [-3.95, 4.6, 8, 1.05, .8, .85], [-2.95, 4.45, 5, 1.75, 1.5, 1.5], [-1.7, 4.4, 3, 2.2, 2.0, 1.95], [-.4, 4.45, 6, 2.35, 2.15, 2.1],
+  [.8, 4.65, 14, 2.35, 2.1, 2.1], [1.7, 5.1, 30, 2.15, 1.9, 2.05], [2.15, 5.7, 50, 1.9, 1.7, 1.85], [2.35, 6.25, 64, 1.72, 1.55, 1.62], [2.45, 6.7, 70, 1.66, 1.5, 1.5],
+  [2.6, 7.15, 66, 1.68, 1.55, 1.5], [2.9, 7.6, 50, 1.74, 1.62, 1.5], [3.4, 7.95, 26, 1.74, 1.58, 1.5], [4.1, 8.0, 6, 1.56, 1.28, 1.36], [4.75, 7.8, -8, 1.12, .88, .98], [5.2, 7.66, -12, .64, .54, .58]]
 
 /** Each bird: its spine, and where the other parts sit. Rows are places along the spine, and turns go from the back (0) to the belly (1). */
 export const birds = {
-  drake: { rows: mallard, eye: { row: 13.05, turn: .375, r: .56 }, bill: { long: 5.5, wide: 1.36, high: 1.35 }, hip: [4.1, 10.6, -1.2], heel: [4.5, 5.1, -3.5], toe: [4.7, .75, .6], foot: 6.2, shank: .42, tail: { long: 8.2, wide: 4.6 }, curls: 1, wings: true, withers: 20 },
-  hen: { rows: mallard.map(([z, y, tilt, w, up, down], i) => [z*.94, y, tilt, w*(i < 8 ? .96 : .95), up*.95, down*.96]), eye: { row: 13.05, turn: .375, r: .54 }, bill: { long: 5.1, wide: 1.3, high: 1.28 }, hip: [3.9, 10.6, -1.1], heel: [4.3, 5.1, -3.4], toe: [4.5, .75, .5], foot: 5.9, shank: .4, tail: { long: 7.4, wide: 4.4 }, curls: 0, wings: true, withers: 20 },
-  duckling: { rows: downy, eye: { row: 12.9, turn: .38, r: .36 }, bill: { long: 1.9, wide: .62, high: .58 }, hip: [1.55, 5.1, -.4], heel: [1.7, 2.7, -1.3], toe: [1.8, .35, .3], foot: 2.7, shank: .2, tail: { long: 1.5, wide: .8 }, curls: 0, wings: false, withers: 8.5 }
+  drake: { rows: mallard, eye: { row: 13.05, turn: .375, r: .56 }, bill: { long: 5.5, wide: 1.36, high: 1.35 }, hip: [4.1, 11.4, -1], heel: [4.5, 4.7, -2.3], toe: [4.7, .75, .6], foot: 6.2, shank: .42, tail: { long: 8.2, wide: 4.6 }, curls: 1, wings: true, withers: 20 },
+  hen: { rows: mallard.map(([z, y, tilt, w, up, down], i) => [z*.94, y, tilt, w*(i < 8 ? .96 : .95), up*.95, down*.96]), eye: { row: 13.05, turn: .375, r: .54 }, bill: { long: 5.1, wide: 1.3, high: 1.28 }, hip: [3.9, 11.4, -.9], heel: [4.3, 4.7, -2.2], toe: [4.5, .75, .5], foot: 5.9, shank: .4, tail: { long: 7.4, wide: 4.4 }, curls: 0, wings: true, withers: 20 },
+  duckling: { rows: downy, eye: { row: 13, turn: .41, r: .33 }, bill: { long: 1.5, wide: .5, high: .52 }, hip: [1.15, 3.8, -.2], heel: [1.25, 1.95, -1.05], toe: [1.35, .25, 0], foot: 2.3, shank: .17, tail: { long: .9, wide: .6 }, curls: 0, wings: false, down: .3, withers: 6 }
 }
 export const details = { full: { along: 78, round: 36, wing: 30, bill: [14, 16], leg: 10 }, light: { along: 26, round: 14, wing: 14, bill: [6, 8], leg: 5 } }
 const SIDES = ['Left', 'Right'], LIMBS = ['Lid', 'Wing', 'Arm', 'Forearm', 'Hand', 'Thigh', 'Shin', 'Foot']
@@ -76,7 +77,7 @@ const SPAN = [5, 47.5]
 export function* duckShapeSteps({ bird, detail = 'full' }, spent = never) {
   if (!Object.hasOwn(birds, bird)) throw RangeError('Unknown bird: ' + bird)
   if (!Object.hasOwn(details, detail)) throw RangeError('Unknown detail: ' + detail)
-  const b = birds[bird], D = details[detail], spine = spineOf(bird), rest = restOf(bird), k = b.withers/20, s = new Shell(jointNames), { last } = spine
+  const b = birds[bird], D = details[detail], spine = spineOf(bird), rest = restOf(bird), k = b.withers/20, s = new Shell(jointNames), { last } = spine, lit = [], part = v => v - Math.floor(v)
   s.part('Body', () => {
     s.net(D.along, D.round, (i, j) => { const row = spine.rowAt(i), turn = j*2, half = turn <= 1 ? turn : 2 - turn, p = spine.on(row, half); return [[turn <= 1 ? p[0] : -p[0], p[1], p[2]], inside('body', i, half), carry(row)] }, { round: true })
     for (const row of [0, last]) {
@@ -84,6 +85,21 @@ export function* duckShapeSteps({ bird, detail = 'full' }, spent = never) {
       for (let j = 0; j < D.round; j++) s.index.push(middle, from + j, from + (j + 1) % D.round)
       s.face(first, [0, 0, row ? 1 : -1])
     }
+  })
+  // Down stands out from the skin in fine wisps, each with the colour and the light of the place where it grows.
+  let bare = [0, 0]
+  if (b.down) s.part('Down', () => {
+    const wisps = detail === 'full' ? 1450 : 260, wide = detail === 'full' ? .032 : .08
+    bare = [s.count]
+    for (let n = 0; n < wisps; n++) {
+      const r = part(n*.7548777), turn = part(n*.5698403), row = spine.rowAt(.03 + .93*r), a = turn*2, half = a <= 1 ? a : 2 - a, side = a <= 1 ? 1 : -1, face = row > 11.5 ? .45 : row > 8 ? .7 : 1
+      const long = b.down*face*(detail === 'full' ? 1 : 1.3)*(.55 + .7*part(n*.618034)), lie = .55 + .5*part(n*.414214), from = spine.on(row, half, -.06), to = spine.on(Math.max(0, row - lie*long/(spine.long/last)*1.3), clamp(half + .05*(part(n*.3247) - .5)), long*.75), l = part(n*.8191725)*Math.PI
+      const skin = spine.on(row, half, 1).map((v, k) => v - spine.on(row, half)[k]), base = [[Math.cos(l), 0, Math.sin(l)], [-Math.cos(l), 0, -Math.sin(l)]], uv = inside('body', spine.share(row), half), up = [side*skin[0], skin[1], skin[2]]
+      const at = [...base.map(d => [side*from[0] + wide*d[0], from[1] + wide*d[1], from[2] + wide*d[2]]), [side*to[0], to[1], to[2]]].map(p => s.add(p, uv, carry(row)))
+      s.index.push(at[0], at[1], at[2], at[1], at[0], at[2])
+      lit.push(up, up, up)
+    }
+    bare.push(s.count)
   })
   if (spent()) yield
   // The tail: a fan of stiff feathers, a little cupped.
@@ -165,6 +181,8 @@ export function* duckShapeSteps({ bird, detail = 'full' }, spent = never) {
     for (let j = 0; j < round; j++) s.index.push(tip, from + rows*round + j, from + rows*round + (j + 1) % round)
     s.face(first, [0, 0, 1])
   })
-  const normal = normalsOf(s.position, s.index), tangent = tangentsOf(s, normal)
+  const normal = normalsOf(s.position, s.index)
+  lit.forEach((n, i) => n.forEach((v, k) => { normal[3*(bare[0] + i) + k] = v/Math.hypot(...n) }))
+  const tangent = tangentsOf(s, normal)
   return { bird, detail, position: new Float32Array(s.position), normal: new Float32Array(normal), tangent: new Float32Array(tangent), uv: new Float32Array(s.uv), index: new Uint32Array(s.index), joints: new Uint16Array(s.joints), weights: new Float32Array(s.weights), parts: s.parts, rest }
 }

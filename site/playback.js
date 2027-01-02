@@ -183,7 +183,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
       else if (['taking off', 'flying', 'landing'].includes(pose)) { play('Take off', takeOff, { high }); play('Fly', fly); play('Glide', glide); play('Land', land, { high }) }
       else {
         if (afloat) { play('Swim', swim); play('Dabble', dabble) }
-        else { play('Look around', stand); play('Walk in place', walk); play('Eat', eat) }
+        else { play('Look around', stand); play('Walk in place', walk, options.bird === 'duckling' ? { speed: .1 } : {}); play('Eat', eat) }
         play('Preen', preen, { afloat }); play('Roost', roost, { afloat }); play('Quack', quack, { afloat })
         if (options.bird !== 'duckling') { play('Flap the wings', flapWings, { afloat }); play('Take off', takeOff, { afloat, high }); play('Land', land, { afloat, high }) }
       }

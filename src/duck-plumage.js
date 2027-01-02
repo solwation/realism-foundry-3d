@@ -10,7 +10,7 @@ import { never } from './steps.js'
 export const plumages = {
   drake: { head: 0x0d4a2e, sheen: 0x1b3f7a, ring: 0xf1ede3, breast: 0x45251d, flank: 0xbdbab2, line: 0x77746d, belly: 0xcbc8c0, back: 0x75695b, mantle: 0x9d978b, rump: 0x101514, tail: 0xd9d4c8, tailMiddle: 0x6d6257, wing: 0x80776b, wingEdge: 0x9b9285, flight: 0x5c5249, blue: 0x35408a, under: 0xe3dfd6, bill: 0xb9aa35, billDark: 0x1f1d17, leg: 0xd8601f, eye: 0x1c100a, curl: 0x0d1012 },
   hen: { head: 0xa98a61, sheen: 0x4a3626, ring: 0xc4a880, breast: 0xa07b4f, flank: 0xa98a60, line: 0x3b2a1c, belly: 0xb99c74, back: 0x8a6c48, mantle: 0x91734d, rump: 0x7f6343, tail: 0xc3ad88, tailMiddle: 0x6d5439, wing: 0x7e6a51, wingEdge: 0xb79c75, flight: 0x5d4e3f, blue: 0x3a448a, under: 0xddd6c8, bill: 0xc9702a, billDark: 0x33281e, leg: 0xd56a2a, eye: 0x1c100a, curl: 0x4a3626 },
-  duckling: { head: 0xe3bf52, sheen: 0x3b2b1a, ring: 0xe9c65a, breast: 0xe5c15a, flank: 0xd9b458, line: 0x3f2f1d, belly: 0xecd37e, back: 0x4a3822, mantle: 0x4a3822, rump: 0x42311e, tail: 0x42311e, tailMiddle: 0x33261a, wing: 0x54402a, wingEdge: 0xdab552, flight: 0x4a3822, blue: 0x4a3822, under: 0xe5c96f, bill: 0x4d4a47, billDark: 0x2c2a29, leg: 0x4a4436, eye: 0x120c08, curl: 0x3b2b1a }
+  duckling: { head: 0xe8c774, sheen: 0x493726, ring: 0xecca72, breast: 0xeaca78, flank: 0xe0c078, line: 0x3f2f1d, belly: 0xf0dda0, back: 0x5a4733, mantle: 0x5a4733, rump: 0x55432f, tail: 0x6a5439, tailMiddle: 0x33261a, wing: 0x604c36, wingEdge: 0xe6c26c, flight: 0x4a3822, blue: 0x4a3822, under: 0xe8d08a, bill: 0x4d4a47, billDark: 0x2c2a29, leg: 0x4a4436, eye: 0x0c0807, curl: 0x3b2b1a }
 }
 
 function painters(bird) {
@@ -32,11 +32,12 @@ function painters(bird) {
       ink.over(P.belly, ease(v + .05*n, .6, .8)*(1 - head)); ink.over(P.breast, ease(row, 6, 8)); ink.over(P.head, head)
       const upper = (1 - ease(v + .05*n, mix(.44, .36, ease(row, 5, 8)), mix(.56, .46, ease(row, 5, 8))))
       ink.over(P.back, upper*(1 - ease(row, 9.5, 10.6)))
-      for (const [r, t] of [[5.6, .3], [2.1, .32]]) ink.over(P.ring, .9*bump(row - r, .55)*bump(v - t + .02*n, .09))
+      for (const [r, t] of [[5.7, .27], [2.3, .3]]) ink.over(P.ring, ease(1.15*bump(row - r, .5)*bump(v - t + .02*n, .085) + .12*noise(s*6, v*60, 6), .3, .6))
       // A dark cap, a line through the eye and a spot on the cheek.
       ink.over(P.sheen, head*(1 - ease(v + .03*n, .15, .25))*(1 - ease(row, 14.6, 15))); ink.over(P.sheen, .95*ease(row, 11.4, 11.9)*bump(v - eyeTurn - .01*n, .05)); ink.over(P.sheen, .75*bump(row - 11.6, .4)*bump(v - .6, .05))
-      const hair = noise(s*1.6 + .6*n, v*150, 5)
-      ink.times(1 + .16*hair + .07*fine); ink.h = .34*hair + .2*fine; ink.rough = .95
+      // Short soft wisps, each a little to one side of the next.
+      const hair = noise(s*7 + 2.5*n, v*84 + 1.6*noise(s*3, v*20, 7), 5)
+      ink.times(1 + .1*hair + .06*fine + .05*n); ink.h = .3*hair + .16*fine; ink.rough = 1
       return
     }
     if (drake) {
@@ -82,7 +83,7 @@ function painters(bird) {
   const wing = (ink, u, v) => {
     const n = noise(u*18, v*7, 2), f = folded(u*26, v)
     ink.set(P.wing)
-    if (chick) { ink.over(P.wingEdge, .85*ease(u + .1*n, .62, .8)); const hair = noise(u*9, v*40, 5); ink.times(1 + .15*hair); ink.h = .3*hair; ink.rough = .95; return }
+    if (chick) { ink.over(P.wingEdge, .92*ease(u + .14*n + .1*Math.abs(v - .5), .62, .74)); const hair = noise(u*9, v*40, 5); ink.times(1 + .15*hair); ink.h = .3*hair; ink.rough = .95; return }
     // From the shoulder: coverts, then the shining mirror low on the side, long grey feathers above it and dark tips behind.
     const e = f.edge/f.long
     if (drake) ink.over(P.wingEdge, .5*(1 - ease(u, .3, .6))*(1 - Math.exp(-e*4)))
@@ -141,7 +142,7 @@ function painters(bird) {
     ink.set(P.leg); ink.times(1 - .22*web - .07*Math.abs(Math.sin(v*90))*(u < .33 || toe > .7 ? 1 : .25) + .08*n); ink.over(black, .8*ease(v, .955, .985)*ease(toe, .85, .95))
     ink.h = .16*Math.sin(v*90)*(1 - web); ink.rough = .5
   }
-  const eye = (ink, u, v) => { ink.set(P.eye); ink.over(rgb(0x4a2a14), .8*near(v, .38, .62, .04)); ink.over([.01, .01, .01], 1 - ease(v, .34, .4)); ink.rough = .06; ink.h = 0 }
+  const eye = (ink, u, v) => { ink.set(P.eye); ink.over(rgb(chick ? 0x22130b : 0x4a2a14), .8*near(v, .38, .62, .04)); ink.over([.01, .01, .01], 1 - ease(v, .34, .4)); ink.rough = .06; ink.h = 0 }
   const curl = (ink, u) => { ink.set(P.curl); ink.times(1 - .3*bump(u - .5, .1)); ink.rough = .4; ink.metal = .3 }
   const lid = ink => { ink.set(drake ? mixed(P.head, P.sheen, .3) : P.head); ink.times(.8) }
   return { body, folded: wing, top: open(false), under: open(true), tail, bill, foot, eye, curl, lid }

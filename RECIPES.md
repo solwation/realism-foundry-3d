@@ -5149,7 +5149,7 @@ npm run make -- duck hen.glb '{"bird":"hen","pose":"swimming"}'
 ```
 
 - **bird** is `drake`, `hen` or `duckling`. The drake is in breeding plumage with a curled tail. The grown birds are
-  about 60 cm from bill to tail and the duckling 17 cm.
+  about 60 cm from bill to tail. The duckling is a day old: 12 cm, with a bill of 15 mm and a tarsus of 20 mm.
 - **pose** is `standing`, `walking`, `swimming`, `dabbling`, `upended`, `preening`, `roosting`, `taking off`, `flying`
   or `landing`. A duckling cannot fly.
 - **size** scales the whole bird from 0.7 to 1.3.
@@ -5157,8 +5157,8 @@ npm run make -- duck hen.glb '{"bird":"hen","pose":"swimming"}'
 
 | Detail | Triangles, grown bird and duckling | Draws | Pictures | File |
 | --- | --- | ---: | --- | --- |
-| `full` | 12,000 and 9,500 | 1 | 3 of 1024 pixels | 1.4–2.2 MB |
-| `light` | 2,400 and 1,600 | 1 | 3 of 512 pixels | 0.45–0.6 MB |
+| `full` | 12,100 and 12,500 | 1 | 3 of 1024 pixels | 1.4–2.2 MB |
+| `light` | 2,400 and 2,200 | 1 | 3 of 512 pixels | 0.45–0.6 MB |
 
 ### Move a duck
 
@@ -5178,7 +5178,7 @@ what it does and what it sounds like.
 
 `duckMoves` holds poses over time: `stand`, `walk`, `swim`, `dabble`, `upend`, `preen`, `roost`, `takeOff`, `fly`, `glide`,
 `land`, `flapWings`, `quack` and `eat`. `at(seconds, options)` gives the pose. `long` is how long a move takes, and a move without it goes on for ever.
-`walk` and `swim` take `speed` in metres per second. `takeOff` and `land` take `high`, the metres they rise or fall. Most take `afloat`.
+`walk` and `swim` take `speed` in metres per second. A duckling walks at about 0.1 m/s, and its legs whirl above 0.25. `takeOff` and `land` take `high`, the metres they rise or fall. Most take `afloat`.
 
 | Pose | Meaning |
 | --- | --- |
