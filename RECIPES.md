@@ -357,6 +357,32 @@ Check the rights to each voice, dataset and output before sharing. The
 [license](LICENSE) covers this project's own contributions. See
 [provenance](PROVENANCE.md) and [instructions for coding assistants](AGENTS.md).
 
+### Swedish voices
+
+Choose the `voices` sync module for all ten synthetic speakers or the modules
+you need, for example `voiceSvF1 voiceSvM3 voiceSvHost`. Each includes
+`voices.js` with the full catalogue. Only the chosen speakers' MP3s come
+with it. The host can list just the speakers whose `module` occurs in its
+lock. No sound travels with the people or their 3D files.
+
+```js
+import { voices, voiceTake } from './src/voices.js'
+const line = voiceTake('sv-f1', 'hi')
+console.log(line.text, line.file, line.bytes)
+```
+
+Serve the selected files unchanged and request `line.file` relative to
+the host's audio directory only on playback. A transcript describes the
+actual take. Changing its spelling does not produce new speech. Give each
+character a stable voice ID in the host. A role, a real name and dialogue
+specific to an application stay there.
+
+These 52 takes total 808,041 bytes. For a dry single voice start at a
+linear gain of 0.38, lower for a crowd. See [origins and measured
+levels](PROVENANCE.md#swedish-speech). The host can drive a figure's
+`speech` with the RMS of the next 40 ms on the audio clock multiplied by
+six and capped at one. Reset to zero on silence or stop.
+
 ### Clock faces
 
 Sync `objects` for the complete wall clock. The smaller `clock` module

@@ -13,7 +13,7 @@ The original projects retain their own terms.
 | shark.js and shark-skeleton.glb | Issue 345. Lunden 721f0fcc25a063c8ab5e84e46a61752bea9483dc, selected MIT-covered contributions from src/shark.js and src/config.js. Jaw arcs, skull proportions, spine, paired ribs and rays, bone and cut colours. Foundry adds joined vertebrae, bent ribs, ray fans, a cut surface on the shared dorsal and ground contact on a rolled body. Stylised game anatomy. |
 | shark.js, swim.js and shark.glb | Issue 326. Selected project-authored parts of Lunden 721f0fcc25a063c8ab5e84e46a61752bea9483dc under the MIT permission above. Profile, estimated length, fins and colouring from src/sharksurface.js and src/config.js, jaw motion informed by src/shark.js. Foundry adds articulated tooth rows, wet finish and independent clips. The fish and shark share the bend implementation from issue 325. No scene assets or sounds. |
 | fish.js, perch.glb and trout.glb | Issue 325. Selected project-authored parts of Lunden 721f0fcc25a063c8ab5e84e46a61752bea9483dc covered by the MIT permission above. The species profiles, estimates of length, pigments and fin attachments are from src/config.js and src/fishsurface.js. The travelling bend follows src/riverfishmodel.js. Foundry adds scale edges, a wet finish, denser fins, portable morphs and clips with a fixed mouth. No water, fishing behaviour, sounds or third-party assets. |
-| bird.js, gull.glb and magpie.glb | Issue 324. Selected project-authored contributions from Lunden 721f0fcc25a063c8ab5e84e46a61752bea9483dc covered by the MIT permission above. The wing outlines, body proportions and plumage come from src/gullmodel.js and src/config.js. The folding in src/birds.js informed the shared rig. Lunden estimates span at 1.6 m for gull and 0.24 m for sparrow, and uses scale factors of 0.36, 0.47 and 0.46 m for jackdaw, crow and magpie. Foundry adds joints, poses, primary and tail feathers, feet, eyes and a blue tit with an estimated 0.20 m span. No recordings, third-party models, places or flock behaviour. |
+| bird.js, gull.glb and magpie.glb | Issue 324. Selected project-authored contributions from Lunden 721f0fcc25a063c8ab5e84e46a61752bea9483dc covered by the MIT permission above. The wing outlines, body proportions and plumage come from src/gullmodel.js and src/config.js. The folding in src/birds.js informed the shared rig. Lunden estimates span at 1.6 m for gull and 0.24 m for sparrow, and uses scale factors of 0.36, 0.47 and 0.46 m for jackdaw, crow and magpie. Foundry adds joints, poses, primary and tail feathers, feet, eyes and a blue tit with an estimated 0.20 m span. No third-party recordings, third-party models, places or flock behaviour. |
 | squirrel.js, squirrel-coat.js and squirrel.glb | Issue 322. The selected project-authored contributions from Lunden at 721f0fcc25a063c8ab5e84e46a61752bea9483dc are the lofts, plume, ear tufts, vertex colours and weights from src/squirrels.js, profiles from src/config.js and joint layout from tools/buildsquirrelglb.mjs, covered by the MIT permission above. Foundry adds seasonal coats, guard hairs, toes, whiskers, hazelnut and poses. Nose to rump is about 27 cm. Proportions and colours are estimates. No application logic, sounds or third-party assets. |
 | cycle-parts.js, bicycle.js, escooter.js and their saved cycles | Issue 299. Foundry uses the existing parked leg length, mount and lean for both poses. The folding axis and angle are estimated from the parked and folded directions. The scooter foot folds below the deck. No external model or image. |
 | escooter.js and escooter.glb | Issue 261. Starts from Lunden at 7be0ad387 (scooters.js and SCOOTER in config.js), which supplied the teal, the service hatch on the front of the stem, the headlight and display at the bar and the one draw for a whole street. All geometry is new project-authored work. Wheel, deck and bar sizes are common ones of rental scooters with ten-inch wheels and the rest is estimated. The board behind the hatch and the picture on the display are made up. No photo, drawing, logo, livery or model from a maker or an operator is included. |
@@ -158,6 +158,7 @@ The original projects retain their own terms.
 | sand-toys.js, earthworm.js, dug-turf.js and the saved sandpit toys, worm and turf | Issue 341. New Foundry geometry and designs. Sizes of the toys and the turf are estimates. The worm follows the 8 to 12 cm of the request and the common earthworm's pale saddle. No maker's drawing, photo, logo or model is included. |
 | cat.js, cat-skin.js, cat-body.js, cat-coat.js and the saved cats | Issue 321. Original Foundry work on the shared body, skeleton and hair of the dog. Lunden's own cat at 721f0fcc2 was the baseline for the breeds, coats and what a cat must do. None of its code is used. The proportions are estimates from general knowledge of the breeds and were not measured. No scans, photographs, imported models or likenesses of individual cats are included. Issue 349 remade the head, eyes, ears, coat and the curled pose. Size of a house cat from [Wikipedia](https://en.wikipedia.org/wiki/Cats), and head, eyes and ears of the Norwegian forest cat from [SVERAK](https://www.sverak.se/for-kattagare/raskatt/kattraser/norsk-skogkatt/), both as search summaries. The other breeds, the kitten and the colours are still estimates from general knowledge. |
 | duck.js, duck-body.js, duck-plumage.js, duck-rig.js, noise.js and the saved ducks | Issue 323. Foundry geometry, skeleton, moves and plumage painted by code. The set of moves, the folded wing with its mirror, the collar and the hen’s eye stripe follow Lunden’s duckmodel.js, ducks.js and duckmotion.js at 147d263b6. noise.js was part of dog-coat.js. No scans, photographs or imported models. |
+| voices.js and sv-*.mp3 | [Swedish speech](#swedish-speech), issue 374. |
 | voice.sh | New implementation of the project's documented offline speech processing recipe. No voices or binaries. |
 | icon.png, icons/ and .github/social-preview.png | Rendered by [ci/icon.js](ci/icon.js) from the human above, so nobody real is shown. |
 | Studio, registry, tools, 3D clock and examples | New Foundry work. GLBs generated from the recipes below. Studio image captured locally with procedural lighting. The Pages build serves selected Three.js modules with their MIT license (three-LICENSE.txt). |
@@ -291,4 +292,34 @@ UntappdBolaget checked each one's CC0 entry in the pack's catalogue.
 Three.js is installed separately. FFmpeg and Piper are optional local tools.
 External inputs and outputs derived from them need independent review.
 No labels, branded artwork, private scenes, personal likenesses, text corpora,
-recordings, third-party models or application histories are included.
+third-party recordings, third-party models or application histories are included.
+
+## Swedish speech
+
+The maintainer selected the everyday lines of UntappdBolaget at
+`cd9a20dc1` for sharing in issue 374. The [catalogue](src/voices.js) lists
+the words, recipe, exact bytes and SHA-256 for each synthetic recording.
+These contributions are distributed under the [project licence](LICENSE)
+to the extent of the contributor's rights. No exclusive voice identity is
+claimed. No personal recording, voice clone, name, music or model is supplied.
+
+- **sv-host** uses the [KBLab model](https://huggingface.co/KBLab/piper-tts-nst-swedish)
+  and [NST Swedish data](https://huggingface.co/rhasspy/piper-voices/blob/main/sv/sv_SE/nst/medium/MODEL_CARD),
+  both CC0. Piper 2023.11.14-2, ONNX SHA-256
+  `df011f56825a59dd1efc080c38a65a1ef70407e60f63050e9246f43a3d7e471e`.
+  In the seat greeting the spoken form of “Vad blir det?” is “Va blir de?”.
+- **sv-f1 through sv-f4 and sv-m1 through sv-m5** are fictional voices
+  created for the project with [OpenAI Sound](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex).
+  The [European terms, Content](https://openai.com/policies/eu-terms-of-use/)
+  assign the provider's rights in output to the user where permitted by law.
+  Output may be non-unique. The separate [Service Terms, section 8](https://openai.com/policies/service-terms/)
+  restrict redistributing Voice Conversations audio. These takes came from
+  text-prompted Sound generation. No Voice Conversations audio was used.
+  The original prompts and seeds are unavailable. The audio files preserve
+  the performances, including the two-take edit in sv-m4's longer greeting.
+
+All takes are mono MP3 at 24 kHz and 64 kb/s with an 82 Hz high-pass filter.
+The files retain their original audio frames. Both title tags were stripped
+from sv-m5's toast. Integrated LUFS and true peak (dBTP) were measured after
+encoding with FFmpeg ebur128. Five takes exceed −1 dBTP, the maximum is
++0.8 dBTP. Leave headroom in the playback bus and when mixing multiple voices.
