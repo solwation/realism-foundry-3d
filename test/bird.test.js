@@ -84,3 +84,9 @@ test('a flock shares its pictures, and a host may ask for colours in the corners
 test('unknown birds are refused', () => {
   for (const bad of [{ species: 'eagle' }, { plumage: 'moult' }, { pose: 'sit' }, { detail: 'low' }, { colours: 'none' }]) assert.throws(() => bird(bad), RangeError)
 })
+
+test('every bird has numbers alone in its attributes, with its colours in the vertices', () => {
+  for (const s of species.enum) for (const p of plumage.enum) for (const d of detail.enum) bird({ species: s, plumage: p, detail: d, ...plain }).root.traverse(m => {
+    for (const [name, { array }] of Object.entries(m.geometry?.attributes ?? {})) assert(array.every(Number.isFinite), `${s} ${p} ${d} ${name}`)
+  })
+})

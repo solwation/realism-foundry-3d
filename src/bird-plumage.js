@@ -191,7 +191,7 @@ function painters(species, plumage, plain) {
   }
   const leg = (ink, u, v) => { ink0(ink); const n = noise(u*30, v*12, 2); ink.set(P.leg); ink.times(1 + .1*n - .16*ease(Math.sin(u*120), .5, .95)*(1 - ease(v, .5, .8))); ink.over(rgb(0x1c1917), .85*ease(u, .93, .97)); ink.h = .2*Math.sin(u*120)*(1 - ease(v, .5, .8)); ink.rough = .55 }
   const thigh = (ink, u, v) => { ink0(ink); const n = noise(u*9, v*12, 4); ink.set(species === 'magpie' ? P.back : species === 'crow' ? P.head : mixed(P.side, P.belly, .5)); ink.times(1 + .12*n + .06*noise(u*40, v*40, 2)); ink.over(P.leg, .9*ease(u, .86, .95)); ink.h = .3*n; if (gloss) ink.shine(gloss*.5) }
-  const eye = (ink, u, v) => { ink0(ink); ink.set([.01, .01, .012]); ink.over(P.eye, near(v, .36, .69, .03)); const rim = 1 - ease(v, .19, .27); ink.over(P.lid ?? [.02, .018, .016], rim); ink.rough = mix(.06, .6, rim); ink.h = 0 }
+  const eye = (ink, u, v) => { ink0(ink); ink.set([.01, .01, .012]); ink.over(P.eye, near(v, .36, .69, .03)); const rim = 1 - ease(v, .19, .27); ink.over(P.lid || [.02, .018, .016], rim); ink.rough = mix(.06, .6, rim); ink.h = 0 }
   return { body, folded: wing, top: open(false), under: open(true), tail, bill, leg, thigh, eye }
 }
 
