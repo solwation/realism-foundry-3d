@@ -14,7 +14,7 @@ export async function preview(names, work) {
       server.stdout.once('data', resolve)
       server.once('exit', code => reject(Error('Preview stopped with ' + code)))
     })
-    browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+    browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
     const results = await Promise.allSettled(names.map(name => work(browser, 'http://127.0.0.1:' + port, name)))
     const failed = results.filter(r => r.status === 'rejected')
     for (const { reason } of failed) console.error(reason)

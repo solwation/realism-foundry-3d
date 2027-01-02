@@ -73,6 +73,14 @@ async function use(path) {
       while (!(step = steps.next()).done) turns++
       if (turns < 10 || !modules.find(m => m.surfaceGeometry).surfaceGeometry(step.value.form).attributes.uv) throw Error('Expected a hat fitted in steps')
     }
+    const voices = modules.find(m => m.createVoicePlayer)
+    if (voices) {
+      const { shapeVoice } = modules.find(m => m.shapeVoice), take = Float32Array.from({ length: 4800 }, (_, i) => Math.sin(i / 30) * .3)
+      if (shapeVoice(take, 24000, {}) !== take || shapeVoice(take, 24000, { pace: 1.5 }).length !== 3200) throw Error('Wrong voice')
+      const player = voices.createVoicePlayer({ destination: {}, state: 'suspended' })
+      player.close()
+      if (player.play('none.mp3').state !== 'refused') throw Error('Expected a closed player')
+    }
     const linen = modules.find(m => m.bedLinen)
     if (linen) {
       const { root, setBedding } = linen.bedLinen({ duvetCover: 'pineCheck', pillowcase: 'indigoStripe' })

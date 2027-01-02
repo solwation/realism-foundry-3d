@@ -1,12 +1,13 @@
 // node ci/shaders.js [case]
 // Renders shader modules in a headless browser and compares them with their CPU versions.
+// The voice player is run here too, in the browser's own Web Audio.
 // To cover another module, add a function to cases. It runs inside the page, gets the
 // tools below and returns [what, measured, limit] rows. A row above its limit fails.
 import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm, drink, fine, fireworks, tights, rain, glass, cycle }
+const cases = { timber, body, palm, drink, fine, fireworks, tights, rain, glass, cycle, voice }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -470,5 +471,65 @@ async function glass({ T, gpu, against }) {
     rows.push([part + ' facing ' + z, against(ratio, pixel,
       (x, y) => Math.abs(x) < .05 && Math.abs(y) < .03 ? [expected] : null), .002])
   }
+  return rows
+}
+
+async function voice() {
+  const { createVoicePlayer } = await import('/src/voice-player.js'), { shapeVoice, voiceRoom } = await import('/src/voice-shape.js')
+  const rate = 24000, off = (a, b) => a.reduce((most, x, i) => Math.max(most, Math.abs(x - b[i])), 0)
+  const loud = (x, from = 0, to = x.length) => { let sum = 0; for (let i = from; i < to; i++) sum += x[i] ** 2; return Math.sqrt(sum / (to - from)) }
+  // Half a second of a humming voice and half of silence.
+  const hum = Float32Array.from({ length: rate }, (_, i) => i < rate / 2 ? [1, .6, .35, .2].reduce((sum, a, k) => sum + a * .1 * Math.sin(2 * Math.PI * 150 * (k + 1) * i / rate), 0) : 0)
+  // The same as a WAV file, for the browser to fetch and decode.
+  const wav = new DataView(new ArrayBuffer(44 + hum.length * 2)), word = (at, text) => [...text].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)))
+  word(0, 'RIFF'); wav.setUint32(4, 36 + hum.length * 2, true); word(8, 'WAVEfmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true)
+  wav.setUint32(24, rate, true); wav.setUint32(28, rate * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); word(36, 'data'); wav.setUint32(40, hum.length * 2, true)
+  hum.forEach((x, i) => wav.setInt16(44 + i * 2, Math.round(x * 32767), true))
+  const url = URL.createObjectURL(new Blob([wav]))
+  /** What comes out of two seconds with this turn. */
+  const heard = async (options, source) => {
+    const context = new OfflineAudioContext(2, rate * 2, rate), player = createVoicePlayer(context), take = context.createBuffer(1, hum.length, rate)
+    take.copyToChannel(hum, 0)
+    const turn = player.play(source ?? take, options)
+    while (turn.state === 'loading') await new Promise(resolve => setTimeout(resolve, 5))
+    if (turn.state !== 'playing') throw turn.error ?? Error(turn.state)
+    const out = await context.startRendering()
+    if (await turn.ended !== 'ended') throw Error('Turn ' + turn.state)
+    return [out.getChannelData(0), out.getChannelData(1)]
+  }
+  const rows = [], [plain] = await heard({})
+  rows.push(['The recording as it is', off(hum, plain), 1e-6])
+  rows.push(['The same from a file', off(hum, (await heard({}, url))[0]), 1e-4])
+  const settings = { pitch: 3, size: .9, pace: 1.2, warmth: .5, strength: -.5 }, made = shapeVoice(hum, rate, settings)
+  rows.push(['Every setting against the numbers', off(made, (await heard(settings))[0]), 1e-6])
+  const [left, right] = await heard({ position: { x: 3, y: 0, z: 0 } }), [far] = await heard({ position: { x: 0, y: 0, z: -12 } })
+  // A hum bends round the head, so both ears hear it as loud. The left one hears it up to a millisecond later.
+  const alike = lag => { let sum = 0; for (let i = 1000; i < 8000; i++) sum += right[i] * left[i + lag]; return sum }
+  const lag = Array.from({ length: 81 }, (_, i) => i - 40).reduce((best, l) => alike(l) > alike(best) ? l : best)
+  rows.push(['A voice to the right reaches the left ear later, in ms off .7', Math.abs(lag / rate * 1000 - .7), .4])
+  rows.push(['A voice 12 m off, of one at hand', loud(far) / loud((await heard({ position: { x: 0, y: 0, z: -1 } }))[0]), .5])
+  const [wet] = await heard({ room: .5 }), { sides: [clap], level } = voiceRoom(rate, .5), after = Math.round(rate * .6)
+  let echo = 0
+  for (let i = 0; i < rate / 2; i++) echo += hum[i] * (clap[after - i] ?? 0) * level
+  rows.push(['The room after the last word, against the numbers', Math.abs(wet[after] - echo), 1e-4], ['Silence there without a room', loud(plain, after), 1e-9])
+  // On the clock of a context that runs: the mouth, a stop, and nothing left behind.
+  const context = new AudioContext({ sampleRate: rate }), player = createVoicePlayer(context)
+  await context.resume()
+  const turn = player.play(url, { rate: 2 }), open = []
+  while (turn.state === 'loading') await new Promise(resolve => setTimeout(resolve, 2))
+  const from = context.currentTime
+  while (turn.state === 'playing') {
+    open.push([context.currentTime - from, turn.speech()])
+    await new Promise(resolve => setTimeout(resolve, 4))
+  }
+  const level40 = Math.min(1, 6 * loud(hum, 2400, 2400 + rate / 10)), early = open.filter(([t]) => t > .02 && t < .18), late = open.filter(([t]) => t > .3)
+  if (early.length < 5 || late.length < 5) throw Error(`Only ${early.length} and ${late.length} looks at the mouth`)
+  rows.push(['The mouth while the voice sounds, at twice the rate', Math.max(...early.map(([, o]) => Math.abs(o - level40))), .05], ['The mouth in the pause', Math.max(...late.map(([, o]) => o)), 0])
+  const long = player.play(url), began = performance.now()
+  while (long.state === 'loading') await new Promise(resolve => setTimeout(resolve, 2))
+  long.stop()
+  if (await long.ended !== 'stopped' || long.speech() || player.size) throw Error('Still speaking')
+  rows.push(['Seconds to a stop', (performance.now() - began) / 1000, 1])
+  await context.close()
   return rows
 }
