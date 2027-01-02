@@ -41,6 +41,7 @@ copy('tools/validate.js')
 writeFileSync('dist/tools/share.js', readFileSync('tools/share.js','utf8').replaceAll(".ts'",".js'"))
 copy('site/photo-skin.js','photo-skin.js')
 copy('site/segments.js')
+copy('site/scale-figure.js')
 copy('site/changelog.js')
 mkdirSync('dist/src',{recursive:true})
 // All of it, so a new module is never left out.

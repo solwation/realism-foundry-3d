@@ -21,7 +21,7 @@ const things = {
 // Keys that belong to another group for one recipe, or come first in theirs.
 const own = {
   mug: { Size: ['handle'] }, counterFront: { Size: ['panel'] }, corkscrew: { Use: ['shaft', 'drive'] }, palm: { Size: ['stem'] }, drink: { Look: ['glass', 'colour', 'top', 'foam', 'foamColour'] }, lamp: { Look: ['glow'] }, bell: { Look: ['foot'] },
-  blaster: { Look: ['stand'] }, chalkboard: { Look: ['stand'] }, desk: { Look: ['legs'] }
+  blaster: { Look: ['stand'] }, tree: { Size: ['seed'] }, chalkboard: { Look: ['stand'] }, desk: { Look: ['legs'] }
 }
 const people = {
   Body: list(`age height figure weight muscle waist neck skin complexion freckles moles blotches pores seed`),

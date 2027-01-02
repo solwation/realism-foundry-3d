@@ -45,3 +45,8 @@ test('every kind of model has a name', () => {
   assert.deepEqual(Object.keys(kindNames).sort(), recipes.map(([kind]) => kind).sort(), 'name the kind in site/words.js')
   assert.ok(Object.values(kindNames).every(name => /^[A-Z]/.test(name)))
 })
+test("a tree's size comes before its other settings", () => {
+  const groups = Object.fromEntries(arrange('tree', catalog.recipes.tree.parameters))
+  assert.deepEqual(groups.Size.slice(0, 2), ['height', 'spread'])
+  assert.equal(groups.Size.at(-1), 'seed')
+})

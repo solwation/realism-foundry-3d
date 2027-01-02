@@ -66,6 +66,7 @@ import { previewOptions, standing } from './site/body-drag.js'
 import { partControls } from './site/parts.js'
 import { photoDialog } from './photo-skin.js'
 import { studioLight } from './studio-light.js'
+import { scaleFigure } from './site/scale-figure.js'
 import { segmentPanel } from './site/segments.js'
 import { computeCameraFrame, disposeObject } from './framing.js'
 import { createLibraryIndex } from './library.js'
@@ -79,6 +80,9 @@ const $ = id => document.getElementById(id)
 /** What a saved model is called. */
 const modelName = entry => language === 'sv' && swedish[entry.path?.match(/([^/]+)\.glb$/i)?.[1]]?.name || entry.name
 const canvas = document.querySelector('#stage canvas'), status = $('status')
+const passerby = scaleFigure()
+passerby.visible = false
+const metres = value => `${value.toFixed(1).replace('.', language === 'sv' ? ',' : '.')} m`
 const factories = {tree,clock,bookcase,cabinet,desk,deskChair,board,glass,human,child,shaker,jigger,bottle,mug,saucer,fridge,glassShelf,lamp,lampshade,spotlights,taps,espresso,grinder,jug,bean,spoon,strainer,scoop,corkscrew,sandToys,earthworm,dugTurf,coaster,toolMat,stool,banquette,loungeTable,sofa,secretary,wardrobe,bicycle,escooter,chest,curtain,loftBed,belongings,winter,summer,gramophone,bell,chalkboard,snacks,palm,fish,shark,pony,mussel,butterfly,hedgehog,bird,squirrel,dog,cat,blaster,blasterGear,lightSabre,duck,drink,oktoberfest,waterfront,newYear,slab,counterFront,cofferedCeiling}
 let releases = [], changes = null, places = null
 // A model starts from a saved one, its origin. It is active for as long as nothing in it has been changed.
@@ -197,6 +201,7 @@ function frame(bounds) {
   endPan()
   player.resetPan()
   bounds ??= new T.Box3().setFromObject(root, true)
+  if (passerby.visible) bounds = bounds.clone().expandByObject(passerby)
   const framed = computeCameraFrame(bounds, kind, params, camera.aspect)
   controls.target.copy(framed.target)
   let d = framed.distance
@@ -241,12 +246,23 @@ function resize() {
 }
 
 let mounted, lightPreview
+/** A tree fills the picture whatever its height, so a person beside it shows how large it is, and the crown is told in metres. */
+function measure(bounds) {
+  passerby.visible = kind === 'tree' && page !== 'sounds'
+  if (!passerby.visible) return
+  const { min, max } = passerby.userData.beside = bounds
+  passerby.position.set(max.x + .6, 0, 0)
+  scene.add(passerby)
+  const output = rowOf('spread')?.querySelector('output')
+  if (output) output.textContent = `${Math.round((params.spread ?? 1) * 100)} % · ${metres(Math.max(max.x - min.x, max.z - min.z))}`
+}
 function unmount() {
   parts.clear()
   player.clear()
   mounted = null
   const old = root
   root = null
+  passerby.visible = false
   if (old) {
     scene.remove(old)
     disposeObject(old, { keepTextures: new Set([scene.environment]) })
@@ -272,7 +288,9 @@ function mount(model, reset = true) {
   root = model.root
   scene.add(root)
   const bounds = new T.Box3().setFromObject(root, true)
+  passerby.visible = false
   lightPreview.mount(root, bounds, kind, params)
+  measure(bounds)
   // The bar below the model may have come or gone.
   const { clientWidth: wide, clientHeight: high } = canvas, ratio = renderer.getPixelRatio()
   if (canvas.width !== Math.floor(wide * ratio) || canvas.height !== Math.floor(high * ratio)) { if (reset) fit(); else resize() }
@@ -805,7 +823,7 @@ function fields() {
       label.htmlFor = input.id
       label.append(output)
       host.append(label, input)
-      const show = () => { output.textContent = inactiveDepth ? '—' : input.value === '-1' ? t('Off') : p.unit === 'ratio' ? input.value / 10 + ' %' : input.value + (p.integer ? '' : ' mm') }
+      const show = () => { output.textContent = inactiveDepth ? '—' : input.value === '-1' ? t('Off') : p.unit === 'ratio' ? input.value / 10 + ' %' : p.max >= 10 && !p.integer ? metres(input.value / k) : input.value + (p.integer ? '' : ' mm') }
       show()
       adjust(input, () => {
         if (kind === 'bottle' && key === 'depth') followWidth = false
@@ -843,6 +861,7 @@ function fields() {
     }
   }
   for (const [key, row] of rows) dress(key, defs[key], row)
+  if (kind === 'tree' && passerby.visible) measure(passerby.userData.beside)
   if (kind === 'espresso') fitGroups()
   const names = [...container.children].map(section => section.dataset.group), person = kind === 'human' || kind === 'child'
   if (!names.includes(tab)) tab = names[0]
