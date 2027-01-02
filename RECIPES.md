@@ -2953,8 +2953,9 @@ npm run make -- human bearded.glb '{"skin":"fair","complexion":"sunny","hair":"s
 - **smile**, **speech**, **blink**, **pucker** and **browLift** are expressions from 0 to 1. At rest the lips
   meet and the corners of the mouth are level, so a still face looks calm. A smile takes the
   corners up, out and back, fills out the cheeks and lifts the lower lids. About 0.3 looks
-  friendly and 1 glad, with the lips together. Speech lowers the jaw and the lower lip. The upper
-  lip stays. A blink brings the upper lid down over the eye to the lower one, with its lashes. A
+  friendly and 1 glad, with the lips together. Add a `speech` of about 0.4 for a smile that shows the teeth.
+  Speech lowers the jaw with its row of teeth and the lower lip. The upper lip and the upper row stay. About 3 mm of
+  the upper front teeth show at 25 and 1 mm at 75, when more of the lower ones does. A child of about eight or younger has small milk teeth. A blink brings the upper lid down over the eye to the lower one, with its lashes. A
   pucker draws the corners of the mouth together and the lips forward, as in “oo”. browLift
   raises the brows about 6 mm with the forehead and the skin of the upper lids. It also goes down
   to −0.4, for lowered brows. Greet or stress a word with about 0.5. The edges of the lids stay, so a

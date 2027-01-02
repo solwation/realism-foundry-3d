@@ -263,7 +263,7 @@ export function tears(lines) {
 }
 
 /** Vertices on the middle of the lips of the base shape: above and below where they part. */
-export const lipMarks = { upper: [513, 521], lower: [684, 689], upperEdge: 521, lowerRidge: 678 }
+export const lipMarks = { upper: [513, 521], lower: [684, 689], upperEdge: 521, lowerRidge: 678, corner: 4810 }
 
 /**
  * Which lip each vertex round the mouth belongs to, by the shortest way over the surface from
@@ -317,4 +317,57 @@ export function lipAt([x, y, z]) {
   // The line is drawn where the lower lip comes up under the upper one.
   const line = bump(y - part + .7, 1.25)*(1 - ease(across, 22.5, 25.5))*(.75 + .25*ease(across, 12, 22))
   return { red, line, lower: y < part - .6, edge: ease(min(top - y, y - base), 0, 2.2) }
+}
+
+// The crowns from the middle of the mouth outwards: width and length in millimetres of a man and of a woman. The three front ones of
+// the upper jaw are means of Sterrett and others 1999 (doi 10.1034/j.1600-051x.1999.260304.x). The others are estimates. `tip` is how
+// much higher the corners of the edge are than its lowest point, and `deep` how thick the crown is.
+const crowns = {
+  upper: [[8.59, 10.19, 8.06, 9.39, .5, 2.6], [6.59, 8.7, 6.13, 7.79, .8, 2.4], [7.64, 10.06, 7.15, 8.89, 1.9, 3.4], [7.1, 8.5, 6.8, 8, 1.6, 7.5], [6.8, 8, 6.6, 7.5, 1.4, 7.5], [10.2, 7.5, 9.8, 7, 1, 9]],
+  lower: [[5.4, 9, 5.2, 8.6, .2, 2.4], [5.9, 9.3, 5.7, 8.8, .3, 2.4], [6.9, 10.5, 6.5, 9.3, 1.7, 3.2], [7.1, 8.5, 6.9, 8, 1.5, 6.5], [7.2, 8, 7, 7.5, 1.2, 6.8], [11, 7.5, 10.6, 7, .9, 9]]
+}
+/** How much of the upper front teeth shows below a relaxed upper lip, in millimetres. It shrinks with age, as the lip sinks. */
+export const teethShown = age => mix(3, .9, ease(age, 25, 75))
+/**
+ * Both rows of teeth in millimetres, seen from the middle of the edge of the upper front teeth: x across, y up and z forward. The rows
+ * run back along z = -bend*x*x. Every vertex says whether it belongs to the lower jaw. `from` and `to` cut the crowns where the lips
+ * always hide them. Across a room one flat face for each tooth will do. Milk teeth are smaller and stand a little apart.
+ */
+export function teeth({ age, figure, bend, size = 1, from, to, coarse }) {
+  const made = { position: [], index: [], tones: [], lower: [] }, milk = 1 - ease(age, 5.5, 8), old = ease(age, 30, 80)
+  const gap = .12 + .35*milk, count = coarse ? 4 : 6
+  for (const jaw of ['upper', 'lower']) {
+    const down = jaw === 'lower', back = down ? 2.9 : 0, edge = down ? 2.2 : 0, way = down ? -1 : 1
+    for (const side of [1, -1]) {
+      let x = gap/2
+      for (const [k, [wideHe, longHe, wideShe, longShe, tip, deep]] of crowns[jaw].slice(0, count).entries()) {
+        const wide = mix(wideShe, wideHe, figure)*size*(1 - .2*milk), long = mix(longShe, longHe, figure)*size*(1 - .3*milk), at = x => -bend*x*x - back
+        // Walk along the row to the middle and the far side of this tooth.
+        const walk = (x, far) => { for (let i = 0; i < 8; i++) x += far/8/hypot(1, 2*bend*x); return x }
+        const middle = walk(x, wide/2), lean = Math.atan(2*bend*middle), across = coarse ? [-1, 1] : k < 3 ? [-1, -.62, 0, .62, 1] : [-1, 0, 1]
+        // Rows from the gum to the edge, and over it to the back. The side teeth stand higher than the front ones.
+        const rows = coarse ? [[0, 0], [1, 0]] : k < 3 ? [[0, 0], [.45, 0], [.82, 0], [1, 0], [.97, 1]] : [[0, 0], [.6, 0], [1, 0], [.9, 1]]
+        const base = (down ? -.5*ease(k, 2, 5) : k === 1 ? .7 : .25*ease(k, 2, 5))*size, start = made.position.length/3, first = down ? from : to
+        for (const [v, behind] of rows) for (const u of across) {
+          const corner = (coarse ? .35 : 1)*tip*size*Math.abs(u)**(tip > 1 ? 1.3 : 5), low = edge + way*(base + corner), top = down ? max(first, edge - long) : min(first, long)
+          // The crown is widest two thirds down, narrow at the gum and rounded from side to side.
+          const y = mix(top, low, v), share = clamp(1 - Math.abs(y - low)/long), half = wide/2*(.74 + .26*ease(share, 0, .6) - .05*ease(share, .8, 1))
+          const out = (k < 3 ? .9 : 1.5)*size*(1 - Math.abs(u)**3) - (k < 3 ? 1.1 : .8)*size*(share - .3)**2*2 - (behind ? (k < 3 ? .8 : .7*deep)*size : 0)
+          const along = u*half, px = middle + along*cos(lean) + (out - .9)*sin(lean), pz = at(middle) - along*sin(lean) + (out - .9)*cos(lean)
+          made.position.push(side*px, behind ? y + way*.25*size : y, pz)
+          made.lower.push(down)
+          // No light is worked out in there, so the teeth darken inwards, towards the gum and between each other.
+          const dim = (1 - .85*ease(px, 6, 21))**1.7*(.62 + .38*ease(share, .25, .85))*(coarse ? .85 : 1 - .3*Math.abs(u)**4)*(behind ? .6 : 1)*(down ? .82 : 1)*(k === 2 ? .94 : 1)
+          made.tones.push(dim*mix(.78, .62, old), dim*mix(.67, .48, old), dim*mix(.51, .29, old))
+        }
+        const n = across.length
+        for (let r = 0; r + 1 < rows.length; r++) for (let c = 0; c + 1 < n; c++) {
+          const a = start + r*n + c, b = a + 1, d = a + n, e = d + 1
+          made.index.push(...(side*way > 0 ? [a, d, b, b, d, e] : [a, b, d, b, e, d]))
+        }
+        x = walk(middle, wide/2) + gap
+      }
+    }
+  }
+  return made
 }

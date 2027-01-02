@@ -468,3 +468,40 @@ test('combed moustaches clear the upper lip and turn with the live face', () => 
     assert.ok(widths[0] < widths[1] && widths[1] < widths[2])
   }
 })
+
+test('teeth show when the mouth opens, hide behind closed lips and follow their own jaw', async () => {
+  const people = [[human, {}], [human, { figure: 0, age: 75 }], [human, { figure: 0, headWidth: 1, headLength: -1, jaw: 1 }], [human, { detail: 'low', jaw: -1, headLength: 1 }], [human, { detail: 'medium' }], [child, { age: 4 }], [child, { age: 11, detail: 'low' }]]
+  const ray = new Ray(new Vector3(), new Vector3(0, 0, -1)), hit = new Vector3()
+  for (const [make, options] of people) {
+    const { root } = make({ hair: 'none', ...options, ...live }), face = humanFace(root), what = make.name + JSON.stringify(options)
+    const mouth = root.getObjectByName('Mouth'), colour = mouth.geometry.attributes.color, ids = Array.from({ length: colour.count }, (_, i) => i)
+    // The hollow is dark and red. Teeth are pale, or at least yellowish grey further in.
+    const teeth = new Set(ids.filter(i => colour.getY(i) > .4*colour.getX(i))), skin = root.getObjectByName('Skin')
+    assert.ok(teeth.size >= 64 && teeth.size < colour.count, what)
+    const seen = mix => {
+      face.set({ ...rest, ...mix })
+      const at = drawn(mouth), tooth = triangles(mouth, teeth), low = Math.min(...at.map(p => p.y)), high = Math.max(...at.map(p => p.y))
+      const cover = triangles(skin).filter(([, box]) => box.max.y > low && box.min.y < high && Math.abs(box.min.x) < .05 && box.max.z > Math.min(...at.map(p => p.z)))
+      const wide = Math.max(...[...teeth].map(i => at[i].x)), first = list => Math.max(-Infinity, ...list.map(([[a, b, c]]) => ray.intersectTriangle(a, b, c, false, hit) ? hit.z : -Infinity))
+      let count = 0
+      for (let x = -wide; x <= wide; x += .0011) for (let y = low; y <= high; y += .0004) {
+        ray.origin.set(x, y, 1)
+        const z = first(tooth)
+        if (z > -Infinity && z > first(cover)) count++
+      }
+      return { count, at }
+    }
+    const closed = seen({}), open = seen({ speech: 1 }), glad = seen({ smile: 1 }), kiss = seen({ pucker: 1 })
+    for (const [name, { count }] of Object.entries({ closed, glad, kiss })) assert.equal(count, 0, `${what} ${name}: ${count}`)
+    assert.ok(open.count > 40, what + ' open: ' + open.count)
+    // Speech takes the lower row down and leaves the upper one. A smile and a pucker leave both.
+    const moves = [...teeth].map(i => closed.at[i].distanceTo(open.at[i]))
+    assert.ok(moves.every(d => d < 1e-6 || d > .003 && d < .008), what)
+    assert.ok(moves.filter(d => d < 1e-6).length === teeth.size/2, what)
+    for (const { at } of [glad, kiss]) for (const i of teeth) assert.ok(at[i].distanceTo(closed.at[i]) < 1e-6, what)
+  }
+  installCanvas()
+  const bytes = await new GLTFExporter().parseAsync(human({ ...live, detail: 'low' }).root, { binary: true }), { scene } = await new GLTFLoader().register(pixelRows).parseAsync(bytes, '')
+  const { color } = scene.getObjectByName('Mouth').geometry.attributes
+  assert.ok(Array.from({ length: color.count }, (_, i) => color.getX(i)).some(v => v > .4))
+})

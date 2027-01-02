@@ -290,7 +290,14 @@ test('the child mouth stays behind both corners and covers the opening during sp
       const cheek = near.map(ids => ids.map(i => at(skin, i)))
       const corner = Math.abs(at(skin, side).x)
       const dark = Array.from({ length: mouth.geometry.attributes.position.count }, (_, i) => at(mouth, i))
-      for (let i = 0; i < dark.length; i += 2) {
+      // The hollow comes first, in pairs. The teeth after it are seen through the lips, but never outside their corners.
+      const teeth = Array.from({ length: dark.length }, (_, i) => i).filter(i => mouth.geometry.attributes.color.getY(i) > .4*mouth.geometry.attributes.color.getX(i)), hollow = teeth[0]
+      assert.ok(hollow >= 36 && hollow % 4 === 0 && teeth.length === dark.length - hollow, label)
+      for (const i of teeth) if (Math.abs(dark[i].x) > corner) {
+        ray.origin.set(dark[i].x, dark[i].y, 1)
+        assert.ok(cheek.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit) && hit.z > dark[i].z), label + ' tooth at ' + dark[i].x)
+      }
+      for (let i = 0; i < hollow; i += 2) {
         if (Math.abs(dark[i].x) < .9*corner) continue
         for (const t of [0, .5, 1]) {
           const p = dark[i].clone().lerp(dark[i + 1], t)
@@ -299,7 +306,8 @@ test('the child mouth stays behind both corners and covers the opening during sp
         }
       }
       const upper = at(skin, top), lower = at(skin, bottom)
-      assert.ok(dark[0].x < -corner && dark.at(-1).x > corner, label)
+      const across = dark.slice(0, hollow).map(p => p.x)
+      assert.ok(Math.min(...across) < -corner && Math.max(...across) > corner, label)
       if (expression.speech) {
         ray.origin.copy(upper).lerp(lower, .5)
         const index = mouth.geometry.index.array
