@@ -13,7 +13,7 @@ import { dog } from '../src/dog.js'
 import { breeds as dogs } from '../src/dog-body.js'
 import { bodySteps } from '../src/four-legs-body.js'
 import { drain } from '../src/steps.js'
-import { faceOf, portrait } from '../tools/cat-face.js'
+import { faceOf, portraits } from '../tools/cat-face.js'
 
 const light = { detail: 'light' }, kinds = Object.keys(breeds).flatMap(breed => Object.keys(ages).map(age => ({ breed, age })))
 const near = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`)
@@ -241,9 +241,32 @@ test('motions loop without a jump, play in the Studio and stay in the file', asy
   for (const item of list) { item.sample(.7); item.reset(); assert.ok(Object.values(placesOf(made)).every((p, i) => p.distanceTo(rest[i]) < 1e-9), item.name) }
 })
 
-test('a shorthair has the face that was measured on photographs', () => {
-  const face = faceOf()
-  for (const [name, want] of Object.entries(portrait)) assert.ok(Math.abs(face[name]/want - 1) < .1, `${name} is ${face[name]}, not ${want}`)
+test('each measured breed has the face that was read from photographs', () => {
+  for (const [breed, portrait] of Object.entries(portraits)) {
+    const face = faceOf({ breed })
+    for (const [name, want] of Object.entries(portrait)) assert.ok(Math.abs(face[name]/want - 1) < .1, `${breed}: ${name} is ${face[name]}, not ${want}`)
+  }
+})
+
+test('a Siamese is dark at the face, ears, legs and tail, and its kitten has a smaller and paler mask', () => {
+  const shade = (age, pattern, when = () => true) => {
+    const { skeleton, geometry } = cat({ breed: 'siamese', age, ...light }).root.getObjectByName('Coat'), { position, color, skinIndex, skinWeight } = geometry.attributes
+    const at = name => skeleton.bones.findIndex(b => b.name === name), eye = new Vector3().setFromMatrixPosition(skeleton.boneInverses[at('UpperLidLeft')].clone().invert())
+    let sum = 0, count = 0
+    for (let i = 0; i < position.count; i++) {
+      let held = 0
+      for (let k = 0; k < 4; k++) if (pattern.test(skeleton.bones[skinIndex.getComponent(i, k)].name)) held += skinWeight.getComponent(i, k)
+      if (held > .6 && when(position.getX(i), position.getY(i), position.getZ(i), eye)) { sum += color.getX(i); count++ }
+    }
+    assert.ok(count > 5, `${pattern} has ${count} points`)
+    return sum/count
+  }
+  const cheek = (x, y, z, eye) => Math.abs(x) > eye.x*1.1 && y < eye.y - .003 && y > eye.y - .015 && z > eye.z - .012
+  for (const age of ['adult', 'kitten']) {
+    const body = shade(age, /^Loin$/)
+    for (const dark of [/^EarTip/, /^Tail[2-5]/, /^FrontPaw/, /^HindPaw/]) assert.ok(shade(age, dark) < .4*body, `${age} ${dark}`)
+  }
+  assert.ok(shade('adult', /^Head$/, cheek) < .6*shade('kitten', /^Head$/, cheek))
 })
 
 test('both levels share a skeleton, and every cat suits a phone', () => {

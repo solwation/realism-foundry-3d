@@ -57,7 +57,7 @@ const kind = {
   defaults: { breed: 'shorthair', age: 'adult', eyes: 'usual', pupils: 'usual', motions: 'none', meshes: 'merged' }, choices: { age: ages, eyes: eyeColours, pupils, motions: { none: 1, all: 1 } }, motions,
   skinOf: ({ breed, age }) => breed + ' ' + age,
   // The eyes of a kitten are still on their way from blue.
-  coloursOf: (coat, { eyes, age }) => ({ ...coat, eye: eyes !== 'usual' ? eyeColours[eyes] : age === 'kitten' ? new Color(coat.eye).lerp(new Color(0x50798f), .85).getHex() : coat.eye }),
+  coloursOf: (coat, { eyes, age }) => ({ ...coat, ...age === 'kitten' && coat.young && { layers: coat.young }, eye: eyes !== 'usual' ? eyeColours[eyes] : age === 'kitten' ? new Color(coat.eye).lerp(new Color(0x50798f), .85).getHex() : coat.eye }),
   eyeOf: o => pupils[o.pupils],
   eye: { thin: .7, aside: .07, liner: [1, 1, 1, .8, .25, .05, 0] }
 }

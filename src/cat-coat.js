@@ -22,8 +22,8 @@ export const coats = {
   cream: { ...pink, eye: 0xbf7c27, base: 0xe2cba4, layers: [['back', 0xd3b385, .6], ['belly', 0xf1e6cf], ['chest', 0xefe2c8, .8], ['lips', 0xf3ead8]] },
   calico: { ...pink, eye: 0xb0902f, base: 0x1a1615, layers: [['patches', 0x9f6740], ...white, ['saddle', 0xf1ede5]] },
   tortoiseshell: { ...dark, eye: 0xb0902f, base: 0x1b1614, layers: [['mottled', 0x96603a, .85]] },
-  sealpoint: { ...dark, eye: 0x3f7fc2, base: 0xe3d3b8, layers: [['back', 0xc4ab88, .75], ['belly', 0xeee3cf], ['points', 0x3a2920]] },
-  bluepoint: { ...dark, nose: 0x565560, eye: 0x4a86c4, base: 0xe4e0d8, layers: [['back', 0xc5c4c2, .7], ['points', 0x646972]] },
+  sealpoint: { ...dark, nose: 0x1e1513, eye: 0x3f7fc2, base: 0xe3d3b8, pinna: 0x6d4a40, layers: [['back', 0xa88a69, .8], ['belly', 0xeee3cf], ['fading', 0x8a6a52, .8], ['mask', 0x65493a, .9], ['points', 0x2b1d17]], young: [['belly', 0xf1e8d8], ['mask', 0x8d7462, .35], ['points', 0x4a362c, .9]] },
+  bluepoint: { ...dark, nose: 0x4a4a54, eye: 0x4a86c4, base: 0xe4e0d8, pinna: 0x8a7776, layers: [['back', 0xb6b6b8, .8], ['fading', 0xa3a5a8, .8], ['mask', 0x888c93, .9], ['points', 0x575c65]], young: [['mask', 0xa9acb1, .35], ['points', 0x737881, .9]] },
   bare: { ...pink, nose: 0xc07e77, eye: 0x6b9a9a, rim: 0xa8716a, pinna: 0xd39a90, base: 0xc7a596, layers: [['back', 0xa98b80, .7], ['ears', 0xc89a8e, .8], ['socks', 0xcfa194, .6], ['muzzle', 0xd2a89b, .6]] }
 }
 export const eyeColours = { usual: 1, green: 0x7f9a3e, yellow: 0xc0a32e, amber: 0xc47722, copper: 0x9c5420, blue: 0x3f7fc2, hazel: 0x94803a }
@@ -54,10 +54,20 @@ function stripes(p) {
   const cheek = p.head*Math.max(ease(X, 2.2, 2.6)*(1 - ease(Z, 5.3, 5.9))*Math.max(line(Y - .62 + .14*(5.4 - Z) + n, .17), line(Y + .75 - .02*(5.4 - Z) + n, .18), .8*line(Y + 1.75 + n, .2)*ease(4 - Z, 0, 1)), .55*drawn(.78, .55, .6, -.15, .12)*ease(Z, 5.8, 6.6))
   return Math.max(spine, ribs, rings, tail, collar, brow, cheek, .55*p.ear)
 }
-const points = p => Math.max(p.ear, p.tail*ease(p.tailAt + .05*p.n, -.05, .18), p.leg*(1 - ease(p.knee + .08*p.n, .25, 1.05)), p.head*(1 - ease(Math.hypot(p.at[0]/p.face/3.4, (p.hy/p.face + .8)/3.3, (p.hz/p.face - 7.6)/3.3) + .06*p.n, .72, 1.08)))
+/** The dark of a Siamese: ears, tail and legs, a stripe down the bridge, a ring round each eye, and the whole muzzle. */
+function points(p) {
+  const X = Math.abs(p.at[0])/p.face, Y = p.hy/p.face, Z = p.hz/p.face, n = .1*p.n + .05*p.fine
+  const bridge = (1 - ease(X + n, .4, 1))*(1 - ease(Y + n, 1.3, 2.9))*ease(Y, -1.6, -.9)*ease(Z, 4.6, 5.6), ring = .85*(1 - ease(Math.hypot(X - 1.42, 1.15*(Y - .85), .55*(Z - 6)) + n, .85, 1.5)), muzzle = ease(Z + n + .35*Math.min(0, Y + .8), 6.1, 7.3)*(1 - ease(Y + n, .2, 1.3))
+  // Fine dark lines run up from the bridge and fade out between the ears.
+  const lines = .5*Math.max(1 - ease(Math.abs(X - .38 + .4*n), .08, .24), 1 - ease(Math.abs(X - .95 + .4*n), .06, .2))*ease(Y, 1.5, 2.2)*(1 - ease(Z, 5.6, 6))*ease(Z, 2, 4.4)
+  return Math.max(p.ear, p.tail*ease(p.tailAt + .05*p.n, -.05, .18), p.leg*(1 - ease(p.knee + .1*p.n, .1, .95)), p.head*Math.max(bridge, ring, muzzle, lines))
+}
 /** How much of each layer lies at a place. `at` is in centimetres of an ordinary cat. */
 export const masks = {
   stripes, points,
+  // The brown that the points fade into: over the cheeks, and up the legs and the root of the tail.
+  mask: p => p.head*(1 - ease(Math.hypot(p.at[0]/p.face/3.2, (p.hy/p.face - .1)/(p.hy > 0 ? 2.9 : 3.6), (p.hz/p.face - 7.4)/4.8) + .09*p.n + .04*p.fine, .78, 1.3)),
+  fading: p => Math.max(p.leg*(1 - ease(p.knee + .12*p.n, .6, 1.7)), .7*p.thigh*(1 - ease(p.height + .12*p.n, 0, .6))*ease(-p.along - .05*p.n, -.3, -.08), p.tail*(1 - ease(p.tailAt, .1, .3))),
   under: p => Math.max(p.trunk*(1 - ease(p.height + .08*p.n, .1, .45)), p.inside*p.leg, p.throat, .6*p.inner),
   back: p => Math.max(p.trunk*ease(p.height + .08*p.n, .55, .95), .6*p.thigh, .8*p.tail),
   cheeks: p => p.head*ease(p.hz/p.face, 3.2, 5.6)*(1 - ease(p.hy/p.face + .1*p.n, .2, .9)),

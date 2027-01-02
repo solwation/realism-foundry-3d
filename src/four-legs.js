@@ -269,7 +269,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
     return [x/l + k*ex, a/l + k*ey + .05, c/l - .35]
   }
   const flows = {
-    trunk: () => [0, -.4, -1], neck: () => [0, -ns, -nc], head: frame.nose ? faceFlow : (x, y, z, p) => [x*.35, .25, -1], fore: () => [0, -1, -.22], paw: () => [0, -.5, 1],
+    trunk: () => [0, -.4, -1], neck: () => [0, -ns, -nc], head: frame.nose ? faceFlow : (x, y, z, p) => [x*.35, .25, -1], fore: kind.lithe ? (x, y) => { const up = ease(y, fore.elbow[1], fore.scapula[1]); return [0, mix(-1, -.45, up), mix(-.22, -1, up)] } : () => [0, -1, -.22], paw: () => [0, -.5, 1],
     hind: (x, y, z) => y > hind.stifle[1] - 1 ? [0, -.8, -.6] : y > hind.hock[1] ? [0, -.8, -.75] : [0, -1, .1], tail: () => [0, .34, -.94], ear: () => [0, -1, -.1]
   }
   // Dark hair shows the body by its sheen, a highlight across the hairs. Light hair shows it by its shade.
@@ -279,13 +279,15 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   const tile = 5.2*Math.min(1.3, Math.sqrt(T))
   const sources = [] // the vertex of the skin and the piece of texture behind each vertex of the coat
   const hollow = v => owner[v] === 'ear' && frame.shell && bareAt[v] > .5
+  // The line that a leg is unrolled round leaves the body at the shoulder, where the hair would meet in a point. A cat's blade goes with the trunk.
+  const onBlade = v => kind.lithe && owner[v] === 'fore' && position[3*v + 1] > mix(fore.elbow[1], fore.shoulder[1], .75)
   function* build(keep, name, mat, textured) {
     const made = new Map(), P = [], Nn = [], C = [], U = [], J = [], W = [], I = []
     for (let i = 0; i < index.length; i += 3) {
       if (spent()) yield
       const tri = [index[i], index[i + 1], index[i + 2]], regions = tri.map(v => owner[v])
       if ((regions.filter(r => bare[r]).length > 1) === keep) continue
-      const which = tri.every(hollow) ? 'hollow' : chart(regions.find(r => !bare[r]) ?? 'paw'), un = tri.map(v => unroll[which](position[3*v], position[3*v + 1], position[3*v + 2], places[v]))
+      const which = tri.every(hollow) ? 'hollow' : tri.every(onBlade) ? 'trunk' : chart(regions.find(r => !bare[r]) ?? 'paw'), un = tri.map(v => unroll[which](position[3*v], position[3*v + 1], position[3*v + 2], places[v]))
       tri.forEach((v, k) => {
         let id
         if (textured) {

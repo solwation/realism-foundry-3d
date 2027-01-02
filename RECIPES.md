@@ -5134,8 +5134,8 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 
 | Adult, in triangles | `full` | `light` | `distant` |
 | --- | ---: | ---: | ---: |
-| Short coat | 64,000–65,000 | 17,300–17,600 | 4,200–6,100 |
-| `british` | 78,300 | 20,800 | 5,700 |
+| Short coat | 61,300–64,100 | 16,900–17,300 | 4,200–5,900 |
+| `british` | 78,300 | 20,800 | 5,800 |
 | Long coat | 62,400–73,300 | 17,700–20,900 | 4,900–6,100 |
 | `sphynx` | 56,700 | 16,200 | 5,800 |
 
@@ -5147,25 +5147,28 @@ a GLB, or 1.6 MB with all clips. In full it is 4.3 MB, and a maine coon 6.5 MB, 
 
 All breeds share one head: a domed skull, widest across the bow of the cheek bone, a narrow bridge between eyes that look ahead,
 two whisker pads over a small chin, and ears that stand on the corners of the skull. Seen from in front and 22° above, in distances
-between the pupils, the shorthair matches averages that were read from public portraits:
+between the pupils, the measured breeds match averages that were read from public portraits:
 
-| Measure | Portraits | `shorthair` |
-| --- | ---: | ---: |
-| Width of an open eye | 0.44 | 0.45 |
-| Width of the face below the eyes | 2.31 | 2.46 |
-| Between the tips of the ears | 2.56 | 2.48 |
-| The nose below the line of the eyes | 0.69 | 0.68 |
+| Measure | Portraits | `shorthair` | Portraits | `siamese` |
+| --- | ---: | ---: | ---: | ---: |
+| Width of an open eye | 0.44 | 0.45 | 0.38 | 0.40 |
+| Width of the face below the eyes | 2.31 | 2.46 | 2.24 | 2.33 |
+| Between the tips of the ears | 2.56 | 2.48 | 2.43 | 2.51 |
+| The nose below the line of the eyes | 0.69 | 0.68 | 0.70 | 0.73 |
 
-`node tools/cat-face.js siamese british` reads the same numbers from the geometry of any breed, and a test keeps the shorthair within a tenth.
+`node tools/cat-face.js siamese british` reads the same numbers from the geometry of any breed, and a test keeps these two within a tenth.
 In [cat-body.js](src/cat-body.js) the `head` of a breed is that head with other numbers:
 
 | Number | Meaning |
 | --- | --- |
 | `size`, `width`, `dome` | The whole head, how wide it is for its height, and how high the forehead stands |
-| `muzzle`, `cheek`, `pads` | How long the face is from the eyes to the nose, how full the cheeks are and how large the whisker pads |
+| `muzzle`, `cheek`, `pads`, `tuck` | How long the face is from the eyes to the nose, how full the cheeks are, how large the whisker pads are and how far they stand behind the nose |
 | `drop` | How far the nose and mouth hang below the eyes. 1 is a shorthair and .3 a flat face. |
 | `eye`, `set`, `low` | The size of the eyes, how far apart they are and how low they sit |
 | `open`, `tilt`, `brow` | How far the lids open above and below in radians, how the eyes slant and how heavy the brow is |
+
+The points of `sealpoint` and `bluepoint` cover the ears, the muzzle, the bridge and a ring round each eye. They fade through brown over the cheeks and up the legs,
+and the back is darker than the belly. A kitten has the same points paler and a smaller mask.
 
 In `full` the iris lies behind a clear cornea and has fibres, so the eye gets depth and reflections from the side as well.
 

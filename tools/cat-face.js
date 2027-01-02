@@ -4,8 +4,11 @@ import { pathToFileURL } from 'node:url'
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { cat } from '../src/cat.js'
 
-/** Averages over upright portraits in the Oxford-IIIT Pet set, as measured for issue #433. */
-export const portrait = { eye: .44, face: 2.31, ears: 2.56, nose: .69 }
+/** Averages over upright portraits in the Oxford-IIIT Pet set, as measured for issues #433 and #436. */
+export const portraits = {
+  shorthair: { eye: .44, face: 2.31, ears: 2.56, nose: .69 },
+  siamese: { eye: .38, face: 2.24, ears: 2.43, nose: .7 }
+}
 
 // Only the triangles round the eye, as plain points in the world, so that the rays have little to meet.
 function patch(m, at) {
