@@ -218,6 +218,37 @@ test('cat calls keep their timing and stay below the mean levels of the original
   }
 })
 
+test('cat calls change colour, pulse through a breath and group the jaw strokes', () => {
+  for (const seed of [1, 4, 7, 13]) {
+    const [meow] = sound('cat-meow', {}, seed).channels
+    const end = meow.findLastIndex(x => Math.abs(x) > .001)
+    assert.ok(bright(meow.subarray(.2 * end, .4 * end)) > 2 * bright(meow.subarray(.75 * end, .9 * end)))
+
+    // A pitched pulse train repeats about every 40 ms on the first breath.
+    const [purr] = sound('cat-purr', { seconds: .6 }, seed).channels
+    const cycle = 24000 / 25
+    let repeated = 0, power = 0
+    for (let i = 3000; i < 11000; i++) {
+      repeated += purr[i] * purr[i + cycle]
+      power += purr[i] ** 2
+    }
+    assert.ok(repeated > .3 * power)
+
+    // The two groups of clicks have a break. The hiss is one continuous breath.
+    for (const kind of ['cat-chatter', 'cat-hiss']) {
+      const [x] = sound(kind, {}, seed).channels
+      let previous = -1, gap = 0
+      for (let i = 0; i < x.length; i += 240) {
+        if (loud(x.subarray(i, i + 240)) < .003) continue
+        if (previous >= 0) gap = Math.max(gap, i - previous - 240)
+        previous = i
+      }
+      assert.ok(previous > 7200)
+      assert.ok(kind === 'cat-chatter' ? gap >= 1440 : gap < 480, kind)
+    }
+  }
+})
+
 test('ducks fade between calls and splash only on the first wing beats', () => {
   // Upper bounds from Lunden at 24 kHz in Chromium 161, averaged over seeds 1–16.
   for (const [kind, options, rms, peak] of [

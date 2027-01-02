@@ -53,7 +53,6 @@ function contact(samples, rate, random, at, p) {
 }
 
 const triangle = phase => 2 / Math.PI * Math.asin(Math.sin(phase))
-const bend = (u, a, b, c, turn) => u < turn ? lerp(a, b, u / turn) : lerp(b, c, (u - turn) / (1 - turn))
 // Exponential pitch and level curves, in seconds from the start of one take.
 // Limit the saw's harmonics before sampling. The shared sound sheet softens the highs.
 export function calls(samples, rate, random, at, volume = 1) {
@@ -152,59 +151,122 @@ export const shorts = {
   },
   'cat-meow'(samples, rate, random, at, vary, { voice, pitch }) {
     const kitten = voice === 'kitten', trill = voice === 'trill', rasp = voice === 'rasp'
-    const seconds = (rasp ? .95 : kitten ? .28 : .55) + random() * (kitten ? .14 : .35)
-    const hz = 480 * pitch * (kitten ? 1.75 : 1), offset = Math.round(at * rate)
-    const gain = rasp ? 1.15 : trill ? .75 : kitten ? .6 : .9
-    const bands = [[350, 900, 550, 6, 1], [2300, 1400, 900, 8, .6], [3200, 2800, 2500, 10, .25]]
-    const filters = bands.map(() => new Filter(rate))
-    const harmonics = Math.floor(rate / (2 * hz * 1.5))
-    let phase = 0
+    const seconds = kitten ? .32 + .15 * random() : trill ? .24 + .23 * random()
+      : rasp ? .7 + .45 * random() : .47 + .42 * random()
+    const base = pitch * (kitten ? 1090 : rasp ? 444 : trill ? 463 : 535) * vary()
+    const turn = .22 + .26 * random(), rise = random() < .32
+    const peak = (kitten ? 1.28 : trill ? 1.1 : 1.01) + .17 * random()
+    const end = (rise || trill ? 1.04 : .73) + .25 * random()
+    const offset = Math.round(at * rate), wobble = 4 + random() * 5, roll = 23 + random() * 9
+    const gain = kitten ? .064 : rasp ? .106 : trill ? .043 : .068
+    const air = new Filter(rate, 'bandpass', 2400 * pitch, 1.5)
+    let phase = 0, drift = 0, jitter = 0
     for (let i = 0; i < seconds * rate; i++) {
       const t = i / rate, u = t / seconds
-      const pitchCurve = trill ? bend(u, .7, .85, 1.45, .45) : bend(u, .9, rasp ? 1.15 : 1.3, .75, .3)
-      const vibrato = Math.sin(TAU * (rasp ? 9 : 6) * t) * (rasp ? .05 : .02)
-      const flutter = trill ? .6 + .45 * Math.max(0, 1 - 2 * u) * Math.sin(TAU * 28 * t) : 1
-      const env = .35 * Math.min(1, t / .05) * (.0001 / .35) ** Math.max(0, (u - .6) / .4)
-      const x = flutter * env * (trill ? triangle(phase) : sawWave(phase, harmonics))
-      phase += TAU * hz * (pitchCurve + vibrato) / rate
-      // Three resonances move together from ee through ah to oh.
-      for (let k = 0; k < bands.length; k++) {
-        const [a, b, c, q, weight] = bands[k]
-        if (i % 16 === 0) filters[k].set('bandpass', bend(u, a, b, c, .35) * (kitten ? 1.6 : 1), q)
-        samples[offset + i] += .8 * gain * weight * filters[k].step(x)
-      }
+      const tune = u < turn ? lerp(kitten ? 1.14 : .88, peak, smooth(u / turn))
+        : lerp(peak, end, smooth((u - turn) / (1 - turn)))
+      if (i % 96 === 0) jitter = (random() - .5) * (rasp ? .13 : .055)
+      drift += .039 * (jitter - drift)
+      const tremor = Math.sin(TAU * (wobble * t + .7 * t * t))
+      const flutter = Math.sin(TAU * roll * t)
+      phase += TAU * base / rate * (tune + drift + .009 * tremor + (trill ? .055 * flutter : 0))
+      // At first the lips are together. The bright centre of the vowel gives
+      // way to lower harmonics as the mouth closes again.
+      const open = smooth(u / .21) * smooth((1 - u) / .42)
+      const bright = open * smooth((.83 - u) / .49)
+      const breath = air.step(2 * random() - 1)
+      const first = Math.sin(phase), second = Math.sin(2 * phase + .6), third = Math.sin(3 * phase + .2)
+      let cry = first * (.9 - .48 * open) + second * (.12 + .52 * open - .35 * bright)
+        + third * (.06 + .66 * open)
+      if (!kitten) cry += bright * (.86 * Math.sin(4 * phase - .7) + .48 * Math.sin(5 * phase))
+      if (trill) cry = (.7 * first + .38 * second + .36 * third + .24 * breath) * (.58 + .42 * flutter)
+      if (rasp) cry = cry * (.75 + .23 * Math.sin(.5 * phase) + drift * 3) + 1.03 * breath
+      const level = smooth(t / .042) * smooth((1 - u) / .19) * (.87 + .09 * tremor + .04 * flutter)
+      samples[offset + i] += gain * level * (cry + breath * (.07 + .24 * (1 - open)))
     }
-    if (rasp) calls(samples, rate, random, at).noise(0, seconds, 2600, 1.5, .12, .05)
   },
+
   'cat-purr'(samples, rate, random, at, vary, { seconds, voice, pitch }) {
     const rasp = voice === 'rasp', kitten = voice === 'kitten'
-    const scale = pitch * (kitten ? 1.45 : 1), offset = Math.round(at * rate)
-    const filter = new Filter(rate, 'lowpass', (rasp ? 420 : 260) * scale, 10 ** .05)
-    const gain = rasp ? 1.4 : kitten ? .7 : 1.1
+    const scale = pitch * (kitten ? 1.21 : rasp ? .89 : 1), offset = Math.round(at * rate)
+    const chest = new Filter(rate, 'bandpass', 132 * scale, 1.6)
+    const throat = new Filter(rate, 'bandpass', (rasp ? 345 : 232) * scale, 2)
+    const gain = rasp ? .126 : kitten ? .056 : .074
+    let start = 0, end = .7 + .05 * random(), outward = false
+    let phase = 0, speed = 25, target = speed, force = 1
+    let coo = 0, chirp = 0
     for (let i = 0; i < Math.round(seconds * rate); i++) {
-      const t = i / rate, b = t % 1.6, phase = t * (rasp ? 21 : 26) * scale
-      const pulse = rasp ? Number(phase % 1 < .5) : (phase + .5) % 1
-      const breath = b < .15 ? lerp(t < 1.6 ? 0 : .35, .5, b / .15)
-        : b < .75 ? lerp(.5, .25, (b - .15) / .6) : b < .95 ? lerp(.25, .9, (b - .75) / .2)
-          : lerp(.9, .35, Math.min(1, (b - .95) / .6))
-      samples[offset + i] += .75 * filter.step(2 * random() - 1) * pulse * breath * gain
-    }
-    if (voice === 'trill') {
-      const { tone } = calls(samples, rate, random, at)
-      for (let t = .6; t < seconds - .3; t += 1.1 + random() * .5) tone(t, .14, 560 * pitch, 880 * pitch, .07, 'triangle')
+      const t = i / rate
+      if (t >= end) {
+        start = end
+        outward = !outward
+        end += .78 + .38 * random()
+        target = (outward ? 22 : 26) * vary()
+        chirp = voice === 'trill' && outward ? .12 + .1 * random() : 0
+      }
+      const u = (t - start) / (end - start)
+      const breath = .29 + (outward ? .81 : .51) * smooth(u / .21) * smooth((1 - u) / .64)
+      // Keep the motor running through the change of breath. Each pulse
+      // has a different attack strength and excites a little noisy air.
+      speed += .001 * (target - speed)
+      phase += TAU * speed * scale * (.94 + .06 * force) / rate
+      if (phase >= TAU) {
+        phase -= TAU
+        force = .69 + .54 * random()
+      }
+      const sine = Math.sin(phase), cosine = Math.cos(phase)
+      const beat = (.5 - .5 * cosine) ** 2, pulse = beat * beat
+      const noise = random() * 2 - 1
+      const air = chest.step(noise) * 1.85 + throat.step(noise) * (rasp ? 2.85 : 1)
+      // The pulse and its next two harmonics, reusing sin and cos.
+      const hum = sine * (.54 + .92 * cosine + .29 * (4 * cosine * cosine - 1))
+      let x = hum * (1 + (force - 1) * pulse) + air * (.26 + pulse * force * 1.95)
+      if (t - start < chirp) {
+        const a = (t - start) / chirp
+        coo += TAU * pitch * (380 + 240 * smooth(a) + 32 * Math.sin(phase)) / rate
+        x += (.3 + pulse) * Math.sin(Math.PI * a) * (Math.sin(coo) + .4 * Math.sin(2 * coo))
+      }
+      samples[offset + i] += gain * smooth(t / .09) * breath * x
     }
   },
   'cat-chatter'(samples, rate, random, at, vary, { pitch }) {
-    const { noise } = calls(samples, rate, random, at), count = 7 + Math.floor(random() * 4)
+    const { noise } = calls(samples, rate, random, at)
+    const count = 7 + Math.floor(random() * 4), pause = 2 + Math.floor(random() * 3)
+    let start = .012
     for (let i = 0; i < count; i++) {
-      noise(.02 + i * (.062 + .012 * random()), .03, (2300 + 700 * random()) * pitch, 2.2, .65 + .25 * random(), .002)
+      if (i === pause) start += .105 + .046 * random()
+      const strength = .55 + .45 * random(), hz = pitch * vary()
+      // The jaw opens and snaps shut. Only some strokes catch the voice.
+      noise(start, .055, 1130 * hz, 3, .48 * strength, .009)
+      noise(start + .014, .029, 2930 * hz, 2, .43 * strength, .002)
+      if (i === pause || i === 0 || random() < .18) {
+        const offset = Math.round((at + start) * rate)
+        let phase = 0
+        const length = (.037 + .032 * random()) * rate
+        for (let j = 0; j < length; j++) {
+          const u = j / length
+          phase += TAU * hz * (730 + 152 * Math.sin(Math.PI * u) - 126 * u + 177 * (random() - .5)) / rate
+          samples[offset + j] += .045 * strength * Math.sin(Math.PI * u)
+            * (.48 * Math.sin(phase) + .95 * Math.sin(2 * phase) + Math.sin(3 * phase))
+        }
+      }
+      start += .041 + .013 * random()
     }
   },
   'cat-hiss'(samples, rate, random, at, vary, { pitch }) {
-    const { noise, tone } = calls(samples, rate, random, at)
-    noise(0, .9, 2800, 1, .35, .04, 'highpass')
-    noise(0, .7, 5200, 2, .2, .03)
-    tone(.55, .45, 210 * pitch, 160 * pitch, .08, 'saw')
+    const offset = Math.round(at * rate), seconds = .61 + .32 * random()
+    const throat = new Filter(rate, 'bandpass', 720 * pitch * vary(), 1.4)
+    const teeth = new Filter(rate, 'bandpass', 5500 * pitch * vary(), .95)
+    const air = new Filter(rate, 'highpass', 1850 * pitch, .8)
+    let pressure = 1
+    for (let i = 0; i < seconds * rate; i++) {
+      const u = i / (seconds * rate), noise = 2 * random() - 1
+      pressure += .003 * (1 + 1.8 * noise - pressure)
+      const breath = smooth(u / .067) * smooth((1 - u) / .18) * (1 - .38 * u)
+      const low = throat.step(noise) * (.12 + .19 * u + .08 * Math.sin(TAU * (24 * u + 3 * u * u)))
+      const high = teeth.step(noise) * (.16 - .1 * u) + .085 * air.step(noise)
+      samples[offset + i] += pressure * breath * (low + high)
+    }
   },
   'pony-snort'(samples, rate, random, at, vary, { pitch }) {
     const { tone, noise } = calls(samples, rate, random, at)

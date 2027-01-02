@@ -468,8 +468,8 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `brew` | `seconds` 4–60 (18) | filter coffee with a heater, bubbles and drips |
 | `duck-call` | `voice` female (default) or male, `pitch` 0.7–1.4 | two to four fading quacks or one to two quieter rasps in a 0.96 s slot |
 | `duck-wings` | `water` true or false (default) | a falling whistle and three beats, with an optional splash at the start |
-| `cat-meow`, `cat-purr` | `voice` ordinary (default), kitten, trill or rasp, `pitch` 0.7–1.4, purr `seconds` 0.5–15 (4) | a moving vowel or a pulsed breath with optional chirps |
-| `cat-chatter`, `cat-hiss` | `pitch` 0.7–1.4 | a burst of 7–10 clicks or a hiss followed by a low growl |
+| `cat-meow`, `cat-purr` | `voice` ordinary (default), kitten, trill or rasp, `pitch` 0.7–1.4, purr `seconds` 0.5–15 (4) | a changing vowel or a low pulse that shifts speed with each breath |
+| `cat-chatter`, `cat-hiss` | `pitch` 0.7–1.4 | two groups of jaw clicks with brief chirps, or a single rough breath |
 | `pony-snort`, `pony-nicker`, `pony-whinny` | `pitch` 0.7–1.4 | a two-part breath, four low chuffs and a sigh, or a whistle joined by a lower pulsing voice that outlasts it |
 | `pony-step` | `pitch` 0.7–1.4 | an unshod hoof on a gritty track |
 | `pony-shuffle`, `pony-tear` | | three scuffs or grass torn off while grazing |
@@ -511,7 +511,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 - **Kitchen.** Fade `sound('kitchen', { appliance: 'toaster' }, 7)` in and out in the host. The ticks repeat every half second. Play the lever and pop separately. The microwave latch sounds 420 ms after closing starts. The fridge and fryer alerts have two and three pulses. The microwave ding is one pulse.
 - **Weather.** `sound('weather', { setting: 'leaves', rain: .6, wind: .3 }, 7)` mixes rain and rustling leaves. Choose `branches` for bare twigs. The outdoor filters run at 24 kHz before a low-pass filter and conversion to 12 kHz. Wind is normalized power. The host chooses surroundings and crossfades between loops.
 - **Birds.** `sound('bird', { call: 'robin' }, 7)` renders one call at 24 kHz. Read the duration from `channels[0].length / rate`. The output includes the relative species level, 20 ms of lead time and a 50 ms tail after the phrase. Use `soundSteps` for incremental rendering. The host chooses species, perches, timing and distance.
-- **Cats.** `sound('cat-meow', { voice: 'kitten' }, 7)` returns a short call in a fixed 1.32 s slot. Trailing silence leaves room for the longest raspy call. Schedule repeats and stop purring in the host.
+- **Cats.** `sound('cat-meow', { voice: 'kitten' }, 7)` returns a short call in a fixed 1.32 s slot. Trailing silence leaves room for the longest raspy call. Try the same seed with `ordinary`, `rasp` and `trill` to hear a longer vowel, a hoarse call and a short rolling greeting. A purr slows and swells on the first outward breath. It ends in silence. Schedule repeats and stop purring in the host.
 - **Ponies.** `sound('pony-nicker', { pitch: 1.1 }, 7)` gives a higher greeting.
   Keep the original gain at playback (snort and nicker 1, whinny 1.3, hoof 0.8,
   shuffle 0.6, grass 0.5). The host schedules the calls and sets their position.
