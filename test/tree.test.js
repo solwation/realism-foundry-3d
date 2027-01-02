@@ -163,6 +163,24 @@ test('the saved trees reload with their bark and leaves', async () => {
   }
 })
 
+test('a side twig is one line with leaves on both sides, and a birch has them apart', () => {
+  const drawn = species => { const size = 256, pixels = drain(twigPixels(species, size, 1, false, () => false)), on = (x, y) => pixels[4*(y*size + x) + 3] > 90; return { size, on, dark: (x, y) => { const i = 4*(y*size + x); return on(x, y) && pixels[i + 1] < .95*pixels[i] }, leaf: (x, y) => { const i = 4*(y*size + x); return on(x, y) && pixels[i + 1] > 120 && pixels[i + 1] > pixels[i] } } }
+  for (const species of ['birch', 'linden', 'hazel', 'oak', 'cherry', 'maple']) {
+    const { size, dark } = drawn(species)
+    // Wood takes up little of the picture, and no wedge of lines fills a spot in it.
+    let wood = 0, solid = 0
+    for (let y = 3; y < size - 3; y++) for (let x = 3; x < size - 3; x++) if (!(x >= size/2 && y >= size/2) && dark(x, y)) { wood++; if ([[-3, 0], [3, 0], [0, -3], [0, 3], [2, 2], [-2, 2], [2, -2], [-2, -2]].every(([a, b]) => dark(x + a, y + b))) solid++ }
+    assert.ok(solid === 0, `${species}: ${solid} of ${wood} pixels of wood in a wedge`)
+  }
+  // A birch's leaves are as wide as they are long, less a little, and show whole: 4 cm on a twig of 22.
+  for (const [species, wide] of [['birch', 14], ['youngBirch', 20]]) {
+    const { size, leaf } = drawn(species), runs = []
+    for (let y = 2; y < size/2 - 2; y++) for (let x = 2, run = 0; x < size/2; x++) if (x < size/2 - 1 && leaf(x, y)) run++; else if (run) { runs.push(run); run = 0 }
+    const across = runs.sort((a, b) => a - b)[Math.floor(.75*runs.length)]
+    assert.ok(across >= wide, `${species}: ${across} pixels across`)
+  }
+})
+
 test('a twig of a tree has air between its side twigs', () => {
   for (const species of trees.filter(s => !['willow', 'weepingBirch'].includes(s))) {
     const { pixels, size } = drain(treeParts({ species, height: 8, detail: 'light' })).twigs, half = size/2, on = (x, y) => pixels[4*(y*size + x) + 3] > 90

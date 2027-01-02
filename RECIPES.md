@@ -6344,7 +6344,9 @@ grey and `leaves.material.color` tints it, so an instance colour can vary them.
 
 Side twigs of uneven length with air between them fray the crown's edge, and leaves deep in the crown are darker. Both were compared
 with eight photographs of whole trees in Open Images V7. In a crown 300 pixels high, the length of its edge over the root of its area
-is 14 to 58 in them, and 27 to 41 here at 12 m, from 17 to 24 before. The darkest tenth of the crown has 0.1 to 0.4 of its mean light in them and
+is 14 to 58 in them, and 27 to 41 here at 12 m, from 17 to 24 before. A side twig has since become one line with leaves on both
+sides, and a birch's leaves stand apart, about 4 cm long. That made the edges of oak, birch and cherry up to a third shorter at
+`full`, nearer the photographs. The darkest tenth of the crown has 0.1 to 0.4 of its mean light in them and
 0.3 here. The light of the photographs is unknown, so this says how the light spreads, not how bright a leaf is.
 
 Crown forms, bark, leaves and heights are estimates of ordinary trees, not measured ones. A twig with
@@ -6376,7 +6378,7 @@ triangles at full, 1,500–2,500 at light, 400–600 at far and 200–400 at dis
 
 Five shrubs come up by themselves where nobody mows: `youngBirch` and `youngAspen` as thin straight shoots, each from the
 ground in its own place, `sallow` with many stems from a stump and catkins in `blossom`, `bramble` with canes that bend over
-and root, and `raspberry` with upright canes. 1.5–3 m suits young trees and sallow, and about 1.2 m brambles. `scatter` from
+and root, and `raspberry` with upright canes and leaves of five leaflets. 1.5–3 m suits young trees and sallow, and about 1.2 m brambles. `scatter` from
 `scatter.js`, which comes with `tree`, places them along a bank or over a slope.
 
 ```js

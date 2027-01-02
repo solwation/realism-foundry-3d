@@ -163,19 +163,19 @@
     },
     "examples/climber-creeper.glb": {
       "thumbnail": "thumbnails/climber-creeper.webp",
-      "hash": "665c1c61503beb8d3726bf3e0c01ddbd"
+      "hash": "b4acc3a83d60b8c3f89b94e70935e554"
     },
     "examples/climber-hydrangea.glb": {
       "thumbnail": "thumbnails/climber-hydrangea.webp",
-      "hash": "2da28a47f06bcc0c09453a0fc50ee484"
+      "hash": "6c640c5b073b36239e416aad0980ed1d"
     },
     "examples/climber-ivy.glb": {
       "thumbnail": "thumbnails/climber-ivy.webp",
-      "hash": "c2073e9c8707c2ba65d9dfedcf82fb22"
+      "hash": "124b73f96995e0fe7fc0f0ad4a3adab3"
     },
     "examples/climber-wisteria.glb": {
       "thumbnail": "thumbnails/climber-wisteria.webp",
-      "hash": "052d7679340ce3377a40a2f522fd2a2b"
+      "hash": "001946cd910a2ec5759c072a4cdfb956"
     },
     "examples/clock.glb": {
       "thumbnail": "thumbnails/clock.webp",
@@ -599,7 +599,7 @@
     },
     "examples/shrub-barberry.glb": {
       "thumbnail": "thumbnails/shrub-barberry.webp",
-      "hash": "7339064f2fbb10f9ceef902cc3854ae1"
+      "hash": "11fa2eedd23e36aca413c80d3032ead9"
     },
     "examples/shrub-bramble.glb": {
       "thumbnail": "thumbnails/shrub-bramble.webp",
@@ -607,35 +607,35 @@
     },
     "examples/shrub-dogwood.glb": {
       "thumbnail": "thumbnails/shrub-dogwood.webp",
-      "hash": "6b49d94b00030fd6c48936ae2c507a0e"
+      "hash": "1499cb1710b171cec82f7dc3f30b9b9b"
     },
     "examples/shrub-hazel.glb": {
       "thumbnail": "thumbnails/shrub-hazel.webp",
-      "hash": "6ac3c39e867a6ced244b106303f936be"
+      "hash": "4a705f520dac0381a3b0ff7945937a0e"
     },
     "examples/shrub-raspberry.glb": {
       "thumbnail": "thumbnails/shrub-raspberry.webp",
-      "hash": "ac167703433e7d8eb25fadaa9d8122e0"
+      "hash": "266047f0ef5f8ec4b2ae72c6b3245c92"
     },
     "examples/shrub-rhododendron.glb": {
       "thumbnail": "thumbnails/shrub-rhododendron.webp",
-      "hash": "c2ab40f464c6e00c3fccc1c6d7471f47"
+      "hash": "ccd99b7bc53fd576c9ebe3d24fef8363"
     },
     "examples/shrub-sallow.glb": {
       "thumbnail": "thumbnails/shrub-sallow.webp",
-      "hash": "5fe0e505c8be05a0a67ae250be3d182a"
+      "hash": "cbc3c467ebd35e88737ac2ca2b1886cc"
     },
     "examples/shrub-spirea.glb": {
       "thumbnail": "thumbnails/shrub-spirea.webp",
-      "hash": "48a0c218eb5d3b4ee6e154e069b6c476"
+      "hash": "9b7db1086dbccdff41b536637f5d474b"
     },
     "examples/shrub-young-aspen.glb": {
       "thumbnail": "thumbnails/shrub-young-aspen.webp",
-      "hash": "b365ac98df30a26acb6db46d42580a02"
+      "hash": "4e4f416f34b215dec22e5052bbc1f176"
     },
     "examples/shrub-young-birch.glb": {
       "thumbnail": "thumbnails/shrub-young-birch.webp",
-      "hash": "794dc3df4530d1dccf2c618426db34ea"
+      "hash": "15a788dcff1d0bed37e67e6594057dd6"
     },
     "examples/sideboard.glb": {
       "thumbnail": "thumbnails/sideboard.webp",
@@ -719,27 +719,27 @@
     },
     "examples/tree-bare.glb": {
       "thumbnail": "thumbnails/tree-bare.webp",
-      "hash": "082bc8c0e1fd5bb91a4ff1f97fca7556"
+      "hash": "a4b806783841c2ac5fbf348c4b731132"
     },
     "examples/tree-birch.glb": {
       "thumbnail": "thumbnails/tree-birch.webp",
-      "hash": "7221259b0cfa26c921e71401912e3048"
+      "hash": "0cff8872be49b3595766c2532ab77e48"
     },
     "examples/tree-cherry.glb": {
       "thumbnail": "thumbnails/tree-cherry.webp",
-      "hash": "eef30d480abfb2c9a8fe6acf855c2807"
+      "hash": "7d1f39767a0db84e3aef53c7a2b7e197"
     },
     "examples/tree-linden.glb": {
       "thumbnail": "thumbnails/tree-linden.webp",
-      "hash": "dc120974914743ae8ab0280d1447492d"
+      "hash": "ec97ffcdb0ba159dd76ba34d2476a01f"
     },
     "examples/tree-maple.glb": {
       "thumbnail": "thumbnails/tree-maple.webp",
-      "hash": "4776a9e7232881451f908b37a762a79b"
+      "hash": "e32cffa1718951f33ee617d14fdc3dc2"
     },
     "examples/tree-oak.glb": {
       "thumbnail": "thumbnails/tree-oak.webp",
-      "hash": "6e05e4316c523a5726a01230c5d270ba"
+      "hash": "16db5098d369e3a3a86bea3ec20a1bd7"
     },
     "examples/tree-weeping-birch.glb": {
       "thumbnail": "thumbnails/tree-weeping-birch.webp",
