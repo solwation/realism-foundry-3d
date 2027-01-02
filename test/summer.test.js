@@ -103,6 +103,21 @@ test('the saved maypole keeps both suspension pivots and the seeded flowers', as
     root.children[0].children[0].geometry.attributes.position.array)
 })
 
+test('leaves cover the maypole from every side at both levels', () => {
+  for (const detail of ['high', 'low']) {
+    const { root } = summer({ detail }), sides = Array.from({ length: 8 }, () => new Set())
+    const { position } = root.children.find(m => m.name === 'Leaves and paper').geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      // The bare pole is 3.8 mm in radius, and the bar starts beside it.
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i), r = Math.hypot(x, z)
+      if (r < .006 || r > .02 || Math.abs(y - .224) < .02) continue
+      sides[Math.floor((Math.atan2(x, z) / (2 * Math.PI) + 1) * 8) % 8].add(Math.floor(y / .05))
+    }
+    // Seven lengths of 5 cm from foot to top: some leaf in nearly every one, on each of the eight sides.
+    for (const lengths of sides) assert.ok(lengths.size >= 5, detail + ' ' + lengths.size)
+  }
+})
+
 test('invalid summer choices and unsafe point lists are rejected', () => {
   for (const bad of [{ piece: 'tree' }, { size: 0 }, { seed: .1 }, { sag: .26 }, { detail: 'tiny' },
     { colour: 'missing' }, { texture: {} }, { points: [] }]) assert.throws(() => summer(bad), RangeError)

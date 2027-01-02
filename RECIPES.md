@@ -2081,7 +2081,7 @@ The Swedish flag uses a 16 by 10 field and a two-unit cross.
 | twigs | 132 mm vase with dyed feathers | 30,540 / 2,748 |
 | daffodils | 108 mm pot diameter | 9,072 / 1,010 |
 | wreath | 150 mm ring radius with ribbon tails | 16,756 / 1,488 |
-| maypole | 345 mm nominal pole height | 28,820 / 3,676 |
+| maypole | 345 mm nominal pole height | 30,596 / 3,672 |
 | lantern | 105 mm paper radius | 1,360 / 600 |
 | moon | Same radius with painted face | 1,892 / 844 |
 | dill | 75 mm stem rise plus seed head | 4,106 / 162 |
@@ -2089,7 +2089,8 @@ The Swedish flag uses a 16 by 10 field and a two-unit cross.
 | flag | 500 mm staff and 230 mm flag | 332 / 228 |
 | flags | Nine 98 mm flags at default sag | 636 / 388 |
 
-The saved high-detail maypole uses nine meshes and 1,182,460 bytes.
+The saved high-detail maypole uses nine meshes and 1,280,872 bytes.
+Its leaves are bound all round the pole, the bar and the rings at both levels.
 High-detail leaves here and on the hop garland have a pale reverse and
 a two-texel transmission mask. Stems stay opaque in the same mesh.
 Summer petals also have a pale reverse and transmit light. Birch and

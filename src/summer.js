@@ -395,6 +395,19 @@ function leaf(decor, at, angle, size, color, turn = 0) {
     .rotateZ(angle - Math.PI / 2).rotateY(turn).translate(at.x, at.y, at.z), decor.foliage, color)
 }
 
+/** a small birch leaf lying on a round stem: it points along `along`, its face is turned `out`, and its tip stands off by `lift` (rad). */
+function boundLeaf(decor, at, along, out, lift, size, color) {
+  let g
+  if (decor.compact) {
+    // Two triangles, folded along the midrib.
+    const long = .034 * size, edge = s => [s * .0115 * size, .4 * long, .0035 * size]
+    g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(
+      [0, 0, 0, 0, long, 0, ...edge(-1), 0, 0, 0, ...edge(1), 0, long, 0], 3))
+  } else g = blade(false, 'leaf', .034 * size, .02 * size, .5, 2, 40 * size)
+  decor.place(g.rotateX(lift)
+    .applyMatrix4(new THREE.Matrix4().makeBasis(along.clone().cross(out), along, out)).translate(at.x, at.y, at.z), decor.foliage, color)
+}
+
 /** Birch in full leaf. */
 const SUMMER = [0x4f8f3a, 0x65a043, 0x3d7a2e, 0x79b04e]
 /** The flag's colours, on the wreaths' ribbons. */
@@ -515,29 +528,35 @@ function maypole(decor, side, foot, tall) {
   const at = (a, h, t = 0) => foot.clone().addScaledVector(across, a * tall).addScaledVector(toward, t * tall).setY(foot.y + h * tall)
   const base = new THREE.LatheGeometry([[0, 0], [.09, 0], [.092, .02], [.06, .034], [.03, .05], [0, .055]].map(([r, h]) => new THREE.Vector2(r * tall, h * tall)), decor.compact ? 12 : 20)
   decor.place(base.translate(foot.x, foot.y, foot.z), decor.ceramic, 0xf3eee2)
-  const bar = .65, reach = .26, ring = .105
-  /** Leaves laid close along a pole, flowers among them. */
-  const bind = (from, to, leaves, flowers, kind) => {
-    decor.place(new THREE.TubeGeometry(new THREE.LineCurve3(from, to), 1, (decor.compact ? .016 : .011) * tall, 6), decor.foliage, 0x3d6a2c)
-    const run = to.clone().sub(from), slope = Math.atan2(run.y, run.dot(across))
-    for (let i = 0; i < leaves; i++) {
-      const p = from.clone().lerp(to, (i + .3) / leaves).addScaledVector(toward, (decor.compact ? .012 + .02 * decor.random() : .01 * Math.sin(i * 2.4)) * tall)
-      const angle = slope + (i % 3 - 1) * .75 + (decor.compact ? 0 : .42 * Math.sin(i * 2.4))
-      leaf(decor, p, angle, (decor.compact ? .85 : .54 + .46 * decor.random()) * size, SUMMER[i % SUMMER.length], turn)
-    }
-    for (let i = 0; i < flowers; i++) {
-      blossom(decor, from.clone().lerp(to, (i + .5) / flowers).addScaledVector(toward, .05 * tall), (i + kind) % 4, (i % 2 ? .95 : 1.25) * size, turn)
+  const bar = .65, reach = .26, ring = .105, light = decor.compact
+  /** `full` leaves, fewer and larger at low detail, bound close all round a stem `thick` wide. `line(t)` gives the middle and the direction there. */
+  const leaves = (full, thick, scale, line) => {
+    const count = light ? Math.round(.7 * full) : full
+    for (let i = 0; i < count; i++) {
+      const [middle, along] = line((i + .3) / count), a = 2.4 * i, skew = (i % 2 ? 1 : -1) * (.25 + .4 * decor.random())
+      const side = along.clone().cross(toward).normalize(), out = toward.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)).normalize()
+      const way = along.clone().multiplyScalar(Math.cos(skew)).addScaledVector(out.clone().cross(along), Math.sin(skew)).normalize()
+      boundLeaf(decor, middle.addScaledVector(out, thick * tall), way, out, .2 + .45 * decor.random(), (light ? 1.2 : .82 + .36 * decor.random()) * scale * size, SUMMER[i % SUMMER.length])
     }
   }
-  const light = decor.compact, dense = light ? .5 : 2, posies = light ? 4 : 5
-  bind(at(0, .05), at(0, .95), Math.round(34 * dense), light ? 5 : 7, 0)
-  bind(at(0, bar), at(-reach, bar), Math.round(10 * dense), 2, 1)
-  bind(at(0, bar), at(reach, bar), Math.round(10 * dense), 2, 2)
-  // The flag's colours wound round the pole below the bar.
+  const stemOf = (from, to, count, flowers, kind) => {
+    const along = to.clone().sub(from).normalize(), thick = .011
+    decor.place(new THREE.TubeGeometry(new THREE.LineCurve3(from, to), 1, thick * tall, 6), decor.foliage, 0x3d6a2c)
+    leaves(count, thick, .62, t => [from.clone().lerp(to, t), along])
+    for (let i = 0; i < flowers; i++) {
+      // On the pole, flowers look to both sides and back as well.
+      const a = light || kind ? 0 : [0, 1.1, -2.2, -.6, 2.4, .5, -1.1][i % 7]
+      const out = toward.clone().multiplyScalar(Math.cos(a)).addScaledVector(across, Math.sin(a))
+      blossom(decor, from.clone().lerp(to, (i + .5) / flowers).addScaledVector(out, .042 * tall), (i + kind) % 4, (i % 2 ? .95 : 1.25) * size, turn + a)
+    }
+  }
+  stemOf(at(0, .05), at(0, .95), 132, light ? 5 : 7, 0)
+  stemOf(at(0, bar), at(-reach, bar), 40, 2, 1)
+  stemOf(at(0, bar), at(reach, bar), 40, 2, 2)
+  // The flag's colours wound on the leaves below the bar.
   for (const [k, color] of (decor.colours ?? FLAG).entries()) {
     const wound = Array.from({ length: 25 }, (_, i) => {
-      const a = i / 24 * 6 * Math.PI + k * Math.PI
-      const radius = light ? .034 : .044
+      const a = i / 24 * 6 * Math.PI + k * Math.PI, radius = .037
       return at(radius * Math.cos(a), .08 + .54 * i / 24, radius * Math.sin(a))
     })
     decor.ribbon(wound, color, .02 * tall, 0, 0)
@@ -547,15 +566,15 @@ function maypole(decor, side, foot, tall) {
     const centre = at(s * (reach - .02), bar - .19)
     decor.suspend(s < 0 ? 'Left-ring' : 'Right-ring', at(s * (reach - .02), bar), () => {
       for (const d of [-.05, .05]) decor.stem([at(s * (reach - .02), bar), centre.clone().addScaledVector(across, d * tall).setY(centre.y + ring * tall * .86)], .004 * tall, 0xf1e9da)
-      const torus = new THREE.TorusGeometry(ring * tall, (light ? .013 : .009) * tall, 5, decor.compact ? 14 : 22)
+      const thick = .009, torus = new THREE.TorusGeometry(ring * tall, thick * tall, light ? 3 : 5, light ? 14 : 22)
       decor.place(torus.rotateY(side ? Math.PI / 2 : 0).translate(centre.x, centre.y, centre.z), decor.foliage, 0x3d6a2c)
-      const round = (a, t) => centre.clone().addScaledVector(across, ring * tall * Math.cos(a)).addScaledVector(toward, t * tall).add(v(0, ring * tall * Math.sin(a), 0))
-      const leaves = Math.round(16 * dense)
-      for (let i = 0; i < leaves; i++) {
-        const a = i / leaves * 2 * Math.PI
-        leaf(decor, round(a, light ? .012 : .008 * Math.cos(2.4 * i)), a + Math.PI / 2 + (i % 2 ? .5 : -.5), (light ? .62 : .43 + .32 * decor.random()) * size, SUMMER[i % SUMMER.length], turn)
-      }
-      for (let i = 0; i < posies; i++) blossom(decor, round((i + .25) / posies * 2 * Math.PI, .04), (i + (s > 0 ? 2 : 0)) % 4, .95 * size, turn)
+      const round = (a, t = 0) => centre.clone().addScaledVector(across, ring * tall * Math.cos(a)).addScaledVector(toward, t * tall).add(v(0, ring * tall * Math.sin(a), 0))
+      leaves(56, thick, .5, t => {
+        const a = t * 2 * Math.PI
+        return [round(a), across.clone().multiplyScalar(-Math.sin(a)).add(v(0, Math.cos(a), 0))]
+      })
+      const posies = light ? 4 : 5
+      for (let i = 0; i < posies; i++) blossom(decor, round((i + .25) / posies * 2 * Math.PI, .032), (i + (s > 0 ? 2 : 0)) % 4, .95 * size, turn)
     })
   }
   // A bunch of flowers at its top.
