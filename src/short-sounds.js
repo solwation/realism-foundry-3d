@@ -476,9 +476,21 @@ export const shorts = {
   },
   /** A can opened: the lid cracks, and the gas dies away. */
   'tab-hiss'(samples, rate, random, at, vary) {
-    knock(samples, rate, random, at, 1800 * vary(), .002, .3)
-    ring(samples, rate, at, 1300 * vary(), .007, .05, .0005)
-    puff(samples, rate, random, at + .004, 2200 * vary(), 1.4, .06, .5, .26)
+    // The seal gives first. The tab reaches the top of its travel about
+    // 120 ms later in the bar, then the finger presses it back down.
+    const metal = vary()
+    knock(samples, rate, random, at, 2900 * metal, .002, .26)
+    const lift = vary(), snap = at + .13 + .32 * (lift - 1)
+    ring(samples, rate, at, 3600 * metal, .007, .045, .0003)
+    puff(samples, rate, random, at + .002, 4900 * vary(), 1.05, .055, .575, .26)
+    // Keep extra impacts independent of the following shots in a sheet.
+    const noise = seeded(Math.floor(metal * 1e8))
+    knock(samples, rate, noise, snap, 6800 * metal, .006, .54)
+    ring(samples, rate, snap, 1780 * metal, .008, .076, .0002)
+    ring(samples, rate, snap, 4120 * metal, .006, .086, .0002)
+    const seat = snap + .06 + .052 * noise()
+    knock(samples, rate, noise, seat, 4900 * metal, .002, .25)
+    ring(samples, rate, seat, 2360 * metal, .005, .045)
   },
   /** A sprung seat that takes somebody's weight: the stuffing, and a few slow ticks of its frame. */
   creak(samples, rate, random, at, vary) {
