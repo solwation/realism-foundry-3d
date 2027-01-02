@@ -6088,16 +6088,22 @@ plants.update(camera)
 ```
 
 - `ground` is asked once for every `cell`, 0.5 m by default. `level` is the height of the surface and `flow` the current
-  as `[x, z]` in m/s, for the whole water or by place. Near the bank the plants get less of it than you give.
+  as `[x, z]` in m/s. Both are for the whole water, or functions of the place. Near the bank the plants get less of it than you give.
 - Each species goes where the depth and the distance to the water's edge suit it, in stands that are mostly of one kind.
   A belt of reeds has gaps. `plants.plants` lists them all with `name`, `form`, `x`, `y`, `z` and `height`, and `depth(x, z)`
   and `edge(x, z)` give the depth and the metres to the water's edge.
+- `favour: (name, x, z) => 1` says how much you want of a species at a place, 0–4. 0 keeps a bridge, a path or a view free.
+- Lay a long river in stretches: leave `outline` out and call `plants.add(outline)` for each, or run `plants.addSteps(outline, spent)`
+  over several frames. They share meshes and draws, and stretches with a common edge meet without a seam.
+  `plants.prepare()` makes an empty mesh for each material, to compile before the first stretch. Cut across the river, not
+  along it, since each stretch looks for the water's edge within itself.
 - Lilies have stems as long as the water is deep, and drift with the current. What hangs in the water lies over in it.
 - Wind, waves and the water are the host's. `push` is the body of `vec3 plantPush(vec2 foot, float height, float phase, int way)`
   in GLSL and returns how many metres the top moves. `way` is 0 for what stands, 1 for what floats and 2 for what hangs in the
   water. Lower parts move less. Declare its uniforms in `pars` and pass them in `uniforms`.
 - A new season, level or mixture is a new field. Call `dispose()` on the old one.
-- `far` changes the reach, 90 m and for `light` 45 m. Plants take shadows and cast none.
+- `far` changes how far plants are seen, 90 m and for `light` 45 m. `plants.update(camera, .5)` draws every distance at half its
+  range for that picture, so that a slower machine can have less without a new field. Plants take shadows and cast none.
 
 Triangles per 100 m² of a bank 3 m wide and 7 m of water beside it, with every species, and what one picture takes along
 100 m of it, from 2.2 m above the bank:

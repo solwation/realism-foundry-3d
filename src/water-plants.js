@@ -3,6 +3,7 @@ import { insideOutline } from './grass-length.js'
 import { clamp, linear, mud, smooth, waves } from './grass-parts.js'
 import { leafLight } from './leaf-light.js'
 import { noise, random } from './noise.js'
+import { drain, never } from './steps.js'
 import { ownWaterMonth as ownMonth, waterSeasons, waterShape, waterSpecies, waterTints } from './water-plant-shapes.js'
 
 export { waterSeasons, waterSpecies } from './water-plant-shapes.js'
@@ -50,12 +51,15 @@ const headed = (name, form, month) => form === 'dry' ? .85 : waterSpecies[name].
  * Where everything stands. Each cell of half a metre asks how deep it is there and how far it is to the water's edge, and
  * the species that like it there share it. Stands are mostly of one kind, for each has its own favourite places.
  */
-function planted({ outline, ground, level, flow, cell, mingled = 1, favour = () => 1, place = (kind, x, z) => [x, z], ...settings }) {
+function* planted({ outline, ground, level, flow, cell, mingled = 1, favour = () => 1, place = (kind, x, z) => [x, z], ...settings }, spent = never) {
   const { mixture, season, month, density, height: taller, seed } = settings, xs = outline.map(p => p[0]), zs = outline.map(p => p[1])
   const x0 = floor(min(...xs)/cell)*cell, z0 = floor(min(...zs)/cell)*cell, nx = ceil((max(...xs) - x0)/cell), nz = ceil((max(...zs) - z0)/cell), w = nx + 1
   if (nx*nz > 400000) throw RangeError('The outline is too large. Divide it')
   const high = new Float32Array(w*(nz + 1)), edge = new Float32Array(high.length).fill(1e6)
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const y = ground(x0 + i*cell, z0 + j*cell); if (!Number.isFinite(y)) throw RangeError('Invalid ground'); high[j*w + i] = y - level }
+  for (let j = 0; j <= nz; j++) {
+    if (spent()) yield
+    for (let i = 0; i <= nx; i++) { const y = ground(x0 + i*cell, z0 + j*cell) - level(x0 + i*cell, z0 + j*cell); if (!Number.isFinite(y)) throw RangeError('Invalid ground or level'); high[j*w + i] = y }
+  }
   // Metres to the water's edge, from where the ground crosses the surface and on over the grid in two sweeps.
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) for (const [a, b] of [[1, 0], [0, 1]]) if (i + a <= nx && j + b <= nz) {
     const k = j*w + i, n = k + a + b*w, p = high[k], q = high[n]
@@ -79,21 +83,22 @@ function planted({ outline, ground, level, flow, cell, mingled = 1, favour = () 
   }
   const plants = [], list = Object.entries(mixture).map(([name, share]) => ({ name, share, kind: waterSpecies[name], year: waterSeasons[name][season], at: names.indexOf(name) }))
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    if (spent()) yield
     const x = x0 + (i + .5)*cell, z = z0 + (j + .5)*cell
     if (insideOutline(outline, x, z) < -cell) continue
     const depth = -read(high, x, z), from = read(edge, x, z), sum = {}
     if (depth < -1.2 || depth < 0 && from > 5) continue
     const speed = hypot(...current(x, z, from))
-    const here = list.map(s => { const fit = suits(s.kind, depth, from, speed), k = (fit*s.share*favour(s.name, x, z)*exp(2.2/mingled*waves(x*.55*mingled + s.at*7.3 + seed*.37, z*.55*mingled - s.at*3.1)))**2; sum[s.kind.layer] = (sum[s.kind.layer] ?? 0) + k; return [fit, k] })
+    const here = list.map(s => { const fit = suits(s.kind, depth, from, speed), liked = fit < .02 ? 1 : favour(s.name, x, z), k = (fit*s.share*liked*exp(2.2/mingled*waves(x*.55*mingled + s.at*7.3 + seed*.37, z*.55*mingled - s.at*3.1)))**2; if (!(liked >= 0 && liked <= 4)) throw RangeError('Invalid favour: ' + liked); sum[s.kind.layer] = (sum[s.kind.layer] ?? 0) + k; return [fit, k, liked] })
     list.forEach(({ name, kind, year, at }, n) => {
-      const [fit, k] = here[n]
-      if (fit < .02) return
+      const [fit, k, liked] = here[n]
+      if (fit < .02 || !liked) return
       // The host's grid may be finer or coarser, so a plant's chance follows the cell's size.
       const r = random(Math.imul(Math.round(x/cell*2), 73856093) ^ Math.imul(Math.round(z/cell*2), 19349663) ^ Math.imul(seed + 1, 83492791) ^ at*2654435), portion = k/sum[kind.layer], alone = list.length === 1
       const cloud = alone ? 1 : kind.layer === 'edge' ? smooth(.06, .3, portion) : portion*clamp(1 + .9*waves(x*.8 + at, z*.8))
       // A belt in the water has gaps where the bank shows.
       const open = kind.layer === 'edge' && depth > .1 && !alone && mingled === 1 ? smooth(-.45, .05, waves(x*.33 + seed, z*.33)) : 1
-      const want = kind.many*density*fit*cloud*open*favour(name, x, z)*cell*cell, many = floor(want) + (r() < want % 1 ? 1 : 0)
+      const want = kind.many*density*fit*cloud*open*liked*cell*cell, many = floor(want) + (r() < want % 1 ? 1 : 0)
       for (let m = 0; m < many; m++) {
         const [px, pz] = place(kind, x + (r() - .5)*cell, z + (r() - .5)*cell), rank = r(), pick = r(), a = TAU*r(), v = r(), bloom = r(), tone = r()
         const form = pick < year.green ? 'green' : pick < year.green + (year.dry ?? 0) ? 'dry' : null, y = read(high, px, pz), deep = -y
@@ -118,7 +123,7 @@ function planted({ outline, ground, level, flow, cell, mingled = 1, favour = () 
           const out = sqrt(max(0, long*long - height*height))
           lean = [out*cos(to), out*sin(to)]
         }
-        plants.push({ name, form, x: px, z: pz, rank, values: [px, y + level, pz, run > .02 && kind.way === 'hang' ? Math.atan2(fz, fx) : TAU*r(), height, size, ...lean, dye*(1 + .06*(v - .5)), dye, dye*(1 - .1*v), (bloom < headed(name, form, month) ? 1 : -1)*(.02 + .96*rank)] })
+        plants.push({ name, form, x: px, z: pz, rank, values: [px, y + level(px, pz), pz, run > .02 && kind.way === 'hang' ? Math.atan2(fz, fx) : TAU*r(), height, size, ...lean, dye*(1 + .06*(v - .5)), dye, dye*(1 - .1*v), (bloom < headed(name, form, month) ? 1 : -1)*(.02 + .96*rank)] })
       }
     })
   }
@@ -148,10 +153,10 @@ export function waterPlants({ size = 3, flow = .15, detail = 'full', water = tru
   if (!(flow >= 0 && flow <= 1)) throw RangeError('Invalid flow: ' + flow)
   const settings = settingsOf(rest), mixed = Object.keys(settings.mixture).length > 1, half = size/2, root = new Group(), base = -1.5
   const shore = x => -.2*size + .12*sin(1.3*x + settings.seed), ground = (x, z) => { const t = z - shore(x); return (t < 0 ? .55*(1 - exp(.95*t)) : -1.3*(1 - exp(-.62*t))) + .018*noise(x*5, 3.4, z*5) }
-  const { plants } = planted({ outline: [[-half, -half], [half, -half], [half, half], [-half, half]], ground, level: 0, flow: () => [flow, 0], cell: .25, mingled: 2, ...settings,
+  const { plants } = drain(planted({ outline: [[-half, -half], [half, -half], [half, half], [-half, half]], ground, level: () => 0, flow: () => [flow, 0], cell: .25, mingled: 2, ...settings,
     // A piece shows all it can: the reeds stand to one side, and the lilies have their leaves inside it.
     favour: (name, x) => mixed && name === 'reed' ? smooth(.12, -.2, x/size) : mixed && waterSpecies[name].layer === 'top' ? 1.6 : 1,
-    place: (kind, x, z) => kind.layer === 'top' ? [clamp(x, .8 - half, max(.8 - half, half - .8 - min(.55, 1.3*flow))), min(z, half - .75)] : [x, z] })
+    place: (kind, x, z) => kind.layer === 'top' ? [clamp(x, .8 - half, max(.8 - half, half - .8 - min(.55, 1.3*flow))), min(z, half - .75)] : [x, z] }))
 
   // All plants in one mesh. Each is bent and turned here as the shader does it in a running app.
   const shapes = new Map(), [keep, wider] = fewer[detail], inside = ({ name, x, z, values }) => ['edge', 'top'].includes(waterSpecies[name].layer) || abs(x + .5*values[6]) + .5*abs(values[6]) < half - .6*waterSpecies[name].wide && z < half - .6*waterSpecies[name].wide, drawn = plants.filter(p => p.rank < keep && inside(p)), made = drawn.map(p => { const key = p.name + p.form; if (!shapes.has(key)) shapes.set(key, shapeIn(p.name, detail, p.form, settings)); return shapes.get(key) })
@@ -213,22 +218,28 @@ const ranges = { full: { full: 3.5, light: 11, far: 90 }, light: { full: 0, ligh
 
 /**
  * The plants of a host's own water. `outline` is the edge of the area as [x, z] corners, land and water alike, `ground(x, z)`
- * the height of bed and bank, `level` the surface's height and `flow` the current as [x, z] in metres a second, or a
- * function of the place. Add `root` to the scene and call `update(camera)` in every frame.
+ * the height of bed and bank, `level` the surface's height and `flow` the current as [x, z] in metres a second, each of them
+ * also as a function of the place. Add `root` to the scene and call `update(camera)` in every frame.
+ *
+ * `favour(name, x, z)` from 0 to 4 is how much the host wants of a species at a place: 0 keeps it free, and 1 is the usual.
+ *
+ * A long river is laid in stretches: leave `outline` out and `add(outline)` them one by one, or run `addSteps(outline, spent)`
+ * over several frames. Stretches that share an edge meet without a seam, and all of them share meshes and draws.
  *
  * `push` is GLSL for wind and waves: the body of `vec3 plantPush(vec2 foot, float height, float phase, int way)`, which
  * returns how many metres the top moves. `way` is 0 for what stands, 1 for what floats and 2 for what hangs in the water.
  * Its uniforms are in `uniforms`, and are declared in `pars`.
  */
-export function waterPlantField({ outline, ground, level = 0, flow = [0, 0], cell = .5, detail = 'full', far, push, pars = '', uniforms = {}, ...rest } = {}) {
-  if (!Array.isArray(outline) || outline.length < 3 || !outline.flat().every(Number.isFinite)) throw RangeError('An outline needs three corners or more')
+export function waterPlantField({ outline, ground, level = 0, flow = [0, 0], favour, cell = .5, detail = 'full', far, push, pars = '', uniforms = {}, ...rest } = {}) {
   if (typeof ground !== 'function') throw RangeError('The field needs ground(x, z)')
-  if (!Number.isFinite(level)) throw RangeError('Invalid level: ' + level)
+  if (typeof level !== 'function' && !Number.isFinite(level)) throw RangeError('Invalid level: ' + level)
   if (typeof flow !== 'function' && !(Array.isArray(flow) && flow.length === 2 && flow.every(Number.isFinite))) throw RangeError('Invalid flow')
+  if (favour !== undefined && typeof favour !== 'function') throw RangeError('favour is a function of the name and the place')
   if (!(cell >= .2 && cell <= 1)) throw RangeError('Invalid cell: ' + cell)
   if (!Object.hasOwn(ranges, detail)) throw RangeError('Invalid detail: ' + detail)
   if (far !== undefined && !(far >= 4 && far <= 300)) throw RangeError('Invalid far: ' + far)
-  const settings = settingsOf(rest), range = { ...ranges[detail], far: far ?? ranges[detail].far }, { plants, depth, edge } = planted({ outline, ground, level, flow: typeof flow === 'function' ? flow : () => flow, cell, ...settings })
+  const settings = settingsOf(rest), range = { ...ranges[detail], far: far ?? ranges[detail].far }
+  const water = { ground, level: typeof level === 'function' ? level : () => level, flow: typeof flow === 'function' ? flow : () => flow, favour, cell, ...settings }
   const materials = Object.fromEntries(Object.keys(bow).map((way, n) => {
     const material = leafy('Water plants ' + way), before = material.onBeforeCompile, key = material.customProgramCacheKey
     material.onBeforeCompile = function (shader, renderer) {
@@ -254,55 +265,97 @@ export function waterPlantField({ outline, ground, level = 0, flow = [0, 0], cel
   }))
 
   // Squares of two metres are seen or not, near or far, as a whole. In each the plants are in the order they are left out.
-  const blocks = new Map(), kinds = new Map(), root = new Group()
-  for (const p of plants) {
-    const key = floor(p.x/block) + ',' + floor(p.z/block), kind = p.name + ' ' + p.form
-    if (!blocks.has(key)) blocks.set(key, { lists: new Map(), low: Infinity, high: -Infinity, x: (floor(p.x/block) + .5)*block, z: (floor(p.z/block) + .5)*block })
-    const b = blocks.get(key)
-    if (!b.lists.has(kind)) b.lists.set(kind, [])
-    b.lists.get(kind).push(p)
-    b.low = min(b.low, p.values[1]); b.high = max(b.high, p.values[1] + p.values[4])
-    kinds.set(kind, (kinds.get(kind) ?? 0) + 1)
+  const blocks = [], stretches = [], sown = [], root = new Group(), layers = order.filter(d => range[d] > 0), meshes = {}, all = [], last = new Matrix4().multiplyScalar(0)
+  /** Room for `many` plants in a mesh. The old buffers go with the geometry's next `dispose`. */
+  function makeRoom(to, many) {
+    if (many <= to.room) return
+    const g = to.mesh.geometry
+    if (to.room) g.dispose()
+    to.room = many
+    last.multiplyScalar(0)
+    to.data = ['plant', 'habit', 'dye'].map(key => { const a = new InstancedBufferAttribute(new Float32Array(4*many), 4); a.setUsage(DynamicDrawUsage); g.setAttribute(key, a); return a })
   }
-  for (const b of blocks.values()) {
-    b.ball = new Sphere(new Vector3(b.x, (b.low + b.high)/2, b.z), hypot(block*.71 + .8, (b.high - b.low)/2 + .2))
-    b.packed = [...b.lists].map(([kind, list]) => {
-      list.sort((a, c) => a.rank - c.rank)
-      const few = list.filter(p => p.rank < fewer.far[0]), pack = (from, wider) => [0, 4, 8].map(k => new Float32Array(from.flatMap(({ values }) => values.slice(k, k + 4).map((v, i) => k + i === 5 ? v*wider : v))))
-      return [kind, pack(list, 1), pack(few, fewer.far[1])]
-    })
-    delete b.lists
+  function meshesOf(kind) {
+    if (meshes[kind]) return meshes[kind]
+    const [name, form] = kind.split(' ')
+    meshes[kind] = {}
+    for (const d of layers) {
+      const { offset, normal, colour, on, head, index } = shapeIn(name, d, form, settings), g = new InstancedBufferGeometry(), part = new Float32Array(2*on.length), mesh = new Mesh(g, materials[waterSpecies[name].way])
+      on.forEach((v, i) => { part[2*i] = v; part[2*i + 1] = head[i] })
+      for (const [key, a, w] of [['position', offset, 3], ['normal', normal, 3], ['color', colour, 3], ['part', part, 2]]) g.setAttribute(key, new BufferAttribute(a, w))
+      g.setIndex(new BufferAttribute(index, 1))
+      g.instanceCount = 0
+      mesh.name = [name, form === 'dry' ? 'Dry' : '', d[0].toUpperCase() + d.slice(1)].join('')
+      mesh.frustumCulled = mesh.visible = false
+      mesh.receiveShadow = true
+      root.add(mesh)
+      all.push(meshes[kind][d] = { mesh, data: null, room: 0, many: 0, used: 0 })
+    }
+    return meshes[kind]
   }
-  const layers = order.filter(d => range[d] > 0), meshes = {}
-  for (const [kind, many] of kinds) for (const d of layers) {
-    const [name, form] = kind.split(' '), { offset, normal, colour, on, head, index } = shapeIn(name, d, form, settings), g = new InstancedBufferGeometry(), part = new Float32Array(2*on.length)
-    on.forEach((v, i) => { part[2*i] = v; part[2*i + 1] = head[i] })
-    for (const [key, a, w] of [['position', offset, 3], ['normal', normal, 3], ['color', colour, 3], ['part', part, 2]]) g.setAttribute(key, new BufferAttribute(a, w))
-    g.setIndex(new BufferAttribute(index, 1))
-    const room = many, data = ['plant', 'habit', 'dye'].map(key => { const a = new InstancedBufferAttribute(new Float32Array(4*room), 4); a.setUsage(DynamicDrawUsage); g.setAttribute(key, a); return a }), mesh = new Mesh(g, materials[waterSpecies[name].way])
-    g.instanceCount = 0
-    mesh.name = [name, form === 'dry' ? 'Dry' : '', d[0].toUpperCase() + d.slice(1)].join('')
-    mesh.frustumCulled = false
-    mesh.receiveShadow = true
-    root.add(mesh)
-    ;(meshes[kind] ??= {})[d] = { mesh, data, used: 0 }
+  /** Plants one more stretch, a little at a time. It is seen from the next picture after the last step. */
+  function* addSteps(outline, spent = never) {
+    if (!Array.isArray(outline) || outline.length < 3 || !outline.flat().every(Number.isFinite)) throw RangeError('An outline needs three corners or more')
+    const { plants, depth, edge } = yield* planted({ outline, ...water }, spent), mine = new Map(), kinds = new Map()
+    for (const p of plants) {
+      const key = floor(p.x/block) + ',' + floor(p.z/block), kind = p.name + ' ' + p.form
+      if (!mine.has(key)) mine.set(key, { lists: new Map(), low: Infinity, high: -Infinity, x: (floor(p.x/block) + .5)*block, z: (floor(p.z/block) + .5)*block })
+      const b = mine.get(key)
+      if (!b.lists.has(kind)) b.lists.set(kind, [])
+      b.lists.get(kind).push(p)
+      b.low = min(b.low, p.values[1]); b.high = max(b.high, p.values[1] + p.values[4])
+      kinds.set(kind, (kinds.get(kind) ?? 0) + 1)
+    }
+    for (const b of mine.values()) {
+      if (spent()) yield
+      b.ball = new Sphere(new Vector3(b.x, (b.low + b.high)/2, b.z), hypot(block*.71 + .8, (b.high - b.low)/2 + .2))
+      b.packed = [...b.lists].map(([kind, list]) => {
+        list.sort((a, c) => a.rank - c.rank)
+        const few = list.filter(p => p.rank < fewer.far[0]), pack = (from, wider) => [0, 4, 8].map(k => new Float32Array(from.flatMap(({ values }) => values.slice(k, k + 4).map((v, i) => k + i === 5 ? v*wider : v))))
+        return [kind, pack(list, 1), pack(few, fewer.far[1])]
+      })
+      delete b.lists
+    }
+    for (const [kind, many] of kinds) {
+      if (spent()) yield
+      for (const to of Object.values(meshesOf(kind))) { to.many += many; makeRoom(to, to.room ? max(to.many, ceil(to.room*1.5)) : many) }
+    }
+    blocks.push(...mine.values())
+    stretches.push({ outline, depth, edge })
+    for (const { name, form, x, z, values } of plants) sown.push({ name, form, x, y: values[1], z, height: values[4] })
+    last.multiplyScalar(0)
   }
+  /** One empty mesh for each material, so that a host can compile them before the first stretch is laid. */
+  function prepare() {
+    const ways = new Set(all.map(to => to.mesh.material))
+    for (const name of Object.keys(settings.mixture)) {
+      const material = materials[waterSpecies[name].way]
+      if (ways.has(material)) continue
+      ways.add(material)
+      for (const to of Object.values(meshesOf(name + ' green'))) makeRoom(to, 1)
+    }
+  }
+  const add = outline => drain(addSteps(outline)), at = (x, z) => stretches.find(s => insideOutline(s.outline, x, z) >= 0) ?? stretches[0]
+  if (outline !== undefined) add(outline)
   root.name = 'WaterPlantField'
-  const all = Object.values(meshes).flatMap(Object.values), view = new Matrix4(), last = new Matrix4().multiplyScalar(0), frustum = new Frustum(), eye = new Vector3()
-  /** Places the plants that this camera sees. Cheap when it has not moved. */
-  function update(camera) {
+  const view = new Matrix4(), frustum = new Frustum(), eye = new Vector3()
+  /** Places the plants that this camera sees. Cheap when it has not moved. `reach` below 1 draws all three distances nearer, for a slower machine. */
+  let held = 1
+  function update(camera, reach = 1) {
+    if (!(reach > 0 && reach <= 1)) throw RangeError('Invalid reach: ' + reach)
     camera.updateMatrixWorld()
     root.updateWorldMatrix(true, false)
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld)
-    if (view.equals(last)) return
+    if (view.equals(last) && reach === held) return
+    held = reach
     last.copy(view)
     frustum.setFromProjectionMatrix(view)
     root.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld))
     for (const to of all) to.used = 0
-    for (const b of blocks.values()) {
+    for (const b of blocks) {
       const away = max(0, hypot(b.x - eye.x, b.z - eye.z) - block*.6)
-      if (away > range.far || !frustum.intersectsSphere(b.ball)) continue
-      const d = layers.find(name => away < range[name])
+      if (away > range.far*reach || !frustum.intersectsSphere(b.ball)) continue
+      const d = layers.find(name => away < range[name]*reach) ?? 'far'
       for (const [kind, near, few] of b.packed) { const to = meshes[kind][d], from = d === 'far' ? few : near; from.forEach((v, k) => to.data[k].set(v, 4*to.used)); to.used += from[0].length/4 }
     }
     for (const { mesh, data, used } of all) {
@@ -312,8 +365,8 @@ export function waterPlantField({ outline, ground, level = 0, flow = [0, 0], cel
     }
   }
   return {
-    root, update, uniforms, depth, edge, settings,
-    plants: plants.map(({ name, form, x, z, values }) => ({ name, form, x, y: values[1], z, height: values[4] })),
+    root, update, uniforms, settings, add, addSteps, prepare, plants: sown,
+    depth: (x, z) => at(x, z)?.depth(x, z), edge: (x, z) => at(x, z)?.edge(x, z),
     /** What the last picture took. */
     cost: () => all.reduce((s, { mesh, used }) => used ? { triangles: s.triangles + used*mesh.geometry.index.count/3, draws: s.draws + 1 } : s, { triangles: 0, draws: 0 }),
     dispose() { for (const { mesh } of all) mesh.geometry.dispose(); for (const m of Object.values(materials)) m.dispose(); root.removeFromParent() }

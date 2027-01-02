@@ -49,6 +49,37 @@ test('the host decides the level, the current and the mixture', () => {
   const calls = river({ flow: x => x < 0 ? [0, 0] : [.5, 0], species: 'duckweed' }).plants
   assert.ok(calls.filter(p => p.x < 0).length > 3*calls.filter(p => p.x > 0).length, 'a current by place')
 })
+test('the surface may slope, and a place may be kept free', () => {
+  const fall = x => -.01*x, sloping = river({ ground: (x, z) => ground(x, z) + fall(x), level: fall, species: { whiteLily: 1, reed: 1 } })
+  const lilies = sloping.plants.filter(p => p.name === 'whiteLily'), ends = [lilies.filter(p => p.x < -10), lilies.filter(p => p.x > 10)]
+  assert.ok(ends.every(l => l.length > 5))
+  for (const p of lilies) assert.ok(Math.abs(p.y + p.height - fall(p.x)) < .01, 'a leaf is on the surface where it is')
+  const free = river({ favour: (name, x) => Math.abs(x) < 3 ? 0 : name === 'reed' ? 2 : 1 }).plants
+  assert.ok(free.length > 300 && free.every(p => Math.abs(p.x) > 2.4), 'nothing grows where it is not wanted')
+  assert.throws(() => river({ favour: () => 9 }), RangeError); assert.throws(() => river({ favour: 1 }), RangeError)
+})
+test('a long river is laid in stretches that meet, with the same meshes', () => {
+  const half = side => outline.map(([x, z]) => [side < 0 ? Math.min(x, 1.3) : Math.max(x, 1.3), z]), whole = river(), field = river({ outline: undefined }), camera = new PerspectiveCamera(50, 1.6, .05, 300)
+  camera.position.set(0, 1.7, 9); camera.lookAt(0, 0, 0)
+  field.update(camera); assert.deepEqual(field.cost(), { triangles: 0, draws: 0 }); assert.equal(field.depth(0, 0), undefined)
+  field.prepare(); field.update(camera)
+  assert.equal(new Set(field.root.children.map(m => m.material)).size, 3); assert.ok(field.root.children.every(m => !m.visible))
+  field.add(half(-1)); field.update(camera)
+  const first = field.cost()
+  // The other half in small steps. What is there already stays in the picture meanwhile.
+  let steps = 0
+  for (const _ of field.addSteps(half(1), () => true)) { steps++; if (steps % 400 === 0) { field.update(camera); assert.deepEqual(field.cost(), first) } }
+  field.update(camera)
+  assert.ok(steps > 1000 && field.cost().triangles > 1.5*first.triangles)
+  whole.update(camera)
+  const all = whole.cost(), key = p => [p.name, p.form, p.x.toFixed(3), p.z.toFixed(3)].join(' '), mine = new Set(field.plants.map(key)), kinds = new Set(field.plants.map(p => p.name + p.form)).size
+  assert.equal(mine.size, field.plants.length, 'no plant twice')
+  assert.ok(whole.plants.filter(p => mine.has(key(p))).length > .99*whole.plants.length && Math.abs(mine.size/whole.plants.length - 1) < .01, 'the same plants as in one piece')
+  assert.ok(field.root.children.length === 3*kinds && Math.abs(field.cost().draws - all.draws) < 2 && Math.abs(field.cost().triangles/all.triangles - 1) < .02)
+  assert.ok(Math.abs(field.depth(-15, 0) - 1.6) < .01 && Math.abs(field.depth(15, 0) - 1.6) < .01 && field.edge(15, 0) > 5)
+  assert.throws(() => field.add([[0, 0]]), RangeError)
+  field.dispose()
+})
 test('each season has its plants: dry reed and no lilies in winter', () => {
   const winter = river({ season: 'winter' }).plants, of = (list, name) => list.filter(p => p.name === name)
   for (const name of ['yellowLily', 'whiteLily', 'duckweed']) assert.equal(of(winter, name).length, 0, name)
@@ -72,6 +103,9 @@ test('a field draws what the camera sees, and less of it far away', () => {
   camera.position.set(0, 1.7, 30); camera.lookAt(0, 1, 90); field.update(camera)
   assert.ok(near.triangles > 3*away.triangles && away.triangles > 1000 && away.draws < near.draws, JSON.stringify([near, away]))
   assert.deepEqual(field.cost(), { triangles: 0, draws: 0 })
+  camera.position.set(0, 1.7, 9); camera.lookAt(0, 0, 0); field.update(camera, .4)
+  assert.ok(field.cost().triangles < .6*near.triangles && field.cost().triangles > 1000, 'a shorter reach costs less')
+  field.update(camera); assert.deepEqual(field.cost(), near); assert.throws(() => field.update(camera, 0), RangeError)
   const light = river({ detail: 'light' })
   camera.position.set(0, 1.7, 9); camera.lookAt(0, 0, 0); light.update(camera)
   assert.ok(light.cost().triangles < .6*near.triangles)
@@ -95,7 +129,7 @@ test('a stretch is inside its measures and has no NaN, at every detail and seaso
 })
 test('bad options are refused', () => {
   for (const bad of [{ species: 'moss' }, { species: { moss: 1 } }, { season: 'dry' }, { month: 13 }, { density: 5 }, { height: 3 }, { seed: 1.5 }, { size: 20 }, { flow: 2 }, { detail: 'tiny' }, { colour: 1 }]) assert.throws(() => waterPlants(bad), RangeError, JSON.stringify(bad))
-  for (const bad of [{ outline: [[0, 0]] }, { ground: 0 }, { ground: () => NaN }, { level: NaN }, { flow: 1 }, { cell: 9 }, { far: 1 }, { detail: 'far' }]) assert.throws(() => river(bad), RangeError, JSON.stringify(bad))
+  for (const bad of [{ outline: [[0, 0]] }, { ground: 0 }, { ground: () => NaN }, { level: NaN }, { level: () => NaN }, { flow: 1 }, { cell: 9 }, { far: 1 }, { detail: 'far' }]) assert.throws(() => river(bad), RangeError, JSON.stringify(bad))
 })
 test('the saved stretches are whole', async () => {
   for (const name of ['summer', 'winter', 'lilies', 'reeds', 'iris']) {

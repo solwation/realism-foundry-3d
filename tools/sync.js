@@ -64,7 +64,7 @@ const catalog = {
   sandToys: ['sand-toys.js', 'moulded.js', 'metalwork.js', 'finishes.ts'],
   earthworm: ['earthworm.js', 'noise.js'],
   tracks: ['tracks.js', 'track-ground.js', 'track-map.js', 'track-shapes.js', 'track-gaits.js', 'snow-look.js', 'grass.js', 'grass-parts.js', 'grass-flowers.js', 'grass-length.js', 'leaf-light.js', 'noise.js'],
-  waterPlants: ['water-plants.js', 'water-plant-shapes.js', 'grass-parts.js', 'grass-length.js', 'leaf-light.js', 'noise.js'],
+  waterPlants: ['water-plants.js', 'water-plant-shapes.js', 'steps.js', 'grass-parts.js', 'grass-length.js', 'leaf-light.js', 'noise.js'],
   grass: ['grass.js', 'grass-parts.js', 'grass-flowers.js', 'grass-length.js', 'leaf-light.js', 'noise.js'],
   weeds: ['weeds.js', 'weed-parts.js', 'weed-paint.js', 'scatter.js', 'tree-paint.js', 'tree-shape.js', 'grass-parts.js', 'grass-length.js', 'leaf-light.js', 'noise.js', 'steps.js'],
   tree: ['tree.js', 'climber-parts.js', 'scatter.js', 'grass-length.js', 'leaf-light.js', 'tree-parts.js', 'tree-shape.js', 'tree-paint.js', 'noise.js', 'steps.js'],
