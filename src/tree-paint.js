@@ -25,6 +25,13 @@ Object.assign(halves, {
   raspberry: { round: true, teeth: 16, edge: [[0, .01], [.01, .15], [.16, .3], [.38, .34], [.64, .24], [.86, .09], [1, 0]] },
   rhododendron: { round: true, edge: [[0, .015], [.1, .08], [.3, .17], [.55, .19], [.78, .14], [.92, .06], [1, 0]] }
 })
+// Climbers. A creeper has five leaflets from one point, and a wisteria pairs of them along a stalk.
+Object.assign(halves, {
+  ivy: { edge: [[.06, .02], [-.05, .12], [-.06, .28], [.06, .34], [.2, .52], [.36, .5], [.4, .32], [.56, .26], [.78, .14], [1, 0]], veins: [[.3, .46], [-.03, .26]] },
+  creeper: { edge: [[.02, .01], [-.06, .1], [-.2, .24], [-.3, .42], [-.28, .52], [-.16, .45], [0, .24], [.05, .1], [.2, .24], [.3, .42], [.44, .58], [.6, .66], [.62, .54], [.5, .32], [.3, .14], [.12, .03], [.35, .08], [.55, .17], [.75, .16], [.9, .07], [1, 0]], veins: [[.58, .62], [-.27, .48]] },
+  hydrangea: { round: true, teeth: 22, edge: [[.03, .01], [-.03, .12], [.04, .28], [.2, .38], [.42, .38], [.64, .28], [.82, .12], [.92, .04], [1, 0]] },
+  wisteria: { edge: [[0, .006], [.16, .006], [.15, .07], [.22, .2], [.3, .25], [.27, .1], [.23, .006], [.34, .006], [.33, .08], [.41, .22], [.49, .26], [.46, .1], [.41, .006], [.52, .006], [.51, .08], [.59, .2], [.67, .23], [.64, .09], [.59, .006], [.69, .006], [.69, .07], [.77, .15], [.84, .17], [.8, .06], [.75, .006], [.8, .03], [.9, .05], [1, 0]] }
+})
 halves.youngMaple = halves.maple
 halves.weepingBirch = halves.youngBirch = halves.birch
 
@@ -47,7 +54,12 @@ const twigs = {
   // `three`: leaves of three leaflets.
   bramble: { leaves: 13, size: .25, stalk: .07, turn: .95, side: .24, three: true, blooms: { many: 7, wide: .035, flower: .03, petal: [.97, .9, .93], heart: [.8, .78, .5] } },
   raspberry: { leaves: 14, size: .25, stalk: .06, turn: .9, side: .24, three: true, blooms: { many: 6, wide: .03, flower: .018, petal: [.95, .96, .9], heart: [.75, .78, .45] } },
-  rhododendron: { leaves: 30, size: .3, stalk: .02, turn: .95, side: .2, blooms: { many: 4, wide: .1, flower: .05, petal: [.88, .48, .68], heart: [.96, .78, .84] } }
+  rhododendron: { leaves: 30, size: .3, stalk: .02, turn: .95, side: .2, blooms: { many: 4, wide: .1, flower: .05, petal: [.88, .48, .68], heart: [.96, .78, .84] } },
+  ivy: { leaves: 30, size: .22, stalk: .07, turn: 1, side: .22, blooms: { many: 7, wide: .035, flower: .013, petal: [.72, .78, .42], heart: [.5, .58, .25] } },
+  creeper: { leaves: 20, size: .28, stalk: .1, turn: 1, side: .22, blooms: { many: 5, wide: .03, flower: .012, petal: [.74, .8, .5], heart: [.5, .58, .3] } },
+  hydrangea: { leaves: 28, size: .25, stalk: .07, turn: .95, side: .24, blooms: { many: 3, wide: .11, flower: .026, petal: [.96, .96, .9], heart: [.82, .86, .6] } },
+  // Its flowers hang in long clusters of their own.
+  wisteria: { leaves: 15, size: .44, stalk: .02, turn: .95, side: .2, blooms: { many: 0, cluster: true, petal: [.76, .66, .9], heart: [.92, .88, .72] } }
 }
 twigs.weepingBirch = twigs.youngBirch = twigs.birch
 // A weeping tree's hanging shoots: the angle and the length of their leaves, and how many lie along one.
@@ -137,7 +149,7 @@ export function* twigPixels(kind, size, fine, flowers, spent) {
     }
     const curtain = fine < 1 && curtains[kind]
     if (!curtain) for (let k = 0; k < 12; k++) sheet.line(at(...stem(k/13)), at(...stem((k + 1)/13)), width*(1.3 - .08*k), width*(1.22 - .08*k), clip, wood)
-    if (cell === 3 && !curtain) {
+    if (cell === 3 && !curtain && !blooms?.cluster) {
       for (let k = 0; k < 19; k++) {
         if (spent()) yield
         const x = .08 + .9*k/19, side = k % 2 ? 1 : -1, long = (.36 - .24*x)*(.7 + .6*next()), p = branch(stem(x), side*(.55 + .4*next()), long, width*.8)
@@ -164,6 +176,15 @@ export function* twigPixels(kind, size, fine, flowers, spent) {
       for (let k = 0; k < 5; k++) { const a = k*2*PI/5 + x*40, [X, Y] = at(x + cos(a)*r*.62, y + sin(a)*r*.62), R = r*half*.52, tone = .86 + .14*next(); sheet.fill(Array.from({ length: 10 }, (_, i) => [X + cos(i*PI/5)*R, Y + sin(i*PI/5)*R]), clip, () => petal.map(v => v*tone)) }
       const [X, Y] = at(x, y), R = r*half*.26
       sheet.fill(Array.from({ length: 8 }, (_, i) => [X + cos(i*PI/4)*R, Y + sin(i*PI/4)*R]), clip, () => heart)
+    }
+    if (cell === 3 && blooms?.cluster) {
+      // From its stalk to its tip, with buds last.
+      for (let k = 0; k < 150; k++) {
+        if (spent()) yield
+        const x = .84*(1 - k/150), wide = .13*sqrt(clamp(x/.12))*(1 - .8*x), a = (next() - .5)*2, deep = .7 + .3*next()
+        bloom(stem(x/.84)[0], stem(x/.84)[1] + a*wide, .034*(1 - .55*x), blooms.petal.map(v => v*lerp(1.12, .8, x)*deep), x < .6 ? blooms.heart : blooms.petal)
+      }
+      continue
     }
     if (curtain) {
       // From further away one card stands for several shoots side by side.
@@ -229,6 +250,10 @@ const barks = {
   sallow: { round: 9, tall: 3, deep: .16, wide: .2, low: 0x55503f, high: 0x86806a, moss: .15 },
   bramble: { round: 6, tall: 3, deep: .2, wide: .2, low: 0x5a2f33, high: 0x8c5a52, moss: .1 },
   raspberry: { round: 6, tall: 3, deep: .2, wide: .2, low: 0x7a5636, high: 0xa98058, moss: 0 },
+  ivy: { round: 6, tall: 4, deep: .4, wide: .26, low: 0x4c4034, high: 0x857462, moss: .2 },
+  creeper: { round: 6, tall: 3, deep: .45, wide: .26, low: 0x46372b, high: 0x806a55, moss: .05 },
+  hydrangea: { round: 5, tall: 3, deep: .7, wide: .32, low: 0x583e2c, high: 0x9c7a5b, moss: .05 },
+  wisteria: { round: 5, tall: 2, deep: .35, wide: .24, low: 0x595248, high: 0x918776, moss: .12 },
   cherry: { round: 5, tall: 22, deep: .2, wide: .16, low: 0x3a2e29, high: 0x6f5e55, moss: .05, bands: 34, flat: true },
   birch: { deep: .25, low: 0x1f1c19, high: 0xe4e0d6, white: true, moss: 0 }
 }

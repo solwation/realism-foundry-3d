@@ -35,6 +35,17 @@ export const kinds = {
   rhododendron: { height: 1.6, stems: 8, few: .15, clear: .04, wide: .62, girth: .022, at: .42, full: .34, lump: .28, leader: .45, rise: .4, crook: .36, droop: 0, gaps: .1, evergreen: true }
 }
 
+/**
+ * Climbers have no form of their own. Their leaves stand `reach` metres out from what they grow on, on twigs `twig` long that
+ * hang by `hang`. `strands` stems of radius `girth` wind round it. A metre of beam has `trails` loose shoots up to `trail` long.
+ */
+export const climbers = {
+  ivy: { reach: .15, twig: .34, hang: .55, cover: 6.5, strands: 5, girth: .018, trails: 2.5, trail: .4, climbs: true, evergreen: true },
+  creeper: { reach: .2, twig: .46, hang: .7, cover: 6, strands: 4, girth: .022, trails: 4.5, trail: .8, climbs: true },
+  hydrangea: { reach: .27, twig: .4, hang: .15, cover: 6, strands: 4, girth: .026, trails: 1, trail: .3, climbs: true },
+  wisteria: { reach: .28, twig: .6, hang: .5, cover: 5.5, strands: 3, girth: .036, trails: 2.2, trail: .7, clusters: 15, climbs: true }
+}
+
 export const clamp = x => min(1, max(0, x)), lerp = (a, b, t) => a + (b - a)*t
 export const smooth = (a, b, x) => { const t = clamp((x - a)/(b - a)); return t*t*(3 - 2*t) }
 const add = (a, b, k = 1) => [a[0] + b[0]*k, a[1] + b[1]*k, a[2] + b[2]*k]

@@ -1,5 +1,7 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three'
+import { climberParts } from './climber-parts.js'
 import { leafLight } from './leaf-light.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { drain, never } from './steps.js'
 import { dressOf, levels, seasons, treeParts } from './tree-parts.js'
 
@@ -55,12 +57,37 @@ export function swayed(made) {
 
 /** The same tree in steps, for a host that spreads the work over several frames: see steps.js. */
 export function* treeSteps({ species = 'maple', season = 'summer', detail = 'full', ...rest } = {}, spent = never) {
-  const made = yield* treeParts({ ...rest, species, season, detail }, spent), { bark, twigs, skeleton, crown } = made, level = levels[detail], dress = dressOf(species, season), root = new Group(), colour = new Color(dress.colour(species))
+  const made = yield* treeParts({ ...rest, species, season, detail }, spent)
+  return { ...dressed(made, species, season, detail), skeleton: made.skeleton, crown: made.crown }
+}
+
+/**
+ * A climbing plant on a post, a pergola or a wall, or along the `paths` of your own: see climber-parts.js. Only
+ * without `paths` is its `support` drawn too.
+ */
+export function climber(options) { return drain(climberSteps(options)) }
+export function* climberSteps({ species = 'ivy', season = 'summer', detail = 'full', ...rest } = {}, spent = never) {
+  const made = yield* climberParts({ ...rest, species, season, detail }, spent), plant = dressed(made, species, season, detail), { support = 'pergola', height = 2.4, width = 2.4, thick = .06, paths } = rest
+  plant.root.name = 'Climber'
+  if (!paths) {
+    const t = 2*thick*.9, wall = support === 'wall', boxes = wall ? [[width, height*1.02, .12, 0, height*.51, -.06]] : support === 'post' ? [[t, height + .1, t, 0, height/2 + .05, 0]] : [[t, height, t, -width/2, height/2, 0], [t, height, t, width/2, height/2, 0], [width + .5, t, t*.7, 0, height, 0]]
+    const stand = mergeGeometries(boxes.map(([x, y, z, ...at]) => new BoxGeometry(x, y, z).translate(...at)))
+    const mesh = new Mesh(stand, new MeshStandardMaterial({ name: wall ? 'Plaster' : 'Painted timber', color: wall ? 0xd9d2c4 : 0xb9b2a4, roughness: .88 }))
+    mesh.name = 'Support'
+    mesh.castShadow = mesh.receiveShadow = true
+    plant.root.add(mesh)
+  }
+  return { ...plant, skeleton: made.skeleton }
+}
+
+/** The objects of a plant's parts. */
+function dressed(made, species, season, detail) {
+  const { bark, twigs } = made, dress = dressOf(species, season), root = new Group(), colour = new Color(dress.colour(species))
   if (dress.towards) colour.lerp(new Color(dress.towards), .5)
   root.name = 'Tree'
   const wood = new Mesh(geometryOf(made.wood), new MeshStandardMaterial({
     name: 'Bark', vertexColors: true, roughness: species === 'birch' ? .78 : .95, map: texture(bark.colour, bark.width, bark.height, true, true),
-    ...(level.bark < 256 ? {} : { normalMap: texture(bark.normal, bark.width, bark.height, false, true) })
+    ...(bark.width < 256 ? {} : { normalMap: texture(bark.normal, bark.width, bark.height, false, true) })
   }))
   const leaves = new Mesh(geometryOf(made.leaves), leafLight(new MeshStandardMaterial({
     name: 'Leaves', vertexColors: true, color: colour, roughness: .82, side: DoubleSide, alphaTest: dress.bare ? .36 : detail === 'full' ? .45 : .35, map: texture(twigs.pixels, twigs.size, twigs.size, true)
@@ -70,5 +97,5 @@ export function* treeSteps({ species = 'maple', season = 'summer', detail = 'ful
   leaves.name = dress.bare ? 'Twigs' : dress.flowers ? 'Flowers' : 'Leaves'
   root.add(wood, leaves)
   root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true })
-  return { root, wood, leaves, skeleton, crown }
+  return { root, wood, leaves }
 }

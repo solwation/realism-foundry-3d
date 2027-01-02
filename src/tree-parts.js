@@ -2,7 +2,7 @@
 // it imports needs three.js, so a worker can do all of it while the page goes on. tree.js makes an object of them.
 import { noise } from './noise.js'
 import { barkPixels, twigPixels } from './tree-paint.js'
-import { branchesOf, clamp, crownOf, growSteps, kinds, lerp, smooth, spraysOf } from './tree-shape.js'
+import { branchesOf, clamp, climbers, crownOf, growSteps, kinds, lerp, smooth, spraysOf } from './tree-shape.js'
 import { never } from './steps.js'
 
 const { cos, exp, hypot, max, min, PI, round, sin, sqrt } = Math
@@ -14,8 +14,8 @@ export const levels = {
   far: { leaves: 340, shrub: 2.6, cover: 4.8, open: 2.2, folds: 1, fine: .42, thin: .05, sides: [5, 3, 3, 3], picture: 256, bark: 128 },
   distant: { leaves: 110, shrub: 3.2, cover: 4.6, open: 2.6, folds: 1, fine: .42, thin: .09, sides: [4, 3, 3, 3], picture: 256, bark: 128 }
 }
-const summer = { maple: 0x6b8f3a, youngMaple: 0x789b40, linden: 0x76983c, oak: 0x64843a, birch: 0x7e9b46, cherry: 0x6a8c3e, weepingBirch: 0x7e9b46, willow: 0x8a9f50, hazel: 0x7a9a44, dogwood: 0x6f9448, spirea: 0x86a552, barberry: 0x7d3540, rhododendron: 0x4b6c34, youngBirch: 0x7e9f48, youngAspen: 0x84a358, sallow: 0x7b9658, bramble: 0x5f8238, raspberry: 0x7b9a48 }
-const autumn = { maple: 0xe39a2e, youngMaple: 0xe8862c, linden: 0xe0bc45, oak: 0xa87436, birch: 0xe6bf3c, cherry: 0xd2622f, weepingBirch: 0xe6bf3c, willow: 0xd9c04a, hazel: 0xd9b23e, dogwood: 0xa8403a, spirea: 0xd98a3a, barberry: 0xc0392c, youngBirch: 0xe6bf3c, youngAspen: 0xe5a93a, sallow: 0xc9b04a, bramble: 0x94693a, raspberry: 0xc9a548 }
+const summer = { maple: 0x6b8f3a, youngMaple: 0x789b40, linden: 0x76983c, oak: 0x64843a, birch: 0x7e9b46, cherry: 0x6a8c3e, weepingBirch: 0x7e9b46, willow: 0x8a9f50, hazel: 0x7a9a44, dogwood: 0x6f9448, spirea: 0x86a552, barberry: 0x7d3540, rhododendron: 0x4b6c34, youngBirch: 0x7e9f48, youngAspen: 0x84a358, sallow: 0x7b9658, bramble: 0x5f8238, raspberry: 0x7b9a48, ivy: 0x54753a, creeper: 0x6a9440, hydrangea: 0x5f8c3c, wisteria: 0x88a84e }
+const autumn = { maple: 0xe39a2e, youngMaple: 0xe8862c, linden: 0xe0bc45, oak: 0xa87436, birch: 0xe6bf3c, cherry: 0xd2622f, weepingBirch: 0xe6bf3c, willow: 0xd9c04a, hazel: 0xd9b23e, dogwood: 0xa8403a, spirea: 0xd98a3a, barberry: 0xc0392c, youngBirch: 0xe6bf3c, youngAspen: 0xe5a93a, sallow: 0xc9b04a, bramble: 0x94693a, raspberry: 0xc9a548, creeper: 0xc23324, hydrangea: 0xe0bd4a, wisteria: 0xd8bd4c }
 // Young leaves are yellow-green, but red on a purple barberry. Dogwood has red twigs.
 const young = { barberry: 0xa4483f }, twig = { dogwood: 0xd8443a, bramble: 0x8a4a4c, raspberry: 0xa8764e, youngBirch: 0x6a4438 }
 /** How a season dresses the twigs: leaf colour, leaf size, the share of twigs with leaves, and how much leaves differ. */
@@ -28,9 +28,9 @@ export const seasons = {
   bare: { size: 1.15, share: .45, colour: k => twig[k] ?? 0x6b5a4c, vary: .1, bare: true }
 }
 
-/** How a species is dressed in a season. An evergreen keeps its leaves, and most shrubs flower among theirs. */
+/** How a species is dressed in a season. An evergreen keeps its leaves, and climbers and most shrubs flower among theirs. */
 export function dressOf(species, season) {
-  const { evergreen, stems } = kinds[species], dress = seasons[season], leafy = dress.flowers && stems && species !== 'hazel'
+  const { evergreen, stems, climbs } = kinds[species] ?? climbers[species], dress = seasons[season], leafy = dress.flowers && (stems || climbs) && species !== 'hazel'
   if (leafy) return { ...seasons.summer, colour: dress.colour, vary: .05, flowers: summer[species] }
   if (evergreen) return seasons.summer
   return dress.towards && young[species] ? { ...dress, towards: young[species] } : dress
@@ -38,14 +38,14 @@ export function dressOf(species, season) {
 
 // Pictures are made once for each species and size. A tree's own are copies, to keep or to send on.
 const pictures = new Map()
-function* picture(key, make) {
+export function* picture(key, make) {
   if (!pictures.has(key)) pictures.set(key, yield* make())
   return pictures.get(key)
 }
 
 const cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]]
 const unit = a => { const l = hypot(...a) || 1; return a.map(v => v/l) }
-const arrays = ({ P, N, U, C, I, T }) => ({ position: new Float32Array(P), normal: new Float32Array(N), uv: new Float32Array(U), color: new Float32Array(C), ...T && { tangent: new Float32Array(T) }, index: P.length/3 > 65535 ? new Uint32Array(I) : new Uint16Array(I) })
+export const arrays = ({ P, N, U, C, I, T }) => ({ position: new Float32Array(P), normal: new Float32Array(N), uv: new Float32Array(U), color: new Float32Array(C), ...T && { tangent: new Float32Array(T) }, index: P.length/3 > 65535 ? new Uint32Array(I) : new Uint16Array(I) })
 
 /** Trunk and branches as tubes that start inside what they grow from. */
 function* woodSteps(crown, nodes, level, thin, kind, seed, spent) {
@@ -109,9 +109,9 @@ function* woodSteps(crown, nodes, level, thin, kind, seed, spent) {
 }
 
 /** Leaves as small curved cards, each a twig from the picture. */
-function* leafSteps(crown, sprays, level, season, size, spent) {
+export function* leafSteps(crown, sprays, level, season, size, spent) {
   const P = [], N = [], U = [], C = [], I = [], { low, tall } = crown, folds = level.folds
-  for (const { at, along, face, size: own, stretch = 1, deep, high, cell, hue } of sprays) {
+  for (const { at, along, face, out: away, size: own, stretch = 1, deep, high, cell, hue } of sprays) {
     if (spent()) yield
     const half = size*own*.5/sqrt(stretch), long = size*own*stretch, side = cross(face, along), sag = .2*long, first = P.length/3
     const kind = season.bare ? 3 : cell, u0 = (kind & 1)*.5, v0 = (kind >> 1)*.5, flip = hue < .5 ? 1 : -1
@@ -122,7 +122,7 @@ function* leafSteps(crown, sprays, level, season, size, spent) {
     at[1] += max(0, crown.hem - under)
     // Light falls off into the crown and towards its underside.
     const shade = lerp(1, .62, smooth(.05, .8, deep))*lerp(.84, 1.04, smooth(0, .8, high)), warm = season.vary*(hue*2 - 1)
-    const out = unit([at[0], (at[1] - low - tall*.32)*.9, at[2]])
+    const out = away ?? unit([at[0], (at[1] - low - tall*.32)*.9, at[2]])
     for (let k = 0; k <= folds; k++) {
       const t = k/folds, centre = at.map((v, j) => v + along[j]*long*t + face[j]*sag*(t*.6 - t*t)), bow = folds > 1 ? .1*long*sin(PI*min(1, t + .2)) : 0
       for (const s of [-1, 1]) {

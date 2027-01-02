@@ -939,6 +939,21 @@
         "detail":{"enum":["full","light","far","distant"],"default":"full"}
       }
     },
+    "climber": {
+      "origin":"the middle between its feet, on Y=0. A wall faces +Z",
+      "example":{"species":"wisteria","season":"blossom","support":"pergola","detail":"light"},
+      "parameters":{
+        "species":{"enum":["ivy","creeper","hydrangea","wisteria"],"default":"ivy"},
+        "season":{"enum":["bud","blossom","spring","summer","autumn","bare"],"default":"summer"},
+        "support":{"enum":["pergola","post","wall"],"default":"pergola"},
+        "height":{"unit":"m","min":0.5,"max":12,"default":2.4},
+        "width":{"unit":"m","min":0.5,"max":12,"default":2.4,"description":"Of the pergola or the wall"},
+        "spread":{"unit":"ratio","min":0.5,"max":2,"default":1},
+        "growth":{"unit":"ratio","min":0.1,"max":1,"default":1},
+        "seed":{"integer":true,"min":0,"max":9999,"default":1},
+        "detail":{"enum":["full","light","far","distant"],"default":"full"}
+      }
+    },
     "dugTurf": {
       "origin":"the middle of the hole at X=0 and Z=0, its edge on Y=0",
       "example":{"grass":"dry","soil":"sandy"},
@@ -1387,6 +1402,10 @@
     {"name":"Weeds by a fence","path":"examples/weeds-fence.glb","kind":"weeds","aliases":["nettle","thistle","mugwort","nature"],"options":{"species":"tall","length":2}},
     {"name":"Dry stalks in winter","path":"examples/weeds-winter.glb","kind":"weeds","aliases":["nature"],"options":{"species":"tall","season":"winter","length":2,"density":1.3}},
     {"name":"Weeds in gravel","path":"examples/weeds-gravel.glb","kind":"weeds","aliases":["dandelion","plantain","nature"],"options":{"species":"low","season":"spring","length":1,"density":1.5}},
+    {"name":"Wisteria on a pergola","path":"examples/climber-wisteria.glb","kind":"climber","aliases":["vine","flowers","nature","garden"],"options":{"species":"wisteria","season":"blossom","detail":"light"}},
+    {"name":"Virginia creeper in autumn","path":"examples/climber-creeper.glb","kind":"climber","aliases":["vine","nature","garden","pergola"],"options":{"species":"creeper","season":"autumn","detail":"light"}},
+    {"name":"Climbing hydrangea on a wall","path":"examples/climber-hydrangea.glb","kind":"climber","aliases":["vine","flowers","nature","garden"],"options":{"species":"hydrangea","season":"blossom","support":"wall","width":3,"detail":"light"}},
+    {"name":"Ivy on a post","path":"examples/climber-ivy.glb","kind":"climber","aliases":["vine","evergreen","nature","garden"],"options":{"species":"ivy","support":"post","detail":"light"}},
     {"name":"Dug-up turf","path":"examples/dug-turf.glb","kind":"dugTurf","aliases":["hole","soil","grass","lawn"],"options":{}},
     {"name":"River perch","path":"examples/perch.glb","kind":"fish","options":{}},
     {"name":"Hanging trout","path":"examples/trout.glb","kind":"fish","options":{"species":"trout","pose":"hang"}},

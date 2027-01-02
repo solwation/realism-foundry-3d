@@ -69,6 +69,10 @@ weeds-nettles: Brännässlor, nässlor ogräs natur
 weeds-fence: Ogräs vid ett staket, nässlor tistel gråbo natur
 weeds-winter: Torra stjälkar på vintern, ogräs vinter natur
 weeds-gravel: Ogräs i grus, maskros groblad vår natur
+climber-wisteria: Blåregn på pergola, klätterväxt blommor lila trädgård
+climber-creeper: Vildvin på hösten, klätterväxt röd höst pergola trädgård
+climber-hydrangea: Klätterhortensia på vägg, klätterväxt blommor vit vägg trädgård
+climber-ivy: Murgröna på påle, klätterväxt städsegrön trädgård
 dug-turf: Uppgrävd grästorva, gräs jord hål torva
 perch: Abborre, fisk
 trout: Hängande öring, fisk forell

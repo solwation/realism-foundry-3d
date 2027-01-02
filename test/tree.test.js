@@ -5,8 +5,8 @@ import { Worker } from 'node:worker_threads'
 import { Box3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { pixelRows } from '../ci/pixels.js'
-import { leafLight, levels, seasons, shrub, tree, treeSteps } from '../src/tree.js'
-import { kinds } from '../src/tree-shape.js'
+import { climber, leafLight, levels, seasons, shrub, tree, treeSteps } from '../src/tree.js'
+import { climbers, kinds } from '../src/tree-shape.js'
 import { drain } from '../src/steps.js'
 
 const box = o => new Box3().setFromObject(o, true), tris = mesh => mesh.geometry.index.count/3
@@ -158,4 +158,47 @@ test('the saved trees reload with their bark and leaves', async () => {
     assert.equal(meshes.length, 2, name)
     near(box(scene).min.y, 0, 1e-4, name)
   }
+})
+
+const climbing = Object.keys(climbers)
+for (const species of climbing) test(`${species} climbs what it is given, at every level`, () => {
+  const budget = { full: [9000, 1000], light: [2200, 600], far: [400, 500], distant: [100, 260] }
+  for (const support of ['pergola', 'post', 'wall']) for (const detail of Object.keys(levels)) {
+    const made = climber({ species, support, height: 2.6, width: 3, detail }), what = `${species} ${support} ${detail}`, leaves = box(made.leaves), wood = box(made.wood)
+    assert.ok(wood.min.y >= 0 && wood.min.y < .01, what + ' foot')
+    near(wood.max.y, support === 'wall' ? 2.5 : 2.6, .25, what + ' stem')
+    assert.ok(leaves.min.y >= 0 && leaves.min.y < .9 && leaves.max.y > 2.1 && leaves.max.y < 3.3, `${what} leaves ${leaves.min.y} ${leaves.max.y}`)
+    assert.ok(tris(made.wood) > 0 && tris(made.wood) < budget[detail][0]*(support === 'wall' ? 1.6 : 1), `${what} wood: ${tris(made.wood)}`)
+    assert.ok(tris(made.leaves) > 10 && tris(made.leaves) < budget[detail][1], `${what} leaves: ${tris(made.leaves)}`)
+    for (const mesh of [made.wood, made.leaves]) for (const a of Object.values(mesh.geometry.attributes)) assert.ok(a.array.every(Number.isFinite), what)
+    if (support === 'wall') assert.ok(wood.min.z > -.03 && leaves.max.z < .8, what + ' leaves its wall')
+    assert.ok(made.root.getObjectByName('Support'), what)
+  }
+})
+
+test('a climber follows lines of your own, with no support, and grows along them', () => {
+  const paths = [[[1, 0, 2], [1, 2.7, 2], [5, 2.7, 2]]], whole = climber({ species: 'creeper', paths, thick: .1, detail: 'light' }), young = climber({ species: 'creeper', paths, thick: .1, growth: .3, detail: 'light' })
+  const a = box(whole.leaves), b = box(young.leaves)
+  assert.equal(whole.root.getObjectByName('Support'), undefined)
+  assert.ok(a.max.x > 4.6 && a.max.x < 5.8 && a.min.z > 1 && a.max.z < 3, 'it leaves its beam')
+  assert.ok(b.max.y < 2.9 && b.max.x < 2, 'a young one is as long as an old one')
+  assert.ok(whole.skeleton.length > 20 && whole.skeleton.some(s => s.trunk))
+  // No leaf hangs in the way of someone who walks under it.
+  const p = whole.leaves.geometry.attributes.position
+  for (let i = 0; i < p.count; i++) if (p.getX(i) > 2.2) assert.ok(p.getY(i) > 1.2)
+  for (const bad of [{ species: 'rose' }, { support: 'net' }, { height: .2 }, { growth: 0 }, { seed: .5 }, { paths: [] }, { paths: [[[0, 0, 0]]] }, { paths: [[[0, 0, 0], [0, 0, 0]]] }, { paths: [[[0, 0, 0], [0, NaN, 0]]] }]) assert.throws(() => climber({ detail: 'distant', ...bad }), RangeError)
+})
+
+test('climbers dress by season', () => {
+  const look = (species, season) => climber({ species, season, support: 'post', detail: 'light' }).leaves, hex = o => o.material.color.getHex()
+  assert.equal(look('ivy', 'bare').name, 'Leaves')
+  assert.equal(look('creeper', 'bare').name, 'Twigs')
+  const red = look('creeper', 'autumn').material.color
+  assert.ok(red.r > 3*red.g)
+  assert.notEqual(hex(look('hydrangea', 'autumn')), hex(look('hydrangea', 'summer')))
+  // Wisteria hangs its clusters beside the leaves.
+  const d = look('wisteria', 'blossom').material.map.image.data
+  let lilac = 0
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i + 2] > d[i + 1]*1.1 && d[i + 2] > 110) lilac++
+  assert.ok(lilac > 1500, `${lilac} lilac`)
 })

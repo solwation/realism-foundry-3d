@@ -6137,6 +6137,33 @@ Each is two draws for as many as you place.
 Their wood and leaves have `sway` for the wind: the metres that a vertex moves and its phase, the same where a leaf meets its
 twig. `swaying` from `palm.js` moves them, or read it in a shader of your own. `swayed(made)` adds it to any other tree or shrub.
 
+## Climbing plants
+
+Sync `tree` and import `climber` from `tree.js`. The origin is on the ground between the plant's feet. Saved examples
+are `examples/climber-wisteria.glb`, `climber-creeper.glb`, `climber-hydrangea.glb` and `climber-ivy.glb`.
+
+```js
+const shown = climber({ species: 'wisteria', season: 'blossom', support: 'pergola', detail: 'light' })
+// On a pergola of your own: up a post and out along a beam, with what they run in 0.2 m thick.
+const { root, wood, leaves } = climber({ species: 'creeper', paths: [[[0, 0, 0], [0, 2.7, 0], [5, 2.7, 0]]], thick: .1 })
+```
+
+| Option | Choices |
+| --- | --- |
+| `species` | evergreen `ivy` (default), Virginia `creeper` that turns red, climbing `hydrangea` with white flowers, `wisteria` with lilac clusters |
+| `support` | `pergola` (default), `post` or `wall`, drawn with the plant |
+| `height`, `width` | 0.5–12 m, 2.4 by default. Of the support |
+| `growth` | How much of the support it has covered: 0.1–1 |
+| `spread` | How far the leaves stand out beside the usual |
+| `season`, `seed`, `detail` | As for a [tree](#broadleaf-trees) |
+| `paths` | Code only. Lines from the ground up in place of a support, in metres: lists of points, or `{ points, face }` on a wall that looks along `face` |
+| `thick` | Code only. Half the thickness of the post or beam the lines run in, 0.06 m by default |
+
+Stems wind round each line, leaves stand out from it and loose shoots hang from what is level. One call with many
+`paths` gives one plant in two draws. It has the same steps, skeleton and worker functions as a tree: `climberParts` is
+in `climber-parts.js`. Seven metres of pergola are about 5,000 triangles at full, 1,500 at light, 300 at far
+and 150 at distant. Forms and colours are estimates.
+
 ## European hedgehog
 
 Sync `hedgehog` and import `hedgehog` from `hedgehog.js`. The origin is on the ground, with
