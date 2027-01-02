@@ -508,6 +508,26 @@ test('gull flight calls turn down, laughter and alarm leave different gaps', () 
   }
 })
 
+test('a grazing pony rustles through several brief snaps inside its original slot', () => {
+  const active = []
+  for (let seed = 1; seed <= 32; seed++) {
+    const { channels: [x], rate } = sound('pony-tear', {}, seed)
+    assert.equal(x.length, rate * .16)
+    const frame = rate / 200, levels = []
+    // First differences emphasise the edges of the stems breaking.
+    for (let i = 1; i + frame < x.length; i += frame) {
+      let sum = 0
+      for (let j = i; j < i + frame; j++) sum += (x[j] - x[j - 1]) ** 2
+      levels.push(Math.sqrt(sum / frame))
+    }
+    const threshold = .15 * Math.max(...levels)
+    active.push(5 * levels.filter(value => value >= threshold).length)
+  }
+  active.sort((a, b) => a - b)
+  assert.ok(active[16] >= 65 && active[16] <= 125)
+  assert.ok(active.at(-1) - active[0] >= 15)
+})
+
 test('bird calls keep their phrase length and the level differences between species', () => {
   // Seed 7 frames and mean RMS and peak for seeds 1–16 from Lunden rendered in Chromium 161.
   const calls = {

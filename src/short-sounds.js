@@ -366,7 +366,17 @@ export const shorts = {
     }
   },
   'pony-tear'(samples, rate, random, at) {
-    calls(samples, rate, random, at, .95).noise(0, .12, 2200, 1.6, .22, .01)
+    // A soft pull under a few uneven snaps, all within the grazing cue.
+    const { noise } = calls(samples, rate, random, at, 1.09)
+    const start = .009 + .019 * random()
+    noise(0, .145, 790, .95, .102, start, 'bandpass', 470)
+    const accent = random() < .5 ? 1 : 2
+    noise(start + .023, .094, 440 + 260 * random(), 1.4, .115, .008)
+    for (let i = 0; i < 4; i++) {
+      const t = start + i * .021 + .017 * random()
+      const snap = i === accent, gain = snap ? .27 : .054 + .059 * random()
+      noise(t, snap ? .017 : .047, 1250 + 2850 * random(), 1.1, gain, snap ? .001 : .002 + .006 * random())
+    }
   },
   'pony-nicker'(samples, rate, random, at, vary, { pitch }) {
     const offset = Math.round(at * rate), duration = .69 + .15 * random()
