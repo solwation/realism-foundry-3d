@@ -6314,6 +6314,53 @@ Each is two draws for as many as you place.
 Their wood and leaves have `sway` for the wind: the metres that a vertex moves and its phase, the same where a leaf meets its
 twig. `swaying` from `palm.js` moves them, or read it in a shader of your own. `swayed(made)` adds it to any other tree or shrub.
 
+## Clipped hedges
+
+Studio → Exterior → Garden → Hedge. Try the low evergreen box, privet round
+a patio or beech with dry winter leaves. A straight run stands on Y=0,
+centred along X. The front is towards +Z. A corner turns back at the right
+end and a patio returns at both ends. Each return is 65% of the front length.
+
+```sh
+node tools/make.js hedge out/hedge.glb '{"species":"beech","layout":"corner","length":4,"width":0.8,"height":1.1,"month":1,"snow":0.07}'
+```
+
+- In Studio and the CLI, `length` is the front run in metres (1.5–12),
+  `width` 0.2–1.4 and `height` 0.25–3. The last two describe the clipped
+  body. Shoots and snow can stand proud. Use centre lines and nominal
+  dimensions for placement. Bounding boxes include transparent corners.
+- Choose `box`, `privet` or `beech`. The month (1–12, July by default)
+  follows a temperate northern garden. Spring growth from April to June,
+  a summer cut, October bronze on beech and reduced winter growth are
+  estimates. Set `snow` separately in metres (0–0.2). It settles on top.
+- For custom lengths and corners, sync `hedge` and give the factory
+  `runs` in place of layout and length. Each is an open line of [x,z]
+  pairs in metres. Leave a gap between runs for a gate. Use simple paths
+  with room for the width on both sides. A turn that folds a segment back
+  on itself is rejected. There is no collision check between distant segments.
+
+```js
+import { hedge } from './realism-foundry-3d/hedge.js'
+
+const garden = hedge({
+  runs: [[[0, -2], [0, 0], [3, 0]], [[4, 0], [7, 0], [7, -2]]],
+  species: 'privet', height: 1.1, width: .8, month: 5, seed: 42, detail: 'light'
+})
+scene.add(garden.root)
+// In the frame loop, time in seconds and wind strength relative to a breeze
+garden.sway(seconds, .8)
+```
+
+The result has a mesh, the total centre-line length in `garden.length` and
+the same sway controls as the palm. Stems stay rooted. The exported GLB
+is still. Use one batch for each species and level with matching settings.
+Keep the seed and run order to reproduce a planting. Select `near` at about
+1 m, `light` at 5 m and `far` at 25 m. At the last level the core alone
+remains and there are no moving shoots. Ten 3 m fronts with two 2 m
+returns each (box, default dimensions and seed) use 97,938, 13,606 and
+1,380 triangles respectively, one colour draw each. The 512 px texture
+combines painted leaf clusters and cut-out twigs. The host chooses levels.
+
 ## Climbing plants
 
 Sync `tree` and import `climber` from `tree.js`. The origin is on the ground between the plant's feet. Saved examples

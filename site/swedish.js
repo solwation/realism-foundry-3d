@@ -55,6 +55,9 @@ tree-weeping-birch: Hängbjörk, björk träd lövträd natur
 tree-willow: Hängpil, pil träd lövträd natur å
 tree-cherry: Körsbärsträd i blom, körsbär träd blommor vår natur
 tree-bare: Ek på vintern, ek träd vinter kal natur
+hedge-box: Klippt buxbomshäck, buxbom häck vintergrön
+hedge-privet: Ligusterhäck vid en uteplats, liguster häck trädgård
+hedge-beech: Bokhäck i snö, bok häck vinter
 shrub-hazel: Hassel, buske natur
 shrub-dogwood: Kornell på vintern, korallkornell buske vinter kal natur
 shrub-spirea: Spirea i blom, buske blommor häck trädgård

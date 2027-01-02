@@ -926,6 +926,21 @@
         "detail":{"enum":["full","light","far"],"default":"full"}
       }
     },
+    "hedge": {
+      "origin":"middle of the front run at Y=0, along X, with returns towards -Z",
+      "example":{"species":"privet","layout":"patio","length":3,"width":0.6,"height":1.1},
+      "parameters":{
+        "species":{"enum":["box","privet","beech"],"default":"box"},
+        "layout":{"enum":["straight","corner","patio"],"default":"straight"},
+        "length":{"unit":"m","min":1.5,"max":12,"default":3},
+        "width":{"unit":"m","min":0.2,"max":1.4,"default":0.6},
+        "height":{"unit":"m","min":0.25,"max":3,"typical":true,"default":1.1},
+        "month":{"integer":true,"min":1,"max":12,"default":7},
+        "snow":{"unit":"m","min":0,"max":0.2,"default":0},
+        "seed":{"integer":true,"min":0,"max":9999,"default":1},
+        "detail":{"enum":["near","light","far"],"default":"near"}
+      }
+    },
     "shrub": {
       "origin":"the middle of its stems, on Y=0",
       "example":{"species":"spirea","season":"blossom","height":1.1,"detail":"light"},
@@ -1388,6 +1403,9 @@
     {"name":"Weeping willow","path":"examples/tree-willow.glb","kind":"tree","aliases":["leaves","nature","river"],"options":{"species":"willow","height":10,"detail":"light"}},
     {"name":"Cherry in blossom","path":"examples/tree-cherry.glb","kind":"tree","aliases":["flowers","nature"],"options":{"species":"cherry","season":"blossom","height":6,"detail":"light"}},
     {"name":"Oak in winter","path":"examples/tree-bare.glb","kind":"tree","aliases":["twigs","nature"],"options":{"species":"oak","season":"bare","height":11,"seed":2,"detail":"light"}},
+    {"name":"Clipped box hedge","path":"examples/hedge-box.glb","kind":"hedge","aliases":["boxwood","evergreen","garden"],"options":{"species":"box","height":0.5,"width":0.44,"length":2}},
+    {"name":"Privet around a patio","path":"examples/hedge-privet.glb","kind":"hedge","aliases":["garden"],"options":{"species":"privet","layout":"patio","month":5,"detail":"light"}},
+    {"name":"Beech hedge in snow","path":"examples/hedge-beech.glb","kind":"hedge","aliases":["winter","garden"],"options":{"species":"beech","layout":"corner","month":1,"snow":0.06,"detail":"light"}},
     {"name":"Hazel","path":"examples/shrub-hazel.glb","kind":"shrub","aliases":["leaves","nature","bush"],"options":{"species":"hazel","height":3,"detail":"light"}},
     {"name":"Red-twig dogwood in winter","path":"examples/shrub-dogwood.glb","kind":"shrub","aliases":["bush","nature","twigs"],"options":{"species":"dogwood","season":"bare","height":2,"detail":"light"}},
     {"name":"Spirea in flower","path":"examples/shrub-spirea.glb","kind":"shrub","aliases":["bush","flowers","nature","hedge"],"options":{"species":"spirea","season":"blossom","height":1.1,"detail":"light"}},

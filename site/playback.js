@@ -79,7 +79,7 @@ export function animations(kind, options, { root, clips, setPose, twinkle, setTi
     demo('Hands · ' + rate + '×',
       ...hand('Hour', 43200), ...hand('Minute', 3600), ...(seconds ? hand('Second', 60) : []))
   }
-  if (kind === 'palm' && sway) demo('Draught · 3×', t => sway(t ?? 0, t === null ? 0 : 3))
+  if ((kind === 'palm' || kind === 'hedge') && sway) demo('Draught · 3×', t => sway(t ?? 0, t === null ? 0 : 3))
   if (kind === 'grass' && refresh) {
     const { graze, mow } = grassMoves({ refresh, length, settings })
     demo('Graze and grow back', graze)

@@ -297,6 +297,18 @@
       "thumbnail": "thumbnails/harbour.webp",
       "hash": "6af53a4776b50474bfafb14dd4324851"
     },
+    "examples/hedge-beech.glb": {
+      "thumbnail": "thumbnails/hedge-beech.webp",
+      "hash": "90bed6a28d7f82f5cb6f91fec0693366"
+    },
+    "examples/hedge-box.glb": {
+      "thumbnail": "thumbnails/hedge-box.webp",
+      "hash": "f585e9c2c7e71d6b1d2c9ab36170fa7c"
+    },
+    "examples/hedge-privet.glb": {
+      "thumbnail": "thumbnails/hedge-privet.webp",
+      "hash": "35f1c96bcd32cf0b93679065bc8f20c1"
+    },
     "examples/hedgehog-ball.glb": {
       "thumbnail": "thumbnails/hedgehog-ball.webp",
       "hash": "30ae70de185843392cf2b8fcbd622f57"
