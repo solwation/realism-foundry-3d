@@ -1,0 +1,186 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Box3, PerspectiveCamera } from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { pixelRows } from '../ci/pixels.js'
+import { flowers, grass, grassField, grassLength, kinds, seasons } from '../src/grass.js'
+import { flowerMix, flowerShape } from '../src/grass-flowers.js'
+import { grassPicture, grassSettings, grassTile, levels, ownGrass } from '../src/grass-parts.js'
+import { animations } from '../site/playback.js'
+
+const box = o => new Box3().setFromObject(o, true), tris = mesh => mesh ? mesh.geometry.index.count/3 : 0
+const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not ${b}`)
+const square = (half, x = 0, z = 0) => [[x - half, z - half], [x + half, z - half], [x + half, z + half], [x - half, z + half]]
+
+for (const type of Object.keys(kinds)) test(`${type} stands on the ground at its own height, in every level and season`, () => {
+  for (const [detail, season] of [...Object.keys(levels).map(d => [d, 'summer']), ...Object.keys(seasons).map(s => ['light', s])]) {
+    const made = grass({ type, season, detail, size: 1, flowers: 'none' }), what = `${type} ${season} ${detail}`, { min, max } = box(made.blades), { height } = made.settings
+    near(min.y, 0, .001, what + ' foot')
+    assert.ok(max.y > height*.75 && max.y < height*(kinds[type].mown ? 1.2 : type === 'pasture' ? 2 : 1.6), `${what} is ${max.y} for ${height}`)
+    near(box(made.root).min.y, -.035, .01, what + ' soil')
+    assert.ok(tris(made.blades) < { full: 30000, light: 6000, far: 900 }[detail], `${what}: ${tris(made.blades)} triangles`)
+    for (const mesh of made.root.children) {
+      const { position, normal, color } = mesh.geometry.attributes
+      for (let i = 0; i < position.count; i++) {
+        assert.ok(Number.isFinite(position.getX(i) + position.getY(i) + position.getZ(i)), what)
+        if (!(Math.abs(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1) < 2e-3)) assert.fail(`${what} ${mesh.name} normal ${i}`)
+        assert.ok(color.getX(i) >= 0 && color.getX(i) <= 1 && color.getY(i) <= 1 && color.getZ(i) <= 1, `${what} ${mesh.name} colour`)
+      }
+    }
+  }
+})
+
+test('the same settings give the same grass, and another seed another', () => {
+  const at = options => grass({ type: 'meadow', size: .6, detail: 'light', ...options }).blades.geometry.attributes.position.array
+  assert.deepEqual(at(), at())
+  assert.notDeepEqual(at({ seed: 2 }), at())
+  const first = grassTile(grassSettings({ type: 'long' })), bows = first.lean.slice(0, 300).reduce((a, b) => a + b)/300, all = first.lean.reduce((a, b) => a + b)/first.count
+  near(bows, all, all*.12, 'the first blades are a fair sample')
+})
+
+test('bitten grass is short and blunt, loses its flowers and grows back as it was', () => {
+  const made = grass({ type: 'meadow', size: 1, bloom: 30 }), { position } = made.blades.geometry.attributes, whole = position.array.slice(), high = box(made.flowers).max.y
+  const taken = made.length.cut(0, 0, 1, .05)
+  assert.ok(taken > .85 && taken < 1, `took ${taken}`)
+  made.refresh()
+  const top = box(made.blades).max.y
+  assert.ok(top < .07, `bitten to ${top}`)
+  assert.ok(box(made.flowers).max.y < .12 && high > .4, 'no flower stands above bitten grass')
+  // The ends of a cut blade are apart. The tip of a whole one is a point.
+  let blunt = 0, count = 0
+  for (let i = 0; i < position.count; i += 2) if (position.getY(i) > .012) { count++; if (Math.hypot(position.getX(i) - position.getX(i + 1), position.getZ(i) - position.getZ(i + 1)) > .0008) blunt++ }
+  assert.ok(blunt > count*.95, `${blunt} of ${count} are blunt`)
+  for (let n = 0; n < 300; n++) made.length.grow(1/256)
+  made.refresh()
+  assert.deepEqual(position.array, whole)
+})
+
+test('a length map is bytes that can be sent, and every cut and growth counts', () => {
+  const map = grassLength({ x0: -5, z0: 10, x1: 5, z1: 16, cell: .25 })
+  assert.equal(map.bytes.length, 40*24)
+  map.mow([-4, 13], [4, 13], .5, .2)
+  near(map.at(0, 13), .2, .01, 'mown')
+  near(map.at(0, 14.5), 1, .001, 'beside')
+  near(map.at(-4.9, 13), 1, .01, 'before the line')
+  const other = grassLength({ x0: -5, z0: 10, x1: 5, z1: 16, cell: .25, bytes: map.bytes })
+  assert.deepEqual(other.bytes, map.bytes)
+  assert.equal(map.mow([-4, 13], [4, 13], .5, .3), 0, 'nothing longer is left')
+  const version = map.version
+  map.grow(.0001)
+  assert.equal(map.version, version, 'less than a step')
+  for (let n = 0; n < 400; n++) map.grow(.0001)
+  near(map.at(0, 13), .24, .006, 'small growth adds up')
+  // Bites that are smaller than a cell still come through.
+  for (let n = 0; n < 8; n++) map.cut(3.1, 15.1, .09, .1)
+  assert.ok(map.at(3.1, 15.1) < .45, `${map.at(3.1, 15.1)} after eight bites`)
+  assert.throws(() => map.load(new Uint8Array(3)), RangeError)
+  assert.throws(() => map.cut(NaN, 0, 1), RangeError)
+  assert.throws(() => grassLength({ x0: 0, z0: 0, x1: 0, z1: 1 }), RangeError)
+})
+
+test('every flower is whole, has leaves, and its stem and head are apart', () => {
+  for (const name of Object.keys(flowers)) for (const full of [true, false]) {
+    const { offset, normal, on, head, index } = flowerShape(name, full), what = `${name} ${full}`
+    assert.ok(index.length/3 < (full ? 1500 : 16), `${what}: ${index.length/3}`)
+    assert.ok(Math.max(...index) < on.length && on.every(v => v >= 0 && v <= 1))
+    assert.ok(offset.every(Number.isFinite), what)
+    for (let i = 0; i < on.length; i++) near(Math.hypot(normal[3*i], normal[3*i + 1], normal[3*i + 2]), 1, 1e-5, what + ' normal')
+    assert.ok(head.some(v => v) && head.some(v => !v), what)
+  }
+})
+
+test('flowers follow the month, the type and the number asked for', () => {
+  const mix = options => flowerMix({ type: 'meadow', season: 'summer', flowers: 'mixed', ...options }), sum = o => Object.values(o).reduce((a, b) => a + b, 0)
+  assert.ok('cowParsley' in mix({ season: 'spring' }) && !('cowParsley' in mix({})))
+  assert.deepEqual(mix({ season: 'winter' }), {})
+  near(sum(mix({ bloom: 20 })), 20, 1e-9, 'as many as asked')
+  assert.ok(!('cowParsley' in mix({ type: 'lawn', month: 5 })))
+  assert.deepEqual(mix({ flowers: { daisy: 4, buttercup: 0 } }), { daisy: 4 })
+  assert.deepEqual(flowerMix({ type: 'lawn', season: 'summer' }), {})
+  for (const bad of [{ flowers: 'rose' }, { flowers: { rose: 1 } }, { bloom: 90 }, { month: 13 }, { flowers: { daisy: 90 } }]) assert.throws(() => mix(bad), RangeError, JSON.stringify(bad))
+})
+
+test('the picture from above repeats and has the colour of the blades', () => {
+  const settings = grassSettings({ type: 'lawn' }), { pixels, size, mean } = grassPicture(settings, grassTile(settings), 128)
+  const step = (a, b) => [0, 1, 2].reduce((s, c) => s + Math.abs(pixels[4*a + c] - pixels[4*b + c]), 0)
+  let seam = 0, inside = 0
+  for (let y = 0; y < size; y++) { seam += step(y*size, y*size + size - 1); inside += step(y*size + 60, y*size + 61) }
+  assert.ok(seam < inside*1.35, `${seam} across the seam and ${inside} inside`)
+  assert.ok(mean[1] > mean[0] && mean[0] > mean[2] && mean[1] > .05 && mean[1] < .3, mean.join())
+})
+
+test('a field draws less the further away it is, and nothing outside its outline', () => {
+  const field = grassField({ type: 'meadow', outline: square(60), ground: (x, z) => .05*x - .02*z }), camera = new PerspectiveCamera(50, 1.6, .05, 300)
+  camera.position.set(0, 1.65, 0)
+  camera.lookAt(0, 1.2, -5)
+  field.update(camera)
+  const blades = field.root.children.filter(o => o.name.startsWith('Blades')), each = blades.map(o => o.geometry.index.count/3)
+  each.reduce((a, b) => { assert.ok(b < a, each.join()); return b })
+  const { triangles, draws } = field.cost()
+  assert.ok(triangles > 2e5 && triangles < 1.2e6 && draws <= 13, `${triangles} triangles in ${draws} draws`)
+  // Corners take the host's height, and metres that are behind the viewer are left out.
+  const { lie, corners } = blades[0].geometry.attributes
+  for (let i = 0; i < blades[0].geometry.instanceCount; i++) near(corners.getX(i), .05*lie.getX(i) - .02*lie.getY(i), 1e-5, 'ground')
+  const placed = () => blades.reduce((s, o) => s + o.geometry.instanceCount, 0), here = placed()
+  assert.ok(here < 2800, `${here} square metres`)
+  camera.position.set(200, 1.6, 0)
+  field.update(camera)
+  assert.equal(field.cost().triangles, 0)
+  const light = grassField({ type: 'meadow', outline: square(60), detail: 'light' })
+  camera.position.set(0, 1.65, 0)
+  light.update(camera)
+  assert.ok(light.cost().triangles < triangles*.55)
+  for (const f of [field, light]) f.dispose()
+})
+
+test('a field is grazed and mown in metres, and its map starts a new one', () => {
+  const field = grassField({ type: 'long', outline: square(4, 10, 10) }), { top } = field.settings
+  field.mow([7, 10], [13, 10], 1, .06)
+  near(field.length.at(10, 10)*top, .06, .004, 'mown')
+  for (let n = 0; n < 6; n++) field.graze(12, 12, .15, .02)
+  assert.ok(field.length.at(12, 12)*top < .2)
+  const copy = grassField({ type: 'long', outline: square(4, 10, 10), bytes: field.length.bytes })
+  assert.deepEqual(copy.length.bytes, field.length.bytes)
+  assert.ok(field.uniforms.grassMap.value.image.data[1] > 0)
+  assert.throws(() => grassField({ outline: [[0, 0], [1, 1]] }), RangeError)
+  assert.throws(() => grassField({ outline: square(2), detail: 'tiny' }), RangeError)
+  assert.throws(() => field.graze(1, 1, .1, -1), RangeError)
+})
+
+test('wind and a host\'s own shader change are kept', () => {
+  const field = grassField({ outline: square(3), push: 'return vec2(gust*height, 0.);', pars: 'uniform float gust;', uniforms: { gust: { value: .2 } } }), { material } = field.root.children[0]
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <uv_vertex>\n#include <color_vertex>\n#include <beginnormal_vertex>\n#include <begin_vertex>', fragmentShader: '#include <normal_fragment_begin>' }
+  material.onBeforeCompile(shader)
+  assert.equal(shader.uniforms.gust.value, .2)
+  assert.match(shader.vertexShader, /return vec2\(gust\*height, 0\.\);/)
+  assert.doesNotMatch(shader.vertexShader, /#include <(beginnormal|begin)_vertex>/)
+})
+
+test('the studio grazes and mows a piece, and puts it back', () => {
+  const made = grass({ type: 'long', size: .6, detail: 'light' }), before = made.length.bytes.slice(), least = () => Math.min(...made.length.bytes)
+  const moves = animations('grass', {}, { ...made, clips: [] })
+  assert.deepEqual(moves.map(m => m.name), ['Graze and grow back', 'Mow and grow back'])
+  for (const move of moves) {
+    move.sample(5.9)
+    assert.ok(least() < 60, move.name)
+    move.sample(9.99)
+    assert.ok(least() > 200, `${move.name} ${least()}`)
+    move.reset()
+    assert.deepEqual(made.length.bytes, before)
+  }
+})
+
+test('settings out of range are refused', () => {
+  assert.deepEqual(ownGrass('lawn', 'spring'), { flowers: 'none', height: .04, tufts: .1, dry: .03, month: 5 })
+  for (const bad of [{ type: 'moss' }, { season: 'bud' }, { height: 2 }, { height: NaN }, { density: .1 }, { width: 3 }, { lean: -1 }, { tufts: 2 }, { dry: 2 }, { seed: 1.5 }, { size: 20 }, { bitten: 2 }, { detail: 'mini' }, { kind: 'lawn' }, { size: 6 }]) assert.throws(() => grass(bad), RangeError, JSON.stringify(bad))
+})
+
+test('the saved pieces reload with their blades and flowers', async () => {
+  for (const [name, parts] of [['lawn', 4], ['meadow', 4], ['spring', 4], ['long', 3], ['pasture', 3]]) {
+    const b = readFileSync(new URL(`../examples/grass-${name}.glb`, import.meta.url)), { scene } = await new GLTFLoader().register(pixelRows).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ''), meshes = []
+    scene.traverse(o => o.isMesh && meshes.push(o))
+    assert.equal(meshes.length, parts, name)
+    near(box(scene).min.y, -.035, .01, name)
+  }
+})

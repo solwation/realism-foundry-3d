@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { exampleBody } from './example-body.js'
 import { listen, preview } from './preview.js'
 
-const cases = { timber, body, palm, drink, fine, fireworks, tights, rain, glass, cycle, voice, leaves }
+const cases = { timber, body, palm, drink, fine, fireworks, tights, rain, glass, cycle, voice, leaves, meadow }
 
 // Runs in the page. gpu() draws to a float target without tone mapping, one unit of
 // colour per unit in the shader, seen straight along -Z with `pixel` metres per pixel.
@@ -454,6 +454,36 @@ async function leaves({ T, gpu, against }) {
     const draw = m => gpu([sun, new T.Mesh(new T.PlaneGeometry(.15, .08), m)]), plain = draw(make()), lit = draw(leafLight(make(), amount))
     const through = z < 0 ? [1.05, 1.1, .6].map((k, i) => colour[i]*k*amount*2/Math.PI) : [0, 0, 0]
     rows.push(['light through a leaf with the sun ' + what, against(lit.map((v, i) => v - plain[i]), .0005, (x, y) => Math.abs(x) < .05 && Math.abs(y) < .03 ? through : null), .002])
+  }
+  return rows
+}
+async function meadow({ T, gpu, drawn }) {
+  const { grass, grassField } = await import('/src/grass.js'), rows = [], edge = .03
+  const camera = new T.PerspectiveCamera(70, 1, .01, 10), lights = () => [new T.AmbientLight(0xffffff, 2), new T.DirectionalLight(0xffffff, 1)]
+  camera.position.set(.5, .6, 1.6)
+  camera.lookAt(.5, .2, .5)
+  for (const [type, cut] of [['lawn'], ['meadow'], ['long', .1], ['pasture', .5]]) {
+    const field = grassField({ type, flowers: 'none', outline: [[edge, edge], [1 - edge, edge], [1 - edge, 1 - edge], [edge, 1 - edge]], cell: .02 }), piece = grass({ type, flowers: 'none', size: 2 })
+    if (cut) for (const { length } of [field, piece]) length.load(length.bytes.map(() => 255 * cut))
+    piece.refresh()
+    field.update(camera)
+    // The same square metre of both: blades of the piece that stand outside it are left out.
+    const { index, attributes: { position } } = piece.blades.geometry, kept = []
+    let inside = false
+    for (let i = 0; i < index.count; i += 6) {
+      const [a, b] = [index.getX(i), index.getX(i + 1)]
+      if (position.getY(a) === 0) inside = ['X', 'Z'].every(k => { const at = (position['get' + k](a) + position['get' + k](b)) / 2; return at > edge && at < 1 - edge })
+      if (inside) for (let k = 0; k < 6; k++) kept.push(index.getX(i + k))
+    }
+    piece.blades.geometry.setIndex(kept)
+    const scale = type === 'lawn' || cut ? .0008 : .0016, view = object => { const g = new T.Group(); g.add(object); g.position.set(-.5, -95 * scale, 0); return gpu([...lights(), g], scale) }
+    const expected = view(piece.blades), made = view(field.root)
+    if (!drawn(expected) || !drawn(made)) throw Error(type + ' is not drawn')
+    // Rounding can move a thin blade by a pixel. So compare what each square of the picture holds.
+    const cells = data => { const sum = new Float32Array(50 * 30 * 4); for (let i = 0; i < data.length; i++) { const p = i >> 2; sum[((p / 400 | 0) / 8 | 0) * 200 + (p % 400 / 8 | 0) * 4 + (i & 3)] += data[i] / 64 } return sum }
+    const a = cells(expected), b = cells(made)
+    rows.push([`${type}${cut ? ' cut to ' + cut : ''}: the field against the piece`, a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.reduce((s, v) => s + v, 0), .04])
+    field.dispose()
   }
   return rows
 }

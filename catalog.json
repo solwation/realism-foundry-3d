@@ -857,6 +857,27 @@
         "detail":{"enum":["full","light","far","distant"],"default":"full"}
       }
     },
+    "grass": {
+      "origin":"the middle of the turf, with the ground on Y=0 and 4 cm of soil below it",
+      "example":{"type":"meadow","season":"spring","bloom":16},
+      "parameters":{
+        "type":{"enum":["lawn","rough","long","pasture","meadow"],"default":"lawn"},
+        "season":{"enum":["spring","summer","dry","autumn","winter"],"default":"summer"},
+        "flowers":{"enum":["none","mixed","dandelion","daisy","whiteClover","buttercup","redClover","cowParsley"],"default":"none, and mixed in a meadow"},
+        "bloom":{"unit":"per m²","integer":true,"min":0,"max":80,"default":12},
+        "month":{"integer":true,"min":1,"max":12,"default":"own month of the season"},
+        "height":{"unit":"m","min":0.01,"max":1.5,"default":"own height of the type, 0.04 to 0.5"},
+        "bitten":{"unit":"ratio","min":0,"max":1,"default":0},
+        "tufts":{"unit":"ratio","min":0,"max":1,"default":"own share of the type"},
+        "dry":{"unit":"ratio","min":0,"max":1,"default":"own share of the type"},
+        "density":{"unit":"ratio","min":0.2,"max":1.5,"default":1},
+        "width":{"unit":"ratio","min":0.5,"max":2,"default":1},
+        "lean":{"unit":"ratio","min":0,"max":2,"default":1},
+        "size":{"unit":"m","min":0.3,"max":10,"default":1.5},
+        "seed":{"integer":true,"min":0,"max":9999,"default":1},
+        "detail":{"enum":["full","light","far"],"default":"full"}
+      }
+    },
     "dugTurf": {
       "origin":"the middle of the hole at X=0 and Z=0, its edge on Y=0",
       "example":{"grass":"dry","soil":"sandy"},
@@ -1263,6 +1284,11 @@
     {"name":"Star sand mould","path":"examples/sand-star.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould"}},
     {"name":"Fish sand mould","path":"examples/sand-fish.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould","shape":"fish","colour":"teal"}},
     {"name":"Heart sand mould","path":"examples/sand-heart.glb","kind":"sandToys","aliases":["mold","toy"],"options":{"item":"mould","shape":"heart","colour":"pink"}},
+    {"name":"Lawn with daisies and clover","path":"examples/grass-lawn.glb","kind":"grass","aliases":["flowers","nature"],"options":{"flowers":"mixed","bloom":30,"size":0.8}},
+    {"name":"Summer meadow","path":"examples/grass-meadow.glb","kind":"grass","aliases":["flowers","nature"],"options":{"type":"meadow","bloom":22,"size":1}},
+    {"name":"Spring meadow","path":"examples/grass-spring.glb","kind":"grass","aliases":["cow parsley","dandelion","flowers","nature"],"options":{"type":"meadow","season":"spring","bloom":18,"size":1}},
+    {"name":"Long grass","path":"examples/grass-long.glb","kind":"grass","aliases":["nature"],"options":{"type":"long","size":1}},
+    {"name":"Grazed pasture","path":"examples/grass-pasture.glb","kind":"grass","aliases":["bitten","nature"],"options":{"type":"pasture","bitten":0.45,"size":1}},
     {"name":"Maple","path":"examples/tree-maple.glb","kind":"tree","aliases":["leaves","nature"],"options":{"height":10}},
     {"name":"Linden","path":"examples/tree-linden.glb","kind":"tree","aliases":["lime","leaves","nature"],"options":{"species":"linden","height":12,"detail":"light"}},
     {"name":"Oak","path":"examples/tree-oak.glb","kind":"tree","aliases":["leaves","nature"],"options":{"species":"oak","height":11,"detail":"light"}},

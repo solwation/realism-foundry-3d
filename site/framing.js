@@ -18,7 +18,7 @@ export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
   const distance = ['human', 'child', 'tree'].includes(kind) || strand ? 1.95 : slim ? 1.58 : tallPendant ? 1.8 : 2.65
   const d = sideView
     ? Math.max(size.y, (size.z * .75 + size.x * .65) / aspect) * 1.95
-    : Math.max(size.y, size.x / aspect, size.z) * distance
+    : kind === 'grass' ? Math.max(size.y, size.x / aspect) * 2.15 : Math.max(size.y, size.x / aspect, size.z) * distance
   const lying = kind === 'spoon' || kind === 'scoop'
   const flat =
     kind === 'dugTurf' ||
@@ -41,7 +41,7 @@ export function computeCameraFrame(bounds, kind, params = {}, aspect = 1) {
             ? new T.Vector3(-.67, .76, .31)
             : flat
               ? new T.Vector3(-.22, .84, .63)
-              : new T.Vector3(-.32, kind === 'loungeTable' || kind === 'sofa' ? .34 : .19, 1)
+              : new T.Vector3(-.32, kind === 'grass' ? .55 : kind === 'loungeTable' || kind === 'sofa' ? .34 : .19, 1)
   if (kind === 'butterfly') view.set(...(params.pose === 'closed' ? [1, .32, .22] : [-.16, 1, .43]))
   // A ceiling is seen from the floor.
   if (kind === 'cofferedCeiling') view.set(-.31, -1, .69)

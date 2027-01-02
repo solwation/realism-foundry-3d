@@ -5,6 +5,7 @@ import { bottleHeight, bottleRadius } from '../src/bottle.js'
 import { shelfHeight } from '../src/storage.js'
 import { banquetteSize } from '../src/furniture.js'
 import { ownDrink } from '../src/drink.js'
+import { ownGrass } from '../src/grass-parts.js'
 import { childHeight } from '../src/people.js'
 
 // Use the same values for the generator, controls and link. A nullable size
@@ -28,6 +29,7 @@ export function settings(catalog, kind, options) {
   if (kind === 'coaster' && values.segments === null) values.segments = values.detail === 'low' ? 16 : 40
   if (kind === 'banquette') Object.assign(values, banquetteSize(options.bays, options.length))
   if (kind === 'drink') Object.assign(values, { ...ownDrink(values.glass, values.top), ...options })
+  if (kind === 'grass') Object.assign(values, { ...ownGrass(values.type, values.season), ...options })
   if (kind === 'spoon' && values.style === 'bar' && options.length === undefined) values.length = .29
   if (kind === 'child' && values.height === null) values.height = childHeight(values.age)
   validate(catalog, kind, values)

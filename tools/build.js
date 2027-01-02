@@ -27,6 +27,7 @@ copy('site/settings.js')
 copy('site/words.js')
 copy('site/parts.js')
 copy('site/body-drag.js')
+copy('site/grass-play.js')
 copy('site/face-parts.js')
 for (const entry of catalog.saved) {
   copy(entry.path)

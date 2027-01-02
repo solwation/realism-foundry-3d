@@ -29,6 +29,11 @@ sand-sieve: Sandsil, sil sikt leksak
 sand-star: Sandform stjärna, stjärna form leksak
 sand-fish: Sandform fisk, form leksak
 sand-heart: Sandform hjärta, hjärta form leksak
+grass-lawn: Gräsmatta med tusensköna och klöver, gräs blommor natur
+grass-meadow: Sommaräng, äng gräs blommor natur
+grass-spring: Äng på våren, äng gräs hundkäx maskros blommor vår natur
+grass-long: Högt gräs, gräs natur
+grass-pasture: Betad hage, gräs bete hage natur
 tree-maple: Lönn, träd lövträd natur
 tree-linden: Lind, träd lövträd natur
 tree-oak: Ek, träd lövträd natur

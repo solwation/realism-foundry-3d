@@ -5631,6 +5631,83 @@ jacket use 0.68 to 0.8. Supply an sRGB integer, a scale from 0.55 to 1.1 and low
 detail. The default scale is 1 and detail is high. The low setting keeps
 the same cuts with fewer folds and simpler hardware.
 
+## Grass and meadow
+
+Sync `grass` and import from `grass.js`. `grass` makes a turf to look at or save, and `grassField` covers the
+ground of a running app. Saved examples are `examples/grass-lawn.glb`, `grass-meadow.glb`, `grass-spring.glb`,
+`grass-long.glb` and `grass-pasture.glb`.
+
+```js
+const { root, length, refresh } = grass({ type: 'meadow', season: 'spring', bloom: 16 })
+```
+
+| Option | Choices |
+| --- | --- |
+| `type` | `lawn` (default, mown at 4 cm), `rough` (10 cm), `long` (45 cm), `pasture` (9 cm and uneven), `meadow` (50 cm with seed heads) |
+| `season` | `spring`, `summer` (default), `dry`, `autumn`, `winter`, which lies flat and pale |
+| `flowers` | `none`, `mixed`, `dandelion`, `daisy`, `whiteClover`, `buttercup`, `redClover`, `cowParsley`. In code also `{ daisy: 12, buttercup: 4 }` per m². A meadow is `mixed` from the start |
+| `bloom`, `month` | Flowers per m², 12 by default, and the month that decides which are in `mixed`. `flowers` in `grass.js` lists the months of each |
+| `height` | 0.01–1.5 m in summer, before the season. Else the type's own |
+| `tufts`, `dry` | The share that stands in tussocks, and the share of dead blades |
+| `density`, `width`, `lean` | Beside the usual, which is 1 |
+| `bitten` | How much of the turf is grazed, 0–1 |
+| `size` | 0.3–10 m along each side |
+| `seed` | Other blades in other places |
+| `detail` | `full` (default), `light` from about 5 m, `far` from about 12 m |
+
+A turf has three or four draws. One square metre in full is about 11,000 triangles of lawn and up to 28,000 of rough grass.
+Light has a fifth of that and far has at most 900. The ground below is a picture of the same blades from above.
+
+### Grass in a running app
+
+```js
+const field = grassField({ type: 'meadow', outline: [[0, 0], [40, 0], [40, 30], [0, 30]], ground: (x, z) => heightAt(x, z) })
+scene.add(field.root)
+lawn.material = field.ground.material   // your own ground mesh
+// every frame
+field.update(camera)
+```
+
+`outline` is the edge in the metres of the world, and `ground` the height at a point, for which every whole metre is
+asked once. The options of `grass` apply, without `size` and `bitten`. Blades stand in places that follow from the
+seed and the metre, so two fields that meet have no seam. Each blade gets thinner company and a wider shape further
+away, and then only the ground is left, in the same colour.
+
+| Seen from 1.6 m, in view | Full, triangles and draws | Reach | Light, for phones | Reach |
+| --- | ---: | ---: | ---: | ---: |
+| lawn | 444,000 in 5 | 16 m | 179,000 in 3 | 8 m |
+| rough | 528,000 in 6 | 24 m | 202,000 in 4 | 12 m |
+| long | 545,000 in 7 | 40 m | 261,000 in 6 | 20 m |
+| pasture | 566,000 in 6 | 24 m | 216,000 in 4 | 12 m |
+| meadow, 12 flowers per m² | 920,000 in 12 | 40 m | 403,000 in 11 | 20 m |
+
+Triangles per 100 m², by how far away they are at full detail. Light has the same steps at about half the distance.
+
+| | 0–2 m | 2–3.5 | 3.5–6 | 6–10 | 10–17 | 17–27 | 27–40 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| lawn | 1,120,000 | 1,120,000 | 509,000 | 204,000 | 85,000 | | |
+| rough | 2,407,000 | 1,610,000 | 367,000 | 146,000 | 61,000 | 25,000 | |
+| long | 1,402,000 | 950,000 | 431,000 | 168,000 | 35,000 | 14,000 | 7,000 |
+| pasture | 2,583,000 | 1,724,000 | 393,000 | 156,000 | 66,000 | 27,000 | |
+| meadow without flowers | 1,192,000 | 829,000 | 378,000 | 142,000 | 32,000 | 13,000 | 6,000 |
+
+`field.cost()` gives the numbers of the
+last picture. `far` in metres changes the reach. Blades take shadows and cast none.
+
+- `graze(x, z, radius, to)` bites round a muzzle and `mow([x, z], [x, z], width, to)` cuts along a line, both down to
+  `to` metres. They return how much was taken. `grow(amount)` lets all of it grow back, where 1 is from bare to full.
+  Cut grass is blunt, has no flowers and is paler from afar.
+- `field.length` is the map: one byte per `cell`, 0.25 m by default. Save or send `field.length.bytes`, and give them
+  back as `bytes` or with `field.length.load(bytes)`. `at(x, z)` reads it, 0–1.
+- Wind and feet are the host's. `push` is the body of `vec2 grassPush(vec2 foot, float height, float phase)` in GLSL and
+  returns how many metres the top of a blade moves. Lower parts move less, and a cut blade is shorter and stiffer.
+  Declare its uniforms in `pars` and pass them in `uniforms`.
+- A new season is a new field with the same `bytes`. Call `dispose()` on the old one.
+- The first `update` takes about 0.1 seconds in a meadow, and the next ones one or two milliseconds.
+
+Heights, leaves, flowers and how common they are are estimates of ordinary Swedish grass, not measured plots. A mown
+lawn really has several times more blades than are drawn, and the picture below stands in for the rest.
+
 ## Broadleaf trees
 
 Sync `tree` and import `tree` from `tree.js`. The origin is the middle of the trunk's foot, on the
