@@ -380,7 +380,7 @@ export const sounds = {
     travelSeconds: between(.2, 2, .5, 's')
   }),
   'fridge-open': short(.6), 'fridge-shut': short(.5), 'lift-bottle': short(.3), 'lift-can': short(.2),
-  clink: short(.34), stopper: short(.2), ice: short(.24), cork: short(.3), sigh: short(.7), shake: short(.16), spoon: short(.14),
+  clink: crisp(.34), stopper: short(.2), ice: crisp(.24), cork: short(.3), sigh: short(.7), shake: short(.16), spoon: short(.14),
   bell: short(1.6, { note: between(1000, 3000, 2090, 'Hz') }),
   woof: pitched(.3),
   kitchen: {

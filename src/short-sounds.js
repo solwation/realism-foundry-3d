@@ -118,6 +118,17 @@ function insideDoor(samples, rate, random, at, cue, travel) {
   }
 }
 
+// A hard contact excites the rim and two higher modes that die away sooner.
+// Keep the grain of the impact independent of the other shots on the sheet.
+function glassContact(samples, rate, at, note, decay, level) {
+  const grit = seeded(Math.floor(note * 1e5))
+  knock(samples, rate, grit, at, 8200, .003, .63 * level)
+  ring(samples, rate, at, note, decay, .052 * level, .0005)
+  ring(samples, rate, at, note * 2.71, decay * .74, .083 * level, .0004)
+  ring(samples, rate, at, note * 2.82, decay * .65, .072 * level, .0006)
+  ring(samples, rate, at, note * 3.35, decay * .5, .080 * level, .0003)
+}
+
 export const shorts = {
   'kitchen-cue'(samples, rate, random, at, vary, { cue }) {
     const { tone, noise } = calls(samples, rate, random, at)
@@ -596,11 +607,9 @@ export const shorts = {
   },
   /** Two full glasses that touch, each with a note of its own. */
   clink(samples, rate, random, at, vary) {
-    for (const [delay, level] of [[0, 1], [.004 + .004 * random(), .7]]) {
-      const note = 1950 * vary()
-      ring(samples, rate, at + delay, note, .045, .15 * level, .0008)
-      ring(samples, rate, at + delay, note * 2.32, .018, .05 * level, .0008)
-    }
+    const gap = .008 + .06 * random()
+    glassContact(samples, rate, at, 2220 * vary(), .048, 1)
+    glassContact(samples, rate, at + gap, 2340 * vary(), .038, .78)
   },
   /** A stopper out of a decanter or back in: cork on glass, and the neck's hollow note. */
   stopper(samples, rate, random, at, vary) {
@@ -611,11 +620,13 @@ export const shorts = {
   },
   /** A lump of ice on the bottom of a glass, and its small bounce. */
   ice(samples, rate, random, at, vary) {
-    for (const [delay, level] of [[0, 1], [.05 + .03 * random(), .4]]) {
-      const note = 1500 * vary()
-      knock(samples, rate, random, at + delay, 1900 * vary(), .004, .24 * level)
-      ring(samples, rate, at + delay, note, .022, .12 * level, .0008)
-      ring(samples, rate, at + delay, note * 2.7, .01, .05 * level, .0006)
+    const bounce = .03 + .055 * random()
+    for (const [delay, level] of [[0, 1], [bounce, .56]]) {
+      const note = 2730 * vary()
+      knock(samples, rate, random, at + delay, 920 * vary(), .004, 1.12 * level)
+      const chip = seeded(Math.floor(note * 1e6))
+      knock(samples, rate, chip, at + .009 + chip() * .012 + delay, 6300, .003, .52 * level)
+      glassContact(samples, rate, at + delay, note, .017 * level, .64 * level)
     }
   },
   /** A cork drawn: it creaks up the neck and comes with a round pop. */

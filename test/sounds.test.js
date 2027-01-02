@@ -21,7 +21,7 @@ const before = {
   murmur: { length: 312000, tenths: [0.047324, 0.0652968, 0.0613173, 0.0609668, 0.0667958, 0.0672184, 0.0502997, 0.0626014, 0.0569167, 0.0518827], seven: [0.0955262, -0.0907751, 0.0334401, 0.1636838, 0.0973495, -0.0665698, -0.0065707] },
   glasses: { length: 447600, tenths: [0.0002743, 0.0000683, 0, 0, 0.0170735, 0, 0, 0.011278, 0.0002361, 0], seven: [0, 0, 0, 0, 0, 0, 0] },
   weather: { length: 276000, tenths: [0.0279686, 0.0264094, 0.026023, 0.02515, 0.024727, 0.0258671, 0.0231834, 0.0270114, 0.0239488, 0.0251734], seven: [-0.0151446, -0.0209727, 0.0481312, -0.0268349, -0.0181423, 0.0343757, 0.0007985] },
-  sheet: { length: 619680, tenths: [0.0301596, 0.0222553, 0.0230242, 0.0211748, 0.0261701, 0.0246448, 0.0287521, 0.0425381, 0.046252, 0.0358005], seven: [-0.0053791, -0.0343395, -0.0000076, -0.0138748, 0, -0.0531108, -0.0026358] }
+  sheet: { length: 619680, tenths: [0.0301596, 0.0222553, 0.0230242, 0.0211748, 0.025984, 0.0246448, 0.0287521, 0.0425381, 0.046252, 0.0358005], seven: [-0.0053791, -0.0343395, -0.0000076, -0.0138748, 0, -0.0531108, -0.0026358] }
 }
 const taken = { pour: ['pour', { vessel: 'bottle', seconds: 2.5 }], tap: ['pour', { vessel: 'tap', seconds: 2.5, fizz: false }], fizz: ['fizz'], rinse: ['rinse'], murmur: ['murmur'], glasses: ['glasses'], weather: ['weather', { rain: .6, wind: .5 }] }
 const bar = [['step', 4], ['glass', 2], ['vessel', 2], ['lever-open'], ['lever-close'], ['cap-pop', 2], ['tab-hiss', 2], ['creak', 2], ['door', 2], ['fridge-open', 2], ['fridge-shut', 2], ['lift-bottle', 2], ['lift-can', 2], ['clink', 3], ['stopper', 2], ['ice', 3], ['cork'], ['sigh'], ['shake', 3], ['spoon', 3], ['bell'], ['woof', 3], ['tick', 2], ['grind'], ['espresso'], ['milk-steam']]
@@ -30,8 +30,8 @@ const marks = samples => ({
   tenths: Array.from({ length: 10 }, (_, i) => loud(samples.subarray(Math.floor(samples.length * i / 10), Math.floor(samples.length * (i + 1) / 10)))),
   seven: Array.from({ length: 7 }, (_, i) => samples[Math.floor(samples.length * (i + .5) / 7)])
 })
-// #498 and #482 revised bottle and can openings in the second tenth and #424 the barks in the seventh.
-test('the bar keeps its original levels outside the revised drink openings and dog barks', () => {
+// #498 and #482 revised bottle and can openings in the second tenth, #500 the glass and ice in the fifth, and #424 the barks in the seventh.
+test('the bar keeps its original levels outside the revised drink sounds and dog barks', () => {
   for (const [name, was] of Object.entries(before)) {
     const now = marks(name === 'sheet' ? soundSheet(bar, 7).samples : sound(...taken[name], ...taken[name].length < 2 ? [{}] : [], 7).channels.at(-1))
     assert.equal(now.length, was.length, name)
@@ -868,4 +868,26 @@ test('thunder is brighter near and rolls longer far off', () => {
   const near = sound('thunder', { near: 1 }, 3), far = sound('thunder', { near: 0 }, 3), part = ({ channels: [x], rate }, from, to) => x.subarray(from * rate, to * rate)
   assert.ok(bright(part(near, 0, .2)) > 10 * bright(part(far, 0, .2)))
   assert.ok(loud(part(far, 4, 6)) > 2 * loud(part(near, 4, 6)))
+})
+
+test('glass rings above 5 kHz and ice hits low and settles sooner than a toast', () => {
+  for (let seed = 1; seed <= 16; seed++) {
+    const { channels: [toast], rate } = sound('clink', {}, seed)
+    const ice = sound('ice', {}, seed).channels[0]
+    for (const x of [toast, ice]) {
+      assert.ok(loud(x.subarray(0, rate * .005)) > .025)
+      assert.ok(band(x, rate, 0, 5000, 8200) > .0001)
+      assert.ok(loud(x.subarray(-480)) < .0002)
+    }
+    assert.ok(band(ice, rate, 0, 100, 1100) > band(toast, rate, 0, 100, 1100))
+    assert.ok(loud(toast.subarray(2880, 3840)) > 5 * loud(ice.subarray(2880, 3840)))
+  }
+})
+
+test('glass and ice leave the following shot untouched even at the longest bounce delay', () => {
+  for (const [kind, seconds] of [['clink', .34], ['ice', .24]]) {
+    const x = new Float32Array(24000)
+    shorts[kind](x, 24000, () => .999, 0, () => 1)
+    assert.ok(x.subarray(Math.round(seconds * 24000)).every(v => v === 0))
+  }
 })
