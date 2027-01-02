@@ -286,3 +286,35 @@ test('kitchen motors loop at steady state and events keep time separately', () =
   assert.equal(coffee.length, 6 * 24000)
   assert.ok(loud(coffee.subarray(0, 2400)) < .1 * loud(coffee.subarray(48000, 50400)))
 })
+
+test('toys keep the levels they had and follow how hard and how fast', () => {
+  // Mean RMS and peak from Lunden 2da21d120 rendered in Chromium 161 at 24 kHz, seeds 1–16.
+  for (const [kind, options, rms, peak] of [
+    ['sabre-on', {}, .02248, .37302], ['sabre-off', {}, .01162, .09245], ['sabre-sizzle', {}, .03637, .42988],
+    ['sabre-swing', {}, .01294, .08812], ['sabre-swing', { speed: 1 }, .02023, .14754], ['sabre-hum', {}, .02955, .08802],
+    ['blaster-shot', {}, .0113, .13644], ['blaster-magazine', { move: 'in' }, .00774, .10074],
+    ['blaster-magazine', { move: 'out' }, .00535, .0622], ['blaster-magazine', { move: 'drop' }, .00526, .06098],
+    ['ball-bounce', {}, .05227, .35859], ['net-swish', {}, .02875, .21744],
+    ['billiard', { contact: 'tip' }, .01919, .23751], ['billiard', { contact: 'ball' }, .01925, .23418],
+    ['billiard', { contact: 'rail' }, .01887, .23098], ['billiard', { contact: 'pocket' }, .03116, .22855],
+    ['toy-squeak', {}, .01181, .08085], ['toy-plush', {}, .0113, .07254]
+  ]) {
+    let level = 0, top = 0
+    for (let seed = 1; seed <= 16; seed++) {
+      const [x] = sound(kind, options, seed).channels
+      level += loud(x) / 16
+      top += x.reduce((m, v) => Math.max(m, Math.abs(v)), 0) / 16
+    }
+    assert.ok(level > rms * .65 && level <= rms && top <= peak, `${kind} ${JSON.stringify(options)}: ${level}, ${top}`)
+  }
+  const level = (kind, options) => loud(sound(kind, options).channels[0])
+  assert.ok(level('ball-bounce', { force: .5 }) < .55 * level('ball-bounce') && level('billiard', { force: .25 }) < .3 * level('billiard'))
+  assert.ok(level('sabre-hum', { speed: 1 }) > 1.5 * level('sabre-hum'))
+  // The hum goes round without a seam at any speed.
+  for (const speed of [0, .333, 1]) {
+    const { channels: [x] } = sound('sabre-hum', { speed })
+    let steepest = 0
+    for (let i = 1; i < x.length; i++) steepest = Math.max(steepest, Math.abs(x[i] - x[i - 1]))
+    assert.ok(Math.abs(x[0] - x.at(-1)) <= steepest, `speed ${speed}`)
+  }
+})

@@ -1,11 +1,13 @@
-import { calls, doorShut, shorts, stepSurfaces } from './short-sounds.js'
+import { calls, doorShut, shorts as moments, stepSurfaces } from './short-sounds.js'
 import { chunk, cyclic, each, Filter, glug, lerp, ring, room, sawWave, seeded, smooth, soften, squareWave, TAU } from './sound-parts.js'
 import { drain, never } from './steps.js'
+import { billiardContacts, humLoop, magazineMoves, sabreHum, toys } from './toy-sounds.js'
 
 // Synthesised sounds from settings and a seed. The same settings and seed always give the same samples. The host decides
 // where a sound comes from, when it is heard and how loud. Nothing here needs Web Audio, a network or a recording.
 
 export { doorShut, seeded }
+const shorts = { ...moments, ...toys }
 /** Samples per second of sounds close by, and of a room or weather, which hold nothing higher. */
 const near = 24000, far = 12000
 
@@ -273,6 +275,13 @@ export const sounds = {
   'cat-chatter': pitched(.74), 'cat-hiss': pitched(1),
   'pony-snort': pitched(.55), 'pony-nicker': pitched(.85), 'pony-whinny': pitched(1.1),
   'pony-step': pitched(.18), 'pony-shuffle': short(.5), 'pony-tear': short(.16),
+  'sabre-on': short(.42), 'sabre-off': short(.36), 'sabre-swing': short(.34, { speed: between(0, 1, .5, 'ratio') }), 'sabre-sizzle': short(.5),
+  /** A lit blade at one speed. Fade between two, or change the rate of playback, as it moves. */
+  'sabre-hum': { length: humLoop, rate: far, loops: true, settings: { speed: between(0, 1, 0, 'ratio') } },
+  'blaster-shot': short(.28), 'blaster-magazine': short(.24, { move: { choices: magazineMoves, default: 'in' } }),
+  'ball-bounce': short(.2, { force: between(.05, 1, 1, 'ratio') }), 'net-swish': short(.4),
+  billiard: short(.18, { contact: { choices: billiardContacts, default: 'ball' }, force: between(.25, 1, 1, 'ratio') }),
+  'toy-squeak': pitched(.48), 'toy-plush': short(.22),
   tick: short(.09), grind: running(1.9, 15), espresso: running(3.2, 40), 'milk-steam': running(2.8, 30)
 }
 
@@ -310,7 +319,7 @@ const full = 1.2, seam = .06
 
 const makers = {
   kitchen, brew,
-  bird,
+  bird, 'sabre-hum': sabreHum,
   *pour({ vessel, seconds, fizz }, random, rate, spent) {
     const loopStart = seconds + seam, loopEnd = loopStart + full, samples = new Float32Array(Math.round(loopEnd * rate))
     const fill = t => Math.min(1, t / seconds), glugs = vessel !== 'tap', thin = vessel === 'measure'

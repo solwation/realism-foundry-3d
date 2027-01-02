@@ -25,6 +25,11 @@ const names = {
   'pony-step': 'Hovslag', 'pony-shuffle': 'Ponny trampar', 'pony-tear': 'Ponny betar',
   tap: 'Kran', can: 'Burk', bottle: 'Flaska', measure: 'Mått', boards: 'Golvbrädor', wood: 'Trä', hard: 'Hårt underlag',
   grass: 'Gräs', gravel: 'Grus', snow: 'Snö', snowCold: 'Kall snö', wet: 'Våt mark', stair: 'Trappa', leaves: 'Löv',
+  'sabre-on': 'Ljussabel tänds', 'sabre-off': 'Ljussabel släcks', 'sabre-swing': 'Ljussabel svingas',
+  'sabre-hum': 'Ljussabel surrar', 'sabre-sizzle': 'Ljussabel fräser', 'blaster-shot': 'Skumpil skjuts',
+  'blaster-magazine': 'Magasin', move: 'Rörelse', in: 'In', out: 'Ut', drop: 'Tappas', 'ball-bounce': 'Boll studsar',
+  'net-swish': 'Boll i nät', billiard: 'Biljard', contact: 'Träff', tip: 'Köspets', ball: 'Boll', rail: 'Vall', pocket: 'Hål',
+  'toy-squeak': 'Pipleksak', 'toy-plush': 'Gosedjur', speed: 'Fart', force: 'Kraft',
   seconds: 'Sekunder', amount: 'Mängd', people: 'Personer', laughter: 'Skratt', rain: 'Regn', wind: 'Vind',
   surface: 'Underlag', note: 'Ton', pitch: 'Tonhöjd', true: 'Ja', false: 'Nej'
 }

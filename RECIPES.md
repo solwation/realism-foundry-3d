@@ -474,6 +474,12 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `pony-step` | `pitch` 0.7–1.4 | an unshod hoof on a gritty track |
 | `pony-shuffle`, `pony-tear` | | three scuffs or grass torn off while grazing |
 | `woof` | `pitch` 0.7–1.4 | one bark of a dog |
+| `sabre-on`, `sabre-off`, `sabre-sizzle` | | a light sabre lit, put out, or held against something |
+| `sabre-swing`, `sabre-hum` | `speed` 0–1 | the blade through the air, and its hum at that speed. The hum is a loop |
+| `blaster-shot`, `blaster-magazine` | `move` in (default), out or drop | a foam dart let go, and the magazine pressed home, let out or dropped |
+| `ball-bounce`, `net-swish` | bounce `force` 0.05–1 | a ball full of air on a hard floor, and one through a net |
+| `billiard` | `contact` tip, ball (default), rail or pocket, `force` 0.25–1 | the tip of a cue, a ball or a cushion against a ball, or a ball that rattles in its pocket |
+| `toy-squeak`, `toy-plush` | squeak `pitch` 0.7–1.4 | a soft toy squeezed until it squeaks, or put down |
 | `step` | `surface` | `boards` (default heel and toe), `wood`, `hard`, `grass`, `gravel`, `snow`, `snowCold`, `wet`, `stair`, `leaves` |
 | `creak`, `door`, `tick` | | a sprung seat, the street door, a small clock |
 | `glass`, `vessel`, `clink`, `ice`, `spoon`, `shake` | | a glass or a can set down, two glasses together, ice, a bar spoon, one stroke of a shaker |
@@ -489,6 +495,9 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 - **Ponies.** `sound('pony-nicker', { pitch: 1.1 }, 7)` gives a higher greeting.
   Keep the original gain at playback (snort and nicker 1, whinny 1.3, hoof 0.8,
   shuffle 0.6, grass 0.5). The host schedules the calls and sets their position.
+- **Toys.** `sound('billiard', { contact: 'rail', force: .4 }, 7)` is a soft touch of the cushion. The levels between the
+  toys are already right, so one gain serves them all. Loop `sabre-hum` at `speed` 0. Raise its `playbackRate` to 1.4
+  and its gain to 2 as the blade moves, and fade it in and out over 0.2–0.3 seconds. The host decides when something hits and how hard.
 - **Footsteps.** `sound('step', { surface: 'snowCold' }, 7)` gives a crunch with a high squeak.
   Pick the surface in the host, vary the seed per contact and keep the existing playback gain
   (0.38 in Lunden). Each step takes 240 ms, 5,760 mono samples at 24 kHz.
