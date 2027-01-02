@@ -21,3 +21,10 @@ export async function readPages(page, total, read = cards => cards.allTextConten
   for (let i = 1; i < pages; i++) await page.click('#page-prev')
   return values
 }
+
+/** The card with this name, on the page of the library that has it. The library opens where it was left, and which model comes first changes with each release, so look both ways. */
+export async function findCard(page, name) {
+  const card = page.getByRole('button', { name, exact: true })
+  for (const way of ['#page-next', '#page-prev']) while (!await card.count() && await page.locator(way + ':visible:enabled').count()) await page.click(way)
+  return card
+}

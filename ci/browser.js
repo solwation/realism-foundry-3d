@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { catalog, choicesOf, studioPart } from './cases.js'
-import { readPages } from './library-pages.js'
+import { findCard, readPages } from './library-pages.js'
 import { DEFAULT_PAGE_SIZE } from '../site/library.js'
 import { newestFirst } from '../site/changelog.js'
 import { checkSharing } from './sharing.js'
@@ -279,10 +279,7 @@ async function check(browser, base, view) {
     }
     const pick = async name => {
       await showBrowse()
-      const card = page.getByRole('button', { name, exact: true })
-      // The library opens where it was left, and which model comes first changes with each release. So look both ways.
-      for (const way of ['#page-next', '#page-prev']) while (!await card.count() && await page.locator(way + ':visible:enabled').count()) await page.click(way)
-      await card.click()
+      await (await findCard(page, name)).click()
       await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
       // The whole screen for the checks of the viewer.
       if (view === 'phone') await page.click('#customize')

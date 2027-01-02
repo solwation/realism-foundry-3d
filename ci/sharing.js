@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { inspect } from './glb.js'
+import { findCard } from './library-pages.js'
 import { listen, openKind, covered, tool } from './preview.js'
 
 const recipe = page => page.locator('#recipe').textContent().then(JSON.parse)
@@ -85,7 +86,7 @@ export async function checkSharing(browser, page, viewport, shoot, note) {
     return recipient
   }
   await page.context().grantPermissions(['clipboard-read','clipboard-write'])
-  await page.getByRole('button', { name: 'Walnut clock' }).click()
+  await (await findCard(page, 'Walnut clock')).click()
   await page.waitForFunction(() => document.getElementById('title').textContent === 'Walnut clock' && !document.getElementById('share').disabled)
   const original = await copy(page)
   const editor = await open(original, 'saved')
