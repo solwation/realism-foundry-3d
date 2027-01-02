@@ -255,6 +255,11 @@ async function check(browser, base, view) {
       assert.ok(minimum >= 4.5, colorScheme + ' contrast ' + minimum)
     }
     step = 'Sounds and voices'
+    // The phone's menu from above lies over the button until it is closed.
+    if (phone) {
+      await home.keyboard.press('Escape')
+      await home.locator('#navigation:popover-open').waitFor({ state: 'detached' })
+    }
     await checkSounds(home)
     await home.close()
     const initialGlbs = []
