@@ -77,6 +77,81 @@ test('a walking and a running cat keep a standing paw where it is', () => {
   }
 })
 
+const paws = ['HindPawRight', 'FrontPawRight', 'HindPawLeft', 'FrontPawLeft']
+/** Walks one stride over the ground, and finds when each paw lands, for how much of the stride it stays down and how far it slips. */
+function footfalls(made, state, place = s => made.setPose({ ...standing, ...state, strides: 1 + s })) {
+  const steps = 200, stride = made.stride(state.run), { root } = made, tracks = paws.map(() => []), bend = (state.veer ?? 0)/steps
+  root.position.set(0, 0, 0); root.rotation.y = 0
+  for (let i = 0; i < 2*steps; i++) {
+    place(i/steps % 1)
+    const now = placesOf(made)
+    paws.forEach((paw, k) => tracks[k].push(now[paw]))
+    root.rotation.y += bend/2
+    root.position.x += Math.sin(root.rotation.y)*stride/steps
+    root.position.z += Math.cos(root.rotation.y)*stride/steps
+    root.rotation.y += bend/2
+  }
+  root.position.set(0, 0, 0); root.rotation.y = 0
+  return Object.fromEntries(tracks.map((track, k) => {
+    const floor = Math.min(...track.map(p => p.y)) + .00005, down = track.map(p => p.y < floor)
+    let lands = down.findIndex((on, i) => i && on && !down[i - 1]), slip = 0, share = 0
+    for (let i = lands; down[i]; i++) { share++; slip = Math.max(slip, Math.hypot(track[i].x - track[lands].x, track[i].z - track[lands].z)) }
+    return [paws[k], { lands: lands/steps % 1, share: share/steps, slip }]
+  }))
+}
+
+test('a cat walks in four beats, trots on diagonals and gallops, and a planted paw stays put', () => {
+  for (const kind of [{}, { breed: 'maine-coon' }, { breed: 'persian' }, { age: 'kitten' }]) {
+    const made = cat({ ...kind, detail: 'distant' }), name = JSON.stringify(kind), late = (feet, a, b) => (feet[a].lands - feet[b].lands + 1.5) % 1 - .5
+    for (const [gait, state, side, ahead, fore, hind] of [
+      ['walk', { run: 0 }, .5, .2, .6, .55], ['stalk', { run: 0, crouch: 1 }, .5, .25, .6, .55], ['trot', { run: .5 }, .5, .5, .42, .42], ['turn', { run: 0, veer: .8 }, .5, .2, .6, .55], ['gallop', { run: 1 }, .08, .5, .25, .25]
+    ]) {
+      const feet = footfalls(made, state), what = `${name} ${gait}`
+      for (const paw of paws) {
+        assert.ok(feet[paw].slip < .002, `${what}: ${paw} slips ${feet[paw].slip}`)
+        assert.ok(Math.abs(feet[paw].share - (paw.startsWith('F') ? fore : hind)) < .07, `${what}: ${paw} bears weight for ${feet[paw].share}`)
+      }
+      // The other hind foot, and the front foot on the same side as the hind foot.
+      assert.ok(Math.abs(Math.abs(late(feet, 'HindPawLeft', 'HindPawRight')) - side) < .03, `${what}: the hind feet land ${late(feet, 'HindPawLeft', 'HindPawRight')} apart`)
+      assert.ok(Math.abs(Math.abs(late(feet, 'FrontPawRight', 'HindPawRight')) - ahead) < .04, `${what}: a front foot lands ${late(feet, 'FrontPawRight', 'HindPawRight')} after the hind foot`)
+    }
+    // No jump on the way from a walk to a gallop.
+    let last
+    for (let i = 0; i <= 200; i++) { made.setPose({ run: i/200, strides: 1.3 }); const now = Object.values(placesOf(made)); if (last) assert.ok(Math.max(...now.map((p, k) => p.distanceTo(last[k]))) < .06*made.withers, name + ' jumps at ' + i/200); last = now }
+  }
+  // A walkway study of 18 cats found strides of .45 to .49 m that take .76 to .84 s (doi 10.1186/1746-6148-9-129).
+  const made = cat(light), [seconds] = motions.Walk
+  assert.ok(made.stride() > .44 && made.stride() < .5 && seconds > .75 && seconds < .85)
+  assert.ok(made.stride(.5)/motions.Trot[0] > 1 && made.stride(1)/motions.Run[0] > 2)
+})
+
+test('the whole body of a cat takes part in its walk, and the head glides', () => {
+  const made = cat({ detail: 'distant' }), seen = {}, add = (key, v) => { const r = seen[key] ??= [Infinity, -Infinity]; r[0] = Math.min(r[0], v); r[1] = Math.max(r[1], v) }, blades = []
+  for (let i = 0; i < 100; i++) {
+    made.setPose({ strides: 1 + i/100 })
+    const now = placesOf(made), ribs = made.joints.Chest.worldToLocal(now.ShoulderLeft.clone())
+    for (const name of ['Hips', 'Chest', 'Head', 'Tail3', 'Tail6']) for (const axis of ['x', 'y']) add(name + axis, now[name][axis])
+    add('blade', ribs.z); blades.push(ribs.y)
+  }
+  const span = key => seen[key][1] - seen[key][0], h = made.withers
+  assert.ok(span('blade') > .1*h, 'the shoulder blade glides')
+  assert.ok(span('Hipsx') > .03*h && span('Chesty') > .014*h && span('Tail6x') > 1.5*span('Tail3x'), 'the weight shifts and the tail follows: ' + ['Hipsx', 'Chesty', 'Tail3x', 'Tail6x'].map(span))
+  assert.ok(span('Headx') < .01*h && span('Heady') < .015*h, `the head moves ${span('Headx')} and ${span('Heady')}`)
+  // The blade is highest while its paw bears weight, and the paw is down from .7 to 1.3 strides.
+  assert.ok(blades.indexOf(Math.max(...blades)) < 30 || blades.indexOf(Math.max(...blades)) > 70)
+})
+
+test('a cat lies down and rolls up without sinking into the floor', () => {
+  for (const kind of [{}, { breed: 'persian' }, { age: 'kitten' }]) {
+    const made = cat({ ...kind, ...light })
+    for (const name of ['Sit', 'Curl up', 'Pounce', 'Stretch']) for (let i = 0; i <= 24; i++) {
+      made.setPose({ ...standing, ...motions[name][1](i/24) })
+      const { y } = boxOf(made).min
+      assert.ok(y > -.012, `${JSON.stringify(kind)} ${name} at ${i/24} goes to ${y}`)
+    }
+  }
+})
+
 test('the cat curls into a ring, lifts a paw to its mouth, and turns each ear by itself', () => {
   const made = cat(light), h = made.withers, at = state => { made.setPose({ ...standing, ...state }); return placesOf(made) }
   const up = at({}), ring = at(poses.sleeping), wash = at(poses.grooming), ear = made.joints.EarLeft.quaternion.clone()

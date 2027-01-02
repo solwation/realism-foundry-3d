@@ -13,25 +13,40 @@ export const poses = {
 }
 /** Every movement of a standing cat. setPose({ ...standing, ...state }) leaves the pose that the cat was made in. */
 export const standing = { ...resting, ...lithe }
-const wave = t => (1 - Math.cos(2*Math.PI*t))/2, settle = t => { const k = Math.min(1, t/.8); return k*k*(3 - 2*k) }
+const wave = t => (1 - Math.cos(2*Math.PI*t))/2
+/** From 0 to 1 between the moments a and b, starting and ending softly. */
+const from = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a)/(b - a))); return k*k*(3 - 2*k) }
+/** Up and down again between a and b. */
+const nudge = (t, a, b) => Math.sin(Math.PI*Math.min(1, Math.max(0, (t - a)/(b - a))))**2
+/** A cat looks in quick turns with rests between them: to its left, to its right and back. */
+const glance = t => from(t, .04, .16) - 2*from(t, .42, .58) + from(t, .84, .97)
 /** What a cat does: [seconds, state at t from 0 to 1, loops]. The Studio plays them, and `motions: 'all'` keeps them in the GLB for any other engine.
  * A looping motion ends as it starts. It stays in place: move the cat `stride(run)` metres for each stride. */
 export const motions = {
-  Walk: [.52, t => ({ strides: 1 + t }), true],
+  Walk: [.78, t => ({ strides: 1 + t }), true],
+  Trot: [.44, t => ({ run: .5, strides: 1 + t }), true],
   Run: [.34, t => ({ run: 1, strides: 1 + t }), true],
-  Stalk: [1.1, t => ({ crouch: 1, tail: -.2, strides: 1 + t }), true],
+  Stalk: [1.6, t => ({ crouch: 1, tail: -.2, strides: 1 + t }), true],
+  // A walk to the left. Turn the cat by `veer` radians for each stride as well.
+  Turn: [.84, t => ({ veer: .8, strides: 1 + t }), true],
   Climb: [.8, t => ({ climb: 1, strides: 1 + t }), true],
   'Tail up': [2.4, t => ({ tail: 1, wag: .12*Math.sin(2*Math.PI*t) }), true],
-  'Look around': [5, t => ({ turn: .7*Math.sin(2*Math.PI*t), tilt: .2*Math.sin(4*Math.PI*t), earLeft: .5*wave(2*t), earRight: .5*wave(2*t + .5) }), true],
+  // The ears are there before the head.
+  'Look around': [5, t => ({ turn: .7*glance(t), tilt: .12*glance(t - .02), earLeft: .5*Math.max(0, glance(t + .03)), earRight: .5*Math.max(0, -glance(t + .03)) }), true],
   Blink: [3, t => ({ eyes: Math.min(1, 14*Math.abs(t - .5)) }), true],
-  Stretch: [3, t => ({ chest: 1 - .85*wave(t), tail: .7*wave(t) }), true],
-  Sit: [.9, t => ({ hips: 1 - settle(t), wrap: settle(t) })],
+  // The chest goes down first, then the tail comes up and the eyes close.
+  Stretch: [3, t => ({ chest: 1 - .85*(from(t, .02, .4) - from(t, .62, .95)), tail: .7*(from(t, .14, .5) - from(t, .7, 1)), nod: -.2*nudge(t, .2, .8), eyes: 1 - .7*nudge(t, .25, .75) }), true],
+  // It looks where it is going to sit, lowers its hips, settles, and lays the tail round its paws last.
+  Sit: [1.4, t => ({ nod: .16*nudge(t, 0, .5), hips: 1 - from(t, .1, .7), chest: 1 - .05*nudge(t, .55, .95), wrap: from(t, .55, 1), earLeft: .2*nudge(t, .3, .8), earRight: .2*nudge(t, .4, .9) })],
   Groom: [1.5, t => ({ hips: 0, groom: 1, lick: wave(t), eyes: .5, jaw: .25*(1 - wave(t)) }), true],
   // The mouth stays at the ground while the head nods over the food.
   Eat: [.8, t => ({ eat: 1 - .1*wave(t), jaw: .5*wave(t), eyes: .6 }), true],
   Swat: [.7, t => ({ hips: 0, swat: Math.sin(Math.PI*t)**2, nod: .2*Math.sin(Math.PI*t)**2, tilt: .3*Math.sin(Math.PI*t)**2 })],
-  Pounce: [.6, t => ({ crouch: Math.max(0, 1 - 4*t), pounce: Math.sin(Math.PI*Math.max(0, t - .1)/.9)**2, earLeft: -.1, earRight: -.1 })],
-  'Curl up': [2.6, t => { const k = settle(t); return { hips: 1 - Math.min(1, 2*k), chest: 1 - Math.min(1, 2*k), curl: Math.max(0, 2*k - 1), eyes: 1 - Math.max(0, 2*k - 1) } }],
+  // It lies low and shifts its hips from side to side, leaps at .4 of the time, and lands on bent legs.
+  Pounce: [1.3, t => ({ crouch: from(t, 0, .1)*(1 - from(t, .36, .5)) + .4*nudge(t, .72, 1), wiggle: Math.sin(2*Math.PI*(t - .1)/.17)*nudge(t, .1, .4), pounce: from(t, .38, .54)*(1 - from(t, .6, .8)),
+    tail: -.25*from(t, 0, .15)*(1 - from(t, .4, .55)) + .5*nudge(t, .45, .95), wag: .15*Math.sin(2*Math.PI*(t - .15)/.17)*nudge(t, .1, .4), nod: -.15*nudge(t, .1, .5), earLeft: -.1*from(t, 0, .1)*(1 - from(t, .9, 1)), earRight: -.1*from(t, 0, .1)*(1 - from(t, .9, 1)) })],
+  // Hips, then chest, and then it rolls from the hips to the head. The eyes close last.
+  'Curl up': [3.4, t => ({ nod: .14*nudge(t, 0, .3), hips: 1 - from(t, .03, .36), chest: 1 - from(t, .2, .5), curl: from(t, .42, .9), eyes: 1 - .5*from(t, .5, .7) - .5*from(t, .85, 1) })],
   Sleep: [3.6, t => ({ hips: 0, chest: 0, curl: 1, eyes: 0, breath: .003*wave(t) }), true],
   Carried: [3, t => ({ hips: 0, held: 1, turn: .2*Math.sin(2*Math.PI*t), wag: .15*Math.sin(2*Math.PI*t) }), true]
 }

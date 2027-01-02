@@ -2,7 +2,7 @@ import { AnimationClip, Box3, BufferAttribute, BufferGeometry, Color, DataTextur
 import { coarse, details, hideSteps, edgesOf, spread } from './four-legs-skin.js'
 import { bump, clamp, ease, hairMaps, noise, painter, random, skinMaps } from './fur.js'
 import { solid } from './implicit.js'
-import { lithe, paces, resting, rigOf } from './four-legs-rig.js'
+import { lithe, resting, rigOf } from './four-legs-rig.js'
 import { material } from './materials.js'
 import { never } from './steps.js'
 
@@ -188,7 +188,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   const b = kind.bodyOf(o), which = kind.skinOf(o), look = coat === 'usual' ? b.coat : coat, colours = kind.coloursOf?.(coats[look], o) ?? coats[look], far = detail === 'distant', light = detail !== 'full'
   if (made && (made.detail !== detail || kind.skinOf({ ...o, ...made }) !== which)) throw RangeError(`Expected the skin of a ${which} in ${detail} detail`)
   const { position, normal, index, lists, from: starts, joints, weights } = made ?? (yield* skinFor(kind, b, which, detail, spent)), { parts, frame } = kind.partsOf(b, coarse(detail)), scale = .01*size, count = starts.length - 1
-  const rig = rigOf(b, frame, scale), T = b.build
+  const rig = rigOf(b, frame, scale, kind.lithe), T = b.build
   const survey = surveyor(b, frame), paint = painter(colours, kind.masks), rgb = new Float32Array(count*3), owner = new Array(count), places = new Array(count), dim = new Float32Array(count), bareAt = new Float32Array(count)
   const rim = new Color(colours.rim).toArray(), leather = new Color(colours.nose).toArray(), gum = new Color(0x7d4341).toArray(), pinna = new Color(colours.pinna ?? 0xb98472).toArray()
   const gumPart = parts.find(p => p.region === 'gum'), nosePart = parts.find(p => p.region === 'nose'), muzzlePart = parts.find(p => p.region === 'muzzle'), holePart = parts.find(p => p.hole), jawPart = nosePart?.shield && parts.find(p => p.region === 'jaw'), black = [.006, .004, .004]
@@ -768,6 +768,11 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
     low.curl += rests - lowest('all')
     for (const way of ['climb', 'held']) { rig.pose({ hips: way === 'held' ? 0 : 1, [way]: 1 }); low[way] += rests + (long > 1 ? long : 0) - lowest('whole') }
   }
+  if (kind.lithe) for (let i = 1; i < 8; i++) {
+    if (spent()) yield
+    rig.pose({ hips: 0, chest: 0, curl: i/8 })
+    low.roll[i] = Math.max(0, rests - lowest('all'))
+  }
   const tuft = yield* tufts()
   root.add(tuft)
   root.children.splice(root.children.indexOf(skin) + 1, 0, root.children.pop())
@@ -876,12 +881,13 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   if (o.motions === 'all') {
     // Each motion starts from a standing animal, whatever pose it is made in.
     for (const [name, [seconds, state]] of Object.entries(kind.motions)) {
-      const frames = Math.max(22, Math.round('strides' in state(0) ? 24 : 12*seconds)), times = [], turns = rig.order.map(() => []), places = []
+      const frames = Math.max(22, Math.round('strides' in state(0) ? 24 : ('wiggle' in state(0) ? 30 : 12)*seconds)), times = [], turns = rig.order.map(() => []), places = [], glides = { ShoulderLeft: [], ShoulderRight: [] }
       for (let f = 0; f <= frames; f++) {
         if (spent()) yield
         setPose({ ...moves, ...state(f/frames) })
         times.push(f/frames*seconds)
         rig.joints.Hips.position.toArray(places, 3*f)
+        for (const [name, list] of Object.entries(glides)) rig.joints[name].position.toArray(list, 3*f)
         rig.order.forEach((bone, i) => {
           const q = rig.joints[bone].quaternion, k = 4*(f - 1), last = turns[i]
           // The short way round from the frame before.
@@ -891,7 +897,9 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       }
       // A bone that keeps still needs one key.
       const tracks = rig.order.map((bone, i) => { const moved = turns[i].some((v, k) => Math.abs(v - turns[i][k % 4]) > 1e-5); return new QuaternionKeyframeTrack(bone + '.quaternion', moved ? times : [0], moved ? turns[i] : turns[i].slice(0, 4)) })
-      root.animations.push(new AnimationClip(name, seconds, [new VectorKeyframeTrack('Hips.position', times, places), ...tracks]))
+      // The shoulder blades glide over the ribs in a gait.
+      const slid = kind.lithe ? Object.entries(glides).map(([bone, list]) => { const moved = list.some((v, k) => Math.abs(v - list[k % 3]) > 1e-6); return new VectorKeyframeTrack(bone + '.position', moved ? times : [0], moved ? list : list.slice(0, 3)) }) : []
+      root.animations.push(new AnimationClip(name, seconds, [new VectorKeyframeTrack('Hips.position', times, places), ...slid, ...tracks]))
     }
     setPose()
   }
@@ -902,7 +910,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   return { root, joints: rig.joints, withers, nose: (out = new Vector3()) => { rig.joints.Head.updateWorldMatrix(true, false); return rig.joints.Head.localToWorld(out.copy(tip)) }, box(out = new Box3()) {
     bounds ??= boundsOf(root, rig.skeleton, meshes)
     return bounds(out)
-  }, setPose, ...kind.lithe && { stride: (run = 0) => mix(paces.walk, paces.run, run)*withers } }
+  }, setPose, ...kind.lithe && { stride: (run = 0) => rig.stride(run) } }
 }
 /** Linear colours as bytes with room for the dark ones: glTF reads COLOR_0 as linear. */
 function colour(list) {

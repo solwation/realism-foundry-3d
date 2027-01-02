@@ -5125,7 +5125,7 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 - **pose** is `standing`, `sitting`, `lying`, `sleeping` (rolled into a ring), `grooming`, `stalking`, `climbing` or `carried`.
   The climbing cat holds a wall at Z=0. The carried one hangs as if it sits in somebody's arms.
 - **collar**, **mouth** and **size** work as for the dog. **meshes** is `merged`, two draws, unless you ask for `parts` with a named mesh for each eye, lid and claw. A cat has no collar unless you ask for one.
-- **motions** set to `all` keeps sixteen clips in the GLB, for an engine that does not run this code.
+- **motions** set to `all` keeps eighteen clips in the GLB, for an engine that does not run this code.
 - **detail** is `full`, `light` for a phone or a cat across the room, or `distant` for one that is further than about
   seven metres away. A distant cat is always one draw without pictures, on the same skeleton as the others.
 
@@ -5149,7 +5149,7 @@ The sync module is `cat`. `cat(options)` returns `{ root, joints, setPose, withe
 import { cat, motions, standing } from './src/realism-foundry-3d/cat.js'
 const pet = cat({ breed: 'siamese', detail: 'light' })
 scene.add(pet.root)
-// Each frame, a cat that trots from a walk to a run:
+// Each frame, a cat that goes from a walk through a trot to a gallop:
 strides += metres / pet.stride(run)
 pet.root.position.z += metres
 pet.setPose({ run, strides })
@@ -5163,9 +5163,11 @@ pet.setPose({ ...standing, ...state(time / seconds % 1) })
 | Number | Meaning |
 | --- | --- |
 | `strides` | How many strides the cat has taken. Use it instead of `travel`. |
-| `run` | 0 walks and 1 gallops. `stride(run)` is the length of a stride in metres. |
+| `run` | 0 walks, .5 trots and 1 gallops. `stride(run)` is the length of a stride in metres. |
+| `veer` | How far the cat turns to its left in each stride, in radians. It bends round the turn and its paws stay put. |
 | `halt` | 1 stands still wherever `strides` is. Let it grow as the cat stops and shrink as it sets off. |
 | `crouch` | 1 is close to the ground |
+| `wiggle` | −1 to 1 shifts the hips to the side, as before a leap |
 | `tail` | −1 tucked to 1 straight up |
 | `wrap` | 1 lays the tail of a sitting cat round its paws |
 | `curl` | 1 rolls a lying cat into a ring. Set `hips` and `chest` to 0 first. |
@@ -5176,11 +5178,33 @@ pet.setPose({ ...standing, ...state(time / seconds % 1) })
 | `nod` | The head down, in radians. Negative looks up, as at a bird in a tree. |
 | `eat` | 1 bends the legs and the neck until the mouth is at the ground, standing or sitting |
 | `swat` | 1 stretches the left front paw ahead. The other three stand. |
-| `pounce` | 1 lifts the chest and both front paws. Move `root` up and ahead yourself. |
+| `pounce` | 1 lifts the chest and both front paws over stretched hind legs. Move `root` up and ahead yourself. |
 
-Blink with `eyes`. `motions` holds Walk, Run, Stalk, Climb, Tail up, Look around, Blink, Stretch, Sit, Groom,
+Blink with `eyes`. `motions` holds Walk, Trot, Run, Stalk, Turn, Climb, Tail up, Look around, Blink, Stretch, Sit, Groom,
 Eat, Swat, Pounce, Curl up, Sleep and Carried. Each is a length in seconds, the state at a moment from 0 to 1, and whether it loops.
 They stay in place, both here and as clips, so move the cat yourself.
+
+#### Gaits
+
+An adult shorthair covers these distances. Other cats take strides in proportion to the height of their shoulder joint.
+
+| | `run` | Stride | Time in `motions` | Speed | Front and hind paw on the ground |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Walk | 0 | 0.46 m | 0.78 s | 0.59 m/s | 60 % and 55 % |
+| Trot | .5 | 0.63 m | 0.44 s | 1.4 m/s | 42 % and 42 % |
+| Gallop | 1 | 1.05 m | 0.34 s | 3.1 m/s | 25 % and 25 % |
+
+A walking cat puts down its right hind foot, a fifth of a stride later the right front foot, and then the same on the left.
+Close to the ground that becomes a quarter of a stride, which spaces the four steps evenly. Cats change from a walk to a trot at about
+1 m/s, so let `run` begin to grow there. To walk round a bend, add `veer` radians to `root.rotation.y` and one stride ahead for each stride:
+
+```js
+strides += metres / pet.stride(run)
+root.rotation.y += veer * metres / pet.stride(run)
+root.position.x += Math.sin(root.rotation.y) * metres
+root.position.z += Math.cos(root.rotation.y) * metres
+pet.setPose({ run, strides, veer })
+```
 
 `nose()` gives the tip of the nose in the world, so that two cats can touch noses or a cat can sniff at a hand. `nose(out)`
 writes it into a vector of yours. Turn and nod the head first, then move `root` by what is left.
