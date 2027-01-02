@@ -1232,3 +1232,15 @@ test('the hood has a steady motor under non-repeating airflow', () => {
     assert.ok(dot / power > .2 && dot / power < .6)
   }
 })
+
+test('the induction hob whistles more softly than its low buzz', () => {
+  for (const seed of [1, 7, 13, 16]) {
+    const { channels: [x], rate } = sound('kitchen', { appliance: 'hob' }, seed)
+    let buzz = 0, whistle = 0
+    for (let at = 0; at < 20; at++) {
+      buzz += band(x, rate, at, 100, 100)
+      whistle += band(x, rate, at, 1180, 1180)
+    }
+    assert.ok(whistle > .15 * buzz && whistle < .7 * buzz)
+  }
+})
