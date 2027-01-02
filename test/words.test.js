@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { arrange } from '../site/settings.js'
 import { movingParts } from '../site/parts.js'
 import { animations } from '../site/playback.js'
-import { placeOf, sorts } from '../site/search.js'
+import { newest, placeOf, sorts } from '../site/search.js'
 import { states } from '../site/changelog.js'
 import { swedish } from '../site/swedish.js'
 import { choiceName, choiceWords, kindWords, nameOf, numbered, phrases, settingWords, speak, t } from '../site/words.js'
@@ -48,7 +48,7 @@ function written(html) {
 test('everything that the page and the code say has Swedish words', () => {
   const files = readdirSync('site').filter(name => name.endsWith('.js') && name !== 'words.js')
   const said = new Set([...files.flatMap(name => asked(source(name))), ...written(source('index.html').replace('{{release}}', 'Local build')), /<title>(.*)<\/title>/.exec(source('index.html'))[1].replace('&amp;', '&')])
-  const data = new Set([...Object.values(sorts), ...Object.values(states), ...Object.values(catalog.tags).flatMap(({ label, group }) => [label, group + '|tags']),
+  const data = new Set([...Object.values(sorts), newest, ...Object.values(states), ...Object.values(catalog.tags).flatMap(({ label, group }) => [label, group + '|tags']),
     ...recipes.flatMap(([kind, { parameters }]) => [...placeOf(kind), ...arrange(kind, parameters).map(([group]) => group + '|group')])])
   const lacking = [...said, ...data].filter(text => !phrases.has(text))
   assert.deepEqual(lacking, [], 'write the Swedish words in site/words.js')

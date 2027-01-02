@@ -68,7 +68,7 @@ import { studioLight } from './studio-light.js'
 import { segmentPanel } from './site/segments.js'
 import { computeCameraFrame, disposeObject } from './framing.js'
 import { createLibraryIndex } from './library.js'
-import { library as browser, readView, sorts, writeView } from './search.js'
+import { library as browser, newest, readView, sorts, writeView } from './search.js'
 import { arrange, swatchesOf, switchOf } from './site/settings.js'
 import { swedish } from './swedish.js'
 import { choiceName, kindName, language, nameOf, t } from './site/words.js'
@@ -1024,7 +1024,11 @@ $('copy').onclick = async () => {
   catch { $('copy').textContent = t('Select the JSON above to copy') }
 }
 
+const readHistory = priority => fetch(asset('./changelog.json'), { priority }).then(reply => reply.ok ? reply.json() : []).catch(() => [])
+
 async function start() {
+  // The library shows what is new first. A model does not wait for the history.
+  const early = ['', '#library'].includes(location.hash) ? readHistory('auto') : null
   const response = await fetch(asset('./catalog.json'))
   if (!response.ok) throw Error('Missing catalog')
   catalog = await response.json()
@@ -1269,7 +1273,8 @@ async function start() {
   function filter(step = false) {
     const view = { query: search.value, category, section, tags, sort: sort.value, animated: animatedOnly, recent: recent.value }
     const { found, counts, left, wide: all } = browse(view, entry => (!animatedOnly || hasAnimation(entry)) &&
-      (!recent.value || !releases.length || (recent.value === 'any' ? recently.has(entry) : recently.get(entry) === recent.value)))
+      (!recent.value || !releases.length || (recent.value === 'any' ? recently.has(entry) : recently.get(entry) === recent.value)), recently)
+    sort.options[0].text = t(search.value.trim() ? sorts.best : newest)
     filtered = found.map(lib.get)
     missing = left
     wide = all
@@ -1557,17 +1562,7 @@ async function start() {
   }
 
   window.addEventListener('popstate', event => navigate(event.state?.page))
-  const previous = resume()
-  await navigate(previous?.page)
-  if (previous && visit === 1 && !$('download').disabled) {
-    close = previous.close
-    frame()
-    camera.position.fromArray(previous.offset).multiplyScalar(controls.maxDistance).add(controls.target)
-    controls.update()
-  }
-  if (previous && visit === 1) $('scroll-panel').scrollTop = previous.scroll
-  // The history waits until the first model is up. The studio works without it.
-  const loaded = fetch(asset('./changelog.json'), { priority: 'low' }).then(reply => reply.ok ? reply.json() : []).catch(() => []).then(list => {
+  function showHistory(list) {
     releases = list
     changes = changelogDialog($('changelog'), releases, kindName)
     if (!releases.length) return
@@ -1581,7 +1576,21 @@ async function start() {
     if (recent.value) filter()
     else for (const button of $('saved').children) badge(button)
     if (kind && !$('download').disabled) showVersion()
-  })
+  }
+  const previous = resume()
+  let loaded = early?.then(showHistory)
+  // After a second the cards come in catalog order, and they stay in place when the history arrives.
+  if (loaded) await Promise.race([loaded, new Promise(done => setTimeout(done, 1000))])
+  await navigate(previous?.page)
+  if (previous && visit === 1 && !$('download').disabled) {
+    close = previous.close
+    frame()
+    camera.position.fromArray(previous.offset).multiplyScalar(controls.maxDistance).add(controls.target)
+    controls.update()
+  }
+  if (previous && visit === 1) $('scroll-panel').scrollTop = previous.scroll
+  // Otherwise the history waits until the first model is up. The studio works without it.
+  loaded ??= readHistory('low').then(showHistory)
   $('version').onclick = async () => {
     await loaded
     if (releases.length) {

@@ -86,6 +86,8 @@ async function run(browser, base) {
     const pageErrors = []
     page.on('pageerror', e => pageErrors.push(String(e)))
 
+    // Without history the cards come in catalog order, with the walnut clock second.
+    await page.route('**/changelog.json*', route => route.fulfill({ json: [] }))
     // Break one thumbnail to verify clean SVG fallback without broken image.
     let failWalnutGlb = true
     await page.route('**/thumbnails/walnut.webp*', route => route.fulfill({ status: 404 }))
@@ -169,6 +171,8 @@ async function run(browser, base) {
     const page = await context.newPage()
     const cdp = await context.newCDPSession(page)
     await cdp.send('Performance.enable')
+    // select() finds the page of a model by its place in the catalog.
+    await page.route('**/changelog.json*', route => route.fulfill({ json: [] }))
     await page.goto(base)
     await page.locator('#saved button').first().waitFor()
 

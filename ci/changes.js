@@ -50,7 +50,13 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   await page.reload()
   await page.waitForFunction(count => document.querySelectorAll('#saved button').length === count, Math.min(names('jug').length, DEFAULT_PAGE_SIZE))
   await page.click('#clear')
-  assert.deepEqual(await readPages(page, catalog.saved.length), catalog.saved.map(entry => entry.name))
+  // The clock and the jug both count as changed and keep the catalog's order.
+  const place = ({ kind }) => kind === 'bell' ? 0 : ['clock', 'jug'].includes(kind) ? 1 : 2
+  assert.deepEqual(await readPages(page, catalog.saved.length), [0, 1, 2].flatMap(n => catalog.saved.filter(entry => place(entry) === n)).map(({ name }) => name))
+  assert.equal(await page.locator('#sort option:checked').textContent(), 'New first')
+  await page.fill('#search', 'clock')
+  assert.equal(await page.locator('#sort option:checked').textContent(), 'Best match')
+  await page.fill('#search', '')
 
   // Foundry's own list, with the keyboard.
   await revealNavigation(page)
@@ -86,6 +92,20 @@ export async function checkChanges(browser, base, options, shoot = async () => {
   const [caption, tools] = await Promise.all(['.caption', '.stage-tools'].map(at => page.locator(at).boundingBox()))
   assert.ok(Math.abs(caption.y - tools.y) < 12 && caption.x + caption.width <= tools.x + 1, 'the name and version stand beside the tools')
   await page.context().close()
+
+  // A slow history only adds badges. The cards stay where they are until the next choice.
+  const slow = await (await browser.newContext(options)).newPage()
+  let arrive
+  const waiting = new Promise(done => { arrive = done })
+  await slow.route(/changelog\.json/, async route => { await waiting; await route.fulfill({ json: releases }) })
+  await slow.goto(base + '/#library')
+  await slow.locator('#saved button').first().waitFor()
+  const inCatalog = catalog.saved.map(({ name }) => name).slice(0, DEFAULT_PAGE_SIZE), shown = slow.locator('#saved button')
+  assert.deepEqual(await shown.allTextContents(), inCatalog)
+  arrive()
+  await slow.locator('[data-change]').first().waitFor({ state: 'attached' })
+  assert.deepEqual(await shown.allTextContents(), inCatalog, 'the cards do not move')
+  await slow.context().close()
 
   // A build without tags says so and has nothing else to show.
   const local = await (await browser.newContext(options)).newPage()

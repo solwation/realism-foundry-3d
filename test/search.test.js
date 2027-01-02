@@ -103,6 +103,16 @@ test('tags in a group widen, groups narrow, and the counts tell what a tag would
   assert.equal(shown({ sort: 'category' })[0], 'Bar mat and tools')
   assert.equal(library({ saved: [{ path: 'x' }] })({ sort: 'name' }).found.length, 1, 'an older catalog has no tags')
 })
+test('without words the new come first, then the changed, then the rest', () => {
+  const saved = [{ name: 'Old' }, { name: 'Changed' }, { name: 'New' }, { name: 'Old too' }, { name: 'Added' }, { name: 'New too' }]
+  const states = new Map([[saved[1], 'changed'], [saved[2], 'new'], [saved[4], 'added'], [saved[5], 'new']])
+  const list = view => library({ saved })(view, undefined, states).found.map(({ name }) => name)
+  assert.deepEqual(list({}), ['New', 'New too', 'Changed', 'Added', 'Old', 'Old too'])
+  assert.deepEqual(list({ query: 'old' }), ['Old', 'Old too'])
+  assert.deepEqual(list({ query: 'new too' }), ['New too'])
+  assert.deepEqual(list({ sort: 'name' }), ['Added', 'Changed', 'New', 'New too', 'Old', 'Old too'])
+  assert.deepEqual(library({ saved })({}).found, saved, 'no history, no change')
+})
 test('an address keeps the view and nothing unknown', () => {
   const view = { query: 'räksmörgås & co', category: 'Bar', section: 'Bar tools', tags: ['steel', 'cocktail'], sort: 'name', animated: true, recent: 'added' }
   const url = writeView('https://example.test/a/?studioBuild=1#library', view)

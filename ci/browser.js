@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { catalog, choicesOf, studioPart } from './cases.js'
 import { readPages } from './library-pages.js'
 import { DEFAULT_PAGE_SIZE } from '../site/library.js'
+import { recentState } from '../site/changelog.js'
 import { checkSharing } from './sharing.js'
 import { checkPan, pan } from './pan.js'
 import { checkChanges } from './changes.js'
@@ -260,9 +261,11 @@ async function check(browser, base, view) {
     await page.locator('#saved button').first().waitFor()
     await page.waitForFunction(() => document.getElementById('stage').getAttribute('aria-busy') === 'false')
     assert.equal(initialGlbs.length, 0, 'library browse must make zero .glb requests before selection')
-    const everything = catalog.saved.map(entry => entry.name)
+    const releases = await (await fetch(new URL('/changelog.json', base))).json()
+    const rank = entry => ['new', 'added', 'changed'].indexOf(recentState(releases, entry))
+    const ordered = [...catalog.saved.filter(e => rank(e) === 0), ...catalog.saved.filter(e => rank(e) > 0), ...catalog.saved.filter(e => rank(e) < 0)], everything = ordered.map(entry => entry.name)
     const allCards = () => readPages(page, everything.length)
-    assert.deepEqual(await allCards(), everything, 'every page follows the catalog order')
+    assert.deepEqual(await allCards(), everything, 'the new come first, then the changed, then the rest in catalog order')
     assert.equal(initialGlbs.length, 0, 'paging must not load a model')
     const showBrowse = async () => {
       if (await page.locator('#back-to-library').isVisible()) await page.click('#back-to-library')
@@ -520,7 +523,7 @@ async function check(browser, base, view) {
     await page.fill('#search', 'zzzz')
     assert.match(await page.textContent('#matches'), /No models match “zzzz”/)
     await page.click('#clear')
-    assert.deepEqual(await allCards(), everything, 'clearing restores the catalog order')
+    assert.deepEqual(await allCards(), everything, 'clearing restores the order')
     assert(await page.isHidden('#clear'))
     await page.fill('#search', 'beagle')
     await page.keyboard.press('Tab')
@@ -584,7 +587,7 @@ async function check(browser, base, view) {
     assert.equal(await item.getAttribute('aria-pressed'), 'true')
     await page.click('#category-chips button:first-child')
     lap('library')
-    for (const [i, { name }] of catalog.saved.entries()) {
+    for (const [i, { name }] of ordered.entries()) {
       step = 'saved ' + name
       await showBrowse()
       const slot = i % DEFAULT_PAGE_SIZE
@@ -594,7 +597,7 @@ async function check(browser, base, view) {
       await card.click()
       await page.waitForFunction(expected => document.getElementById('title').textContent === expected && !document.getElementById('download').disabled, name)
       assert.equal(await page.locator('#title').textContent(), name)
-      await visible(catalog.saved[i].kind === 'bell')
+      await visible(ordered[i].kind === 'bell')
       await download()
     }
     await shoot('library')

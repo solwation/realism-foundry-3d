@@ -175,7 +175,9 @@ the preview and link keep the last valid model. Camera position and zoom stay
 local. With a photo skin, choose **Remove photo skin** to enable sharing.
 Links never include photos, their filenames or photo-derived textures.
 
-The library keeps its search, category, tags and sorting in the address, for
+The library opens with the models that are new in the last ten releases, then the
+changed ones, then the rest. A search puts the closest match first.
+It keeps its search, category, tags and sorting in the address, for
 example `?q=clock&tags=walnut&sort=name#library`. Share such an address
 with `#library` at the end to open the list. After a model is chosen the address
 ends with that model instead, and opens it first. **Copy link** shares only the model.

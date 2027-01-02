@@ -78,6 +78,7 @@ Grid view = Visa som kort
 Compact list = Lista
 List view = Visa som lista
 Sort by = Sortera efter
+New first = Nya först
 Animated = Kan röra sig
 Recent changes = Senaste ändringar
 New and old = Nya och gamla
