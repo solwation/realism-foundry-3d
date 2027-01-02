@@ -27,6 +27,16 @@ test('bell stands on its felt at the stated size, with the point to press on top
   }
 })
 
+test('the light foot meets the felt along its entire bottom edge', () => {
+  for (const segments of [24, 96, 144, 256]) {
+    const { root } = bell({ detail: 'light', segments })
+    const rim = name => points(root, name).filter(p => p.y === 0 && p.length() > 0)
+    const felt = rim('Felt')
+    assert.ok(felt.length > 0)
+    assert.deepEqual(rim('Foot'), felt)
+  }
+})
+
 test('the button goes down its whole way and stops above the collar', () => {
   for (const variant of variants) for (const [diameter, travel] of [[.084, .0045], [.06, .006], [.14, .002]]) {
     const { root, button, press } = bell({ ...variant, diameter, travel }), rest = highest(points(root, 'Button'))

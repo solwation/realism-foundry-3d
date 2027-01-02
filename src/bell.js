@@ -76,14 +76,16 @@ export function bell(options = {}) {
   felt.name = 'felt'
 
   // Felt under the foot, and in the dark on top of it.
+  // The light pad has no side wall. Bring the foot down to its edge.
+  const padEdge = [.0411, 0]
   const floor = light ? [.0388, .0124] : [.0385, .0108]
   add('Felt', [
-    lathe(light ? [[0, 0, 0, -1], [.0411, 0, 0, -1]] : [[0, 0, 0, -1], [.037, 0, 0, -1], [.037, 0, 1, 0], [.037, PAD + .0002, 1, 0]]),
+    lathe(light ? [[0, 0, 0, -1], [...padEdge, 0, -1]] : [[0, 0, 0, -1], [.037, 0, 0, -1], [.037, 0, 1, 0], [.037, PAD + .0002, 1, 0]]),
     lathe(dark([[...floor, 0, 1], [0, floor[1], 0, 1]], .12))
   ], felt)
   add('Foot', [lathe([
     ...light ? [] : [[.034, PAD, 0, -1]],
-    ...light ? [[.0412, PAD, .9, -.45]] : arc(.0408, PAD + .0012, .0012, -HALF, 0, steps(4, 1)),
+    ...light ? [[...padEdge, .9, -.45]] : arc(.0408, PAD + .0012, .0012, -HALF, 0, steps(4, 1)),
     ...arc(.0395, .008, .0025, 0, HALF, steps(6, 1)), ...light ? [] : [[.038, .0105, 0, 1]]
   ])], base)
 
