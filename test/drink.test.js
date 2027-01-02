@@ -177,6 +177,33 @@ test('pieces of ice lie tumbled and clear of each other, from a full glass to an
   }
 })
 
+test('bubbles are small and take the colour of the drink, so they go out in a stout', () => {
+  const look = colour => {
+    const { geometry } = drink({ glass: 'lager', colour, fizz: 1 }).root.getObjectByName('Bubbles'), c = geometry.attributes.color, sum = [0, 0, 0]
+    for (let i = 0; i < c.count; i++) for (let k = 0; k < 3; k++) sum[k] += c.array[i * c.itemSize + k] / c.count
+    return sum
+  }
+  const bright = ([r, g, b]) => .3 * r + .6 * g + .1 * b, lager = look('#e0a11b'), water = look('#eef3f2')
+  assert.ok(lager[0] > 2 * lager[2], 'golden in a lager')
+  assert.ok(water[2] > .7 * water[0], 'white in water')
+  assert.ok(bright(look('#140703')) < .15 * bright(lager), 'dark in a stout')
+  // The live shader follows the same rule.
+  const source = readFileSync(new URL('../src/drink-look.js', import.meta.url), 'utf8')
+  assert.match(source, /vec3 drinkGleam\(vec3 light, float rim\) \{ return light \* exp\(-drinkTake/)
+})
+
+test('a head of beer is tinted by the beer at its foot and plain above', () => {
+  const cap = drink({ glass: 'lager', colour: '#e0a11b', foam: .02 }).root.getObjectByName('Foam'), { position, color } = cap.geometry.attributes
+  assert.equal(color.itemSize, 3)
+  let low = Infinity
+  for (let i = 0; i < position.count; i++) low = Math.min(low, position.getY(i))
+  for (let i = 0; i < position.count; i++) {
+    const h = position.getY(i) - low
+    if (h > .006) assert.deepEqual([color.getX(i), color.getY(i), color.getZ(i)], [1, 1, 1])
+    if (h < .0002) assert.ok(color.getZ(i) < .8 && color.getX(i) > color.getZ(i) + .1)
+  }
+})
+
 test('the still ice is clear: cloudy in the middle, and without a pale frame', () => {
   for (const colour of ['#dce6e2', '#a8500a', '#2a0f05']) {
     const { data, width } = drink({ glass: 'tumbler', colour, top: 'none', ice: 1 }).root.getObjectByName('Ice core 1').material.map.image

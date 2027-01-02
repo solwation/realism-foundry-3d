@@ -268,19 +268,25 @@ await preview(names, async (browser, base, name) => {
 async function drink({ T, gpu, drawn, difference }) {
   const { drink } = await import('/src/drink.js'), { place, wallAt, wallTable } = await import('/src/drink-look.js'), { GLASS_SHAPES, innerRadius, rimOf } = await import('/src/glass.js')
   const columns = 400, lines = 240, rows = []
-  // A nitro surge half gone: clear at the foot and pale under the head. A rush only adds bubbles.
+  // A nitro surge half gone: clear at the foot and pale under the head. A rush only adds bubbles,
+  // which show in a pale beer and hardly in a stout.
   for (const detail of ['full', 'light']) {
     const { root, level, live } = drink({ colour: '#1a0a05', fizz: .1 }), update = live({ detail }), box = new T.Group(), lamp = new T.AmbientLight(0xffffff, 3)
     box.position.y = -level / 2
     box.add(root)
     const seen = state => { update(1, { tilt: [0, 0], ...state }); return gpu([box, lamp], .0006) }
     const line = (data, y) => { let sum = 0; const j = Math.round((y - level / 2) / .0006 + lines / 2); for (let i = 160; i < 240; i++) for (let k = 0; k < 3; k++) sum += data[4 * (j * columns + i) + k]; return sum / 240 }
-    const still = seen({}), half = seen({ surge: .5 }), rush = seen({ rush: 1 })
+    const still = seen({}), half = seen({ surge: .5 }), faint = difference(still, seen({ rush: 1 }))
     if (!drawn(still)) throw Error('Nothing drawn')
     rows.push([`no surge ${detail}`, difference(still, seen({ surge: 0, rush: 0 })), 1e-6])
     rows.push([`foot of a surge ${detail}`, Math.abs(line(half, level * .12) - line(still, level * .12)), .02])
     rows.push([`top of a surge ${detail}, paler by`, .1 / Math.max(1e-6, line(half, level * .85) - line(still, level * .85)), 1])
-    rows.push([`bubbles of a rush ${detail}`, .005 / Math.max(1e-6, difference(still, rush)), 1])
+    const pale = drink({ colour: '#e0a11b', fizz: .1 }), turn = pale.live({ detail })
+    box.remove(root)
+    box.add(pale.root)
+    const bare = (turn(1, { tilt: [0, 0] }), gpu([box, lamp], .0006)), full = (turn(1, { tilt: [0, 0], rush: 1 }), gpu([box, lamp], .0006)), clear = difference(bare, full)
+    rows.push([`bubbles of a rush ${detail}`, .005 / Math.max(1e-6, clear), 1])
+    rows.push([`bubbles in a stout ${detail}, share of those in a pale beer`, faint / Math.max(1e-6, clear), .2])
     // With only ambient light the short side path is paler. A lamp
     // directly behind the glass must still brighten its centre.
     for (const [glass, colour] of [['beerMug', '#e4a826'], ['tumbler', '#a8500a']]) {

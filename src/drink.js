@@ -593,7 +593,7 @@ export function drink(options = {}) {
     skin = (x, z) => { const r = hypot(x, z); return over(min(1, r / R), r ? [x / r, z / r] : [0, 1]) }
     const around = max(1, round(TAU * R / FOAM_TILE)), side = light ? 3 : 6, ring = light ? 9 : 22
     const sides = Array.from({ length: side + 1 }, (_, j) => (angle, way) => {
-      const v = j / side, h = v * over(1, way)
+      const v = (j / side) ** (top === 'head' ? 1.6 : 1), h = v * over(1, way)
       // Cream sinks into the coffee a little here and there.
       return [1, cream && !cavity.cup ? 1.0016 : 1, v ? h : cream ? -.0007 * (1 + .6 * sin(3 * angle + 1) + .4 * sin(7 * angle)) : 0]
     })
@@ -601,8 +601,11 @@ export function drink(options = {}) {
     const flat = coffee ? (p, u, spot, way) => [.5 + .5 * p[1] * way[0], .5 - .5 * p[1] * way[1]] : (p, u, spot) => [spot[0] / FOAM_TILE, spot[2] / FOAM_TILE]
     const wall = coffee ? (p, u, spot, way) => [.5 + .497 * way[0], .5 - .497 * way[1]] : (p, u, spot) => [u * around, spot[1] / FOAM_TILE]
     const maps = coffee ? coffeeTextures(coffeeSize, top, froth) : foamTextures(size, cream ? 0 : round(coarse * 4) / 4)
-    const coat = new MeshPhysicalMaterial({ name: 'Foam', color: coffee ? 0xffffff : froth, ...cream ? {} : { map: maps.map }, normalMap: maps.normalMap, normalScale: relief(cream ? .12 : coffee ? .35 : .55), roughness: TOPS[top].roughness })
-    cap = new Mesh(join([sheet(cavity, state, sides, { uv: wall, grain: coffee ? -1 : 0 }), sheet(cavity, state, curve.map(q => (angle, way) => [1, q, over(q, way)]), { uv: flat, grain: coffee ? -1 : 1 })]), coat)
+    // The beer shows through the last millimetres of its head.
+    const wet = top !== 'head' || cavity.cup ? null : body.clone().lerp(new Color(1, 1, 1), .35).toArray(), white = [1, 1, 1]
+    const coat = new MeshPhysicalMaterial({ name: 'Foam', color: coffee ? 0xffffff : froth, vertexColors: !!wet, ...cream ? {} : { map: maps.map }, normalMap: maps.normalMap, normalScale: relief(cream ? .12 : coffee ? .35 : .12), roughness: TOPS[top].roughness })
+    const shade = wet && (([, , h]) => { const k = .75 * (1 - smooth(h, 0, .0032)); return white.map((one, i) => mix(one, wet[i], k)) })
+    cap = new Mesh(join([sheet(cavity, state, sides, { uv: wall, grain: coffee ? -1 : 0, shade }), sheet(cavity, state, curve.map(q => (angle, way) => [1, q, over(q, way)]), { uv: flat, grain: coffee ? -1 : 1, shade: wet && (() => white) })], 3), coat)
     cap.name = { crema: 'Crema', cream: 'Cream', head: 'Foam' }[top] ?? 'Milk foam'
     root.add(cap)
   }
@@ -628,14 +631,16 @@ export function drink(options = {}) {
   let streams = null
   if (fizz > 0 && !cavity.cup && haze < .9) {
     const lanes = max(1, round(34 * fizz)), each = light ? 4 : 9
+    // A bubble shows light that came through the drink, as in `drinkGleam`.
+    const gone = absorption(tint), gleam = new Color(...gone.map(k => Math.exp(-.045 * k))).getHex()
     streams = piece('Bubbles', beads(lanes * each, (i, r) => {
       const lane = i % lanes, a = TAU * ((lane * .618034) % 1) + .02 * random()
       const y = floor + span * clamp((Math.floor(i / lanes) + random()) / each, .06, .97)
       // Leave space for the bubble on both slopes and inside the polygon between columns.
       const room = min(radius(y - r), radius(y), radius(y + r)) * cos(PI / columns) - r
       const q = max(0, room) * (.35 + .6 * ((lane * .37) % 1))
-      return { at: new Vector3(sin(a) * q, y, cos(a) * q), whole: true, hue: froth }
-    }, () => min(.025 * span, bead * (.00023 + .0004 * random()))), new MeshStandardMaterial({ name: 'Bubbles', vertexColors: true, roughness: .63 }))
+      return { at: new Vector3(sin(a) * q, y, cos(a) * q), whole: true, hue: gleam }
+    }, () => min(.025 * span, bead * (.00014 + .00026 * random() ** 2))), new MeshStandardMaterial({ name: 'Bubbles', vertexColors: true, roughness: .63 }))
     root.add(streams)
   }
 
@@ -839,6 +844,9 @@ export function drink(options = {}) {
     vec3 drinkOn = vDrinkAt - drinkN * 3e-5;
     float drinkBack = pow(1. - clamp(-dot(drinkIn, drinkN), 0., 1.), 5.);
     vec3 sky = drinkRoom(vec3(0., 1., 0.), 1.), behind;
+    #ifdef DRINK_FIZZ
+      drinkFine = length(fwidth(vDrinkAt));
+    #endif
     vec3 drinkSeen = drinkLight(drinkOn, dot(drinkWay, drinkWay) > .1 ? drinkWay : drinkIn, sky, behind) * (1. - (vDrinkPart.x > .9999 ? .02 + .98 * drinkBack : .3 * drinkBack));
     #ifndef DRINK_CUP
       // The short chord at a grazing angle lets more backlight through.
@@ -859,7 +867,7 @@ export function drink(options = {}) {
     }
     #ifdef DRINK_FIZZ
       vec2 drinkNear = vDrinkPart.x < .9999 ? drinkBubble(vDrinkAt) : vec2(0.);
-      ${liquidCoat.transparent ? 'diffuseColor.a = mix(diffuseColor.a, 1., drinkNear.x);\n      ' : ''}drinkSeen = mix(drinkSeen, drinkSeen * .55 + max(sky, .8 * drinkAdapt(sky)) * (.25 + .9 * drinkNear.y * drinkNear.y), .95 * drinkNear.x);
+      ${liquidCoat.transparent ? 'diffuseColor.a = mix(diffuseColor.a, 1., drinkNear.x);\n      ' : ''}drinkSeen = mix(drinkSeen, drinkSeen * mix(.75, 1.1, drinkSurge) + drinkGleam(max(sky, .8 * drinkAdapt(sky)), drinkNear.y), .9 * drinkNear.x);
     #endif
     totalEmissiveRadiance += drinkSeen * (1. - drinkHaze.x);
   }`])

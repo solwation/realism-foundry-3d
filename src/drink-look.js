@@ -85,8 +85,8 @@ export const foamTextures = (size, coarse) => once(`foam ${size} ${coarse}`, () 
   const { height, own } = bubbles(size, round(size * size / 16 * (1.3 - .4 * coarse)), t => max(1.05, px * mix(.085, largest, (1 - t) ** (26 - 10 * coarse))), random)
   const data = new Uint8Array(size * size * 4)
   for (let i = 0; i < height.length; i++) {
-    // Light is lost in the gaps, and one sees a little way into the largest bubbles.
-    const h = height[i] / px, shade = own[i] ? .955 + .045 * own[i] - .1 * smooth(h, .16, .7) : .87
+    // Against the glass a head is almost even. One sees a little way into the largest bubbles, so they are darker.
+    const h = height[i] / px, shade = own[i] ? .97 + .03 * own[i] - .13 * smooth(h, .16, .5) : .94
     data.set([255 * shade, 255 * shade * mix(.985, 1, shade), 255 * shade * mix(.95, 1, shade), 255], 4 * i)
   }
   return { map: texture('foam', size, size, data, { colour: true }), normalMap: normals('foam relief', size, height.map(h => px * .5 * (1 - exp(-h / px / .5))), .6) }
@@ -419,16 +419,23 @@ float drinkCloud(int i, vec3 q, vec3 s, vec2 at) {
   return clamp(core + .3 * (1. - smoothstep(0., .035, crack)) * (1. - smoothstep(.3, 1., near)), 0., .8);
 }
 #ifdef DRINK_FIZZ
-// Streams of bubbles along the wall, each at its own speed: how much of one is here, and how near its edge.
+// Bubbles along the wall: how much of one is here, and how near its edge. One lane in four is a string that leaves a
+// speck on the glass, the others make a loose curtain with gaps. \`drinkFine\` is the width of a pixel, which a small bubble
+// is spread over, so that it does not flicker from afar.
+float drinkFine = .0002;
 vec2 drinkBubble(vec3 p) {
-  float lanes = 46., x = (atan(p.x, p.z) / 6.28318 + .5) * lanes, lane = floor(x), own = drinkHash(vec2(lane, 3.));
-  float share = step(1. - max(drinkHaze.z, drinkRush), fract(own * 7.13)), R = length(p.xz);
-  float gap = mix(.0045, .012, own) , y = (p.y - (.022 + .034 * own) * drinkTime) / gap + own, seed = drinkHash(vec2(lane, floor(y)));
-  float size = drinkHaze.w * (.0002 + .00034 * seed) * (.6 + .6 * clamp((p.y - drinkSpan.x) / .1, 0., 1.));
-  vec2 off = vec2((fract(x) - .5 - .5 * (seed - .5) * .5) * 6.28318 * R / lanes, (fract(y) - .5 + .6 * (seed - .5)) * gap);
-  float d = length(off) / size;
-  return vec2(share * (1. - smoothstep(.85, 1.05, d)) * step(p.y, drinkSurface.x + dot(drinkSurface.yz, p.xz) - .0008), d);
+  float lanes = 64., x = (atan(p.x, p.z) / 6.28318 + .5) * lanes, lane = floor(x), own = drinkHash(vec2(lane, 3.));
+  float share = step(1. - max(drinkHaze.z, drinkRush), fract(own * 7.13)), R = length(p.xz), curtain = step(.26, fract(own * 3.71));
+  float gap = mix(.0036, .0085, own) , y = (p.y - (.022 + .034 * own) * drinkTime) / gap + own, seed = drinkHash(vec2(lane, floor(y)));
+  float spare = fract(seed * 17.3), from = drinkSpan.x + .5 * (drinkSurface.x - drinkSpan.x) * pow(fract(own * 5.37), 2.);
+  float size = drinkHaze.w * (.00012 + .00022 * seed * seed) * (.7 + .5 * clamp((p.y - drinkSpan.x) / .1, 0., 1.)), wide = max(size, .7 * drinkFine);
+  vec2 off = vec2((fract(x) - .5 - mix(.1, .7, curtain) * (spare - .5)) * 6.28318 * R / lanes, (fract(y) - .5 + .6 * (seed - .5)) * gap);
+  float d = length(off) / wide, soft = clamp(.5 * drinkFine / wide, .1, .6);
+  share *= step(.42 * curtain, fract(seed * 9.7)) * step(from, p.y) * step(p.y, drinkSurface.x + dot(drinkSurface.yz, p.xz) - .0006);
+  return vec2(share * (size * size) / (wide * wide) * (1. - smoothstep(1. - soft, 1. + soft, d)), min(d, 1.));
 }
+// What a bubble shows is light that came through the drink. So it is golden in a lager and goes out in a stout.
+vec3 drinkGleam(vec3 light, float rim) { return light * exp(-drinkTake * .045) * (.3 + .9 * rim * rim) * (1. - .6 * drinkHaze.x); }
 #endif
 // An eye gets used to a dim room and to a bright one, and to the colour of its lamps, so a drink is neither dull in the
 // first nor washed out in the second.
@@ -499,8 +506,8 @@ vec3 drinkLight(vec3 p, vec3 r, vec3 sky, out vec3 rear) {
     #ifdef DRINK_FIZZ
       if (leaves == 0) {
         vec2 bead = drinkBubble(p);
-        seen += pass * bead.x * max(sky, .8 * drinkAdapt(sky)) * (.2 + .6 * bead.y * bead.y);
-        pass *= 1. - .6 * bead.x;
+        seen += pass * bead.x * .7 * drinkGleam(max(sky, .8 * drinkAdapt(sky)), bead.y);
+        pass *= 1. - .5 * bead.x;
       }
     #endif
     vec3 on = refract(r, -n, ${INDEX.toFixed(3)});

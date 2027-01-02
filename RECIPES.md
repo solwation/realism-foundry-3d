@@ -2405,9 +2405,9 @@ npm run make -- drink irish.glb '{"glass":"irish","colour":"#1a0a05","top":"crea
 | haze | 0 | 0–1 | From clear to cloudy |
 | volume | none | 60–1000 | Millilitres served. Scales the glass so that they fit with their foam, and fills it to there, as `pourGlassFor` does. For a glass, in place of `height`. |
 | fill | 1 | 0.05–1 | Share of the usual level, foam included |
-| fizz, bead | 0.5, 1 | 0–1, 0.5–2 | How many bubbles, and how large. In the live look bubbles also make a pale drink shine. |
+| fizz, bead | 0.5, 1 | 0–1, 0.5–2 | How many bubbles, and how large. They take the colour of the drink: golden in a lager, white in soda and hardly seen in a stout. In the live look bubbles also make a pale drink shine. |
 | top | head | none, ring, head, crema, milk, heart, tulip, rosetta, cream | `ring` is a few bubbles along the glass. The last five but `cream` are for coffee, with a pattern in the milk. |
-| foam, foamColour | from `top` | 0–0.04, `#rrggbb` | Its thickness and colour |
+| foam, foamColour | from `top` | 0–0.04, `#rrggbb` | Its thickness and colour. A porter has a tan head, such as `#d9b98a`. |
 | coarse | 0.4 | 0–1 | From fine, even foam to large bubbles |
 | age | 0 | integer 0–600 | Seconds that a `head` has stood. It sinks to 40% at the least and leaves lacing on the glass. |
 | ice, iceSize | 0, 0.025 | 0–5, 0.015–0.045 | Blocks of ice. The uppermost float nearly flat, those below lean against the wall. Two abreast need `iceSize` under .4 of the inner width: .022 in a highball. A RangeError says when they do not fit. |
@@ -2501,9 +2501,9 @@ static details. The live shader has no extra geometry for the waterline.
 
 | Saved recipe | Triangles | GLB bytes | Build ms |
 | --- | ---: | ---: | ---: |
-| Beer | 9,032 / 23,740 | 298,316 / 855,616 | 16.6 / 30.5 |
+| Beer | 9,032 / 23,740 | 305,444 / 888,216 | 16.6 / 30.5 |
 | Whisky on ice | 5,960 / 14,864 | 146,296 / 326,044 | 6.9 / 10.8 |
-| Long drink with lime | 10,408 / 26,172 | 286,592 / 676,712 | 9.0 / 20.5 |
+| Long drink with lime | 10,408 / 26,172 | 286,608 / 676,724 | 9.0 / 20.5 |
 | Irish coffee | 8,288 / 20,384 | 238,448 / 630,328 | 6.1 / 18.8 |
 
 `sloshing()`, `headLeft(seconds, coarse)` and `dewed(seconds)` give the motion and the ageing
