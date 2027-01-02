@@ -110,21 +110,28 @@ export function clock({ diameter = .32, depth = .04, rim = 'brass', face = 'porc
 
 // One texel per lathe row. At the side of a thick base a ray crosses a chord,
 // at the underside it crosses the floor. Above the floor it crosses two walls.
+// From the top of a foot it goes down to the table.
 // Heights in a stemmed shape include the whole stem, so cap by local diameter.
 function glassDepth(geometry, profile, scale) {
   const { points } = geometry.parameters, rows = points.length
   const { normal, uv } = geometry.attributes, rim = rimOf(profile), wall = profile.wall ?? 2
+  const plates = []
   const paths = points.map(({ x, y }, i) => {
-    const radius = x / scale, height = y / scale, upright = Math.abs(normal.getY(i))
-    const across = Math.max(2 * radius, wall)
-    const solid = across + (Math.min(profile.floor, 12) - across) * upright
+    const radius = x / scale, height = y / scale, up = normal.getY(i), upright = Math.abs(up)
+    const across = Math.max(2 * radius, wall), foot = up > 0 && height < profile.floor - .5
+    const solid = across + (Math.min(foot ? height : profile.floor, 12) - across) * upright
+    plates[i] = foot ? MathUtils.smoothstep(up, .85, .97) : 0
     const base = 1 - MathUtils.smoothstep(height, profile.floor - .5, profile.floor + wall)
     const roll = MathUtils.smoothstep(height, rim, rim + .8)
     return MathUtils.lerp(2 * wall + .4 * radius * roll, solid, base)
   })
   const depth = Math.max(...paths)
   const data = new Uint8Array(4 * rows).fill(255)
-  for (let i = 0; i < rows; i++) data[4*i + 1] = Math.round(255 * paths[i] / depth)
+  for (let i = 0; i < rows; i++) {
+    // Red is 0 on a flat foot, for the shader. glTF reads the thickness from green alone.
+    data[4*i] = Math.round(255 * (1 - plates[i]))
+    data[4*i + 1] = Math.round(255 * paths[i] / depth)
+  }
   // Sample the centre of each texel, including both ends of the profile.
   for (let i = 0; i < uv.count; i++) uv.setY(i, (i % rows + .5) / rows)
   const map = new DataTexture(data, 1, rows)
@@ -135,6 +142,7 @@ function glassDepth(geometry, profile, scale) {
 
 // A second interface returns the surroundings through the first surface.
 // A hollow bowl has a narrower band of internal reflection than a solid rod.
+// A flat foot has none: light leaves it in the direction it came, and only its rim is dark.
 // Use the environment that lit the front, so the second reflection follows an orbit.
 function insideReflection(shader) {
   shader.uniforms.glassWall = { value: this.userData.glassWall }
@@ -142,14 +150,15 @@ function insideReflection(shader) {
     #if defined(USE_TRANSMISSION) && defined(USE_ENVMAP)
       vec3 eye = isOrthographic ? vec3(0., 0., 1.) : normalize(vViewPosition);
       float incidence = abs(dot(eye, normal));
-      float solid = 1.;
+      float solid = 1., bent = 1.;
       #ifdef USE_THICKNESSMAP
+        bent = texture2D(thicknessMap, vThicknessMapUv).r;
         solid = smoothstep(2.2 * glassWall, 3.6 * glassWall, material.thickness);
       #endif
       vec3 back = normalize((2. * incidence + .16) * eye - normal);
       vec3 returned = getIBLRadiance(eye, back, .06);
-      float edge = 1. - smoothstep(.18, mix(.46, .88, solid), incidence);
-      float band = 1. - smoothstep(.015, .07, abs(incidence - mix(.43, .76, solid)));
+      float edge = bent * (1. - smoothstep(.18, mix(.46, .88, solid), incidence));
+      float band = bent * (1. - smoothstep(.015, .07, abs(incidence - mix(.43, .76, solid))));
       totalDiffuse *= (1. - .96 * edge) * (1. - .72 * band);
       totalDiffuse += returned * (.012 + .06 * edge + .016 * solid);
     #endif`)

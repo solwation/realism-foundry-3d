@@ -104,11 +104,11 @@ export const GLASS_SHAPES: Readonly<Record<GlassId, GlassShape & { hold: GlassHo
   },
   // Old fashioned glass with a base as thick as a finger, and a tall one for long drinks.
   tumbler: {
-    outer: [[35.6, 0], [37.1, 0.5], [37.9, 1.8], [38.2, 5], [39.8, 48], [41.5, 96]],
+    outer: [[35.6, 0], [37.1, 0.5], [37.9, 1.8], [38.2, 5], [38.44, 11.5], [38.53, 13.8], [39.8, 48], [41.5, 96]],
     floor: 12, wall: 1.8, round: 6, flat: 28, full: 58, hold: { part: 'wall', at: 44, from: 4, to: 90 },
   },
   highball: {
-    outer: [[27.8, 0], [29.1, 0.5], [29.9, 1.7], [30.1, 5], [31.5, 78], [33, 152]],
+    outer: [[27.8, 0], [29.1, 0.5], [29.9, 1.7], [30.1, 5], [30.19, 9.5], [30.22, 11.5], [31.5, 78], [33, 152]],
     floor: 10, wall: 1.5, round: 6, flat: 21, full: 126, hold: { part: 'wall', at: 70, from: 4, to: 146 },
   },
   // Neat spirits: a low, solid foot and a bowl that narrows to gather the aromas.
@@ -118,12 +118,12 @@ export const GLASS_SHAPES: Readonly<Record<GlassId, GlassShape & { hold: GlassHo
   },
   // Holds 4 cl with a finger's breadth to the rim, on a thick base.
   shot: {
-    outer: [[17.3, 0], [18.6, 0.5], [19.4, 1.7], [19.7, 5], [21.6, 31], [24, 58]],
+    outer: [[17.3, 0], [18.6, 0.5], [19.4, 1.7], [19.7, 5], [20.25, 12.5], [20.45, 15.2], [21.6, 31], [24, 58]],
     floor: 13, wall: 2.2, round: 5, flat: 11, full: 48, hold: { part: 'wall', at: 34, from: 4, to: 52 },
   },
   // Heavy mixing glass, with room for a strainer spring below the rolled rim.
   mixing: {
-    outer: [[41, 0], [42.4, .7], [43, 2], [43, 11], [42.6, 13], [42.6, 14], [43, 17], [43, 135], [43.2, 142], [44, 145], [45, 147]],
+    outer: [[41, 0], [42.4, .7], [43, 2], [43, 11], [42.6, 13], [42.6, 14], [43, 18], [43, 135], [43.2, 142], [44, 145], [45, 147]],
     wall: 3.5, floor: 14, round: 4, flat: 36, full: 125, hold: { part: 'wall', at: 62, from: 12, to: 125 },
   },
 }

@@ -316,6 +316,37 @@ test('thickness follows the rolled lip, two walls, foot and solid handle without
   }
 })
 
+test('the thickness of the base ends at the floor, not further up the wall', () => {
+  for (const [shape, profile] of Object.entries(GLASS_SHAPES)) {
+    const { material, geometry } = glass({ shape }).root.getObjectByName('Vessel'), { points } = geometry.parameters
+    const { data } = material.thicknessMap.image, wall = profile.wall ?? 2
+    const top = points.findIndex(p => p.y > rimOf(profile) / 1000 - 1e-7)
+    // Thickness runs straight between the rows of the outer wall.
+    const path = y => {
+      const i = points.findIndex((p, j) => j && j <= top && p.y >= y / 1000), [a, b] = [points[i - 1].y, points[i].y]
+      return (data[4*i - 3] + (data[4*i + 1] - data[4*i - 3]) * (y / 1000 - a) / (b - a)) / 255 * material.thickness * 1000
+    }
+    // From 2.2 walls and down the shader treats the glass as a hollow bowl.
+    for (let y = profile.floor + 2.5 * wall + 3; y < rimOf(profile) - 1; y += .5) assert.ok(path(y) < 2.2 * wall, `${shape}: ${path(y)} at ${y}`)
+  }
+})
+
+test('a stemmed glass stands on a thin, flat foot', () => {
+  for (const [shape, profile] of Object.entries(GLASS_SHAPES)) {
+    const { material, geometry } = glass({ shape }).root.getObjectByName('Vessel'), { points } = geometry.parameters
+    const { data } = material.thicknessMap.image, { normal } = geometry.attributes, flat = []
+    points.forEach(({ y }, i) => {
+      const at = data[4*i + 1] / 255 * material.thickness * 1000
+      if (data[4*i] === 255) return
+      // Through the foot and down to the table, and only where the surface faces up.
+      assert.ok(normal.getY(i) > .85 && y * 1000 < profile.floor, `${shape} ${y}`)
+      if (!data[4*i]) assert.ok(at < 2 * y * 1000 + 3, `${shape}: ${at} at ${y * 1000}`), flat.push(i)
+    })
+    const stemmed = points.some(({ x, y }) => x && x < .007 && y < profile.floor / 1000)
+    if (stemmed) assert.ok(flat.length > 1, shape)
+  }
+})
+
 test('the beer mug carries its depth in glTF and restores the inside reflection once', async () => {
   const bytes = readFileSync(new URL('../examples/beer-mug.glb', import.meta.url))
   const { scene } = await new GLTFLoader().register(pixelRows).parseAsync(Uint8Array.from(bytes).buffer, '')

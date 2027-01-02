@@ -82,12 +82,14 @@ For close views, `glass({ shape: 'beerMug' })` keeps the ten flat sides
 and their rounded joins. With more than 32 `segments` and the glass finish,
 a one-pixel-wide glTF volume map varies the refraction from the two walls
 to the rolled rim, solid base and stem. The handle uses its tube diameter.
+A thick base ends at the floor of the cavity. A foot under a stem counts down
+to the table, and where it is flat it stays clear out to its rim.
 Give the scene an environment for reflections and opaque scenery to refract.
 The WebGL material adds a second reflection from the environment, with a
 wider dark edge on solid glass. The studio restores it when loading the saved
 GLB. After GLTFLoader in an app, call `shadeGlass(gltf.scene)` from
 `src/objects.js` to do the same. Other viewers with volume support still use
-the depth map. These are estimated light paths, without tracing multiple
+the depth map, whose red channel is 0 on a flat foot. These are estimated light paths, without tracing multiple
 bounces through both walls.
 
 For a phone or a distant glass, use 24 to 32 `segments`. Up to 32 inclusive,
