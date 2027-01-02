@@ -14,8 +14,15 @@ export const lastChange = (changes, files) => changes.findLast(([, changed]) => 
  */
 export function modelVersions(changes, modules, kinds, source) {
   const versions = Object.fromEntries(Object.entries(modules).map(([name, files]) => [name, lastChange(changes, [...files, 'LICENSE'])]))
+  // Binary assets affect the version but cannot export a generator. Read shared code only once.
+  const code = new Map()
   const models = Object.fromEntries(kinds.map(kind => {
-    const makes = file => new RegExp(`^export function ${kind}\\b`, 'm').test(source(file))
+    const declaration = new RegExp(`^export function ${kind}\\b`, 'm')
+    const makes = file => {
+      if (!/\.[jt]s$/.test(file)) return false
+      if (!code.has(file)) code.set(file, source(file))
+      return declaration.test(code.get(file))
+    }
     const [module] = Object.keys(modules).filter(name => modules[name].some(makes)).sort((a, b) => modules[a].length - modules[b].length)
     if (!module) throw Error('No sync module delivers ' + kind)
     return [kind, { version: versions[module], module }]

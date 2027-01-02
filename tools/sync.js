@@ -75,6 +75,18 @@ const catalog = {
   mannequin: ['body-shape.js', 'foot-contact.js'],
   objects: ['objects.js', 'rubber-mat.js', 'bar-tools.js', 'metalwork.js', 'spoon.js', 'bottle.js', 'clock-detail.js', 'numerals.js', 'materials.js', 'dial.ts', 'glass.ts', 'handle.ts', 'finishes.ts']
 }
+// Select one voice without installing the rest of the recordings.
+// The sync CLI also runs on its own, without a checkout of the source modules.
+const voiceFiles = (speaker, lines) => lines.map(line => `sv-${speaker}-${line}.mp3`)
+const speakers = {}
+for (const id of ['f1', 'f2', 'f3', 'f4', 'm1', 'm2', 'm3', 'm4']) {
+  speakers[id.toUpperCase()] = voiceFiles(id, ['hi', 'hello', 'welcome', 'cheers'])
+}
+speakers.M5 = voiceFiles('m5', ['cheers', 'ask', 'like', 'try'])
+speakers.Host = voiceFiles('host', ['hi', 'evening', 'welcome', 'here', 'served', 'greet', 'order', 'tonight',
+  'more', 'seat', 'wait', 'service', 'arrive', 'offer', 'choose', 'choice'])
+catalog.voices = ['voices.js', ...Object.values(speakers).flat()]
+for (const [id, files] of Object.entries(speakers)) catalog['voiceSv' + id] = ['voices.js', ...files]
 // The module lists of this release, for ci/release.js.
 if (mode === 'modules') {
   console.log(JSON.stringify(catalog))
