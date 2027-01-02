@@ -509,6 +509,18 @@ test('a robin can drop from a high cluster into a lower whistle or stay low', ()
   assert.ok(low.length > 0 && Math.max(...low) < 5100)
 })
 
+test('a crow sustains the caw and a jackdaw starts with a noisy edge', () => {
+  let sustain = 0, edge = 0
+  for (let seed = 1; seed <= 16; seed++) {
+    const { channels: [crow], rate } = sound('bird', { call: 'crow' }, seed)
+    const [jackdaw] = sound('bird', { call: 'jackdaw' }, seed).channels
+    sustain += band(crow, rate, .15, 200, 3500) / band(crow, rate, .035, 200, 3500)
+    edge += band(jackdaw, rate, .03, 3000, 6000) / band(jackdaw, rate, .03, 1000, 3000)
+  }
+  assert.ok(sustain / 16 > .75 && sustain / 16 < 2.5)
+  assert.ok(edge / 16 > .08 && edge / 16 < .25)
+})
+
 test('corvid calls occupy different bands and magpie chatter breaks the fixed beat', () => {
   for (const [call, lo, hi] of [['crow', 1200, 1900], ['jackdaw', 1900, 2600], ['magpie', 2400, 3500]]) {
     let own = 0, lower = 0

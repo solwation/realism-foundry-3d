@@ -20,7 +20,7 @@ const birdVoices = {
   blackbird: [2200, .8, .2, 'sine'], greatTit: [3500, 1.2, .2, 'sine'],
   chaffinch: [4200, 1, .2, 'triangle'], robin: [5000, 1.5, .2, 'sine'],
   'gull-call': [1600, 1.3, .3, 'gull'], 'gull-laugh': [1600, 1.3, .3, 'gull'], 'gull-alarm': [1500, 1.3, .4, 'gull'],
-  jackdaw: [2200, 1.3, .32, 'saw'], crow: [1480, 1.2, .32, 'saw'], magpie: [2950, 1.8, .35, 'square']
+  jackdaw: [2200, 1.3, .32, 'jackdaw'], crow: [1480, 1.2, .32, 'crow'], magpie: [2950, 1.8, .35, 'square']
 }
 
 function birdPhrase(call, random) {
@@ -143,12 +143,11 @@ function* bird({ call }, random, rate, spent) {
     const fall = alarm ? .23 : laugh ? .69 : .48
     const shake = corvid ? 32 + 28 * random() : gull ? 62 + 35 * random() : 0
     const bend = call === 'blackbird' ? (random() - .5) * 840 : 0
-    let phase = 0
+    let phase = 0, rasp = 0
     yield* each(Math.round(duration * rate), i => {
       const t = i / rate
       let envelope = t < attack ? t / attack : (duration - t) / (duration - attack)
       let x = Math.sin(phase)
-      if (wave === 'saw') x = sawWave(phase, harmonics)
       if (wave === 'square') x = squareWave(phase, harmonics)
       if (wave === 'triangle') x = 8 / Math.PI ** 2 * (x - (harmonics >= 3 ? Math.sin(3 * phase) / 9 : 0))
       let pitch = lerp(from, to, t / duration)
@@ -176,12 +175,20 @@ function* bird({ call }, random, rate, spent) {
       } else if (corvid) {
         const flutter = Math.sin(TAU * shake * t)
         const air = 2 * random() - 1
-        if (call === 'crow') {
-          pitch *= 1 + .047 * flutter + .055 * air
-          x = x * (.88 + .12 * flutter) + .2 * Math.sin(3 * phase) + .23 * air
-        } else if (call === 'jackdaw') {
-          pitch *= 1 + .09 * Math.sin(Math.PI * t / duration)
-          x = .89 * x + .28 * air * (1 - t / duration)
+        const u = t / duration
+        if (wave === 'crow') {
+          // A voiced caw swells and frays as it falls. Correlated noise
+          // makes neighbouring cycles uneven without another random stream.
+          rasp += .12 * (air - rasp)
+          pitch *= .89 + .17 * Math.sin(Math.PI * u) + .002 * (shake - 45) + .8 * rasp + .024 * flutter
+          x = .18 * x + .24 * Math.sin(2 * phase) + .3 * Math.sin(3 * phase)
+          x += .16 * Math.sin(4 * phase) + (.45 + .24 * u) * air
+          envelope = .92 * smooth(u / (.05 + .002 * shake)) * smooth((1 - u) / (.14 + .006 * shake)) * (.89 + .11 * flutter)
+        } else if (wave === 'jackdaw') {
+          // The jackdaw's noisy onset gives way to a short arched vowel.
+          pitch *= .93 + .0045 * shake * Math.sin(Math.PI * u) + .245 * air
+          x = .36 * x + .22 * Math.sin(.5 * phase) + .22 * Math.sin(2 * phase) + (.34 + .45 * (1 - u)) * air
+          envelope = .92 * smooth(u / .09) * smooth((1 - u) / .64)
         } else {
           pitch *= 1 + .05 * flutter
           x = .77 * x + .64 * air
