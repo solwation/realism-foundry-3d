@@ -473,6 +473,29 @@ test('great tits lead with a longer whistle and chaffinches turn before the fina
   }
 })
 
+test('gull flight calls turn down, laughter and alarm leave different gaps', () => {
+  for (const seed of [1, 4, 7, 16]) {
+    const { channels: [x], rate } = sound('bird', { call: 'gull-call' }, seed)
+    const end = x.findLastIndex(v => Math.abs(v) > .001) / rate
+    assert.ok(end > .35 && end < .51)
+    assert.ok(band(x, rate, .1, 1200, 1500) > band(x, rate, .1, 800, 1050))
+    assert.ok(band(x, rate, end - .11, 800, 1100) > band(x, rate, end - .11, 1200, 1500))
+
+    for (const [call, lo, hi] of [['gull-alarm', .39, .64], ['gull-laugh', .26, .40]]) {
+      const [samples] = sound('bird', { call }, seed).channels
+      let last = -rate
+      const starts = []
+      for (let i = 0; i < samples.length; i++) if (Math.abs(samples[i]) > .001) {
+        if (i - last > .015 * rate) starts.push(i / rate)
+        last = i
+      }
+      assert.ok(starts.length >= 3 && starts.length <= 5)
+      const gaps = starts.slice(1).map((t, i) => t - starts[i])
+      assert.ok(gaps.every(dt => dt > lo && dt < hi), call + ' ' + seed)
+    }
+  }
+})
+
 test('bird calls keep their phrase length and the level differences between species', () => {
   // Seed 7 frames and mean RMS and peak for seeds 1–16 from Lunden rendered in Chromium 161.
   const calls = {

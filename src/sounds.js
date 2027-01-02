@@ -19,7 +19,7 @@ const birdVoices = {
   // Centre frequency, Q, level and waveform.
   blackbird: [2200, .8, .2, 'sine'], greatTit: [3500, 1.2, .2, 'sine'],
   chaffinch: [4200, 1, .2, 'triangle'], robin: [5000, 1.5, .2, 'sine'],
-  'gull-call': [1600, 1.3, .3, 'saw'], 'gull-laugh': [1600, 1.3, .3, 'saw'], 'gull-alarm': [1500, 1.3, .4, 'saw'],
+  'gull-call': [1600, 1.3, .3, 'gull'], 'gull-laugh': [1600, 1.3, .3, 'gull'], 'gull-alarm': [1500, 1.3, .4, 'gull'],
   jackdaw: [2200, 1.3, .32, 'saw'], crow: [1480, 1.2, .32, 'saw'], magpie: [2950, 1.8, .35, 'square']
 }
 
@@ -76,18 +76,22 @@ function birdPhrase(call, random) {
     note(.09, range(2250, 2750), top, .97, .024)
     note(.047, top, range(2450, 3050), .87, .014)
     note(.085, range(3820, 4370), range(3940, 4710), .94, 0)
-  } else if (call === 'gull-alarm') {
-    for (let n = count(6, 4); n > 0; n--) note(.2, range(1300, 1600), range(900, 1100), range(.8, 1), .07)
-  } else if (call === 'gull-laugh') {
-    let f = range(1100, 1300), gain = 1
-    for (let n = count(5, 3); n > 0; n--) {
-      note(.15, f, f * .9, gain, .05)
-      f *= .95
-      gain *= .93
+  } else if (call === 'gull-alarm' || call === 'gull-laugh') {
+    // Rephrase the flock without changing the host's reservation for this seed.
+    const alarm = call === 'gull-alarm'
+    const register = alarm ? 1 : range(.95, 1.05)
+    const span = alarm ? count(6, 4) * .27 : count(5, 3) * .2
+    const n = Math.round(span / (alarm ? .49 : .32)), step = span / n
+    for (let i = 0; i < n; i++) {
+      const dt = i === n - 1 ? span - seconds : step * range(.88, 1.12)
+      const length = dt * (alarm ? range(.57, .71) : range(.64, .79))
+      const high = register * (alarm ? range(1270, 1440) : range(1300, 1420) * (1 - .021 * i))
+      note(length, high, high * (alarm ? range(.68, .81) : range(.83, .92)), range(.83, 1), dt - length)
     }
   } else if (call === 'gull-call') {
-    note(.12, 1000, 1700, .8, .02)
-    note(range(.45, .65), 1700, 800, 1, 0)
+    const span = .14 + range(.45, .65)
+    const length = span * .61
+    note(length, range(1240, 1440), range(855, 995), 1, span - length)
   } else if (call === 'jackdaw') {
     for (let n = count(1, 3), f = range(2080, 2500); n > 0; n--) {
       note(range(.07, .11), f, f * range(.66, .8), range(.8, 1), range(.12, .3))
@@ -117,16 +121,37 @@ function* bird({ call }, random, rate, spent) {
     const filter = new Filter(rate, 'bandpass', hz, q)
     const corvid = call === 'magpie' || call === 'crow' || call === 'jackdaw'
     const harmonics = Math.floor(rate / (2 * Math.max(from, to) * (corvid ? 1.12 : 1)))
-    const shake = corvid ? 32 + 28 * random() : 0
+    const gull = wave === 'gull', alarm = call === 'gull-alarm', laugh = call === 'gull-laugh'
+    const ceiling = alarm ? .26 : .195
+    const turnAt = alarm ? .22 + .245 * random() : .24
+    const fall = alarm ? .23 : laugh ? .69 : .48
+    const shake = corvid ? 32 + 28 * random() : gull ? 62 + 35 * random() : 0
     let phase = 0
     yield* each(Math.round(duration * rate), i => {
-      const t = i / rate, envelope = t < attack ? t / attack : (duration - t) / (duration - attack)
+      const t = i / rate
+      let envelope = t < attack ? t / attack : (duration - t) / (duration - attack)
       let x = Math.sin(phase)
       if (wave === 'saw') x = sawWave(phase, harmonics)
       if (wave === 'square') x = squareWave(phase, harmonics)
       if (wave === 'triangle') x = 8 / Math.PI ** 2 * (x - (harmonics >= 3 ? Math.sin(3 * phase) / 9 : 0))
       let pitch = lerp(from, to, t / duration)
-      if (corvid) {
+      if (gull) {
+        const u = t / duration, air = 2 * random() - 1
+        const flutter = Math.sin(TAU * shake * t)
+        const rise = smooth(u / (laugh ? .1 : .21))
+        const turn = smooth((u - turnAt) / fall)
+        pitch = lerp(from * lerp(laugh ? .94 : .8, 1, rise), to, turn)
+        pitch *= 1 + .023 * flutter + .064 * air
+        // The alarm breaks into a rough tail. The laughing run
+        // carries a stronger second harmonic right from the start.
+        const split = alarm ? smooth((u - .27) / .32) : 0
+        const upper = Math.sin(2 * phase), rough = Math.sin(1.5 * phase)
+        x = (.64 - .19 * split) * x + (laugh ? .87 : .52) * upper + .25 * Math.sin(3 * phase)
+        x += (.12 + .28 * split) * rough + (.22 + .26 * split) * air
+        const release = smooth((1 - u) / (laugh ? .26 : .4))
+        envelope = smooth(u / .14) * release * (.89 + .11 * flutter)
+        envelope *= alarm ? .80 : laugh ? .475 : .92
+      } else if (corvid) {
         const flutter = Math.sin(TAU * shake * t)
         const air = 2 * random() - 1
         if (call === 'crow') {
@@ -140,7 +165,8 @@ function* bird({ call }, random, rate, spent) {
           x = .77 * x + .64 * air
         }
       }
-      samples[offset + i] = filter.step(x) * envelope * gain * level * .8
+      const value = filter.step(x) * envelope * gain * level * .8
+      samples[offset + i] = gull && !laugh ? ceiling * Math.tanh(value / ceiling) : value
       phase += TAU * pitch / rate
     }, spent)
   }
