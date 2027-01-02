@@ -242,3 +242,21 @@ test('bird calls keep their phrase length and the level differences between spec
     assert.ok(level / 16 > rms * .75 && level / 16 <= rms && top / 16 <= peak, call)
   }
 })
+
+test('outdoor weather loops keep the window intact and change rain and wind independently', () => {
+  const render = (setting, rain, wind) => sound('weather', { setting, rain, wind }, 7).channels[0]
+  assert.deepEqual(render('window', .6, .3), sound('weather', {}, 7).channels[0])
+  assert.equal(loud(render('leaves', 0, 0)), 0)
+  assert.deepEqual(render('roof', 0, 1), render('metal', 0, 1))
+  assert.ok(loud(render('grass', 1, 0)) < loud(render('pavement', 1, 0)))
+  assert.ok(bright(render('leaves', 0, 1)) > bright(render('branches', 0, 1)))
+  for (const setting of sounds.weather.settings.setting.choices.slice(1)) {
+    const { channels: [x], loop, rate } = sound('weather', { setting, rain: 1, wind: 1 })
+    assert.deepEqual(loop, [0, 23])
+    assert.equal(x.length, 23 * rate)
+    assert.ok(x.every(v => Math.abs(v) < 1))
+    let max = 0
+    for (let i = 1; i < x.length; i++) max = Math.max(max, Math.abs(x[i] - x[i - 1]))
+    assert.ok(Math.abs(x.at(-1) - x[0]) <= max, setting)
+  }
+})

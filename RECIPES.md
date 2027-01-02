@@ -479,6 +479,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 
 `sounds` holds the bounds and defaults of every setting, for sliders. An unknown name or a number out of bounds throws.
 
+- **Weather.** `sound('weather', { setting: 'leaves', rain: .6, wind: .3 }, 7)` mixes rain and rustling leaves. Choose `branches` for bare twigs. The outdoor filters run at 24 kHz before a low-pass filter and conversion to 12 kHz. Wind is normalized power. The host chooses surroundings and crossfades between loops.
 - **Birds.** `sound('bird', { call: 'robin' }, 7)` renders one call at 24 kHz. Read the duration from `channels[0].length / rate`. The output includes the relative species level, 20 ms of lead time and a 50 ms tail after the phrase. Use `soundSteps` for incremental rendering. The host chooses species, perches, timing and distance.
 - **Cats.** `sound('cat-meow', { voice: 'kitten' }, 7)` returns a short call in a fixed 1.32 s slot. Trailing silence leaves room for the longest raspy call. Schedule repeats and stop purring in the host.
 - **Ponies.** `sound('pony-nicker', { pitch: 1.1 }, 7)` gives a higher greeting.

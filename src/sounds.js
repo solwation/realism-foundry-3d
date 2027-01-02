@@ -100,6 +100,62 @@ function* bird({ call }, random, rate, spent) {
   return { channels: [samples] }
 }
 
+// The open-air presets are snapshots of the listener's surroundings. Position and indoor damping stay in the host.
+const rainBands = {
+  roof: [450, .9, 3], metal: [3300, 6, 2], leaves: [4800, .7, 1.3], water: [1800, .5, 1.1]
+}
+
+function* outdoors(samples, rate, random, spent, rain, wind, setting) {
+  // Render the 7 kHz rain filters at twice the delivery rate, then remove the top octave before decimation.
+  const hz = rate * 2, n = samples.length * 2, warm = 4800
+  const [centre, q, weight] = rainBands[setting] ?? [0, 1, 0]
+  const band = weight && new Filter(hz, 'bandpass', centre, q)
+  const high = new Filter(hz, 'highpass', 400, 10 ** .05)
+  const base = new Filter(hz, 'lowpass', setting === 'grass' ? 4500 : 7000, 10 ** .05)
+  // Keep grass softer than paving after the high end of both is removed.
+  const rainGain = rain * .07 * (setting === 'grass' ? .86 : 1)
+  const rainLow = new Filter(hz, 'lowpass', 6500, 10 ** .05)
+  const body = new Filter(hz), branches = new Filter(hz)
+  const leafy = setting === 'leaves', bare = setting === 'branches'
+  const phase = random() * TAU
+  let gain, rustle
+  // Eighth-order Butterworth. Run the end of the same noise through every filter before writing the first sample.
+  const low = Array.from({ length: 4 }, (_, i) => new Filter(hz, 'lowpass', 5100, .5 / Math.cos((2 * i + 1) * Math.PI / 16)))
+  const tail = Float32Array.from({ length: 2 * warm }, () => random() * 2 - 1)
+  yield* each(n + warm, i => {
+    const j = (i + n - warm) % n, k = 2 * (j - n + warm)
+    const wet = k < 0 ? random() * 2 - 1 : tail[k]
+    const air = k < 0 ? random() * 2 - 1 : tail[k + 1]
+    let x = 0
+    if (rain) {
+      const hiss = base.step(high.step(wet))
+      x = rainGain * rainLow.step(band ? .55 * hiss + weight * band.step(wet) : hiss)
+    }
+    if (wind) {
+      if (j % 48 === 0) {
+        // Whole cycles across the loop, close to the original 0.07 and 0.19 Hz.
+        const t = TAU * j / n
+        const gust = .6 * (.4 + .6 * wind) * Math.sin(2 * t + phase) * Math.sin(4 * t + 1.3)
+        const s = Math.min(1, wind * (1 + .6 * gust))
+        gain = (.02 + .2 * s ** 1.3) * smooth(s / .05)
+        body.set('lowpass', 180 + 920 * s, 10 ** ((.7 + 6.3 * smooth((s - .45) / .35)) / 20))
+        if (leafy) {
+          rustle = .05 * smooth((s - .05) / .35) * (.5 + s)
+          branches.set('bandpass', 3200 + 800 * s, .8)
+        } else if (bare) {
+          rustle = .06 * smooth((s - .2) / .5) * (.5 + s)
+          branches.set('bandpass', 1000 + 1400 * s, 2 + 6 * s)
+        }
+      }
+      x += gain * body.step(air)
+      if (leafy || bare) x += rustle * branches.step(air)
+    }
+    for (const filter of low) x = filter.step(x)
+    if (i >= warm && j % 2 === 0) samples[j / 2] = .8 * x
+  }, spent)
+  return { channels: [samples] }
+}
+
 const between = (min, max, usual, unit) => ({ min, max, default: usual, unit })
 const short = (length, settings = {}) => ({ length, rate: near, settings })
 const pitched = length => short(length, { pitch: between(.7, 1.4, 1, 'ratio') })
@@ -137,13 +193,14 @@ export const sounds = {
   },
   /** Glasses that touch now and then, far off in a room. In stereo. */
   glasses: { length: 37.3, rate: far, loops: true, settings: {} },
-  /** Rain on a window, and the wind in its frame. */
+  /** Rain and wind at a window or in the open. */
   weather: {
     length: 23, rate: far, loops: true,
     settings: {
       /** From none, by drizzle at .25, to a downpour. */
       rain: between(0, 1, .6, 'ratio'),
-      wind: between(0, 1, .3, 'ratio')
+      wind: between(0, 1, .3, 'ratio'),
+      setting: { choices: ['window', 'pavement', 'grass', ...Object.keys(rainBands), 'branches'], default: 'window' }
     }
   },
   step: short(.24, { surface: { choices: stepSurfaces, default: 'boards' } }),
@@ -326,8 +383,9 @@ const makers = {
     return { channels: out }
   },
 
-  *weather({ rain, wind }, random, rate, spent) {
+  *weather({ rain, wind, setting }, random, rate, spent) {
     const seconds = sounds.weather.length, samples = new Float32Array(seconds * rate)
+    if (setting !== 'window') return yield* outdoors(samples, rate, random, spent, rain, wind, setting)
     // Drops on the glass: more of them in harder rain, and larger.
     if (rain) for (let at = random() / 40; at < seconds; at += (.1 + random() * 1.8) / (20 + 80 * rain)) {
       const drop = new Filter(rate, 'bandpass', 750 + 1800 * random(), 2 + 3 * random())

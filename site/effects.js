@@ -9,10 +9,11 @@ const names = {
   'fridge-open': 'Öppna kyl', 'fridge-shut': 'Stäng kyl', 'lift-bottle': 'Lyft flaska', 'lift-can': 'Lyft burk',
   clink: 'Skål', stopper: 'Propp', ice: 'Is', cork: 'Kork', sigh: 'Öppna bubbel', shake: 'Skaka', spoon: 'Sked',
   bell: 'Klocka', woof: 'Hundskall', tick: 'Tick', grind: 'Kaffekvarn', espresso: 'Espresso', 'milk-steam': 'Skumma mjölk',
+  setting: 'Omgivning', window: 'Fönster', pavement: 'Stenläggning', roof: 'Tak', metal: 'Plåt', branches: 'Kala grenar',
   bird: 'Fågel', call: 'Läte', blackbird: 'Koltrast', greatTit: 'Talgoxe', chaffinch: 'Bofink', robin: 'Rödhake',
   'gull-call': 'Mås ropar', 'gull-laugh': 'Mås skrattar', 'gull-alarm': 'Mås varnar',
   jackdaw: 'Kaja', crow: 'Kråka', magpie: 'Skata',
-  'duck-call': 'And kvackar', 'duck-wings': 'Andens vingslag', female: 'Hona', male: 'Hane', water: 'Vattenplask',
+  'duck-call': 'And kvackar', 'duck-wings': 'Andens vingslag', female: 'Hona', male: 'Hane', water: 'Vatten',
   'cat-meow': 'Katt jamar', 'cat-purr': 'Katt spinner', 'cat-hiss': 'Katt fräser', 'cat-chatter': 'Katt klapprar',
   voice: 'Röst', ordinary: 'Vanlig', kitten: 'Kattunge', rasp: 'Hes', trill: 'Drill',
   'pony-snort': 'Ponny frustar', 'pony-whinny': 'Ponny gnäggar', 'pony-nicker': 'Ponny hälsar',
@@ -81,7 +82,7 @@ export function effects($, listen, stop) {
     fields.replaceChildren()
     for (const [key, spec] of Object.entries(sounds[kind].settings)) {
       const row = document.createElement('label')
-      row.textContent = label(key) + (spec.unit === 'Hz' ? ' (Hz)' : '')
+      row.textContent = (key === 'water' && language === 'sv' ? 'Vattenplask' : label(key)) + (spec.unit === 'Hz' ? ' (Hz)' : '')
       const field = document.createElement(spec.choices ? 'select' : 'input')
       field.id = 'effect-' + key
       if (spec.choices) {
