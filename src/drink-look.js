@@ -110,59 +110,67 @@ export function milkArt(art, x, y) {
     const k = 1.75 * s, X = abs(x) / k, Y = (y + s) / k + .03, m = .5 * max(X + Y, 0)
     return (X + Y > 1 ? hypot(X - .25, Y - .75) - .38355 : sqrt(min(X * X + (Y - 1) ** 2, (X - m) ** 2 + (Y - m) ** 2)) * Math.sign(X - Y) - .03) * k
   }
+  // The last thin stream is drawn through it all, from the top down, and takes a little of each edge with it.
+  const pulled = y + .11 * exp(-abs(x) / .05) * (1 - smooth(y, .62, .82))
+  // Milk that was pushed aside lies in thin streaks round the drawing, fainter and further apart on the way out.
+  const streaks = (d, most) => most * exp(-max(d, 0) / .17) * smooth(d, .015, .04) * (.5 + .5 * cos(TAU * (sqrt(max(d, 0) + .01) * 7.6 - .2))) ** 1.5
   if (art === 'heart') {
-    const d = heart(x, y - .02, .62)
-    // Fine rings of coffee where the milk came in pulses.
-    const pulse = (s, dy) => soft(abs(heart(x, y - .02 - dy, s)) - .005, .016)
-    return soft(d, .03) * (1 - .5 * pulse(.5, .02) - .38 * pulse(.38, .04) - .25 * pulse(.26, .06))
+    const d = heart(x, pulled - .06, .56), flank = smooth(abs(x), .03, .2)
+    // Fine lines of coffee just inside the edge, where the milk came in pulses.
+    const pulse = at => soft(abs(d + at) - .004, .014)
+    return max(soft(d, .032) * (1 - flank * (.5 * pulse(.07) + .32 * pulse(.14) + .16 * pulse(.22))), streaks(d, .6) * (1 - .8 * smooth(y, .2, .6)))
   }
   if (art === 'tulip') {
     // One push of milk after another, each into the one before, which bends round it.
-    let milk = 0
-    for (const [cy, w, h] of [[-.42, .6, .3], [-.14, .54, .27], [.12, .46, .24]]) {
-      const d = (hypot(x / w, (y - cy - .55 * x * x) / h) - 1) * h
-      milk = max(milk * smooth(d, .02, .065), soft(d))
+    let milk = 0, near = 9
+    for (const [cy, w, h, bend] of [[-.4, .62, .27, .75], [-.1, .47, .2, .7], [.14, .38, .17, .6]]) {
+      const d = (hypot(x / w, (pulled - cy - bend * x * x) / h) - 1) * h
+      milk = max(milk * smooth(d, .012, .05), soft(d, .028))
+      near = min(near, d)
     }
-    const d = heart(x, y - .46, .3)
-    milk = max(milk * smooth(d, .02, .06), soft(d))
-    // The last thin stream is drawn through it all, from the top down.
-    return milk * (1 - .8 * soft(abs(x) - .004, .014) * smooth(y, -.74, -.66) * (1 - smooth(y, .1, .4)))
+    const d = heart(x, pulled - .5, .25)
+    milk = max(milk * smooth(d, .012, .05), soft(d, .028))
+    return max(milk, streaks(min(near, d), .55) * (1 - smooth(y, .1, .5)))
   }
-  // A leaf: ribs that bend up toward the edge, a stem through them and a small heart on top.
-  const along = clamp((y + .8) / 1.4), wide = .6 * sin(PI * clamp(.06 + .94 * along ** .8)) ** .75 * (1 - .32 * along)
-  const out = abs(x) / max(.02, wide), rib = (y - .52 * abs(x) ** .8 + .16 * exp(-abs(x) / .035)) * 8.6
-  const stripe = smooth(cos(TAU * rib), -.42 - .3 * out, .2), leaf = stripe * (1 - smooth(out, .86, 1.02)) * smooth(y, -.82, -.74) * (1 - smooth(y, .5, .6))
-  return max(leaf, soft(heart(x, y - .64, .2), .02))
+  // A leaf: plump lobes with round tips that bend up toward the edge and come to a point at the stem, and a small heart
+  // on top. Each lobe has one width, so that its tip is round.
+  const rib = (pulled + .1 - .5 * abs(x) ** .9) * 6.6 + 4
+  let leaf = 0
+  for (const lobe of [floor(rib), floor(rib) + 1]) {
+    if (lobe < 0 || lobe > 7) continue
+    const up = lobe / 7, wide = .1 + .52 * (1 - up) ** .7 * (.74 + .26 * smooth(up, 0, .3)), out = abs(x) / wide, tip = abs(x) - wide, side = abs(rib - lobe)
+    leaf = max(leaf, soft(tip < 0 ? max((side - .46 * out ** .38 * sqrt(1 - out ** 4)) / 6.6, tip) : hypot(side / 6.6, tip), .02))
+  }
+  const egg = (hypot(x / .6, (y + .16) / .6) - 1) * .58
+  return max(leaf, soft(heart(x, pulled - .66, .17), .025), streaks(egg, .75) * (1 - smooth(y, 0, .5)))
 }
 
 /** The surface of a coffee seen from above, one square over the whole cup: `crema`, or milk foam plain or drawn. */
 export const coffeeTextures = (size, look, colour) => once(`coffee ${size} ${look} ${colour}`, () => {
   const random = chance(77), wide = field(3, 32), fine = field(9, 64), warp = field(21, 32), tint = new Color(colour)
   const srgb = hex => [hex >> 16 & 255, hex >> 8 & 255, hex & 255]
-  const base = srgb(tint.getHex()), dark = base.map((v, i) => v * [.72, .62, .55][i]), pale = base.map((v, i) => mix(v, [236, 200, 150][i], .5)), milk = [250, 241, 226]
+  const base = srgb(tint.getHex()), dark = base.map((v, i) => v * [.72, .62, .55][i]), pale = base.map((v, i) => mix(v, [236, 200, 150][i], .5)), milk = [248, 234, 212]
   const data = new Uint8Array(size * size * 4), height = new Float32Array(size * size)
-  const { height: froth } = bubbles(size, look === 'crema' ? 900 : 420, t => max(.8, size / 512 * mix(.8, look === 'crema' ? 3.4 : 2.6, (1 - t) ** 9)), random, .9)
+  const { height: froth } = bubbles(size, look === 'crema' ? 2200 : 1100, t => max(.8, size / 512 * mix(.8, look === 'crema' ? 3.4 : 2.6, (1 - t) ** 9)), random, .9)
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const x = (i + .5) / size * 2 - 1, y = (j + .5) / size * 2 - 1, r = hypot(x, y), k = j * size + i
-    // Streams folded into one another: the drawing is pulled a little by them.
-    const wx = warp(x * 2.3 + 8, y * 2.3 + 8) - .5 + .5 * (warp(x * 5 + 19, y * 5 + 7) - .5), wy = warp(x * 2.3 + 3, y * 2.3 + 12) - .5 + .5 * (warp(x * 5 + 11, y * 5 + 23) - .5)
-    const u = x + .55 * wx, v = y + .55 * wy, c = .8, d = .6
+    // Streams that bend one another, never so much that they fold: the drawing is pulled a little by them.
+    const wx = warp(x * 2.3 + 8, y * 2.3 + 8) - .5 + .3 * (warp(x * 5 + 19, y * 5 + 7) - .5), wy = warp(x * 2.3 + 3, y * 2.3 + 12) - .5 + .3 * (warp(x * 5 + 11, y * 5 + 23) - .5)
+    const u = x + .3 * wx, v = y + .3 * wy, c = .8, d = .6
     // Four sizes of the same noise, each turned so its squares do not show.
     let swirl = 0, grain = 0
-    for (const [f, w, k] of [[2.6, .46, 0], [5.7, .27, 3], [12.3, .17, 7], [27, .1, 11]]) swirl += w * wide(f * (c * u - d * v) + 32 + k, f * (d * u + c * v) + 32 + 2 * k)
+    for (const [f, w, k] of [[2.6, .5, 0], [5.7, .3, 3], [12.3, .14, 7], [27, .06, 11]]) swirl += w * wide(f * (c * u - d * v) + 32 + k, f * (d * u + c * v) + 32 + 2 * k)
     for (const [f, w] of [[21, .6], [47, .4]]) grain += w * fine(f * (c * u + d * v) + 64, f * (c * v - d * u) + 64)
-    let white = 0, coffee = dark.map((v, c) => mix(v, base[c], smooth(.8 * swirl + .2 * grain, .3, .56)))
-    if (look === 'crema') {
-      const fleck = smooth(grain, .56, .74) * smooth(swirl, .4, .6)
-      coffee = coffee.map((v, c) => mix(v, pale[c], .5 * smooth(swirl, .5, .68) + .25 * smooth(r, .86, .99)))
-      coffee = coffee.map((v, c) => mix(v, dark[c] * .95, .5 * fleck))
-    } else {
+    // A crema is almost even, with fine specks, a few soft streams and a darker band along the wall.
+    const band = smooth(r + .04 * (swirl - .5), .84, 1)
+    let white = 0
+    const coffee = base.map((v, c) => mix(mix(v, dark[c], clamp(.3 + .9 * (.5 - swirl) + .12 * (grain - .5) + .55 * band)), pale[c], look === 'crema' ? .25 * smooth(swirl, .5, .75) : .08 + .2 * smooth(swirl, .48, .75)))
+    if (look !== 'crema') {
       const edge = smooth(r + .05 * (swirl - .5), .8, .97)
-      white = look === 'milk' ? 1 - .93 * edge : milkArt(look, x + .05 * wx, y + .05 * wy) * (1 - smooth(r, .86, .93))
       // Milk under the crema makes it paler than an espresso's.
-      coffee = coffee.map((v, c) => mix(v, pale[c], .3 + .25 * smooth(swirl, .45, .65)))
+      white = look === 'milk' ? 1 - .93 * edge : max(milkArt(look, x + .07 * wx, y + .07 * wy), .12 * smooth(swirl, .5, .75)) * (1 - smooth(r, .86, .94))
     }
-    const b = froth[k] / (size / 512), pit = b > 0 ? .06 + .05 * smooth(b, .5, 2.6) : 0
+    const b = froth[k] / (size / 512), pit = b > 0 ? (.1 + .08 * smooth(b, .5, 2.6)) * (1 - .75 * white) : 0
     for (let c = 0; c < 3; c++) data[4 * k + c] = clamp(mix(coffee[c], milk[c], white) * (1 - pit) * (1 + .02 * (grain - .5)), 0, 255)
     data[4 * k + 3] = 255
     height[k] = froth[k] * .35 + .8 * white * size / 512

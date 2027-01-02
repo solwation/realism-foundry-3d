@@ -499,6 +499,29 @@ test('coffee maps can be lighter without changing the curve of the cup', () => {
   for (const bad of [0, 100, '128', 1024]) assert.throws(() => model(bad), RangeError)
 })
 
+test('a crema is almost even, and the milk in it is warm and follows a soft edge', () => {
+  // Brightness of every texel inside the cup, away from the wall.
+  const read = top => {
+    const { image: { data, width } } = drink({ glass: 'cappuccino', top, colour: '#2a1108', fizz: 0 }).root.getObjectByName(top === 'crema' ? 'Crema' : 'Milk foam').material.map
+    const inside = []
+    for (let j = 0; j < width; j++) for (let i = 0; i < width; i++) {
+      if (Math.hypot(i / width - .5, j / width - .5) < .38) { const k = 4 * (j * width + i); inside.push([data[k], data[k + 1], data[k + 2], .3 * data[k] + .6 * data[k + 1] + .1 * data[k + 2]]) }
+    }
+    return { inside, data, width }
+  }
+  const { inside } = read('crema'), lights = inside.map(c => c[3]).sort((a, b) => a - b), part = t => lights[Math.floor(t * (lights.length - 1))]
+  assert.ok((part(.95) - part(.05)) / part(.5) < .38, `a crema varies ${(part(.95) - part(.05)) / part(.5)}`)
+  for (const top of ['heart', 'tulip', 'rosetta']) {
+    const { inside, data, width } = read(top), milk = inside.filter(c => c[3] > 225)
+    assert.ok(milk.length / inside.length > .2 && milk.length / inside.length < .6, `${top} has ${milk.length / inside.length} milk`)
+    for (const [r, g, b] of milk) assert.ok(r > g && g > b, 'the milk is warm')
+    // From one texel to the next, a fifth of a millimetre, the edge is never a hard step, but at the stem where the leaves meet.
+    let step = 0
+    for (let j = 128; j < 384; j++) for (let i = 128; i < 384; i++) if (Math.abs(i - 256) > 16) step = Math.max(step, Math.abs(data[4 * (j * width + i) + 2] - data[4 * (j * width + i + 1) + 2]))
+    assert.ok(step < 110, `${top} steps ${step}`)
+  }
+})
+
 function program(mesh) {
   const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader }
   mesh.material.onBeforeCompile(shader)

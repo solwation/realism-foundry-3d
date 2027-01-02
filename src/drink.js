@@ -878,7 +878,8 @@ export function drink(options = {}) {
       uniforms.drinkCrema = { value: coffeeTextures(coffeeSize, 'crema', froth).map }
     }
     if (cap) moving(cap, cap.material.clone(), drawing ? 'milk' : 'foam', shader => {
-      // The centre spreads out while the last milk draws the pattern. At
+      // The centre spreads out while the last milk draws the pattern, without the
+      // darker band that the pattern has along the wall. At
       // full size sample the regular map at its original coordinates.
       if (drawing) shader.fragmentShader = 'uniform sampler2D drinkCrema;\nuniform float drinkMilk;\n' + swap(shader.fragmentShader, ['#include <map_fragment>', `
   if (drinkMilk == 1.) {
@@ -888,7 +889,7 @@ export function drink(options = {}) {
     float bloom = smoothstep(.3, 1., drinkMilk);
     vec3 dark = texture2D(drinkCrema, vMapUv).rgb;
     vec3 pattern = texture2D(map, .5 + spot / max(.035, bloom)).rgb;
-    float edge = 1. - smoothstep(.46 * bloom, .54 * bloom + .001, length(spot));
+    float edge = 1. - smoothstep(.35 * bloom, .43 * bloom + .001, length(spot));
     diffuseColor.rgb *= mix(dark, pattern, mix(edge * smoothstep(.3, .45, drinkMilk), 1., smoothstep(.9, 1., drinkMilk)));
   }
 `])
