@@ -1,4 +1,4 @@
-import { Filter, seeded, smooth, TAU } from './sound-parts.js'
+import { Filter, ring, seeded, smooth, TAU } from './sound-parts.js'
 import { calls } from './short-sounds.js'
 
 // Small sounds of a home and a garden: food, paper, cloth, things that break, a spade, a hedgehog and a squirrel. Each is
@@ -50,7 +50,12 @@ export const homely = {
   'pour-frozen'(samples, rate, random, at) {
     const { noise } = calls(samples, rate, random, at, .67)
     noise(0, .7, 3200, .6, .08, .05)
-    for (let i = 0; i < 26; i++) noise(.15 + random() * .6, .02, 1400 + random() * 1800, 2, .08 + .12 * random(), .001)
+    // The first sticks hit the bare basket. Later ones land on a growing layer of chips.
+    for (let i = 0; i < 26; i++) {
+      const t = .15 + random() * .6, pitch = random(), weight = .08 + .12 * random()
+      noise(t, .02, 680 + pitch * pitch * 2640, 1.65, .91 * weight, .001)
+      ring(samples, rate, at + t, 485 + pitch * 60, .006, .062 * weight * (1 - t))
+    }
   },
   /** Something brittle on a hard floor. Glass rings as it scatters, china is duller. */
   shatter(samples, rate, random, at, vary, { material }) {

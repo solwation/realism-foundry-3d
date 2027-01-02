@@ -1269,3 +1269,20 @@ test('ground coffee slides off the scoop over several tenths of a second', () =>
     assert.equal(loud(x.subarray(Math.ceil(.47 * rate))), 0)
   }
 })
+
+test('frozen chips rattle lower in the basket than the initial bag rustle', () => {
+  let bag = 0, impacts = 0
+  for (let seed = 1; seed <= 16; seed++) {
+    const { channels: [x], rate } = sound('pour-frozen', {}, seed)
+    const low = at => band(x, rate, at, 400, 975)
+    const high = at => band(x, rate, at, 1000, 4000)
+    bag += low(.04) / high(.04)
+    let bottom = 0, top = 0
+    for (let i = 4; i < 18; i++) {
+      bottom += low(.04 * i)
+      top += high(.04 * i)
+    }
+    impacts += bottom / top
+  }
+  assert.ok(impacts > 3 * bag && impacts / 16 > .1)
+})
