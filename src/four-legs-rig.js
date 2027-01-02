@@ -117,7 +117,7 @@ export function rigOf(b, frame, scale, nimble = false) {
     const p = { ...resting, ...lithe, ...state }, { hips, chest: front } = p
     // Trunk: raise each end to its height, then find the slope that joins them.
     const tall = b.withers, move = gaitOf(p), { trot, walk } = move, fast = move.gallop, { curl: ring, held } = p, climb = ease(p.climb), groom = ease(p.groom), eat = ease(p.eat), pounce = ease(p.pounce)
-    const strideLength = nimble ? paceOf(p.run) : tall*paces.walk, step = p.strides || p.travel/strideLength, walking = Math.min(1, Math.abs(step)*2)*(1 - p.halt), dip = (nimble ? .055*(1 - .5*p.crouch) : .03)*tall*walking + tall*(.34*Math.max(p.crouch, .8*eat) + .2*climb) // bent legs reach further
+    const strideLength = nimble ? paceOf(p.run) : tall*paces.walk, step = p.strides || p.travel/strideLength, walking = Math.min(1, Math.abs(step)*2)*(1 - p.halt), dip = (nimble ? .055*(1 - .5*p.crouch) : .03)*tall*walking + tall*((b.fluff && b.young ? .25 : .34)*Math.max(p.crouch, .8*eat) + (b.fluff ? .06 : .2)*climb) // bent legs reach further, and a thick coat keeps the body off the wall and the ground
     // How much of the gait the body takes part in: nothing when it stands still, sits or lies.
     const going = nimble ? walking*ease(hips)*ease(front)*(1 - climb) : 0, turnsOf = (foot, from = 0) => Math.cos(2*Math.PI*(step - foot - from))
     const midFore = move.land.foreRight + move.fore.share/2, midHind = move.hind.share/2
@@ -314,6 +314,7 @@ export function rigOf(b, frame, scale, nimble = false) {
   function roll(k) {
     const was = Object.fromEntries(order.map(name => [name, joints[name].quaternion.clone()])), turned = {}
     const ring = { Hips: [-1.3, .5, -.1], Loin: [-.1, .6, 0], Chest: [1.15, .5, .1], Neck: [2, .25, .65], Nape: [2.8, .1, .75], Head: [3.45, .25, .4] }
+    if (b.fluff) Object.assign(ring, { Neck: [1.6, .1, .1], Nape: [2.1, -.1, .1], Head: [3, .2, .15] }) // the head lies on the coat, not in it
     // The roll begins in the hips and ends at the head, and the legs fold on the way.
     const late = { Hips: 0, Loin: .06, Chest: .14, Neck: .22, Nape: .3, Head: .38 }, after = d => ease(k*1.38 - d)
     for (const [name, [yaw, over, down]] of Object.entries(ring)) {

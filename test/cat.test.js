@@ -248,6 +248,19 @@ test('each measured breed has the face that was read from photographs', () => {
   }
 })
 
+test('the long coat of a Persian leaves its eyes free and hides its throat', () => {
+  const { root, joints } = cat({ breed: 'persian', meshes: 'parts' }), ray = new Raycaster(), fur = root.getObjectByName('Fur'), coat = root.getObjectByName('Coat'), v = new Vector3()
+  root.updateMatrixWorld(true)
+  const eye = joints.UpperLidLeft.getWorldPosition(new Vector3())
+  let over = 0
+  for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) { ray.set(new Vector3(eye.x + i*.0018, eye.y + j*.0015, eye.z + .3), new Vector3(0, 0, -1)); if (ray.intersectObject(fur, false).some(hit => hit.point.z > eye.z)) over++ }
+  assert.ok(over < 2, `hair lies over ${over} of 35 places in the eye`)
+  // Under the chin the bib stands nearly as far forward as the face, where the throat of a short coat lies deep behind it.
+  const skin = Array.from({ length: coat.geometry.attributes.position.count }, (_, i) => coat.getVertexPosition(i, v).applyMatrix4(coat.matrixWorld).clone()), front = list => Math.max(...list.map(p => p.z)), y = joints.Jaw.getWorldPosition(new Vector3()).y - .04
+  const behind = front(skin) - front(skin.filter(p => Math.abs(p.y - y) < .004))
+  assert.ok(behind < .06, `the bib lies ${behind} behind the nose`)
+})
+
 test('a shorthair has the body that was measured on photographs', () => {
   const side = sideOf()
   for (const [name, want] of Object.entries(profile)) assert.ok(Math.abs(side[name]/want - 1) < .1, `${name} is ${side[name]}, not ${want}`)

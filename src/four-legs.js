@@ -198,7 +198,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
     if (spent()) yield
     const x = position[3*i], y = position[3*i + 1], z = position[3*i + 2], ax = Math.abs(x)
     let best = Infinity, part
-    for (let q = starts[i]; q < starts[i + 1]; q++) { const d = Math.abs(parts[lists[q]].d(ax, y, z)); if (d < best) { best = d; part = parts[lists[q]] } }
+    for (let q = starts[i]; q < starts[i + 1]; q++) { const d = Math.abs(parts[lists[q]].d(ax, y, z)) + (b.fluff && parts[lists[q]].region === 'gum' ? .3 : 0); if (d < best) { best = d; part = parts[lists[q]] } }
     const region = owner[i] = part.region, p = places[i] = survey(x, y, z, region)
     // A coarse skin carries the mean of the thin lines around each vertex, not whichever it happens to hit.
     let c = thin ? meanOf(x, y, z, region, paint(p)) : paint(p)
@@ -216,7 +216,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
     else if (region === 'ear') { if (b.ear.kind !== 'rose') over(pinna, (colours.pinna ? .8 : .5)*ease(b.ear.kind === 'pricked' ? normal[3*i + 2] : -normal[3*i]*Math.sign(x), .72, .97)) }
     else if (region === 'muzzle' || region === 'jaw' || region === 'head') {
       // Dark lips and eyelids.
-      if (region !== 'head' && gumPart) over(rim, (nosePart.shield ? .6 : 1)*ease(-Math.abs(gumPart.d(ax, y, z)), -.3*frame.size.N, -.05))
+      if (region !== 'head' && gumPart) over(rim, (nosePart.shield ? .6 : 1)*(b.fluff ? 1 - ease(-normal[3*i + 1], -.1, .4) : 1)*ease(-Math.abs(gumPart.d(ax, y, z)), -.3*frame.size.N, -.05))
       const { N, D } = frame.size
       if (region === 'muzzle') over(rim, .9*ease(-normal[3*i + 1], .25, .8)*ease(-p.hy, 2.6*D, 3.3*D))
       // The line of the mouth, where the lips meet.
@@ -269,7 +269,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
   // On a cat's face the hair grows away from the nose and parts round the eyes.
   const faceFlow = (x, y, z, p) => {
     const a = p.hy - frame.nose[0], c = p.hz - frame.nose[1], l = Math.hypot(x, a, c) + .01, ex = x - Math.sign(x)*frame.eye[0], ey = p.hy - frame.eye[1], ez = p.hz - frame.eye[2] - .5*frame.R, e = Math.hypot(ex, ey, ez) + .01, k = .9*bump(e, 1.9*frame.R)/e
-    return [x/l + k*ex, a/l + k*ey + .05, c/l - .35]
+    return [x/l + k*ex, a/l + k*ey + .05, c/l - .35 - (b.fluff ? .9*ease(-c, 1, 3.5) : 0)]
   }
   const flows = {
     trunk: () => [0, -.4, -1], neck: () => [0, -ns, -nc], head: frame.nose ? faceFlow : (x, y, z, p) => [x*.35, .25, -1], fore: kind.lithe ? (x, y) => { const up = ease(y, fore.elbow[1], fore.scapula[1]); return [0, mix(-1, -.45, up), mix(-.22, -1, up)] } : () => [0, -1, -.22], paw: () => [0, -.5, 1],
@@ -507,6 +507,8 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       const short = p.leg*(1 - fringe), base = { trunk: 1.65, neck: 1.75*(1 + (b.ruff && !b.young ? .65*ease(-n.y, -.6, .4) : 0)), head: .55 + (kind.lithe ? .8*ease(-p.hz/p.face, -5.4, -1) : 0) + (mane ? 1.25*ease(-p.hz/p.face, -7.2, -2.5)*ease(Math.abs(n.x) - n.y, -.2, .7) : 0) + (b.ruff && p.head ? 1.5*ease(-p.hz/p.face, -5.2, -2)*ease(-p.hy/p.face, -1.6, .2) : 0), ear: .6, fore: 1.3, hind: mane ? 2.1 : 1.65, tail: b.ruff ? 2.3 : 1.65, paw: .5 }[which]*(which === 'head' ? ease(-p.snout, -.4, .3)*.8 + .2 : 1)
       let l = base*long*S*(b.plush ?? 1)*mix(1, .85, short)*(over ? .88 + .22*next() : .7 + .28*next()), up = free ? .42 + .14*next() : mix(over ? .55 + .15*next() : .82 + .2*next(), .5, short), broad = mane ? 1.25 : 1, pressed = false
       if (b.lie) up *= b.lie
+      // The long hair of the cheeks and the nape is as fine as the rest and lies back.
+      if (kind.lithe && p.head) { const back = ease(base, .6, 1.3); up *= 1 - .3*back; broad *= 1 - .3*back }
       if (p.tail) { up += .4*outward**2; l *= 1 + .15*ease(p.tailAt, .7, 1); broad *= 1 + .5*outward }
       const side = new Vector3().crossVectors(n, flow), turn = clump*.6 + (next() - .5)*.6, pull = new Vector3()
       const way = flow.clone().multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn))
@@ -540,7 +542,7 @@ export function* animalSteps(kind, options = {}, spent = never, made) {
       wide.multiplyScalar(Math.cos(roll)).addScaledVector(n, Math.sin(roll)).multiplyScalar((kind.lithe ? .054 : .068)*S*(light ? 1.5 : 1)*(.7 + .6*next())*broad)
       // Lit like the skin below it, and a little more from above, as light passes through the tips.
       const tone = 1 + .08*clump + .2*(next() - .5), lit = n.clone(), deep = n.clone()
-      if (!free) { lit.y += .45; deep.y += .15; deep.normalize() }
+      if (!free || kind.lithe && p.head && l > 1.2) { lit.y += .45; deep.y += .15; deep.normalize() }
       for (const s of [1, -1]) put(root.clone().addScaledVector(wide, s), deep, own.map(q => q*tone*.8), v)
       put(tip, lit.normalize(), own.map(q => q*tone*1.1), v, mane && p.tail ? v : under(tip, v)) // on a curled tail the hair stands off the bend
     }

@@ -4,11 +4,12 @@ import { pathToFileURL } from 'node:url'
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { cat } from '../src/cat.js'
 
-/** Averages over upright portraits in the Oxford-IIIT Pet set, as measured for issues #433 and #436. `rise` is the height of the
+/** Averages over upright portraits in the Oxford-IIIT Pet set, as measured for issues #433, #436 and #440. `rise` is the height of the
  * ear tips over the eyes of four house cats (COCO 2017: 1.41, 1.43, 1.44 and 1.58), as measured for issue #435. */
 export const portraits = {
   shorthair: { eye: .44, face: 2.31, ears: 2.56, rise: 1.47, nose: .69 },
-  siamese: { eye: .38, face: 2.24, ears: 2.43, nose: .7 }
+  siamese: { eye: .38, face: 2.24, ears: 2.43, nose: .7 },
+  persian: { eye: .37, ears: 2.54, nose: .28 } // the coat hides the width of the face
 }
 /** Averages over four standing house cats from the side (COCO 2017, issue #435): the depth of the trunk halfway between the
  * legs (.55, .60, .64 and .70) and the width of the middle of the forearm (.12, .13, .13 and .16). */
@@ -48,7 +49,11 @@ export function faceOf(options = {}, above = 22, far = 1.5) {
     if (m === coat && ear > .5 && x > 0 && y > top) [top, tip] = [y, x]
     if (ear < .02 && share(m, i, /Head|Jaw/) > .6 && up < .15 && up > -1.3) face = Math.max(face, x)
   })
-  each(get('Skin'), (x, y, i) => { if (share(get('Skin'), i, /Head/) > .5 && v.z > middle.z + .012) { nose += y; count++ } })
+  // The leather of the nose: well in front of the eyes, or the foremost skin on a flat face.
+  const skin = get('Skin')
+  let tipOf = -Infinity
+  each(skin, (x, y, i) => { if (share(skin, i, /Head/) > .5) tipOf = Math.max(tipOf, v.z) })
+  each(skin, (x, y, i) => { if (share(skin, i, /Head/) > .5 && v.z > Math.min(middle.z + .012, tipOf - .008)) { nose += y; count++ } })
   // The open eye is what a ray from the camera meets first.
   const ray = new Raycaster(), near = [get('EyeLeft'), coat, ...['UpperLidLeft', 'LowerLidLeft'].flatMap(name => joints[name].children.filter(m => m.isMesh))].map(m => patch(m, left)), step = .018
   let from = Infinity, to = -Infinity

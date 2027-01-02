@@ -5116,7 +5116,7 @@ npm run make -- cat kitten.glb '{"age":"kitten","coat":"red-tabby-and-white","po
 | `british` | 24 cm | `blue` | Round all over: full cheeks, round eyes, small ears far apart, a thick tail and a dense coat that stands |
 | `maine-coon` | 30 cm | `brown-tabby-and-white` | Large and long, with a square muzzle, tall ears with lynx tufts, a ruff and a bushy tail |
 | `norwegian` | 28 cm | `tuxedo` | Large, with a triangular head, slanting eyes, a ruff and smaller ear tufts |
-| `persian` | 22 cm | `cream` | Low and broad, with a flat face, large round eyes, very small ears and the longest coat |
+| `persian` | 22 cm | `cream` | Low and heavy on short legs, with a short nose under a crease between the eyes, small round ears, and the longest coat, with a full ruff |
 | `sphynx` | 26 cm | `bare` | No hair, folded skin, very large ears |
 
 - **age** is `adult` or `kitten`, about eight weeks old: short legs, a large domed head with large low eyes that are still blue, and the tail up.
@@ -5149,13 +5149,15 @@ All breeds share one head: a domed skull, widest across the bow of the cheek bon
 two whisker pads over a small chin, and ears that stand on the corners of the skull. Seen from in front and 22° above, in distances
 between the pupils, the measured breeds match averages that were read from public portraits:
 
-| Measure | Portraits | `shorthair` | Portraits | `siamese` |
-| --- | ---: | ---: | ---: | ---: |
-| Width of an open eye | 0.44 | 0.45 | 0.38 | 0.40 |
-| Width of the face below the eyes | 2.31 | 2.47 | 2.24 | 2.33 |
-| Between the tips of the ears | 2.56 | 2.78 | 2.43 | 2.51 |
-| The tips of the ears above the line of the eyes | 1.47 | 1.58 | – | – |
-| The nose below the line of the eyes | 0.69 | 0.69 | 0.70 | 0.73 |
+| Measure | Portraits | `shorthair` | Portraits | `siamese` | Portraits | `persian` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Width of an open eye | 0.44 | 0.45 | 0.38 | 0.40 | 0.37 | 0.38 |
+| Width of the face below the eyes | 2.31 | 2.47 | 2.24 | 2.33 | – | – |
+| Between the tips of the ears | 2.56 | 2.78 | 2.43 | 2.51 | 2.54 | 2.49 |
+| The tips of the ears above the line of the eyes | 1.47 | 1.58 | – | – | – | – |
+| The nose below the line of the eyes | 0.69 | 0.69 | 0.70 | 0.73 | 0.28 | 0.28 |
+
+The coat hides the width of a Persian's face, so that is not compared.
 
 The body was read from four ordinary cats that stand with their side to the camera, in heights of the back:
 
@@ -5164,19 +5166,23 @@ The body was read from four ordinary cats that stand with their side to the came
 | Depth of the trunk, halfway between the legs | 0.62 | 0.62 |
 | Width of the middle of the forearm | 0.135 | 0.13 |
 
-`node tools/cat-face.js siamese british` reads the same numbers from the geometry of any breed, and a test keeps these two within a tenth.
+`node tools/cat-face.js siamese british` reads the same numbers from the geometry of any breed, and a test keeps these three within a tenth.
 In [cat-body.js](src/cat-body.js) the `head` of a breed is that head with other numbers:
 
 | Number | Meaning |
 | --- | --- |
 | `size`, `width`, `dome` | The whole head, how wide it is for its height, and how high the forehead stands |
 | `muzzle`, `cheek`, `pads`, `tuck` | How long the face is from the eyes to the nose, how full the cheeks are, how large the whisker pads are and how far they stand behind the nose |
-| `drop` | How far the nose and mouth hang below the eyes. 1 is a shorthair and .3 a flat face. |
+| `drop` | How far the nose and mouth hang below the eyes. 1 is a shorthair and about 0 a flat face. |
+| `crease` | How deep the skin folds between the eyes of a flat face, under a forehead that stands out |
 | `eye`, `set`, `low` | The size of the eyes, how far apart they are and how low they sit |
 | `open`, `tilt`, `brow` | How far the lids open above and below in radians, how the eyes slant and how heavy the brow is |
 
 The points of `sealpoint` and `bluepoint` cover the ears, the muzzle, the bridge and a ring round each eye. They fade through brown over the cheeks and up the legs,
 and the back is darker than the belly. A kitten has the same points paler and a smaller mask.
+
+`fluff` on a breed gives it a body of dense wool below its hairs: a ruff that hides the neck, a bib over the chest and a level back. Only the
+Persian has it. The short-nosed show type is not made, as this is the moderate one whose nose still stands out in profile.
 
 In `full` the iris lies behind a clear cornea and has fibres, so the eye gets depth and reflections from the side as well.
 

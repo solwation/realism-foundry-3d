@@ -18,13 +18,13 @@ const cat = {
 
 /** The same animal with every length of one kind multiplied. `legs` lowers the body, `long` stretches the trunk. */
 function shaped(b, { legs = 1, long = 1, wide = 1, deep = 1, ...more }) {
-  // No shoulder blade shows through a long coat. `blade` lowers it by hand.
+  // No shoulder blade shows through a long coat. `blade` lowers it by hand, and `sunk` draws the head down between the shoulders.
   const deepSet = more.blade ?? (more.hair > 1.5 ? 1.1*b.build/.72 : 0), knee = b.fore.elbow[1]*(1 - legs), down = (y, t = 1) => y - knee*t, z = v => v*long
   const limb = ([x, y, at], t) => [x*(.5 + .5*wide), down(y, t), at*long]
   const middle = (top, bottom) => top - (top - bottom)*.45
   return { ...b, withers: down(b.withers),
     trunk: b.trunk.map(([at, top, bottom, w]) => { const m = middle(top, bottom); return [z(at), down(m + (top - m)*(.6 + .4*deep)), down(m + (bottom - m)*deep), w*wide] }),
-    neck: { ...b.neck, base: [down(b.neck.base[0]), z(b.neck.base[1])], joint: [down(b.neck.joint[0]), z(b.neck.base[1]) + b.neck.joint[1] - b.neck.base[1]], from: b.neck.from.map(v => v*(.4 + .6*wide)) },
+    neck: { ...b.neck, base: [down(b.neck.base[0]), z(b.neck.base[1])], joint: [down(b.neck.joint[0]) - (more.sunk ?? 0), z(b.neck.base[1]) + b.neck.joint[1] - b.neck.base[1]], from: b.neck.from.map(v => v*(.4 + .6*wide)) },
     fore: { scapula: limb(b.fore.scapula.map((v, i) => v - (i === 1 ? deepSet : 0)), 1), shoulder: limb(b.fore.shoulder, 1), elbow: limb(b.fore.elbow, 1), wrist: limb(b.fore.wrist, .25), paw: limb(b.fore.paw, 0) },
     hind: { hip: limb(b.hind.hip, 1), stifle: limb(b.hind.stifle, 1), hock: limb(b.hind.hock, .45), paw: limb(b.hind.paw, 0) },
     tail: { ...b.tail, base: [down(b.tail.base[0]), z(b.tail.base[1])] }, ...more,
@@ -54,16 +54,16 @@ export const breeds = {
     head: { size: 1.38, width: .99, muzzle: 1.2, cheek: .75, pads: 1.13, eye: .96, tilt: .24 }, ear: { length: 1, width: 1.1, tuft: 1, apart: .97, out: .06 }, tail: { length: 40, r: [2, 1.9] } }),
   norwegian: shaped(grown(cat, 1.1), { wide: 1.05, coat: 'tuxedo', hair: 2.5, loose: 1.3, lie: .55, ruff: 1, bone: 1, foot: 1,
     head: { size: 1.28, width: .96, muzzle: 1.1, cheek: .55, eye: 1, tilt: .32, open: [.64, .48] }, ear: { length: .88, width: 1.12, tuft: .7, apart: 1.02, out: .14 }, tail: { length: 35, r: [1.9, 1.8] } }),
-  persian: shaped(cat, { legs: .74, long: .92, wide: 1.22, deep: 1.1, coat: 'cream', hair: 2.9, loose: 1.3, lie: .6, ruff: 1, bone: .98, foot: .92,
-    head: { size: 1.26, width: 1.12, muzzle: .34, drop: .3, set: 1.12, cheek: 1.5, eye: 1.16, open: [.86, .7], tilt: .04, dome: .7, brow: .5 }, ear: { length: .46, width: .84, apart: 1.14, out: .24 }, tail: { length: 20, r: [1.9, 1.9] } }),
+  persian: shaped(cat, { legs: .7, long: .92, wide: 1.45, deep: 1.6, sunk: 1.8, coat: 'cream', hair: 2.9, loose: 1.3, lie: .5, ruff: 1, fluff: 1, bone: 1.3, foot: 1.02,
+    head: { size: 1.26, width: 1.1, muzzle: .42, drop: -.08, set: .98, cheek: 1.5, eye: .83, open: [.8, .62], tilt: .02, dome: .6, brow: .9, crease: 1 }, ear: { length: .38, width: .84, apart: 1.2, out: .36, round: .45, firm: 1.2 }, tail: { length: 20, r: [3, 3] } }),
   sphynx: shaped(cat, { legs: 1.04, wide: .96, deep: 1, coat: 'bare', hair: 0, bone: .7, muscle: .76, foot: .74,
     head: { size: 1.08, width: .92, muzzle: .96, cheek: .8, eye: 1.06, tilt: .3, open: [.68, .54], brow: .8 }, ear: { length: 1.1, width: 1.36, apart: 1, out: .12 }, tail: { length: 29, r: [1, .42] } })
 }
 
 /** A kitten of about eight weeks: short legs, a round belly, a large head with large eyes and a short pointed tail. */
 function kitten(b) {
-  const small = grown(b, .5), legs = shaped(small, { legs: .74, wide: 1.16, deep: 1.1 }), h = b.head, hair = b.hair > 1 ? 1 + (b.hair - 1)*.5 : b.hair
-  return { ...legs, ...b.loose < 1.2 && { loose: 1.2 }, ...hair !== undefined && { hair }, young: 1, bone: small.bone*1.12, foot: small.foot*1.14, head: { ...h, size: h.size*.72, width: 1 + (h.width - 1)*.6, muzzle: Math.min(.3 + h.muzzle*.4, h.muzzle), cheek: .6 + .25*h.cheek, eye: 1.16, dome: .8, brow: .35, low: .22, drop: .6*(h.drop ?? 1), set: 1.04*(h.set ?? 1), tilt: (h.tilt ?? .17)*.5, open: [.8, .64] },
+  const small = grown(b, .5), legs = shaped(small, { legs: .74, wide: 1.16, deep: b.fluff ? .9 : 1.1 }), h = b.head, hair = b.hair > 1 ? 1 + (b.hair - 1)*.5 : b.hair
+  return { ...legs, ...b.loose < 1.2 && { loose: 1.2 }, ...hair !== undefined && { hair }, young: 1, bone: small.bone*1.12, foot: small.foot*1.14, head: { ...h, size: h.size*.72, width: 1 + (h.width - 1)*.6, muzzle: Math.min(.3 + h.muzzle*.4, h.muzzle), cheek: .6 + .25*h.cheek, eye: 1.16, dome: .8, brow: h.crease ? .75 : .35, ...h.crease && { crease: .5 }, low: .22, drop: .6*(h.drop ?? 1), set: 1.04*(h.set ?? 1), tilt: (h.tilt ?? .17)*.5, open: [.8, .64] },
     neck: { ...legs.neck, joint: [legs.neck.joint[0] + .6, legs.neck.joint[1] - .8], from: legs.neck.from.map(v => v*1.12), to: legs.neck.to.map(v => v*1.3) },
     ear: { ...b.ear, length: b.ear.length*.86, width: b.ear.width*.9, apart: b.ear.apart*1.1, out: (b.ear.out ?? .1) + .12 }, tail: { ...legs.tail, length: small.tail.length*.8, r: [small.tail.r[0]*1.15, Math.max(.26, small.tail.r[1]*.6)], up: [.25, .7, .95, 1.05, 1.1, 1] } }
 }
@@ -100,6 +100,11 @@ export function partsOf(b, thicker = 1) {
   // The bridge: a ridge with a flat top and steep sides, a dip at the stop, and a straight back down to the nose.
   const ridge = [[5.4, 2.1, .2, 1.05], [6.5, 1.5, -.5, .72], [7.4, .86 - .3*fall, -.9, .6], [8.35, .55 - fall, -.9 - fall, .52]].map(([z, t, u, w]) => [z <= front ? zc(z) : tip(z), y(t), y(u), w*W])
   on(loft(ridge, { power: 2.5, egg: -.12, soft: .5*H }), .85, .24, { region: 'head' })
+  // On a flat face the skin is drawn into a crease between the eyes, under a forehead that stands out.
+  if (h.crease) {
+    on(ball([0, y(2), zc(5.1)], [1.5*W, 1.15*H, 1.15*H]), .8, .26, { region: 'head' })
+    on(cone([0, y(.72), zc(7.1)], [.8*W, y(.1), zc(6.75)], .3*H*h.crease, .16*H*h.crease), .4, .17, { region: 'head', cut: true })
+  }
   // Two whisker pads with a split between them, over a chin that shows below the mouth.
   // `tuck` draws them back, so that the nose stands out in front as on a long face.
   const pad = (.9 + .1*puff)*(h.pads ?? 1), tuck = h.tuck ?? 0
@@ -145,6 +150,21 @@ export function partsOf(b, thicker = 1) {
   // Loose skin hangs from the belly to the knee.
   const [kx, ky, kz] = b.hind.stifle, belly = b.trunk[3]
   add(cone([kx*.72, ky + 2.2*T, kz - .4*T], [belly[3]*.42, belly[2] + 1.5*T, belly[0] + 3.4*T], 1.5*T, 1.3*T), 4.2, .85, { region: 'trunk', bone: (x, py, z) => { const t = ease(z, kz - T, belly[0] + 2*T); return [['Hips', .6*(1 - t)], ['Thigh', .4*(1 - t)], ['Loin', t]] } })
+  // In the longest coat the dense wool hides the neck and the chest. It is a body of its own below the hairs.
+  if (b.fluff) {
+    const nape = parts.find(p => p.region === 'neck').bone, f = b.fluff, [ez, et] = b.trunk.at(-1)
+    add(place(o, pitch, ball([0, y(-1.9), zc(-.2)], [W*4.5*f, 4.3*H, 3.4*H])), 2.6*soft, .85, { region: 'neck', bone: nape })
+    add(place(o, pitch, ball([2.75*W, y(-1.5), zc(2)], [1.75*W, 2.3*H, 1.9*H])), 1.6*soft, .4, { region: 'head', bone: 'Head' })
+    add(ball([0, et - 1.6*T, ez + .6*T], [6.6*T*f, 8*T, 6.4*T]), 4, .9, { region: 'trunk', bone: 'Chest' })
+    // The coat fills the hollow of the back.
+    const [low, high] = [b.trunk[2], b.trunk.at(-3)], r = 4.2*T
+    add(cone([0, low[1] - r + .5*T, low[0]], [0, high[1] - r + 1.2*T, high[0]], r, r, { mid: .8*T }), 4, .9, { region: 'trunk', bone: parts.find(p => p.region === 'trunk').bone })
+    // The bib below the chin runs down over the chest.
+    if (!b.young) {
+      add(place(o, pitch, ball([0, y(-5.9), zc(1.1)], [W*3.5*f, 3.3*H, 3.4*H])), .3*soft, .6, { region: 'neck', bone: nape })
+      add(ball([0, et - 3*T, ez + 2.2*T], [5.4*T*f, 7*T, 6*T]), 2.5, .8, { region: 'trunk', bone: 'Chest' })
+    }
+  }
   const earAt = up => placed(o, pitch, [2.45*A + up*E*lean, y(root) + up*E, zc(3)]), total = open[0] + open[1] + .14
   return { parts, frame: { o, pitch, eye, R, yaw, jaw: jawAt, open: gape, shut: gape*(b.young ? 1.8 : 1.3), eyeAt: placed(o, pitch, eye), ear: earAt(.3), earTip: earAt(2.3), lids: [.67*total, .33*total], claws, zz, jawLocal: hinge, whisker: tip(7.9), whiskerDrop: y(fall), tear, nose: [lowered(.1), tip(8.5)], pad: [.78*W, lowered(-1.4), tip(7.75 - tuck)], mouth: { upper: lowered(-1.32), lower: lowered(-1.36) + shy, tongue: lowered(-1.52) + shy, wide: .98, zz: z => tip(z*.465 - tuck*ease(z*.465, 5, 7)) }, on: p => placed(o, pitch, p),
     eyes: { open, tilt }, socket, shell: place(o, pitch, (x, y, z) => shell.where(x, y, z)), size: { S: .62*H, W: .62*W, N: .5*W, D: .9*H, E }, neck: collar } }
