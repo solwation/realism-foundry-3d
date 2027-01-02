@@ -507,11 +507,16 @@ const makers = {
 
   *fizz({ amount }, random, rate, spent) {
     const seconds = sounds.fizz.length, samples = new Float32Array(Math.round(seconds * rate))
-    yield* bubbles(samples, rate, random, 0, seconds, t => amount * .03 * Math.exp(-t / .9), t => amount * 55 * Math.exp(-t / 1.1), spent)
-    yield* soften(samples, rate, spent)
+    // The head keeps breaking up after the stream stops. Many tiny bursts sit
+    // under the scattered louder ones, with more air trapped at the start.
+    const film = new Filter(rate, 'bandpass', 3700, .55), low = new Filter(rate, 'bandpass', 1100, .54)
     for (let i = 0; i < samples.length; i++) {
-      const t = i / rate
-      samples[i] *= smooth(t / .06) * smooth((seconds - t) / .5)
+      const t = i / rate, strength = Math.exp(-t / 4.5)
+      const burst = random() < 1400 * strength / rate ? (random() * 2 - 1) ** 3 : 0
+      const air = .0125 * (random() * 2 - 1) + .121 * burst
+      const gain = amount * strength * smooth(t / .06) * smooth((seconds - t) / .5)
+      samples[i] = gain * (.24 * film.step(air) + .235 * low.step(air) + .095 * air)
+      if (i % chunk === chunk - 1 && spent()) yield
     }
     return { channels: [samples] }
   },

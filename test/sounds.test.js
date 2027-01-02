@@ -16,7 +16,7 @@ function bright(samples) {
 const before = {
   pour: { length: 90240, tenths: [0.0735198, 0.0410381, 0.064218, 0.0654957, 0.0752632, 0.053377, 0.0595782, 0.0683579, 0.0661668, 0.0439605], seven: [-0.0079131, -0.0560563, -0.0180806, 0.0199178, -0.0070065, 0.0092258, 0.009925] },
   tap: { length: 90240, tenths: [0.0364333, 0.0396029, 0.0411498, 0.0389727, 0.0401536, 0.0360858, 0.0394704, 0.0348525, 0.0374409, 0.0359869], seven: [-0.0608285, -0.0083383, -0.0476592, 0.0812948, -0.0658593, -0.0604277, -0.0245597] },
-  fizz: { length: 86400, tenths: [0.0054881, 0.0039789, 0.0027186, 0.0018616, 0.0013302, 0.0009534, 0.0007565, 0.0004291, 0.000383, 0.000087], seven: [-0.0000333, -0.0017989, 0.0003536, 0.0008859, 0.0009027, 0.0002111, -0.0000426] },
+  fizz: { length: 86400, tenths: [0.0035446, 0.0034031, 0.0031412, 0.0027099, 0.0024313, 0.0021939, 0.0020266, 0.0017707, 0.0015676, 0.0006054], seven: [0.0060981, -0.0037867, -0.0050435, 0.0002949, -0.0009401, 0.0001105, -0.0006013] },
   rinse: { length: 18000, tenths: [0.0159989, 0.0173692, 0.0186969, 0.0176726, 0.01886, 0.0178228, 0.0179379, 0.0066746, 0.0002362, 0], seven: [0.0043778, -0.0180596, -0.0123276, -0.0045245, 0.027994, 0.0002572, 0] },
   murmur: { length: 312000, tenths: [0.047324, 0.0652968, 0.0613173, 0.0609668, 0.0667958, 0.0672184, 0.0502997, 0.0626014, 0.0569167, 0.0518827], seven: [0.0955262, -0.0907751, 0.0334401, 0.1636838, 0.0973495, -0.0665698, -0.0065707] },
   glasses: { length: 447600, tenths: [0.0002743, 0.0000683, 0, 0, 0.0170735, 0, 0, 0.011278, 0.0002361, 0], seven: [0, 0, 0, 0, 0, 0, 0] },
@@ -31,7 +31,7 @@ const marks = samples => ({
   seven: Array.from({ length: 7 }, (_, i) => samples[Math.floor(samples.length * (i + .5) / 7)])
 })
 // #498 and #482 revised openings in the second tenth, #500 glass and ice and #520 the stopper in the fifth,
-// #504 the cork across the midpoint, #506 and #509 the sparkling wine and mixing tools in the sixth, and #424 the barks in the seventh.
+// #522 the separate fizz, #504 the cork across the midpoint, #506 and #509 the sparkling wine and mixing tools in the sixth, and #424 the barks in the seventh.
 test('the bar keeps its original levels outside the revised drink sounds and dog barks', () => {
   for (const [name, was] of Object.entries(before)) {
     const now = marks(name === 'sheet' ? soundSheet(bar, 7).samples : sound(...taken[name], ...taken[name].length < 2 ? [{}] : [], 7).channels.at(-1))
@@ -950,4 +950,17 @@ test('a stopper rubs before the hollow bottle note, which varies with the fill',
     tones.add(bins.indexOf(Math.max(...bins)))
   }
   assert.ok(tones.size >= 3)
+})
+
+test('the head still crackles two seconds after the stream stops', () => {
+  for (const amount of [.2, 1, 2]) for (const seed of [1, 7, 13]) {
+    const { rate, channels: [x] } = sound('fizz', { amount }, seed)
+    const early = loud(x.subarray(.1 * rate, .9 * rate)), late = loud(x.subarray(2.1 * rate, 2.9 * rate))
+    assert.ok(late > .45 * early && late < .85 * early)
+    // Compare the 95th percentile of one-millisecond blocks with the median.
+    const ms = rate / 1000
+    const levels = Array.from({ length: 800 }, (_, i) => loud(x.subarray((100 + i) * ms, (101 + i) * ms))).sort((a, b) => a - b)
+    assert.ok(levels[760] > 2.1 * levels[400] && levels[760] < 4 * levels[400])
+    assert.ok(loud(x.subarray(-50 * ms)) < .05 * late)
+  }
 })
