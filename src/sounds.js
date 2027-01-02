@@ -304,7 +304,10 @@ export const sounds = {
   },
   step: short(.24, { surface: { choices: stepSurfaces, default: 'boards' } }),
   glass: short(.2), vessel: short(.22), 'lever-open': short(.3), 'lever-close': short(.34),
-  'cap-pop': short(.24), 'tab-hiss': short(.32), creak: short(.34), door: short(1.1),
+  'cap-pop': short(.24), 'tab-hiss': short(.32), creak: short(.34), door: short(1.1, {
+    cue: { choices: ['street', 'swing-open', 'swing-shut', 'slide', 'wardrobe', 'cupboard-open', 'cupboard-shut'], default: 'street' },
+    travelSeconds: between(.2, 2, .5, 's')
+  }),
   'fridge-open': short(.6), 'fridge-shut': short(.5), 'lift-bottle': short(.3), 'lift-can': short(.2),
   clink: short(.34), stopper: short(.2), ice: short(.24), cork: short(.3), sigh: short(.7), shake: short(.16), spoon: short(.14),
   bell: short(1.6, { note: between(1000, 3000, 2090, 'Hz') }),
@@ -598,7 +601,11 @@ export function* soundSheetSteps(list, seed = 1, spent = never) {
   const random = seeded(seed), shots = {}, plan = []
   let length = gap
   for (const [kind, takes = 1, options] of list) {
-    const recipe = soundRecipe(kind, options), seconds = recipe.seconds ?? sounds[kind].length
+    const recipe = soundRecipe(kind, options)
+    // Keep the bar sheet unchanged. A long door movement needs room for its end stop and fade.
+    const seconds = kind === 'door' && recipe.cue !== 'street' && recipe.cue !== 'cupboard-open'
+      ? Math.max(sounds.door.length, recipe.travelSeconds + .22)
+      : recipe.seconds ?? sounds[kind].length
     if (!Object.hasOwn(shorts, kind)) throw Error('Not a short sound: ' + kind)
     if (Object.hasOwn(shots, kind)) throw Error('Twice in the list: ' + kind)
     if (!Number.isInteger(takes) || takes < 1) throw Error('takes must be a whole number from 1')
@@ -614,7 +621,9 @@ export function* soundSheetSteps(list, seed = 1, spent = never) {
     shorts[kind](samples, rate, random, at, vary, recipe)
     if (spent()) yield
   }
-  const kept = plan.filter(({ kind }) => sounds[kind].crisp).map(({ at, seconds }) => [Math.round(at * rate), samples.slice(Math.round(at * rate), Math.round((at + seconds) * rate))])
+  // The interior latch needs its high frequencies. Keep the existing street door softened.
+  const kept = plan.filter(({ kind, recipe }) => sounds[kind].crisp || (kind === 'door' && recipe.cue !== 'street'))
+    .map(({ at, seconds }) => [Math.round(at * rate), samples.slice(Math.round(at * rate), Math.round((at + seconds) * rate))])
   yield* soften(samples, rate, spent)
   for (const [from, take] of kept) samples.set(take, from)
   // Each ends in silence, so that a cut never clicks.

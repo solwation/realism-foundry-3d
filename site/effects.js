@@ -6,6 +6,8 @@ const names = {
   pour: 'Häll upp', fizz: 'Kolsyra', rinse: 'Skölj glas', murmur: 'Sorl', glasses: 'Glasklirr',
   weather: 'Väder', step: 'Fotsteg', glass: 'Glas', vessel: 'Burk eller flaska', 'lever-open': 'Öppna kran',
   'lever-close': 'Stäng kran', 'cap-pop': 'Kapsyl', 'tab-hiss': 'Öppna burk', creak: 'Knarr', door: 'Dörr',
+  street: 'Gatuentré', 'swing-open': 'Öppna dörr', 'swing-shut': 'Stäng dörr', slide: 'Skjutdörr', wardrobe: 'Garderob',
+  'cupboard-open': 'Öppna skåp', 'cupboard-shut': 'Stäng skåp', travelSeconds: 'Rörelsetid i sekunder',
   'fridge-open': 'Öppna kyl', 'fridge-shut': 'Stäng kyl', 'lift-bottle': 'Lyft flaska', 'lift-can': 'Lyft burk',
   clink: 'Skål', stopper: 'Propp', ice: 'Is', cork: 'Kork', sigh: 'Öppna bubbel', shake: 'Skaka', spoon: 'Sked',
   bell: 'Klocka', woof: 'Hundskall', tick: 'Tick', grind: 'Kaffekvarn', espresso: 'Espresso', 'milk-steam': 'Skumma mjölk',
@@ -123,6 +125,10 @@ export function effects($, listen, stop) {
     }
   }
   function update() {
+    if (selector.value === 'door') {
+      const travel = fields.querySelector('#effect-travelSeconds')
+      travel.parentElement.hidden = options.cue === 'street' || options.cue === 'cupboard-open'
+    }
     stop()
     $('effect-title').textContent = label(selector.value)
     info.textContent = t('Preparing sound…')

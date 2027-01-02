@@ -71,9 +71,11 @@ test('a loop has no seam', () => {
 
 test('every setting works from end to end and changes the sound', () => {
   for (const kind of kinds) for (const [name, { min, max, choices, default: usual }] of every(kind)) {
-    const same = sound(kind).channels[0]
+    // The street door has fixed timing. Exercise travel on a moving panel.
+    const options = kind === 'door' && name === 'travelSeconds' ? { cue: 'slide' } : {}
+    const same = sound(kind, options).channels[0]
     for (const value of choices ?? [min, max]) {
-      const { channels: [samples] } = sound(kind, { [name]: value })
+      const { channels: [samples] } = sound(kind, { ...options, [name]: value })
       assert.ok(samples.every(Number.isFinite), `${kind} ${name} ${value}`)
       assert.ok(samples.reduce((most, x) => Math.max(most, Math.abs(x)), 0) < 1, `${kind} ${name} ${value} clips`)
       if (value !== usual) assert.notDeepEqual(samples, same, `${kind} ${name} ${value}`)
@@ -495,6 +497,45 @@ test('outdoor weather loops keep the window intact and change rain and wind inde
     for (let i = 1; i < x.length; i++) max = Math.max(max, Math.abs(x[i] - x[i - 1]))
     assert.ok(Math.abs(x.at(-1) - x[0]) <= max, setting)
   }
+})
+
+test('interior doors keep the latch audible and cupboard movement quiet', () => {
+  // Lunden 9f1a3d001 audio.js at 48 kHz, mean RMS of 16 dry renders over each slot.
+  for (const [cue, travelSeconds, reference] of [
+    ['swing-open', .5, .016701], ['swing-shut', .5, .054097], ['slide', .22, .016648],
+    ['slide', 1.4, .015696], ['wardrobe', .5, .017050], ['cupboard-open', .32, .001104],
+    ['cupboard-shut', .32, .004581]
+  ]) {
+    let level = 0
+    for (let seed = 1; seed <= 16; seed++) {
+      level += loud(sound('door', { cue, travelSeconds }, seed).channels[0]) / 16
+    }
+    assert.ok(level > reference * .75 && level < reference * 1.05, cue)
+  }
+})
+
+test('doors stop with the movement and leave room for the catch before the next shot', () => {
+  const door = (cue, travelSeconds, seed = 7) => sound('door', { cue, travelSeconds }, seed).channels[0]
+  for (const cue of sounds.door.settings.cue.choices) {
+    const fast = door(cue, .2), slow = door(cue, 2)
+    if (cue === 'street' || cue === 'cupboard-open') assert.deepEqual(fast, slow)
+    else assert.notDeepEqual(fast, slow)
+  }
+  assert.deepEqual(door('street', 2), sound('door', {}, 7).channels[0])
+  for (const cue of sounds.door.settings.cue.choices.slice(1)) {
+    const x = door(cue, .45)
+    assert.deepEqual(x, door(cue, .45))
+    assert.notDeepEqual(x, door(cue, .45, 8))
+    assert.ok(x.every(v => Math.abs(v) <= 1) && loud(x) > .0005)
+  }
+  for (const [cue, travel] of [['slide', .22], ['slide', 1.4], ['swing-shut', 2], ['cupboard-shut', .32]]) {
+    const x = door(cue, travel), stop = Math.round((travel - (cue === 'slide' ? .03 : 0)) * 24000)
+    assert.ok(loud(x.slice(stop, stop + 480)) > .02)
+    assert.ok(loud(x.slice(-480)) < .0001)
+  }
+  const { shots } = soundSheet([['door', 1, { cue: 'slide', travelSeconds: 1.4 }], ['tick']])
+  assert.ok(shots.tick[0][0] > shots.door[0][0] + 1.6)
+  assert.throws(() => door('slide', 2.1), /travelSeconds/)
 })
 
 test('kitchen motors loop at steady state and events keep time separately', () => {

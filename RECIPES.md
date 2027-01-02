@@ -463,6 +463,7 @@ channels.forEach((samples, i) => buffer.copyToChannel(samples, i))
 | `grind`, `espresso`, `milk-steam` | `seconds` | the machines of a coffee bar |
 | `bell` | `note` 1000–3000 Hz | a small brass bell on a counter |
 | `bird` | `call` blackbird (default), greatTit, chaffinch, robin, gull-call, gull-laugh, gull-alarm, jackdaw, crow or magpie | a single phrase with a duration determined by its seed |
+| `door` | `cue` street (default), swing-open, swing-shut, slide, wardrobe, cupboard-open or cupboard-shut | `travelSeconds` 0.2–2 (0.5) for swings, slides and closing a cupboard (use 0.32 for Lunden). The street door still shuts at 0.72 s. |
 | `kitchen` | `appliance` dishwasher (default), hob, hood, microwave or toaster | steady 20 s loop |
 | `kitchen-cue` | `cue` toaster-pop (default), toaster-down, microwave-ding, microwave-open, microwave-shut, oven-open, oven-shut, fridge-beep or fryer-beep | one 0.9 s slot |
 | `brew` | `seconds` 4–60 (18) | filter coffee with a heater, bubbles and drips |

@@ -68,16 +68,54 @@ export function calls(samples, rate, random, at, volume = 1) {
       phase += TAU * from * Math.exp(sweep * t) / rate
     }
   }
-  function noise(start, seconds, hz, q, gain, attack = .005, type = 'bandpass') {
+  function noise(start, seconds, hz, q, gain, attack = .005, type = 'bandpass', endHz = hz) {
     const offset = Math.round((at + start) * rate)
     const filter = new Filter(rate, type, hz, type === 'bandpass' ? q : 10 ** (q / 20))
     for (let i = 0; i < Math.round(seconds * rate); i++) {
       const t = i / rate
+      if (endHz !== hz && i % 16 === 0) filter.set(type, lerp(hz, endHz, t / seconds), q)
       const level = t < attack ? t / attack : (.0001 / gain) ** ((t - attack) / (seconds - attack))
       samples[offset + i] += .9 * filter.step(random() * 2 - 1) * gain * level * volume
     }
   }
   return { tone, noise }
+}
+
+function insideDoor(samples, rate, random, at, cue, travel) {
+  const { noise, tone } = calls(samples, rate, random, at, cue.startsWith('cupboard') ? .8 : 1)
+  function latch(t, gain) {
+    noise(t, .03, 2500, 1, gain, .005, 'highpass')
+    tone(t, .05, 1900, 1500, gain * .25)
+  }
+  if (cue === 'swing-open') {
+    latch(0, .53)
+    noise(.05, travel, 380, .7, .12, travel * .3)
+    const hinge = new Filter(rate, 'bandpass', 1400, 9), start = Math.round(at * rate)
+    let phase = 0
+    for (let i = Math.round(.16 * travel * rate); i < travel * rate; i++) {
+      const t = i / (travel * rate)
+      const gain = t < .4 ? (t - .16) / .24 : .002 ** ((t - .4) / .6)
+      samples[start + i] += .04 * gain * hinge.step(sawWave(phase, 56))
+      phase += TAU * lerp(210, 170, Math.min(1, (t - .16) / .74)) / rate
+    }
+  } else if (cue === 'swing-shut') {
+    noise(0, travel, 380, .7, .1, travel * .7)
+    tone(travel, .16, 95, 45, .8)
+    noise(travel, .09, 700, 1, .48, .005, 'lowpass')
+    latch(travel + .015, .4)
+  } else if (cue === 'slide' || cue === 'wardrobe') {
+    const light = cue === 'wardrobe'
+    noise(0, travel, light ? 1500 : 900, .9, light ? .18 : .25, .08, 'bandpass', light ? 1100 : 650)
+    noise(travel - .03, .06, 1800, 1, .25, .005, 'highpass')
+    tone(travel - .03, .08, light ? 260 : 160, 90, .25)
+  } else {
+    const open = cue === 'cupboard-open'
+    noise(0, .12, open ? 1400 : 900, .8, open ? .049 : .06, .03)
+    if (!open) {
+      noise(travel, .05, 600, 1, .25, .005, 'lowpass')
+      tone(travel, .06, 160, 90, .12)
+    }
+  }
 }
 
 export const shorts = {
@@ -411,7 +449,8 @@ export const shorts = {
     }
   },
   /** The street door: the latch, a breath of the street, and the door shut again. */
-  door(samples, rate, random, at, vary) {
+  door(samples, rate, random, at, vary, { cue, travelSeconds }) {
+    if (cue !== 'street') return insideDoor(samples, rate, random, at, cue, travelSeconds)
     knock(samples, rate, random, at, 1100 * vary(), .006, .5)
     ring(samples, rate, at, 540 * vary(), .016, .13, .001)
     const street = new Filter(rate, 'lowpass', 520 * vary(), .6), from = Math.round(at * rate)
