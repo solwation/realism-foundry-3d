@@ -462,11 +462,28 @@ const makers = {
   bird, 'sabre-hum': sabreHum, 'water-run': runningWater, machine: engine, fire, 'smoke-alarm': alarm,
   *pour({ vessel, seconds, fizz }, random, rate, spent) {
     const loopStart = seconds + seam, loopEnd = loopStart + full, samples = new Float32Array(Math.round(loopEnd * rate))
-    const fill = t => Math.min(1, t / seconds), glugs = vessel !== 'tap', thin = vessel === 'measure'
+    const fill = t => Math.min(1, t / seconds), glugs = vessel !== 'tap', thin = vessel === 'measure', bottle = vessel === 'bottle'
     // The stream swells after every glug.
     const surge = new Float32Array(samples.length)
-    if (glugs) {
-      const [low, high, perSecond] = thin ? [380, 620, 3] : vessel === 'bottle' ? [150, 290, 4.5] : [185, 350, 5.5]
+    if (bottle) {
+      // Air slips through the neck in uneven gulps. Each brings smaller bubbles to the surface.
+      for (let at = .04; at < loopEnd - .04; at += .038 + .19 * random() ** 2) {
+        const strength = .28 + .72 * random()
+        glug(samples, rate, at, 90 + 145 * random(), .34 * strength, .009 + .012 * random())
+        const count = 6 + Math.floor(16 * random())
+        for (let j = 0; j < count; j++) {
+          const hz = (650 + 4850 * random() ** 2) * (.8 + .4 * fill(at))
+          ring(samples, rate, at + .18 * random(), hz, .001 + .005 * random(), .5 * (1 - .55 * fill(at)) * strength * random())
+        }
+        const offset = Math.round(at * rate)
+        for (let i = 0; i < .23 * rate && offset + i < surge.length; i++) {
+          const t = i / rate
+          surge[offset + i] += strength * (1 - Math.exp(-t / .006)) * Math.exp(-t / .06)
+        }
+        if (spent()) yield
+      }
+    } else if (glugs) {
+      const [low, high, perSecond] = thin ? [380, 620, 3] : [185, 350, 5.5]
       for (let at = .05 + random() * .06; at < loopEnd - .08; at += (.78 + random() * .44) / perSecond) {
         const hz = lerp(low, high, fill(at)) * (.94 + random() * .12)
         glug(samples, rate, at, hz, (thin ? .1 : .34) * (.8 + random() * .4), .032 + random() * .016)
@@ -478,8 +495,9 @@ const makers = {
         if (spent()) yield
       }
     }
-    // The splash, and the air in the glass, which rings higher as it shrinks. Water stays below some 2.5 kHz.
-    const splash = new Filter(rate), cavity = new Filter(rate), body = new Filter(rate, 'lowpass', 700, .6)
+    // The splash, and the air in the glass, which rings higher as it shrinks. Bottle spray reaches above the muffled stream.
+    const splash = new Filter(rate), cavity = new Filter(rate), body = new Filter(rate, 'lowpass', bottle ? 270 : 700, .6)
+    const spray = bottle && new Filter(rate, 'bandpass', 3000, 1)
     const wet = new Filter(rate, 'lowpass', 2400), wetter = new Filter(rate, 'lowpass', 2400)
     const drift = random() * TAU
     yield* each(samples.length, i => {
@@ -491,8 +509,10 @@ const makers = {
       }
       const x = random() * 2 - 1
       const flow = glugs ? .45 + .75 * Math.min(1, surge[i]) : 1 + .05 * Math.sin(TAU * 1.3 * t + drift) + .03 * Math.sin(TAU * 2.9 * t)
-      const water = .11 * splash.step(x) + .05 * cavity.step(x) + (glugs ? .05 : .08) * body.step(x)
-      samples[i] += smooth(t / .12) * flow * (thin ? .7 : glugs ? 1 : 1.8) * wetter.step(wet.step(water))
+      const water = .11 * splash.step(x) + .05 * cavity.step(x) + (bottle ? .2 : glugs ? .05 : .08) * body.step(x)
+      if (bottle) {
+        samples[i] += smooth(t / .08) * (.4 + 1.1 * Math.min(1, surge[i])) * (water + .073 * spray.step(x))
+      } else samples[i] += smooth(t / .12) * flow * (thin ? .7 : glugs ? 1 : 1.8) * wetter.step(wet.step(water))
     }, spent)
     if (fizz) yield* bubbles(samples, rate, random, .1, loopEnd, t => lerp(.008, .03, fill(t)), t => lerp(15, 55, fill(t)), spent)
     yield* soften(samples, rate, spent)
