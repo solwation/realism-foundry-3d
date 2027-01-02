@@ -25,6 +25,13 @@ export const kinds = {
   dogwood: { height: 2, stems: 16, few: .2, clear: .04, wide: .5, girth: .011, at: .58, full: .36, lump: .26, leader: .62, rise: .8, crook: .14, droop: .05, gaps: .16 },
   spirea: { height: 1.1, stems: 22, few: .2, clear: .05, wide: .6, girth: .009, at: .5, full: .38, lump: .26, leader: .6, rise: .35, crook: .2, droop: .5, gaps: .12 },
   barberry: { height: 1, stems: 15, few: .2, clear: .05, wide: .52, girth: .012, at: .5, full: .34, lump: .3, leader: .5, rise: .5, crook: .34, droop: .1, gaps: .14 },
+  // Young trees and canes that come up by themselves. `apart` is how far from the middle they leave the ground, in shares of
+  // the radius, and `arch` bends the canes over until their tips are near the ground again.
+  youngBirch: { height: 2.6, stems: 17, few: .3, clear: .07, wide: .3, girth: .008, at: .5, full: .3, lump: .34, leader: 1, rise: 1, crook: .1, droop: .12, gaps: .3, apart: .8 },
+  youngAspen: { height: 2.4, stems: 15, few: .28, clear: .1, wide: .32, girth: .009, at: .55, full: .3, lump: .34, leader: 1, rise: .9, crook: .07, droop: 0, gaps: .34, apart: .9 },
+  sallow: { height: 3, stems: 14, few: .34, clear: .05, wide: .4, girth: .012, at: .6, full: .36, lump: .3, leader: .85, rise: .9, crook: .16, droop: 0, gaps: .24, apart: .25 },
+  bramble: { height: 1.2, stems: 24, few: .45, clear: .03, wide: 1.1, girth: .0075, at: .4, full: .3, lump: .34, leader: .9, rise: .3, crook: .2, droop: .2, gaps: .18, apart: .5, arch: 1 },
+  raspberry: { height: 1.4, stems: 26, few: .34, clear: .06, wide: .55, girth: .0065, at: .56, full: .3, lump: .3, leader: .96, rise: .6, crook: .12, droop: .25, gaps: .26, apart: .85, arch: .22 },
   rhododendron: { height: 1.6, stems: 8, few: .15, clear: .04, wide: .62, girth: .022, at: .42, full: .34, lump: .28, leader: .45, rise: .4, crook: .36, droop: 0, gaps: .1, evergreen: true }
 }
 
@@ -64,9 +71,14 @@ export function* growSteps(crown, seed, spent) {
     open[0] = false
     for (let k = 0; k < s.stems; k++) {
       const a = 2*PI*(k*.618 + .12*next()), t = s.leader*(.6 + .5*next()), out = reach(t, a)*.72*sqrt((k + .5)/s.stems), high = low + t*tall, n = Math.ceil(hypot(out, high)/step)
-      let from = 0, last = [0, 0, 0]
+      // Shoots from a wide root leave the ground each in its own place, close to where they will stand.
+      const base = k && s.apart ? [cos(a)*out*s.apart, 0, sin(a)*out*s.apart] : [0, 0, 0]
+      let from = 0, last = base
+      if (k && s.apart) { from = node(base, 0, true); nodes[from].root = true; open[from] = false }
       for (let i = 1; i <= n; i++) {
-        const u = i/n, d = out*pow(u, 1.25) + step*.3*noise(u*3, seed, k), b = a + .25*s.crook*noise(u*2, k, seed), p = [cos(b)*d, high*u, sin(b)*d]
+        const u = i/n, d = out*pow(u, 1.25) + step*.3*noise(u*3, seed, k), b = a + .25*s.crook*noise(u*2, k, seed), p = s.apart ? [lerp(base[0], cos(b)*out, pow(u, 1.25)) + step*.3*noise(u*3, seed, k), high*u, lerp(base[2], sin(b)*out, pow(u, 1.25)) + step*.3*noise(u*3, k, seed)] : [cos(b)*d, high*u, sin(b)*d]
+        if (s.arch) { const over = s.arch*(.7 + .6*noise(k*3.1, seed, 5)); p[1] = high*lerp(u, sin(PI*min(1, u*.96))*(1 + .15*u), clamp(over)); p[0] += cos(b)*s.arch*.25*wide*u*u; p[2] += sin(b)*s.arch*.25*wide*u*u }
+
         from = node(p, from)
         nodes[from].line = unit(sub(p, last))
         open[from] = u > .34
@@ -173,7 +185,7 @@ export function* growSteps(crown, seed, spent) {
 
 /** The places where twigs with leaves sit, { at, along, face, size, deep }. Any first part of the list covers the whole crown. */
 export function spraysOf(crown, nodes, seed, count, size, open) {
-  const { s, low, tall, wide, height, reach } = crown, next = random(seed*104729 + 5), twigs = nodes.filter(n => n.parent >= 0 && (n.hangs || !n.stem && n.tip <= 5 && n.r < .045)), out = []
+  const { s, low, tall, wide, height, reach } = crown, next = random(seed*104729 + 5), twigs = nodes.filter(n => n.parent >= 0 && !n.root && (n.hangs || (!n.stem || s.apart && n.p[1] > low + tall*.12) && n.tip <= (s.arch ? 14 : 5) && n.r < .045)), out = []
   // How large the cards are for the tree: large ones on a weeping tree hang straight.
   const share = size/height, large = smooth(.035, .11, share)
   // Shuffled once, so that a lighter tree keeps an even share of the same twigs.
@@ -212,11 +224,11 @@ export function branchesOf(nodes) {
   // A shrub's stems all begin at its root.
   const start = nodes[1].stem ? [[0, -1]] : kids[0].map(k => [k, 0])
   while (start.length) {
-    const [from, parent] = start.pop(), run = parent < 0 ? [] : [parent]
+    const [from, parent] = start.pop(), run = parent < 0 || nodes[from].root ? [] : [parent]
     let i = from
     while (i !== undefined) {
       run.push(i)
-      const on = kids[i].sort((a, b) => nodes[b].stem - nodes[a].stem || nodes[b].r - nodes[a].r)
+      const on = kids[i].sort((a, b) => !!nodes[a].root - !!nodes[b].root || nodes[b].stem - nodes[a].stem || nodes[b].r - nodes[a].r)
       for (const k of on.slice(1)) start.push([k, i])
       i = on[0]
     }

@@ -28,11 +28,28 @@ const geometryOf = ({ index, ...attributes }) => {
  */
 export function tree(options) { return drain(treeSteps(options)) }
 
+/** Shrubs that come up by themselves: `scatter` in scatter.js places them over a slope or along a bank. */
+export const thickets = ['youngBirch', 'youngAspen', 'sallow', 'bramble', 'raspberry']
+
 /** A shrub: several stems from the ground, by the same rules and with the same parts as a tree. */
 export function shrub(options) { return drain(shrubSteps(options)) }
 export function* shrubSteps({ species = 'hazel', height = 2, ...rest } = {}, spent = never) {
   const made = yield* treeSteps({ ...rest, species, height }, spent)
   made.root.name = 'Shrub'
+  return thickets.includes(species) ? swayed(made) : made
+}
+
+/**
+ * Gives each vertex of a tree or shrub `sway`, for `swaying` in palm.js or a wind of your own: how many metres it moves in
+ * a light wind, and its phase. Leaves and wood that touch have the same, so nothing comes loose.
+ */
+export function swayed(made) {
+  const top = made.crown.top
+  for (const { geometry: g } of [made.wood, made.leaves]) {
+    const p = g.attributes.position.array, sway = new Float32Array(p.length/3*2)
+    for (let i = 0, k = 0; i < p.length; i += 3) { sway[k++] = .03*top*Math.min(1.2, Math.max(0, p[i + 1]/top))**2; sway[k++] = 1.3*p[i] + .8*p[i + 2] }
+    g.setAttribute('sway', new BufferAttribute(sway, 2))
+  }
   return made
 }
 

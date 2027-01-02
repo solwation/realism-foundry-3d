@@ -166,7 +166,7 @@ export function studioLight(renderer, scene) {
     root.traverse(m => {
       if (m.material?.transmission || ['Shelf glass','Thin glass'].includes(m.material?.name)) clear = true
     })
-    renderer.toneMappingExposure = { human: .62, child: .62, dog: .75, cat: .75, duck: .75, bird: .8, blaster: .8, blasterGear: .8, tree: .6, shrub: .6, grass: .7, waterPlants: .7 }[kind] ?? 1
+    renderer.toneMappingExposure = { human: .62, child: .62, dog: .75, cat: .75, duck: .75, bird: .8, blaster: .8, blasterGear: .8, tree: .6, shrub: .6, grass: .7, weeds: .6, waterPlants: .7 }[kind] ?? 1
     // White snow shows what has pressed it when the sun is low and the sky is dim.
     const snow = kind === 'tracks' && params.surface === 'snow'
     key.position.set(...snow ? [-2.4, 1, .5] : [-1, 2, 3])

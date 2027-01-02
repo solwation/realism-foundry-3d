@@ -60,6 +60,15 @@ shrub-dogwood: Kornell på vintern, korallkornell buske vinter kal natur
 shrub-spirea: Spirea i blom, buske blommor häck trädgård
 shrub-barberry: Röd berberis, buske häck trädgård
 shrub-rhododendron: Rododendron i blom, buske blommor städsegrön trädgård
+shrub-young-birch: Unga björkar, sly björk buske natur
+shrub-young-aspen: Unga aspar på hösten, sly asp buske höst natur
+shrub-sallow: Sälg med videkissar, sly vide buske vår natur
+shrub-bramble: Björnbärssnår, taggar buske natur
+shrub-raspberry: Vilda hallon, hallonsnår buske natur
+weeds-nettles: Brännässlor, nässlor ogräs natur
+weeds-fence: Ogräs vid ett staket, nässlor tistel gråbo natur
+weeds-winter: Torra stjälkar på vintern, ogräs vinter natur
+weeds-gravel: Ogräs i grus, maskros groblad vår natur
 dug-turf: Uppgrävd grästorva, gräs jord hål torva
 perch: Abborre, fisk
 trout: Hängande öring, fisk forell

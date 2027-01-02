@@ -891,6 +891,20 @@
         "detail":{"enum":["full","light","far"],"default":"full"}
       }
     },
+    "weeds": {
+      "origin":"the middle of the strip at ground level. It runs along X",
+      "example":{"species":"tall","season":"autumn","length":1.2},
+      "parameters":{
+        "species":{"enum":["mixed","tall","low","nettle","thistle","mugwort","dock","groundElder","dandelion","plantain","knotgrass","annualGrass"],"default":"mixed"},
+        "season":{"enum":["spring","summer","dry","autumn","winter"],"default":"summer"},
+        "length":{"unit":"m","min":0.3,"max":4,"default":1.5},
+        "width":{"unit":"m","min":0.1,"max":1.5,"default":0.5},
+        "growth":{"unit":"ratio","min":0.4,"max":1.5,"default":1},
+        "density":{"unit":"ratio","min":0.1,"max":2,"default":1},
+        "seed":{"integer":true,"min":0,"max":9999,"default":1},
+        "detail":{"enum":["full","light","far"],"default":"full"}
+      }
+    },
     "grass": {
       "origin":"the middle of the turf at ground level, with 4 cm of soil below it",
       "example":{"type":"meadow","season":"spring","bloom":16},
@@ -916,7 +930,7 @@
       "origin":"the middle of its stems, on Y=0",
       "example":{"species":"spirea","season":"blossom","height":1.1,"detail":"light"},
       "parameters":{
-        "species":{"enum":["hazel","dogwood","spirea","barberry","rhododendron"],"default":"hazel"},
+        "species":{"enum":["hazel","dogwood","spirea","barberry","rhododendron","youngBirch","youngAspen","sallow","bramble","raspberry"],"default":"hazel"},
         "season":{"enum":["bud","blossom","spring","summer","autumn","bare"],"default":"summer"},
         "height":{"unit":"m","min":0.3,"max":6,"default":2},
         "spread":{"unit":"ratio","min":0.6,"max":1.6,"default":1},
@@ -1364,6 +1378,15 @@
     {"name":"Spirea in flower","path":"examples/shrub-spirea.glb","kind":"shrub","aliases":["bush","flowers","nature","hedge"],"options":{"species":"spirea","season":"blossom","height":1.1,"detail":"light"}},
     {"name":"Purple barberry","path":"examples/shrub-barberry.glb","kind":"shrub","aliases":["bush","nature","hedge"],"options":{"species":"barberry","height":1,"detail":"light"}},
     {"name":"Rhododendron in flower","path":"examples/shrub-rhododendron.glb","kind":"shrub","aliases":["bush","flowers","evergreen","nature"],"options":{"species":"rhododendron","season":"blossom","height":1.6,"detail":"light"}},
+    {"name":"Young birches","path":"examples/shrub-young-birch.glb","kind":"shrub","aliases":["thicket","nature","birch"],"options":{"species":"youngBirch","height":2.6}},
+    {"name":"Young aspens in autumn","path":"examples/shrub-young-aspen.glb","kind":"shrub","aliases":["thicket","nature","aspen"],"options":{"species":"youngAspen","season":"autumn","height":2.4}},
+    {"name":"Sallow with catkins","path":"examples/shrub-sallow.glb","kind":"shrub","aliases":["thicket","nature","willow"],"options":{"species":"sallow","season":"blossom","height":3}},
+    {"name":"Brambles","path":"examples/shrub-bramble.glb","kind":"shrub","aliases":["thicket","nature","blackberry"],"options":{"species":"bramble","height":1.2}},
+    {"name":"Wild raspberry","path":"examples/shrub-raspberry.glb","kind":"shrub","aliases":["thicket","nature"],"options":{"species":"raspberry","height":1.4}},
+    {"name":"Nettles","path":"examples/weeds-nettles.glb","kind":"weeds","aliases":["nature"],"options":{"species":"nettle","length":1.2}},
+    {"name":"Weeds by a fence","path":"examples/weeds-fence.glb","kind":"weeds","aliases":["nettle","thistle","mugwort","nature"],"options":{"species":"tall","length":2}},
+    {"name":"Dry stalks in winter","path":"examples/weeds-winter.glb","kind":"weeds","aliases":["nature"],"options":{"species":"tall","season":"winter","length":2,"density":1.3}},
+    {"name":"Weeds in gravel","path":"examples/weeds-gravel.glb","kind":"weeds","aliases":["dandelion","plantain","nature"],"options":{"species":"low","season":"spring","length":1,"density":1.5}},
     {"name":"Dug-up turf","path":"examples/dug-turf.glb","kind":"dugTurf","aliases":["hole","soil","grass","lawn"],"options":{}},
     {"name":"River perch","path":"examples/perch.glb","kind":"fish","options":{}},
     {"name":"Hanging trout","path":"examples/trout.glb","kind":"fish","options":{"species":"trout","pose":"hang"}},

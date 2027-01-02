@@ -14,10 +14,10 @@ export const levels = {
   far: { leaves: 340, shrub: 2.6, cover: 4.8, open: 2.2, folds: 1, fine: .42, thin: .05, sides: [5, 3, 3, 3], picture: 256, bark: 128 },
   distant: { leaves: 110, shrub: 3.2, cover: 4.6, open: 2.6, folds: 1, fine: .42, thin: .09, sides: [4, 3, 3, 3], picture: 256, bark: 128 }
 }
-const summer = { maple: 0x6b8f3a, youngMaple: 0x789b40, linden: 0x76983c, oak: 0x64843a, birch: 0x7e9b46, cherry: 0x6a8c3e, weepingBirch: 0x7e9b46, willow: 0x8a9f50, hazel: 0x7a9a44, dogwood: 0x6f9448, spirea: 0x86a552, barberry: 0x7d3540, rhododendron: 0x4b6c34 }
-const autumn = { maple: 0xe39a2e, youngMaple: 0xe8862c, linden: 0xe0bc45, oak: 0xa87436, birch: 0xe6bf3c, cherry: 0xd2622f, weepingBirch: 0xe6bf3c, willow: 0xd9c04a, hazel: 0xd9b23e, dogwood: 0xa8403a, spirea: 0xd98a3a, barberry: 0xc0392c }
+const summer = { maple: 0x6b8f3a, youngMaple: 0x789b40, linden: 0x76983c, oak: 0x64843a, birch: 0x7e9b46, cherry: 0x6a8c3e, weepingBirch: 0x7e9b46, willow: 0x8a9f50, hazel: 0x7a9a44, dogwood: 0x6f9448, spirea: 0x86a552, barberry: 0x7d3540, rhododendron: 0x4b6c34, youngBirch: 0x7e9f48, youngAspen: 0x84a358, sallow: 0x7b9658, bramble: 0x5f8238, raspberry: 0x7b9a48 }
+const autumn = { maple: 0xe39a2e, youngMaple: 0xe8862c, linden: 0xe0bc45, oak: 0xa87436, birch: 0xe6bf3c, cherry: 0xd2622f, weepingBirch: 0xe6bf3c, willow: 0xd9c04a, hazel: 0xd9b23e, dogwood: 0xa8403a, spirea: 0xd98a3a, barberry: 0xc0392c, youngBirch: 0xe6bf3c, youngAspen: 0xe5a93a, sallow: 0xc9b04a, bramble: 0x94693a, raspberry: 0xc9a548 }
 // Young leaves are yellow-green, but red on a purple barberry. Dogwood has red twigs.
-const young = { barberry: 0xa4483f }, twig = { dogwood: 0xd8443a }
+const young = { barberry: 0xa4483f }, twig = { dogwood: 0xd8443a, bramble: 0x8a4a4c, raspberry: 0xa8764e, youngBirch: 0x6a4438 }
 /** How a season dresses the twigs: leaf colour, leaf size, the share of twigs with leaves, and how much leaves differ. */
 export const seasons = {
   bud: { size: .5, share: .75, colour: k => young[k] ?? 0xb4bf52, vary: .12 },
@@ -169,7 +169,7 @@ export function* treeParts({ species = 'maple', season = 'summer', height = 9, s
   for (let i = 1; i < up.length; i += 3) top = max(top, up[i])
   for (let i = 1; i < up.length; i += 3) if (up[i] > crown.low) up[i] = crown.low + (up[i] - crown.low)*(height - crown.low)/(top - crown.low)
 
-  const skeleton = nodes.flatMap((n, i) => n.parent < 0 || n.r < min(.012, crown.trunk*.7) ? [] : [{ from: nodes[n.parent].p.slice(), to: n.p.slice(), r0: nodes[n.parent].stem && !n.stem ? n.r : nodes[n.parent].r, r1: n.r, trunk: n.stem }])
+  const skeleton = nodes.flatMap((n, i) => n.parent < 0 || n.root || n.r < min(.012, crown.trunk*.7) ? [] : [{ from: nodes[n.parent].p.slice(), to: n.p.slice(), r0: nodes[n.parent].stem && !n.stem ? n.r : nodes[n.parent].r, r1: n.r, trunk: n.stem }])
   // The crown is uneven: nine tenths of its leaves lie within this radius.
   const out = sprays.map(({ at }) => hypot(at[0], at[2])).sort((a, b) => a - b), made = { wood, leaves, skeleton, crown: { bottom: crown.low, top: height, radius: out[Math.floor(out.length*.9)] } }
   if (!painted) return made

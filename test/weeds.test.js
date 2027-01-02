@@ -1,0 +1,93 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Box3, PerspectiveCamera } from 'three'
+import { thickets, shrub } from '../src/tree.js'
+import { scatter, weedField, weedKinds, weedMixtures, weeds, weedSeasons } from '../src/weeds.js'
+import { mixtureOf } from '../src/weed-parts.js'
+
+const box = o => new Box3().setFromObject(o, true), names = Object.keys(weedKinds), tris = mesh => mesh.geometry.index.count/3
+const sound = (g, what) => {
+  for (const [name, a] of Object.entries(g.attributes)) for (const v of a.array) if (!Number.isFinite(v)) assert.fail(`${what} ${name}`)
+  for (const v of g.attributes.color.array) if (v < 0 || v > 1) assert.fail(`${what} colour ${v}`)
+  for (const v of g.attributes.uv.array) if (v < 0 || v > 1) assert.fail(`${what} uv ${v}`)
+  for (const i of g.index.array) if (i >= g.attributes.position.count) assert.fail(`${what} index ${i}`)
+}
+
+for (const species of names) test(`${species} stands on the ground in every season and level`, () => {
+  const [low, high] = weedKinds[species].tall, budget = { full: 300, light: 150, far: 6 }
+  for (const season of Object.keys(weedSeasons)) for (const detail of Object.keys(budget)) {
+    if (detail === 'full' && !['summer', 'winter'].includes(season)) continue
+    const { plants, places, root } = weeds({ species, season, detail, length: .8, width: .4 }), { min, max } = box(root), what = `${species} ${season} ${detail}`
+    sound(plants.geometry, what)
+    assert.ok(Math.abs(min.y) < 1e-6, `${what} foot ${min.y}`)
+    assert.ok(max.y < high*1.75, `${what} top ${max.y}`)
+    if (season === 'summer') assert.ok(max.y > low*.6, `${what} top ${max.y}`)
+    assert.ok(tris(plants)/places.length <= budget[detail], `${what}: ${tris(plants)/places.length} triangles each`)
+    assert.ok(places.every(p => p.name === species))
+  }
+})
+
+test('the year changes the tall ones more than the low ones', () => {
+  const top = (species, season) => box(weeds({ species, season, detail: 'light' }).root).max.y
+  assert.ok(top('nettle', 'spring') < .6*top('nettle', 'summer'))
+  assert.ok(top('mugwort', 'winter') > .6*top('mugwort', 'summer'), 'dry stalks stand through the winter')
+  // Nothing green is left on a stalk in winter.
+  const green = (season, species) => { const c = weeds({ species, season, detail: 'light' }).plants.geometry.attributes.color.array; let n = 0; for (let i = 0; i < c.length; i += 3) n += c[i + 1] > 1.5*c[i] && c[i + 1] > 1.5*c[i + 2]; return n/c.length*3 }
+  assert.ok(green('summer', 'mugwort') > .3 && green('winter', 'mugwort') < .02)
+})
+
+test('weeds are the same from the same seed, and say no to what they cannot make', () => {
+  const data = o => [...Object.values(weeds(o).plants.geometry.attributes)].map(a => a.array), o = { species: 'mixed', seed: 4, detail: 'light' }
+  assert.deepEqual(data(o), data(o))
+  assert.notDeepEqual(data(o), data({ ...o, seed: 5 }))
+  for (const bad of [{ species: 'rose' }, { species: {} }, { species: { nettle: -1 } }, { season: 'bare' }, { length: 9 }, { width: .01 }, { growth: 3 }, { density: 0 }, { seed: .5 }, { detail: 'low' }, { height: 1 }]) assert.throws(() => weeds(bad), RangeError, JSON.stringify(bad))
+  for (const [name, list] of Object.entries(weedMixtures)) assert.ok(Math.abs(Object.values(mixtureOf(name)).reduce((a, b) => a + b) - 1) < 1e-9 && Object.keys(list).every(n => names.includes(n)))
+})
+
+test('leaves move in the wind and roots stay', () => {
+  const { attributes: { position: p, sway } } = weeds({ species: 'tall', detail: 'light' }).plants.geometry
+  let most = 0
+  for (let i = 0; i < p.count; i++) { most = Math.max(most, sway.getX(i)); if (p.getY(i) < .01) assert.ok(sway.getX(i) < .003) }
+  assert.ok(most > .04 && most < .2, `${most} m`)
+})
+
+test('places follow a line, one side of it, and an outline', () => {
+  const nettles = { per: 40, mixture: { nettle: 1 } }, wall = scatter({ lines: [[[0, 0], [10, 0]]], width: .6, side: 1, ...nettles })
+  assert.ok(wall.length > 80 && wall.length < 240, `${wall.length}`)
+  assert.ok(wall.every(p => p.z >= 0 && p.z <= .6 && p.x >= 0 && p.x <= 10))
+  assert.ok(scatter({ lines: [[[0, 0], [10, 0]]], width: .6, side: -1, ...nettles }).every(p => p.z <= 0))
+  assert.ok(wall.filter(p => p.z < .3).length > .58*wall.length, 'most of them by the wall')
+  const L = [[0, 0], [6, 0], [6, 2], [2, 2], [2, 6], [0, 6]], yard = scatter({ outline: L, ...nettles })
+  assert.ok(yard.every(p => p.x < 2.001 || p.z < 2.001))
+  assert.ok(scatter({ outline: L, ...nettles, where: x => x < 1 ? 1 : 0 }).every(p => p.x < 1))
+  assert.deepEqual(yard, scatter({ outline: L, ...nettles }))
+  for (const bad of [{}, { outline: L, lines: [L] }, { outline: [[0, 0]] }, { lines: [[[0, 0]]] }, { lines: [[0, 0], [1, 1]] }]) assert.throws(() => scatter({ ...nettles, ...bad }), RangeError)
+  assert.throws(() => scatter({ outline: L, per: 3, mixture: {} }), RangeError)
+})
+
+test('a field draws less further away', () => {
+  const field = weedField({ species: 'tall', outline: [[-5, -5], [5, -5], [5, 5], [-5, 5]], ground: (x, z) => .1*x }), camera = new PerspectiveCamera(60, 1.6, .1, 200), cost = []
+  for (const away of [7, 18, 30, 50]) { camera.position.set(0, 1.7, away); camera.lookAt(0, .5, 0); field.update(camera); cost.push(field.cost()) }
+  for (let i = 1; i < cost.length; i++) assert.ok(cost[i].triangles < cost[i - 1].triangles, JSON.stringify(cost))
+  assert.ok(cost[2].triangles < 30000 && cost[2].draws <= 5 && cost[0].draws < 40, JSON.stringify(cost))
+  camera.position.set(0, 1.7, 90); camera.lookAt(0, .5, 0); field.update(camera)
+  assert.equal(field.cost().triangles, 0)
+  assert.ok(field.places.every(p => Math.abs(p.y - .1*p.x) < 1e-9))
+  field.dispose()
+  const bare = weedField({ lines: [], species: 'low' })
+  bare.update(camera)
+  assert.equal(bare.cost().draws, 0)
+  assert.throws(() => weedField({ lines: [], near: 9, mid: 3 }), RangeError)
+})
+
+test('young growth stands by scatter and carries its wind', () => {
+  const places = scatter({ outline: [[0, 0], [10, 0], [10, 10], [0, 10]], per: name => name === 'bramble' ? .3 : .6, mixture: { youngBirch: 2, sallow: 1, bramble: 1 }, patch: 4 })
+  assert.ok(places.length > 15 && places.length < 90, `${places.length}`)
+  for (const species of thickets) {
+    const made = shrub({ species, height: 1.5, detail: 'light' })
+    for (const { geometry: { attributes: { position: p, sway } } } of [made.wood, made.leaves]) for (let i = 0; i < p.count; i++) assert.ok(sway.getX(i) >= 0 && sway.getX(i) < .09 && (p.getY(i) > .05 || sway.getX(i) < .001))
+    // Every stem has a foot of its own.
+    const feet = made.skeleton.filter(s => s.from[1] < .001)
+    assert.ok(new Set(feet.map(s => s.from.map(v => v.toFixed(3)).join())).size >= 4, species)
+  }
+})

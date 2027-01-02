@@ -5774,6 +5774,68 @@ last picture. `far` in metres changes the reach. Blades take shadows and cast no
 Heights, leaves, flowers and how common they are are estimates of ordinary Swedish grass, not measured plots. A mown
 lawn really has several times more blades than are drawn, and the picture below stands in for the rest.
 
+## Weeds
+
+Sync `weeds` and import from `weeds.js`. `weeds` makes a strip to look at or save, and `weedField` puts them where they
+come up in a running app: along a wall, by a fence, between paving stones or over a neglected yard. Saved examples are
+`examples/weeds-nettles.glb`, `weeds-fence.glb`, `weeds-winter.glb` and `weeds-gravel.glb`.
+
+```js
+const { root, plants, places } = weeds({ species: 'tall', season: 'autumn', length: 1.2 })
+```
+
+| Option | Choices |
+| --- | --- |
+| `species` | Tall: `nettle`, `thistle`, `mugwort`, `dock`, `groundElder`. Low: `dandelion`, `plantain`, `knotgrass`, `annualGrass`. Several: `tall`, `low` or `mixed` (default). In code also shares of the ground, `{ nettle: 3, dock: 1 }` |
+| `season` | `spring`, `summer` (default), `dry`, `autumn`, `winter`. They come up in spring, flower in summer and stand as dry stalks with seeds in winter |
+| `length`, `width` | 0.3–4 m along X and 0.1–1.5 m along Z |
+| `growth` | Height and leaves beside the usual, 0.4–1.5 |
+| `density` | How close they stand beside the usual, 0.1–2 |
+| `seed` | Other plants in other places |
+| `detail` | `full` (default), `light` from about 7 m, `far` from about 18 m |
+
+Nettles are 0.6–1.25 m in summer, thistles 0.55–1.2, mugwort 0.8–1.5, dock 0.5–1.05, ground elder 0.25–0.45 and the
+low ones 1.5–24 cm. The flowers of ground elder stand above its leaves. A strip is one draw. Its vertices have `sway`,
+which `swaying` from `palm.js` moves, named `_sway` when it comes back from a GLB.
+
+### Weeds in a running app
+
+```js
+const field = weedField({ species: 'tall', lines: [[[0, 0], [12, 0], [12, 8]]], width: .8, side: 1, ground: (x, z) => heightAt(x, z) })
+scene.add(field.root)
+// every frame
+field.update(camera)
+```
+
+- `lines` is a list of lines with corners `[x, z]` in the metres of the world, such as the foot of a wall or the joints of a
+  paving. Weeds stand within `width` of them, 0.4 m by default: on both sides, or closest to the line on one side, where
+  `side` is 1 to the right of its way seen from above and −1 to the left. Or give an `outline` and they fill it.
+- `where(x, z)` thins them out, from 1 to 0, where people walk or a car stands.
+- `near`, `mid` and `far` are where the levels change and where nothing is drawn: 7, 18 and 60 m. Beyond `mid` a plant is
+  three cards with its own picture.
+- `push`, `pars` and `uniforms` are wind, feet and wheels, the same as for [`grassField`](#grass-in-a-running-app). One
+  function serves both.
+- `places` lists each plant as `{ name, x, z, turn, size }`. The same lines and seed give the same places. A new season is a
+  new field, with the plants in the same places. Call `dispose()` on the old one.
+- `weedFieldSteps(options, spent)` spreads the work over frames. A field takes 0.2–1.5 seconds to make, by how many kinds
+  it has, and 1–2 milliseconds to update.
+
+| 100 m², triangles and draws | Plants | Full | Light | From 30 m |
+| --- | ---: | ---: | ---: | ---: |
+| `tall` | 3,176 | 796,000 in 15 | 209,000 in 5 | 18,000 in 5 |
+| `low` | 2,673 | 292,000 in 12 | 82,000 in 4 | 15,000 in 4 |
+| `mixed` | 3,389 | 673,000 in 24 | 182,000 in 8 | 19,000 in 8 |
+| Nettles only | 4,936 | 1,254,000 in 3 | 296,000 in 1 | 27,000 in 1 |
+| Ground elder only | 4,516 | 1,105,000 in 3 | 334,000 in 1 | 25,000 in 1 |
+
+Shadows draw the same again for each light that casts them, and `shadows: false` turns them off. A strip 0.9 m wide and
+40 m long by a wall is 132,000 triangles seen from 4 m and 7,000 from 30 m.
+`scatter` from `scatter.js` gives the places alone, for whatever else comes up by itself.
+
+Heights, shapes, colours and how close they stand are estimates of ordinary Swedish weeds, not measured plots. Leaves
+and flowers are flat pictures on bent cards, so look at a single leaf from half a metre or more. A GLB has no light
+through its leaves.
+
 ## Plants in and along a river
 
 Sync `waterPlants` and import from `water-plants.js`. `waterPlants` makes a stretch of bank to look at or save, and
@@ -5998,7 +6060,8 @@ its leaves is one curved card, so look at single leaves from half a metre or mor
 ## Shrubs
 
 Sync `tree` and import `shrub` from `tree.js`. The origin is the middle of the stems, on the ground. Saved examples
-are `examples/shrub-hazel.glb`, `shrub-dogwood.glb`, `shrub-spirea.glb`, `shrub-barberry.glb` and `shrub-rhododendron.glb`.
+are `examples/shrub-hazel.glb`, `shrub-dogwood.glb`, `shrub-spirea.glb`, `shrub-barberry.glb`, `shrub-rhododendron.glb`,
+`shrub-young-birch.glb`, `shrub-young-aspen.glb`, `shrub-sallow.glb`, `shrub-bramble.glb` and `shrub-raspberry.glb`.
 
 ```js
 const { root, wood, leaves } = shrub({ species: 'spirea', season: 'blossom', height: 1.1, detail: 'light' })
@@ -6006,15 +6069,42 @@ const { root, wood, leaves } = shrub({ species: 'spirea', season: 'blossom', hei
 
 | Option | Choices |
 | --- | --- |
-| `species` | `hazel` (default), `dogwood` with red twigs, `spirea`, purple `barberry`, evergreen `rhododendron` |
+| `species` | `hazel` (default), `dogwood` with red twigs, `spirea`, purple `barberry`, evergreen `rhododendron`. [Wild ones](#thickets): `youngBirch`, `youngAspen`, `sallow`, `bramble`, `raspberry` |
 | `height` | 0.3–6 m, 2 by default |
 | `spread`, `girth` | The width and the stems' thickness beside the usual |
 | `season`, `seed`, `detail` | As for a [tree](#broadleaf-trees) |
 
 A shrub has the same parts, skeleton, steps and worker functions as a tree, and the same advice holds for many of them.
-All but hazel flower among their leaves. An evergreen looks the same in `bud`, `autumn` and `bare` as in `summer`, so ask
+All but hazel and the young trees flower among their leaves. An evergreen looks the same in `bud`, `autumn` and `bare` as in `summer`, so ask
 `dressOf(species, season)` what a species wears when you share materials. Wood and leaves together are about 4,000–7,000
 triangles at full, 1,500–2,500 at light, 400–600 at far and 200–400 at distant. Forms and colours are estimates.
+
+### Thickets
+
+Five shrubs come up by themselves where nobody mows: `youngBirch` and `youngAspen` as thin straight shoots, each from the
+ground in its own place, `sallow` with many stems from a stump and catkins in `blossom`, `bramble` with canes that bend over
+and root, and `raspberry` with upright canes. 1.5–3 m suits young trees and sallow, and about 1.2 m brambles. `scatter` from
+`scatter.js`, which comes with `tree`, places them along a bank or over a slope.
+
+```js
+const stand = scatter({ outline: slope, mixture: { youngBirch: 3, sallow: 1, bramble: 1 }, per: name => name === 'bramble' ? .3 : .8, patch: 4 })
+for (const { name, x, z, turn, size } of stand) addInstance(shrubs[name], x, heightAt(x, z), z, turn, size)
+```
+
+Use `lines` with `width` and `side` in place of `outline` for a ditch or a fence: see [weeds](#weeds-in-a-running-app). `per` is how many
+stand on a square metre, and `patch` how many metres across a group of one kind is. Two or three seeds of each species are enough.
+Each is two draws for as many as you place.
+
+| 100 m², triangles | Shrubs | Full | Light, from about 15 m | Far, from about 50 m | Distant |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Young birch, 2.6 m | 77 | 430,000 | 170,000 | 57,000 | 32,000 |
+| Young aspen, 2.4 m | 77 | 401,000 | 157,000 | 53,000 | 30,000 |
+| Sallow, 3 m | 42 | 320,000 | 105,000 | 32,000 | 16,000 |
+| Bramble, 1.2 m | 32 | 255,000 | 105,000 | 32,000 | 17,000 |
+| Raspberry, 1.4 m | 83 | 495,000 | 205,000 | 70,000 | 38,000 |
+
+Their wood and leaves have `sway` for the wind: the metres that a vertex moves and its phase, the same where a leaf meets its
+twig. `swaying` from `palm.js` moves them, or read it in a shader of your own. `swayed(made)` adds it to any other tree or shrub.
 
 ## European hedgehog
 

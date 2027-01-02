@@ -64,7 +64,7 @@ test('a weeping tree hangs far below its branches, at every level and only there
 })
 
 for (const species of shrubs) test(`${species} spreads from the ground at every level`, () => {
-  const height = kinds[species].height, budget = { full: [7000, 4000], light: [2000, 1400], far: [320, 430], distant: [320, 180] }, wide = []
+  const { height, apart } = kinds[species], budget = { full: [7000, apart ? 7300 : 4000], light: [2000, apart ? 3000 : 1400], far: [320, apart ? 900 : 430], distant: [320, apart ? 480 : 180] }, wide = []
   for (const detail of Object.keys(levels)) {
     const made = shrub({ species, height, detail }), { min, max } = box(made.root), what = `${species} ${detail}`, leaves = box(made.leaves)
     near(min.y, 0, 1e-5, what + ' foot')
@@ -73,7 +73,7 @@ for (const species of shrubs) test(`${species} spreads from the ground at every 
     assert.ok(tris(made.leaves) <= budget[detail][1], `${what} leaves: ${tris(made.leaves)}`)
     assert.ok(leaves.min.y < .2*height, what + ' is bare below')
     wide.push(leaves.max.x - leaves.min.x)
-    assert.ok(made.skeleton.length > 10 && made.skeleton.filter(s => Math.hypot(...s.from) < 1e-9).length >= 4, what + ' has one stem')
+    assert.ok(made.skeleton.length > 10 && made.skeleton.filter(s => apart ? s.from[1] < .001 : Math.hypot(...s.from) < 1e-9).length >= 4, what + ' has one stem')
   }
   for (const w of wide) assert.ok(w > .8*wide[0] && w < 1.35*wide[0], `${species} widths ${wide}`)
 })
