@@ -39,9 +39,14 @@ export function studioPart(name) {
   const all = { library: false, takes: () => true, changes: () => true, rest: true }
   if (!name) return { ...all, library: true }
   if (name === 'library') return { ...all, library: true, takes: () => false }
-  if (name === 'recipes') return { ...all, takes: kind => !alone.includes(kind) }
   const [, kind, mine = '1', of = '1'] = name.match(/^(\w+?)(?:-(\d+)of(\d+))?$/) ?? []
-  if (!alone.includes(kind) || +mine < 1 || +mine > +of) throw Error('Expected library, recipes or one of ' + alone.join(', ') + ', or a share such as human-2of3')
+  if ((!alone.includes(kind) && kind !== 'recipes') || +mine < 1 || +mine > +of) throw Error('Expected library, recipes or one of ' + alone.join(', ') + ', or a share such as human-2of3')
+  if (kind === 'recipes') {
+    // Deal whole recipes so every control runs in the same page as its model.
+    const recipes = Object.keys(catalog.recipes).filter(key => !alone.includes(key))
+    const selected = new Set(dealer(mine + '/' + of)(recipes))
+    return { ...all, takes: key => selected.has(key) }
+  }
   const keys = new Set(shares(kind, +of)[mine - 1])
   return { ...all, takes: other => other === kind, changes: (_, key) => keys.has(key), rest: mine === '1' }
 }

@@ -34,6 +34,13 @@ test('the machines in CI try the library once and every option of every recipe o
   for (const view of ['desktop', 'phone']) {
     const parts = rows.filter(row => row[1] === view).map(row => studioPart(row[2]))
     assert.equal(parts.filter(part => part.library).length, 1, view)
+    const kinds = Object.keys(catalog.recipes)
+    const groups = rows.filter(row => row[1] === view && row[2].startsWith('recipes'))
+      .map(row => kinds.filter(studioPart(row[2]).takes))
+    assert.ok(groups.length > 1, view)
+    assert.deepEqual(groups.flat().sort(), kinds.filter(studioPart('recipes').takes).sort(), view)
+    const sizes = groups.map(group => group.length)
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, view)
     for (const [kind, { parameters }] of Object.entries(catalog.recipes)) {
       const takers = parts.filter(part => part.takes(kind))
       assert.equal(takers.filter(part => part.rest).length, 1, view + ' ' + kind)
@@ -46,5 +53,5 @@ test('the machines in CI try the library once and every option of every recipe o
   }
   const whole = studioPart()
   assert.ok(whole.library && Object.keys(catalog.recipes).every(whole.takes))
-  for (const wrong of ['people', 'human-0of3', 'human-4of3', 'clock', 'human-1/3']) assert.throws(() => studioPart(wrong), /Expected library/)
+  for (const wrong of ['recipes-0of2', 'recipes-3of2', 'people', 'human-0of3', 'human-4of3', 'clock', 'human-1/3']) assert.throws(() => studioPart(wrong), /Expected library/)
 })
