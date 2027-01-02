@@ -3222,8 +3222,8 @@ The figures use separate parts. Each cell gives triangles and GLB bytes.
 
 | Kind | Low | Medium | High (default) |
 | --- | ---: | ---: | ---: |
-| human | 7,609 / 1,033,568 | 24,120 / 2,808,240 | 43,008 / 3,989,824 |
-| child | 7,536 / 969,376 | 23,819 / 2,717,736 | 42,615 / 3,803,940 |
+| human | 7,649 / 1,040,840 | 24,740 / 2,869,624 | 43,612 / 4,050,628 |
+| child | 7,576 / 976,588 | 24,439 / 2,779,072 | 43,267 / 3,866,436 |
 
 Merging saves draw calls but can increase file size because expression targets then
 span the whole mesh. Hair length, beards, accessories and clothing change the savings.
