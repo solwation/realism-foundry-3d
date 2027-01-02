@@ -487,14 +487,15 @@ const makers = {
         }
         if (spent()) yield
       }
-    } else if (thin) {
-      for (let at = .05 + random() * .06; at < loopEnd - .08; at += (.78 + random() * .44) / 3) {
-        const hz = lerp(380, 620, fill(at)) * (.94 + random() * .12)
-        glug(samples, rate, at, hz, .1 * (.8 + random() * .4), .032 + random() * .016)
-        const offset = Math.round(at * rate)
-        for (let i = 0; i < .3 * rate && offset + i < surge.length; i++) {
-          const t = i / rate
-          surge[offset + i] += (1 - Math.exp(-t / .02)) * Math.exp(-t / .09)
+    } else {
+      // A stream strikes the glass in small clusters. The measure breaks into sparse drops.
+      for (let at = .028; at < loopEnd; at += (thin ? .043 : .018) + random() * (thin ? .1 : .045)) {
+        const strength = .4 + .6 * random()
+        const hz = thin ? 380 + 540 * random() : 510 + 125 * Math.sin(9 * fill(at)) + 430 * random()
+        ring(samples, rate, at, hz, thin ? .011 : .008, (thin ? .1 : .16 * (1 - .5 * fill(at))) * strength, .0015)
+        for (let j = 0; j < 5; j++) {
+          const splash = 1000 + 3300 * random() ** 2
+          ring(samples, rate, at + .042 * random(), splash, .002 + .004 * random(), .105 * strength * random())
         }
         if (spent()) yield
       }
@@ -508,20 +509,24 @@ const makers = {
     yield* each(samples.length, i => {
       const t = i / rate, p = fill(t)
       if (i % 64 === 0) {
-        const higher = thin ? 1.7 : 1
+        const higher = thin ? 2 : glugs ? 1 : 1.12
         splash.set('bandpass', can ? 1550 : higher * lerp(430, 1000, p), .9)
         cavity.set('bandpass', can ? lerp(650, 950, p) : higher * lerp(330, 820, p), 6)
       }
       const x = random() * 2 - 1
-      const flow = glugs ? .45 + .75 * Math.min(1, surge[i]) : 1 + .05 * Math.sin(TAU * 1.3 * t + drift) + .03 * Math.sin(TAU * 2.9 * t)
-      const water = .11 * splash.step(x) + .05 * cavity.step(x) + (bottle ? .2 : glugs ? .05 : .08) * body.step(x)
+      const flow = can ? .45 + .75 * Math.min(1, surge[i]) : thin ? .45 :
+        1 + .05 * Math.sin(TAU * 1.3 * t + drift) + .03 * Math.sin(TAU * 2.9 * t)
+      const water = .11 * splash.step(x) + .05 * cavity.step(x) + (bottle ? .2 : glugs ? .05 : .075) * body.step(x)
       if (can) {
         samples[i] += smooth(t / .12) * flow * (water + (froth ? (.02 + .08 * p) * froth.step(x) : 0))
       } else if (bottle) {
         samples[i] += smooth(t / .08) * (.4 + 1.1 * Math.min(1, surge[i])) * (water + .073 * spray.step(x))
-      } else samples[i] += smooth(t / .12) * flow * (thin ? .7 : glugs ? 1 : 1.8) * wetter.step(wet.step(water))
+      } else samples[i] += smooth(t / .12) * flow * (thin ? .74 : 1.3) * wetter.step(wet.step(water))
     }, spent)
-    if (fizz) yield* bubbles(samples, rate, random, .1, loopEnd, t => can ? lerp(.033, .087, fill(t)) : lerp(.008, .03, fill(t)), t => lerp(15, 55, fill(t)), spent)
+    if (fizz) {
+      const [start, end] = can ? [.033, .087] : glugs ? [.008, .03] : [.012, .04]
+      yield* bubbles(samples, rate, random, .1, loopEnd, t => lerp(start, end, fill(t)), t => lerp(15, 55, fill(t)), spent)
+    }
     // Keep the high crackle of a carbonated can above the softer stream.
     if (froth) {
       for (let at = .09; at < loopEnd; at += .001 + .008 * random()) {
