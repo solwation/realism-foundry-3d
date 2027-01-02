@@ -131,11 +131,11 @@ const grown = new Map()
  * and `twigs` { pixels, size } in rows from the bottom, `skeleton` and `crown`. `pictures: false` leaves the pixels out,
  * for more trees of a species that share one set.
  */
-export function* treeParts({ species = 'maple', season = 'summer', height = 9, spread = 1, girth = 1, seed = 1, detail = 'full', pictures: painted = true } = {}, spent = never) {
+export function* treeParts({ species = 'maple', season = 'summer', height = 9, spread = 1, girth = 1, pruned = 0, seed = 1, detail = 'full', pictures: painted = true } = {}, spent = never) {
   for (const [name, value, known] of [['species', species, kinds], ['season', season, seasons], ['detail', detail, levels]]) if (!Object.hasOwn(known, value)) throw RangeError(`Unknown ${name}: ${value}`)
-  for (const [name, value, low, high] of [['height', height, 2, 30], ['spread', spread, .6, 1.6], ['girth', girth, .6, 1.8], ['seed', seed, 0, 9999]]) if (!(value >= low && value <= high)) throw RangeError(`${name} must be from ${low} to ${high}`)
+  for (const [name, value, low, high] of [['height', height, 2, 30], ['spread', spread, .6, 1.6], ['girth', girth, .6, 1.8], ['pruned', pruned, 0, 1], ['seed', seed, 0, 9999]]) if (!(value >= low && value <= high)) throw RangeError(`${name} must be from ${low} to ${high}`)
   if (!Number.isInteger(seed)) throw RangeError('seed must be a whole number')
-  const level = levels[detail], dress = seasons[season], crown = crownOf({ species, seed, height, spread, girth }), key = [species, seed, height, spread, girth].join()
+  const level = levels[detail], dress = seasons[season], crown = crownOf({ species, seed, height, spread, girth, pruned }), key = [species, seed, height, spread, girth, pruned].join()
   const nodes = grown.get(key) ?? (yield* growSteps(crown, seed, spent))
   grown.delete(key)
   grown.set(key, nodes)

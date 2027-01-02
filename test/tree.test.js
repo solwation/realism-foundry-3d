@@ -85,7 +85,13 @@ test('a tree grows by its settings', () => {
   const plain = tree({ detail: 'light' }), wide = tree({ detail: 'light', spread: 1.5 }), stout = tree({ detail: 'light', girth: 1.7 })
   assert.ok(wide.crown.radius > 1.2*plain.crown.radius)
   near(stout.skeleton[0].r0/plain.skeleton[0].r0, 1.7, .1, 'girth')
-  for (const bad of [{ species: 'pine' }, { season: 'winter' }, { detail: 'mini' }, { height: 1 }, { height: NaN }, { spread: 2 }, { girth: .1 }, { seed: 1.5 }, { seed: -1 }]) assert.throws(() => tree(bad), RangeError, JSON.stringify(bad))
+  for (const species of Object.keys(kinds)) {
+    const { crown, leaves, root } = tree({ species, detail: 'far', pruned: 1 })
+    near(crown.bottom, 4.5, 1e-9, species + ' pruned')
+    assert.ok(box(leaves).min.y > 2.4, species + ' leaves hang low')
+    near(box(root).max.y, 9, 1e-5, species + ' pruned height')
+  }
+  for (const bad of [{ species: 'pine' }, { season: 'winter' }, { detail: 'mini' }, { height: 1 }, { height: NaN }, { spread: 2 }, { girth: .1 }, { pruned: -.1 }, { seed: 1.5 }, { seed: -1 }]) assert.throws(() => tree(bad), RangeError, JSON.stringify(bad))
 })
 
 test('light through the leaves keeps a host\'s own change of the material', () => {

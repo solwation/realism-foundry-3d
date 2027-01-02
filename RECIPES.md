@@ -5560,6 +5560,7 @@ const { root, wood, leaves, skeleton, crown } = tree({ species: 'oak', season: '
 | `season` | `bud`, `blossom`, `spring`, `summer` (default), `autumn`, `bare` |
 | `height` | 2–30 m, 9 by default. The crown's width follows it |
 | `spread`, `girth` | The crown's width and the trunk's thickness beside the usual |
+| `pruned` | 0 (default) for a tree that grew freely, up to 1 for one whose lower half is bare, as beside a road |
 | `seed` | Another tree of the same species |
 | `detail` | `full` (default) near the viewer, `light` from about 15 m, `far` from about 50 m, `distant` from about 100 m: some 300 triangles a tree |
 

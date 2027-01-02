@@ -27,8 +27,8 @@ const unit = a => { const l = hypot(...a) || 1; return [a[0]/l, a[1]/l, a[2]/l] 
 const far = (a, b) => (a[0] - b[0])**2 + (a[1] - b[1])**2 + (a[2] - b[2])**2
 
 /** One tree's measures in metres, and how far out its crown reaches in any direction. */
-export function crownOf({ species, seed, height, spread, girth }) {
-  const s = kinds[species], low = s.clear*height, tall = height - low, wide = s.wide*spread*height, swing = s.full*(1 - s.at)/s.at
+export function crownOf({ species, seed, height, spread, girth, pruned = 0 }) {
+  const s = kinds[species], low = lerp(s.clear, max(s.clear, .5), pruned)*height, tall = height - low, wide = s.wide*spread*height, swing = s.full*(1 - s.at)/s.at
   // 1 at the widest, 0 at the bottom and the top.
   const outline = t => t <= 0 || t >= 1 ? 0 : pow(t/s.at, s.full)*pow((1 - t)/(1 - s.at), swing)
   const reach = (t, angle) => wide*outline(t)*(1 + s.lump*(1.5*noise(cos(angle)*1.7 + seed*7.3, t*3.6, sin(angle)*1.7 + 9) + .7*noise(cos(angle)*4 - seed*3.1, t*9, sin(angle)*4)))
