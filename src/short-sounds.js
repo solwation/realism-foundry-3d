@@ -1,4 +1,4 @@
-import { Filter, knock, lerp, machine, puff, rattle, ring, sawWave, seeded, smooth, squareWave, suck, TAU } from './sound-parts.js'
+import { Filter, glug, knock, lerp, machine, puff, rattle, ring, sawWave, seeded, smooth, squareWave, suck, TAU } from './sound-parts.js'
 
 // Sounds that are over in a moment, and the machines of a coffee bar. Each is written into `samples` from `at` seconds.
 // `vary()` is a number near 1, so that no two takes of a sound are quite the same.
@@ -510,10 +510,16 @@ export const shorts = {
   },
   /** A crown cap levered off: the gas, and the cap against the opener. */
   'cap-pop'(samples, rate, random, at, vary) {
-    puff(samples, rate, random, at, 1800 * vary(), 1.1, .012, .5, .08)
-    knock(samples, rate, random, at + .003, 2400 * vary(), .0025, .22)
-    ring(samples, rate, at + .005, 2950 * vary(), .03, .07, .0005)
-    ring(samples, rate, at + .005, 4050 * vary(), .016, .035, .0005)
+    // Keep the shared sheet's 80 ms of air and the same knock draws.
+    // The opener takes the cap away, damping its ring almost at once.
+    const air = vary(), release = seeded(Math.floor(air * 1e8))
+    puff(samples, rate, random, at, 5100 * air, .91, .011 + .006 * release(), .365, .08)
+    const pop = at + .005 + .016 * release()
+    knock(samples, rate, random, pop, 3300 * vary(), .0025, .36)
+    ring(samples, rate, pop, 4620 * vary(), .012, .089, .0005)
+    ring(samples, rate, pop, 1720 * vary(), .008, .048, .0005)
+    glug(samples, rate, pop, 520 + 300 * release(), .06 + .12 * release(), .015)
+    puff(samples, rate, release, pop, 5800, 1, .029 + .013 * release(), .09 + .085 * release(), .18)
   },
   /** A can opened: the lid cracks, and the gas dies away. */
   'tab-hiss'(samples, rate, random, at, vary) {
