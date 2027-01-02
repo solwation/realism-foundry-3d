@@ -152,18 +152,25 @@ export function waterPlants({ size = 3, flow = .15, detail = 'full', water = tru
   if (!(size >= 1.5 && size <= 6)) throw RangeError('Invalid size: ' + size)
   if (!(flow >= 0 && flow <= 1)) throw RangeError('Invalid flow: ' + flow)
   const settings = settingsOf(rest), mixed = Object.keys(settings.mixture).length > 1, half = size/2, root = new Group(), base = -1.5
-  const shore = x => -.2*size + .12*sin(1.3*x + settings.seed), ground = (x, z) => { const t = z - shore(x); return (t < 0 ? .55*(1 - exp(.95*t)) : -1.3*(1 - exp(-.62*t))) + .018*noise(x*5, 3.4, z*5) }
-  const { plants } = drain(planted({ outline: [[-half, -half], [half, -half], [half, half], [-half, half]], ground, level: () => 0, flow: () => [flow, 0], cell: .25, mingled: 2, ...settings,
+  // What lives in the water and is alone on a small piece has less land and a steeper bed, or the water would be too shallow for them.
+  const lone = mixed ? null : waterSpecies[Object.keys(settings.mixture)[0]], small = ['top', 'below'].includes(lone?.layer) ? max(0, 3 - size) : 0, fall = .62*(1 + small/size)
+  const shore = x => -.2*size - .15*small + .12*sin(1.3*x + settings.seed), ground = (x, z) => { const t = z - shore(x); return (t < 0 ? .55*(1 - exp(.95*t)) : -1.3*(1 - exp(-fall*t))) + .018*noise(x*5, 3.4, z*5) }
+  const grow = more => drain(planted({ outline: [[-half, -half], [half, -half], [half, half], [-half, half]], ground, level: () => 0, flow: () => [flow, 0], cell: .25, mingled: 2, ...settings, density: settings.density*more,
     // A piece shows all it can: the reeds stand to one side, and the lilies have their leaves inside it.
     favour: (name, x) => mixed && name === 'reed' ? smooth(.12, -.2, x/size) : mixed && waterSpecies[name].layer === 'top' ? 1.6 : 1,
-    place: (kind, x, z) => kind.layer === 'top' ? [clamp(x, .8 - half, max(.8 - half, half - .8 - min(.55, 1.3*flow))), min(z, half - .75)] : [x, z] }))
+    place: (kind, x, z) => kind.layer === 'top' ? [clamp(x, .8 - half, max(.8 - half, half - .8 - min(.55, 1.3*flow))), min(z, half - .75)] : [x, z] })).plants
 
   // All plants in one mesh. Each is bent and turned here as the shader does it in a running app.
-  const shapes = new Map(), [keep, wider] = fewer[detail], inside = ({ name, x, z, values }) => ['edge', 'top'].includes(waterSpecies[name].layer) || abs(x + .5*values[6]) + .5*abs(values[6]) < half - .6*waterSpecies[name].wide && z < half - .6*waterSpecies[name].wide, drawn = plants.filter(p => p.rank < keep && inside(p)), made = drawn.map(p => { const key = p.name + p.form; if (!shapes.has(key)) shapes.set(key, shapeIn(p.name, detail, p.form, settings)); return shapes.get(key) })
+  const shapes = new Map(), [keep, wider] = fewer[detail], inside = ({ name, x, z, values }) => ['edge', 'top'].includes(waterSpecies[name].layer) || abs(x + .5*values[6]) + .5*abs(values[6]) < half - .6*waterSpecies[name].wide && z + max(0, values[7]) < half - .6*waterSpecies[name].wide
+  // Someone who asks for one species gets at least one plant of it, in the seasons when it has any.
+  let whole = []
+  for (let more = 1; more < 100 && !whole.length; more = lone ? more*2 : 100) whole = grow(more).filter(inside)
+  const kept = whole.filter(p => p.rank < keep), drawn = kept.length || !lone ? kept : whole.slice(0, 1), made = drawn.map(p => { const key = p.name + p.form; if (!shapes.has(key)) { const s = shapeIn(p.name, detail, p.form, settings); let reach = 0; for (let i = 0; i < s.on.length; i++) reach = max(reach, hypot(s.offset[3*i], s.offset[3*i + 2])); shapes.set(key, { ...s, reach }) } return shapes.get(key) })
   const room = made.reduce((s, m) => s + m.on.length, 0), position = new Float32Array(3*room), normal = new Float32Array(3*room), color = new Uint8Array(4*room).fill(255), index = []
   let at = 0
-  drawn.forEach(({ name, values: [x, y, z, turn, height, size, lx, lz, r, g, b, head] }, n) => {
-    const s = made[n], c = cos(turn), d = sin(turn), power = bow[waterSpecies[name].way], stands = power === 2, sag = stands ? (lx*lx + lz*lz)/max(.05, 2*height) : 0, map = new Int32Array(s.on.length).fill(-1), dye = [r, g, b], k = size*(stands || detail !== 'far' ? 1 : wider)
+  drawn.forEach(({ name, values: [x, y, z, turn, height, full, lx, lz, r, g, b, head] }, n) => {
+    // A lily near the side of the piece is smaller, so that its leaves stay inside.
+    const s = made[n], size = waterSpecies[name].layer === 'top' ? min(full, (half - max(abs(x + lx), z + lz))/s.reach) : full, c = cos(turn), d = sin(turn), power = bow[waterSpecies[name].way], stands = power === 2, sag = stands ? (lx*lx + lz*lz)/max(.05, 2*height) : 0, map = new Int32Array(s.on.length).fill(-1), dye = [r, g, b], k = size*(stands || detail !== 'far' ? 1 : wider)
     const put = i => {
       if (map[i] >= 0) return map[i]
       const t = s.on[i], [ox, oy, oz] = [0, 1, 2].map(a => s.offset[3*i + a]*k*(stands && a !== 1 ? wider : 1)), bend = t**power, nx = s.normal[3*i], nz = s.normal[3*i + 2]

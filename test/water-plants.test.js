@@ -182,6 +182,36 @@ test('bad options are refused', () => {
   for (const bad of [{ species: 'moss' }, { species: { moss: 1 } }, { season: 'dry' }, { month: 13 }, { density: 5 }, { height: 3 }, { seed: 1.5 }, { size: 20 }, { flow: 2 }, { detail: 'tiny' }, { colour: 1 }]) assert.throws(() => waterPlants(bad), RangeError, JSON.stringify(bad))
   for (const bad of [{ outline: [[0, 0]] }, { ground: 0 }, { ground: () => NaN }, { level: NaN }, { level: () => NaN }, { flow: 1 }, { cell: 9 }, { far: 1 }, { detail: 'far' }]) assert.throws(() => river(bad), RangeError, JSON.stringify(bad))
 })
+test('a species asked for alone is there on the smallest piece, and lilies stay inside it', () => {
+  for (const species of ['whiteLily', 'yellowLily', 'ribbonweed', 'pondweed', 'butterbur', 'iris']) for (const size of [1.5, 2, 3]) for (let seed = 1; seed <= 12; seed++) {
+    const { count, plants } = waterPlants({ species, size, seed }), what = `${species} ${size} ${seed}`
+    assert.ok(count[species] > 0, what)
+    if (!/Lily|weed/.test(species)) continue
+    plants.geometry.computeBoundingBox()
+    const { min, max } = plants.geometry.boundingBox
+    assert.ok(Math.max(max.x, -min.x, max.z) < size/2 + .06, `${what} reaches ${Math.max(max.x, -min.x, max.z)}`)
+  }
+  for (const species of ['whiteLily', 'yellowLily']) for (const detail of ['light', 'far']) assert.ok(waterPlants({ species, size: 1.5, detail }).count[species], detail)
+  assert.equal(waterPlants({ species: 'whiteLily', season: 'winter' }).count.whiteLily, 0)
+})
+test('lily leaves are flat plates above each other with a narrow cleft, and flowers stand over them', () => {
+  for (const name of ['whiteLily', 'yellowLily']) for (const detail of ['full', 'light']) {
+    const { offset, normal, on, head, index } = waterShape(name, detail, 'green', 7), layers = new Map()
+    for (let i = 0; i < on.length; i++) if (!head[i] && on[i] === 1 && normal[3*i + 1] > .9 && !index.every(v => v !== i)) { const k = Math.floor((offset[3*i + 1] - .002)/.003 + .01); layers.set(k, [...layers.get(k) ?? [], i]) }
+    const plates = [...layers].filter(([, list]) => list.length > 8).sort(([a], [b]) => a - b)
+    assert.equal(plates.length, detail === 'full' ? 10 : 7, `${name} ${detail}: each leaf is at its own height`)
+    const height = ([, list], far) => Math[far](...list.map(i => offset[3*i + 1]))
+    for (const plate of plates) assert.ok(height(plate, 'max') - height(plate, 'min') < 1e-6, 'flat, or it would cut through those of other plants')
+    for (const [, list] of plates) {
+      // The first is the middle, and the first and last of the outermost row are the sides of the cleft.
+      const turns = detail === 'full' ? 22 : 11, at = k => [offset[3*list[k]], offset[3*list[k] + 2]], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), rim = list.length - turns - 1, wide = far(at(rim), at(list.length - 1)), across = far(at(rim + Math.round(turns/4)), at(rim + Math.round(3*turns/4)))
+      assert.ok(wide < .14*across, `${name}: a cleft ${wide} m wide in a leaf of ${across}`)
+      if (name === 'yellowLily') assert.ok(far(at(0), at(rim)) < .75*far(at(0), at(rim + Math.round(turns/2))), 'the stem is nearer the cleft')
+    }
+    const tops = [...head.keys()].filter(i => head[i] && on[i] === 1).map(i => offset[3*i + 1]), stack = height(plates.at(-1), 'max')
+    assert.ok(Math.max(...tops) > stack + .03, 'a flower over the leaves')
+  }
+})
 test('the saved stretches are whole', async () => {
   for (const name of ['summer', 'winter', 'lilies', 'reeds', 'iris']) {
     const b = readFileSync(new URL(`../examples/river-${name}.glb`, import.meta.url)), { scene } = await new GLTFLoader().register(pixelRows).parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')

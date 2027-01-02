@@ -5,7 +5,7 @@ import { random } from './noise.js'
 // A vertex sits `offset` metres from a point that is the share `on` of the way from the root to the top, so that the same
 // plant can stand in any depth and have any height. Metres.
 
-const { PI, abs, cos, hypot, max, min, sin, sqrt } = Math, TAU = 2*PI
+const { PI, abs, cos, exp, hypot, max, min, sin, sqrt } = Math, TAU = 2*PI
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v)*t), times = (c, k) => c.map(v => min(1, v*k))
 
 /**
@@ -293,18 +293,22 @@ export function waterShape(name, detail = 'full', form = 'green', month = 7) {
     const spread = (i, far) => { let best, room = -9; for (let k = 0; k < 14; k++) { const a = TAU*r(), d = far*sqrt(r()), p = [d*cos(a), d*sin(a)], free = spots.length ? min(...spots.map(s => hypot(s[0] - p[0], s[1] - p[1]) - s[2])) : 1 - d; if (free > room) { room = free; best = p } } return best }
     const tether = (x, z, y = 0, c = rod) => stem((q > 1 ? [0, .3, .65, .93, 1] : [0, .6, 1]).map(t => [x*t**1.4, y*t**6, z*t**1.4, t]), .0032, c, { sides: 3, thin: 1 })
     for (let i = 0; i < n; i++) {
-      const R = (yellow ? .135 : .115)*(.7 + .55*r())*(q ? 1 : 1.25), [x, z] = spread(i, .72), a = Math.atan2(z, x) + 1.2*(r() - .5), y = .002 + .0035*i, turns = [7, 11, 22][q], old = r() > .82, hue = times(mix(top, old ? linear(0xb5a040) : light, old ? .5 : .35*r()), .9 + .2*r())
+      const R = (yellow ? .135 : .115)*(.7 + .55*r())*(q ? 1 : 1.25), [x, z] = spread(i, .72), a = Math.atan2(z, x) + 1.2*(r() - .5), y = .002 + .003*i, turns = [7, 11, 22][q], old = r() > .82, hue = times(mix(top, old ? linear(0xb5a040) : light, old ? .5 : .35*r()), .9 + .2*r())
       spots.push([x, z, R])
       if (q) tether(x, z, y)
-      // A plate with a notch where the stem meets it: round, or longer than wide. The rim is turned up a little.
-      const rim = (k, s) => Array.from({ length: turns + 1 }, (_, j) => { const u = j/turns, b = (yellow ? .2 : .11) + (TAU - (yellow ? .4 : .22))*u, lobes = 1 + (yellow ? .1 : .05)*cos(b), e = R*k*lobes*(1 - .06*(j % turns === 0))*(s > 0 ? 1 : .965), px = e*cos(b)*(yellow ? 1.2 : 1) - (yellow ? .18*R : 0), pz = e*sin(b)*(yellow ? .88 : 1), c = s > 0 ? mix(hue, k > .9 ? times(light, .9) : hue, .6) : below; return put([x - px*cos(a) + pz*sin(a), y + (k > .9 ? q > 1 ? .0035 + .0025*sin(3*b + i) : .002 : .0005) - (s > 0 ? 0 : .004), z - px*sin(a) - pz*cos(a)], [.1*k*cos(a + b), s, .1*k*sin(a + b)], times(c, j % 2 && q > 1 && s > 0 && k < .9 ? 1.18 : 1), 1) })
+      // A plate with a narrow cleft to where the stem meets it: round, or longer than wide. It is flat, and only the light shows
+      // its cup and its waves, so that one leaf lies on another and none cuts through, also when they are of different plants.
+      const cleft = yellow ? .1 : .05, rim = (k, s) => Array.from({ length: turns + 1 }, (_, j) => {
+        const b = cleft + (TAU - 2*cleft)*j/turns, lobe = min(j, turns - j)/turns, e = R*k*(1 + (yellow ? .1 : .05)*cos(b))*(1 - (yellow ? .2 : .1)*exp(-((lobe/.035)**2)))*(s > 0 ? 1 : .965), px = e*cos(b)*(yellow ? 1.2 : 1) - (yellow ? .36*R*k : 0), pz = e*sin(b)*(yellow ? .88 : 1), c = s > 0 ? mix(hue, k > .9 ? times(light, .9) : hue, .6) : below, wave = .1*k + (q > 1 && s > 0 ? .07*sin(3*b + i) : 0)
+        return put([x - px*cos(a) + pz*sin(a), y - (s > 0 ? 0 : .004), z - px*sin(a) - pz*cos(a)], [wave*cos(a + b), s, wave*sin(a + b)], times(c, j % 2 && q > 1 && s > 0 && k < .9 ? 1.18 : 1), 1)
+      })
       for (const s of q > 1 ? [1, -1] : [1]) {
         const mid = put([x, y - (s > 0 ? 0 : .004), z], [0, s, 0], s > 0 ? times(light, 1.1) : below, 1); let last
         for (const k of q > 1 ? [.55, 1] : [1]) { const row = rim(k, s); for (let j = 0; j < turns; j++) last ? quad(last[j], row[j], last[j + 1], row[j + 1]) : tri(mid, row[j + 1], row[j]); last = row }
       }
     }
     for (let i = 0; i < 1 + (q > 1); i++) {
-      const [x, z] = spread(i, .5), up = yellow ? .045 : .012, R = yellow ? .026 : .06
+      const [x, z] = spread(i, .5), up = yellow ? .055 : .035, R = yellow ? .026 : .06
       spots.push([x, z, R])
       if (q) stem((q > 1 ? [0, .35, .7, .93, 1] : [0, .6, 1]).map(t => [x*t**1.4, (up + .002)*t**9, z*t**1.4, t]), .0038, rod, { sides: 4, thin: 1, top: 1 })
       if (yellow) {
