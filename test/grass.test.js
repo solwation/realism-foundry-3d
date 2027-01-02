@@ -134,6 +134,46 @@ test('a field draws less the further away it is, and nothing outside its outline
   for (const f of [field, light]) f.dispose()
 })
 
+test('a field under a cap keeps to it in one draw, and does not change when someone looks around', () => {
+  const hills = (x, z) => 1.5*Math.sin(x*.3) + .1*z
+  for (const [type, height, draws] of [['lawn', undefined, 1], ['pasture', .28, 1], ['meadow', undefined, 2]]) for (const [aspect, fov] of [[390/844, 65], [844/390, 50]]) for (const ground of [() => 0, hills]) {
+    const field = grassField({ type, ...height && { height }, outline: square(25), ground, detail: 'light', triangles: 50000 }), camera = new PerspectiveCamera(fov, aspect, .1, 300), what = `${type} ${aspect.toFixed(1)}`
+    let most = 0
+    for (const y of [.4, 1.5, 3]) {
+      const near = new Set()
+      for (let n = 0; n < 24; n++) {
+        const x = ground === hills ? n*.7 - 8 : 0
+        camera.position.set(x, ground(x, 0) + y, 0)
+        camera.lookAt(x + 3*Math.sin(n*.6), ground(x, 0) + y - [0, 1.5, 6][n % 3], 3*Math.cos(n*.6))
+        field.update(camera)
+        const cost = field.cost()
+        assert.ok(cost.triangles <= 50000 && cost.draws <= draws, `${what}: ${cost.triangles} in ${cost.draws}`)
+        most = Math.max(most, cost.triangles); near.add(field.uniforms.grassFar.value.x)
+      }
+      if (ground !== hills) assert.ok(Math.min(...near) > .97*Math.max(...near), `${what} at ${y} m thins when the camera turns`)
+    }
+    assert.ok(most > 35000, `${what} uses only ${most}`)
+    // A small step changes the grass a little.
+    if (ground !== hills) for (let y = .7, last; y < 4; y += .05) { camera.position.set(0, y, 0); camera.lookAt(0, y, -3); field.update(camera); const { x } = field.uniforms.grassFar.value; if (last) assert.ok(Math.abs(x/last - 1) < .12, `${what} jumps at ${y}`); last = x }
+    field.dispose()
+  }
+  for (const triangles of [100, 3e6, NaN, 50000.5]) assert.throws(() => grassField({ outline: square(3), triangles }), RangeError)
+})
+
+test('under a cap the grass is grazed and laid in the same way', () => {
+  const field = grassField({ type: 'pasture', outline: square(6), triangles: 20000, lay: 'return vec3(1., 0., 0.);' }), { geometry, material } = field.root.children[0]
+  field.graze(1, 1, .5, .02)
+  assert.ok(field.length.at(1, 1)*field.settings.top < .04)
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <uv_vertex>\n#include <begin_vertex>', fragmentShader: '#include <normal_fragment_begin>' }
+  material.onBeforeCompile(shader)
+  assert.match(shader.vertexShader, /return vec3\(1\., 0\., 0\.\);/)
+  assert.equal(shader.uniforms.grassMap, field.uniforms.grassMap)
+  // Each pixel trio is a blade of the tile, and what is beyond the last one never shows.
+  const tile = grassTile(grassSettings({ type: 'pasture' })), { data } = shader.uniforms.grassBlades.value.image
+  assert.equal(data.filter((v, i) => i % 12 === 11 && v < 1).length, tile.count)
+  assert.ok(geometry.index.count/3 === 64 && data.at(-1) === 9)
+})
+
 test('a field is grazed and mown in metres, and its map starts a new one', () => {
   const field = grassField({ type: 'long', outline: square(4, 10, 10) }), { top } = field.settings
   field.mow([7, 10], [13, 10], 1, .06)

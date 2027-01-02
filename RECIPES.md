@@ -5767,6 +5767,29 @@ Triangles per 100 m², by how far away they are at full detail. Light has the sa
 `field.cost()` gives the numbers of the
 last picture. `far` in metres changes the reach. Blades take shadows and cast none.
 
+#### A cap for phones
+
+```js
+const field = grassField({ type: 'pasture', height: .28, outline, detail: 'light', triangles: 50000 })
+```
+
+`triangles`, 5,000–2,000,000, is the most a field takes in any picture. All blades are then one draw, and flowers are a
+second one. They are the same blades in the same places, with the same length map, tracks, wind and ground colour. Every
+metre gets as many blades as its own distance needs, a blade is three triangles (one in grass under 15 cm), and the blades
+are wider where they are fewer. How many follows from the lens and the height of the eye, not from where the camera turns.
+Where more than usual comes into view, as on steep ground, all of it is thinned a little.
+
+| Worst of 600 views from 0.4, 1.5 and 3 m, with 50,000 | Phone upright, 65° | Phone on its side, 50° |
+| --- | ---: | ---: |
+| lawn | 49,792 in 1 | 49,728 in 1 |
+| rough | 49,856 in 1 | 48,960 in 1 |
+| long | 49,968 in 1 | 47,736 in 1 |
+| pasture, 28 cm | 49,896 in 1 | 49,896 in 1 |
+| meadow, 12 flowers per m² | 46,740 in 2 | 44,928 in 2 |
+
+A lawn then looks as it does in `light`. Tall grass is thinner, most of all in a wide view: long grass and meadows look
+better with 100,000. Flowers have the simple shape that others have from afar. Leave `density` and `width` at 1.
+
 - `graze(x, z, radius, to)` bites round a muzzle and `mow([x, z], [x, z], width, to)` cuts along a line, both down to
   `to` metres. They return how much was taken. `grow(amount)` lets all of it grow back, where 1 is from bare to full.
   Cut grass is blunt, has no flowers and is paler from afar.

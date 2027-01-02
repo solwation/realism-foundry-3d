@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, RGFormat, RepeatWrapping, SRGBColorSpace, Sphere, Vector3, Vector4 } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, DynamicDrawUsage, Euler, FloatType, Frustum, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, RGBAFormat, RGFormat, RepeatWrapping, SRGBColorSpace, Sphere, Vector3, Vector4 } from 'three'
 import { flowerMix, flowerShape, flowers, flowersIn, standing } from './grass-flowers.js'
 import { grassLength, insideOutline } from './grass-length.js'
 import { along, clamp, grassPicture, grassSettings, grassTile, kinds, laidDown, laidGLSL, levels, lightAt, linear, mud, profile, profileGLSL, seasons, smooth, tileTurn, trodden, troddenGLSL, turned, waves, wavesGLSL, wornLeft } from './grass-parts.js'
@@ -10,7 +10,7 @@ export { flowers, grassLength, kinds, seasons }
 // Grass and meadow. `grass` makes a piece to look at or save. `grassField` covers the ground of a running app round its
 // viewer. Both are made from the same square metre of blades and cut by the same length map. Metres.
 
-const { PI, ceil, cos, floor, fround, hypot, max, min, sin } = Math
+const { PI, abs, ceil, cos, floor, fround, hypot, max, min, sin } = Math
 const fract = v => v - floor(v), upright = [0, 0, 0]
 const stemRows = [0, .45, .74, .8, .87, .94, 1]
 const rowsOf = (stem, rows) => stem ? rows > 1 ? stemRows : [0, .74, .87, 1] : Array.from({ length: rows + 1 }, (_, i) => i/rows)
@@ -176,6 +176,30 @@ function groundSlab(size, settings, tile, picture, lay) {
 }
 
 /** How many of the blades are drawn at a distance in metres. They get wider instead. */
+/** Heights of the eye over the ground, in metres, that a cap is worked out for. */
+const eyes = [.2, .7, 1.5, 3, 6, 12]
+/** The blades of a tile as a picture, three pixels each, in rows of 256. Where there is no blade the rank is 9, which never shows. */
+function bladeTable(tile) {
+  const high = ceil((tile.count + 64)/256), data = new Float32Array(high*768*4).fill(9)
+  // Stalks with seed heads come first, because a meadow is known by them, and thin ones show less than wide blades.
+  const order = Array.from({ length: tile.count }, (_, b) => b).sort((a, b) => a*(tile.stem[a] ? .3 : 1) - b*(tile.stem[b] ? .3 : 1))
+  order.forEach((b, n) => data.set([tile.x[b], tile.height[b], tile.z[b], tile.heading[b], tile.stem[b] ? -tile.lean[b] : tile.lean[b], tile.width[b]/2, 0, 0, tile.colour[3*b], tile.colour[3*b + 1], tile.colour[3*b + 2], (n + .5)/tile.count], 12*n))
+  const t = new DataTexture(data, 768, high, RGBAFormat, FloatType)
+  t.needsUpdate = true
+  return t
+}
+/** The geometry of a few blades: which one it is, the side, and how far up. A blade is three triangles, or one where it is short. */
+function bunchOf({ bunch, each }) {
+  const g = new InstancedBufferGeometry(), position = [], index = []
+  for (let b = 0; b < bunch; b++) {
+    const a = 5*b, c = 3*b
+    if (each === 3) { position.push(b, -1, 0, b, 1, 0, b, -1, .5, b, 1, .5, b, 0, 1); index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2, a + 2, a + 3, a + 4) } else { position.push(b, -1, 0, b, 1, 0, b, 0, 1); index.push(c, c + 1, c + 2) }
+  }
+  g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3))
+  g.setAttribute('normal', new BufferAttribute(new Int8Array(position.length/3*4).fill(127), 4, true))
+  g.setIndex(index)
+  return g
+}
 const keepAt = (d, near) => min(1, (near/max(d, 1e-3))**1.7)
 const ranges = { full: { near: 2.2, steps: [0, 2, 3.5, 6, 10, 17, 27], far: 1, plants: 6 }, light: { near: 1.3, steps: [0, 1.2, 2.2, 4, 8, 14], far: .5, plants: 3 } }
 
@@ -188,10 +212,11 @@ const ranges = { full: { near: 2.2, steps: [0, 2, 3.5, 6, 10, 17, 27], far: 1, p
  * which returns which way the blades lie and how much, 0–1, and how worn the ground is, 0–1. Their uniforms are in
  * `uniforms`, and are declared in `pars`.
  */
-export function grassField({ outline, ground = () => 0, cell = .25, bytes, length: shared, flowers: wanted, bloom = 12, month, detail = 'full', far, push, lay, pars = '', uniforms: own = {}, ...rest } = {}) {
+export function grassField({ outline, ground = () => 0, cell = .25, bytes, length: shared, flowers: wanted, bloom = 12, month, detail = 'full', far, triangles, push, lay, pars = '', uniforms: own = {}, ...rest } = {}) {
   if (!Array.isArray(outline) || outline.length < 3 || !outline.flat().every(Number.isFinite)) throw RangeError('An outline needs three corners or more')
   if (!Object.hasOwn(ranges, detail)) throw RangeError('Invalid detail: ' + detail)
   if (far !== undefined && !(far >= 4 && far <= 200)) throw RangeError('Invalid far: ' + far)
+  if (triangles !== undefined && !(Number.isInteger(triangles) && triangles >= 5000 && triangles <= 2e6)) throw RangeError('Invalid triangles: ' + triangles)
   const settings = grassSettings(rest), reaches = far ?? kinds[settings.type].far*ranges[detail].far, range = { ...ranges[detail], far: reaches, steps: ranges[detail].steps.filter(from => from < reaches) }, mixture = flowerMix({ flowers: wanted, bloom, month, type: settings.type, season: settings.season })
   const xs = outline.map(p => p[0]), zs = outline.map(p => p[1]), map = shared ?? grassLength({ x0: min(...xs), z0: min(...zs), x1: max(...xs), z1: max(...zs), cell, bytes }), tile = grassTile(settings), straw = new Color(seasons[settings.season].dead)
   // The map for the shader: the length, and which side of the outline each cell is on.
@@ -206,7 +231,7 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
 
   const uniforms = {
     ...own, grassMap: { value: lengths }, grassArea: { value: new Vector4(map.x0, map.z0, 1/(map.width*map.cell), 1/(map.height*map.cell)) }, grassEye: { value: new Vector3() },
-    grassSize: { value: new Vector4(settings.top, settings.height, settings.shade, settings.waves) }, grassFar: { value: new Vector4(range.near, range.far, settings.mown ? 2 : .996, range.plants) }, grassStraw: { value: straw }
+    grassSize: { value: new Vector4(settings.top, settings.height, settings.shade, settings.waves) }, grassFar: { value: new Vector4(range.near, range.far, settings.mown ? 2 : .996, range.far) }, grassStraw: { value: straw }
   }
   const common = `
     uniform sampler2D grassMap; uniform vec4 grassArea, grassSize, grassFar; uniform vec3 grassEye, grassStraw;
@@ -230,12 +255,21 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = grassNormal;')
         .replace('#include <begin_vertex>', 'vec3 transformed = grassAt;')
     }
-    material.customProgramCacheKey = function () { return key.call(this) + '|' + material.name + settings.mown + push + lay + pars }
+    material.customProgramCacheKey = function () { return key.call(this) + '|' + material.name + settings.mown + push + lay + pars + (triangles ? 'capped' : '') }
     return material
   }
-  const bladeMaterial = shaded(leafy('Grass blades'), 'attribute vec4 bend, lie, corners; attribute float rank;', `
+  // Under a cap all blades are one draw. Each instance is a few blades that follow on `start` in the order of the tile, and the shader looks them up.
+  const capped = triangles && { bunch: settings.height > .15 ? 24 : 64, each: settings.height > .15 ? 3 : 1, table: bladeTable(tile) }
+  if (capped) uniforms.grassBlades = { value: capped.table }
+  const blade = capped ? `
+    int nth = int(start + position.x + .5); ivec2 cell = ivec2((nth % 256)*3, nth / 256);
+    vec4 b0 = texelFetch(grassBlades, cell, 0), b1 = texelFetch(grassBlades, cell + ivec2(1, 0), 0), b2 = texelFetch(grassBlades, cell + ivec2(2, 0), 0);
+    vec3 blade = b0.xyz, own = b2.rgb; float rank = b2.w;
+    vec4 bent = vec4(b0.w, b1.x, b1.y*position.y, position.z == .5 && b1.x < 0. ? .82 : position.z);` : 'vec3 blade = position, own = color; vec4 bent = bend;'
+  const bladeMaterial = shaded(leafy('Grass blades'), capped ? 'attribute vec4 lie, corners; attribute float start; uniform highp sampler2D grassBlades;' : 'attribute vec4 bend, lie, corners; attribute float rank;', `
+    ${blade}
     float ca = lie.z == 0. ? 1. : lie.z == 2. ? -1. : 0., sa = lie.z == 1. ? 1. : lie.z == 3. ? -1. : 0.;
-    vec2 inTile = position.xz - .5, way = vec2(cos(bend.x), sin(bend.x));
+    vec2 inTile = blade.xz - .5, way = vec2(cos(bent.x), sin(bent.x));
     inTile = vec2(ca*inTile.x - sa*inTile.y, sa*inTile.x + ca*inTile.y);
     way = vec2(ca*way.x - sa*way.y, sa*way.x + ca*way.y);
     vec2 part = fract(inTile + .5 + vec2(lie.w, fract(lie.w*37.))), foot = lie.xy + part;
@@ -243,24 +277,24 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
     vec2 cover = texture2D(grassMap, (foot - grassArea.xy)*grassArea.zw).rg;
     float away = distance(grassEye, vec3(foot.x, level, foot.y)), keep = min(1., pow(grassFar.x/max(away, .001), 1.7)), wave = grassWaves(foot), v = cover.r;
     float there = step(.5, cover.g)*smoothstep(0., .25, (keep*(1. - smoothstep(grassFar.y*.72, grassFar.y, away)) - rank)/keep + (keep < 1. ? 0. : .25));
-    bool stem = bend.y < 0.;
-    float lean = abs(bend.y), phase = fract(rank*57.31 + lie.w*13.7), tall = position.y*(1. + grassSize.w*wave);
+    bool stem = bent.y < 0.;
+    float lean = abs(bent.y), phase = fract(rank*57.31 + lie.w*13.7), tall = blade.y*(1. + grassSize.w*wave);
     vec3 lay = grassTrodden(foot, tall);
-    float limit = (v > grassFar.z ? 1. : min(1., v*grassSize.x*(.82 + .36*phase)/tall))*(1. - .8*lay.z), t = min(bend.w, limit), deep = min(grassSize.y, grassSize.x*max(v, .03));
+    float limit = (v > grassFar.z ? 1. : min(1., v*grassSize.x*(.82 + .36*phase)/tall))*(1. - .8*lay.z), t = min(bent.w, limit), deep = min(grassSize.y, grassSize.x*max(v, .03));
     vec2 curve = grassAlong(t, tall, lean)*there;
     vec3 laid = grassLaid(curve.y, t, lay.xy);
     vec2 pushed = grassPush(foot, tall*limit, phase)*t*t/max(.01, limit*limit);
-    float w = bend.z*grassProfile(t, stem)*pow(max(1., away/grassFar.x), .8)*there;
+    float w = bent.z*grassProfile(t, stem)*pow(max(1., away/grassFar.x), ${capped ? '(stem ? .35 : .7)' : '.8'})*there;
     float down = min(laid.z*.92, dot(pushed, pushed)/max(.02, 2.*tall));
     vec3 grassAt = vec3(foot.x + way.x*curve.x - way.y*w + pushed.x + laid.x, level + laid.z - down, foot.y + way.y*curve.x + way.x*w + pushed.y + laid.y);
-    float rise = 1. - .76*lean*t, run = 2.*lean*t, l = length(vec2(rise, run)), s = sign(bend.z);
+    float rise = 1. - .76*lean*t, run = 2.*lean*t, l = length(vec2(rise, run)), s = sign(bent.z);
     vec3 grassNormal = normalize(vec3(-.45*way.x*rise/l - .28*s*way.y + .3*lay.x, 1. + .45*run/l, -.45*way.y*rise/l + .28*s*way.x + .3*lay.y));
-    vec3 grassColour = mix(color, grassStraw, max(.5*lay.z, limit < 1. && bend.w >= limit ? ${settings.mown ? .1 : .3} : 0.))*mix(mix(grassLight(curve.y, deep), grassLight(laid.z, deep), min(1., length(lay.xy))), 1., .35*smoothstep(8., 30., away))*(1. - .42*min(1., length(lay.xy)))*(1. + .2*dot(lay.xy, foot - grassEye.xz)/max(.01, away))*(1. + .13*wave);`)
+    vec3 grassColour = mix(own, grassStraw, max(.5*lay.z, limit < 1. && bent.w >= limit ? ${settings.mown ? .1 : .3} : 0.))*mix(mix(grassLight(curve.y, deep), grassLight(laid.z, deep), min(1., length(lay.xy))), 1., .35*smoothstep(8., 30., away))*(1. - .42*min(1., length(lay.xy)))*(1. + .2*dot(lay.xy, foot - grassEye.xz)/max(.01, away))*(1. + .13*wave);`)
   const plantMaterial = shaded(leafy('Flowers and leaves'), 'attribute vec2 part; attribute vec4 plant, habit; attribute vec3 dye;', `
     vec2 foot = plant.xy, way = vec2(cos(plant.z), sin(plant.z));
     vec2 cover = texture2D(grassMap, (foot - grassArea.xy)*grassArea.zw).rg;
     float away = distance(grassEye, vec3(foot.x, habit.x, foot.y)), v = cover.r, rank = habit.w, tall = plant.w;
-    float there = step(.5, cover.g)*(1. - smoothstep(grassFar.y*(.3 + .5*rank), grassFar.y*(.5 + .5*rank), away));
+    float there = step(.5, cover.g)*(1. - smoothstep(grassFar.w*(.3 + .5*rank), grassFar.w*(.5 + .5*rank), away));
     bool whole = v > .6 + .3*fract(rank*7.13);
     float limit = whole ? 1. : min(1., v*grassSize.x/tall), t = min(part.x, limit);
     float gone = (!whole && part.y > .5) || (part.x > limit && part.x > 0.) ? 0. : 1.;
@@ -273,14 +307,14 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
 
   // One geometry of blades that all levels share. Each draws fewer of them, with fewer steps.
   const position = [], bend = [], color = [], rank = [], first = [], most = kinds[settings.type].rows
-  for (let b = 0; b < tile.count; b++) {
+  for (let b = 0; b < tile.count && !capped; b++) {
     first.push(rank.length)
     for (const t of rowsOf(tile.stem[b], most)) for (const s of [-1, 1]) { position.push(tile.x[b], tile.height[b], tile.z[b]); bend.push(tile.heading[b], tile.stem[b] ? -tile.lean[b] : tile.lean[b], s*tile.width[b]/2, t); color.push(tile.colour[3*b], tile.colour[3*b + 1], tile.colour[3*b + 2]); rank.push((b + .5)/tile.count) }
   }
   const shape = { position: new BufferAttribute(new Float32Array(position), 3), bend: new BufferAttribute(new Float32Array(bend), 4), color: new BufferAttribute(new Float32Array(color), 3), rank: new BufferAttribute(new Float32Array(rank), 1),
     // The shader makes the normals. Without this three.js would shade each triangle flat.
     normal: new BufferAttribute(new Int8Array(4*rank.length).fill(127), 4, true) }
-  const root = new Group(), perLevel = range.steps.map((from, n) => {
+  const root = new Group(), perLevel = capped ? [instanced(bunchOf(capped), { lie: 4, corners: 4, start: 1 }, floor(triangles/capped.bunch/capped.each), 'Blades', bladeMaterial)] : range.steps.map((from, n) => {
     const g = new InstancedBufferGeometry(), index = [], rows = max(settings.height > .2 && n < 4 ? 2 : 1, most - n), outer = range.steps[n + 1] ?? range.far, room = ceil(PI*(outer + 1.5)**2 - PI*max(0, from - 1.5)**2) + 16
     for (let b = 0; b < tile.count*keepAt(from, range.near); b++) {
       const all = rowsOf(tile.stem[b], most), used = tile.stem[b] ? n < 3 ? all.map((_, i) => i) : all.length > 4 ? [0, 2, 4, 6] : [0, 1, 2, 3] : Array.from({ length: rows + 1 }, (_, i) => Math.round(i*most/rows))
@@ -308,9 +342,41 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
     return g
   }
   const sum = Object.values(mixture).reduce((a, b) => a + b, 0), habits = { plant: 4, habit: 4, dye: 3 }, near = {}
-  for (const [name, n] of Object.entries(mixture)) near[name] = instanced(plantGeometry(name, true), habits, ceil(PI*(range.plants + 1.5)**2*(2.2*n + 1)), name[0].toUpperCase() + name.slice(1), plantMaterial)
+  if (!capped) for (const [name, n] of Object.entries(mixture)) near[name] = instanced(plantGeometry(name, true), habits, ceil(PI*(range.plants + 1.5)**2*(2.2*n + 1)), name[0].toUpperCase() + name.slice(1), plantMaterial)
   const dots = sum && instanced(plantGeometry('daisy', false), habits, min(60000, ceil(PI*range.far**2*(2.2*sum + 1))), 'FlowersFar', plantMaterial)
   root.name = 'GrassField'
+
+  // How close the grass is whole and how far flowers are seen, for the cap. It follows from the lens and the height of the eye, never from where
+  // the camera turns, so the grass does not change when someone looks around.
+  const dotSize = dots ? dots.mesh.geometry.index.count/3 : 0, chunks = (d, full) => ceil(tile.count*keepAt(d, full)*(1 - smooth(range.far*.72, range.far, d))/capped.bunch)*capped.bunch*capped.each
+  let lens = [], plans = []
+  const planFor = (camera, n) => {
+    const e = camera.projectionMatrix.elements
+    // A lens that zooms gets a new plan for every twentieth, and what lies between is caught by the cap itself.
+    if (!(abs(e[0]/lens[0] - 1) < .05 && abs(e[5]/lens[1] - 1) < .05)) { lens = [e[0], e[5]]; plans = [] }
+    return plans[n] ??= planAt(camera, eyes[n])
+  }
+  const planAt = (camera, h) => {
+    // The fullest of some views over level ground.
+    const views = [], eye = new Vector3(0, h, 0), turn = new Matrix4(), seen = new Frustum(), box = new Box3(), fits = (low, high, ok) => { for (let n = 0; n < 18; n++) { const mid = (low + high)/2; if (ok(mid)) low = mid; else high = mid } return low }
+    for (let n = 0; n < 36; n++) {
+      const yaw = n*.6, down = [0, .25, .6, 1.1][n % 4]
+      eye.x = fract(n*.37); eye.z = fract(n*.71)
+      turn.makeRotationFromEuler(new Euler(-down, yaw, 0, 'YXZ')).setPosition(eye).invert()
+      seen.setFromProjectionMatrix(turn.premultiply(camera.projectionMatrix))
+      const away = []
+      for (let j = floor(-range.far); j <= range.far; j++) for (let i = floor(-range.far); i <= range.far; i++) { const d = boxAt(box, i, j, 0, 0).away(eye); if (d < range.far && seen.intersectsBox(box)) away.push(d) }
+      views.push(away)
+    }
+    const flowers = dots ? fits(0, range.far, r => views.every(v => v.reduce((s, d) => s + (d < r)*sum*1.3*dotSize, 0) < triangles*.3)) : 0
+    const left = triangles*.95 - (dots ? max(...views.map(v => v.reduce((s, d) => s + (d < flowers)*sum*1.3*dotSize, 0))) : 0)
+    return [fits(.05, 6, full => views.every(v => v.reduce((s, d) => s + chunks(d, full), 0) < left)), flowers]
+  }
+  const reachBox = .1 + .3*settings.height
+  function boxAt(box, i, j, low, high) {
+    box.min.set(i, low, j); box.max.set(i + 1, high, j + 1)
+    return { away(eye) { const d = box.distanceToPoint(eye); box.expandByScalar(reachBox); box.max.y += 1.2*settings.height; return d } }
+  }
 
   // A flower close by has its own colours and no dye.
   const unseen = [-1, -1, -1], heights = new Map(), known = new Map(), heightAt = (i, j) => { const key = i + ',' + j; let y = heights.get(key); if (y === undefined) heights.set(key, y = fround(ground(i, j))); return y }
@@ -345,6 +411,7 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
     frustum.setFromProjectionMatrix(view)
     root.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld))
     for (const to of all) to.used = 0
+    if (capped) return updateCapped(camera)
     const reach = range.far
     for (let j = floor(max(map.z0, eye.z - reach)); j < min(map.z0 + map.height*map.cell, eye.z + reach); j++) for (let i = floor(max(map.x0, eye.x - reach)); i < min(map.x0 + map.width*map.cell, eye.x + reach); i++) {
       if (hypot(i + .5 - eye.x, j + .5 - eye.z) > reach + .7) continue
@@ -358,11 +425,38 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
       if (away < range.plants) for (const [name, list] of m.near) put(near[name], ...list)
       else if (sum && away < reach) put(dots, ...m.far)
     }
+    send()
+  }
+  function send() {
     for (const { mesh, data, used } of all) {
       mesh.geometry.instanceCount = used
       mesh.visible = used > 0
       for (const a of data) { a.clearUpdateRanges(); if (used) { a.addUpdateRange(0, used*a.itemSize); a.needsUpdate = true } }
     }
+  }
+
+  const cube = new Box3(), one = [0]
+  let level = 0
+  function updateCapped(camera) {
+    const reach = range.far, seen = [], x = clamp(eye.x, map.x0, map.x0 + map.width*map.cell), z = clamp(eye.z, map.z0, map.z0 + map.height*map.cell), i0 = floor(x), j0 = floor(z), u = x - i0, v = z - j0
+    const under = (heightAt(i0, j0)*(1 - u) + heightAt(i0 + 1, j0)*u)*(1 - v) + (heightAt(i0, j0 + 1)*(1 - u) + heightAt(i0 + 1, j0 + 1)*u)*v
+    if (Number.isFinite(under)) level = under
+    const h = clamp(eye.y - level, eyes[0], eyes.at(-1)), n = min(eyes.length - 2, eyes.findLastIndex(e => h >= e)), t = (h - eyes[n])/(eyes[n + 1] - eyes[n]), above = planFor(camera, n + 1), [full, blooms] = planFor(camera, n).map((a, k) => a + (above[k] - a)*t)
+    for (let j = floor(max(map.z0, eye.z - reach)); j < min(map.z0 + map.height*map.cell, eye.z + reach); j++) for (let i = floor(max(map.x0, eye.x - reach)); i < min(map.x0 + map.width*map.cell, eye.x + reach); i++) {
+      if (hypot(i + .5 - eye.x, j + .5 - eye.z) > reach + .7) continue
+      const m = metre(i, j), away = m ? boxAt(cube, i, j, min(...m.corners), max(...m.corners)).away(eye) : reach
+      if (away < reach && frustum.intersectsBox(cube)) seen.push([m, away])
+    }
+    // Hills can show more than level ground. Then all of it is thinned a little.
+    let whole = full, flowering = blooms
+    const costs = () => seen.reduce((s, [m, d]) => s + chunks(d, whole) + (d < flowering ? m.far[0].length/4*dotSize : 0), 0)
+    for (let n = 0; n < 300 && costs() > triangles; n++) { whole *= .99; flowering *= .99 }
+    uniforms.grassFar.value.x = whole; uniforms.grassFar.value.w = max(.01, flowering)
+    for (const [m, d] of seen) {
+      for (let b = 0, end = chunks(d, whole)/capped.each; b < end; b += capped.bunch) { one[0] = b; put(perLevel[0], m.lie, m.corners, one) }
+      if (dots && d < flowering) put(dots, ...m.far)
+    }
+    send()
   }
 
   const above = grassPicture(settings, tile, detail === 'full' ? 512 : 256), picture = pictureMap(above), groundMaterial = new MeshStandardMaterial({ name: 'Grass ground', map: picture, roughness: 1 })
@@ -404,6 +498,6 @@ export function grassField({ outline, ground = () => 0, cell = .25, bytes, lengt
     /** Mown along a line to `to` metres. */
     mow: (from, until, width = .5, to = .04) => map.mow(from, until, width/2, metres(to)),
     grow: amount => map.grow(amount),
-    dispose() { for (const { mesh } of all) mesh.geometry.dispose(); for (const o of [bladeMaterial, plantMaterial, groundMaterial, picture, lengths]) o.dispose() }
+    dispose() { for (const { mesh } of all) mesh.geometry.dispose(); for (const o of [bladeMaterial, plantMaterial, groundMaterial, picture, lengths, ...capped ? [capped.table] : []]) o.dispose() }
   }
 }
